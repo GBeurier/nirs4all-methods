@@ -52,6 +52,7 @@ VALUE_STRUCTS = {
     "n4m_optimizer_options_t": "OptimizerOptions",
     "n4m_split_result_t": "SplitResult",
     "n4m_transfer_metrics_t": "TransferMetrics",
+    "n4m_transfer_metrics_v2_t": "TransferMetricsV2",
 }
 
 # Populated at generation time from ``typedef enum ... n4m_*_t`` declarations.
@@ -93,7 +94,7 @@ from ctypes import (
     c_int64, c_size_t, c_uint8, c_uint32, c_uint64, c_void_p,
 )
 
-from ._types import MixedEffectsOptionsV1, MixedEffectsSummaryV1, FanovaOptionsV1, FanovaSummaryV1, MatrixView, LinearPredictorSpec, SerializedModelInfoV1, SerializedPipelineInfoV1, FilterStats, OptimizerOptions, RankingOptionsV1, SplitResult, TransferMetrics
+from ._types import MixedEffectsOptionsV1, MixedEffectsSummaryV1, FanovaOptionsV1, FanovaSummaryV1, MatrixView, LinearPredictorSpec, SerializedModelInfoV1, SerializedPipelineInfoV1, FilterStats, OptimizerOptions, RankingOptionsV1, SplitResult, TransferMetrics, TransferMetricsV2
 
 # Symbols: tuple of (symbol_name, argtypes_tuple, restype).
 # restype = None for void; argtypes = () for parameter-less.

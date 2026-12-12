@@ -446,7 +446,7 @@ def test_transfer_metrics_recover_pca_subspace_rotation_and_variance(measure):
     )
     cosines = np.linalg.svd(source_axes[:2] @ target_axes[:2].T, compute_uv=False)
     distance = np.linalg.norm(np.arccos(np.clip(cosines, 0, 1)))
-    method = roles.TransferMetrics(n_components=2, k_neighbors=3, seed=3)
+    method = roles.TransferMetrics(n_components=2, k_neighbors=3, seed=3, paired=True)
     result = method.run(source, X_target=target)
     comparisons = [("Grassmann distance", result["grassmann_distance"], distance)]
     for name, spectrum in (("evr_source", singular), ("evr_target", target_singular)):

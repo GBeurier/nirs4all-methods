@@ -8305,6 +8305,8 @@ export interface TransferMetricsParams {
     k_neighbors?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default false. */
+    paired?: boolean;
 }
 
 /** Native `utilities.transfer_metrics` (generic). Required inputs: target_domain. */
@@ -8314,6 +8316,7 @@ export class TransferMetrics extends NativeProcedure implements Procedure {
         n_components: "int",
         k_neighbors: "int",
         seed: "int",
+        paired: "bool",
     } as const;
 
     constructor(params: TransferMetricsParams = {}) {

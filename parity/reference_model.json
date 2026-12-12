@@ -1181,13 +1181,39 @@
   "filters.x_outlier": {
    "stochastic": true,
    "primary": {
-    "id": "python-numpy-empirical-covariance-and-svd",
+    "id": "python-sklearn-x-outlier",
     "language": "Python",
-    "implementation": "NumPy empirical covariance and SVD",
-    "basis": "composed-primitives",
-    "draws": "injection-required"
+    "implementation": "scikit-learn MinCovDet, IsolationForest and LocalOutlierFactor",
+    "basis": "established-package",
+    "draws": "shared-draws",
+    "provenance": "scikit-learn 1.9.1; matched elemental starts for MinCovDet, identical partition domain for IsolationForest, transductive LOF with duplicate rows. FAST-MCD filter mask agrees on the tested fixture; continuous distances exceed budget due to the raw correction and reweighting support."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "r-robustbase-covmcd",
+     "language": "R",
+     "implementation": "robustbase::covMcd 0.99.7",
+     "match": [
+      "robustbase::covMcd"
+     ],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "divergence": "With the matched first C-step supports, robustbase uses a support-fraction correction and defaults to additional finite-sample corrections, producing different final distances.",
+     "draws": "shared-draws"
+    },
+    {
+     "id": "python-numpy-empirical-covariance-and-svd",
+     "language": "Python",
+     "implementation": "NumPy empirical covariance and SVD",
+     "match": [
+      "NumPy empirical covariance and SVD"
+     ],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "domain": "Classical Mahalanobis and PCA mask profiles; threshold away from ridge-sensitive ties.",
+     "draws": "deterministic"
+    }
+   ]
   },
   "filters.y_outlier": {
    "stochastic": false,
@@ -3538,26 +3564,12 @@
   },
   "selection.randomization": {
    "stochastic": true,
-   "primary": {
-    "id": "r-pls-simpls-fit-sharedpermutationplsreference",
-    "language": "R",
-    "implementation": "pls::simpls.fit (_SharedPermutationPlsReference)",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": [
-    {
-     "id": "r-pls-stats-randomization",
-     "language": "R",
-     "implementation": "pls+stats · randomization",
-     "match": [
-      "pls+stats · randomization"
-     ],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "divergence": "The same test on base R sample() permutations seeded from the case seed: another realisation of the null distribution, comparable only in distribution.",
-     "draws": "injection-required"
-    }
+   "primary": null,
+   "no_reference": "No published implementation of the per-variable PLS coefficient permutation selector was identified. A null-calibration KS check is statistical evidence.",
+   "secondaries": [],
+   "selection_outputs": [
+    "selected_set",
+    "scores"
    ]
   },
   "selection.rep": {
@@ -4067,13 +4079,27 @@
   "utilities.transfer_metrics": {
    "stochastic": true,
    "primary": {
-    "id": "python-numpy-svd-principal-angles-and-isometric-score-identi",
+    "id": "python-kornblith-sklearn-paired-transfer",
     "language": "Python",
-    "implementation": "NumPy SVD principal angles and isometric score identities",
-    "basis": "composed-primitives",
-    "draws": "injection-required"
+    "implementation": "Kornblith et al. feature_space_linear_cka and sklearn.manifold.trustworthiness",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "Google Research notebook at 4f8b1d34ffe4f6440b4ed5a14af16b22699e8546 and scikit-learn 1.9.1 on the paired-metric profile."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "numpy-transfer-isometric-subspaces",
+     "language": "Python",
+     "implementation": "NumPy SVD principal angles and isometric score identities",
+     "match": [
+      "NumPy SVD principal angles and isometric score identities"
+     ],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "domain": "Feature-permutation PCA subspaces with explicit pairing, two retained components and no distance ties.",
+     "draws": "deterministic"
+    }
+   ]
   }
  }
 }

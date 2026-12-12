@@ -85,7 +85,7 @@ n4m_status_t n4m_lof_fit(n4m_lof_t* lof,
                           const double* X, int64_t rows, int64_t cols,
                           int k) {
     if (lof == NULL) return N4M_ERR_NULL_POINTER;
-    if (rows < 2 || cols < 1) return N4M_ERR_INVALID_ARGUMENT;
+    if (rows < 2 || rows > INT32_MAX || cols < 1) return N4M_ERR_INVALID_ARGUMENT;
     if (X == NULL) return N4M_ERR_NULL_POINTER;
     if (k < 1) return N4M_ERR_INVALID_ARGUMENT;
     if ((int64_t)k > rows - 1) k = (int)(rows - 1);
@@ -154,13 +154,13 @@ n4m_status_t n4m_lof_fit(n4m_lof_t* lof,
             sum += reach;
         }
         const double mean = sum / (double)k;
-        lof->lrd[i] = (mean > 0.0) ? (1.0 / mean) : 0.0;
+        lof->lrd[i] = 1.0 / (mean + 1e-10);
     }
 
     for (int64_t i = 0; i < rows; ++i) {
         double sum = 0.0;
         for (int t = 0; t < k; ++t) sum += lof->lrd[knn[(size_t)i * (size_t)k + (size_t)t]];
-        lof->training_scores[i] = lof->lrd[i] > 0.0 ? (sum / (double)k) / lof->lrd[i] : HUGE_VAL;
+        lof->training_scores[i] = (sum / (double)k) / lof->lrd[i];
     }
     free(knn);
     free(dist_buf);
@@ -206,7 +206,7 @@ n4m_status_t n4m_lof_score(const n4m_lof_t* lof,
             sum += reach;
         }
         const double mean = sum / (double)k;
-        const double lrd_i = (mean > 0.0) ? (1.0 / mean) : 0.0;
+        const double lrd_i = 1.0 / (mean + 1e-10);
         /* LOF = mean lrd_j / lrd_i, j in N_k(i). */
         double lof_sum = 0.0;
         for (int t = 0; t < k; ++t) {
@@ -214,7 +214,7 @@ n4m_status_t n4m_lof_score(const n4m_lof_t* lof,
             lof_sum += lof->lrd[j];
         }
         const double lof_mean = lof_sum / (double)k;
-        scores[r] = (lrd_i > 0.0) ? (lof_mean / lrd_i) : HUGE_VAL;
+        scores[r] = lof_mean / lrd_i;
     }
     free(dist_buf);
     free(idx_buf);
@@ -228,4 +228,12 @@ n4m_status_t n4m_lof_training_scores(const n4m_lof_t* lof, double* scores) {
         return N4M_ERR_NOT_FITTED;
     memcpy(scores, lof->training_scores, (size_t)lof->rows * sizeof(double));
     return N4M_OK;
+}
+
+int n4m_lof_matches_training(const n4m_lof_t* lof, const double* X, int64_t rows, int64_t cols) {
+    if (rows != lof->rows || cols != lof->cols) return 0;
+    for (size_t i = 0; i < (size_t)rows * (size_t)cols; ++i) {
+        if (X[i] != lof->train_X[i]) return 0;
+    }
+    return 1;
 }

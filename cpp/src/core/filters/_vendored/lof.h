@@ -54,6 +54,9 @@ n4m_status_t n4m_lof_score(const n4m_lof_t* lof,
 /* Training LOF excludes self, using the fitted neighbourhood. Internal only. */
 n4m_status_t n4m_lof_training_scores(const n4m_lof_t* lof, double* scores);
 
+/* Full training matrix in fitted row order selects transductive scoring. */
+int n4m_lof_matches_training(const n4m_lof_t* lof, const double* X, int64_t rows, int64_t cols);
+
 #ifdef __cplusplus
 }  /* extern "C" */
 #endif

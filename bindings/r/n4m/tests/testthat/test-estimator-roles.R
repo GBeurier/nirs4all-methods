@@ -193,7 +193,7 @@ for (case in fx$cases) {
       control <- if (!nzchar(fresh_fixture)) refits[[case$method_id]]
       # A refit control replaces the stored outputs whose fresh fit changed.
       fresh <- case
-      for (field in c("mask", "predict_labels", "decision_function")) {
+      for (field in c("mask", "predict_labels", "decision_function", "selected_indices", "transform")) {
         if (!is.null(control[[field]])) fresh[[field]] <- control[[field]]
       }
       params <- if (is.null(control$params)) case$params else control$params
@@ -229,12 +229,12 @@ for (case in fx$cases) {
                       case$method_id, "fit", "prediction")
         testthat::expect_identical(predict(restored, evaluate), predict(fitted, evaluate))
       }
-      if (!is.null(case$selected_indices)) {
-        testthat::expect_equal(n4m_selected_indices(fitted), case$selected_indices + 1)
+      if (!is.null(fresh$selected_indices)) {
+        testthat::expect_equal(n4m_selected_indices(fitted), fresh$selected_indices + 1)
         testthat::expect_identical(n4m_selected_indices(restored), n4m_selected_indices(fitted))
       }
-      if (!is.null(case$transform)) {
-        check_numeric(n4m_estimator_transform(fitted, fx$x_test), case$transform, 1e-9,
+      if (!is.null(fresh$transform)) {
+        check_numeric(n4m_estimator_transform(fitted, fx$x_test), fresh$transform, 1e-9,
                       case$method_id, "fit", "transform")
       }
       if (!is.null(case$classes)) {

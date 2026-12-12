@@ -35,7 +35,7 @@ Current selection uses p <= alpha without multiplicity correction; Benjamini--Ho
 
 ### Implementation
 
-`cpp/src/core/randomization_selection.cpp` applies the unadjusted per-variable cutoff `p <= alpha`. No published implementation of this per-variable response-permutation test of PLS coefficients was found (plsVarSel, pls, mvdalab and auswahl were checked). Primary reference: the paper-derived procedure restated from R pls `simpls.fit` on the native permutations (shared draws). Secondary reference: the same test on base R `sample()` permutations, known-divergence (another realisation of the null distribution). False-discovery-rate control such as Benjamini--Hochberg is advisable for many simultaneous tests but is not implemented here.
+The native selector uses a continuous seeded SplitMix64 stream. The null calibration checks a coarse Kolmogorov–Smirnov bound across independent null datasets. No published implementation of this per-variable PLS coefficient permutation selector was identified. The unadjusted cutoff is p <= alpha.
 
 ### Sources and provenance
 
@@ -67,9 +67,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit with shared SplitMix64 response permutations. The maximum coefficient magnitude across responses defines the feature statistic.
-
-- 📐 **`ref.r_pls_stats`** (R · r_sample) — `pls+stats` 2.8.5+4.3.3 · diagnostic comparison — Base R: SIMPLS coefficients vs permuted-Y null distribution. Selects features with empirical p-value < alpha. Same idea as pls4all's randomization_test selector.
+- No executable parity reference was resolved in this build; consult the registry metadata and the bibliographic source above.
 
 :::
 

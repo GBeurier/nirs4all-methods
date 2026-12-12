@@ -221,3 +221,7 @@ double student_t_upper(double t, double df) noexcept {
 extern "C" double n4m_chi2_quantile_c(double tail, double df, int upper) {
     return n4m::core::distributions::chi2_quantile(tail, df, upper != 0);
 }
+
+extern "C" double n4m_chi2_cdf_c(double value, double df) {
+    return n4m::core::distributions::regularized_gamma_p(0.5 * df, 0.5 * value);
+}

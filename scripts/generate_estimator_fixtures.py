@@ -209,6 +209,7 @@ def qualification_params(cls) -> dict:
         roles.AomChainScores: {"cv": 3, "ridge_lambdas": [0.125, 1.0]},
         roles.ClusterJaccardMatrix: {"n_clusters_a": 3, "n_clusters_b": N_GROUPS},
         roles.RaggedSummary: {"offsets": [0, 7, 18, 36]},
+        roles.TransferMetrics: {"paired": True},
         roles.Ranking: {"method": "trueskill_1v1"},
     }
     return {**params, **required.get(cls, {})}

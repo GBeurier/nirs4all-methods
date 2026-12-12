@@ -12,6 +12,12 @@ ABI 2.28 entry points keep their exact 2.28 signatures and refuse, so a caller
 built on the 2.28 header gets a clean error instead of a call with the wrong
 argument list.
 
+- `n4m_domain_adaptation_transfer_metrics_compute_v2` accepts an explicit
+  pairing flag and writes `n4m_transfer_metrics_v2_t`, which adds
+  `covariance_similarity`. The legacy symbol preserves its result layout and
+  historical covariance value in the legacy field. Both entry points correct
+  trustworthiness and require `1 <= k_neighbors < min(rows) / 2`.
+
 - `n4m_transform_airpls_create_v2(out, lam, max_iter, tol, edge_fraction,
   edge_weight)` in `n4m/transform/baseline.h`: the authors' airPLS.m edge
   weights (wep, p; `edge_fraction` in [0, 0.5], `edge_weight` >= 0). The

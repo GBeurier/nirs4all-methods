@@ -13,14 +13,14 @@
  *   0  N4M_X_OUTLIER_MAHALANOBIS         Empirical-cov Mahalanobis distance.
  *                                          Threshold default = sqrt(chi²_0.975(p)).
  *   1  N4M_X_OUTLIER_ROBUST_MAHALANOBIS  Mahalanobis with MinCovDet
- *                                          (simplified FAST-MCD).
+ *                                          (FAST-MCD).
  *   2  N4M_X_OUTLIER_PCA_RESIDUAL        Q-statistic (sum sq. reconstruction
  *                                          residual). Threshold default =
  *                                          95th percentile of training Q.
  *   3  N4M_X_OUTLIER_PCA_LEVERAGE        Hotelling T² in PCA score space.
  *                                          Threshold default = 95th percentile
  *                                          of training T².
- *   4  N4M_X_OUTLIER_ISOLATION_FOREST    Sklearn-style ensemble. Threshold
+ *   4  N4M_X_OUTLIER_ISOLATION_FOREST    Isolation ensemble. Threshold
  *                                          set by contamination quantile.
  *   5  N4M_X_OUTLIER_LOF                 Local Outlier Factor (k=min(20,n-1)).
  *                                          Threshold set by contamination
@@ -34,6 +34,7 @@
 
 #include <stdint.h>
 
+#include "core/common/draws.h"
 #include "n4m/n4m.h"
 
 #ifdef __cplusplus
@@ -69,7 +70,7 @@ typedef struct n4m_filter_x_outlier_state_t n4m_filter_x_outlier_state_t;
  *   use_threshold   — non-zero overrides the method's default threshold
  *                     with ``threshold``
  *   threshold       — user-supplied threshold value (Mahalanobis distance,
- *                     Q, T², iforest mean-depth, or LOF as applicable)
+ *                     Q, T², isolation anomaly score, or LOF as applicable)
  *   n_components    — PCA component count for pca_* / mahalanobis_* paths;
  *                     <= 0 selects min(rows-1, cols, default_cap)
  *   contamination   — outlier fraction in (0, 0.5] (default 0.1) for
@@ -97,6 +98,11 @@ void n4m_filter_x_outlier_state_free(n4m_filter_x_outlier_state_t* state);
 n4m_status_t n4m_filter_x_outlier_state_fit(
     n4m_filter_x_outlier_state_t* state,
     const double* X, int64_t rows, int64_t cols);
+
+/* Recorded draws are consumed only by robust Mahalanobis. */
+n4m_status_t n4m_filter_x_outlier_state_fit_draws(
+    n4m_filter_x_outlier_state_t* state,
+    const double* X, int64_t rows, int64_t cols, n4m_draws* draws);
 
 int n4m_filter_x_outlier_state_is_fitted(
     const n4m_filter_x_outlier_state_t* state);

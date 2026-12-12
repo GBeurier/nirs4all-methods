@@ -693,30 +693,6 @@
         "version": "2.8.5"
       }
     },
-    "randomization_select": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit with shared SplitMix64 response permutations. The maximum coefficient magnitude across responses defines the feature statistic.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_pls_stats": {
-        "comparison": "diagnostic",
-        "id": "r_pls_stats",
-        "language": "R",
-        "library": "pls+stats",
-        "notes": "Base R: SIMPLS coefficients vs permuted-Y null distribution. Selects features with empirical p-value < alpha. Same idea as pls4all's randomization_test selector.",
-        "quality": "strict",
-        "role": "r_sample",
-        "tolerance": 0.0,
-        "version": "2.8.5+4.3.3"
-      }
-    },
     "recursive_pls": {
       "ref.python_scikit_learn": {
         "id": "python_scikit_learn",

@@ -12,7 +12,7 @@ from ctypes import (
     c_int64, c_size_t, c_uint8, c_uint32, c_uint64, c_void_p,
 )
 
-from ._types import MixedEffectsOptionsV1, MixedEffectsSummaryV1, FanovaOptionsV1, FanovaSummaryV1, MatrixView, LinearPredictorSpec, SerializedModelInfoV1, SerializedPipelineInfoV1, FilterStats, OptimizerOptions, RankingOptionsV1, SplitResult, TransferMetrics
+from ._types import MixedEffectsOptionsV1, MixedEffectsSummaryV1, FanovaOptionsV1, FanovaSummaryV1, MatrixView, LinearPredictorSpec, SerializedModelInfoV1, SerializedPipelineInfoV1, FilterStats, OptimizerOptions, RankingOptionsV1, SplitResult, TransferMetrics, TransferMetricsV2
 
 # Symbols: tuple of (symbol_name, argtypes_tuple, restype).
 # restype = None for void; argtypes = () for parameter-less.
@@ -265,6 +265,7 @@ SYMBOLS = (
     ("n4m_domain_adaptation_slope_bias_is_fitted", (c_void_p, POINTER(c_int)), c_int),
     ("n4m_domain_adaptation_slope_bias_transform", (c_void_p, POINTER(c_double), c_int64, POINTER(c_double)), c_int),
     ("n4m_domain_adaptation_transfer_metrics_compute", (MatrixView, MatrixView, c_int32, c_int32, c_uint64, POINTER(TransferMetrics)), c_int),
+    ("n4m_domain_adaptation_transfer_metrics_compute_v2", (MatrixView, MatrixView, c_int32, c_int32, c_uint64, c_int, POINTER(TransferMetricsV2)), c_int),
     ("n4m_dtype_size", (c_int,), c_size_t),
     ("n4m_dtype_to_string", (c_int,), c_void_p),
     ("n4m_ensemble_aom_operator_pls_stack_fit", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_int32, c_int32, POINTER(c_int32), c_int64, POINTER(c_int32), c_int64, POINTER(c_double), c_int64, c_double, c_double, POINTER(c_void_p)), c_int),

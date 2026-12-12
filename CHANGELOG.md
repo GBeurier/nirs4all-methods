@@ -207,6 +207,18 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Fixed
 
+- Transfer metrics correct trustworthiness and reject neighbor counts at
+  or above half the shorter domain. Set `paired=true` to compute linear CKA
+  on corresponding centered rows. The separate-PCA covariance metric is
+  returned as `covariance_similarity` by the v2 API and bindings.
+- PLS randomization consumes each permutation from one continuous SplitMix64
+  stream. Seeded p-values and selected features can change.
+- Robust Mahalanobis uses multi-start FAST-MCD with exact chi-square
+  quantiles and reweighting. Isolation Forest uses the paper anomaly score,
+  with the same automatic contamination rank. Convert a supplied old cutoff
+  `t` to `2^-t`. LOF excludes the training observation by index, including
+  when other training observations have identical features.
+
 - Local SNV computes variance from centered window values, preserving
   small wavelength differences at large offsets.
 - Normalize leaves zero columns at zero in default L2 mode and maps

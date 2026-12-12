@@ -108,25 +108,8 @@ static double percentile_linear(double* sorted_buf, int64_t n, double pct) {
     return sorted_buf[lo] * (1.0 - w) + sorted_buf[hi] * w;
 }
 
-/* ---------------------------------------------------------------------------
- * Quantile of training scores ranked low→high used for contamination-based
- * thresholds (iforest / lof). For LOF higher = more anomalous; the
- * threshold is the (1 - contamination) quantile. For iforest lower =
- * more anomalous (mean-path length); the threshold is the contamination
- * quantile (so values <= threshold are flagged as outliers).
- * ------------------------------------------------------------------------- */
-static double contamination_quantile_low(double* sorted_buf, int64_t n,
-                                          double contamination) {
-    if (n <= 0) return 0.0;
-    qsort(sorted_buf, (size_t)n, sizeof(double), dbl_cmp);
-    /* Pick the floor index so exactly ``contamination * n`` (rounded down)
-     * samples sit at or below the threshold. */
-    int64_t idx = (int64_t)floor(contamination * (double)n);
-    if (idx < 0) idx = 0;
-    if (idx > n - 1) idx = n - 1;
-    return sorted_buf[idx];
-}
-
+/* Upper-tail order statistic. Reversing the historical low-tail isolation depth
+ * preserves its contamination rank and tie rule after exponentiation. */
 static double contamination_quantile_high(double* sorted_buf, int64_t n,
                                            double contamination) {
     if (n <= 0) return 0.0;
@@ -282,7 +265,7 @@ static void mahal_distances_precision(const double* X, int64_t rows,
 
 static n4m_status_t fit_mahalanobis(n4m_filter_x_outlier_state_t* s,
                                       const double* X, int64_t rows,
-                                      int64_t cols, int robust) {
+                                      int64_t cols, int robust, n4m_draws* draws) {
     /* Determine effective dimensionality. */
     int64_t max_components = s->n_components > 0
         ? (int64_t)s->n_components
@@ -326,7 +309,12 @@ static n4m_status_t fit_mahalanobis(n4m_filter_x_outlier_state_t* s,
             free(scores);
             return N4M_ERR_OUT_OF_MEMORY;
         }
-        st = n4m_mcd_fit(s->maha_mcd, X_used, rows, cols_used, s->seed);
+        n4m_draws seeded;
+        if (draws == NULL) {
+            n4m_draws_init_pcg64(&seeded, s->seed);
+            draws = &seeded;
+        }
+        st = n4m_mcd_fit(s->maha_mcd, X_used, rows, cols_used, draws);
         if (st != N4M_OK) { free(scores); return st; }
     } else {
         s->maha_mean   = (double*)malloc((size_t)cols_used * sizeof(double));
@@ -485,12 +473,11 @@ static n4m_status_t fit_iforest(n4m_filter_x_outlier_state_t* s,
     if (scores == NULL) return N4M_ERR_OUT_OF_MEMORY;
     st = n4m_iforest_score(s->iforest, X, rows, cols, scores);
     if (st != N4M_OK) { free(scores); return st; }
-    /* Mean-path scores: lower = more anomalous. Outlier threshold is the
-     * contamination quantile (lower tail). Mask: keep iff score > threshold. */
+    /* Higher paper scores are more anomalous. Keep scores below the cutoff. */
     if (s->use_threshold) {
         s->threshold_value = s->threshold;
     } else {
-        s->threshold_value = contamination_quantile_low(scores, rows,
+        s->threshold_value = contamination_quantile_high(scores, rows,
                                                           s->contamination);
     }
     free(scores);
@@ -508,7 +495,7 @@ static n4m_status_t fit_lof(n4m_filter_x_outlier_state_t* s,
     if (st != N4M_OK) return st;
     double* scores = (double*)malloc((size_t)rows * sizeof(double));
     if (scores == NULL) return N4M_ERR_OUT_OF_MEMORY;
-    st = n4m_lof_score(s->lof, X, rows, cols, scores);
+    st = n4m_lof_training_scores(s->lof, scores);
     if (st != N4M_OK) { free(scores); return st; }
     /* LOF: higher = more anomalous. Outlier threshold is the
      * (1 - contamination) quantile (upper tail). Mask: keep iff score < threshold. */
@@ -529,6 +516,12 @@ static n4m_status_t fit_lof(n4m_filter_x_outlier_state_t* s,
 n4m_status_t n4m_filter_x_outlier_state_fit(
     n4m_filter_x_outlier_state_t* state,
     const double* X, int64_t rows, int64_t cols) {
+    return n4m_filter_x_outlier_state_fit_draws(state, X, rows, cols, NULL);
+}
+
+n4m_status_t n4m_filter_x_outlier_state_fit_draws(
+    n4m_filter_x_outlier_state_t* state,
+    const double* X, int64_t rows, int64_t cols, n4m_draws* draws) {
     if (state == NULL) return N4M_ERR_NULL_POINTER;
     if (rows < 2 || cols < 1) return N4M_ERR_INVALID_ARGUMENT;
     if (X == NULL) return N4M_ERR_NULL_POINTER;
@@ -537,10 +530,10 @@ n4m_status_t n4m_filter_x_outlier_state_fit(
     n4m_status_t st;
     switch (state->method) {
         case N4M_CORE_X_OUTLIER_MAHALANOBIS:
-            st = fit_mahalanobis(state, X, rows, cols, 0);
+            st = fit_mahalanobis(state, X, rows, cols, 0, NULL);
             break;
         case N4M_CORE_X_OUTLIER_ROBUST_MAHALANOBIS:
-            st = fit_mahalanobis(state, X, rows, cols, 1);
+            st = fit_mahalanobis(state, X, rows, cols, 1, draws);
             break;
         case N4M_CORE_X_OUTLIER_PCA_RESIDUAL:
             st = fit_pca_residual(state, X, rows, cols);
@@ -694,7 +687,9 @@ n4m_status_t n4m_filter_x_outlier_state_apply(
             st = n4m_iforest_score(state->iforest, X, rows, cols, scores);
             break;
         case N4M_CORE_X_OUTLIER_LOF:
-            st = n4m_lof_score(state->lof, X, rows, cols, scores);
+            st = n4m_lof_matches_training(state->lof, X, rows, cols)
+                ? n4m_lof_training_scores(state->lof, scores)
+                : n4m_lof_score(state->lof, X, rows, cols, scores);
             break;
         default:
             st = N4M_ERR_INVALID_ARGUMENT;
@@ -705,8 +700,7 @@ n4m_status_t n4m_filter_x_outlier_state_apply(
      *   - mahalanobis/robust: keep iff score <= threshold
      *   - pca_residual:       keep iff score <= threshold
      *   - pca_leverage:       keep iff score <= threshold
-     *   - iforest (mean-path): lower = more anomalous; keep iff score > threshold
-     *   - lof (LOF):           higher = more anomalous; keep iff score < threshold
+     *   - iforest and LOF:    keep iff score < threshold
      */
     int64_t kept = 0;
     for (int64_t i = 0; i < rows; ++i) {
@@ -720,8 +714,6 @@ n4m_status_t n4m_filter_x_outlier_state_apply(
                 keep = (v <= state->threshold_value) ? 1 : 0;
                 break;
             case N4M_CORE_X_OUTLIER_ISOLATION_FOREST:
-                keep = (v > state->threshold_value) ? 1 : 0;
-                break;
             case N4M_CORE_X_OUTLIER_LOF:
                 keep = (v < state->threshold_value) ? 1 : 0;
                 break;

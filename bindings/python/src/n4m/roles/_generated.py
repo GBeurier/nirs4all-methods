@@ -6841,6 +6841,7 @@ class TransferMetrics(NativeProcedure):
         "n_components": "int",
         "k_neighbors": "int",
         "seed": "int",
+        "paired": "bool",
     }
 
     def __init__(
@@ -6849,10 +6850,12 @@ class TransferMetrics(NativeProcedure):
         n_components=10,
         k_neighbors=10,
         seed=None,
+        paired=False,
     ) -> None:
         self.n_components = n_components
         self.k_neighbors = k_neighbors
         self.seed = seed
+        self.paired = paired
 
 
 __all__ = [

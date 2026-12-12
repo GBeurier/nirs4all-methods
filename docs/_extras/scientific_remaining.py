@@ -2852,29 +2852,28 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "utilities_transfer_metrics": _entry(
         "Source–target representation transfer metrics",
-        "This bundle has no single canonical paper. Its components include linear CKA "
-        "(Kornblith et al., 2019, https://proceedings.mlr.press/v97/kornblith19a.html), "
-        "Procrustes analysis (Gower, 1975, https://doi.org/10.1007/BF02291478), and "
-        "trustworthiness (Venna & Kaski, 2001, "
-        "https://doi.org/10.1016/S0893-6080(01)00150-6).",
-        "Source and target are separately centered and reduced by PCA to a common effective "
-        "rank. The result contains centroid distance, linear CKA, Grassmann principal-angle "
-        "distance, RV coefficient, two-dimensional Procrustes disparity, neighborhood "
-        "trustworthiness, a covariance-plus-nearest-cloud spread distance, and source/target "
-        "explained-variance ratios.",
-        "Quantifying several complementary aspects of dataset shift before or after calibration "
-        "transfer.",
-        "The nine values have different scales and directions and should not be collapsed "
-        "without a declared policy. Grassmann is NaN when feature counts differ; Procrustes and "
-        "trustworthiness need enough rows, while spread subsampling depends deterministically "
-        "on `seed`.",
-        "`n4m.domain_adaptation.metrics.transfer_metrics` wraps "
-        "`n4m_domain_adaptation_transfer_metrics_compute`; the PCA/Jacobi and all nine exact "
-        "definitions are in `cpp/src/core/utilities/transfer_metrics.c`.",
-        "https://proceedings.mlr.press/v97/kornblith19a.html; "
-        "https://doi.org/10.1007/BF02291478; "
-        "https://doi.org/10.1016/S0893-6080(01)00150-6; "
-        + _REPO
-        + "cpp/src/core/utilities/transfer_metrics.c",
+        "Kornblith, Norouzi, Lee & Hinton (2019), *Similarity of Neural Network "
+        "Representations Revisited*, PMLR 97, 3519–3529 "
+        "([ICML proceedings](https://proceedings.mlr.press/v97/kornblith19a.html)). "
+        "Venna & Kaski (2001), ICANN, LNCS 2130, 485–491 "
+        "([DOI](https://doi.org/10.1007/3-540-44668-0_68)); Lee & Verleysen (2009), "
+        "*Quality assessment of dimensionality reduction: Rank-based criteria*, "
+        "Neurocomputing 72(7–9), 1431–1443 ([DOI](https://doi.org/10.1016/j.neucom.2008.12.017)).",
+        "Declare equal, corresponding row order with `paired=true`. Linear CKA then "
+        "compares the centered input representations. The separate-PCA covariance "
+        "metric `covariance_similarity` also accepts unpaired domains. Trustworthiness "
+        "compares the common-length prefix of the separately fitted PCA scores and "
+        "requires `1 <= k_neighbors < min(n_source, n_target) / 2`.",
+        "Comparing source and target representations around calibration transfer.",
+        "Unpaired and constant representations yield NaN for CKA. The SDK fits a "
+        "common PCA space for several distances, including centroid distance. "
+        "Native fits PCA separately. Spread subsampling depends on `seed`.",
+        "ABI 2.29 adds `n4m_domain_adaptation_transfer_metrics_compute_v2` and "
+        "`n4m_transfer_metrics_v2_t`. The legacy layout retains its covariance value "
+        "in the historical field. R exposes the paired flag through "
+        "its transfer metrics procedure constructor. The authors' notebook and scikit-learn 1.9.1 "
+        "agree with native CKA and trustworthiness on the three "
+        "ten-row audit matrices. NumPy SVD covers the separate isometric subspace profile.",
+        _REPO + "cpp/src/core/utilities/transfer_metrics.c",
     ),
 }

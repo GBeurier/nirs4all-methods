@@ -32,7 +32,7 @@ Multivariate outlier filter on the design matrix ``X``.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_outlier_detection_x_outlier_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L208) · [`n4m_outlier_detection_x_outlier_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L193) · [`n4m_outlier_detection_x_outlier_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L203) · [`n4m_outlier_detection_x_outlier_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L204) · [`n4m_outlier_detection_x_outlier_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L206). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_outlier_detection_x_outlier_apply`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L214) · [`n4m_outlier_detection_x_outlier_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L196) · [`n4m_outlier_detection_x_outlier_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L206) · [`n4m_outlier_detection_x_outlier_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L207) · [`n4m_outlier_detection_x_outlier_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/outlier_detection.h#L209). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -50,23 +50,23 @@ Source signature: [`XOutlierFilter(method: str = 'mahalanobis', use_threshold: b
 
 ### Bibliographic source
 
-The facade combines distinct methods: Liu, Ting & Zhou (2008), Isolation Forest, DOI 10.1109/ICDM.2008.17 (https://doi.org/10.1109/ICDM.2008.17); Breunig et al. (2000), LOF, DOI 10.1145/342009.335388 (https://doi.org/10.1145/342009.335388); and Rousseeuw & Van Driessen (1999), FAST-MCD, DOI 10.1080/00401706.1999.10485670 (https://doi.org/10.1080/00401706.1999.10485670). Mahalanobis and PCA Q/T² options are classical.
+Liu, Ting & Zhou (2008), *Isolation Forest*, IEEE ICDM, 413–422 ([DOI](https://doi.org/10.1109/ICDM.2008.17)); Breunig, Kriegel, Ng & Sander (2000), *LOF: Identifying Density-Based Local Outliers*, ACM SIGMOD, 93–104 ([DOI](https://doi.org/10.1145/342009.335388)); Rousseeuw & Van Driessen (1999), *A Fast Algorithm for the Minimum Covariance Determinant Estimator*, Technometrics 41(3), 212–223 ([DOI](https://doi.org/10.1080/00401706.1999.10485670)).
 
 ### Mathematical principle
 
-`method` selects empirical Mahalanobis distance, simplified FAST-MCD robust Mahalanobis, PCA residual $Q_i=\|x_i-\hat x_i\|^2$, PCA-score Hotelling-like $T_i^2$, isolation-forest mean path score, or LOF with $k=\min(20,n-1)$. Empirical Mahalanobis uses sample covariance (ddof 1, with a ridge of $10^{-10}$ times the mean variance) and defaults to the square root of the exact 0.975 chi-square quantile at the effective dimension $d$. With $c$ = `n_components` (0 means 20) and $k=\min(c,\max(2,\lfloor n/3\rfloor))$, a training X with more than $k$ columns is first projected on its first $k$ principal components (centred, unscaled), so $d=k$; otherwise $d$ is the column count. PCA scores use training 95th percentiles and forest/LOF use the `contamination` quantile.
+Robust Mahalanobis runs 500 elemental starts, two C-steps, then converges the ten lowest-determinant candidates. The raw covariance is corrected with the exact chi-square median, and distances below the 97.5% chi-square cutoff determine a reweighted, consistency-corrected covariance. Isolation Forest uses the paper score: two to the negative normalized mean path length. LOF uses up to 20 neighbors. It excludes each fitted row by index when scoring the complete fitted matrix in row order.
 
 ### Appropriate uses
 
-Choosing a global, robust, subspace, isolation, or local-density detector under one mask API.
+Empirical and robust Mahalanobis default to the exact chi-square cutoff in the effective PCA dimension. PCA residual and leverage default to their training 95th percentiles. Isolation Forest and LOF keep scores strictly below the contamination order statistic or user cutoff. An old isolation depth cutoff t becomes 2^(-t).
 
 ### Limits and validation
 
-The native robust covariance, isolation forest, and LOF are independent vendored implementations, not calls to scikit-learn and not guaranteed numerically identical. Distance methods are sensitive to scaling; contamination fixes an expected fraction rather than an absolute scientific criterion.
+The full-data MCD search requires a nonsingular support. scikit-learn 1.9.1 MinCovDet agrees on the tested default-cutoff mask and uses a different raw consistency correction, so its distances differ. robustbase 0.99.7 also applies small-sample corrections by default. Isolation Forest matches scikit-learn on the identical-partition profile. LOF uses a fixed neighbor count and stable tie breaks; the paper includes all neighbors tied at the k-distance.
 
 ### Implementation
 
-Python role API `n4m.outlier_detection.XOutlierFilter`; ABI 2 family `n4m_outlier_detection_x_outlier_{create,fit,apply,destroy}`; vendored kernels live under `cpp/src/core/filters/_vendored/`.
+Use the Python or R sample-filter role. Robust Mahalanobis accepts 500 zero-based full row permutations as optional fit-time `draws`. Other modes use their standard fit inputs.
 
 The ABI-2 implementation is the `n4m_outlier_detection_x_outlier_*` lifecycle in libn4m.
 

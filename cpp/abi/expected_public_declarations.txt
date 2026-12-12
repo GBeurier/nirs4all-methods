@@ -247,6 +247,7 @@ n4m_status_t n4m_domain_adaptation_slope_bias_fit( n4m_pp_slope_bias_handle_t* h
 n4m_status_t n4m_domain_adaptation_slope_bias_is_fitted( const n4m_pp_slope_bias_handle_t* handle, int* out_fitted);
 n4m_status_t n4m_domain_adaptation_slope_bias_transform( const n4m_pp_slope_bias_handle_t* handle, const double* y, int64_t n, double* out);
 n4m_status_t n4m_domain_adaptation_transfer_metrics_compute( n4m_matrix_view_t X_source, n4m_matrix_view_t X_target, int32_t n_components, int32_t k_neighbors, uint64_t seed, n4m_transfer_metrics_t* out);
+n4m_status_t n4m_domain_adaptation_transfer_metrics_compute_v2( n4m_matrix_view_t X_source, n4m_matrix_view_t X_target, int32_t n_components, int32_t k_neighbors, uint64_t seed, int paired, n4m_transfer_metrics_v2_t* out);
 size_t n4m_dtype_size(n4m_dtype_t dtype);
 const char* n4m_dtype_to_string(n4m_dtype_t dtype);
 n4m_status_t n4m_ensemble_aom_operator_pls_stack_fit( n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y, int32_t profile, int32_t cv, const int32_t* fold_ids, int64_t n_fold_ids, const int32_t* components, int64_t n_components, const double* alphas, int64_t n_alphas, double std_penalty, double gap_penalty, n4m_method_result_t** out_result);

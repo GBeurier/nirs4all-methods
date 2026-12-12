@@ -19,7 +19,7 @@
 //
 // Tolerances (per the Phase 13 brief):
 //   mahalanobis / pca_leverage / pca_residual / lof : 1e-10 abs / 1e-11 rel.
-//   robust_mahalanobis (FAST-MCD simplified)         : counts within 5
+//   robust_mahalanobis (FAST-MCD)         : counts within 5
 //                                                      (seeded random
 //                                                      ensemble divergence).
 //   isolation_forest (PCG64 vs RandomState)          : counts within 5.
@@ -177,8 +177,7 @@ void test_x_outlier_robust_mahalanobis_smoke() {
     double X[48];
     for (int i = 0; i < 11; ++i) {
         for (int j = 0; j < 4; ++j) {
-            X[i * 4 + j] = 0.1 + 0.02 * static_cast<double>(j)
-                            + 0.01 * static_cast<double>(i);
+            X[i * 4 + j] = std::sin(static_cast<double>((i + 1) * (j + 1)));
         }
     }
     for (int j = 0; j < 4; ++j) X[11 * 4 + j] = 8.0;
@@ -194,6 +193,34 @@ void test_x_outlier_robust_mahalanobis_smoke() {
                      == N4M_OK);
     N4M_TEST_REQUIRE(stats.n_samples == 12);
     N4M_TEST_REQUIRE(mask[11] == 0);
+    n4m_outlier_detection_x_outlier_destroy(h);
+}
+
+void test_x_outlier_isolation_score() {
+    double X[] = {0, 0, 0, 10};
+    auto view = make_rowmajor_view(X, 4, 1);
+    n4m_filter_x_outlier_handle_t* h = nullptr;
+    N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_create(
+        &h, METHOD_ISOLATION_FOREST, 1, 0.55, 0, 0.1, 42, 16, 4) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_fit(h, view) == N4M_OK);
+    std::uint8_t mask[4]{};
+    N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_apply(h, view, mask, nullptr) == N4M_OK);
+    N4M_TEST_REQUIRE(mask[0] == 1 && mask[1] == 1 && mask[2] == 1 && mask[3] == 0);
+    n4m_outlier_detection_x_outlier_destroy(h);
+}
+
+void test_x_outlier_lof_duplicate_training_rows() {
+    std::vector<double> X(24, 0.0);
+    X.back() = 10.0;
+    auto view = make_rowmajor_view(X.data(), 24, 1);
+    n4m_filter_x_outlier_handle_t* h = nullptr;
+    N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_create(
+        &h, METHOD_LOF, 1, 1.5, 0, 0.1, 42, 100, 256) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_fit(h, view) == N4M_OK);
+    std::uint8_t mask[24]{};
+    N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_apply(h, view, mask, nullptr) == N4M_OK);
+    for (int i = 0; i < 23; ++i) N4M_TEST_REQUIRE(mask[i] == 1);
+    N4M_TEST_REQUIRE(mask[23] == 0);
     n4m_outlier_detection_x_outlier_destroy(h);
 }
 
@@ -397,6 +424,9 @@ void register_filter_x_outlier_tests(n4m_testing::Runner& r) {
             test_x_outlier_pca_leverage_smoke);
     r.run("filter_x_outlier_isolation_forest_smoke",
             test_x_outlier_isolation_forest_smoke);
+    r.run("filter_x_outlier_isolation_score", test_x_outlier_isolation_score);
+    r.run("filter_x_outlier_lof_duplicate_training_rows",
+          test_x_outlier_lof_duplicate_training_rows);
     r.run("filter_x_outlier_lof_smoke",
             test_x_outlier_lof_smoke);
     r.run("filter_x_outlier_mahalanobis_parity",

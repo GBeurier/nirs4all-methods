@@ -1102,14 +1102,15 @@ n4m_status_t run_transfer_metrics(n4m_context_t* ctx, const Params& params, cons
     n4m_status_t st = row_major_f64(ctx, *in.X, "X", source_rows, source);
     if (st == N4M_OK) st = row_major_f64(ctx, *in.X_target, "target_domain", target_rows, target);
     if (st != N4M_OK) return st;
-    n4m_transfer_metrics_t m{};
-    st = n4m_domain_adaptation_transfer_metrics_compute(
+    n4m_transfer_metrics_v2_t m{};
+    st = n4m_domain_adaptation_transfer_metrics_compute_v2(
         source, target, to_i32(params.get_int("n_components")),
-        to_i32(params.get_int("k_neighbors")), seed_of(params), &m);
+        to_i32(params.get_int("k_neighbors")), seed_of(params), params.get_bool("paired"), &m);
     if (st != N4M_OK) return failed(ctx, params, st);
     auto result = std::make_unique<n4m_method_result_s>();
     result->set_scalar("centroid_distance", m.centroid_distance);
     result->set_scalar("cka_similarity", m.cka_similarity);
+    result->set_scalar("covariance_similarity", m.covariance_similarity);
     result->set_scalar("grassmann_distance", m.grassmann_distance);
     result->set_scalar("rv_coefficient", m.rv_coefficient);
     result->set_scalar("procrustes_disparity", m.procrustes_disparity);

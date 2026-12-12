@@ -209,6 +209,12 @@ class TransferMetrics(Structure):
     ]
 
 
+class TransferMetricsV2(Structure):
+    """Mirror of :c:struct:`n4m_transfer_metrics_v2_t`."""
+
+    _fields_ = [*TransferMetrics._fields_, ("covariance_similarity", c_double)]
+
+
 class OptimizerOptions(Structure):
     """Mirror of :c:struct:`n4m_optimizer_options_t` (native HPO optimizer).
 

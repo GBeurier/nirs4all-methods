@@ -1112,11 +1112,12 @@ const std::map<std::string, Direct>& generic_checks() {
         {"utilities.transfer_metrics",
          [](n4m_context_t*, const n4m_params_t* p, const n4m_fit_inputs_v1_t& in,
             const n4m_method_result_t* r) {
-             n4m_transfer_metrics_t m{};
-             CHECK(n4m_domain_adaptation_transfer_metrics_compute(
+             n4m_transfer_metrics_v2_t m{};
+             CHECK(n4m_domain_adaptation_transfer_metrics_compute_v2(
                        *in.X, *in.X_target, pi32(p, "n_components"), pi32(p, "k_neighbors"),
-                       static_cast<uint64_t>(pint(p, "seed")), &m) == N4M_OK);
-             CHECK(r->scalars.size() == 9);
+                       static_cast<uint64_t>(pint(p, "seed")), 0, &m) == N4M_OK);
+             CHECK(r->scalars.size() == 10);
+             CHECK(scalar_is(r, "covariance_similarity", m.covariance_similarity));
              CHECK(scalar_is(r, "centroid_distance", m.centroid_distance));
              CHECK(scalar_is(r, "cka_similarity", m.cka_similarity));
              CHECK(scalar_is(r, "grassmann_distance", m.grassmann_distance));
@@ -1228,6 +1229,9 @@ void conformance(n4m_context_t* ctx, const Inputs& inputs, int32_t index, int32_
     if (current_ == "augmentation.environmental.temperature") {
         CHECK(n4m_params_set_bool(params, "use_temp_range", 1) == N4M_OK);
     }
+    if (current_ == "utilities.transfer_metrics") {
+        CHECK(n4m_params_set_int(params, "k_neighbors", 3) == N4M_OK);
+    }
     if (current_ == "augmentation.environmental.moisture") {
         CHECK(n4m_params_set_bool(params, "use_aw_range", 1) == N4M_OK);
     }
@@ -1278,6 +1282,8 @@ void conformance(n4m_context_t* ctx, const Inputs& inputs, int32_t index, int32_
     if (requires_params) {
         CHECK(run(ctx, index, nullptr, in, defaults) == N4M_ERR_INVALID_ARGUMENT);
         CHECK(std::strstr(n4m_context_last_error(ctx), "missing required parameter") != nullptr);
+    } else if (current_ == "utilities.transfer_metrics") {
+        CHECK(run(ctx, index, nullptr, in, defaults) == N4M_ERR_INVALID_ARGUMENT);
     } else {
         CHECK(run(ctx, index, nullptr, in, defaults) == N4M_OK);
     }

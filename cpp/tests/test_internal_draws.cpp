@@ -254,6 +254,47 @@ void test_external_refusals() {
     DCHECK(refused(mismatched.validate(ctx), ctx, "add up"));
 }
 
+void test_randomization_null_calibration() {
+    constexpr int n = 20;
+    constexpr int replicates = 300;
+    std::mt19937_64 rng(20261212);
+    std::normal_distribution<double> normal;
+    n4m_context_t* ctx = nullptr;
+    n4m_config_t* cfg = nullptr;
+    DCHECK(n4m_context_create(&ctx) == N4M_OK);
+    DCHECK(n4m_config_create(&cfg) == N4M_OK);
+    DCHECK(n4m_config_set_n_components(cfg, 1) == N4M_OK);
+    std::vector<double> p_values;
+    for (int seed = 0; seed < replicates; ++seed) {
+        double x[n], y[n];
+        for (int i = 0; i < n; ++i) {
+            x[i] = normal(rng);
+            y[i] = normal(rng);
+        }
+        n4m_matrix_view_t X{}, Y{};
+        DCHECK(n4m_matrix_view_init_rowmajor(&X, x, n, 1, N4M_DTYPE_F64) == N4M_OK);
+        DCHECK(n4m_matrix_view_init_rowmajor(&Y, y, n, 1, N4M_DTYPE_F64) == N4M_OK);
+        n4m_method_result_t* result = nullptr;
+        DCHECK(n4m_feature_selection_randomization_select(
+                   ctx, cfg, &X, &Y, 99, static_cast<std::uint64_t>(seed), 0.05, &result) == N4M_OK);
+        const double* p = nullptr;
+        std::int64_t rows = 0, cols = 0;
+        DCHECK(n4m_method_result_get_double_matrix(result, "p_values", &p, &rows, &cols) == N4M_OK);
+        if (p && rows * cols == 1) p_values.push_back(p[0]);
+        n4m_method_result_destroy(result);
+    }
+    n4m_config_destroy(cfg);
+    n4m_context_destroy(ctx);
+    DCHECK(p_values.size() == replicates);
+    std::sort(p_values.begin(), p_values.end());
+    double ks = 0.0;
+    for (std::size_t i = 0; i < p_values.size(); ++i) {
+        ks = std::max({ks, p_values[i] - static_cast<double>(i) / replicates,
+                       static_cast<double>(i + 1) / replicates - p_values[i]});
+    }
+    DCHECK(ks < 0.10);
+}
+
 }  // namespace
 
 int run_internal_draws_tests();
@@ -265,6 +306,7 @@ int run_internal_draws_tests() {
     test_custom_engine();
     test_external_accepts();
     test_external_refusals();
+    test_randomization_null_calibration();
     std::printf("internal draws facade: %d failure(s)\n", g_failures - before);
     return g_failures - before;
 }

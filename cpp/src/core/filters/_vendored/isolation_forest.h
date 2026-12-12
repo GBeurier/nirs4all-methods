@@ -17,11 +17,7 @@
  *       c(n) = 2 * (ln(n - 1) + 0.5772156649) - 2 * (n - 1) / n
  *
  *   - Average path length E_h is averaged across trees, then normalised
- *     score = -E_h / c(max_samples). sklearn's ``score_samples`` returns
- *     ``-2^(-E_h / c(max_samples))`` (negated anomaly score); here we
- *     keep the unsigned form because the XOutlierFilter uses
- *     contamination quantile thresholding rather than the sklearn
- *     score sign convention.
+ *     score = 2^(-E_h / c(max_samples)); higher scores indicate anomalies.
  *
  *   - For deterministic / parity output we use PCG64 from
  *     core/common/rng_pcg64.h, seeded from the caller-supplied uint64.
@@ -55,11 +51,7 @@ n4m_status_t n4m_iforest_fit(n4m_iforest_t* f,
                               uint64_t seed);
 
 /* Score samples in ``X`` (rows, cols). For each sample writes the
- * normalised mean path length (lower = more anomalous) to ``scores[rows]``.
- *
- * The sklearn-equivalent ``score_samples`` (negated) is then
- *   ``- 2 ** (- score[i])``; our pca/iforest test path uses the unsigned
- * mean depth directly for thresholding by contamination quantile. */
+ * positive anomaly score to scores[rows]. */
 n4m_status_t n4m_iforest_score(const n4m_iforest_t* f,
                                 const double* X, int64_t rows, int64_t cols,
                                 double* scores);

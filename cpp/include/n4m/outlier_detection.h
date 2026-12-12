@@ -190,6 +190,9 @@ typedef enum n4m_filter_x_outlier_method_t {
 } n4m_filter_x_outlier_method_t;
 
 typedef struct n4m_filter_x_outlier_handle_t n4m_filter_x_outlier_handle_t;
+/* For Isolation Forest, an absolute threshold is on the positive anomaly
+ * score (1 is most anomalous). Convert a historical depth cutoff t to 2^-t.
+ */
 N4M_API n4m_status_t n4m_outlier_detection_x_outlier_create(
     n4m_filter_x_outlier_handle_t** out,
     int32_t  method,
@@ -205,6 +208,9 @@ N4M_API n4m_status_t n4m_outlier_detection_x_outlier_fit(
     n4m_filter_x_outlier_handle_t* handle, n4m_matrix_view_t X);
 N4M_API n4m_status_t n4m_outlier_detection_x_outlier_is_fitted(
     const n4m_filter_x_outlier_handle_t* handle, int* out_fitted);
+/* LOF uses transductive scores for the full fitted matrix in its original
+ * row order. Other matrices are scored as novelty queries.
+ */
 N4M_API n4m_status_t n4m_outlier_detection_x_outlier_apply(
     const n4m_filter_x_outlier_handle_t* handle,
     n4m_matrix_view_t X,

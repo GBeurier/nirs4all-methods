@@ -17,7 +17,9 @@
  *   3. Compute the nine metrics over the resulting (Z_src, U_src, Z_tgt, U_tgt):
  *
  *        centroid_distance      Euclidean distance between PCA-space means
- *        cka_similarity         Linear CKA on the centered covariance matrices
+ *        cka_similarity         Linear CKA on independently centered inputs
+ *                               when rows are explicitly paired; NaN otherwise.
+ *        covariance_similarity  n4m covariance similarity on separate PCA scores.
  *        grassmann_distance     sqrt(sum(theta^2)) of the principal angles
  *                               between the two PCA subspaces in the original
  *                               feature space (defined only when both datasets
@@ -27,7 +29,7 @@
  *                               two PCA components (matches scipy.spatial.procrustes
  *                               disparity)
  *        trustworthiness        Neighbourhood preservation between Z_src and
- *                               Z_tgt for k = min(k_neighbors, n - 2),
+ *                               Z_tgt for k = k_neighbors < n/2,
  *                               n = min(n_src, n_tgt)
  *        spread_distance        ||cov(Z_s) - cov(Z_t)||_F  +  mean min Euclidean
  *                               distance between subsampled point clouds
@@ -41,7 +43,7 @@
  * Status semantics follow the universal rules at the top of n4m.h:
  *
  *   - N4M_ERR_NULL_POINTER         X.data, source data, or out is NULL.
- *   - N4M_ERR_INVALID_ARGUMENT     n_components < 1, k_neighbors < 2, or
+ *   - N4M_ERR_INVALID_ARGUMENT     n_components < 1, k_neighbors outside [1, min(n_src, n_tgt)/2), or
  *                                  either dataset has fewer than 2 rows.
  *   - N4M_ERR_OUT_OF_MEMORY        scratch allocation failed.
  *   - N4M_ERR_NUMERICAL_FAILURE    eigendecomposition did not converge in
@@ -60,11 +62,12 @@
 extern "C" {
 #endif
 
-/* Per-metric result struct. Mirrors the public n4m_transfer_metrics_t one-to-one
+/* Per-metric result struct. Carries the public v2 values
  * but lives in the internal layer to keep the public ABI consumer-only. */
 typedef struct n4m_transfer_metrics_result_t {
     double centroid_distance;
     double cka_similarity;
+    double covariance_similarity;
     double grassmann_distance;
     double rv_coefficient;
     double procrustes_disparity;
@@ -87,6 +90,7 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
     int32_t n_components,
     int32_t k_neighbors,
     uint64_t seed,
+    int paired,
     n4m_transfer_metrics_result_t* out);
 
 #ifdef __cplusplus

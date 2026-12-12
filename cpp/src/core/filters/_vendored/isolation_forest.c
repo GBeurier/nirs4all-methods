@@ -279,7 +279,6 @@ n4m_status_t n4m_iforest_score(const n4m_iforest_t* f,
     if (cols != f->cols) return N4M_ERR_SHAPE_MISMATCH;
     if (f->n_trees == 0) return N4M_ERR_NOT_FITTED;
     const double cn = iforest_path_length_c(f->max_samples);
-    const double denom = (cn > 0.0) ? cn : 1.0;
     for (int64_t r = 0; r < rows; ++r) {
         const double* row = X + (size_t)r * (size_t)cols;
         double sum = 0.0;
@@ -287,7 +286,7 @@ n4m_status_t n4m_iforest_score(const n4m_iforest_t* f,
             sum += tree_path_length(&f->trees[t], row, cols);
         }
         const double mean_h = sum / (double)f->n_trees;
-        scores[r] = mean_h / denom;
+        scores[r] = cn > 0.0 ? exp2(-mean_h / cn) : 0.5;
     }
     return N4M_OK;
 }

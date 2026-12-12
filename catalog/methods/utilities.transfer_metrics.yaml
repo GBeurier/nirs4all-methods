@@ -6,6 +6,7 @@ subcategory: "general"
 since_abi: "1.0.0"
 abi_symbols:
   - "n4m_domain_adaptation_transfer_metrics_compute"
+  - "n4m_domain_adaptation_transfer_metrics_compute_v2"
 tu:
   - "cpp/src/core/utilities/transfer_metrics.c"
 headers:
@@ -18,9 +19,25 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "scikit-learn"
+      version: "1.9.1"
+      function: "sklearn.manifold.trustworthiness"
+      doi_or_url: "https://scikit-learn.org/1.9/modules/generated/sklearn.manifold.trustworthiness.html"
+    - library: "google-research representation_similarity"
+      version: "4f8b1d34ffe4f6440b4ed5a14af16b22699e8546"
+      function: "Demo.ipynb feature_space_linear_cka"
+      doi_or_url: "https://github.com/google-research/google-research/blob/4f8b1d34ffe4f6440b4ed5a14af16b22699e8546/representation_similarity/Demo.ipynb"
   tolerances: []
   profiles:
+    - id: "paired_transfer_published_v1"
+      operation: "measure"
+      kind: "independent_reference"
+      reference: "Kornblith et al.'s original notebook and scikit-learn 1.9.1 trustworthiness."
+      scenario: "The audit's three seeded ten-row matrices with independently permuted row order, interpreted as declared pairs, retaining two components."
+      output: "Linear CKA and trustworthiness."
+      metric: "Absolute tolerance 1e-12 and relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_stochastic_defect_references.py:test_transfer_published"
     - id: "rotated_pca_subspace_v1"
       operation: "measure"
       kind: "independent_reference"
@@ -35,10 +52,18 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Venna, J. & Kaski, S. (2001). Neighborhood preservation in nonlinear projection methods: An experimental study. ICANN, LNCS 2130, 485–491. https://doi.org/10.1007/3-540-44668-0_68"
+  - "Lee, J. A. & Verleysen, M. (2009). Quality assessment of dimensionality reduction: Rank-based criteria. Neurocomputing 72(7–9), 1431–1443. https://doi.org/10.1016/j.neucom.2008.12.017"
+  - "Kornblith, S., Norouzi, M., Lee, H. & Hinton, G. (2019). Similarity of Neural Network Representations Revisited. PMLR 97, 3519–3529. https://proceedings.mlr.press/v97/kornblith19a.html"
+notes: |
+  Declare paired rows explicitly with `paired=true`. Equal row counts and corresponding sample order are required. Linear CKA compares the centered input representations, including representations of different feature widths. A constant representation or an unpaired domain yields NaN for CKA.
+  `covariance_similarity` is the n4m covariance-based comparison on separately fitted PCA score matrices and also accepts unpaired domains.
+  Trustworthiness uses the standard rank penalty and requires `1 <= k_neighbors < min(n_source, n_target) / 2`. For unequal domain sizes it compares the common-length row prefixes of the separately fitted PCA scores.
+  The Python SDK uses common-space PCA for several distances (including centroid distance), whereas native fits PCA independently per domain. The older SDK covariance score and spread subsampling have separate semantics. The legacy C layout keeps its original covariance value in the historical field.
 c_surface:
   - "n4m_domain_adaptation_transfer_metrics_compute"
+  - "n4m_domain_adaptation_transfer_metrics_compute_v2"
 estimator:
   kind: "procedure"
   adapter: "transfer_metrics"
@@ -59,6 +84,9 @@ estimator:
       default: 0
       optional: true
       min: 0
+    - name: "paired"
+      type: "bool"
+      default: false
 fq_name: "n4m.domain_adaptation.metrics.transfer_metrics"
 leaf: "transfer_metrics"
 legacy_ids:

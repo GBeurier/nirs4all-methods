@@ -63,11 +63,10 @@ N4M_API n4m_status_t n4m_domain_adaptation_epo_n_components(
  * 21. Phase 20 — Transfer metrics utility (n4m_transfer_*)
  * ============================================================================
  *
- * `n4m_domain_adaptation_transfer_metrics_compute` computes nine alignment metrics between two
- * datasets (source and target), as defined in
- * nirs4all/analysis/transfer_metrics.py. The struct is plain-data — every
- * field is a `double`. NaN encodes "metric not applicable" (e.g. Grassmann
- * when the two datasets do not share a feature count).
+ * NaN denotes an inapplicable metric. The legacy struct's cka_similarity field
+ * retains its historical covariance-similarity value for binary compatibility.
+ * Use the v2 entry point for explicitly paired linear CKA.
+ * The neighbor count must satisfy 1 <= k_neighbors < min(rows) / 2.
  */
 typedef struct n4m_transfer_metrics_t {
     double centroid_distance;
@@ -88,6 +87,33 @@ N4M_API n4m_status_t n4m_domain_adaptation_transfer_metrics_compute(
     int32_t k_neighbors,
     uint64_t seed,
     n4m_transfer_metrics_t* out);
+
+typedef struct n4m_transfer_metrics_v2_t {
+    double centroid_distance;
+    double cka_similarity;
+    double grassmann_distance;
+    double rv_coefficient;
+    double procrustes_disparity;
+    double trustworthiness;
+    double spread_distance;
+    double evr_source;
+    double evr_target;
+    double covariance_similarity;
+} n4m_transfer_metrics_v2_t;
+
+/* paired=1 declares equal row counts and corresponding rows in the same order.
+ * Linear CKA uses the centered input representations and is NaN when paired=0
+ * or either representation is constant. Covariance similarity uses separately
+ * fitted PCA scores and accepts unpaired domains.
+ */
+N4M_API n4m_status_t n4m_domain_adaptation_transfer_metrics_compute_v2(
+    n4m_matrix_view_t X_source,
+    n4m_matrix_view_t X_target,
+    int32_t n_components,
+    int32_t k_neighbors,
+    uint64_t seed,
+    int paired,
+    n4m_transfer_metrics_v2_t* out);
 
 typedef struct n4m_pp_direct_standardization_handle_t
     n4m_pp_direct_standardization_handle_t;

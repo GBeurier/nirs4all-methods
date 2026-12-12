@@ -10,6 +10,7 @@ extern "C" {
 #endif
 
 double n4m_chi2_quantile_c(double tail, double df, int upper);
+double n4m_chi2_cdf_c(double value, double df);
 
 #ifdef __cplusplus
 }

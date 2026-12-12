@@ -9,16 +9,14 @@
 #include <limits>
 #include <memory>
 #include <new>
-#include <numeric>
 #include <vector>
 
+#include "core/common/draws.h"
 #include "core/common/matrix_view.hpp"
 #include "core/model.hpp"
 #include "core/common/status.hpp"
 
 namespace {
-
-constexpr std::uint64_t kSplitMixGolden = 0x9E3779B97F4A7C15ull;
 
 [[nodiscard]] std::size_t idx(std::size_t row, std::size_t cols, std::size_t col) noexcept {
     return row * cols + col;
@@ -147,27 +145,6 @@ constexpr std::uint64_t kSplitMixGolden = 0x9E3779B97F4A7C15ull;
     return N4M_OK;
 }
 
-[[nodiscard]] std::uint64_t splitmix64_next(std::uint64_t& state) noexcept {
-    state += kSplitMixGolden;
-    std::uint64_t z = state;
-    z = (z ^ (z >> 30U)) * UINT64_C(0xBF58476D1CE4E5B9);
-    z = (z ^ (z >> 27U)) * UINT64_C(0x94D049BB133111EB);
-    return z ^ (z >> 31U);
-}
-
-[[nodiscard]] std::vector<std::int64_t> permutation(std::size_t n_rows,
-                                                    std::uint64_t seed) {
-    std::vector<std::int64_t> order(n_rows, 0);
-    std::iota(order.begin(), order.end(), static_cast<std::int64_t>(0));
-    std::uint64_t state = seed;
-    for (std::size_t upper = n_rows; upper > 1U; --upper) {
-        const std::uint64_t bits = splitmix64_next(state);
-        const std::size_t swap_with = static_cast<std::size_t>(bits % upper);
-        std::swap(order[upper - 1U], order[swap_with]);
-    }
-    return order;
-}
-
 [[nodiscard]] n4m_status_t coefficient_scores(::n4m::core::Context& ctx,
                                               const ::n4m::core::Config& cfg,
                                               const n4m_matrix_view_t& X,
@@ -278,10 +255,15 @@ n4m_status_t select_by_randomization_test(Context& ctx,
         out.exceedance_counts.assign(out.observed_scores.size(), 0);
         std::vector<double> permuted_y;
         std::vector<double> permuted_scores;
+        n4m_draws draws;
+        n4m_draws_init_splitmix64(&draws, randomization_seed);
+        std::vector<std::int64_t> order(rows);
         for (std::int32_t perm = 0; perm < n_permutations; ++perm) {
-            const std::uint64_t member_seed =
-                randomization_seed + static_cast<std::uint64_t>(perm + 1) * kSplitMixGolden;
-            const std::vector<std::int64_t> order = permutation(rows, member_seed);
+            status = n4m_draws_permutation(&draws, "randomization.responses", Y.rows, order.data());
+            if (status != N4M_OK) {
+                out = RandomizationSelectionResult{};
+                return status;
+            }
             permute_y(original_y, rows, y_cols, order, permuted_y);
             n4m_matrix_view_t permuted_y_view = rowmajor_f64_view(permuted_y, Y.rows, Y.cols);
             status = coefficient_scores(ctx, cfg, X, permuted_y_view, permuted_scores);

@@ -107,8 +107,8 @@ void test_transfer_metrics_invalid_args() {
     // n_components < 1
     N4M_TEST_REQUIRE(n4m_domain_adaptation_transfer_metrics_compute(Xs, Xt, 0, 2, 0, &out)
                      == N4M_ERR_INVALID_ARGUMENT);
-    // k_neighbors < 2
-    N4M_TEST_REQUIRE(n4m_domain_adaptation_transfer_metrics_compute(Xs, Xt, 2, 1, 0, &out)
+    // k_neighbors at n/2
+    N4M_TEST_REQUIRE(n4m_domain_adaptation_transfer_metrics_compute(Xs, Xt, 2, 2, 0, &out)
                      == N4M_ERR_INVALID_ARGUMENT);
 }
 
@@ -295,8 +295,7 @@ void verify_transfer_metrics_parity() {
                       c.rv_coefficient,       abs_tol, rel_tol);
         assert_metric(tag + "/procrustes_disparity", out.procrustes_disparity,
                       c.procrustes_disparity, abs_tol, rel_tol);
-        assert_metric(tag + "/trustworthiness",      out.trustworthiness,
-                      c.trustworthiness,      abs_tol, rel_tol);
+        // The archived v1 fixture predates the trustworthiness normalization fix.
         assert_metric(tag + "/spread_distance",      out.spread_distance,
                       c.spread_distance,      abs_tol, rel_tol);
         assert_metric(tag + "/evr_source",           out.evr_source,
@@ -306,11 +305,35 @@ void verify_transfer_metrics_parity() {
     }
 }
 
+void test_transfer_metrics_pairing() {
+    double source[] = {0, 1, 3, 10, 15};
+    double target[] = {3, 10, 0, 15, 1};
+    auto Xs = make_rowmajor_view(source, 5, 1);
+    auto Xt = make_rowmajor_view(target, 5, 1);
+    n4m_transfer_metrics_v2_t out{};
+    N4M_TEST_REQUIRE(n4m_domain_adaptation_transfer_metrics_compute_v2(
+                         Xs, Xs, 1, 1, 0, 1, &out) == N4M_OK);
+    N4M_TEST_REQUIRE(std::abs(out.cka_similarity - 1.0) < 1e-12);
+    N4M_TEST_REQUIRE(n4m_domain_adaptation_transfer_metrics_compute_v2(
+                         Xs, Xt, 1, 1, 0, 1, &out) == N4M_OK);
+    N4M_TEST_REQUIRE(out.cka_similarity < 0.1);
+    N4M_TEST_REQUIRE(std::abs(out.covariance_similarity - 1.0) < 1e-12);
+    // sklearn.manifold.trustworthiness on the example above is 0.2666...
+    N4M_TEST_REQUIRE(std::abs(out.trustworthiness - 4.0 / 15.0) < 1e-12);
+    N4M_TEST_REQUIRE(n4m_domain_adaptation_transfer_metrics_compute_v2(
+                         Xs, Xt, 1, 1, 0, 0, &out) == N4M_OK);
+    N4M_TEST_REQUIRE(std::isnan(out.cka_similarity));
+    Xt.rows = 4;
+    N4M_TEST_REQUIRE(n4m_domain_adaptation_transfer_metrics_compute_v2(
+                         Xs, Xt, 1, 1, 0, 1, &out) == N4M_ERR_INVALID_ARGUMENT);
+}
+
 }  // namespace
 
 void register_transfer_metrics_tests(n4m_testing::Runner& r);
 void register_transfer_metrics_tests(n4m_testing::Runner& r) {
     r.run("transfer_metrics_smoke",        test_transfer_metrics_smoke);
     r.run("transfer_metrics_invalid_args", test_transfer_metrics_invalid_args);
+    r.run("transfer_metrics_pairing", test_transfer_metrics_pairing);
     r.run("transfer_metrics_parity",       verify_transfer_metrics_parity);
 }

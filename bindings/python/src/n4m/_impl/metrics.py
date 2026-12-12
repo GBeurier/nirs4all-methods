@@ -9,7 +9,7 @@ import numpy as np
 from .._errors import check
 from .._ffi import lib
 from .._matrix import as_f64_2d, numpy_to_view
-from .._types import TransferMetrics
+from .._types import TransferMetricsV2
 
 
 def _as_f64_1d(values, name: str) -> np.ndarray:
@@ -114,22 +114,26 @@ def transfer_metrics(
     n_components: int = 10,
     k_neighbors: int = 10,
     seed: int = 0,
+    *,
+    paired: bool = False,
 ) -> dict[str, float]:
+    """Compare domains. Set paired=True for corresponding rows in the same order."""
     source = as_f64_2d(X_source)
     target = as_f64_2d(X_target)
-    out = TransferMetrics()
+    out = TransferMetricsV2()
     check(
-        lib.n4m_domain_adaptation_transfer_metrics_compute(
+        lib.n4m_domain_adaptation_transfer_metrics_compute_v2(
             numpy_to_view(source),
             numpy_to_view(target),
             ctypes.c_int32(int(n_components)),
             ctypes.c_int32(int(k_neighbors)),
             ctypes.c_uint64(int(seed)),
+            ctypes.c_int(bool(paired)),
             ctypes.byref(out),
         ),
-        "n4m_domain_adaptation_transfer_metrics_compute",
+        "n4m_domain_adaptation_transfer_metrics_compute_v2",
     )
-    return {name: float(getattr(out, name)) for name, _ctype in TransferMetrics._fields_}
+    return {name: float(getattr(out, name)) for name, _ctype in TransferMetricsV2._fields_}
 
 
 __all__ = [

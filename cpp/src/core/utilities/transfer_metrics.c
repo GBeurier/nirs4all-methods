@@ -510,11 +510,11 @@ static void matmul_rr(const double* A, const double* B, int64_t r, double* out) 
     }
 }
 
-/* CKA on covariance matrices.
+/* n4m covariance similarity in the two PCA coordinate systems.
  *   numerator   = ||Cov_X · Cov_Y||_F^2
  *   denominator = ||Cov_X · Cov_X||_F  *  ||Cov_Y · Cov_Y||_F
  * Returns NaN when denom is non-positive. */
-static double cka_from_cov(const double* Cx, const double* Cy, int64_t r) {
+static double covariance_similarity(const double* Cx, const double* Cy, int64_t r) {
     if (r <= 0) return nan_value();
     double* T = (double*)malloc((size_t)r * (size_t)r * sizeof(double));
     if (T == NULL) return nan_value();
@@ -530,6 +530,52 @@ static double cka_from_cov(const double* Cx, const double* Cy, int64_t r) {
     const double denom = nx * ny;
     if (denom <= 0.0) return nan_value();
     return (num * num) / denom;
+}
+
+/* Squared Frobenius norm of the cross-product of two centered representations. */
+static double cross_product_sq(const double* X, int64_t p, const double* Y, int64_t q,
+                               int64_t n) {
+    double sum = 0.0;
+    for (int64_t j = 0; j < p; ++j) {
+        for (int64_t k = 0; k < q; ++k) {
+            double dot = 0.0;
+            for (int64_t i = 0; i < n; ++i) {
+                dot += X[(size_t)i * (size_t)p + (size_t)j] *
+                       Y[(size_t)i * (size_t)q + (size_t)k];
+            }
+            sum += dot * dot;
+        }
+    }
+    return sum;
+}
+
+static double row_dot(const double* X, int64_t p, int64_t i, int64_t j) {
+    double sum = 0.0;
+    for (int64_t k = 0; k < p; ++k) sum += X[i * p + k] * X[j * p + k];
+    return sum;
+}
+
+static double linear_cka(const double* X, int64_t p, const double* Y, int64_t q, int64_t n) {
+    double xy = 0.0, xx = 0.0, yy = 0.0;
+    if (p > n || q > n) {
+        /* Example-space Gram products avoid quadratic work in wide spectra. */
+        for (int64_t i = 0; i < n; ++i) {
+            for (int64_t j = 0; j <= i; ++j) {
+                const double x = row_dot(X, p, i, j);
+                const double y = row_dot(Y, q, i, j);
+                const double count = i == j ? 1.0 : 2.0;
+                xy += count * x * y;
+                xx += count * x * x;
+                yy += count * y * y;
+            }
+        }
+    } else {
+        xy = cross_product_sq(X, p, Y, q, n);
+        xx = cross_product_sq(X, p, X, p, n);
+        yy = cross_product_sq(Y, q, Y, q, n);
+    }
+    if (xx == 0.0 || yy == 0.0) return nan_value();
+    return xy / sqrt(xx) / sqrt(yy);
 }
 
 /* RV coefficient on covariance matrices.
@@ -682,24 +728,10 @@ static double procrustes_disparity(const double* Zs, int64_t ns,
  *   Ki = top-k neighbours in source space (excluding i itself).
  *   For each j in Ui \ Ki: penalty += rank_in_source(j) - (k - 1)
  *
- * trust = 1 - 2/Z · penalty,  Z = n · k · (2n - 3k - 1) / 2
- *
- * We compute one (n × n) Euclidean distance row at a time and rank it with
- * a partial selection sort (k tiny relative to n). Memory: O(n) scratch.
+ * trust = 1 - 2 * penalty / (n * k * (2n - 3k - 1)).
  */
 static double trustworthiness(const double* Zs, const double* Zt,
-                              int64_t n, int64_t r,
-                              int32_t k_in) {
-    if (n < 4 || k_in < 1 || r <= 0) {
-        return nan_value();
-    }
-    int32_t k = k_in;
-    if (k > (int32_t)(n - 2)) k = (int32_t)(n - 2);
-    if (k < 2) k = 2;
-    if ((int64_t)k >= n) {
-        return nan_value();
-    }
-
+                              int64_t n, int64_t r, int32_t k) {
     /* Pairwise squared-Euclidean matrices (n × n), row-major. We only need
      * them to compute ranks; sklearn computes one matrix per space. */
     double* Ds = (double*)malloc((size_t)n * (size_t)n * sizeof(double));
@@ -820,7 +852,7 @@ static double trustworthiness(const double* Zs, const double* Zt,
 
     free(Ds); free(Dt); free(idx_buf); free(ranks_s); free(idx_tgt_row);
 
-    const double Zn = (double)n * (double)k * (2.0 * (double)n - 3.0 * (double)k - 1.0) / 2.0;
+    const double Zn = (double)n * (double)k * (2.0 * (double)n - 3.0 * (double)k - 1.0);
     if (Zn <= 0.0) return nan_value();
     return 1.0 - (2.0 / Zn) * penalty;
 }
@@ -1027,6 +1059,7 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
     int32_t n_components,
     int32_t k_neighbors,
     uint64_t seed,
+    int paired,
     n4m_transfer_metrics_result_t* out) {
 
     if (X_src == NULL || X_tgt == NULL || out == NULL) {
@@ -1035,7 +1068,9 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
     if (n_src < 2 || n_tgt < 2 || p_src < 1 || p_tgt < 1) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    if (n_components < 1 || k_neighbors < 2) {
+    const int64_t n_min = (n_src < n_tgt) ? n_src : n_tgt;
+    if (n_components < 1 || k_neighbors < 1 || 2 * (int64_t)k_neighbors >= n_min ||
+        (paired != 0 && paired != 1) || (paired && n_src != n_tgt)) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
 
@@ -1043,6 +1078,7 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
      * consistent struct. */
     out->centroid_distance    = nan_value();
     out->cka_similarity       = nan_value();
+    out->covariance_similarity = nan_value();
     out->grassmann_distance   = nan_value();
     out->rv_coefficient       = nan_value();
     out->procrustes_disparity = nan_value();
@@ -1066,6 +1102,7 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
     center_into(X_tgt, n_tgt, p_tgt, mean_t, Xc_t);
     free(mean_s);
     free(mean_t);
+    if (paired) out->cka_similarity = linear_cka(Xc_s, p_src, Xc_t, p_tgt, n_src);
 
     pca_result_t pca_s; memset(&pca_s, 0, sizeof(pca_s));
     pca_result_t pca_t; memset(&pca_t, 0, sizeof(pca_t));
@@ -1133,13 +1170,13 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
         out->centroid_distance =
             centroid_distance(Zs_aligned, pca_s.n, Zt_aligned, pca_t.n, r_use);
 
-        /* Covariance matrices for CKA / RV. */
+        /* Covariance matrices for covariance similarity and RV. */
         double* Cs = (double*)malloc((size_t)r_use * (size_t)r_use * sizeof(double));
         double* Ct = (double*)malloc((size_t)r_use * (size_t)r_use * sizeof(double));
         if (Cs != NULL && Ct != NULL) {
             if (cov_zz(Zs_aligned, pca_s.n, r_use, Cs) == 0 &&
                 cov_zz(Zt_aligned, pca_t.n, r_use, Ct) == 0) {
-                out->cka_similarity = cka_from_cov(Cs, Ct, r_use);
+                out->covariance_similarity = covariance_similarity(Cs, Ct, r_use);
                 out->rv_coefficient = rv_from_cov(Cs, Ct, r_use);
             }
         }
@@ -1156,7 +1193,6 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
             procrustes_disparity(Zs_aligned, pca_s.n, Zt_aligned, pca_t.n, r_use);
 
         /* Trustworthiness. */
-        const int64_t n_min = (pca_s.n < pca_t.n) ? pca_s.n : pca_t.n;
         out->trustworthiness =
             trustworthiness(Zs_aligned, Zt_aligned, n_min, r_use, k_neighbors);
 

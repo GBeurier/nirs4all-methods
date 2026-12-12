@@ -146,11 +146,11 @@ for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fi
         } else {
             assert.equal(typeof est.predict, "undefined", `${c.method_id} must not predict`);
         }
-        if (c.selected_indices) assert.deepEqual(est.selectedIndices(), c.selected_indices);
+        if (fresh.selected_indices) assert.deepEqual(est.selectedIndices(), fresh.selected_indices);
         if (c.classes) checkClassifier(est, c, REPLAY_TOL, c.method_id);
         checkMask(est, c, c.method_id);
-        if (c.transform) {
-            close(est.transform(xTest).data, c.transform.flat(), REPLAY_TOL, `${c.method_id} transform`);
+        if (fresh.transform) {
+            close(est.transform(xTest).data, fresh.transform.flat(), REPLAY_TOL, `${c.method_id} transform`);
         } else {
             assert.equal(typeof est.transform, "undefined", `${c.method_id} must not transform`);
         }
@@ -172,7 +172,7 @@ for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fi
     const fitted = new Cls(control?.params ?? c.params).fit(fitTrain, target, inputsFor(c.fit_inputs));
     // A refit control replaces the stored outputs whose fresh fit changed.
     const fresh = { ...c };
-    for (const field of ["mask", "predict_labels", "decision_function"]) {
+    for (const field of ["mask", "predict_labels", "decision_function", "selected_indices", "transform"]) {
         if (control?.[field]) fresh[field] = control[field];
     }
     try {

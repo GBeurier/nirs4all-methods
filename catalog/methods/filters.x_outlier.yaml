@@ -15,6 +15,8 @@ tu:
 headers:
   - "cpp/include/n4m/outlier_detection.h"
 carry_along_tu:
+  - "cpp/src/core/common/distributions.cpp"
+  - "cpp/src/core/common/draws.cpp"
   - "cpp/src/core/common/context.cpp"
   - "cpp/src/core/common/status.cpp"
   - "cpp/src/core/common/matrix_view.cpp"
@@ -22,9 +24,41 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "scikit-learn"
+      version: "1.9.1"
+      function: "covariance.MinCovDet, ensemble.IsolationForest, neighbors.LocalOutlierFactor"
+      doi_or_url: "https://scikit-learn.org/1.9/"
+    - library: "robustbase"
+      version: "0.99.7"
+      function: "covMcd"
+      doi_or_url: "https://CRAN.R-project.org/package=robustbase"
   tolerances: []
   profiles:
+    - id: "fast_mcd_recorded_starts_v1"
+      operation: "get_mask"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.9.1 MinCovDet with recorded elemental starts; robustbase covMcd replays the first C-step supports."
+      scenario: "A 61-by-2 matrix with twelve contaminated rows and 500 recorded starting permutations."
+      output: "Default-cutoff mask and measured distance divergences."
+      metric: "Exact mask; distance divergence recorded separately."
+      test: "benchmarks/cross_binding/tests/test_stochastic_defect_references.py:test_mcd_mask_published"
+    - id: "isolation_score_tree_domain_v1"
+      operation: "get_mask"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.9.1 IsolationForest, negated score_samples."
+      scenario: "Four full-sampled rows in two distinct groups, with the same partition for every valid random cut."
+      output: "Anomaly scores bracketed at the native filter's threshold boundary."
+      metric: "Absolute tolerance 1e-12 and relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_stochastic_defect_references.py:test_isolation_score_published"
+    - id: "lof_transductive_duplicates_v1"
+      operation: "get_mask"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.9.1 LocalOutlierFactor, negated negative_outlier_factor_."
+      scenario: "Twenty-three duplicate training rows and a distant point; 20 neighbors."
+      output: "Transductive scores bracketed at the native filter's threshold boundary."
+      metric: "Absolute tolerance 1e-12 and relative tolerance 1e-10."
+      test: "benchmarks/cross_binding/tests/test_stochastic_defect_references.py:test_lof_duplicates_published"
     - id: "mahalanobis_ellipsoid_v1"
       operation: "get_mask"
       kind: "independent_reference"
@@ -47,8 +81,16 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Rousseeuw, P. J. & Van Driessen, K. (1999). A Fast Algorithm for the Minimum Covariance Determinant Estimator. Technometrics 41(3), 212–223. https://doi.org/10.1080/00401706.1999.10485670"
+  - "Croux, C. & Haesbroeck, G. (1999). Influence Function and Efficiency of the Minimum Covariance Determinant Scatter Matrix Estimator. Journal of Multivariate Analysis 71(2), 161–190. https://doi.org/10.1006/jmva.1999.1839"
+  - "Liu, F. T., Ting, K. M. & Zhou, Z.-H. (2008). Isolation Forest. IEEE ICDM, 413–422. https://doi.org/10.1109/ICDM.2008.17"
+  - "Breunig, M. M., Kriegel, H.-P., Ng, R. T. & Sander, J. (2000). LOF: Identifying Density-Based Local Outliers. ACM SIGMOD, 93–104. https://doi.org/10.1145/342009.335388"
+notes: |
+  Robust Mahalanobis runs 500 elemental starts, two C-steps per start, then converges the ten lowest-determinant candidates. The native search operates on the full effective matrix, requires a nonsingular support, and uses the exact chi-square median, 97.5% reweighting, and asymptotic reweighted covariance scaling.
+  Robust Mahalanobis accepts 500 `draws` records in fit, each a zero-based permutation of all rows. scikit-learn 1.9.1 uses a support-fraction correction instead of the native median correction and robustbase applies additional finite-sample corrections by default. Published implementations also use different large-sample scheduling.
+  Isolation Forest returns the positive paper anomaly score and keeps a sample when its score is strictly below the cutoff. The automatic cutoff preserves the historical contamination rank. Convert a supplied old cutoff t to 2^(-t). The reference profile forces identical partitions; different feature sampling, thresholds and the two-point leaf correction can affect unrestricted parity.
+  LOF scores the full fitted matrix in original order transductively, excludes self by index, and uses novelty scoring on other matrices. The fixed neighbor count, stable index tie break and regularized density match the stated scikit-learn profile; the paper includes all ties at the k-distance.
 c_surface:
   - "n4m_outlier_detection_x_outlier_apply"
   - "n4m_outlier_detection_x_outlier_create"
@@ -62,6 +104,7 @@ estimator:
   state: "not_serializable"
   inputs:
     y: "optional"
+    draws: "optional"
   params:
     - name: "method"
       type: "enum"

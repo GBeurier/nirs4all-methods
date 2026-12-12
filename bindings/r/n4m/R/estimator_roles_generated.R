@@ -1996,6 +1996,6 @@ n4m_sweep <- function(cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_comp
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_transfer_metrics <- function(n_components = 10L, k_neighbors = 10L, seed = NULL) {
-  .n4m_estimator("utilities.transfer_metrics", c("generic"), list(n_components = n_components, k_neighbors = k_neighbors, seed = seed))
+n4m_transfer_metrics <- function(n_components = 10L, k_neighbors = 10L, seed = NULL, paired = FALSE) {
+  .n4m_estimator("utilities.transfer_metrics", c("generic"), list(n_components = n_components, k_neighbors = k_neighbors, seed = seed, paired = paired))
 }

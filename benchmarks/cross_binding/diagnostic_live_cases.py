@@ -719,7 +719,7 @@ def cases(make_case):
             lambda source=source, target=target, components=components: transfer(
                 source, target, components
             ),
-            {"n_components": components, "k_neighbors": 3, "seed": 3},
+            {"n_components": components, "k_neighbors": 3, "seed": 3, "paired": True},
             target_domain=target,
             seed=seed,
             rtol=0,

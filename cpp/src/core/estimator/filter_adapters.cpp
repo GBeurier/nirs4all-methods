@@ -16,6 +16,7 @@
 #include <memory>
 #include <vector>
 
+#include "core/estimator/fit_draws.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
 #include "core/filters/composite.h"
@@ -46,6 +47,7 @@ struct FilterKernel {
     n4m_status_t (*apply)(const S*, const Rows&, std::uint8_t*);
     n4m_status_t (*save)(const S*, n4m_state_writer_t*);  // nullptr: not serializable
     n4m_status_t (*load)(S*, n4m_state_reader_t*, std::int64_t n_features);
+    n4m_status_t (*fit_draws)(S*, const Rows&, n4m_draws*) = nullptr;
 };
 
 template <typename S>
@@ -65,7 +67,14 @@ class SampleFilterAdapter final : public Adapter {
         std::vector<double> storage;
         Rows rows{};
         if (st == N4M_OK) st = read(ctx, *in.X, in.Y, storage, rows);
-        if (st == N4M_OK) st = kernel_.fit(state_.get(), rows);
+        if (st == N4M_OK && kernel_.fit_draws && in.draw_lengths != nullptr) {
+            auto draws = fit_draws(in, core::DrawSource::pcg64(0));
+            st = with_fit_draws(ctx, draws, [&](core::DrawSource& source) {
+                return kernel_.fit_draws(state_.get(), rows, source.c());
+            });
+        } else if (st == N4M_OK) {
+            st = kernel_.fit(state_.get(), rows);
+        }
         if (st != N4M_OK) {
             reset();
             return st;
@@ -287,7 +296,10 @@ std::unique_ptr<Adapter> make_filter_x_outlier(const MethodSpec&) {
          [](const S* s, const Rows& r, std::uint8_t* mask) {
              return n4m_filter_x_outlier_state_apply(s, r.data, r.rows, r.cols, mask, nullptr);
          },
-         nullptr, nullptr});
+         nullptr, nullptr,
+         [](S* s, const Rows& r, n4m_draws* draws) {
+             return n4m_filter_x_outlier_state_fit_draws(s, r.data, r.rows, r.cols, draws);
+         }});
 }
 
 std::unique_ptr<Adapter> make_filter_high_leverage(const MethodSpec&) {

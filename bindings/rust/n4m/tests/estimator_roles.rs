@@ -768,13 +768,27 @@ fn replays_the_cross_language_fixture() {
             with_literal["predict"] = serde_json::json!(MBPLS_FRESH_CANONICAL_PREDICT);
             fresh_case = with_literal;
             &fresh_case
-        } else if ["predict", "mask", "predict_labels", "decision_function"]
-            .iter()
-            .any(|field| control.get(field).is_some())
+        } else if [
+            "predict",
+            "mask",
+            "predict_labels",
+            "decision_function",
+            "selected_indices",
+            "transform",
+        ]
+        .iter()
+        .any(|field| control.get(field).is_some())
         {
             // A refit control replaces the stored outputs whose fresh fit changed.
             let mut with_literal = case.clone();
-            for field in ["predict", "mask", "predict_labels", "decision_function"] {
+            for field in [
+                "predict",
+                "mask",
+                "predict_labels",
+                "decision_function",
+                "selected_indices",
+                "transform",
+            ] {
                 if let Some(value) = control.get(field) {
                     with_literal[field] = value.clone();
                 }
