@@ -52,16 +52,16 @@ def test_augmented_rows_are_paired_on_lineage_and_threshold_is_checked():
 
 
 def test_mixed_effects_reference_recomputes_field_specific_budgets():
-    left = {"role": "native", "output": {"fields": {"variances": {"values": [0.5007]}}}}
+    left = {"role": "native", "output": {"fields": {"variances": {"values": [0.500001]}}}}
     right = {"role": "reference", "output": {"fields": {"variances": {"values": [0.5]}}}}
     edge = {"metric": "variances · elementwise_allclose", "status": "pass"}
     scored = qualified_edge(edge, left, right, method="model_selection.mixed_effects")
     assert scored["status"] == "pass"
-    assert scored["validation"]["atol"] == 3e-5
-    assert scored["validation"]["rtol"] == 2e-3
-    assert scored["validation"]["score"] == pytest.approx(0.0007 / 0.00103)
+    assert scored["validation"]["atol"] == 1e-8
+    assert scored["validation"]["rtol"] == 5e-5
+    assert scored["validation"]["score"] == pytest.approx(1e-6 / (1e-8 + 2.5e-5))
 
-    left["output"]["fields"]["variances"]["values"] = [0.502]
+    left["output"]["fields"]["variances"]["values"] = [0.5001]
     scored = qualified_edge(edge, left, right, method="model_selection.mixed_effects")
     assert scored["status"] == "fail"
     assert scored["validation"]["score"] > 1

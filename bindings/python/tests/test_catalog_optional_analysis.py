@@ -24,10 +24,10 @@ _MIXED = json.loads(_FIXTURE.read_bytes())
     reason="requires the mixed-effects backend",
 )
 @pytest.mark.parametrize("case", _MIXED["cases"], ids=lambda case: case["name"])
-def test_mixed_effects_against_statsmodels(case):
+def test_mixed_effects_against_lme4(case):
     assert lib.n4m_mixed_effects_backend_available_v1()
-    assert _MIXED["reference"]["package"] == "statsmodels"
-    assert _MIXED["reference"]["version"] == "0.14.6"
+    assert _MIXED["reference"]["package"] == "lme4"
+    assert _MIXED["reference"]["version"] == "2.0.1"
     result = ca.mixed_effects(
         case["X"],
         case["y"],
@@ -38,23 +38,23 @@ def test_mixed_effects_against_statsmodels(case):
     )
     assert result["state"] == "ready", result
     expected = case["expected"]
-    np.testing.assert_allclose(result["beta"], expected["beta"], rtol=1e-4, atol=1e-5)
+    np.testing.assert_allclose(result["beta"], expected["beta"], rtol=1e-5, atol=1e-8)
     np.testing.assert_allclose(
-        result["variances"], expected["variances"], rtol=2e-3, atol=3e-5
+        result["variances"], expected["variances"], rtol=5e-5, atol=1e-8
     )
     np.testing.assert_allclose(
-        result["covariance"], expected["covariance"], rtol=2e-3, atol=3e-5
+        result["covariance"], expected["covariance"], rtol=5e-5, atol=1e-8
     )
     np.testing.assert_allclose(
         result["standard_errors"],
         np.sqrt(np.diag(expected["covariance"])),
-        rtol=2e-3,
-        atol=3e-5,
+        rtol=5e-5,
+        atol=1e-8,
     )
     assert result["diagnostics"]["log_likelihood"] == pytest.approx(
         expected["log_likelihood"],
         rel=0,
-        abs=1e-4,
+        abs=1e-6,
     )
 
 
@@ -231,9 +231,7 @@ def test_fanova_stock_reference(seed, higher_order, record_property):
 )
 @pytest.mark.parametrize("kind", ["crossed", "nested"])
 @pytest.mark.parametrize("likelihood", ["ml", "reml"])
-def test_mixed_effects_live_statsmodels(kind, likelihood, record_property):
-    from importlib.metadata import version
-
+def test_mixed_effects_live_lme4(kind, likelihood, record_property):
     from parity.generate_mixed_effects_reference import (
         design,
         live_mixed_effects_reference,
@@ -241,7 +239,10 @@ def test_mixed_effects_live_statsmodels(kind, likelihood, record_property):
 
     x, y, groups = design(kind)
     reml = likelihood == "reml"
-    expected = live_mixed_effects_reference(x, y, groups, reml)
+    try:
+        expected = live_mixed_effects_reference(x, y, groups, reml)
+    except (RuntimeError, OSError) as error:
+        pytest.skip(f"the lme4 reference needs R: {error}")
     result = ca.mixed_effects(
         x, y, groups, reml=reml, tolerance=1e-10, max_evaluations=3000
     )
@@ -252,7 +253,7 @@ def test_mixed_effects_live_statsmodels(kind, likelihood, record_property):
     metrics = []
     comparisons = []
     for field in ("beta", "variances", "covariance", "standard_errors"):
-        atol, rtol = (1e-5, 1e-4) if field == "beta" else (3e-5, 2e-3)
+        atol, rtol = (1e-8, 1e-5) if field == "beta" else (1e-8, 5e-5)
         difference = np.abs(result[field] - np.asarray(expected[field]))
         limit = atol + rtol * np.abs(expected[field])
         metrics.append(
@@ -268,7 +269,7 @@ def test_mixed_effects_live_statsmodels(kind, likelihood, record_property):
         {
             "name": "absolute log-likelihood error",
             "value": likelihood_error,
-            "tolerance": 1e-4,
+            "tolerance": 1e-6,
         }
     )
     record_property(
@@ -278,9 +279,10 @@ def test_mixed_effects_live_statsmodels(kind, likelihood, record_property):
                 "label": f"{kind} random intercepts / {likelihood.upper()}",
                 "shape": list(x.shape),
                 "reference": {
-                    "name": "statsmodels MixedLM VCSpec and NumPy GLS",
-                    "language": "Python",
-                    "version": f"statsmodels {version('statsmodels')}, NumPy {np.__version__}",
+                    "name": "R lme4 lmer (bobyqa) and NumPy GLS",
+                    "language": "R",
+                    "version": f"R {expected['versions']['R']}, "
+                    f"lme4 {expected['versions']['lme4']}, NumPy {np.__version__}",
                 },
                 "metrics": metrics,
             }
@@ -288,4 +290,4 @@ def test_mixed_effects_live_statsmodels(kind, likelihood, record_property):
     )
     for field, atol, rtol in comparisons:
         np.testing.assert_allclose(result[field], expected[field], atol=atol, rtol=rtol)
-    assert likelihood_error <= 1e-4
+    assert likelihood_error <= 1e-6

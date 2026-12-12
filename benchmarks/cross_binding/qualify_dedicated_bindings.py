@@ -317,7 +317,7 @@ def verify_optional_scientific_profiles(
                     f"Incomplete, duplicate, or unsuccessful execution of scientific profile: "
                     f"{method}/{profile['id']}"
                 )
-            if profile["id"] == "live_statsmodels_crossed_nested_ml_reml_v1" and len(actual) != len(profile["case_ids"]):
+            if profile["id"] == "live_lme4_crossed_nested_ml_reml_v1" and len(actual) != len(profile["case_ids"]):
                 raise ValueError(f"Missing measured optional scientific cases: {method}/{profile['id']}")
             if actual != recorded.get(profile["id"], []):
                 raise ValueError(f"Dedicated scientific measurements differ: {method}/{profile['id']}")

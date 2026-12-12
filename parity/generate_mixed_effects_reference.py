@@ -1,16 +1,56 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Regenerate deterministic crossed/nested Gaussian LMM development references.
 
-Requires statsmodels==0.14.6. Run with --check-native only when the optional
-mixeff backend is built; ordinary regeneration uses the independent reference.
+Requires R with lme4 (``Rscript`` on PATH, or the R prefix in ``N4M_R_ENV``).
+Run with --check-native only when the optional mixeff backend is built;
+ordinary regeneration uses the independent reference.
 """
 
 import argparse
 import json
 import math
+import os
 import pathlib
+import shutil
+import subprocess
 
 import numpy as np
+
+# lme4 lmer with bobyqa and a large evaluation budget: its variance components
+# agree with an independent dense-likelihood optimum to about 5e-7 relative on
+# these designs, where statsmodels MixedLM with L-BFGS stopped up to 7.8e-4 away
+# while reporting convergence.
+_LME4_SCRIPT = r"""
+suppressPackageStartupMessages({library(lme4); library(jsonlite)})
+a <- fromJSON(file("stdin"))
+X <- as.matrix(a$X); G <- as.matrix(a$groups)
+df <- data.frame(y = a$y, g1 = factor(G[, 1]), g2 = factor(G[, 2]))
+for (j in seq_len(ncol(X))) df[[paste0("x", j)]] <- X[, j]
+fml <- as.formula(paste("y ~ 0 +", paste0("x", seq_len(ncol(X)), collapse = " + "),
+                        "+ (1|g1) + (1|g2)"))
+m <- lmer(fml, data = df, REML = a$reml,
+          control = lmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 1e6),
+                                check.conv.singular = "ignore"))
+vc <- as.data.frame(VarCorr(m))
+cat(toJSON(list(beta = unname(fixef(m)),
+                variances = c(sigma(m)^2, vc$vcov[vc$grp == "g1"], vc$vcov[vc$grp == "g2"]),
+                log_likelihood = as.numeric(logLik(m)),
+                versions = list(R = paste(R.version$major, R.version$minor, sep = "."),
+                                lme4 = as.character(packageVersion("lme4")))),
+           digits = NA, auto_unbox = TRUE))
+"""
+
+
+def _rscript() -> str:
+    prefix = os.environ.get("N4M_R_ENV") or os.environ.get("PLS4ALL_R_ENV")
+    if prefix:
+        candidate = pathlib.Path(prefix) / "bin" / "Rscript"
+        if candidate.is_file():
+            return str(candidate)
+    found = shutil.which("Rscript")
+    if not found:
+        raise RuntimeError("The lme4 reference needs Rscript on PATH or N4M_R_ENV")
+    return found
 
 
 def design(kind):
@@ -44,36 +84,42 @@ def design(kind):
 
 
 def live_mixed_effects_reference(x, y, groups, reml):
-    """Fit the independent Gaussian random-intercept reference."""
-    from statsmodels.regression.mixed_linear_model import MixedLM, VCSpec
-
-    matrices = []
-    colnames = []
-    for j in range(2):
-        ids = sorted(set(groups[:, j]))
-        matrices.append([(groups[:, j, None] == np.array(ids)[None, :]).astype(float)])
-        colnames.append([[str(v) for v in ids]])
-    vc = VCSpec(["term0", "term1"], colnames, matrices)
-    sm = MixedLM(
-        y, x, groups=np.zeros(len(y)), exog_re=np.empty((len(y), 0)), exog_vc=vc
-    ).fit(reml=reml, method="lbfgs", maxiter=2000)
-    # Conditional plug-in GLS covariance, matching the native contract rather
-    # than statsmodels' full observed-Hessian variance-parameter coupling.
-    V = np.eye(len(y)) * sm.scale
-    for variance, mat in zip(sm.vcomp, matrices):
-        V += variance * (mat[0] @ mat[0].T)
+    """Fit the independent Gaussian random-intercept reference (R lme4, bobyqa)."""
+    payload = json.dumps(
+        {
+            "X": x.tolist(),
+            "y": y.tolist(),
+            "groups": groups.tolist(),
+            "reml": bool(reml),
+        }
+    )
+    out = subprocess.run(
+        [_rscript(), "--vanilla", "-e", _LME4_SCRIPT],
+        input=payload,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=300,
+    )
+    fit = json.loads(out.stdout)
+    variances = np.asarray(fit["variances"], dtype=float)
+    # Conditional plug-in GLS covariance from the fitted components (the
+    # native contract), computed independently with NumPy.
+    V = np.eye(len(y)) * variances[0]
+    for variance, j in zip(variances[1:], range(2)):
+        Z = (groups[:, j, None] == np.unique(groups[:, j])[None, :]).astype(float)
+        V += variance * (Z @ Z.T)
     cov = np.linalg.inv(x.T @ np.linalg.solve(V, x))
     return {
-        "beta": sm.fe_params.tolist(),
-        "variances": [sm.scale, *sm.vcomp.tolist()],
+        "beta": list(map(float, fit["beta"])),
+        "variances": variances.tolist(),
         "covariance": cov.tolist(),
-        "log_likelihood": float(sm.llf),
+        "log_likelihood": float(fit["log_likelihood"]),
+        "versions": fit["versions"],
     }
 
 
 def main():
-    import statsmodels
-
     parser = argparse.ArgumentParser()
     parser.add_argument("--check-native", action="store_true")
     parser.add_argument(
@@ -98,20 +144,20 @@ def main():
                 )
                 assert native["state"] == "ready"
                 np.testing.assert_allclose(
-                    native["beta"], expected["beta"], rtol=1e-4, atol=1e-5
+                    native["beta"], expected["beta"], rtol=1e-5, atol=1e-8
                 )
                 np.testing.assert_allclose(
-                    native["variances"], expected["variances"], rtol=2e-3, atol=3e-5
+                    native["variances"], expected["variances"], rtol=5e-5, atol=1e-8
                 )
                 np.testing.assert_allclose(
-                    native["covariance"], expected["covariance"], rtol=2e-3, atol=3e-5
+                    native["covariance"], expected["covariance"], rtol=5e-5, atol=1e-8
                 )
                 assert (
                     abs(
                         native["diagnostics"]["log_likelihood"]
                         - expected["log_likelihood"]
                     )
-                    < 1e-4
+                    < 1e-6
                 )
             fixtures.append(
                 {
@@ -128,11 +174,12 @@ def main():
             {
                 "schema_version": "n4m.mixed-effects-reference/1",
                 "reference": {
-                    "package": "statsmodels",
-                    "version": statsmodels.__version__,
+                    "package": "lme4",
+                    "version": fixtures[0]["expected"]["versions"]["lme4"],
+                    "R": fixtures[0]["expected"]["versions"]["R"],
                     "numpy": np.__version__,
-                    "fit": "MixedLM VCSpec, L-BFGS, maxiter=2000",
-                    "covariance": "conditional plug-in GLS inverse(X.T solve(V,X)), not full observed-Hessian parameter coupling",
+                    "fit": "lmer(y ~ 0 + x1 + x2 + x3 + (1|g1) + (1|g2)), bobyqa, maxfun=1e6",
+                    "covariance": "conditional plug-in GLS inverse(X.T solve(V,X)) from the lme4 components, computed with NumPy",
                 },
                 "cases": fixtures,
             },

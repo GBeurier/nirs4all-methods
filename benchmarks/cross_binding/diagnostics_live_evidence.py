@@ -139,13 +139,13 @@ ANALYSIS = {
     "mixed": (
         MIXED,
         "fit",
-        "live_statsmodels_crossed_nested_ml_reml_v1",
-        "statsmodels MixedLM VCSpec and NumPy GLS",
+        "live_lme4_crossed_nested_ml_reml_v1",
+        "R lme4 lmer (bobyqa) and NumPy GLS",
         ("n4m_mixed_effects_options_init_v1", "n4m_mixed_effects_fit_v1"),
         ("crossed-ml", "crossed-reml", "nested-ml", "nested-reml"),
     ),
 }
-PINS = {**REFERENCE_VERSIONS, "shap": "0.48.0", "statsmodels": "0.14.6"}
+PINS = {**REFERENCE_VERSIONS, "shap": "0.48.0", "R": "4.3.3", "lme4": "2.0.1"}
 INTEGER_FIELDS = {
     "unresolved",
     "counts",
@@ -188,7 +188,7 @@ def versions(entry: str) -> dict[str, str]:
     keys = (
         ("numpy", "shap", "scikit-learn")
         if entry == "tree_shap"
-        else ("numpy", "scipy", "statsmodels")
+        else ("numpy", "R", "lme4")
         if entry == "mixed"
         else ("numpy", "scipy")
         if "SciPy" in declaration(entry)[3]
@@ -376,11 +376,13 @@ def tolerance(entry: str, field: str) -> tuple[float, float]:
     if entry == "tree_shap":
         return 0.0, 1e-9 if field == "predictions" else 1e-7
     if entry == "mixed":
+        # R lme4 (bobyqa) reaches the likelihood optimum to about 5e-7 in the
+        # variance components; the native TrustBQ + COBYLA fit to about 1e-5.
         if field == "beta":
-            return 1e-4, 1e-5
+            return 1e-5, 1e-8
         if field == "log_likelihood":
-            return 0.0, 1e-4
-        return 2e-3, 3e-5
+            return 0.0, 1e-6
+        return 5e-5, 1e-8
     if entry == "fanova":
         return 0.0, 2e-12
     if field == "resolution":

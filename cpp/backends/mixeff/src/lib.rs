@@ -246,7 +246,7 @@ fn fit(
         random_terms: random,
         derived: vec![],
     };
-    let mut model = match LinearMixedModel::new(formula, &data, None) {
+    let mut model = match LinearMixedModel::new(formula.clone(), &data, None) {
         Ok(m) => m,
         Err(_) => return Ok(result.refuse(5, 11)),
     };
@@ -256,17 +256,19 @@ fn fit(
         result.summary.residual_df = (n - model.fixed_effect_rank()) as f64;
         return Ok(result.refuse(2, 1));
     }
+    let fit_options = |control: OptimizerControl| {
+        (if o.reml == 1 {
+            FitOptions::reml()
+        } else {
+            FitOptions::ml()
+        })
+        .with_optimizer_control(control)
+    };
     let control = OptimizerControl::auto()
         .with_optimizer(Optimizer::TrustBq)
         .with_max_feval(o.max_evaluations as usize)
         .with_tolerances(FitToleranceOverrides::default().with_ftol_rel(o.tolerance));
-    let options = (if o.reml == 1 {
-        FitOptions::reml()
-    } else {
-        FitOptions::ml()
-    })
-    .with_optimizer_control(control);
-    let fitted = model.fit_with_options(options).is_ok();
+    let fitted = model.fit_with_options(fit_options(control)).is_ok();
     result.summary.evaluations = model.optsum().feval.max(0);
     let status = match model.convergence_status() {
         ConvergenceStatus::Converged => 1,
@@ -284,6 +286,35 @@ fn fit(
                 _ => 9,
             },
         ));
+    }
+    // TrustBQ stops on its own model-family stall band and a 1e-5 final trust
+    // radius on theta, whatever `tolerance` asks. A COBYLA polish started at
+    // its optimum honours the caller tolerance (relative change of the
+    // objective and of theta) within the remaining evaluation budget; it is
+    // kept only when it converges to an objective no larger.
+    let remaining = o.max_evaluations - result.summary.evaluations;
+    if remaining > 0 {
+        let theta = model.theta();
+        let step = 1e-3 * theta.iter().fold(1.0f64, |m, v| m.max(v.abs()));
+        let control = OptimizerControl::auto()
+            .with_optimizer(Optimizer::Cobyla)
+            .with_start_theta(theta.clone())
+            .with_max_feval(remaining as usize)
+            .with_tolerances(
+                FitToleranceOverrides::default()
+                    .with_ftol_rel(o.tolerance)
+                    .with_xtol_rel(o.tolerance)
+                    .with_initial_step(vec![step; theta.len()]),
+            );
+        if let Ok(mut polished) = LinearMixedModel::new(formula, &data, None) {
+            if polished.fit_with_options(fit_options(control)).is_ok()
+                && polished.convergence_status() == ConvergenceStatus::Converged
+                && polished.objective() <= model.objective()
+            {
+                result.summary.evaluations += polished.optsum().feval.max(0);
+                model = polished;
+            }
+        }
     }
     result.summary.converged = 1;
     result.summary.objective = model.objective();
@@ -491,7 +522,7 @@ mod tests {
         assert_eq!(a.variances, b.variances);
     }
     #[test]
-    fn crossed_nested_independent_statsmodels_reference() {
+    fn crossed_nested_independent_lme4_reference() {
         let reference: serde_json::Value = serde_json::from_str(include_str!(
             "../../../../parity/fixtures/mixed_effects_reference_v1.json"
         ))
@@ -529,7 +560,7 @@ mod tests {
             let expected = &case["expected"];
             for (actual, wanted) in result.beta.iter().zip(expected["beta"].as_array().unwrap()) {
                 let wanted = wanted.as_f64().unwrap();
-                assert!((actual - wanted).abs() <= 1e-5 + 1e-4 * wanted.abs());
+                assert!((actual - wanted).abs() <= 1e-8 + 1e-5 * wanted.abs());
             }
             for (actual, wanted) in result
                 .variances
@@ -537,7 +568,7 @@ mod tests {
                 .zip(expected["variances"].as_array().unwrap())
             {
                 let wanted = wanted.as_f64().unwrap();
-                assert!((actual - wanted).abs() <= 3e-5 + 2e-3 * wanted.abs());
+                assert!((actual - wanted).abs() <= 1e-8 + 5e-5 * wanted.abs());
             }
             let expected_cov: Vec<f64> = expected["covariance"]
                 .as_array()
@@ -546,14 +577,54 @@ mod tests {
                 .flat_map(|r| r.as_array().unwrap().iter().map(|v| v.as_f64().unwrap()))
                 .collect();
             for (actual, wanted) in result.covariance.iter().zip(expected_cov) {
-                assert!((actual - wanted).abs() <= 3e-5 + 2e-3 * wanted.abs());
+                assert!((actual - wanted).abs() <= 1e-8 + 5e-5 * wanted.abs());
             }
             assert!(
                 (result.summary.log_likelihood - expected["log_likelihood"].as_f64().unwrap())
                     .abs()
-                    < 1e-4
+                    < 1e-6
             );
         }
+    }
+    #[test]
+    fn tolerance_drives_the_polish_toward_the_optimum() {
+        // Unbalanced nested design: TrustBQ stops about 1e-5 short in the
+        // variances whatever the tolerance; the COBYLA polish honours it.
+        let mut x = vec![];
+        let mut y = vec![];
+        let mut g = vec![];
+        for site in 0..8i64 {
+            for plot in 0..(2 + site % 4) {
+                for rep in 0..(2 + (site + plot) % 5) {
+                    let i = y.len() as f64;
+                    x.push(1.0);
+                    x.push((rep as f64) - 1.5);
+                    y.push(
+                        1.0 + 0.4 * ((site as f64) * 1.7).sin()
+                            + 0.17 * ((site * 10 + plot) as f64 * 0.9).cos()
+                            + 0.3 * (i * 1.31).sin()
+                            + 0.05 * (rep as f64),
+                    );
+                    g.push(site);
+                    g.push(site * 10 + plot);
+                }
+            }
+        }
+        let n = y.len();
+        let mut objectives = vec![];
+        let mut evaluations = vec![];
+        for tolerance in [1e-6, 1e-14] {
+            let mut o = options();
+            o.reml = 0;
+            o.max_evaluations = 5000;
+            o.tolerance = tolerance;
+            let r = fit(&x, &y, &g, n, 2, 2, o).unwrap();
+            assert_eq!(r.summary.converged, 1, "{:?}", r.summary);
+            objectives.push(r.summary.objective);
+            evaluations.push(r.summary.evaluations);
+        }
+        assert!(objectives[1] <= objectives[0], "{objectives:?}");
+        assert!(evaluations[1] > evaluations[0], "{evaluations:?}");
     }
     #[test]
     fn genuine_boundary_and_fixed_absorbed_group() {

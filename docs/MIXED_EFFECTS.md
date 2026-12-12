@@ -30,7 +30,7 @@ normalization or implicit fixed intercept. The adapter builds an internal AST
 from fixed numeric columns and intercept-only random terms; users cannot supply
 arbitrary formulas. ML and REML are selectable. Tolerances and a bounded maximum
 number of optimizer evaluations are explicit options. The optimizer is native
-TrustBQ. The bound concerns optimizer objective evaluations, not rank checks or
+TrustBQ, followed by a COBYLA polish bounded by the same evaluation budget. The bound concerns optimizer objective evaluations, not rank checks or
 matrix construction; no wall-clock cancellation interface is claimed.
 
 Resource limits are n <= 8192, p <= 64, 1 <= k <= 8, n*p <= 262144, summed distinct
@@ -133,17 +133,28 @@ variance 149/60, beta 2 and cov(beta) 0.5. ML gives random-intercept variance
 independent of another optimizer's result.
 
 Four additional deterministic 96-row fixtures in
-`parity/fixtures/mixed_effects_reference_v1.json` come from statsmodels 0.14.6
-`MixedLM`/`VCSpec`, with crossed and nested intercept factors, ML/REML and three
-fixed columns including an intercept in the second position. The local generator
-records its NumPy version. Conditional covariance is independently computed as
-`inverse(X.T solve(V, X))`, matching this API's target rather than the full
-observed-Hessian parameter coupling in statsmodels' generic covariance output.
-The actual native adapter agreed within beta atol 1e-5/rtol 1e-4, variance/covariance
-atol 3e-5/rtol 2e-3, and log-likelihood absolute tolerance 1e-4. These tolerances
-reflect finite optimizer agreement, not bit-exact identity.
+`parity/fixtures/mixed_effects_reference_v1.json` come from R 4.3.3 lme4 2.0.1
+`lmer` with the bobyqa optimizer (`maxfun = 1e6`), with crossed and nested
+intercept factors, ML/REML and three fixed columns including an intercept in
+the second position. On these and on unbalanced designs, lme4 bobyqa reaches an
+independent dense-likelihood optimum to about 5e-7 relative in the variance
+components; statsmodels `MixedLM` with L-BFGS, the previous reference, stopped up
+to 7.8e-4 away while reporting convergence. The local generator records the R,
+lme4 and NumPy versions. Conditional covariance is independently computed with
+NumPy as `inverse(X.T solve(V, X))` from the lme4 components, matching this
+API's target rather than a full observed-Hessian parameter coupling. The native
+adapter agrees within beta atol 1e-8/rtol 1e-5, variance/covariance atol
+1e-8/rtol 5e-5, and log-likelihood absolute tolerance 1e-6.
 
-Regenerate with a development-only statsmodels environment:
+The `tolerance` option is the relative stopping tolerance of a COBYLA polish
+started at the TrustBQ optimum (on the objective and on theta). The TrustBQ
+stage stops on its own criteria, typically 1e-6 to 1e-5 relative in the
+variances on unbalanced designs; a smaller `tolerance` with enough
+`max_evaluations` moves them closer to the optimum (about 3e-6 at 1e-12 and
+2e-6 at 1e-14 on the development designs). The polished fit is kept only when
+it converged and its objective is not worse.
+
+Regenerate with R and lme4 (`Rscript` on `PATH`, or the R prefix in `N4M_R_ENV`):
 
 ```bash
 python parity/generate_mixed_effects_reference.py --check-native
@@ -152,8 +163,7 @@ cargo clippy --locked --manifest-path cpp/backends/mixeff/Cargo.toml --all-targe
 ```
 
 No scientific package is added to normal runtime dependencies. Relevant primary
-sources are the [pinned engine manifest](https://github.com/bbuchsbaum/mixeff-rs/blob/696e5e74623301280142e73cbb6bf7f2650647d7/Cargo.toml),
-[statsmodels MixedLM](https://www.statsmodels.org/stable/generated/statsmodels.regression.mixed_linear_model.MixedLM.html)
+sources are the [pinned engine manifest](https://github.com/bbuchsbaum/mixeff-rs/blob/696e5e74623301280142e73cbb6bf7f2650647d7/Cargo.toml)
 and the [lme4 model description](https://lme4.github.io/lme4/articles/lmer.pdf).
 
 ## Build, notices and size accounting
