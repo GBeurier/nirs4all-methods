@@ -1,4 +1,4 @@
-# `aug_spline_smooth` — Deterministic natural-cubic spline smoothing
+# `aug_spline_smooth` — FITPACK cubic smoothing
 
 _Group_: **Augmentation** · _C ABI_: `n4m_augmentation_spline_smoothing_*`
 
@@ -56,7 +56,6 @@ The ABI-2 implementation is the `n4m_augmentation_spline_smoothing_*` lifecycle 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/splines/spline_smoothing.h; https://doi.org/10.1007/BF02162161
-
 
 ## Qualification
 

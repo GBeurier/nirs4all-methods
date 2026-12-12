@@ -39,7 +39,10 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Reinsch, C. H. (1967). Smoothing by spline functions. Numerische Mathematik 10(3), 177-183. https://doi.org/10.1007/BF02162161"
-notes: "Fits a deterministic FITPACK cubic smoothing spline on the channel indices, with unit weights and smoothing factor 1 divided by the number of channels. Spectra shorter than four channels pass through."
+notes: >-
+  Fit a deterministic FITPACK cubic smoothing spline on channel indices with unit weights and
+  smoothing target 1 divided by the number of channels. Spectra shorter than four channels pass
+  through. The accepted seed is unused.
 c_surface:
   - "n4m_augmentation_spline_smoothing_apply"
   - "n4m_augmentation_spline_smoothing_create"

@@ -59,7 +59,12 @@ publications:
   - "Bro, R. (1996). Multiway calibration. Multilinear PLS. Journal of Chemometrics 10(1), 47-61. https://doi.org/10.1002/(SICI)1099-128X(199601)10:1<47::AID-CEM400>3.0.CO;2-C"
   - "Andersson, C. A. & Bro, R. (2000). The N-way Toolbox for MATLAB. Chemometrics and Intelligent Laboratory Systems 52(1), 1-4. https://doi.org/10.1016/S0169-7439(00)00071-X"
   - "Kossaifi, J., Panagakis, Y., Anandkumar, A. & Pantic, M. (2019). TensorLy: tensor learning in Python. Journal of Machine Learning Research 20(26), 1-6. https://jmlr.org/papers/v20/18-277.html"
-notes: "N-way (trilinear) PLS of Bro (1996) for three-way arrays flattened to a matrix with mode_j and mode_k. X is centred across samples, Y by its mean; the scale flags are unused. Each component takes the leading singular vectors of the two-mode weight matrix, with X and Y deflated; for one response the predictions equal the N-way Toolbox 3.5 npls and npred, for several responses the native extraction (two successive SVDs) has not been compared with the toolbox. Primary reference: N-way Toolbox 3.5 in GNU Octave 10.3.0 (authors' code, GPL v2 or later, not stored in the repository; within the budget, largest difference 1.8e-15). Secondary: in-repository NumPy NPLS (equivalent), TensorLy 0.10.0 PARAFAC plus least squares (known divergence, unsupervised factors). TensorLy 0.10.0 CP_PLSR uses the response during factor extraction and agrees with the native default on all six one-response cells (maximum absolute 2.67e-15). The PARAFAC-plus-OLS comparison fits an independent unsupervised factorization followed by regression."
+notes: >-
+  Supervised trilinear PLS for predictor arrays flattened by their last two axes. It centres X
+  and Y and extracts separable mode weights from their cross-covariance. With one response and
+  matched dimensions and component count, it reproduces the primary N-way Toolbox 3.5 and
+  secondary TensorLy 0.10.0 CP_PLSR on the tested domain. TensorLy PARAFAC followed by OLS uses
+  response-independent factors.
 c_surface:
   - "n4m_estimators_n_pls_fit"
 estimator:

@@ -586,25 +586,23 @@ diagnostics.permdisp:
 diagnostics.pls_diagnostics:
   purpose: Detect unusual leverage or lack of spectral fit relative to a calibrated PLS model.
   when_to_use: |-
-    Diagnosing extrapolation, leverage, and spectral lack of fit for observations evaluated against one fitted PLS model.
-
-    Statistics are model-relative and component-count dependent. $T^2$ needs a reference of at least two rows or stored training scores, and a nonzero score variance; DModX needs more features than latent directions and, with a reference, at least $k+2$ reference rows. The generic procedure uses the training rows as their own reference, so their $T^2$ and DModX are in-sample values. This is distinct from the standalone PCA utilities below.
-
-    Its Q is squared reconstruction distance.
-
-    The adapter converts it to the Methods DModX convention using the reference rows.
-
-    Five centered cells include independent held-out observations and agree to 1.07e-13 absolute.
+    Use these model-relative diagnostics to evaluate calibration spectra or independent
+    observations at a fixed component count. The generic procedure fits on X and Y and scores X
+    unless you supply independent spectra as `X_target`. Its default DModX requires more channels
+    than latent directions and at least two more calibration rows than directions. A degenerate
+    calibration residual scale makes DModX undefined.
   principle: >-
     Use a fitted PLS projection to compute score-space leverage and predictor reconstruction error. The
     scores use their declared calibration scale and the residual distances can be expressed relative to
     the calibration reconstruction error.
-  mathematics: >-
-    For model-space row $x$, score row $t$ and reconstruction loading matrix $P$, compute $Q=\|x-tP^\top\|_2^2$.
-    The centred score-space statistic is $T^2=\sum_a t_a^2/s_a^2$, using calibration sample variance $s_a^2$
-    of score $a$. With $n_c$ calibration rows, $k$ retained components and total calibration residual
-    sum $Q_c$, the normalized distance is $\sqrt{Q(n_c-k-1)/Q_c}$. Orthogonal-distance scaling expresses
-    residual distance per residual predictor degree of freedom.
+  mathematics: |-
+    For a model-space row $x$, score row $t$ and reconstruction loading matrix $P$, compute
+    $Q=\|x-tP^\top\|_2^2$. The score distance is $T^2=\sum_a t_a^2/s_a^2$. With $n_c$ calibration
+    rows, `centered_variance` uses $s_a^2=\sum_i(t_{ia}-\bar t_a)^2/(n_c-1)$ and
+    `uncentered_second_moment` uses $s_a^2=\sum_i t_{ia}^2/(n_c-1)$.
+
+    For $k$ directions and calibration residual sum $Q_c$, default DModX is
+    $\sqrt{Q(n_c-k-1)/Q_c}$. With `orthogonal_distance` the DModX field contains $\sqrt Q$.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
@@ -614,16 +612,34 @@ diagnostics.pls_diagnostics:
     scale_y: Standardize y columns to unit variance before fitting.
     score_scale: >-
       Normalize each squared score by the centred calibration variance or by its uncentred second moment.
-    residual_scale: >-
-      Normalize reconstruction distance by reference calibration residuals or report the orthogonal reconstruction
-      distance per residual degree of freedom.
+    residual_scale: Report DModX normalized by calibration residuals or the Euclidean reconstruction distance $\sqrt Q$.
   reference_notes: |-
-    Primary: R `mdatools::pls` and `predict.pls` 0.15.0 with matched centering and scaling.
+    The primary uses R `mdatools::pls` and `predict.pls` 0.15.0 in regression mode with matching
+    centred SIMPLS fits and scaling flags. To reproduce its stock $T^2$ on uncentred fits, use
+    `score_scale=uncentered_second_moment`. Match its squared $Q$ directly. Choose
+    `residual_scale=orthogonal_distance` to report the square root of that $Q$ in the DModX
+    field. mdatools provides $Q$, from which the primary adapter derives default
+    calibration-normalized DModX.
+  validation: |-
+    Five centred primary cells with one to three components and calibration or independent
+    held-out rows passed, to 1.07e-13 absolute. The uncentred $T^2$ option passed to 6.22e-15
+    absolute and 1.77e-15 relative. Held-out $Q$ and its square root matched to 3.56e-15 absolute
+    and 1.53e-14 relative. See the <a href="../divergence-register.html#diagnostics.pls_diagnostics">PLS diagnostic divergences</a>.
+  references: |-
+    Hotelling, H. (1931). The generalization of Student's ratio. The Annals of Mathematical
+    Statistics 2(3), 360-378. [DOI](https://doi.org/10.1214/aoms/1177732979).
 
-    Stock mdatools uncentered T² uses fitted eigenvalues; native T² uses centered score variance.
+    Jackson, J. E., Mudholkar, G. S. (1979). Control Procedures for Residuals Associated With
+    Principal Component Analysis. Technometrics 21(3), 341-349.
+    [DOI](https://doi.org/10.1080/00401706.1979.10489779).
 
-    See the discrepancy register and `benchmarks/cross_binding/model_references/diagnostics.py`.
-
+    Wold, S., Sjöström, M., Eriksson, L. (2001). PLS-regression: a basic tool of chemometrics.
+    Chemometrics and Intelligent Laboratory Systems 58(2), 109-130.
+    [DOI](https://doi.org/10.1016/S0169-7439(01)00155-1).
+  implementation: |-
+    The generic procedure fits on calibration X and Y and applies the chosen statistics to X or
+    X_target. The direct fitted-model diagnostic retains its default conventions. [Native
+    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/procedures.cpp).
 diagnostics.pls_monitoring:
   purpose: Monitor a spectral process against a PLS model fitted to its reference operating conditions.
   when_to_use: |-
@@ -650,18 +666,34 @@ diagnostics.pls_monitoring:
     scale_y: Standardize y columns to unit variance before fitting.
     alpha: Upper-tail probability for each fitted monitoring limit.
     score_scale: Use sample variance or the uncentred sum of squared reference scores, both with divisor $m-1$.
-    limit_type: Use empirical type-7 quantiles, distance-distribution limits (`ddmoments` or `ddrobust`), chi-square limits (`chisq`), or Jackson–Mudholkar limits (`jm`).
+    limit_type: Use empirical type-7 quantiles, joint distance-distribution limits (`ddmoments` or `ddrobust`), or an F score limit with a chi-square (`chisq`) or Jackson–Mudholkar (`jm`) Q limit.
   reference_notes: |-
-    Primary: R `mdatools::pls` and `predict.pls` 0.15.0 supply the centered SIMPLS geometry on calibration and independent monitored rows.
+    The primary uses the centred SIMPLS geometry of R mdatools 0.15.0 `pls` and `predict.pls` and
+    applies `stats::quantile(type=7)` to its calibration distances. Use the n4m default
+    `limit_type=empirical` and match centring and scaling for this composition.
 
-    The adapter applies `stats::quantile(type=7)` to the calibration distances.
-
-    See the discrepancy register and `benchmarks/cross_binding/model_references/diagnostics.py`.
+    For stock mdatools 0.15.0, match the fit and tail probability and set
+    `score_scale=uncentered_second_moment`. Choose the same extremes-limit convention with
+    `limit_type=ddmoments`, `ddrobust`, `chisq` or `jm`.
   validation: |-
-    Four cells with one to three components and tail probabilities 0.01, 0.05 and 0.10 passed (max absolute 4.98e-13).
+    All four empirical-primary comparisons passed on separate monitored spectra using one to
+    three components and tail probabilities of 0.01, 0.05 and 0.10 (maximum absolute difference
+    about 5e-13). The four stock-limit comparisons are equivalent on the tested centred, unscaled
+    two-component case at `alpha=0.05`. Maximum absolute and relative errors were 2.49e-14 and
+    1.04e-14, with exactly matching alarms. The uncentred score-distance comparison passed to
+    1.07e-14 absolute. See the <a href="../divergence-register.html#diagnostics.pls_monitoring">PLS monitoring divergences</a>.
+  references: |-
+    Kourti, T. & MacGregor, J. F. (1996). Multivariate SPC methods for process and product
+    monitoring. Journal of Quality Technology 28(4), 409-428.
+    [DOI](https://doi.org/10.1080/00224065.1996.11979699).
 
-    Stock moment-based limits differ by up to 3.82, and uncentered stock T² differs by up to 35.
-
+    Kucheryavskiy, S. (2020). mdatools - R package for chemometrics. Chemometrics and Intelligent
+    Laboratory Systems 198, 103937. [DOI](https://doi.org/10.1016/j.chemolab.2020.103937).
+  implementation: |-
+    The generic procedure takes calibration spectra and responses plus X_target for monitored
+    spectra. The monitoring fit retains the score convention and thresholds when assigning
+    separate and combined alarms. [Native
+    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pls_monitoring.cpp).
 diagnostics.preflight_qualification:
   purpose: Screen a spectral dataset for data-quality or calibration-design problems before model fitting.
   when_to_use: |-
@@ -837,25 +869,12 @@ diagnostics.spectral_reference_qc:
 diagnostics.variance_components:
   purpose: Estimate repeatability and between-specimen spectral variation from technical replicates.
   when_to_use: |-
-    Repeatability of spectral bands from technical replicates when samples carry unequal numbers of acquisitions, including unreplicated samples.
-
-    The model assumes normal, homoscedastic within-group errors and independent groups; the chi-square interval of the within SD needs only the first two.
-
-    The balanced exact interval is not truncated to [0, 1].
-
-    Bootstrap percentiles are unreliable with few resampling units; replicates without within-group degrees of freedom are counted as invalid.
-
-    Boundary estimates ($\sigma_b^2=0$ or $\sigma_w^2=0$) are flagged per feature.
-
-    With K distinct group sizes the score has the sign of a polynomial of degree at most 4K-3, so balanced designs are unimodal; for unbalanced designs a likelihood maximum lying inside one grid cell (1/8 decade of gamma) can be missed.
-
-    Supported domain: nonzero |x| in [2^-256, 2^256] with spread <= 2^32; outside it the call is refused.
-
-    On a balanced 8 x 5 design and an unbalanced 10-group design the between-group variance differs from lme4 by up to 6.0e-10 relative (3.4e-9 absolute), the within-group variance by 1.3e-10 and the ICC by 2.4e-10 relative, outside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|.
-
-    The native estimate equals the closed-form balanced REML to about 5e-16 and the restricted log-likelihoods agree to 1e-15, so the difference is lme4's numerical optimizer stopping about 1e-9 from the optimum of a flat criterion.
-
-    No decision is pending for this method.
+    Use for technical replicates with identifiable between-group and within-group variation. The
+    model assumes independent groups and normally distributed, homoscedastic within-group errors.
+    Boundary estimates are flagged. The balanced exact ICC interval can extend below zero.
+    Bootstrap percentiles can be unstable with few resampling units. With unbalanced groups the
+    finite ratio grid can miss an interior optimum within one grid cell. The supported nonzero
+    absolute observations lie in $[2^{-256},2^{256}]$ with magnitude spread at most $2^{32}$.
   principle: >-
     For $x_{ij}=\mu+u_i+e_{ij}$ with $u_i\sim N(0,\sigma_b^2)$ and $e_{ij}\sim N(0,\sigma_w^2)$, REML
     maximises the restricted likelihood. With $\gamma=\sigma_b^2/\sigma_w^2$ and $a_i=\gamma+1/r_i$, $\sigma_w^2$
@@ -875,12 +894,37 @@ diagnostics.variance_components:
       Confidence level for the interval around the within-specimen standard deviation, or zero to omit
       it.
   reference_notes: |-
-    Primary: NumPy one-way balanced REML with `scipy.stats.chi2.ppf` for the intervals (composed primitives, deterministic, not a published package; the reference lane measured no new cell against it).
+    The primary composes the NumPy balanced one-way REML closed form with SciPy chi-square
+    quantiles. The equivalent R 4.3.3 secondary uses balanced one-way ANOVA and `stats::qchisq`.
+    To reproduce their shared profile in n4m, supply balanced groups with all observations
+    eligible and set `within_sd_confidence` to the desired interval level.
 
-    Secondaries: base R balanced one-way ANOVA with `stats::qchisq` (R 4.3.3), equivalent (campaign record); R `lme4::lmer(x ~ 1 + (1 | group), REML = TRUE)` 2.0.1 with `bobyqa` (`rhoend` 1e-12), known-divergence.
+    To compare with R lme4 2.0.1 `lmer(x ~ 1 + (1 | group), REML=TRUE)`, use the same eligible
+    values and group labels in the ordinary one-way n4m REML calculation. Set `rhobeg=0.2`,
+    `rhoend=1e-12` and `maxfun=1e7` in lme4's BOBYQA controls. The native procedure exposes no
+    optimizer compatibility switch. The lme4 profile qualifies point estimates on the tested
+    balanced and unbalanced designs.
   validation: |-
-    Measured percentile coverage at 95 % nominal is 0.86-0.94 for 20 to 60 groups (`parity/generators/variance_components_coverage.py`); the intervals are exploratory.
+    The balanced primary's closed form agrees to about 5e-16. The two lme4 fixtures are
+    equivalent at the optimum within a 3.42e-9 absolute warning. Both dense variance-score
+    infinity norms were at most 1.7e-9 and the restricted log-likelihood difference was at most
+    1.5e-14. The measured maximum absolute and relative differences were 3.416e-9 and 6.048e-10.
+    <a href="../divergence-register.html#variance-components-lme4-optimizer">One-way REML optimizer comparison</a>. Measured
+    bootstrap percentile coverage at 95% nominal was 0.86 to 0.94 for 20 to 60 groups, so these
+    bands are exploratory.
+  references: |-
+    Patterson, H. D., Thompson, R. (1971). Recovery of inter-block information when block sizes
+    are unequal. Biometrika 58(3), 545-554. [DOI](https://doi.org/10.1093/biomet/58.3.545).
 
-    Reference implementations and parity.
+    Harville, D. A. (1977). Maximum Likelihood Approaches to Variance Component Estimation and to
+    Related Problems. Journal of the American Statistical Association 72(358), 320-338.
+    [DOI](https://doi.org/10.1080/01621459.1977.10480998).
 
-    Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.variance_components`.
+    Shrout, P. E. and Fleiss, J. L. (1979). Intraclass correlations: uses in assessing rater
+    reliability. Psychological Bulletin 86(2), 420–428.
+    [DOI](https://doi.org/10.1037/0033-2909.86.2.420).
+  implementation: |-
+    The procedure exposes point estimates and the within-group SD interval. The direct C interval
+    API also accepts cluster IDs, an interval confidence level, a bootstrap count and a seed, and
+    returns the number of valid replicates. [Native
+    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_variance_components.cpp).

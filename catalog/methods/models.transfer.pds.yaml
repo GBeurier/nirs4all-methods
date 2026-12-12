@@ -27,7 +27,9 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+notes: >-
+  Piecewise direct standardization fits a local through-origin ridge regression for each target
+  channel, using paired standard spectra and a source window clipped at each edge.
 c_surface:
   - "n4m_domain_adaptation_pds_fit"
 estimator:

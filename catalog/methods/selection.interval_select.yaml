@@ -45,9 +45,9 @@ bindings: {}
 publications:
   - "Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000). *Interval Partial Least-Squares Regression (iPLS): A Comparative Chemometric Study with an Example from Near-Infrared Spectroscopy*. Applied Spectroscopy 54(3), 413–419. DOI [10.1366/0003702001949500](https://doi.org/10.1366/0003702001949500)."
 notes: |
-  Score every complete contiguous window of `interval_width` columns at the specified `interval_step`. Return the first window with the lowest pooled held-out RMSE. The native role fits a fixed number of centred, unscaled SIMPLS components within each calibration fold. This is iPLS (Nørgaard et al. 2000) read at a fixed component count, the locked mode of iToolbox `iplsplot`.
+  The default `profile=itoolbox` scans complete contiguous windows with centred, unscaled SIMPLS at a fixed component count. The `mdatools` profile greedily adds windows and treats the full model as a diagnostic only. Local fits retain duplicate columns from overlapping windows, while exported support is unique.
 
-  The primary is the authors' iToolbox `ipls.m` in GNU Octave 10.3, with manual intervals, one response and a fixed `n_components`. All 62 lane cases match exact supports and every trace within atol 1e-12 + rtol 1e-10. Select `profile=mdatools` for greedy forward window combinations in secondary R `mdatools::ipls(method='forward')` 0.15.0. Set `max_steps` to match `int.niter`, `full_path` to match `full` and `component_selection` to match `ncomp.selcrit`. The selection paths and component choices agree in all 72 measured cells. The returned feature support is the unique union of the selected windows.
+  The primary iToolbox `ipls.m` in GNU Octave 10.3 matched all 62 cases. For R mdatools 0.15.0 `ipls(method="forward")`, use `profile=mdatools` with one response, matched folds and explicit sliding windows. Match `component_selection` to `ncomp.selcrit`, `max_steps` to `int.niter` and `full_path` to `full`. These three controls apply only in the mdatools profile. All 62 archived cells and 16 control cells passed.
 c_surface: "none"
 estimator:
   kind: "estimator"

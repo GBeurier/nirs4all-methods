@@ -25,7 +25,7 @@ Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selectio
 
 ### Mathematical principle
 
-Thresholded PLS-WVC2 (Lin et al. 2018, Equations 14, 16 and 19), as R plsVarSel `WVC_pls` with a threshold, the implementation used by Mehmood et al. (2020). On autoscaled X, the loading weights of each component whose cumulative WVC is below the threshold are set to zero, and the component is recomputed before deflation. The variables with a nonzero weight are selected. The direct C signature is (X, Y, n_components, normalize, threshold).
+Thresholded PLS-WVC2 (Lin et al. 2018, equations 14, 16 and 19). With autoscaled X, accumulate variable contributions within each PLS component. Optionally normalize by the component maximum, then zero weights below the configured threshold (default 0.5) before recomputing the current score and deflating. An all-zero component weight vector after thresholding returns a numerical failure. The direct v2 ABI takes an explicit threshold.
 
 ### Appropriate uses
 
@@ -35,7 +35,7 @@ Applying an explicit cutoff to WVC scores for a compact selected set.
 
 One cutoff max(score_threshold, threshold_factor*mean_score) is used, with a min_selected fallback; no competing-rule CV selection is performed.
 
-The primary is R plsVarSel 0.10.0 `WVC_pls(threshold = ...)` (pls 2.8-5); there is no secondary. All 62 deterministic lane cases match exact supports and traces (atol 1e-12 + rtol 1e-10; maximum absolute 1.87e-14, relative 2.24e-12). The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+The primary is R plsVarSel 0.10.0 `WVC_pls` (pls 2.8-5). All 62 measured cases matched supports and traces (atol 1e-12 + rtol 1e-10, maximum absolute 1.87e-14 and relative 2.24e-12). The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 
@@ -48,7 +48,7 @@ Current implementation: [cpp/src/core/wvc_selection.cpp](https://github.com/GBeu
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_wvc_threshold_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L386) · [`n4m_feature_selection_wvc_threshold_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L777). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_wvc_threshold_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L386) · [`n4m_feature_selection_wvc_threshold_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L789). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 

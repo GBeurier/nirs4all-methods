@@ -43,7 +43,11 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Ning, X., Selesnick, I. W. and Duval, L. (2014). Chromatogram baseline estimation and denoising using sparsity (BEADS). Chemometrics and Intelligent Laboratory Systems 139, 156–167. https://doi.org/10.1016/j.chemolab.2014.09.014"
-notes: "pybaselines is measured separately against the authors’ reference. pybaselines 1.2.1 is numerically equivalent within the declared warning bounds at matched fixed iterations. Gaussian and uniform fixtures use absolute bounds 3.62e-7 and 1.325e-3; the Laplace fixture passes the strict budget."
+notes: >-
+  Separate peaks and background using an iterative high-pass model with amplitude and difference
+  penalties. The native solver uses banded QR. The primary is the authors’ BEADS toolbox.
+  pybaselines 1.2.1 uses banded or sparse solves and matches within the declared warning bounds
+  at fixed iterations. No native solver switch is exposed.
 c_surface:
   - "n4m_transform_beads_create"
   - "n4m_transform_beads_destroy"

@@ -41,7 +41,12 @@ publications:
   - "Barker, M. & Rayens, W. (2003). Partial least squares for discrimination. Journal of Chemometrics 17(3), 166-173. https://doi.org/10.1002/cem.785"
   - "Lê Cao, K.-A., Rossouw, D., Robert-Granié, C. & Besse, P. (2008). A sparse PLS for variable selection when integrating omics data. Statistical Applications in Genetics and Molecular Biology 7(1). https://doi.org/10.2202/1544-6115.1390 (related sparse PLS, not implemented)"
   - "Lê Cao, K.-A., Boitard, S. & Besse, P. (2011). Sparse PLS discriminant analysis: biologically relevant feature selection and graphical displays for multiclass problems. BMC Bioinformatics 12, 253. https://doi.org/10.1186/1471-2105-12-253 (related, not implemented)"
-notes: "Sparse PLS discriminant analysis: the sparse PLS of Chun and Keleş (2010) with the spls::splsda settings (select='simpls', fit='simpls', kappa=0.5, scale.x=TRUE, scale.y=FALSE, eps=1e-4, maxstep=100) on the dummy-coded classes; sparsity_lambda is eta. X is centred and divided by the sample standard deviation, Y is centred. Each step searches the sparse direction on X1'Yc, where X1 has its active columns projected off the current SIMPLS projection (deflation of X); the response is not deflated. Decision scores are the regression predictions and the class is their argmax (spls::splsda fits an LDA or logistic head on the sparse scores instead). Primary reference: spls::splsda 2.3.2, decision scores of its sparse fit within 2.2e-13 (9 cells, 2 to 4 classes, 1 to 3 components). Secondary: spls::spls 2.3.2 with select='pls2'. The matching native option deflates Y, with max absolute 5.16e-14 over nine cells."
+notes: >-
+  Sparse PLS discriminant analysis thresholds the direction at each component and predicts
+  centred class indicators. The default predictor deflation projects the active predictor columns
+  away from their fitted scores and keeps the response fixed. The response-only alternative holds
+  the predictors fixed and deflates the response. Predict the class with the greatest fitted
+  indicator.
 c_surface:
   - "n4m_estimators_sparse_pls_da_fit"
 estimator:

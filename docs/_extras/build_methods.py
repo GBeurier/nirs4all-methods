@@ -49,6 +49,7 @@ from public_api_docs import (
     scan_public_api,
     scan_r_public_api,
 )
+from method_article import article
 from method_param_docs import lookup as _param_doc_lookup
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -129,6 +130,27 @@ _DETERMINISTIC_SELECTOR_PAGES = {
     "vip_spa_select": "selection.vip_spa",
     "wvc_select": "selection.wvc",
     "wvc_threshold_select": "selection.wvc_threshold",
+}
+
+
+# Legacy Markdown uses the maintained articles for these methods.
+_METHOD_ARTICLE_PAGES = {
+    "di_pls": "models.transfer.di_pls",
+    "mb_pls": "models.multiblock.mb_pls",
+    "models_pls_kernel_rosipal_trejo": "models.pls.kernel_rosipal_trejo",
+    "diagnostics_pls_diagnostics": "diagnostics.pls_diagnostics",
+    "pls_monitoring": "diagnostics.pls_monitoring",
+    "pp_snv": "preprocessing.scatter.snv",
+    "pp_rolling_ball": "preprocessing.baselines.rolling_ball",
+    "missing_aware_nipals": "models.specialized.missing_aware_nipals",
+    "continuum_regression": "models.regularized.continuum_regression",
+    "pp_beads": "preprocessing.baselines.beads",
+    "pp_icoshift_align": "preprocessing.alignment.icoshift_align",
+    "n_pls": "models.specialized.tensor_pls",
+    "bipls_select": "selection.bipls",
+    "interval_select": "selection.interval_select",
+    "model_selection_mixed_effects": "model_selection.mixed_effects",
+    "diagnostics_variance_components": "diagnostics.variance_components",
 }
 
 
@@ -233,6 +255,16 @@ def scientific_content() -> dict[str, dict[str, str]]:
     methods = {cat["method_id"]: cat for cat in parse_methods_catalog(METHODS_CATALOG_DIR)}
     for stem, method in _DETERMINISTIC_SELECTOR_PAGES.items():
         merged[stem] = _selector_science(merged[stem], methods[method])
+    for stem, method in _METHOD_ARTICLE_PAGES.items():
+        authored = article(method)
+        merged[stem] = {
+            **merged[stem],
+            "paper": authored["references"],
+            "principle": authored["principle"] + "\n\n" + authored["mathematics"],
+            "use_cases": authored["purpose"] + "\n\n" + authored["when_to_use"],
+            "limitations": authored["validation"],
+            "implementation": authored["implementation"] + "\n\n" + authored["reference_notes"],
+        }
     return validate_scientific_records(merged)
 
 
@@ -1089,13 +1121,16 @@ def render_method_page(spec: dict, cat: dict | None,
                        matlab_public_api: Any,
                        truth_sources: dict[str, dict] | None = None,
                        old_to_new: dict[str, str] | None = None,
-                       rename_pattern: re.Pattern[str] | None = None) -> str:
+                       rename_pattern: re.Pattern[str] | None = None,
+                       scientific_record: dict[str, str] | None = None) -> str:
     """Build the full markdown for one method."""
     name = spec["name"]
     truth_sources = truth_sources or {}
     old_to_new = old_to_new or {}
     bib = _legacy_science_record(name)
-    if name in _DETERMINISTIC_SELECTOR_PAGES and cat:
+    if scientific_record is not None:
+        bib = dict(scientific_record)
+    elif name in _DETERMINISTIC_SELECTOR_PAGES and cat:
         bib = _selector_science(bib, cat)
     title = bib.get("title") or spec.get("desc") or name
     grp = method_group(name)
@@ -2384,7 +2419,8 @@ def main() -> None:
             py_docs, r_docs, m_docs, public_api,
             r_public_api, matlab_public_api,
             truth_sources=truth_sources.get(m["name"], {}),
-            old_to_new=old_to_new, rename_pattern=rename_pattern)
+            old_to_new=old_to_new, rename_pattern=rename_pattern,
+            scientific_record=science[m["name"]] if m["name"] in _METHOD_ARTICLE_PAGES else None)
         (out_dir / f"{m['name']}.md").write_text(page, encoding="utf-8")
 
     # Render C++ operator pages from the current ABI-2 implementation layer.

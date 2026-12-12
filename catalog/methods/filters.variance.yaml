@@ -49,7 +49,9 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+notes: >-
+  Rank channels by population variance on the calibration rows. Retain the largest top_k scores
+  or all scores strictly above threshold.
 c_surface:
   - "n4m_feature_selection_variance_create"
   - "n4m_feature_selection_variance_destroy"

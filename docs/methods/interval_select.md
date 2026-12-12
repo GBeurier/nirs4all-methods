@@ -20,25 +20,47 @@ Interval/iPLS forward selection
 
 ### Bibliographic source
 
-Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000). *Interval Partial Least-Squares Regression (iPLS): A Comparative Chemometric Study with an Example from Near-Infrared Spectroscopy*. Applied Spectroscopy 54(3), 413–419. DOI [10.1366/0003702001949500](https://doi.org/10.1366/0003702001949500).
+Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000).
+*Interval Partial Least-Squares Regression (iPLS): A Comparative Chemometric Study with an
+Example from Near-Infrared Spectroscopy*. Applied Spectroscopy 54(3), 413–419.
+[DOI](https://doi.org/10.1366/0003702001949500).
 
 ### Mathematical principle
 
-Score every complete contiguous window of `interval_width` columns at the specified `interval_step`. Return the first window with the lowest pooled held-out RMSE. The native role fits a fixed number of centred, unscaled SIMPLS components within each calibration fold. This is iPLS (Nørgaard et al. 2000) read at a fixed component count, the locked mode of iToolbox `iplsplot`.
+The default `itoolbox` profile fits SIMPLS within each fixed candidate window and selects the first window attaining the minimum pooled validation RMSE. The `mdatools` profile starts with no windows and greedily adds the window whose combined columns give the lowest error. It can stop early or search the configured path before selecting the best addition step.
+
+For `itoolbox`, choose the fixed window $J$ with smallest $\sqrt{\sum_{i,r}(y_{ir}-\hat y_{ir,J})^2/(nq)}$ using $n$ held-out rows and $q$ responses at the requested component count. For `mdatools`, at each step score the columns from $S\cup\{J\}$ for every unused window $J$, where $S$ is the set already selected. For each trial, accept successive component counts while every response RMSE is nonincreasing (a tie stops a two-count search). With `wold` and more than two feasible counts, require each RMSE to be at most $\sqrt{0.95}$ times the previous value. Rank trials by the first response's RMSE and keep the first minimum on the addition path. The full-spectrum model is scored as a diagnostic.
 
 ### Appropriate uses
 
-Selecting contiguous spectral intervals when bands are expected to carry joint chemical information.
+Choose wavelength intervals by their held-out PLS calibration error.
+
+Use to select contiguous bands when nearby wavelengths may share chemical information. A coarse window grid can split or dilute informative peaks. Use outer validation to include the effect of searching multiple windows.
 
 ### Limits and validation
 
-The answer depends on interval partition and width; coarse boundaries can split or dilute informative peaks.
-
-The primary is the authors' iToolbox `ipls.m` in GNU Octave 10.3, files pinned by SHA-256 and never redistributed, called with the native windows as manual intervals and read at `n_components`: all 62 lane cases match exact supports and every trace within atol 1e-12 + rtol 1e-10. The domain is a single response: `ipls.m` autoscales Y, which changes PLS2 fits but not PLS1. R `mdatools::ipls(method = 'forward')` 0.15.0 is a known-divergence secondary: it chooses the component count of each window and adds windows by forward search. The catalog also retains the independent exhaustive window profile. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+The iToolbox primary matched exact supports and the measured traces on all 62 cases. The
+matched mdatools profile passed all 62 archived replay cells, with maxima 3.34e-15 absolute
+and 1.39e-14 relative. It also passed 16 Wold and early-stop control cells. The replay
+compares window support, component count and final predictions. See the [published selector
+protocol](../parity/selector_published_references.md#deterministic-selectors) and the
+<a href="../divergence-register.html#ipls-mdatools-forward-component-path">mdatools forward search convention</a>.
 
 ### Implementation
 
-The native implementation is in `cpp/src/core/interval_selection.cpp`.
+The generic selector exposes both profiles and the selected feature support. [Native
+implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/interval_selection.cpp).
+
+To reproduce the primary iToolbox `ipls.m` in GNU Octave 10.3, use `profile=itoolbox`, one
+response, identical folds and explicit candidate windows and a fixed component count.
+
+To reproduce the R mdatools 0.15.0 `ipls(method='forward')` secondary, use
+`profile=mdatools`, one response, identical folds and explicit matching interval boundaries.
+Match `n_components` to the component cap, `component_selection=minimum` to `ncomp.selcrit='min'`
+or `wold` to `ncomp.selcrit='wold'`, `max_steps` to `int.niter` and `full_path` to `full`. The
+extra controls apply only in the mdatools profile. The full model is a diagnostic. When added
+windows overlap, the local fit uses their concatenated columns and the exported support is
+their unique union.
 
 ### Sources and provenance
 

@@ -30,14 +30,31 @@ selection.bipls:
     cv: Number of cross-validation folds used for comparing candidate calibrations.
     n_intervals: Number of wavelength intervals into which the predictor matrix is partitioned.
   reference_notes: |-
-    The result is the subset with the lowest RMSECV on the path, the full model included; `rmse_path`, `components_path` and `removed_intervals` give the whole elimination table that `bipls.m` prints. `n4m_feature_selection_bipls_select_v2` implements it; the ABI 2.28 symbol, with fixed components and width-based intervals, is refused.
+    To reproduce the primary iToolbox `bipls.m` in GNU Octave 10.3, use `profile=itoolbox`, one
+    response, identical folds and explicit equal-interval boundaries and the same minimum
+    retained interval count.
 
-    R `mdatools::ipls(method = 'backward')` 0.15.0 is equivalent on the matched `mdatools` profile with one response, identical folds and explicit equal-interval limits. The default iToolbox path uses a different convention.
+    To reproduce the R mdatools 0.15.0 `ipls(method='backward')` secondary, use
+    `profile=mdatools`, one response, identical folds and explicit matching interval boundaries.
+    Match `n_components` to the component cap, `component_selection=minimum` to `ncomp.selcrit='min'`
+    or `wold` to `ncomp.selcrit='wold'`, `max_steps` to `int.niter` and `full_path` to `full`. The
+    extra controls apply only in the mdatools profile. The full model is a diagnostic only, and
+    the first actual removal can win.
   validation: |-
-    See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
-
-    The primary is the authors' iToolbox `bipls.m` in GNU Octave 10.3, files pinned by SHA-256 and never redistributed: all 62 lane cases match exact supports and every trace within atol 1e-12 + rtol 1e-10.
-
+    The iToolbox primary matched exact supports and the measured traces on all 62 cases. The
+    matched mdatools profile passed all 61 archived replay cells, with maxima 5.88e-15 absolute
+    and 9.07e-14 relative. It also passed 16 Wold and early-stop control cells. The replay
+    compares window support, component count and final predictions. See the [published selector
+    protocol](../parity/selector_published_references.md#deterministic-selectors) and the
+    <a href="../divergence-register.html#bipls-mdatools-backward-path">mdatools backward search convention</a>.
+  references: |-
+    Leardi, R. & Nørgaard, L. (2004). *Sequential application of backward interval partial least
+    squares and genetic algorithms for the selection of relevant spectral regions*. Journal of
+    Chemometrics 18(11), 486–497. [DOI](https://doi.org/10.1002/cem.893).
+  implementation: |-
+    The generic selector exposes both profiles. The direct n4m_feature_selection_bipls_select_v2
+    entry point exposes the iToolbox path and its removal trace. [Native
+    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/interval_selection.cpp).
 selection.bve:
   purpose: Remove wavelengths by VIP while tracking how elimination affects PLS validation error.
   when_to_use: |-
@@ -214,14 +231,31 @@ selection.interval_select:
     cv: Number of cross-validation folds used for comparing candidate calibrations.
     interval_step: Distance in channels between successive candidate window starts.
   reference_notes: |-
-    R `mdatools::ipls(method = 'forward')` 0.15.0 is equivalent on the matched `mdatools` profile with one response, identical folds and explicit windows. It uses a different search from the default fixed-window scan.
+    To reproduce the primary iToolbox `ipls.m` in GNU Octave 10.3, use `profile=itoolbox`, one
+    response, identical folds and explicit candidate windows and a fixed component count.
 
-    The iToolbox comparison domain is a single response. Its response autoscaling changes multiresponse fits.
+    To reproduce the R mdatools 0.15.0 `ipls(method='forward')` secondary, use
+    `profile=mdatools`, one response, identical folds and explicit matching interval boundaries.
+    Match `n_components` to the component cap, `component_selection=minimum` to `ncomp.selcrit='min'`
+    or `wold` to `ncomp.selcrit='wold'`, `max_steps` to `int.niter` and `full_path` to `full`. The
+    extra controls apply only in the mdatools profile. The full model is a diagnostic. When added
+    windows overlap, the local fit uses their concatenated columns and the exported support is
+    their unique union.
   validation: |-
-    See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
-
-    The primary is the authors' iToolbox `ipls.m` in GNU Octave 10.3, files pinned by SHA-256 and never redistributed, called with the native windows as manual intervals and read at `n_components`: all 62 lane cases match exact supports and every trace within atol 1e-12 + rtol 1e-10.
-
+    The iToolbox primary matched exact supports and the measured traces on all 62 cases. The
+    matched mdatools profile passed all 62 archived replay cells, with maxima 3.34e-15 absolute
+    and 1.39e-14 relative. It also passed 16 Wold and early-stop control cells. The replay
+    compares window support, component count and final predictions. See the [published selector
+    protocol](../parity/selector_published_references.md#deterministic-selectors) and the
+    <a href="../divergence-register.html#ipls-mdatools-forward-component-path">mdatools forward search convention</a>.
+  references: |-
+    Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000).
+    *Interval Partial Least-Squares Regression (iPLS): A Comparative Chemometric Study with an
+    Example from Near-Infrared Spectroscopy*. Applied Spectroscopy 54(3), 413–419.
+    [DOI](https://doi.org/10.1366/0003702001949500).
+  implementation: |-
+    The generic selector exposes both profiles and the selected feature support. [Native
+    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/interval_selection.cpp).
 selection.ipw:
   purpose: Prune wavelengths iteratively using the importance of their PLS regression coefficients.
   when_to_use: |-

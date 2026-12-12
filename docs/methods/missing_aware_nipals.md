@@ -18,23 +18,46 @@ Missing-aware NIPALS PLS (§13)
 
 ### Bibliographic source
 
-Walczak, B. & Massart, D. L. (2001). *Dealing with missing data: Part I and Part II*. Chemometrics and Intelligent Laboratory Systems 58(1), 15--27 and 29--42. DOIs [10.1016/S0169-7439(01)00131-9](https://doi.org/10.1016/S0169-7439(01)00131-9) and [10.1016/S0169-7439(01)00132-0](https://doi.org/10.1016/S0169-7439(01)00132-0).
+Rohart, F., Gautier, B., Singh, A. and Lê Cao, K.-A. (2017). mixOmics: An R package for
+'omics feature selection and multiple data integration. PLOS Computational Biology 13(11),
+e1005752. [DOI](https://doi.org/10.1371/journal.pcbi.1005752).
 
 ### Mathematical principle
 
-MixOmics-style regression NIPALS skips missing predictor entries when computing weights and scores. Calibration uses complete-case responses and centres each predictor using its observed entries on the retained rows.
+Regression NIPALS uses observed predictor values for calibration means, iterative updates and
+deflation. The default fit drops rows with any missing response. The observed-entry profile
+estimates each response mean, score and loading from the available cells and uses zero for
+centred missing response entries in coefficient reconstruction. Prediction replaces missing
+predictors with their calibration means.
+
+With $O_i$ the observed channels of spectrum $i$, and loading weight $w_j$, the training score is $t_i=\sum_{j\in O_i}x_{ij}w_j/\sum_{j\in O_i}w_j^2$ for the current centred residual matrix. For prediction, use calibration means for missing query predictors.
 
 ### Appropriate uses
 
-Latent regression when predictor matrices contain scattered missing entries and complete-case deletion is undesirable.
+Fit a latent calibration when some wavelength intensities are missing.
+
+Use when predictor spectra contain scattered missing entries. With the default complete-response policy, at least two complete response
+rows must remain. Choose the observed-entry policy to fit with partially or entirely missing
+response rows when each response column has observations.
 
 ### Limits and validation
 
-Calibration needs at least two rows with complete responses. A component that reaches the iteration bound without convergence returns a convergence error.
+Sixteen stock held-out cases passed to 6.67e-15 absolute and 1.97e-13 relative. The
+forced-exhaustion fixture passed to 4.45e-15 absolute. Fixtures with partially and entirely
+missing response rows passed to 2.67e-15 absolute. All 16 tightened-control cells passed in
+the matched replay. See the <a href="../divergence-register.html#models.specialized.missing_aware_nipals">mixOmics divergences</a>.
 
 ### Implementation
 
-The latent fit updates the observed predictor residuals component by component. Prediction uses the fitted affine coefficients and replaces a missing query value with its calibration column mean. Primary: R `mixOmics::pls` 6.26.0, regression mode, unscaled, with matched iteration tolerance and cap. Across sixteen converged cases with one to three responses and components, max absolute 3.6e-15. Mean-imputed SIMPLS is a separate variant comparison.
+The generic MissingAwareNIPALS regressor exposes the observed-response and exhaustion
+controls. Prediction uses the fitted coefficients and training means. [Native
+implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+
+The primary is R `mixOmics::pls(mode='regression', scale=FALSE)` 6.26.0. Use `tol=1e-6`,
+`max_iter=100` and `on_exhaustion=mixomics` for stock stopping. Set
+`missing_response=observed_entries` to match its cellwise missing-Y handling. The tighter
+replay uses `tol=1e-26` and `max_iter=10000` and can still require the mixOmics exhaustion
+policy. Match the component count for both replays.
 
 ### Sources and provenance
 
@@ -43,7 +66,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_missing_aware_nipals_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L327). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_missing_aware_nipals_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L373). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 

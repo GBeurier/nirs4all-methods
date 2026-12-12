@@ -31,7 +31,10 @@ bindings:
     class: "cppls"
     legacy_aliases: []
 publications: []
-notes: "Added in Phase-B ABI reconciliation - exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md). Python binding refined during AOM/moment product integration."
+notes: >-
+  Canonical powered PLS. Centre X and Y, extract each canonical direction from the current
+  predictor residual using the declared power controls, and deflate the predictor block. The
+  response block remains fixed during extraction.
 c_surface:
   - "n4m_estimators_cppls_fit"
 estimator:

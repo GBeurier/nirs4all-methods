@@ -40,9 +40,11 @@ URL_RE = re.compile(r"https?://[^\s<>\]]+", re.IGNORECASE)
 sys.path.insert(0, str(HERE))
 from build_methods import (  # noqa: E402
     _DETERMINISTIC_SELECTOR_PAGES,
+    _METHOD_ARTICLE_PAGES,
     SCIENTIFIC_FIELDS,
     scientific_content,
 )
+from method_article import article_path
 
 
 def _trim(value: str) -> str:
@@ -101,6 +103,8 @@ def _source_digests() -> dict[str, str]:
                 path.read_bytes()).hexdigest()
     for method in set(_DETERMINISTIC_SELECTOR_PAGES.values()):
         path = ROOT / "catalog" / "methods" / f"{method}.yaml"
+        digests[path.relative_to(ROOT).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    for path in {article_path(method) for method in _METHOD_ARTICLE_PAGES.values()}:
         digests[path.relative_to(ROOT).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
     return digests
 

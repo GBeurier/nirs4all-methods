@@ -15,7 +15,7 @@ Rolling-ball morphological baseline correction.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_rolling_ball_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L124) · [`n4m_transform_rolling_ball_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L127) · [`n4m_transform_rolling_ball_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L129). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_transform_rolling_ball_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L151) · [`n4m_transform_rolling_ball_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L154) · [`n4m_transform_rolling_ball_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/baseline.h#L156). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -23,7 +23,7 @@ Rolling-ball morphological baseline correction.
 from n4m.transform.baseline import RollingBall
 ```
 
-Source signature: [`RollingBall(half_window: int = 20, smooth_half_window: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/baseline.py#L193).
+Source signature: [`RollingBall(half_window: int = 20, smooth_half_window: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/baseline.py#L235).
 
 **R:** no current source-verified entry point was found for this catalog method.
 
@@ -33,25 +33,58 @@ Source signature: [`RollingBall(half_window: int = 20, smooth_half_window: int =
 
 ### Bibliographic source
 
-Kneen, M. A. and Annegarn, H. J. (1996), *Algorithm for fitting XRF, SEM and PIXE X-ray spectra backgrounds*, Nuclear Instruments and Methods in Physics Research Section B 109–110, 209–213, https://doi.org/10.1016/0168-583X(95)00908-6.
+Kneen, M. A. and Annegarn, H. J. (1996). Algorithm for fitting XRF, SEM and PIXE X-ray
+spectra backgrounds. Nuclear Instruments and Methods in Physics Research Section B 109-110,
+209-213. [DOI](https://doi.org/10.1016/0168-583X(95)00908-6).
 
-Liland, K. H., Almøy, T. and Mevik, B.-H. (2010), *Optimal Choice of Baseline Correction for Multivariate Calibration of Spectra*, Applied Spectroscopy 64(9), 1007–1016, https://doi.org/10.1366/000370210792434350.
+Liland, K. H., Almøy, T. and Mevik, B.-H. (2010). Optimal Choice of Baseline Correction for
+Multivariate Calibration of Spectra. Applied Spectroscopy 64(9), 1007-1016.
+[DOI](https://doi.org/10.1366/000370210792434350).
 
 ### Mathematical principle
 
-A lower morphological envelope is estimated with a structuring radius `half_window`: a minimum filter followed by a maximum filter on centred windows clipped at the array ends. When `smooth_half_window` is positive the envelope is smoothed by a centred moving average over the available window (0 disables smoothing), and the result is subtracted from the spectrum.
+Estimate a lower morphological envelope with a moving minimum followed by a moving maximum. Optionally smooth the envelope, then subtract it from the original spectrum.
+
+For spectrum $x$ and fixed-radius neighbourhood $I_j$ at channel $j$, the opening is
+$b_j=\max_{k\in I_j}\min_{\ell\in I_k}x_\ell$. The fixed-width default clips all windows at
+the ends. Linear extrapolation extends the opened envelope before smoothing. The
+variable-width mode uses one radius for each channel in all three passes. The Liland mode
+uses inclusive interior radii, alternating edge spans for the running extrema, and a separate
+right-edge running sum and edge denominators for smoothing.
 
 ### Appropriate uses
 
-Removing slowly varying positive backgrounds without fitting a global polynomial.
+Subtract a smooth lower envelope to correct spectral background drift.
+
+Use for slowly varying backgrounds under positive peaks. Choose a morphology window wider than the peaks to preserve them. Broad or overlapping bands can be absorbed into the estimated envelope.
 
 ### Limits and validation
 
-The native fixed-width variant works in floating point with separately configurable morphology and smoothing radii. In the 1996 Pascal FitBack listing, SetWidth derives the half-width from channel energy and a detector peak-width model. FitBack uses that width for all three passes, restricts all windows to channels inside the spectrum, divides the smoothing sum by the number of available channels and rounds the background to integer counts. Select `profile='kneen_1996'` for variable radii across all three passes. The energy formula uses one-based channels and clips negative radii to zero. `channel_half_widths` accepts one nonnegative radius per channel. Set `round_background=False` to return the floating-point correction.
+The R primary matched exactly on 12 CLI and 10 paired in-n4a outputs. pybaselines passed all
+13 CLI and 10 in-n4a comparisons, with maximum absolute differences 2.67e-15 and 1.78e-15.
+The corrected Pascal harness under Free Pascal 3.2.2 matched all 1024 channels exactly on the
+nonnegative integer fixture with 16-bit-safe sums. Its in-n4a route is inapplicable.
 
 ### Implementation
 
-Primary R `baseline::baseline.rollingBall` 1.3-7 uses distinct running-window rules. All 12 CLI and all 10 strict in-n4a comparisons exceed the budget. Maximum absolute differences are 2.30 and 2.45, respectively. Secondary pybaselines 1.2.1 agrees with `edge_mode='linear_extrapolate'` over all channels in 13 CLI and 10 strict in-n4a cases (max absolute 2.67e-15 at atol 1e-12 + rtol 1e-10). The published Pascal listing is a pending CLI secondary. Its in-n4a cell is not applicable. See the discrepancy register and `benchmarks/cross_binding/model_references/rolling_ball.py`.
+The generic rolling-ball transformer exposes the filter profiles, and it returns the
+corrected spectrum after subtracting the estimated background. [Native
+implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/rolling_ball.c).
+
+The primary is Liland's R baseline 1.3-7 `baseline.rollingBall`. Set `profile=liland_2010`,
+`half_window=wm` and `smooth_half_window=ws`. Use finite spectra, both radii at least two and
+at least `2 * max(wm, ws) + 2` channels. This profile reproduces the package's endpoint
+recurrences. <a href="../divergence-register.html#rolling-ball-r-baseline-window-recurrence">Liland recurrence</a>.
+
+To reproduce secondary pybaselines 1.2.1 `Baseline.rolling_ball`, use `profile=fixed_width`,
+`edge_mode=linear_extrapolate` and match its morphology and smoothing radii. <a href="../divergence-register.html#rolling-ball-pybaselines-extrapolate-edges">pybaselines endpoint extrapolation</a>.
+
+Kneen and Annegarn's 1996 Pascal listing (pp. 210–211) is a CLI-only secondary. Its printed
+minimum and maximum comparisons are inverted, a documentation defect that leaves the extrema
+at their initial sentinels on the measured nonnegative counts. The printed width formula also
+gives negative radii on channels 1–263. The corrected harness reverses both comparisons and
+clamps negative radii to zero so the smoothing window is nonempty. Use `profile=kneen_1996`,
+empty `channel_half_widths` and `round_background=true` to reproduce that harness. <a href="../divergence-register.html#rolling-ball-kneen-printed-comparisons">Printed Pascal listing defect</a>.
 
 The ABI-2 implementation is the `n4m_transform_rolling_ball_*` lifecycle in libn4m.
 

@@ -31,25 +31,52 @@ The source signature has additional required inputs, so no example call is fabri
 
 ### Bibliographic source
 
-Bates, Mächler, Bolker and Walker (2015), *Fitting Linear Mixed-Effects Models Using lme4*, Journal of Statistical Software 67(1), 1–48, https://doi.org/10.18637/jss.v067.i01 (the profiled ML and REML criteria over the relative covariance factor, which the engine follows). Engine: mixeff-rs 1.0.0-rc.5, a Rust implementation of that penalized-least-squares formulation (MIT, https://github.com/bbuchsbaum/mixeff-rs/tree/696e5e74623301280142e73cbb6bf7f2650647d7; no paper of its own was found, so the pinned repository is cited). Reference implementations: R `lme4::lmer` 2.0.1 with the `bobyqa` optimizer, cited above; statsmodels 0.15.0 `MixedLM`, Seabold & Perktold (2010), *Statsmodels: Econometric and Statistical Modeling with Python*, Proceedings of the 9th Python in Science Conference, 92–96, https://doi.org/10.25080/Majora-92bf1922-011.
+Bates, D., Maechler, M., Bolker, B., Walker, S. (2015). Fitting Linear Mixed-Effects Models
+Using lme4. Journal of Statistical Software 67(1), 1-48.
+[DOI](https://doi.org/10.18637/jss.v067.i01).
 
 ### Mathematical principle
 
 Fit y=X beta+sum_j Z_j b_j+epsilon with independent zero-mean Gaussian random intercepts b_j and IID residual. ML/REML profile the fixed effects and residual scale (the objective is the ML deviance or the REML criterion, and the reported log likelihood is minus half of it) while the pinned native TrustBQ optimizer searches nonnegative relative covariance parameters under an explicit evaluation bound. A COBYLA refinement uses the remaining evaluations and applies `tolerance` to relative changes in the objective and parameters. Beta and conditional plug-in covariance preserve the caller's complete X order; variance components preserve group order, residual first. SVD checks fixed rank. A covariance trace Gram in the residual space orthogonal to X rejects structurally confounded variance directions without allocating an n-by-n covariance matrix.
 
+For fixed design $X$ and group indicator designs $Z_g$, model $y=X\beta+\sum_g Z_g u_g+e$. The independent random intercepts $u_g$ and independent residual $e$ have fitted Gaussian variance components.
+
 ### Appropriate uses
 
-Conditionally adjusted descriptive model/preprocessing parameter contrasts when the host supplies a defensible fixed design, metric scale, dataset and actual evaluation-block grouping. Crossed/nested intercept factors are supported; nested IDs must include parent context. Candidate comparisons require explicit reference coding and are not a universal causal component ranking.
+Estimate fixed effects while allowing grouped spectral observations to share a random intercept.
+
+Use for pooled comparisons when experiments supply a defensible fixed-effect design and grouping of repeated validation blocks. Weakly identified variance components can make the fitted effects sensitive to the design.
 
 ### Limits and validation
 
-Only Gaussian identity-link random-intercept LMMs are exposed. The caller adds any intercept and all contrasts. Rank-deficient, constant/perfectly explained, variance-confounded and nonconverged fits withhold all estimates with typed diagnostics. Fitted zero-variance boundaries remain flagged. Optimizer termination is not model adequacy. Conditional SEs omit variance-parameter uncertainty; no p-values, confidence intervals or Satterthwaite degrees of freedom are supplied. REML log likelihood is restricted and cannot support ordinary fixed-design ML comparisons. Hosts own matching, scale normalization and independence assumptions; repeated folds do not become independent groups merely through identifier encoding. Fixed resource caps are part of the contract.
-
-Reference implementations and parity. Primary: statsmodels 0.15.0 `MixedLM` with variance-component specifications and NumPy generalized least squares (composed primitives, deterministic, not the engine's own code); the reference lane measured no new cell against it. Secondary: R `lme4::lmer(y ~ 0 + x1 + x2 + x3 + (1 | group))` 2.0.1 with `bobyqa` (`rhoend` 1e-12), known-divergence. On 55 rows in 10 unbalanced groups, REML and ML, with the native `tolerance` 1e-15 and 1e5 evaluations, the variance components differ by 8.4e-8 (REML) and 5.9e-8 (ML) relative, the fixed effects by 7.7e-10, the conditional standard errors by 4.0e-8 and the covariance by 8.1e-8 relative, while the log likelihood agrees to 3.9e-16. These gaps are outside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference| of the reference lane and inside the tolerances of the catalog profiles (fixed effects rtol 1e-5, variances rtol 5e-5): both optimizers stop near a flat optimum of the profiled criterion. No decision is pending for this method. The native fit needs the optional Rust backend, which the default `build/dev-release` library omits; the adapter uses `build/analysis-all/cpp/src/libn4m.so` (override `N4M_MIXEFF_LIB`) and skips when it is absent. Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only model_selection.mixed_effects`.
+The four crossed and nested primary cases stayed within their optimizer warning, with maximum
+absolute difference 4.006965e-7. The one-intercept ML and REML lme4 secondary was equivalent
+at the optimum under a 2.38e-7 absolute warning, gated by score norms at most 8.3e-7 and
+likelihood difference at most 3e-14. Tightened statsmodels BFGS reached the same optimum
+within the warning on all four crossed and nested designs. Its largest absolute errors were
+3.04e-7 for variance, 5.47e-8 for fixed-effect covariance and 6.51e-8 for standard errors,
+with likelihood difference at most 9.09e-12. The archived L-BFGS configuration stops further
+from the optimum. See the <a href="../divergence-register.html#model_selection.mixed_effects">mixed-effects optimizer divergences</a> and [optimizer
+comparison](../parity/mixed_effects_optimizer.md).
 
 ### Implementation
 
-Direct binding `n4m.component_analysis.mixed_effects` over `n4m_mixed_effects_fit_v1` (options: `reml` default 1, `max_evaluations` default 1000, `tolerance` default 1e-8, `rank_tolerance` default 1e-10, `boundary_tolerance` default 1e-8). Optional statically linked MIT mixeff-rs=1.0.0-rc.5 with defaults disabled, no NLopt/R/Python/formula-string runtime. Programmatic AST contains only explicit numeric fixed columns and intercept-only random terms. Stable caller-buffer C ABI preserves feature-off BACKEND_UNAVAILABLE behavior, technical-error atomicity and caught Rust panic/C++ exception boundaries. Real native checks include analytic balanced ML/REML variance/covariance targets, independent lme4 crossed/nested fixtures, rank and variance-identifiability counterexamples, genuine boundary, budget exhaustion, repeated fits, arbitrary supported strides and output ownership. Actual optimized native/WASM/package size qualification belongs to aggregate gates, not to a successful standalone archive build.
+Use the optional native mixed-effects backend with an explicit fixed design and one integer
+ID column per random-intercept term. [Native
+implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h).
+
+The primary is R `lme4::lmer` 2.0.1 in R 4.3.3, using BOBYQA. In n4m, supply the same fixed
+design and crossed or nested random-intercept group columns and match ML or REML. The primary
+comparison uses n4m `tolerance=1e-10` and `max_evaluations=3000` with R `maxfun=1e6`. The
+reference computes conditional plug-in fixed-effect covariance by independent generalized
+least squares.
+
+For the one-intercept lme4 secondary, use the same fixed design and one group column, match
+ML or REML, and use n4m `tolerance=1e-15` and `max_evaluations=100000`. The lme4 BOBYQA
+settings are `rhobeg=0.2`, `rhoend=1e-12` and `maxfun=1e7`. For secondary statsmodels 0.15.0
+`MixedLM` with `VCSpec`, match the primary n4m settings and use BFGS with `gtol=2e-9` and
+`maxiter=3000` in statsmodels. Native fits require a library built with the optional
+mixeff-rs backend.
 
 ### Sources and provenance
 
@@ -57,7 +84,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/backends/mixeff/src/l
 
 ## Catalog note
 
-Gaussian random-intercept linear mixed model with an explicit fixed design and crossed or nested group intercepts, fitted by ML or REML with the pinned static mixeff-rs 1.0.0-rc.5 engine (penalized-least-squares formulation of lme4, no NLopt); rank, identifiability, optimizer and boundary diagnostics; conditional plug-in SE only. Optional compile-time backend, explicit unavailable state. The primary reference is statsmodels 0.15.0 MixedLM with NumPy generalized least squares (composed primitives); lme4 2.0.1 is a known-divergence secondary, with variance components 8.4e-8 (REML) and 5.9e-8 (ML) relative apart on 55 rows in 10 unbalanced groups because both optimizers stop near a flat optimum.
+>-
 
 
 _See also_: [methods index](index.md).

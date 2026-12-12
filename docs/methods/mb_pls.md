@@ -13,6 +13,8 @@ MB-PLS (Westerhuis 1998, multiblock::mbpls defaults)
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
 | `n_components` | `—` | `2` | current public binding signature |
+| `block_weighting` | `—` | `'sqrt_width'` | current public binding signature |
+| `solver` | `—` | `'nipals'` | current public binding signature |
 | `n_blocks` | `int` | `3` | registry benchmark cell value |
 | `standardized` | `bool` | `False` | registry benchmark cell value |
 
@@ -20,25 +22,66 @@ MB-PLS (Westerhuis 1998, multiblock::mbpls defaults)
 
 ### Bibliographic source
 
-Westerhuis, J. A., Kourti, T. & MacGregor, J. F. (1998). *Analysis of multiblock and hierarchical PCA and PLS models*. Journal of Chemometrics 12(5), 301–321. DOI link: [https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S](https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S). Reference package: Liland, K. H. (2025). *multiblock: Multiblock Data Fusion in Statistics and Machine Learning*. R package version 0.8.10, <https://CRAN.R-project.org/package=multiblock>. The article record was checked against Crossref; the package citation is the output of R `citation("multiblock")`.
+Westerhuis, J. A., Kourti, T. and MacGregor, J. F. (1998). Analysis of multiblock and
+hierarchical PCA and PLS models. Journal of Chemometrics 12(5), 301-321.
+[DOI](https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S).
+
+Liland, K. H. (2025). multiblock: Multiblock Data Fusion in Statistics and Machine Learning.
+R package version 0.8.10. [Publication](https://CRAN.R-project.org/package=multiblock).
+
+Baum, A. and Vermue, L. (2019). Multiblock PLS: Block dependent prediction modeling for
+Python. Journal of Open Source Software 4(34), 1190.
+[DOI](https://doi.org/10.21105/joss.01190).
+
+Bougeard, S. and Dray, S. (2018). Supervised Multiblock Analysis in R with the ade4 Package.
+Journal of Statistical Software 86(1), 1–17. [DOI](https://doi.org/10.18637/jss.v086.i01).
 
 ### Mathematical principle
 
-Westerhuis, Kourti and MacGregor show that block-scaled MB-PLS is PLS regression on the concatenation of the scaled blocks: the super scores, super weights and regression coefficients are those of that single-block PLS, and the block weights and block scores are by-products. The native fit centres every predictor column on the calibration rows (the `mb_pls` profile does not standardize columns), divides block $b$ of width $p_b$ by $\sqrt{p_b}$, so $\tilde{\mathbf X}_b=(\mathbf X_b-\bar{\mathbf x}_b)/\sqrt{p_b}$, concatenates the blocks, centres the responses and fits a PLS2 regression with $k$ components (NIPALS directions) on all response columns together, so the fit does not depend on the order of the responses. The coefficients are mapped back to the original columns, $\mathbf B_{j\cdot}=p_{b(j)}^{-1/2}\tilde{\mathbf B}_{j\cdot}$, and the intercept is $\bar{\mathbf y}-\bar{\mathbf x}\mathbf B$, so held-out rows receive the calibration transformation.
+Centre each predictor block and the responses on calibration rows. Scale the blocks according to the chosen weighting and fit PLS to their concatenation. Apply the same calibration transformation to queries.
+
+For centred block $X_b$ with width $p_b$, let $S_b=\|X_b\|_F^2$. Divide it by $d_b$, with $d_b=\sqrt{p_b}$ by default, $1$ for no block weighting, $S_b$ for sum-of-squares weighting or $\sqrt{S_b B/n}$ for uniform inertia with $B$ blocks and $n$ calibration rows. Fit the selected PLS solver to $[X_1/d_1,\ldots,X_B/d_B]$ and use the fitted centring and divisors when predicting.
 
 ### Appropriate uses
 
-Joint calibration from explicitly defined predictor blocks such as instruments, spectral ranges, or sensor families.
+Fit a joint latent calibration while limiting the contribution of blocks with many wavelengths.
+
+Use for aligned spectral ranges or measurements from several instruments. Choose weights that make sense for the blocks' units and variability. Validate the combined predictor on held-out specimens.
 
 ### Limits and validation
 
-Block scaling determines influence: dividing a block by the square root of its width equalises the weight of blocks of different width only when their columns have comparable variance, and it does not use the block inertia. Because the model is PLS on the concatenated blocks, its outputs do not prove block-specific effects. At least two rows are required.
+The primary and the Python mbpls and MBAnalysis secondaries agree within the strict budget on
+the equal-width cases. The primary's maximum absolute and relative differences were 2.9e-15
+and 2.1e-14. The alternate multiblock settings passed four cases at 1.16e-14 absolute and
+4.44e-14 relative. The ade4 settings passed four cases at 8.10e-13 absolute and 4.32e-12
+relative. The latter two equivalences cover matched calibration preprocessing and held-out
+predictions for one or two responses.
 
-Reference implementations and parity. All package comparisons use three equal 8-column blocks, 40 calibration rows and 15 held-out rows, one and two responses, 2 and 3 components, and the calibration preprocessing applied to the held-out rows (4 cells each, tolerance atol 1e-12 + rtol 1e-10). The primary reference is R `multiblock::mbpls` 0.8.10 (Liland, CRAN) with its defaults (`scale = FALSE`, `blockScale = "sqrtnvar"`, `pls::plsr` kernel PLS), with predictions from its fitted coefficients (`predict.mbpls` recentres a new batch): within, max abs 2.9e-15, max rel 2.1e-14. The former primary, the NumPy `numpy_reference.EqualBlockMBPLS` (composed from primitives, an analytical control), is an equivalent secondary: the anchored campaign compared it with the SDK results, all within the budget. Python `mbpls` 1.0.4 (NIPALS, `standardize=False` on blocks and responses centred beforehand; Baum & Vermue 2019, J. Open Source Softw. 4(34), 1190, DOI [10.21105/joss.01190](https://doi.org/10.21105/joss.01190)) is equivalent: 6.4e-15 and 3.0e-14. R `MBAnalysis::MBPLS` 2.1.1 (`scale = FALSE`, `scale.block = FALSE`, `scale.Y = FALSE`; Mahieu, Tchandao Mangamana, Vigneau & Cariou 2025, R package, <https://CRAN.R-project.org/package=MBAnalysis>) is equivalent: 3.6e-15 and 1.6e-14. Two comparisons are recorded as known divergences, not as failures of either side. R `ade4::mbpls` 1.7.24 (`option = "uniform"`; Bougeard & Dray 2018, J. Stat. Softw. 86(1), DOI [10.18637/jss.v086.i01](https://doi.org/10.18637/jss.v086.i01)) divides each block by the root of its own inertia whereas the native divides by the root of its width, so the two coincide only for standardized equal-width blocks and differ by 0.06 to 0.53 on three unscaled blocks (4 cells, none within tolerance). The earlier `multiblock::mbpls` covariance-weighting fit uses a different block weighting definition. Reproduce with `python -m benchmarks.cross_binding.model_references.run --only models.multiblock.mb_pls`. The article and package records were checked against Crossref or the output of R `citation()`.
+The supplementary comparison reconstructed block scores from the native PLS kernel and
+checked unit-norm superscores up to component sign. The public role exposes the affine
+predictor. Reproduce the predictions with `python -m
+benchmarks.cross_binding.model_references.run --only models.multiblock.mb_pls`.
 
 ### Implementation
 
-`n4m_estimators_mb_pls_fit` (`fit_predict_mb_pls` in `cpp/src/core/mb_pls.cpp`; Python role `n4m.roles.MBPLS`). Parameter: `n_components` (default 2). The fit input `blocks` lists the ordered block widths, which are positive and sum to the number of columns. The role sets `scale_x` to false and keeps the NIPALS solver; it is the `scale = FALSE` profile of R `multiblock::mbpls` with its default `blockScale = "sqrtnvar"`. The [standardized SIMPLS profile](mb_pls_standardized_simpls.md) additionally standardizes every column (divisor $n-1$) before the block weighting and selects SIMPLS. The result holds the coefficients on the original scale, the intercept, the column means and scales, the block weights, in-sample predictions and the RMSE.
+The MBPLS role accepts a block-width vector with the calibration matrix and exports an affine
+predictor in the original feature coordinates. [Native
+implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp).
+
+To match the primary R `multiblock::mbpls` 0.8.10 with `scale=FALSE`, `blockScale='sqrtnvar'`
+and its default kernel PLS, use `block_weighting=sqrt_width` and `solver=nipals`. The
+reference applies calibration block means and divisors and predicts from the fitted
+coefficients. Stock `predict.mbpls` re-centres each new batch.
+
+For the same package with `method='simpls'` and `scale=FALSE`, use `solver=simpls`. Select
+`block_weighting=none` for `blockScale='none'` or `sum_squares` for `blockScale='ssq'`. To
+match R `ade4::mbpls` 1.7-24 with `option='uniform'` and `scale=FALSE`, use
+`block_weighting=uniform_inertia` and `solver=nipals` with uniform row weights.
+
+The default n4m settings also match Python `mbpls` 1.0.4 with NIPALS, `standardize=False` and
+calibration-centred equal-width blocks and responses. For the measured equal-width R
+`MBAnalysis::MBPLS` 2.1.1 comparison, the package flags `scale`, `scale.block` and `scale.Y`
+are all `FALSE`.
 
 ### Sources and provenance
 
@@ -55,7 +98,7 @@ Current implementation: [cpp/src/core/mb_pls.cpp](https://github.com/GBeurier/ni
 from n4m.roles import MBPLS
 ```
 
-Source signature: `MBPLS(*, n_components = 2)` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3169)).
+Source signature: `MBPLS(*, n_components = 2, block_weighting = 'sqrt_width', solver = 'nipals')` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3288)).
 
 **R (source-verified):** [`mb_pls(formula, data, ncomp = 2L, block_sizes, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_methods.R).
 

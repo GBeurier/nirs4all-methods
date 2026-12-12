@@ -44,9 +44,9 @@ publications:
   - "Lin, W., Hang, H., Zhuang, Y. & Zhang, S. (2018). *Variable selection in partial least squares with the weighted variable contribution to the first singular value of the covariance matrix*. Chemometrics and Intelligent Laboratory Systems 183, 113–121. DOI [10.1016/j.chemolab.2018.11.003](https://doi.org/10.1016/j.chemolab.2018.11.003)."
   - "Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selection methods in partial least squares regression*. Journal of Chemometrics 34(6), e3226. DOI [10.1002/cem.3226](https://doi.org/10.1002/cem.3226)."
 notes: |
-  Thresholded PLS-WVC2 (Lin et al. 2018, Equations 14, 16 and 19), as R plsVarSel `WVC_pls` with a threshold, the implementation used by Mehmood et al. (2020). On autoscaled X, the loading weights of each component whose cumulative WVC is below the threshold are set to zero, and the component is recomputed before deflation. The variables with a nonzero weight are selected. The direct C signature is (X, Y, n_components, normalize, threshold).
+  Thresholded PLS-WVC2 (Lin et al. 2018, equations 14, 16 and 19). With autoscaled X, accumulate variable contributions within each PLS component. Optionally normalize by the component maximum, then zero weights below the configured threshold (default 0.5) before recomputing the current score and deflating. An all-zero component weight vector after thresholding returns a numerical failure. The direct v2 ABI takes an explicit threshold.
 
-  The primary is R plsVarSel 0.10.0 `WVC_pls(threshold = ...)` (pls 2.8-5); there is no secondary. All 62 deterministic lane cases match exact supports and traces (atol 1e-12 + rtol 1e-10; maximum absolute 1.87e-14, relative 2.24e-12). The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+  The primary is R plsVarSel 0.10.0 `WVC_pls` (pls 2.8-5). All 62 measured cases matched supports and traces (atol 1e-12 + rtol 1e-10, maximum absolute 1.87e-14 and relative 2.24e-12). The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 c_surface:
   - "n4m_feature_selection_wvc_threshold_select_v2"
   - "n4m_feature_selection_wvc_threshold_select"

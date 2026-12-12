@@ -57,7 +57,11 @@ bindings:
     legacy_aliases:
       - "pop_pls"
 publications: []
-notes: "Added in Phase-B ABI reconciliation - exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md). Python binding refined during AOM/moment product integration; pop_pls remains the public legacy alias."
+notes: >-
+  Original Methods calibration. Greedily choose the best preprocessing extension at each PLS
+  component using cross-validation, then select and refit the best prefix. Both predictors and
+  responses are column-centred and unscaled in every fold and in the refit. The four centering
+  and scaling flags are accepted for compatibility.
 c_surface:
   - "n4m_model_selection_pop_pls_result_destroy"
   - "n4m_model_selection_pop_pls_result_get_best_score"

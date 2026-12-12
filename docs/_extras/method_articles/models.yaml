@@ -308,18 +308,51 @@ models.multiblock.mb_pls:
     block_weighting: Choose how width or calibration inertia determines the magnitude of each centred
       feature block.
     solver: Select the inner PLS algorithm, using NIPALS or SIMPLS on the concatenated calibrated blocks.
-  reference_notes: >-
-    The primary reference is R `multiblock::mbpls` 0.8.10. Match the default centred width weighting and
-    NIPALS prediction geometry using its fitted coefficients. Python `mbpls` 1.0.4 and R `MBAnalysis::MBPLS`
-    2.1.1 supply equivalent secondary routes under the documented settings. The R `ade4::mbpls` 1.7.24
-    secondary uses block inertia rather than width. Match it using uniform-inertia weighting and its declared
-    solver where applicable.
-  validation: >-
-    The width-weighted comparisons used three equal eight-column blocks, 40 calibration and 15 held-out
-    rows, one or two responses and two or three components. The primary's maximum absolute difference
-    was 2.9e-15. Secondary results and profile-specific scope are recorded in the comparison panels and
-    reference model. Reproduce with `python -m benchmarks.cross_binding.model_references.run --only models.multiblock.mb_pls`.
+  reference_notes: |-
+    To match the primary R `multiblock::mbpls` 0.8.10 with `scale=FALSE`, `blockScale='sqrtnvar'`
+    and its default kernel PLS, use `block_weighting=sqrt_width` and `solver=nipals`. The
+    reference applies calibration block means and divisors and predicts from the fitted
+    coefficients. Stock `predict.mbpls` re-centres each new batch.
 
+    For the same package with `method='simpls'` and `scale=FALSE`, use `solver=simpls`. Select
+    `block_weighting=none` for `blockScale='none'` or `sum_squares` for `blockScale='ssq'`. To
+    match R `ade4::mbpls` 1.7-24 with `option='uniform'` and `scale=FALSE`, use
+    `block_weighting=uniform_inertia` and `solver=nipals` with uniform row weights.
+
+    The default n4m settings also match Python `mbpls` 1.0.4 with NIPALS, `standardize=False` and
+    calibration-centred equal-width blocks and responses. For the measured equal-width R
+    `MBAnalysis::MBPLS` 2.1.1 comparison, the package flags `scale`, `scale.block` and `scale.Y`
+    are all `FALSE`.
+  validation: |-
+    The primary and the Python mbpls and MBAnalysis secondaries agree within the strict budget on
+    the equal-width cases. The primary's maximum absolute and relative differences were 2.9e-15
+    and 2.1e-14. The alternate multiblock settings passed four cases at 1.16e-14 absolute and
+    4.44e-14 relative. The ade4 settings passed four cases at 8.10e-13 absolute and 4.32e-12
+    relative. The latter two equivalences cover matched calibration preprocessing and held-out
+    predictions for one or two responses.
+
+    The supplementary comparison reconstructed block scores from the native PLS kernel and
+    checked unit-norm superscores up to component sign. The public role exposes the affine
+    predictor. Reproduce the predictions with `python -m
+    benchmarks.cross_binding.model_references.run --only models.multiblock.mb_pls`.
+  references: |-
+    Westerhuis, J. A., Kourti, T. and MacGregor, J. F. (1998). Analysis of multiblock and
+    hierarchical PCA and PLS models. Journal of Chemometrics 12(5), 301-321.
+    [DOI](https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S).
+
+    Liland, K. H. (2025). multiblock: Multiblock Data Fusion in Statistics and Machine Learning.
+    R package version 0.8.10. [Publication](https://CRAN.R-project.org/package=multiblock).
+
+    Baum, A. and Vermue, L. (2019). Multiblock PLS: Block dependent prediction modeling for
+    Python. Journal of Open Source Software 4(34), 1190.
+    [DOI](https://doi.org/10.21105/joss.01190).
+
+    Bougeard, S. and Dray, S. (2018). Supervised Multiblock Analysis in R with the ade4 Package.
+    Journal of Statistical Software 86(1), 1–17. [DOI](https://doi.org/10.18637/jss.v086.i01).
+  implementation: |-
+    The MBPLS role accepts a block-width vector with the calibration matrix and exports an affine
+    predictor in the original feature coordinates. [Native
+    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp).
 models.multiblock.mb_pls_standardized_simpls:
   purpose: Fit a joint calibration to spectral blocks with differing column scales and widths.
   when_to_use: |-
@@ -691,7 +724,22 @@ models.pls.kernel_rosipal_trejo:
     gamma: Nonlinear kernel coefficient. A zero value uses the reciprocal predictor count.
     deflation: Use bilateral kernel-and-response deflation (default), or response-only updates with a fixed Gram matrix.
     kernel: Similarity function used to construct the Gram matrix.
-
+  references: |-
+    Rosipal, R. and Trejo, L. J. (2001). Kernel Partial Least Squares Regression in Reproducing
+    Kernel Hilbert Space. Journal of Machine Learning Research 2, 97–123.
+    [Publication](https://www.jmlr.org/papers/v2/rosipal01a.html).
+  implementation: |-
+    Use the generic regressor through `KernelRosipalTrejo` in Python, `n4m_kernel_rosipal_trejo`
+    in R or the [public C estimator
+    API](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h).
+  reference_notes: |-
+    Use `deflation=bilateral` with uniform row weights in the primary R `rchemo::kplsr` 0.1.4
+    comparison. Use `deflation=response_only` to match secondary R bigPLSR 0.7.2
+    `pls_fit(algorithm='rkhs', backend='arma')` with the centred Gram held fixed.
+  validation: |-
+    Both package comparisons passed the strict budget on six held-out cells. The rchemo checks
+    used `tol=1e-13` and `maxit=500` and the maximum absolute difference was 1.44e-13. See the
+    <a href="../divergence-register.html#kernel-pls-bigplsr-response-deflation">deflation convention</a>.
 models.pls.opls:
   purpose: >-
     Separate response-predictive and response-orthogonal variation in a supervised spectral calibration.
@@ -861,53 +909,51 @@ models.regularized.continuum_regression:
   purpose: >-
     Select latent directions along a continuum between variance-oriented and response-oriented calibration.
   when_to_use: |-
-    Exploring the continuum between ordinary least squares, PLS and principal components regression with one criterion.
-
-    X and Y are centred but not scaled, so the result depends on the units of the columns. `alpha` is in $[0,1)$; $\alpha=1$ (PCR) is refused, and values close to 1 approach PCR with a slowly growing number of Newton steps. Each response column is fitted on its own, as in the univariate criterion of Stone and Brooks. Fewer than `n_components` components are returned when the criterion has no further direction (for example at $\alpha=0$, where the first component already gives the OLS fit). $\alpha$ and the number of components must be chosen inside the training folds.
-
-    With 45 calibration rows, 8 columns, 15 held-out rows, $\alpha\in\{0,0.1,0.25,0.4,0.5,0.6,0.75,0.9\}$ and 1 to 4 components (96 cells, three seeds), 93 cells are within atol 1e-12 + rtol 1e-10 and three are outside, by 6.4e-12 to 3.4e-10 (worst budget ratio 25).
-
-    JICO solves the fixed point $\rho=\mathbf z^\top\mathbf E\mathbf z$ with `nleqslv` (Newton, default tolerances $10^{-8}$), the native to rounding: a 50-digit `mpmath` replay of the same algorithm is 2e-15 to 5e-15 from the native and 6.4e-12 to 3.4e-10 from JICO on those cells, so they are a justified Warning (JICO's root tolerance), not a native difference.
-
-    Checks of the continuum: $\alpha=0.5$ gives PLS (SIMPLS on centred data) and $\alpha=0$ with one component OLS within 1e-10, and $\alpha=0.999999$ is within 1e-3 of PCR (test `test_continuum_regression_spans_ols_pls_and_pcr`).
-
-    Before Methods 1.7.0 the role fitted the family $(\mathbf X^\top\mathbf X)^{-\tau}\mathbf X^\top\mathbf y$ followed by SIMPLS, which is not the Stone-Brooks criterion for $0<\tau<1$ (it matched JICO only at $\tau=0$, PLS, and $\tau=1$, OLS; the earlier $\tau=0.5$ agreement compared JICO's auxiliary output `a`, which JICO itself does not use).
-  principle: >-
-    Centre $\mathbf X$ and $\mathbf y$. Component $k$ maximises the Stone-Brooks criterion $(\mathbf w^\top\mathbf
-    X^\top\mathbf y)^2(\mathbf w^\top\mathbf X^\top\mathbf X\mathbf w)^{\gamma-1}$, $\gamma=\alpha/(1-\alpha)$,
-    over unit $\mathbf w$ whose score $\mathbf X\mathbf w$ is orthogonal to the earlier scores. With $\mathbf
-    X=\mathbf U\mathbf D\mathbf V^\top$, $\mathbf E=\mathbf D^2$ and $\mathbf d=\mathbf V^\top\mathbf
-    X^\top\mathbf y$, the solution in the eigenbasis is $\mathbf z\propto\mathbf M\mathbf d$ with $\mathbf
-    A=\gamma\rho\mathbf I+(1-\gamma)\mathbf E$, $\mathbf B=\mathbf E\mathbf Z_{\text{prev}}$ and $\mathbf
-    M=\mathbf A^{-1}-\mathbf A^{-1}\mathbf B(\mathbf B^\top\mathbf A^{-1}\mathbf B)^{-1}\mathbf B^\top\mathbf
-    A^{-1}$, where $\rho$ solves the fixed point $\rho=\mathbf z^\top\mathbf E\mathbf z$ (the ridge-path
-    form of Sundberg; JICO `continuum` with `lambda = 0`). The weights are $\mathbf C=\mathbf V\mathbf
-    Z$ and the coefficients the least-squares fit of $\mathbf y$ on the scores, $\boldsymbol\beta=\mathbf
-    C(\mathbf C^\top\mathbf X^\top\mathbf X\mathbf C)^{-1}\mathbf C^\top\mathbf X^\top\mathbf y$ (JICO
-    `C2beta`). $\alpha=0$ gives OLS, $\alpha=1/2$ PLS and $\alpha\to1$ PCR. Each response column is fitted
-    on its own.
-  mathematics: >-
-    With unit direction $w$, centred calibration predictors $X$ and response $y$, maximize $(w^\top X^\top
-    y)^2(w^\top X^\top Xw)^{\gamma-1}$, where $\gamma=\alpha/(1-\alpha)$. Each new score $Xw$ is orthogonal
-    to earlier scores. The balance gives ordinary least squares at $\alpha=0$, PLS at $\alpha=1/2$ and
-    approaches PCR as $\alpha$ tends to one.
+    Use this continuum to study how covariance with the response and predictor variance affect
+    calibration. The fit centres X and Y and keeps their original units. Fit each response
+    separately. Tune $\alpha$ and the number of components on training folds. A fit may exhaust
+    useful directions early, for example after one OLS direction at $\alpha=0$.
+  principle: |-
+    Fit sequential directions that balance response covariance and predictor score variance.
+    Solve the stationary equation in the eigensystem of centred $X^\top X$, with each score
+    orthogonal to earlier scores. Then fit least squares on the retained scores. The default
+    refines the stationary root to roundoff.
+  mathematics: |-
+    With unit direction $w$, centred calibration predictors $X$ and response $y$, maximize
+    $(w^\top X^\top y)^2(w^\top X^\top Xw)^{\gamma-1}$, where $\gamma=\alpha/(1-\alpha)$. In the
+    eigenbasis of $X^\top X$ with eigenvalues $E$ and unit direction $z$, solve the constrained
+    fixed point $\rho=z^\top E z$. The balance gives ordinary least squares at $\alpha=0$, PLS at
+    $\alpha=1/2$ and approaches PCR as $\alpha\to1$. The admissible range is $0\le\alpha<1$.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
     alpha: >-
       Controls the balance between response covariance and predictor score variance in component extraction.
-    root_stop: Stop root refinement at numerical roundoff or use the JICO-compatible stopping convention.
+    root_stop: Use roundoff for the default refinement or jico_0_1 for the reference Newton stopping convention.
   reference_notes: |-
-    Primary reference: R `JICO::continuum` 0.1 (Wang, CRAN; the continuum-regression solver of Wang et al. 2024) with `lambda = 0` and `gam` $=\alpha/(1-\alpha)$, whose weights `C` are regressed by the package's own `C2beta`.
-
-    The historical `n4m_estimators_continuum_regression_fit` returns `N4M_ERR_UNSUPPORTED`.
-
-    Direct bindings and the role share `n4m_estimators_continuum_regression_fit_v2` with `alpha`.
+    To match the primary R JICO 0.1 `continuum(lambda=0, gam=alpha/(1-alpha), om=n_components)`
+    and `C2beta`, use `root_stop=jico_0_1`. It replays the undamped Newton stopping convention of
+    nleqslv 3.3.7, with forward differences of nominal step $\sqrt{\epsilon}(1+|\rho|)$, residual
+    and relative step tolerances of 1e-8, and a
+    150-iteration cap. The generic estimator exposes this switch. The older direct `_fit_v2`
+    entry point uses roundoff. The historical tau entry point returns `N4M_ERR_UNSUPPORTED`.
   validation: |-
-    Reference implementations and parity.
+    The JICO profile passed 95 of 96 cells at the strict budget, including the three earlier
+    warning cells. `45x8-seed122-alpha0.6-k4` still fails. Its fourth root starts near a pole,
+    the reference and n4m take different Newton steps, and the maximum prediction differences are
+    3.87459e-11 absolute and 1.47746e-9 relative. <a href="../divergence-register.html#continuum-jico-root-stopping">JICO root-stopping divergence and reproduction</a>.
+  references: |-
+    Stone, M. & Brooks, R. J. (1990). Continuum regression: cross-validated sequentially
+    constructed prediction embracing ordinary least squares, partial least squares and principal
+    components regression. Journal of the Royal Statistical Society: Series B 52(2), 237-258.
+    [DOI](https://doi.org/10.1111/j.2517-6161.1990.tb01786.x).
 
-    Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.regularized.continuum_regression`.
-
+    Wang, P., Wang, H., Li, Q., Shen, D. & Liu, Y. (2024). Joint and individual component
+    regression. Journal of Computational and Graphical Statistics 33(3), 763-773.
+    [DOI](https://doi.org/10.1080/10618600.2023.2284227).
+  implementation: |-
+    The generic continuum regressor exposes root_stop and exports the fitted predictor. [Native
+    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 models.regularized.ridge:
   purpose: >-
     Stabilize regression on collinear wavelength intensities by shrinking the calibration coefficients.
@@ -1180,13 +1226,15 @@ models.specialized.gpr_pls:
 models.specialized.missing_aware_nipals:
   purpose: Fit a latent calibration when some wavelength intensities are missing.
   when_to_use: |-
-    Latent regression when predictor matrices contain scattered missing entries and complete-case deletion is undesirable.
-
-    Calibration needs at least two rows with complete responses. A component that reaches the iteration bound without convergence returns a convergence error.
-  principle: >-
-    MixOmics-style regression NIPALS skips missing predictor entries when computing weights and scores.
-    Calibration uses complete-case responses and centres each predictor using its observed entries on
-    the retained rows.
+    Use when predictor spectra contain scattered missing entries. With the default complete-response policy, at least two complete response
+    rows must remain. Choose the observed-entry policy to fit with partially or entirely missing
+    response rows when each response column has observations.
+  principle: |-
+    Regression NIPALS uses observed predictor values for calibration means, iterative updates and
+    deflation. The default fit drops rows with any missing response. The observed-entry profile
+    estimates each response mean, score and loading from the available cells and uses zero for
+    centred missing response entries in coefficient reconstruction. Prediction replaces missing
+    predictors with their calibration means.
   mathematics: >-
     With $O_i$ the observed channels of spectrum $i$, and loading weight $w_j$, the training score is
     $t_i=\sum_{j\in O_i}x_{ij}w_j/\sum_{j\in O_i}w_j^2$ for the current centred residual matrix. For prediction,
@@ -1194,14 +1242,29 @@ models.specialized.missing_aware_nipals:
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
-    tol: Convergence tolerance for successive NIPALS score updates.
-    max_iter: Maximum number of NIPALS updates for one component.
-    on_exhaustion: >-
-      Report a convergence failure or retain the last iterate using the reference-compatible exhaustion
-      rule.
-    missing_response: >-
-      Use only complete response rows or use each observed response entry in the iterative response updates.
-
+    tol: Stop when both squared changes in the normalized X and Y directions are below this positive tolerance.
+    max_iter: Per-component sweep budget. The mixOmics exhaustion rule allows one additional sweep.
+    on_exhaustion: Use error to fail on exhaustion, or mixomics to keep the last iterate after max_iter + 1 sweeps.
+    missing_response: Use drop_rows for complete response rows or observed_entries for cellwise response updates.
+  reference_notes: |-
+    The primary is R `mixOmics::pls(mode='regression', scale=FALSE)` 6.26.0. Use `tol=1e-6`,
+    `max_iter=100` and `on_exhaustion=mixomics` for stock stopping. Set
+    `missing_response=observed_entries` to match its cellwise missing-Y handling. The tighter
+    replay uses `tol=1e-26` and `max_iter=10000` and can still require the mixOmics exhaustion
+    policy. Match the component count for both replays.
+  validation: |-
+    Sixteen stock held-out cases passed to 6.67e-15 absolute and 1.97e-13 relative. The
+    forced-exhaustion fixture passed to 4.45e-15 absolute. Fixtures with partially and entirely
+    missing response rows passed to 2.67e-15 absolute. All 16 tightened-control cells passed in
+    the matched replay. See the <a href="../divergence-register.html#models.specialized.missing_aware_nipals">mixOmics divergences</a>.
+  references: |-
+    Rohart, F., Gautier, B., Singh, A. and Lê Cao, K.-A. (2017). mixOmics: An R package for
+    'omics feature selection and multiple data integration. PLOS Computational Biology 13(11),
+    e1005752. [DOI](https://doi.org/10.1371/journal.pcbi.1005752).
+  implementation: |-
+    The generic MissingAwareNIPALS regressor exposes the observed-response and exhaustion
+    controls. Prediction uses the fitted coefficients and training means. [Native
+    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 models.specialized.recursive:
   purpose: Adapt a PLS calibration over time using a fixed window of recent labelled samples.
   when_to_use: >-
@@ -1231,9 +1294,12 @@ models.specialized.tensor_pls:
     the separable component rank inside training folds. A flattened linear calibration may be preferable
     when the modes do not have a meaningful joint structure.
   principle: |-
-    The predictor is a three-way array $\underline{\mathbf X}\in\mathbb R^{n\times J\times K}$ stored as an $n\times JK$ matrix (`mode_j` $=J$, `mode_k` $=K$, column index $jK+k$). After centring X across samples and Y by its mean, component $a$ is built from $\mathbf Z=\mathbf X_{a-1}^\top\mathbf Y_{a-1}$ ($JK\times q$): its dominant left singular vector is reshaped to a $J\times K$ matrix whose dominant singular pair gives the unit weights $\mathbf w^J$ and $\mathbf w^K$, and the scores are $t_i=\sum_{j,k}x_{ijk}\,w^J_j\,w^K_k$. The Y loading is $\mathbf q=\mathbf Y^\top\mathbf t/(\mathbf t^\top\mathbf t)$, the inner relation is $b=\mathbf u^\top\mathbf t/(\mathbf t^\top\mathbf t)$ with $\mathbf u=\mathbf Y\mathbf q/(\mathbf q^\top\mathbf q)$, and the X loading is $\mathbf p=\mathbf X^\top\mathbf t/(\mathbf t^\top\mathbf t)$. X is deflated by $\mathbf t\mathbf p^\top$ and Y by $b\,\mathbf t\mathbf q^\top$. The coefficients are $\mathbf W(\mathbf P^\top\mathbf W)^{-1}\mathrm{diag}(\mathbf b)\mathbf Q^\top$ with columns $\mathbf w^J\otimes\mathbf w^K$ in $\mathbf W$.
-
-    For one response, $\mathbf Z$ is the weight array $\sum_i y_i\mathbf X_i$ and the weights are its rank-one factors, as in the trilinear PLS of Bro (1996); held-out predictions equal those of the toolbox function `npls` followed by `npred` (`npls` deflates Y by the regression on the scores and leaves X undeflated, the native code deflates both; the two recursions gave the same predictions on every cell measured). For several responses the weights come from two successive SVDs, whereas the toolbox iterates the scores of X and Y jointly; that case was not compared with the toolbox.
+    Flatten each $J\times K$ spectrum in column order $jK+k$. Centre X and Y across calibration
+    samples. For each component, take the dominant left singular vector of the current $X^\top
+    Y$, reshape it and obtain the two mode weights from its leading singular pair. Regress the
+    predictor and response residuals on the resulting score and deflate both. For several
+    responses the native two-SVD extraction differs from the score iteration used by the N-way
+    Toolbox.
   mathematics: >-
     For sample $i$ with matrix slice $X_i$ and mode weights $u,v$, a trilinear score is $u^\top X_i v$.
     The mode weights describe separate experimental axes in the spectral tensor.
@@ -1243,18 +1309,37 @@ models.specialized.tensor_pls:
     mode_j: Length of the second mode (J) of the 3-way input tensor.
     mode_k: Length of the third mode (K) of the 3-way input tensor.
   reference_notes: |-
-    The toolbox is distributed under the GNU General Public License, version 2 or later, and is not stored in this repository: the archive `https://ucphchemometrics.com/wp-content/uploads/2023/09/Nway-Version-3.5.zip` (SHA-256 `ea55dfe017c94eabcaccb82256dac60b085a28209ae977be5953a8885bace2a7`) is fetched into `~/.cache/n4m-references` (override with `N4M_REFERENCE_CACHE`) and checked against that digest.
+    For the primary N-way Toolbox 3.5 `npls` and `npred` in GNU Octave 10.3.0, use the standard
+    n4m fit with matching `mode_j`, `mode_k` and `n_components`, and one response. Centre the
+    toolbox calibration and query inputs using calibration means and restore the response mean to
+    its predictions. The toolbox archive has SHA-256
+    `ea55dfe017c94eabcaccb82256dac60b085a28209ae977be5953a8885bace2a7` and is obtained from the
+    [authors'
+    N-way Toolbox page](https://ucphchemometrics.com/n-way-toolbox/).
 
-    Secondary reference 2: TensorLy 0.10.0 (Kossaifi et al. 2019), PARAFAC of the centred calibration tensor followed by least squares on the sample factors, status known divergence: the PARAFAC factors ignore the response whereas the N-PLS components are supervised, and held-out predictions differ by 0.003 to 2.8 absolute in 6 cells.
+    The same n4m settings reproduce supervised TensorLy 0.10.0 `regression.CP_PLSR` on the
+    single-response domain. TensorLy `decomposition.parafac` followed by OLS uses
+    response-independent factors, a distinct procedure with no equivalent n4m Tensor PLS option.
+    The in-tree NumPy NPLS control uses the same two-SVD construction.
   validation: |-
-    Reference implementations and parity.
+    On two 40 × 6 × 5 tensors with one response, one to three components and 12 held-out rows,
+    all six comparisons passed with the N-way Toolbox (maximum absolute 1.8e-15) and TensorLy
+    CP-PLSR (2.67e-15 absolute, 2.97e-14 relative). PARAFAC followed by OLS passed zero of those
+    six cells, with maximum absolute error 2.80. <a href="../divergence-register.html#npls-tensorly-unsupervised-factors">TensorLy unsupervised factor divergence</a>.
+  references: |-
+    Bro, R. (1996). Multiway calibration. Multilinear PLS. Journal of Chemometrics 10(1), 47-61.
+    [DOI](https://doi.org/10.1002/(SICI)1099-128X(199601)10:1%3C47::AID-CEM400%3E3.0.CO;2-C).
 
-    Status within the budget $|a-b|\le10^{-12}+10^{-10}|b|$: 6 cells (40 x 6 x 5 arrays from two seeds, 1 to 3 components, one response, 12 held-out rows, calibration centring of X across samples and of y restored after `npred`) agree to 1.8e-15 absolute and 3.0e-14 relative.
+    Andersson, C. A. & Bro, R. (2000). The N-way Toolbox for MATLAB. Chemometrics and Intelligent
+    Laboratory Systems 52(1), 1-4. [DOI](https://doi.org/10.1016/S0169-7439(00)00071-X).
 
-    Secondary reference 1: the in-repository NumPy `numpy_reference.NPLS`, an analytical control with the same two-SVD construction (status equivalent; the anchored campaign compared it with the SDK results in 4 scopes, largest difference 1.4e-15).
-
-    Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.specialized.tensor_pls`.
-
+    Kossaifi, J., Panagakis, Y., Anandkumar, A. & Pantic, M. (2019). TensorLy: tensor learning in
+    Python. Journal of Machine Learning Research 20(26), 1-6.
+    [Publication](https://jmlr.org/papers/v20/18-277.html).
+  implementation: |-
+    The generic NPLS regressor stores the affine prediction coefficients in flattened
+    channel coordinates. [Native
+    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/tensor_pls.cpp).
 models.transfer.di_pls:
   purpose: Transfer a PLS calibration to a new spectral domain using unlabeled target-domain spectra.
   when_to_use: >-
@@ -1276,7 +1361,15 @@ models.transfer.di_pls:
     Nikzad-Langerodi, R., Zellinger, W., Lughofer, E. & Saminger-Platz, S. (2018).
     *Domain-Invariant Partial Least Squares Regression*. Analytical Chemistry 90(11), 6693–6701.
     [DOI 10.1021/acs.analchem.8b00498](https://doi.org/10.1021/acs.analchem.8b00498).
-
+  implementation: |-
+    The n4m fit uses the source response and a separate predictor block `X_target` to estimate
+    target-domain centring and the covariance penalty. [Native
+    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp).
+  reference_notes: |-
+    The cited DI-PLS paper defines the covariance-discrepancy penalty for calibration transfer.
+  validation: |-
+    Choose the adaptation penalty inside the validation design. A calibration transferred to a
+    new instrument should be evaluated on independent target-domain specimens.
 models.transfer.ds:
   purpose: Transfer spectra from one instrument to another with a paired, affine wavelength map.
   when_to_use: >-

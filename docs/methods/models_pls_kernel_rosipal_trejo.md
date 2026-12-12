@@ -14,23 +14,37 @@ _Namespace_: **`n4m.estimators.regression.kernel`** · _Fully-qualified_: `n4m.e
 
 ### Bibliographic source
 
-Roman Rosipal and Leonard J. Trejo (2001), *Kernel Partial Least Squares Regression in Reproducing Kernel Hilbert Space*, Journal of Machine Learning Research 2, 97–123. https://www.jmlr.org/papers/v2/rosipal01a.html.
+Rosipal, R. and Trejo, L. J. (2001). Kernel Partial Least Squares Regression in Reproducing
+Kernel Hilbert Space. Journal of Machine Learning Research 2, 97–123.
+[Publication](https://www.jmlr.org/papers/v2/rosipal01a.html).
 
 ### Mathematical principle
 
-Center the training Gram matrix and targets. Extract a unit score t from the current kernel and the iterated response score, deflate the kernel on both sides by I − ttᵀ, and deflate the targets on the left. Predict with the training-centered cross-Gram matrix, the fitted dual coefficients and the training response mean.
+Centre the training Gram matrix and targets. The default bilateral deflation updates both the Gram matrix and response residuals, with up to 500 score iterations per component. Response-only mode keeps the centred Gram matrix fixed, with up to 1,000 score iterations.
+
+At each step let $t$ be the unit kernel score and $Q=I-tt^\top$. Bilateral deflation uses $K\leftarrow QKQ$ and $Y\leftarrow QY$. Response-only mode applies $Q$ to the response residual only. The prediction is the centred cross-Gram row times fitted dual coefficients plus the training response mean.
 
 ### Appropriate uses
 
-Nonlinear one- or multi-target calibration with linear, RBF or polynomial kernels.
+Calibrate possibly nonlinear spectral responses using iterated latent scores in kernel space.
+
+Use when a nonlinear relation is plausible and retaining calibration spectra is acceptable. The Gram matrix grows quadratically with the number of training spectra. Tune kernel parameters and latent rank inside the validation design.
 
 ### Limits and validation
 
-Fit stores a dense Gram matrix and prediction needs the retained training rows. Rank exhaustion can reduce the effective component count. The profile uses equal observation weights and an explicit convergence failure after 500 updates.
+Both package comparisons passed the strict budget on six held-out cells. The rchemo checks
+used `tol=1e-13` and `maxit=500` and the maximum absolute difference was 1.44e-13. See the
+<a href="../divergence-register.html#kernel-pls-bigplsr-response-deflation">deflation convention</a>.
 
 ### Implementation
 
-The generic regressor `models.pls.kernel_rosipal_trejo` is exposed in Python as `KernelRosipalTrejo` and R as `n4m_kernel_rosipal_trejo`. Primary `rchemo::kplsr` 0.1.4 with uniform weights, tol=1e-13 and maxit=500 agreed on all six held-out cells within atol 1e-12 + rtol 1e-10 (largest absolute difference 1.44e-13). The dense bigPLSR 0.7.2 `rkhs` fit keeps the centered Gram fixed. Use `deflation='response_only'` for that implementation. It also passes all six held-out cells within the same budget.
+Use the generic regressor through `KernelRosipalTrejo` in Python, `n4m_kernel_rosipal_trejo`
+in R or the [public C estimator
+API](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h).
+
+Use `deflation=bilateral` with uniform row weights in the primary R `rchemo::kplsr` 0.1.4
+comparison. Use `deflation=response_only` to match secondary R bigPLSR 0.7.2
+`pls_fit(algorithm='rkhs', backend='arma')` with the centred Gram held fixed.
 
 ### Sources and provenance
 
@@ -38,7 +52,7 @@ https://www.jmlr.org/papers/v2/rosipal01a.html; https://search.r-project.org/CRA
 
 ## Catalog note
 
-Rosipal and Trejo (2001), JMLR 2, 97-123. Center the training Gram and responses, extract NIPALS scores, and deflate the Gram bilaterally after each component. Prediction uses the original training centering and dual coefficients. The fit can resolve fewer components when the centered rank is exhausted.
+>-
 
 
 _See also_: [methods index](index.md).

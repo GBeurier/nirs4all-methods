@@ -27,7 +27,10 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+notes: >-
+  Affine direct standardization learns a fixed-ridge multivariate map from centred source
+  standards to centred paired target standards. Apply the stored source mean, coefficients and
+  target mean to transform later spectra.
 c_surface:
   - "n4m_domain_adaptation_ds_fit"
 estimator:

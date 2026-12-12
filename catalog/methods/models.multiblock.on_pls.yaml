@@ -26,8 +26,12 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+publications:
+  - "Löfstedt, T. and Trygg, J. (2011). OnPLS—a novel multiblock method for the modelling of predictive and orthogonal variation. Journal of Chemometrics 25(8), 441–455. https://doi.org/10.1002/cem.1388"
+notes: >-
+  Unsupervised OnPLS transformer. Centre each calibration block, obtain joint loading bases from
+  pairwise cross-products, remove block-unique components and extract joint scores for each
+  block. The role takes aligned predictor blocks and outputs per-block joint scores.
 c_surface:
   - "n4m_estimators_on_pls_fit"
 estimator:

@@ -64,7 +64,11 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Barnes, R. J., Dhanoa, M. S. and Lister, S. J. (1989). Standard Normal Variate Transformation and De-Trending of Near-Infrared Diffuse Reflectance Spectra. Applied Spectroscopy 43(5), 772-777. https://doi.org/10.1366/0003702894202201"
-notes: "Rowwise centering and standard-deviation scaling. The default uses population variance (ddof 0) and leaves constant rows unscaled. Use zero_spread=nan to emit NaN when scaling a constant row. The option reproduces prospectr standardNormalVariate 0.2.8 with ddof 1 and SciPy zscore 1.17.1 with ddof 0."
+notes: >-
+  Rowwise centring and standard-deviation scaling. The default uses population variance (ddof=0)
+  and leaves constant rows unscaled. For primary prospectr 0.2.8 set both centring and scaling
+  on, ddof=1 and zero_spread=nan. For SciPy 1.17.1 zscore(axis=1, ddof=0), keep these flags and
+  the NaN policy and use ddof=0.
 c_surface:
   - "n4m_transform_snv_create"
   - "n4m_transform_snv_destroy"

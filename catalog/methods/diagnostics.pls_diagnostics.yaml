@@ -34,8 +34,13 @@ bindings: {}
 publications:
   - "Hotelling, H. (1931). The generalization of Student's ratio. The Annals of Mathematical Statistics 2(3), 360-378. https://doi.org/10.1214/aoms/1177732979"
   - "Jackson, J. E., Mudholkar, G. S. (1979). Control Procedures for Residuals Associated With Principal Component Analysis. Technometrics 21(3), 341-349. https://doi.org/10.1080/00401706.1979.10489779"
-  - "Wold, S., Sjostrom, M., Eriksson, L. (2001). PLS-regression: a basic tool of chemometrics. Chemometrics and Intelligent Laboratory Systems 58(2), 109-130. https://doi.org/10.1016/S0169-7439(01)00155-1"
-notes: "Hotelling T2 sums squared scores divided by their centered calibration sample variance. Q is the squared model-space reconstruction residual. With calibration reference data, DModX is sqrt(Q times (n_cal - k - 1) divided by the summed calibration Q). Primary mdatools::pls and predict.pls 0.15.0 supplies the centered SIMPLS geometry for the calibration and held-out rows; the adapter derives DModX from package Q. Five centered cells passed, max absolute 1.07e-13. Stock uncentered T2 uses the fitted eigenvalues and differs by up to 35. Use score_scale=uncentered_second_moment for mdatools 0.15.0 T2 on uncentered designs (maximum absolute 6.22e-15). Use residual_scale=orthogonal_distance for sqrt(Q) with maximum absolute 3.56e-15 on the two held-out fixtures. mdatools publishes squared Q; its calibration-normalized DModX is obtained by the reference adapter conversion."
+  - "Wold, S., Sjöström, M., Eriksson, L. (2001). PLS-regression: a basic tool of chemometrics. Chemometrics and Intelligent Laboratory Systems 58(2), 109-130. https://doi.org/10.1016/S0169-7439(01)00155-1"
+notes: >-
+  Fit PLS on calibration X and Y and score X_target when supplied. Return Hotelling T2, squared
+  predictor residual Q and DModX normalized by calibration residuals. mdatools 0.15.0 supplies
+  the primary SIMPLS geometry. Select score_scale=uncentered_second_moment for its stock
+  uncentred T2. Select residual_scale=orthogonal_distance for the square root of its Q in the
+  DModX field.
 c_surface:
   - "n4m_metrics_pls_diagnostics_compute"
 estimator:

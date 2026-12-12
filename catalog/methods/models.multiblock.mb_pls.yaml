@@ -53,8 +53,14 @@ publications:
   - "Westerhuis, J. A., Kourti, T. and MacGregor, J. F. (1998). Analysis of multiblock and hierarchical PCA and PLS models. Journal of Chemometrics 12(5), 301-321. https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S"
   - "Liland, K. H. (2025). multiblock: Multiblock Data Fusion in Statistics and Machine Learning. R package version 0.8.10. https://CRAN.R-project.org/package=multiblock"
   - "Baum, A. and Vermue, L. (2019). Multiblock PLS: Block dependent prediction modeling for Python. Journal of Open Source Software 4(34), 1190. https://doi.org/10.21105/joss.01190"
-  - "Bougeard, S. and Dray, S. (2018). Supervised Multiblock Analysis in R with the ade4 Package. Journal of Statistical Software 86(1). https://doi.org/10.18637/jss.v086.i01"
-notes: "Block-scaled multiblock PLS (Westerhuis, Kourti and MacGregor 1998), implemented as PLS2 (NIPALS directions) on the concatenation of the calibration-centred blocks, each divided by the square root of its width, with all responses fitted together and the calibration transform kept for held-out rows. The primary is R multiblock::mbpls 0.8.10 with its defaults (within the budget, max absolute 2.9e-15 on 4 held-out cells); the former in-repository NumPy control, Python mbpls 1.0.4 and R MBAnalysis::MBPLS 2.1.1 are equivalent secondaries (max absolute 6.4e-15 on 4 held-out cells each) and R ade4::mbpls 1.7-24 is equivalent on the tested unscaled uniform-inertia profiles. Historical multiblock 0.8.10 uses block_weighting=none and solver=simpls, while blockScale=ssq maps to sum_squares. ade4 1.7-24 option=uniform, scale=FALSE uses block_weighting=uniform_inertia. The respective strict held-out comparisons had maximum absolute differences 1.16e-14 and 8.10e-13."
+  - "Bougeard, S. and Dray, S. (2018). Supervised Multiblock Analysis in R with the ade4 Package. Journal of Statistical Software 86(1), 1–17. https://doi.org/10.18637/jss.v086.i01"
+notes: >-
+  Centre unscaled predictor blocks and responses. By default divide each block by the square root
+  of its width and fit NIPALS to the concatenation. This matches the primary multiblock 0.8.10
+  default calibration geometry. For multiblock with method=simpls and scale=FALSE, use
+  solver=simpls and block_weighting=none or sum_squares for stock blockScale=none or ssq. For
+  ade4 1.7-24 option=uniform and scale=FALSE, use solver=nipals and
+  block_weighting=uniform_inertia.
 c_surface:
   - "n4m_estimators_mb_pls_fit"
 estimator:

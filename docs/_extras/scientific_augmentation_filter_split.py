@@ -840,7 +840,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "provenance": _SRC + "cpp/src/c_api/c_api_augmenters_edge_splines_random.cpp#L426",
     },
     "aug_spline_smooth": {
-        "title": "Deterministic natural-cubic spline smoothing",
+        "title": "FITPACK cubic smoothing",
         "paper": (
             "Reinsch (1967), *Smoothing by spline functions*, Numerische Mathematik 10, 177–183, "
             "DOI 10.1007/BF02162161 (https://doi.org/10.1007/BF02162161), provides the classical "

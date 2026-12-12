@@ -8,7 +8,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.local_
 
 **Python (verified public re-export):** `from n4m.roles import LocalDensity`
 
-**Signature:** [`LocalDensity(*, valid_mask = (), mode = 'training', n_neighbors = 20)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2271)
+**Signature:** [`LocalDensity(*, valid_mask = (), mode = 'training', n_neighbors = 20)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2286)
 
 **R (source-verified):** [`n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 
@@ -59,7 +59,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/in
 
 ## Catalog note
 
-Fixed-neighborhood Local Outlier Factor: k-distance, reachability distance max(k-distance of the neighbor, distance), local reachability density as the inverse mean reachability distance, and LOF as the mean neighbor density over the row density, with brute-force Euclidean neighbors, stable index ties and k capped at the reference rows minus one. Training mode excludes the row itself; novelty mode scores query rows against a fitted reference; complete data are required. The primary reference is scikit-learn 1.9.1 LocalOutlierFactor (established package, profile below); R dbscan 1.3.0 lof is an equivalent-on-domain secondary (8.9e-16 on three tie-free training designs, 4.4e-2 apart on a lattice with tied k-distances, no novelty mode). Descriptive protocol in docs/intrinsic_diagnostics_contract.v1.json.
+>-
 
 
 _See also_: [methods index](index.md).

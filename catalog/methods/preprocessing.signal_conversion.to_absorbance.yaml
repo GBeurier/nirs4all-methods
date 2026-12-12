@@ -38,7 +38,11 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Convert fractional transmittance to absorbance as -log10(T), dividing percentage inputs by 100 first. The default floors T at epsilon. Set epsilon=0 to reproduce stock Astropy Dex with the sign reversed, including positive infinity at T=0 and NaN at T<0."
+notes: >-
+  Convert fractional transmittance or reflectance with -log10(T), dividing percentage inputs by
+  100 first. Apply the floor only for positive epsilon. Set epsilon=0 for the unfloored Astropy
+  7.2.0 decadic logarithm convention on positive finite input. clip_negative is a compatibility
+  flag and values above one can produce negative absorbance.
 c_surface:
   - "n4m_transform_to_absorbance_create"
   - "n4m_transform_to_absorbance_destroy"

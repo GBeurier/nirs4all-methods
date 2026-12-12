@@ -32,7 +32,12 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Rohart, F., Gautier, B., Singh, A. and Lê Cao, K.-A. (2017). mixOmics: An R package for 'omics feature selection and multiple data integration. PLOS Computational Biology 13(11), e1005752. https://doi.org/10.1371/journal.pcbi.1005752"
-notes: "NIPALS PLS regression that skips missing X cells, as mixOmics::pls (regression mode, unscaled, iterated to convergence). By default, the fit retains complete-case responses only. At prediction a missing X value contributes its training mean. Primary mixOmics 6.26.0 takes matched iterative settings. Across sixteen converged cases with one to three components and responses the maximum absolute difference is 3.6e-15. An entirely missing query returns the training response means. Mean-imputed SIMPLS is a variant comparison (max absolute difference 0.279) and does not determine parity. To match stock mixOmics 6.26.0 use tol=1e-6, max_iter=100 and on_exhaustion=mixomics. The last iterate is retained after max_iter+1 sweeps if convergence has not occurred. Use missing_response=observed_entries to retain partially or fully missing response rows and compute response scores using the observed cells. Stock defaults, one exhaustion case and both missing-response cells pass within 6.67e-15 absolute."
+notes: >-
+  Unscaled regression NIPALS computes predictor statistics from observed cells and uses
+  calibration means for missing query predictors. The default drops incomplete response rows and
+  errors on exhaustion. For stock mixOmics 6.26.0 use tol=1e-6, max_iter=100 and
+  on_exhaustion=mixomics to retain the last iterate after up to max_iter+1 sweeps. Use
+  missing_response=observed_entries for cellwise response updates.
 c_surface:
   - "n4m_estimators_missing_aware_nipals_fit"
 estimator:

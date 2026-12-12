@@ -21,27 +21,55 @@ Stone-Brooks continuum regression (OLS, PLS and PCR)
 
 ### Bibliographic source
 
-Stone, M. & Brooks, R. J. (1990). *Continuum regression: cross-validated sequentially constructed prediction embracing ordinary least squares, partial least squares and principal components regression*. Journal of the Royal Statistical Society: Series B 52(2), 237--258. DOI [10.1111/j.2517-6161.1990.tb01786.x](https://doi.org/10.1111/j.2517-6161.1990.tb01786.x). One objective criterion, indexed by $\alpha\in[0,1]$, places ordinary least squares ($\alpha=0$) and principal components regression ($\alpha=1$) at the ends of a continuous spectrum with partial least squares at $\alpha=1/2$.
+Stone, M. & Brooks, R. J. (1990). Continuum regression: cross-validated sequentially
+constructed prediction embracing ordinary least squares, partial least squares and principal
+components regression. Journal of the Royal Statistical Society: Series B 52(2), 237-258.
+[DOI](https://doi.org/10.1111/j.2517-6161.1990.tb01786.x).
 
-Reference package: Wang, P., Wang, H., Li, Q., Shen, D. & Liu, Y. (2024). *Joint and individual component regression*. Journal of Computational and Graphical Statistics 33(3), 763--773. DOI [10.1080/10618600.2023.2284227](https://doi.org/10.1080/10618600.2023.2284227). Its R package `JICO` 0.1 (Wang, 2025, [CRAN](https://CRAN.R-project.org/package=JICO)) exports the continuum-regression solver `continuum` with the parameter $\gamma=\alpha/(1-\alpha)$ (its help page calls `gam = 0.5` PLS; in its code PLS is `gam = 1`). The article records were checked against Crossref.
+Wang, P., Wang, H., Li, Q., Shen, D. & Liu, Y. (2024). Joint and individual component
+regression. Journal of Computational and Graphical Statistics 33(3), 763-773.
+[DOI](https://doi.org/10.1080/10618600.2023.2284227).
 
 ### Mathematical principle
 
-Centre $\mathbf X$ and $\mathbf y$. Component $k$ maximises the Stone-Brooks criterion $(\mathbf w^\top\mathbf X^\top\mathbf y)^2(\mathbf w^\top\mathbf X^\top\mathbf X\mathbf w)^{\gamma-1}$, $\gamma=\alpha/(1-\alpha)$, over unit $\mathbf w$ whose score $\mathbf X\mathbf w$ is orthogonal to the earlier scores. With $\mathbf X=\mathbf U\mathbf D\mathbf V^\top$, $\mathbf E=\mathbf D^2$ and $\mathbf d=\mathbf V^\top\mathbf X^\top\mathbf y$, the solution in the eigenbasis is $\mathbf z\propto\mathbf M\mathbf d$ with $\mathbf A=\gamma\rho\mathbf I+(1-\gamma)\mathbf E$, $\mathbf B=\mathbf E\mathbf Z_{\text{prev}}$ and $\mathbf M=\mathbf A^{-1}-\mathbf A^{-1}\mathbf B(\mathbf B^\top\mathbf A^{-1}\mathbf B)^{-1}\mathbf B^\top\mathbf A^{-1}$, where $\rho$ solves the fixed point $\rho=\mathbf z^\top\mathbf E\mathbf z$ (the ridge-path form of Sundberg; JICO `continuum` with `lambda = 0`). The weights are $\mathbf C=\mathbf V\mathbf Z$ and the coefficients the least-squares fit of $\mathbf y$ on the scores, $\boldsymbol\beta=\mathbf C(\mathbf C^\top\mathbf X^\top\mathbf X\mathbf C)^{-1}\mathbf C^\top\mathbf X^\top\mathbf y$ (JICO `C2beta`). $\alpha=0$ gives OLS, $\alpha=1/2$ PLS and $\alpha\to1$ PCR. Each response column is fitted on its own.
+Fit sequential directions that balance response covariance and predictor score variance.
+Solve the stationary equation in the eigensystem of centred $X^\top X$, with each score
+orthogonal to earlier scores. Then fit least squares on the retained scores. The default
+refines the stationary root to roundoff.
+
+With unit direction $w$, centred calibration predictors $X$ and response $y$, maximize
+$(w^\top X^\top y)^2(w^\top X^\top Xw)^{\gamma-1}$, where $\gamma=\alpha/(1-\alpha)$. In the
+eigenbasis of $X^\top X$ with eigenvalues $E$ and unit direction $z$, solve the constrained
+fixed point $\rho=z^\top E z$. The balance gives ordinary least squares at $\alpha=0$, PLS at
+$\alpha=1/2$ and approaches PCR as $\alpha\to1$. The admissible range is $0\le\alpha<1$.
 
 ### Appropriate uses
 
-Exploring the continuum between ordinary least squares, PLS and principal components regression with one criterion.
+Select latent directions along a continuum between variance-oriented and response-oriented calibration.
+
+Use this continuum to study how covariance with the response and predictor variance affect
+calibration. The fit centres X and Y and keeps their original units. Fit each response
+separately. Tune $\alpha$ and the number of components on training folds. A fit may exhaust
+useful directions early, for example after one OLS direction at $\alpha=0$.
 
 ### Limits and validation
 
-X and Y are centred but not scaled, so the result depends on the units of the columns. `alpha` is in $[0,1)$; $\alpha=1$ (PCR) is refused, and values close to 1 approach PCR with a slowly growing number of Newton steps. Each response column is fitted on its own, as in the univariate criterion of Stone and Brooks. Fewer than `n_components` components are returned when the criterion has no further direction (for example at $\alpha=0$, where the first component already gives the OLS fit). $\alpha$ and the number of components must be chosen inside the training folds.
-
-Reference implementations and parity. Primary reference: R `JICO::continuum` 0.1 (Wang, CRAN; the continuum-regression solver of Wang et al. 2024) with `lambda = 0` and `gam` $=\alpha/(1-\alpha)$, whose weights `C` are regressed by the package's own `C2beta`. With 45 calibration rows, 8 columns, 15 held-out rows, $\alpha\in\{0,0.1,0.25,0.4,0.5,0.6,0.75,0.9\}$ and 1 to 4 components (96 cells, three seeds), 93 cells are within atol 1e-12 + rtol 1e-10 and three are outside, by 6.4e-12 to 3.4e-10 (worst budget ratio 25). JICO solves the fixed point $\rho=\mathbf z^\top\mathbf E\mathbf z$ with `nleqslv` (Newton, default tolerances $10^{-8}$), the native to rounding: a 50-digit `mpmath` replay of the same algorithm is 2e-15 to 5e-15 from the native and 6.4e-12 to 3.4e-10 from JICO on those cells, so they are a justified Warning (JICO's root tolerance), not a native difference. Checks of the continuum: $\alpha=0.5$ gives PLS (SIMPLS on centred data) and $\alpha=0$ with one component OLS within 1e-10, and $\alpha=0.999999$ is within 1e-3 of PCR (test `test_continuum_regression_spans_ols_pls_and_pcr`). Before Methods 1.7.0 the role fitted the family $(\mathbf X^\top\mathbf X)^{-\tau}\mathbf X^\top\mathbf y$ followed by SIMPLS, which is not the Stone-Brooks criterion for $0<\tau<1$ (it matched JICO only at $\tau=0$, PLS, and $\tau=1$, OLS; the earlier $\tau=0.5$ agreement compared JICO's auxiliary output `a`, which JICO itself does not use). The historical `n4m_estimators_continuum_regression_fit` returns `N4M_ERR_UNSUPPORTED`. Direct bindings and the role share `n4m_estimators_continuum_regression_fit_v2` with `alpha`. Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.regularized.continuum_regression`.
+The JICO profile passed 95 of 96 cells at the strict budget, including the three earlier
+warning cells. `45x8-seed122-alpha0.6-k4` still fails. Its fourth root starts near a pole,
+the reference and n4m take different Newton steps, and the maximum prediction differences are
+3.87459e-11 absolute and 1.47746e-9 relative. <a href="../divergence-register.html#continuum-jico-root-stopping">JICO root-stopping divergence and reproduction</a>.
 
 ### Implementation
 
-`n4m_estimators_continuum_regression_fit_v2` (ABI 2.29; role regressor `ContinuumRegression`, state `n4mm`). Parameters: `n_components` (default 2) and `alpha` (default 0.5, in $[0,1)$). X and Y are centred and not scaled. The SVD of the centred X is the one-sided Jacobi SVD; singular values above $\max(n,p)\,\varepsilon\,\sigma_{\max}$ are kept (the rank rule of `Matrix::rankMatrix` used by JICO). Each fixed point is solved by Newton steps with a forward-difference slope from the previous root (the largest eigenvalue for the first component), as JICO's `nleqslv(method = \"Newton\")`, until the step is below $10^{-14}\rho$ (at most 150 steps; `N4M_ERR_CONVERGENCE_FAILED` otherwise). The role and direct bindings share this implementation.
+The generic continuum regressor exposes root_stop and exports the fitted predictor. [Native
+implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+
+To match the primary R JICO 0.1 `continuum(lambda=0, gam=alpha/(1-alpha), om=n_components)`
+and `C2beta`, use `root_stop=jico_0_1`. It replays the undamped Newton stopping convention of
+nleqslv 3.3.7, with forward differences of nominal step $\sqrt{\epsilon}(1+|\rho|)$, residual
+and relative step tolerances of 1e-8, and a
+150-iteration cap. The generic estimator exposes this switch. The older direct `_fit_v2`
+entry point uses roundoff. The historical tau entry point returns `N4M_ERR_UNSUPPORTED`.
 
 ### Sources and provenance
 

@@ -22,29 +22,32 @@ Domain-invariant PLS
 
 ### Bibliographic source
 
-Nikzad-Langerodi, R., Zellinger, W., Saminger-Platz, S. & Moser, B. A. (2018). *Domain-invariant partial-least-squares regression*. Analytical Chemistry 90(11), 6693–6701. Verified primary link: [https://doi.org/10.1021/acs.analchem.8b00498](https://doi.org/10.1021/acs.analchem.8b00498).
+Nikzad-Langerodi, R., Zellinger, W., Lughofer, E. & Saminger-Platz, S. (2018). *Domain-Invariant Partial Least Squares Regression*. Analytical Chemistry 90(11), 6693–6701. [DOI 10.1021/acs.analchem.8b00498](https://doi.org/10.1021/acs.analchem.8b00498).
 
 ### Mathematical principle
 
-Calibration transfer methods reconcile spectra acquired on different instruments or under different environmental conditions. di-PLS does this by augmenting the PLS objective with a domain-discrepancy penalty: $\mathcal{L}(\mathbf{w}) = -\operatorname{Cov}(\mathbf{X}_s\mathbf{w}, \mathbf{y}_s)^2 + \lambda \,\mathrm{MMD}^2(\mathbf{X}_s\mathbf{w}, \mathbf{X}_t\mathbf{w})$, where $(\mathbf{X}_s, \mathbf{y}_s)$ is a labelled source domain, $\mathbf{X}_t$ is an unlabelled target domain and MMD is the maximum mean discrepancy.
+Centre source and target predictors separately. Penalize directions that carry unequal covariance across the two domains using the absolute eigenvalues of their covariance difference. Use the target predictor mean when predicting in the target domain.
 
-Minimising $\mathcal{L}$ produces latent directions $\mathbf{w}$ that simultaneously **predict $y$ in the source** and have **matched distributions across domains**. The model is therefore robust to drift between calibration and prediction sets without requiring labels on the target domain.
-
-Computational cost is dominated by the MMD term, which is $O((n_s + n_t)^2)$ in a naive implementation; pls4all uses a linear-kernel MMD which reduces this to $O((n_s + n_t) p)$.
-
-$\lambda$ controls the bias–transferability trade-off: $\lambda = 0$ recovers vanilla PLS on the source, large $\lambda$ shrinks toward a domain-aligned but potentially under-predictive model.
+Let $C_s,C_t$ be covariance matrices of the separately centred source and target predictors. For eigendecomposition $C_s-C_t=U\operatorname{diag}(d)U^\top$, penalize a direction $w$ using $w^\top U\operatorname{diag}(|d|)U^\top w$. This penalizes discrepancy in either direction.
 
 ### Appropriate uses
 
-Adapting a linear calibration across labelled source and target domains with different predictor distributions.
+Transfer a PLS calibration to a new spectral domain using unlabeled target-domain spectra.
+
+Use when source labels are available but the target cohort is unlabeled. Include only eligible target spectra inside each training fold when estimating the adaptation.
 
 ### Limits and validation
 
-Domain-alignment penalties can remove predictive variation; target information and tuning must remain inside validation folds.
+Choose the adaptation penalty inside the validation design. A calibration transferred to a
+new instrument should be evaluated on independent target-domain specimens.
 
 ### Implementation
 
-`n4m_domain_adaptation_di_pls_fit` — requires `X_target` at fit time. Reference: Python `diPLSlib.models.DIPLS` (Nikzad-Langerodi authors). The pls4all variant matches diPLSlib's `rescale='Target'` source-centred default.
+The n4m fit uses the source response and a separate predictor block `X_target` to estimate
+target-domain centring and the covariance penalty. [Native
+implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp).
+
+The cited DI-PLS paper defines the covariance-discrepancy penalty for calibration transfer.
 
 ### Sources and provenance
 
@@ -53,7 +56,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_domain_adaptation_di_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L160). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_domain_adaptation_di_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L186). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 

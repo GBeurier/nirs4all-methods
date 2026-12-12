@@ -39,7 +39,11 @@ bindings:
 publications:
   - "Stone, M. & Brooks, R. J. (1990). Continuum regression: cross-validated sequentially constructed prediction embracing ordinary least squares, partial least squares and principal components regression. Journal of the Royal Statistical Society: Series B 52(2), 237-258. https://doi.org/10.1111/j.2517-6161.1990.tb01786.x"
   - "Wang, P., Wang, H., Li, Q., Shen, D. & Liu, Y. (2024). Joint and individual component regression. Journal of Computational and Graphical Statistics 33(3), 763-773. https://doi.org/10.1080/10618600.2023.2284227"
-notes: "Continuum regression of Stone and Brooks (1990) for the role and direct bindings: component k maximises (w'X'y)^2 (w'X'Xw)^(gamma - 1), gamma = alpha / (1 - alpha), over unit w with Xw orthogonal to the earlier scores, solved in the eigenbasis of the centred X'X as JICO::continuum (lambda = 0) does; alpha in [0, 1): 0 is OLS, 0.5 PLS, towards 1 PCR; each response column is fitted on its own; X and Y are centred, not scaled. Primary reference: JICO::continuum 0.1 with C2beta, 93 of 96 cells within the budget; the other 3 (6.4e-12 to 3.4e-10) are JICO's nleqslv root tolerance, the native being within 5e-15 of a 50-digit replay (justified Warning). The role and direct bindings share n4m_estimators_continuum_regression_fit_v2. The historical tau symbol returns N4M_ERR_UNSUPPORTED because tau has no equivalent alpha. Python binding refined during AOM/moment product integration. Use root_stop=jico_0_1 to replay the reference Newton stopping tolerances. It passes 95 of 96 cells, including the prior three warnings. The seed 122 fourth component at alpha=0.6 differs by 3.87e-11 absolute, above the strict budget."
+notes: >-
+  Centred, unscaled Stone–Brooks continuum regression with separate fits for each response. The
+  default refines the stationary root to roundoff. For primary JICO 0.1 continuum with lambda=0
+  and C2beta choose root_stop=jico_0_1. It passed 95 of 96 cells with matched settings. Seed 122,
+  alpha=0.6, component four remains outside the strict budget at 3.87e-11 absolute.
 c_surface:
   - "n4m_estimators_continuum_regression_fit"
   - "n4m_estimators_continuum_regression_fit_v2"

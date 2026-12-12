@@ -43,7 +43,9 @@ bindings:
     class: "aom_preprocess"
     legacy_aliases: []
 publications: []
-notes: "Auto-discovered from source tree in M2. Python binding refined during AOM/moment product integration."
+notes: >-
+  Original Methods fixed-bank linear preprocessing. Soft gating uniformly averages the
+  transformed views. Hard gating applies the first operator in the ordered bank.
 c_surface:
   - "n4m_model_selection_aom_preprocessing_fit"
 estimator:

@@ -42,7 +42,11 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "No published implementation verified. The nirs4all 1.7.0 `SPXYFold` operator is a secondary (unqualified). Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: >-
+  Assign individual rows using Euclidean X-only distance or the normalized joint sum of X
+  distance and Y distance. The Y distance can be Euclidean or Hamming, with a mismatch when any
+  response coordinate differs. The nirs4all 1.7.0 SPXYFold comparison is an unqualified
+  secondary.
 c_surface:
   - "n4m_model_selection_spxy_fold_create"
   - "n4m_model_selection_spxy_fold_destroy"

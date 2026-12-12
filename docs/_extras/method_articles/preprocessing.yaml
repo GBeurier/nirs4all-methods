@@ -63,9 +63,12 @@ preprocessing.alignment.icoshift_align:
     Compare each interval with its reference by correlation over candidate shifts, then apply the winning
     shift inside the interval. Replicate interval endpoints when the shifted index falls outside the interval.
     By default, align every interval with the manual lag bound, including the final interval.
-  mathematics: >-
-    For an interval indexed $0,\ldots,L-1$ and chosen shift $k$, return $y_j=x_{\min(L-1,\max(0,j+k))}$.
-    A positive $k$ moves spectral content to lower channel indices.
+  mathematics: |-
+    For an interval of length $L$, evaluate the zero-padded cross-product $\sum_j r_j x_{j+k}$
+    over admissible integer shifts $k$. Terms with shifted indices outside the interval
+    contribute zero, and the first maximum in ascending shift order wins. For the winning shift,
+    return $y_j=x_{\min(L-1,\max(0,j+k))}$. A positive $k$ moves spectral content to lower
+    channel indices.
   quantitative: true
   parameters:
     reference: Spectrum defining the alignment target. An empty reference uses the calibration mean.
@@ -73,10 +76,27 @@ preprocessing.alignment.icoshift_align:
     interval_size: Nominal number of channels in one wavelength alignment region.
     tail_mode: With `align`, align all intervals. With `keep_last`, copy the final interval unchanged, including when it is full-width.
     lag_bounds: With `manual`, each aligned interval of length $L$ must satisfy $L>\mathrm{max\_shift}$. With `half_interval`, use $\lfloor L/2\rfloor$ in each direction and ignore `max_shift` for the search.
-  reference_notes: >-
-    Methods releases before 1.7.0 scored the mean-centred, edge-replicated window with the opposite shift
-    sign and differ from this definition.
+  reference_notes: |-
+    To reproduce the primary, the authors' `icoshift.m` 3.0 in GNU Octave 10.3.0, use
+    `tail_mode=align` and `lag_bounds=manual`. Match its explicit consecutive intervals, integer
+    `max_shift` and reference spectrum, with previous-point filling in the toolbox.
 
+    To reproduce Python pyicoshift 0.0.3 on explicit consecutive end-exclusive windows, use
+    `tail_mode=keep_last` and `lag_bounds=manual` with matching `max_shift`. For its
+    whole-spectrum mode, set `interval_size` to the spectrum width, `tail_mode=align` and
+    `lag_bounds=half_interval`.
+  validation: |-
+    The authors' toolbox and the independent SciPy cross-correlation composition still agree with
+    the matched default. pyicoshift matched exactly on all four explicit-window fixtures and the
+    whole-spectrum fixture. <a href="../divergence-register.html#icoshift-pyicoshift-tail-and-shifts">pyicoshift tail and shift convention</a>.
+  references: |-
+    Savorani, F., Tomasi, G. & Engelsen, S. B. (2010). icoshift: A versatile tool for the rapid
+    alignment of 1D NMR spectra. Journal of Magnetic Resonance 202(2), 190-202.
+    [DOI](https://doi.org/10.1016/j.jmr.2009.11.012).
+  implementation: |-
+    The generic transformer stores the provided reference spectrum or the calibration mean and
+    applies the interval alignment to later spectra. [Native
+    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp).
 preprocessing.alignment.xcorr_align:
   purpose: Correct a common channel shift by aligning each spectrum to a reference trace.
   when_to_use: |-
@@ -186,15 +206,13 @@ preprocessing.baselines.beads:
   purpose: >-
     Separate positive spectral peaks from slowly varying background by penalizing peak amplitude and roughness.
   when_to_use: |-
-    Spectra or chromatograms needing simultaneous smooth-background removal and sparse peak denoising.
-
-    Its sparsity assumptions suit isolated peaks better than broad overlapping bands; three penalties and the convergence budget need tuning.
-
-    The native solver applies banded QR to the stacked least-squares system.
-  principle: >-
-    BEADS decomposes a trace into a slowly varying baseline and a sparse signal by penalizing signal amplitude
-    and first/second differences while constraining the baseline through a high-pass filter model. The
-    native solver iterates this sparse penalized approximation with `lam_0`, `lam_1`, and `lam_2`.
+    Use for simultaneous background removal and sparse peak denoising in spectra or
+    chromatograms. The sparsity assumptions suit isolated peaks. Tune the three penalties and the
+    convergence budget for broad or overlapping peaks.
+  principle: |-
+    BEADS separates a slowly varying baseline from sparse, mostly positive peaks. It applies a
+    high-pass filter and penalizes signal amplitude and first and second differences. The native
+    solver applies banded QR to the stacked least-squares system in each update.
   mathematics: >-
     Let $y_c$ be the input after subtracting the endpoint parabola, $H$ the high-pass filter and $x$ the
     fitted sparse peak signal. Fit $x$ using the high-pass residual and penalties on its amplitude and
@@ -207,10 +225,30 @@ preprocessing.baselines.beads:
     lam_2: Penalty on second differences of the recovered peak signal.
     lam_1: Penalty on first differences of the fitted signal or residual as defined by the method.
     lam_0: Penalty on the amplitude of the recovered peak signal.
-  validation: >-
-    See the [BEADS solver sensitivity study](../parity/beads_solver_sensitivity.md) for the Octave comparison,
-    independent controls and reproduction commands.
+  validation: |-
+    At matched fixed iterations, both pybaselines paths passed the strict comparison on Laplace
+    data. Gaussian and uniform fixtures were numerically equivalent within absolute warning
+    bounds of 3.62e-7 and 1.325e-3 respectively. Iteration amplifies arithmetic differences
+    between the solvers. See the [primary toolbox study](../parity/beads_solver_sensitivity.md)
+    and the <a href="../divergence-register.html#beads-pybaselines-sparse-rounding">pybaselines solver divergence</a>.
+  reference_notes: |-
+    The primary is the authors' MATLAB BEADS toolbox dated 2014-10-29, run in GNU Octave 10.3.
+    The settings to replay the comparison in n4m are `lam_0=0.15`, `lam_1=0.5`, `lam_2=0.5`,
+    `max_iter=30`, and `tol=0`. The native fixed settings are filter order 1, cutoff 0.005,
+    asymmetry ratio 6, L1_v2 penalties and endpoint-parabola preprocessing.
 
+    Use those same n4m settings for secondary pybaselines 1.2.1, with the corresponding
+    penalties, cutoff and fixed-iteration controls and parabola enabled in pybaselines. The
+    native role always uses banded QR. The package uses LAPACK banded solves with Numba available
+    and sparse LU otherwise. There is no native solver switch.
+  references: |-
+    Ning, X., Selesnick, I. W. and Duval, L. (2014). Chromatogram baseline estimation and
+    denoising using sparsity (BEADS). Chemometrics and Intelligent Laboratory Systems 139,
+    156–167. [DOI](https://doi.org/10.1016/j.chemolab.2014.09.014).
+  implementation: |-
+    The BEADS transformer fits each trace independently and returns the baseline-corrected
+    signal. [Native
+    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/beads.c).
 preprocessing.baselines.detrend:
   purpose: Remove broad trends that can obscure narrower absorption features.
   when_to_use: |-
@@ -356,16 +394,17 @@ preprocessing.baselines.rolling_ball:
   principle: >-
     Estimate a lower morphological envelope with a moving minimum followed by a moving maximum. Optionally
     smooth the envelope, then subtract it from the original spectrum.
-  mathematics: >-
-    For spectrum $x$ and fixed-radius neighbourhood $I_j$ at channel $j$, the opening is $b_j=\max_{k\in
-    I_j}\min_{\ell\in I_k}x_\ell$. The fixed-width default clips each window to the available channels.
-    Linear-extrapolation mode pads the opened envelope before smoothing. The variable-width mode uses
-    one radius per channel in all three passes. The Liland mode uses running extrema with asymmetric edge
-    spans and a separate right-edge smoothing rule.
+  mathematics: |-
+    For spectrum $x$ and fixed-radius neighbourhood $I_j$ at channel $j$, the opening is
+    $b_j=\max_{k\in I_j}\min_{\ell\in I_k}x_\ell$. The fixed-width default clips all windows at
+    the ends. Linear extrapolation extends the opened envelope before smoothing. The
+    variable-width mode uses one radius for each channel in all three passes. The Liland mode
+    uses inclusive interior radii, alternating edge spans for the running extrema, and a separate
+    right-edge running sum and edge denominators for smoothing.
   quantitative: true
   parameters:
-    half_window: Fixed radius for the minimum and maximum filters.
-    smooth_half_window: Fixed smoothing radius. Zero disables smoothing.
+    half_window: Morphology radius in the fixed-width and Liland profiles. Match R baseline wm for Liland.
+    smooth_half_window: Smoothing radius in the fixed-width and Liland profiles. Zero disables smoothing only with fixed-width windows. Match R baseline ws for Liland.
     edge_mode: Boundary treatment of fixed-width smoothing, using truncated windows or linear extrapolation.
     profile: >-
       Choose fixed windows, channel-dependent windows following Kneen and Annegarn, or the Liland running-window
@@ -373,16 +412,39 @@ preprocessing.baselines.rolling_ball:
     channel_half_widths: >-
       Optional integer radius per channel. An empty vector uses the 1996 energy formula with negative
       radii clipped to zero.
-    round_background: Round the variable-width background to the nearest integer, with ties to even.
-  reference_notes: >-
-    R baseline 1.3-7 is the primary reference with `profile='liland_2010'`. The pybaselines 1.2.1 secondary
-    uses `edge_mode='linear_extrapolate'`. The corrected Kneen and Annegarn Pascal listing is a CLI reference
-    for the variable-width profile.
-  validation: >-
-    The Liland profile is compared using matching morphology and smoothing half-windows. The corrected
-    Pascal listing agrees on the 1024-channel integer fixture using a zero-radius floor. The Pascal program
-    is inapplicable to the SDK route. See the listed qualification profiles for the test scopes.
+    round_background: In the Kneen profile, round the estimated background to the nearest integer, with ties to even, before subtraction.
+  reference_notes: |-
+    The primary is Liland's R baseline 1.3-7 `baseline.rollingBall`. Set `profile=liland_2010`,
+    `half_window=wm` and `smooth_half_window=ws`. Use finite spectra, both radii at least two and
+    at least `2 * max(wm, ws) + 2` channels. This profile reproduces the package's endpoint
+    recurrences. <a href="../divergence-register.html#rolling-ball-r-baseline-window-recurrence">Liland recurrence</a>.
 
+    To reproduce secondary pybaselines 1.2.1 `Baseline.rolling_ball`, use `profile=fixed_width`,
+    `edge_mode=linear_extrapolate` and match its morphology and smoothing radii. <a href="../divergence-register.html#rolling-ball-pybaselines-extrapolate-edges">pybaselines endpoint extrapolation</a>.
+
+    Kneen and Annegarn's 1996 Pascal listing (pp. 210–211) is a CLI-only secondary. Its printed
+    minimum and maximum comparisons are inverted, a documentation defect that leaves the extrema
+    at their initial sentinels on the measured nonnegative counts. The printed width formula also
+    gives negative radii on channels 1–263. The corrected harness reverses both comparisons and
+    clamps negative radii to zero so the smoothing window is nonempty. Use `profile=kneen_1996`,
+    empty `channel_half_widths` and `round_background=true` to reproduce that harness. <a href="../divergence-register.html#rolling-ball-kneen-printed-comparisons">Printed Pascal listing defect</a>.
+  validation: |-
+    The R primary matched exactly on 12 CLI and 10 paired in-n4a outputs. pybaselines passed all
+    13 CLI and 10 in-n4a comparisons, with maximum absolute differences 2.67e-15 and 1.78e-15.
+    The corrected Pascal harness under Free Pascal 3.2.2 matched all 1024 channels exactly on the
+    nonnegative integer fixture with 16-bit-safe sums. Its in-n4a route is inapplicable.
+  references: |-
+    Kneen, M. A. and Annegarn, H. J. (1996). Algorithm for fitting XRF, SEM and PIXE X-ray
+    spectra backgrounds. Nuclear Instruments and Methods in Physics Research Section B 109-110,
+    209-213. [DOI](https://doi.org/10.1016/0168-583X(95)00908-6).
+
+    Liland, K. H., Almøy, T. and Mevik, B.-H. (2010). Optimal Choice of Baseline Correction for
+    Multivariate Calibration of Spectra. Applied Spectroscopy 64(9), 1007-1016.
+    [DOI](https://doi.org/10.1366/000370210792434350).
+  implementation: |-
+    The generic rolling-ball transformer exposes the filter profiles, and it returns the
+    corrected spectrum after subtracting the estimated background. [Native
+    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/rolling_ball.c).
 preprocessing.baselines.saps:
   purpose: >-
     Learn a source-to-target spectral transfer from paired standards by augmenting their spectral coordinates
@@ -1099,19 +1161,11 @@ preprocessing.scatter.robust_snv:
 preprocessing.scatter.snv:
   purpose: Remove each spectrum's overall offset and amplitude by standardizing its channel intensities.
   when_to_use: |-
-    Reducing additive and multiplicative scatter caused by particle size or optical path variation in diffuse-reflectance spectra.
-
-    Near-constant spectra have unstable scale, and SNV removes absolute row amplitude that may contain analyte information.
-
-    It does not remove wavelength-dependent baselines.
-
-    For nonempty input, scaling requires `0 <= ddof < n_features`; an invalid denominator is refused before output or bound writes, even for constant or non-finite rows.
-
-    With `with_std=False`, variance is unused and any nonnegative C-int `ddof` remains valid.
-
-    With centering disabled but scaling enabled, SD is still computed about the row mean. prospectr has a single option set, centre and scale with the sample standard deviation (`ddof=1`).
-
-    Both use tall, wide, and square matrices with an isolated outlier.
+    Use SNV when an additive offset and multiplicative scatter dominate nuisance variation. Very
+    small within-spectrum spread can amplify noise. Removing overall amplitude can also remove
+    concentration information. For nonempty spectra with scaling enabled, use `0 <= ddof <
+    n_features`. With scaling disabled, variance is unused and any nonnegative C-int `ddof` is
+    accepted.
   principle: >-
     Each spectrum is independently centered and scaled: $x'_i=(x_i-\bar{x}_i)/s_i$, with optional centering,
     scaling, and configurable `ddof` (default 0, the population standard deviation). Row statistics make
@@ -1129,18 +1183,23 @@ preprocessing.scatter.snv:
       Use unit scale on a constant spectrum by default, or return NaN when scaling is enabled and dispersion
       is zero.
   reference_notes: |-
-    A valid constant row keeps the zero-standard-deviation fallback and returns an exact zero row, where R `prospectr::standardNormalVariate` returns NaN (0 / 0).
-
-    SciPy `stats.zscore(axis=1, ddof=0)` covers the default on nonconstant rows and returns NaN on constant rows.
-
-    The NumPy control also covers center-only and scale-only modes.
-
-    The SDK suite separates the constant-row test from the nonconstant spectra used to compare `prospectr`.
-
-    The release matrix derives the applicability of `prospectr` from the archived parameters and input rows.
-
-    When a scenario uses options the R function cannot express, the matrix records the reason and the archive identity.
-
+    To reproduce the primary R `prospectr::standardNormalVariate` 0.2.8 on finite spectra with at
+    least two channels, set `with_mean=true`, `with_std=true`, `ddof=1` and `zero_spread=nan`.
+    For secondary SciPy 1.17.1 `stats.zscore(axis=1, ddof=0)`, keep both flags and the NaN policy
+    and set `ddof=0`. Both packages return NaN on constant rows in these configurations. The
+    equivalent NumPy mean-and-standard-deviation control also covers the default unit-scale
+    policy on zero spread and the centre-only and scale-only modes.
+  validation: |-
+    For varying rows at two widths, the primary matched to 4.44e-16 absolute and 9.12e-15
+    relative. SciPy matched to 8.88e-16 absolute and 9.05e-15 relative. All seven constant-row
+    channel classifications matched each package exactly. See the <a href="../divergence-register.html#preprocessing.scatter.snv">SNV divergences</a>.
+  references: |-
+    Barnes, R. J., Dhanoa, M. S. and Lister, S. J. (1989). Standard Normal Variate Transformation
+    and De-Trending of Near-Infrared Diffuse Reflectance Spectra. Applied Spectroscopy 43(5),
+    772-777. [DOI](https://doi.org/10.1366/0003702894202201).
+  implementation: |-
+    The rowwise transformer exposes the zero-spread policy through its generic role. [Native
+    implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/snv.c).
 preprocessing.scatter.vsn:
   purpose: >-
     Standardize each spectrum with greater weight on wavelengths that track spectral mean intensity across

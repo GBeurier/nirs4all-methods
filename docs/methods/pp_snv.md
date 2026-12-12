@@ -44,31 +44,49 @@ result = n4m.snv_transform(X);
 
 ### Bibliographic source
 
-Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-Trending of Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy 43(5), 772–777, https://doi.org/10.1366/0003702894202201.
+Barnes, R. J., Dhanoa, M. S. and Lister, S. J. (1989). Standard Normal Variate Transformation
+and De-Trending of Near-Infrared Diffuse Reflectance Spectra. Applied Spectroscopy 43(5),
+772-777. [DOI](https://doi.org/10.1366/0003702894202201).
 
 ### Mathematical principle
 
 Each spectrum is independently centered and scaled: $x'_i=(x_i-\bar{x}_i)/s_i$, with optional centering, scaling, and configurable `ddof` (default 0, the population standard deviation). Row statistics make the transform stateless across samples.
 
+For row $x$ of width $p$ and mean $\bar x$, estimate $s^2=\sum_j(x_j-\bar x)^2/(p-\mathrm{ddof})$. Use the optional centring and scaling independently. At zero spread, the default uses unit scale and the alternative yields NaN if scaling is enabled.
+
 ### Appropriate uses
 
-Reducing additive and multiplicative scatter caused by particle size or optical path variation in diffuse-reflectance spectra.
+Remove each spectrum's overall offset and amplitude by standardizing its channel intensities.
+
+Use SNV when an additive offset and multiplicative scatter dominate nuisance variation. Very
+small within-spectrum spread can amplify noise. Removing overall amplitude can also remove
+concentration information. For nonempty spectra with scaling enabled, use `0 <= ddof <
+n_features`. With scaling disabled, variance is unused and any nonnegative C-int `ddof` is
+accepted.
 
 ### Limits and validation
 
-Near-constant spectra have unstable scale, and SNV removes absolute row amplitude that may contain analyte information. It does not remove wavelength-dependent baselines. For nonempty input, scaling requires `0 <= ddof < n_features`; an invalid denominator is refused before output or bound writes, even for constant or non-finite rows. A valid constant row keeps the zero-standard-deviation fallback and returns an exact zero row, where R `prospectr::standardNormalVariate` returns NaN (0 / 0). With `with_std=False`, variance is unused and any nonnegative C-int `ddof` remains valid. With centering disabled but scaling enabled, SD is still computed about the row mean. prospectr has a single option set, centre and scale with the sample standard deviation (`ddof=1`). SciPy `stats.zscore(axis=1, ddof=0)` covers the default on nonconstant rows and returns NaN on constant rows. The NumPy control also covers center-only and scale-only modes.
-
-The SDK suite separates the constant-row test from the nonconstant spectra used to compare `prospectr`. Both use tall, wide, and square matrices with an isolated outlier. The release matrix derives the applicability of `prospectr` from the archived parameters and input rows. When a scenario uses options the R function cannot express, the matrix records the reason and the archive identity.
+For varying rows at two widths, the primary matched to 4.44e-16 absolute and 9.12e-15
+relative. SciPy matched to 8.88e-16 absolute and 9.05e-15 relative. All seven constant-row
+channel classifications matched each package exactly. See the <a href="../divergence-register.html#preprocessing.scatter.snv">SNV divergences</a>.
 
 ### Implementation
 
-`n4m.transform.scatter.SNV` wraps `n4m_transform_snv_*`; row mean/variance and flags are in `preprocessing/scatter/snv.c`. Primary reference: R `prospectr::standardNormalVariate` (prospectr 0.2.8, A. Stevens and L. Ramirez-Lopez, established package): max abs difference 1.3e-15 on the three campaign scenarios (tall, wide and square matrices), inside the budget (atol 1e-12 + rtol 1e-10); domain `ddof=1`, centre and scale. Secondary SciPy 1.17.1 qualifies the default `ddof=0` on nonconstant spectra (max abs 8.9e-16 at two widths). See the discrepancy register for constant rows. Parity tests: `benchmarks/cross_binding/tests/test_published_references_scatter.py::test_snv_matches_prospectr_standard_normal_variate` and `bindings/python/tests/test_catalog_preprocessing_references.py`.
+The rowwise transformer exposes the zero-spread policy through its generic role. [Native
+implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/snv.c).
+
+To reproduce the primary R `prospectr::standardNormalVariate` 0.2.8 on finite spectra with at
+least two channels, set `with_mean=true`, `with_std=true`, `ddof=1` and `zero_spread=nan`.
+For secondary SciPy 1.17.1 `stats.zscore(axis=1, ddof=0)`, keep both flags and the NaN policy
+and set `ddof=0`. Both packages return NaN on constant rows in these configurations. The
+equivalent NumPy mean-and-standard-deviation control also covers the default unit-scale
+policy on zero spread and the centre-only and scale-only modes.
 
 The ABI-2 implementation is the `n4m_transform_snv_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
-https://doi.org/10.1366/0003702894202201; https://CRAN.R-project.org/package=prospectr; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/snv.c
+https://doi.org/10.1366/0003702894202201; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/snv.c
 
 
 ---

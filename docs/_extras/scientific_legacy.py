@@ -769,7 +769,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                         'family implemented by R `pls::cppls`, rather than the unrelated 2005 '
                         '$\\operatorname{sign}(X^Ty)|X^Ty|^\\gamma$ formula formerly shown here.',
            'title': 'Canonical Powered PLS (CPPLS)'},
- 'di_pls': {'paper': 'Nikzad-Langerodi, R., Zellinger, W., Saminger-Platz, S. & Moser, B. A. '
+ 'di_pls': {'paper': 'Nikzad-Langerodi, R., Zellinger, W., Lughofer, E. & Saminger-Platz, S. '
                      '(2018). *Domain-invariant partial-least-squares regression*. Analytical '
                      'Chemistry 90(11), 6693–6701. Verified primary link: '
                      '[https://doi.org/10.1021/acs.analchem.8b00498](https://doi.org/10.1021/acs.analchem.8b00498).'},
@@ -1014,7 +1014,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                    '(https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md) '
                                    '(*MIR-PLS, fused sparse PLS and kernel PLS references*) and '
                                    '`benchmarks/cross_binding/kernel_pls_controls.py`.',
-                    'title': 'Centered-Gram SIMPLS',
+                    'title': 'Centered-Gram SIMPLS kernel regression',
                     'paper': 'Sijmen de Jong (1993). *SIMPLS: An alternative approach to partial '
                              'least squares regression*. Chemometrics and Intelligent Laboratory '
                              'Systems 18(3), 251–263. https://doi.org/10.1016/0169-7439(93)85002-X.',

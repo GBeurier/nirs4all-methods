@@ -20,25 +20,49 @@ biPLS backward interval elimination
 
 ### Bibliographic source
 
-Leardi, R. & Nørgaard, L. (2004). *Sequential application of backward interval partial least squares and genetic algorithms for the selection of relevant spectral regions*. Journal of Chemometrics 18(11), 486–497. DOI [10.1002/cem.893](https://doi.org/10.1002/cem.893).
+Leardi, R. & Nørgaard, L. (2004). *Sequential application of backward interval partial least
+squares and genetic algorithms for the selection of relevant spectral regions*. Journal of
+Chemometrics 18(11), 486–497. [DOI](https://doi.org/10.1002/cem.893).
 
 ### Mathematical principle
 
-Implements Nørgaard's iToolbox `bipls.m`. Split the columns into `n_intervals` equidistant intervals; when the width does not divide the column count, the first intervals take one extra column. Starting from the full model, remove at each step the interval whose exclusion gives the lowest RMSECV, the first one on ties, until `min_intervals` remain. Every model mean-centres X and autoscales Y within each calibration segment, fits NIPALS PLS with 1 to `n_components` components and scores the first local minimum of its pooled RMSECV. The result is the subset with the lowest RMSECV on the path, the full model included; `rmse_path`, `components_path` and `removed_intervals` give the whole elimination table that `bipls.m` prints. `n4m_feature_selection_bipls_select_v2` implements it; the ABI 2.28 symbol, with fixed components and width-based intervals, is refused.
+Partition channels as evenly as possible into contiguous intervals. Fit and score the subsets obtained by omitting one interval at a time, then continue backwards from the best omission. The default `itoolbox` path compares the full model with all retained elimination steps. The `mdatools` profile uses the full model as a diagnostic and selects among subsets after at least one removal.
+
+Let $S$ be the current set of intervals. At each step compare the CV errors of PLS fits on $S\setminus\{j\}$ for each $j\in S$, then remove the interval giving the smallest error. In `itoolbox` the full model can win. In `mdatools` rank subsets by the first response's pooled RMSE after component selection. Accept successive component counts while every response RMSE is nonincreasing (a tie stops a two-count search). For `wold` with more than two feasible counts, each response RMSE must be at most $\sqrt{0.95}$ times its previous value. Select the first minimum on the removal path.
 
 ### Appropriate uses
 
-Backward elimination of predefined spectral intervals using PLS validation error.
+Identify spectral regions that improve prediction by iteratively removing candidate wavelength intervals.
 
-### Limits and validation
+Backward elimination of predefined spectral intervals using PLS validation error.
 
 Greedy deletion cannot recover removed intervals and repeated CV comparison can produce optimistic subset estimates.
 
-The primary is the authors' iToolbox `bipls.m` in GNU Octave 10.3, files pinned by SHA-256 and never redistributed: all 62 lane cases match exact supports and every trace within atol 1e-12 + rtol 1e-10. R `mdatools::ipls(method = 'backward')` 0.15.0 is a known-divergence secondary: it picks components by its own rule and stops at the best model, which excludes the full model. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+### Limits and validation
+
+The iToolbox primary matched exact supports and the measured traces on all 62 cases. The
+matched mdatools profile passed all 61 archived replay cells, with maxima 5.88e-15 absolute
+and 9.07e-14 relative. It also passed 16 Wold and early-stop control cells. The replay
+compares window support, component count and final predictions. See the [published selector
+protocol](../parity/selector_published_references.md#deterministic-selectors) and the
+<a href="../divergence-register.html#bipls-mdatools-backward-path">mdatools backward search convention</a>.
 
 ### Implementation
 
-The native implementation is in `cpp/src/core/bipls_selection.cpp`.
+The generic selector exposes both profiles. The direct n4m_feature_selection_bipls_select_v2
+entry point exposes the iToolbox path and its removal trace. [Native
+implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/interval_selection.cpp).
+
+To reproduce the primary iToolbox `bipls.m` in GNU Octave 10.3, use `profile=itoolbox`, one
+response, identical folds and explicit equal-interval boundaries and the same minimum
+retained interval count.
+
+To reproduce the R mdatools 0.15.0 `ipls(method='backward')` secondary, use
+`profile=mdatools`, one response, identical folds and explicit matching interval boundaries.
+Match `n_components` to the component cap, `component_selection=minimum` to `ncomp.selcrit='min'`
+or `wold` to `ncomp.selcrit='wold'`, `max_steps` to `int.niter` and `full_path` to `full`. The
+extra controls apply only in the mdatools profile. The full model is a diagnostic only, and
+the first actual removal can win.
 
 ### Sources and provenance
 
@@ -47,7 +71,7 @@ Current implementation: [cpp/src/core/bipls_selection.cpp](https://github.com/GB
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_bipls_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L430) · [`n4m_feature_selection_bipls_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L591). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_bipls_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L442) · [`n4m_feature_selection_bipls_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L603). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -72,7 +96,7 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **Primary** — iToolbox bipls.m (GNU Octave, authors-code): Nørgaard's iToolbox bipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3. The native and published calls use the same calibration matrix.
 
-- **Secondary** — mdatools 0.15.0 ipls(method = 'backward') (R) · `known-divergence` · measured in the campaign: mdatools ipls(method = 'backward') chooses each model's component count with its own rule and returns the model before the first RMSECV increase, never the full model, whereas bipls.m scores every model at its first local RMSECV minimum and reports the whole elimination path, from which the lowest RMSECV, full model included, is selected.
+- **Secondary** — mdatools 0.15.0 ipls(method = 'backward') (R) · `equivalent-on-domain` · measured in the campaign: Matched folds and explicit equal-interval limits; one response, component rules min and wold, with full traversal or early stopping.
 
 - **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_selector_itoolbox_published.py:test_itoolbox_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

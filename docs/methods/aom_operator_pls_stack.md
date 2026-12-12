@@ -60,7 +60,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_operator
 
 ## Catalog note
 
-Native strict-linear AOM operator PLS1 score stack over compact/wide operator banks with a Ridge head. Compact has 12 operators; wide has 31 strict-linear operators, including Gaussian, FCK and Whittaker variants. Single-target only. It returns fold scores, final stack features, Ridge-head coefficients for audit, and folded input_coefficients plus input_intercept for replay through NativeAOMOperatorPLSStackRegressor; native v1 builds in CUDA-enabled configurations but is not yet a fused batched GPU stack.
+>-
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_aom_operator_pls_stack_timing.py`
 

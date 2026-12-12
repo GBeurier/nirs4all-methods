@@ -47,8 +47,13 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications:
-  - "https://www.jmlr.org/papers/v2/rosipal01a.html"
-notes: "Rosipal and Trejo (2001), JMLR 2, 97-123. Center the training Gram and responses, extract NIPALS scores, and deflate the Gram bilaterally after each component. Prediction uses the original training centering and dual coefficients. The fit can resolve fewer components when the centered rank is exhausted."
+  - "Rosipal, R. and Trejo, L. J. (2001). Kernel Partial Least Squares Regression in Reproducing Kernel Hilbert Space. Journal of Machine Learning Research 2, 97–123. https://www.jmlr.org/papers/v2/rosipal01a.html"
+notes: >-
+  Centre the training Gram and responses and extract kernel NIPALS scores. The default bilateral
+  deflation updates the Gram and response residuals and allows up to 500 score iterations per
+  component. response_only keeps the centred Gram fixed and allows up to 1,000. Prediction uses
+  training centring and dual coefficients. Rank exhaustion can reduce the effective component
+  count.
 c_surface: "none"
 estimator:
   kind: "estimator"

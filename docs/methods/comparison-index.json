@@ -429,7 +429,7 @@
     "id": "augmentation.splines.spline_smoothing",
     "family": "augmentation",
     "page": "aug_spline_smooth",
-    "name": "Deterministic natural-cubic spline smoothing",
+    "name": "FITPACK cubic smoothing",
     "seedParameters": [
       "seed"
     ]
@@ -882,7 +882,13 @@
     "id": "models.pls.kernel",
     "family": "models",
     "page": "kernel_pls_rbf",
-    "name": "Kernel PLS (Rosipal & Trejo 2001)"
+    "name": "Centered-Gram SIMPLS kernel regression"
+  },
+  {
+    "id": "models.pls.kernel_rosipal_trejo",
+    "family": "models",
+    "page": "models_pls_kernel_rosipal_trejo",
+    "name": "kernel rosipal trejo"
   },
   {
     "id": "models.pls.opls",
@@ -954,7 +960,7 @@
     "id": "models.sparse.sparse_pls_da",
     "family": "models",
     "page": "sparse_pls_da",
-    "name": "Sparse PLS-DA (Chun and Kele\u015f sparse PLS on dummy-coded classes)"
+    "name": "Sparse PLS-DA (spls::splsda sparse PLS on dummy-coded classes)"
   },
   {
     "id": "models.sparse.sparse_simpls",
@@ -1302,7 +1308,7 @@
     "id": "preprocessing.scatter.vsn",
     "family": "preprocessing",
     "page": "pp_vsn",
-    "name": "Variable-sorting normalization (VSN-style weighted SNV)"
+    "name": "Correlation-weighted SNV"
   },
   {
     "id": "preprocessing.scatter.weighted_snv",

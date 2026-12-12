@@ -912,10 +912,6 @@
         },
         {
           "kind": "url",
-          "value": "https://CRAN.R-project.org/package=JICO"
-        },
-        {
-          "kind": "url",
           "value": "https://doi.org/10.1080/10618600.2023.2284227"
         },
         {
@@ -1821,7 +1817,7 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1038/s41592-019-0686-2"
+          "value": "10.1037/0033-2909.86.2.420"
         },
         {
           "kind": "doi",
@@ -1836,12 +1832,8 @@
           "value": "10.18637/jss.v067.i01"
         },
         {
-          "kind": "doi",
-          "value": "10.25080/Majora-92bf1922-011"
-        },
-        {
           "kind": "url",
-          "value": "https://doi.org/10.1038/s41592-019-0686-2"
+          "value": "https://doi.org/10.1037/0033-2909.86.2.420"
         },
         {
           "kind": "url",
@@ -1857,19 +1849,11 @@
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.25080/Majora-92bf1922-011"
-        },
-        {
-          "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/variance_components.cpp"
         },
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_variance_components.cpp"
-        },
-        {
-          "kind": "url",
-          "value": "https://www.R-project.org/"
         }
       ],
       "page": "diagnostics_variance_components"
@@ -1990,6 +1974,14 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1006/jmva.1999.1839"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1007/s001840200191"
+        },
+        {
+          "kind": "doi",
           "value": "10.1080/00401706.1999.10485670"
         },
         {
@@ -1999,6 +1991,14 @@
         {
           "kind": "doi",
           "value": "10.1145/342009.335388"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1006/jmva.1999.1839"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1007/s001840200191"
         },
         {
           "kind": "url",
@@ -2238,12 +2238,28 @@
           "value": "10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S"
         },
         {
+          "kind": "doi",
+          "value": "10.18637/jss.v086.i01"
+        },
+        {
+          "kind": "doi",
+          "value": "10.21105/joss.01190"
+        },
+        {
           "kind": "url",
           "value": "https://CRAN.R-project.org/package=multiblock"
         },
         {
           "kind": "url",
           "value": "https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.18637/jss.v086.i01"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.21105/joss.01190"
         },
         {
           "kind": "url",
@@ -2322,19 +2338,11 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1016/S0169-7439(01)00131-9"
-        },
-        {
-          "kind": "doi",
-          "value": "10.1016/S0169-7439(01)00132-0"
+          "value": "10.1371/journal.pcbi.1005752"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1016/S0169-7439(01)00131-9"
-        },
-        {
-          "kind": "url",
-          "value": "https://doi.org/10.1016/S0169-7439(01)00132-0"
+          "value": "https://doi.org/10.1371/journal.pcbi.1005752"
         },
         {
           "kind": "url",
@@ -2383,16 +2391,8 @@
           "value": "10.18637/jss.v067.i01"
         },
         {
-          "kind": "doi",
-          "value": "10.25080/Majora-92bf1922-011"
-        },
-        {
           "kind": "url",
           "value": "https://doi.org/10.18637/jss.v067.i01"
-        },
-        {
-          "kind": "url",
-          "value": "https://doi.org/10.25080/Majora-92bf1922-011"
         },
         {
           "kind": "url",
@@ -2425,10 +2425,6 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/parity/generate_mixed_effects_reference.py"
-        },
-        {
-          "kind": "url",
-          "value": "https://github.com/bbuchsbaum/mixeff-rs/tree/696e5e74623301280142e73cbb6bf7f2650647d7"
         }
       ],
       "page": "model_selection_mixed_effects"
@@ -3811,12 +3807,24 @@
           "value": "10.1016/0168-583X(95)00908-6"
         },
         {
+          "kind": "doi",
+          "value": "10.1366/000370210792434350"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1016/0168-583X(95)00908-6"
         },
         {
           "kind": "url",
+          "value": "https://doi.org/10.1366/000370210792434350"
+        },
+        {
+          "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/rolling_ball.c"
+        },
+        {
+          "kind": "url",
+          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_rolling_ball"
@@ -4321,7 +4329,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/recursive_pls.cpp"
         }
       ],
       "page": "recursive_pls"
@@ -4932,19 +4940,19 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1007/BF02291478"
+          "value": "10.1007/3-540-44668-0_68"
         },
         {
           "kind": "doi",
-          "value": "10.1016/S0893-6080(01)00150-6"
+          "value": "10.1016/j.neucom.2008.12.017"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1007/BF02291478"
+          "value": "https://doi.org/10.1007/3-540-44668-0_68"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1016/S0893-6080(01)00150-6"
+          "value": "https://doi.org/10.1016/j.neucom.2008.12.017"
         },
         {
           "kind": "url",
@@ -5189,20 +5197,25 @@
   ],
   "schema": 1,
   "source_digests": {
-    "catalog/methods/selection.bipls.yaml": "735e1769b0ad88b0b38ed973d3e9a0bb63fdbc0eac6a8e09cb42d965e9fac322",
-    "catalog/methods/selection.interval_select.yaml": "2a5862257db0ae02939c16871e1acf520a8cd4676551ef849d3a8de2151c83b0",
+    "catalog/methods/selection.bipls.yaml": "1d56152f7794eb3b64daf079902469c295e1994c3b15aab6ae2248e3120c7574",
+    "catalog/methods/selection.interval_select.yaml": "a8b8769e28ee64484178e5584c3ed5fb55c20be48c370fb154f5f88223008e05",
     "catalog/methods/selection.shaving.yaml": "675e26ed27f745edf176c12a605494043dfdcac7bc664c039507dae045469d78",
     "catalog/methods/selection.sipls.yaml": "24cf2060b7b9f78a475af1d6f6660b0359a1652f9a5d83e7dc159ab68935c4ee",
     "catalog/methods/selection.spa.yaml": "dcdaede7518f6c2d9dddc05400d32c2a17b84d0260cb87ff8c852d75a624ec64",
     "catalog/methods/selection.t2.yaml": "7574751a0788b20c4e0e6ab6844c2e3bebb4ea0f1b88f060af093207b3f48481",
     "catalog/methods/selection.variable_select.yaml": "47d5a5d0b84a06a0118c6917efc58285fcb32d0caed270c22208c08765415ab1",
-    "catalog/methods/selection.vip_spa.yaml": "14c7f1c0516232a61fef621c4c0978279fe67dcf9391e757581880c8c6d85956",
+    "catalog/methods/selection.vip_spa.yaml": "cef02907c1c7c65b4f4325175561cdfdcf55373142541f88c579c979d66a1d59",
     "catalog/methods/selection.wvc.yaml": "9887870ba6caf356dff5f5af8dcbabae00810482787d37777ad1b085dbdb1758",
-    "catalog/methods/selection.wvc_threshold.yaml": "0580a24cc9a34718b9c38bba7ec38b87053d6720b6db1e2a6fbbc31859be0f84",
-    "docs/_extras/methods_bibliography.py": "6ee72c9328df6c35ab6230f8a0860b0e6fb0919335c9ae3d078c1b29e442e16b",
+    "catalog/methods/selection.wvc_threshold.yaml": "88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b",
+    "docs/_extras/method_articles/diagnostics.yaml": "ee9d080ff7cafa09a2655ac5f42d0c630966e95cf34fdea165140cdcec725c6b",
+    "docs/_extras/method_articles/model_selection.yaml": "459f9eb7378604c76b1cc0f8940b949e8ff9246c947a80fec2733244028fd2a9",
+    "docs/_extras/method_articles/models.yaml": "d8fd18111c33a0d3440b892a5684368f36948623b29d7cf8c713dfd5eb48f943",
+    "docs/_extras/method_articles/preprocessing.yaml": "6069cdf766cdd9716291c738e9b473040bb6700c0ef0a71d23a7d716ccdef222",
+    "docs/_extras/method_articles/selection.yaml": "681a95a6b22a81445060ef9bbebfceb0c7afcf062312e74b5872f1cb6fefcf73",
+    "docs/_extras/methods_bibliography.py": "6fe06d9b187e5f6a98581776bd7d419d16a8d491c245880f34e821459cb9c063",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
-    "docs/_extras/scientific_augmentation_filter_split.py": "19695105a60fa5e2901a23f4587a56490afa22f033774950ca8645de24063603",
-    "docs/_extras/scientific_legacy.py": "d0ae93ef1757806e4f22f24df80c616f6f689417c10b067183521d6599f792b0",
-    "docs/_extras/scientific_remaining.py": "7ba5c6739062d19e35bbc1f28c685852f3cf1d2e34ae117e32cc22ba8dae9d5d"
+    "docs/_extras/scientific_augmentation_filter_split.py": "1d9a1a7e574b588564edf51eeceae049472aea074deb3f7b338c25039822dd23",
+    "docs/_extras/scientific_legacy.py": "1d736a3ea6cda6f03adc13856cd235a1b88d163aae03c2075202c8cb2a064fa6",
+    "docs/_extras/scientific_remaining.py": "1658deb9b48dddb23ae77d20152a8949a4b3e1996d9df105c8fe7551ac364ca6"
   }
 }

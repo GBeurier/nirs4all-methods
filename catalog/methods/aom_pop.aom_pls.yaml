@@ -57,7 +57,11 @@ bindings:
     legacy_aliases:
       - "aom_pls"
 publications: []
-notes: "Auto-discovered from source tree in M2. Python binding refined during AOM/moment product integration; aom_pls remains the public legacy alias."
+notes: >-
+  Original Methods calibration. Compare preprocessing operators and PLS component prefixes using
+  the equal-weight mean of fold RMSE, then refit the winning pair on the full calibration set.
+  The declared scale_x and scale_y flags are compatibility controls. Predictor and response
+  scaling are disabled in cross-validation and refit.
 c_surface:
   - "n4m_model_selection_aom_pls_result_destroy"
   - "n4m_model_selection_aom_pls_result_get_best_score"

@@ -19,27 +19,50 @@ PLS process monitoring (T²/Q thresholds + alarms) (§19)
 
 ### Bibliographic source
 
-Kourti, T. & MacGregor, J. F. (1996). *Multivariate SPC methods for process and product monitoring*. Journal of Quality Technology 28(4), 409--428. DOI [10.1080/00224065.1996.11979699](https://doi.org/10.1080/00224065.1996.11979699). The paper covers $T^2$ control charts and monitoring based on principal component analysis and partial least squares. The control limits implemented here are empirical quantiles of the reference statistics, not limits derived from a distributional approximation.
+Kourti, T. & MacGregor, J. F. (1996). Multivariate SPC methods for process and product
+monitoring. Journal of Quality Technology 28(4), 409-428.
+[DOI](https://doi.org/10.1080/00224065.1996.11979699).
 
-Reference package: Kucheryavskiy, S. (2020). *mdatools -- R package for chemometrics*. Chemometrics and Intelligent Laboratory Systems 198, 103937. DOI [10.1016/j.chemolab.2020.103937](https://doi.org/10.1016/j.chemolab.2020.103937). The article records were checked against Crossref; the package citation is the output of R `citation("mdatools")` (version 0.15.0).
+Kucheryavskiy, S. (2020). mdatools - R package for chemometrics. Chemometrics and Intelligent
+Laboratory Systems 198, 103937. [DOI](https://doi.org/10.1016/j.chemolab.2020.103937).
 
 ### Mathematical principle
 
-A PLS model with $k$ components is fitted on the reference rows (phase one), with the centring and scaling flags of the procedure. For a row in the model's X space the scores are $\mathbf t=\mathbf R^\top\mathbf x$ and the two statistics are $T^2=\sum_a t_a^2/s_a^2$, where $s_a^2$ is the sample variance (divisor $m-1$) of the reference scores of component $a$, and $Q=\lVert\mathbf x-\mathbf P\mathbf t\rVert^2$, the squared residual of $\mathbf x$ after reconstruction by the loadings. Each control limit is the empirical $(1-\alpha)$ quantile of the statistic over the $m$ reference rows, with linear interpolation between order statistics at position $(1-\alpha)(m-1)$ (the type-7 rule of R `quantile`). A monitored row raises a $T^2$ alarm, a $Q$ alarm, or a combined alarm when the statistic is strictly greater than its limit. The reference statistics are in-sample for the PLS model.
+Estimate a PLS score-space and residual-space reference on calibration spectra from the process operating normally. Evaluate each new spectrum against the fitted model and flag it when its statistic exceeds the corresponding limit.
+
+In model space, for predictor row $x$, score row $t$ and loadings $P$, compute reconstruction error $Q=\|x-tP^\top\|_2^2$. Compute $T^2=\sum_a t_a^2/s_a^2$. For $m$ reference rows the default scale is $s_a^2=\sum_i(t_{ia}-\bar t_a)^2/(m-1)$. `uncentered_second_moment` instead uses $s_a^2=\sum_i t_{ia}^2/(m-1)$. The default thresholds are the empirical type-7 $1-\alpha$ quantiles of the calibration statistics. Distribution-based options use moments, robust distance summaries, or the residual eigenvalues, according to the selected convention.
 
 ### Appropriate uses
 
+Monitor a spectral process against a PLS model fitted to its reference operating conditions.
+
 Process or instrument monitoring with paired score-leverage and X-residual alarms from a PLS model of reference (phase-one) data.
+
+The default limits are empirical reference quantiles, whose resolution depends on the reference set size, and the reference statistics are in-sample for the PLS model fitted on the same rows. The PLS model needs the reference responses; at least two reference rows are required, a zero reference score scale is an error, and `alpha` must lie in $(0,1)$. The default flags standardize X and Y; the centring and scaling flags change $T^2$ and $Q$ and must follow the intended convention.
 
 ### Limits and validation
 
-Control limits are empirical reference quantiles, so a small reference set limits their resolution, and the reference statistics are in-sample for the PLS model fitted on the same rows. The PLS model needs the reference responses; at least two reference rows are required, a zero score variance is an error, and `alpha` must lie in $(0,1)$. The default flags standardize X and Y; the centring and scaling flags change $T^2$ and $Q$ and must follow the intended convention.
-
-Primary: R `mdatools::pls` and `predict.pls` 0.15.0 supply the centered SIMPLS geometry on calibration and independent monitored rows. The adapter applies `stats::quantile(type=7)` to the calibration distances. Four cells with one to three components and tail probabilities 0.01, 0.05 and 0.10 passed (max absolute 4.98e-13). Stock moment-based limits differ by up to 3.82, and uncentered stock T² differs by up to 35. See the discrepancy register and `benchmarks/cross_binding/model_references/diagnostics.py`.
+All four empirical-primary comparisons passed on separate monitored spectra using one to
+three components and tail probabilities of 0.01, 0.05 and 0.10 (maximum absolute difference
+about 5e-13). The four stock-limit comparisons are equivalent on the tested centred, unscaled
+two-component case at `alpha=0.05`. Maximum absolute and relative errors were 2.49e-14 and
+1.04e-14, with exactly matching alarms. The uncentred score-distance comparison passed to
+1.07e-14 absolute. See the <a href="../divergence-register.html#diagnostics.pls_monitoring">PLS monitoring divergences</a>.
 
 ### Implementation
 
-`n4m_metrics_pls_monitoring_run` (procedure; inputs `y` and `target_domain` required). Parameters: `n_components` (default 2), `center_x`, `scale_x`, `center_y` and `scale_y` (default on) and `alpha` (default 0.05, in $(0,1)$). The procedure fits a PLS model with stored training scores on the training rows (phase one), derives both limits from those rows, and evaluates the target-domain rows (phase two). The result holds `t2` and `q` of the monitored rows, `t2_reference` and `q_reference` of the training rows, `t2_threshold`, `q_threshold` and `alpha`, and the integer alarm vectors `t2_alarms`, `q_alarms` and `any_alarms`. No parametric F approximation for $T^2$ and no Jackson--Mudholkar approximation for $Q$ is evaluated; the reference-set size and representativeness determine the empirical limits.
+The generic procedure takes calibration spectra and responses plus X_target for monitored
+spectra. The monitoring fit retains the score convention and thresholds when assigning
+separate and combined alarms. [Native
+implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pls_monitoring.cpp).
+
+The primary uses the centred SIMPLS geometry of R mdatools 0.15.0 `pls` and `predict.pls` and
+applies `stats::quantile(type=7)` to its calibration distances. Use the n4m default
+`limit_type=empirical` and match centring and scaling for this composition.
+
+For stock mdatools 0.15.0, match the fit and tail probability and set
+`score_scale=uncentered_second_moment`. Choose the same extremes-limit convention with
+`limit_type=ddmoments`, `ddrobust`, `chisq` or `jm`.
 
 ### Sources and provenance
 
@@ -48,7 +71,7 @@ Current implementation: [cpp/src/core/pls_monitoring.cpp](https://github.com/GBe
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_metrics_pls_monitoring_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L926). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_metrics_pls_monitoring_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L931). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 

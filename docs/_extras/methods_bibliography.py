@@ -1019,8 +1019,8 @@ BIBLIOGRAPHY: dict[str, dict] = {
         "group": "calibration-transfer",
         "title": "Domain-Invariant PLS (di-PLS)",
         "paper": (
-            "Nikzad-Langerodi, R., Zellinger, W., Saminger-Platz, S. "
-            "& Moser, B. A. (2018). *Domain-invariant partial-least-"
+            "Nikzad-Langerodi, R., Zellinger, W., Lughofer, E. "
+            "& Saminger-Platz, S. (2018). *Domain-invariant partial-least-"
             "squares regression*. Analytical Chemistry 90(11), "
             "6693–6701."
         ),

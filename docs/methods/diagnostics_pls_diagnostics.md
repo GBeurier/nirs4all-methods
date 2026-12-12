@@ -4,7 +4,7 @@ _Namespace_: **`n4m.metrics.diagnostics`** · _Fully-qualified_: `n4m.metrics.di
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_metrics_pls_diagnostics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L923). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_metrics_pls_diagnostics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L928). Use the linked public header for the exact signature, configuration, and result handles.
 
 **R (source-verified):** [`pls_diagnostics(model, X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostics.R).
 
@@ -18,27 +18,58 @@ The source signature has additional required inputs, so no example call is fabri
 
 ### Bibliographic source
 
-Hotelling (1931), *The Generalization of Student's Ratio*, The Annals of Mathematical Statistics 2(3), 360–378, https://doi.org/10.1214/aoms/1177732979 (the $T^2$ statistic); Jackson & Mudholkar (1979), *Control Procedures for Residuals Associated With Principal Component Analysis*, Technometrics 21(3), 341–349, https://doi.org/10.1080/00401706.1979.10489779 (the squared-residual statistic $Q$; its control limit is not computed here); Wold, Sjöström & Eriksson (2001), *PLS-regression: a basic tool of chemometrics*, Chemometrics and Intelligent Laboratory Systems 58(2), 109–130, https://doi.org/10.1016/S0169-7439(01)00155-1 (the PLS model whose scores and loadings are used). No publisher record was found to verify the DModX normalization against a named paper, so none is cited for it.
+Hotelling, H. (1931). The generalization of Student's ratio. The Annals of Mathematical
+Statistics 2(3), 360-378. [DOI](https://doi.org/10.1214/aoms/1177732979).
 
-Reference implementation: R `mdatools::pls` 0.15.0, Kucheryavskiy (2020), *mdatools – R package for chemometrics*, Chemometrics and Intelligent Laboratory Systems 198, 103937, https://doi.org/10.1016/j.chemolab.2020.103937.
+Jackson, J. E., Mudholkar, G. S. (1979). Control Procedures for Residuals Associated With
+Principal Component Analysis. Technometrics 21(3), 341-349.
+[DOI](https://doi.org/10.1080/00401706.1979.10489779).
+
+Wold, S., Sjöström, M., Eriksson, L. (2001). PLS-regression: a basic tool of chemometrics.
+Chemometrics and Intelligent Laboratory Systems 58(2), 109-130.
+[DOI](https://doi.org/10.1016/S0169-7439(01)00155-1).
 
 ### Mathematical principle
 
-The procedure fits a PLS regression on the supplied rows (`n_components`, default solver, stored scores) and evaluates the diagnostics on those rows. A row is brought to the model's $X$ space (the fitted SNV/Savitzky–Golay pipeline when the model owns one, then centering and scaling with the model's mean and scale) and projected with the model rotations $R$, $t=xR$. $T^2_i=\sum_a t_{ia}^2/s_a^2$ runs over the latent directions the model kept, with $s_a^2$ the centered sample variance ($n-1$) of the scores of the reference rows; $Q_i=\|x_i-Pt_i\|^2$ is the squared residual after reconstruction with the loadings $P$; $\mathrm{DModX}_i=\sqrt{Q_i/(p-k)}/\sigma$ with $p$ features and $k$ latent directions, where $\sigma=1$ without reference rows and $\sigma=\sqrt{\sum Q_{ref}/((p-k)(n_{ref}-k-1))}$ with them. When the reference residual norm does not exceed the numerical resolution, DModX is NaN and a degenerate flag is set; $Q$ stays available. One call returns the three vectors plus model dimensions.
+Use a fitted PLS projection to compute score-space leverage and predictor reconstruction error. The scores use their declared calibration scale and the residual distances can be expressed relative to the calibration reconstruction error.
+
+For a model-space row $x$, score row $t$ and reconstruction loading matrix $P$, compute
+$Q=\|x-tP^\top\|_2^2$. The score distance is $T^2=\sum_a t_a^2/s_a^2$. With $n_c$ calibration
+rows, `centered_variance` uses $s_a^2=\sum_i(t_{ia}-\bar t_a)^2/(n_c-1)$ and
+`uncentered_second_moment` uses $s_a^2=\sum_i t_{ia}^2/(n_c-1)$.
+
+For $k$ directions and calibration residual sum $Q_c$, default DModX is
+$\sqrt{Q(n_c-k-1)/Q_c}$. With `orthogonal_distance` the DModX field contains $\sqrt Q$.
 
 ### Appropriate uses
 
-Diagnosing extrapolation, leverage, and spectral lack of fit for observations evaluated against one fitted PLS model.
+Detect unusual leverage or lack of spectral fit relative to a calibrated PLS model.
+
+Use these model-relative diagnostics to evaluate calibration spectra or independent
+observations at a fixed component count. The generic procedure fits on X and Y and scores X
+unless you supply independent spectra as `X_target`. Its default DModX requires more channels
+than latent directions and at least two more calibration rows than directions. A degenerate
+calibration residual scale makes DModX undefined.
 
 ### Limits and validation
 
-Statistics are model-relative and component-count dependent. $T^2$ needs a reference of at least two rows or stored training scores, and a nonzero score variance; DModX needs more features than latent directions and, with a reference, at least $k+2$ reference rows. The generic procedure uses the training rows as their own reference, so their $T^2$ and DModX are in-sample values. This is distinct from the standalone PCA utilities below.
-
-Primary: R `mdatools::pls` and `predict.pls` 0.15.0 with matched centering and scaling. Its Q is squared reconstruction distance. The adapter converts it to the Methods DModX convention using the reference rows. Five centered cells include independent held-out observations and agree to 1.07e-13 absolute. Stock mdatools uncentered T² uses fitted eigenvalues; native T² uses centered score variance. See the discrepancy register and `benchmarks/cross_binding/model_references/diagnostics.py`.
+Five centred primary cells with one to three components and calibration or independent
+held-out rows passed, to 1.07e-13 absolute. The uncentred $T^2$ option passed to 6.22e-15
+absolute and 1.77e-15 relative. Held-out $Q$ and its square root matched to 3.56e-15 absolute
+and 1.53e-14 relative. See the <a href="../divergence-register.html#diagnostics.pls_diagnostics">PLS diagnostic divergences</a>.
 
 ### Implementation
 
-The C ABI entry `n4m_metrics_pls_diagnostics_compute` (since ABI 1.0.0) takes a fitted model, the rows and optional reference rows and returns an `n4m_method_result_t` with `t2`, `q` and `dmodx` (one row of $n$ values), `n_components`, `n_latent_directions`, `n_features` and `dmodx_reference_degenerate`. The generic procedure `diagnostics.pls_diagnostics` (Python `n4m.roles.PLSDiagnostics`; `n_components` 2, `center_x`, `scale_x`, `center_y`, `scale_y` true by default; `y` required) fits the model with `n4m_model_fit` (default solver) and passes the training rows as both rows and reference. The public Python `n4m.metrics.diagnostics` module exposes no wrapper; formulas are in `cpp/src/core/pls_diagnostics.cpp`.
+The generic procedure fits on calibration X and Y and applies the chosen statistics to X or
+X_target. The direct fitted-model diagnostic retains its default conventions. [Native
+implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/procedures.cpp).
+
+The primary uses R `mdatools::pls` and `predict.pls` 0.15.0 in regression mode with matching
+centred SIMPLS fits and scaling flags. To reproduce its stock $T^2$ on uncentred fits, use
+`score_scale=uncentered_second_moment`. Match its squared $Q$ directly. Choose
+`residual_scale=orthogonal_distance` to report the square root of that $Q$ in the DModX
+field. mdatools provides $Q$, from which the primary adapter derives default
+calibration-normalized DModX.
 
 ### Sources and provenance
 
@@ -46,7 +77,7 @@ https://doi.org/10.1214/aoms/1177732979; https://doi.org/10.1080/00401706.1979.1
 
 ## Catalog note
 
-Hotelling T2 sums squared scores divided by their centered calibration sample variance. Q is the squared model-space reconstruction residual. With calibration reference data, DModX is sqrt(Q times (n_cal - k - 1) divided by the summed calibration Q). Primary mdatools::pls and predict.pls 0.15.0 supplies the centered SIMPLS geometry for the calibration and held-out rows; the adapter derives DModX from package Q. Five centered cells passed, max absolute 1.07e-13. Stock uncentered T2 uses the fitted eigenvalues and differs by up to 35.
+>-
 
 
 _See also_: [methods index](index.md).

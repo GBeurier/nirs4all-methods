@@ -34,23 +34,46 @@ Source signature: [`IcoshiftAlignment(reference = None, interval_size: int = 32,
 
 ### Bibliographic source
 
-Savorani, F., Tomasi, G. & Engelsen, S. B. (2010), *icoshift: A versatile tool for the rapid alignment of 1D NMR spectra*, Journal of Magnetic Resonance 202(2), 190–202, https://doi.org/10.1016/j.jmr.2009.11.012.
+Savorani, F., Tomasi, G. & Engelsen, S. B. (2010). icoshift: A versatile tool for the rapid
+alignment of 1D NMR spectra. Journal of Magnetic Resonance 202(2), 190-202.
+[DOI](https://doi.org/10.1016/j.jmr.2009.11.012).
 
 ### Mathematical principle
 
-The axis is cut into consecutive intervals of `interval_size` channels, the remainder forming a shorter last interval. In each interval, every row x and the reference segment t are compared at the integer shifts k = −`max_shift` … `max_shift` by the zero-padded cross-product Σ_j x[j+k]·t[j] over the indices inside the interval (the FFT cross-correlation of the authors' code, whose division by the segment norms does not change the maximiser). The first maximum is kept (the most negative shift on a tie; an all-zero segment gives −`max_shift`), and the segment becomes y[j] = x[clamp(j+k)]: the content moves by k channels and the vacated edge repeats the last point. Intervals and rows are independent and the output keeps the input grid.
+Compare each interval with its reference by correlation over candidate shifts, then apply the winning shift inside the interval. Replicate interval endpoints when the shifted index falls outside the interval. By default, align every interval with the manual lag bound, including the final interval.
+
+For an interval of length $L$, evaluate the zero-padded cross-product $\sum_j r_j x_{j+k}$
+over admissible integer shifts $k$. Terms with shifted indices outside the interval
+contribute zero, and the first maximum in ascending shift order wins. For the winning shift,
+return $y_j=x_{\min(L-1,\max(0,j+k))}$. A positive $k$ moves spectral content to lower
+channel indices.
 
 ### Appropriate uses
 
-Fast correction of piecewise-constant local channel shifts when peak order is stable.
+Align corresponding spectral bands by estimating an integer shift for each wavelength interval.
+
+Use for fast correction of piecewise-constant channel shifts when peak order is stable. Independent intervals can create seams, and weak intervals yield unstable correlations. With manual lag bounds, every interval being aligned must be longer than `max_shift`.
 
 ### Limits and validation
 
-This implements the authors' fixed-interval mode with a user-defined integer maximum shift and previous-point filling; the automatic shift search, coshift pre-alignment, NaN filling and reference-window options of icoshift 3.0 are not offered. An interval of `max_shift` channels or fewer, the last one included, is refused, as in the authors' code. Independent intervals may create seams and weak intervals yield unstable correlations. Methods releases before 1.7.0 scored the mean-centred, edge-replicated window with the opposite shift sign and differ from this definition.
+The authors' toolbox and the independent SciPy cross-correlation composition still agree with
+the matched default. pyicoshift matched exactly on all four explicit-window fixtures and the
+whole-spectrum fixture. <a href="../divergence-register.html#icoshift-pyicoshift-tail-and-shifts">pyicoshift tail and shift convention</a>.
 
 ### Implementation
 
-`n4m.transform.alignment.IcoshiftAlignment` and the generic role use `n4m_transform_icoshift_align_*`; the interval search is in `cpp/src/c_api/c_api_advanced.cpp`. Primary reference: the authors' icoshift.m 3.0 under GNU Octave 10.3, explicit equal intervals, n = `max_shift`, options [0 1 0 NaN 0 0], with Octave's ifft given MATLAB's documented real result for conjugate-symmetric input; identical output (max abs difference 0) on the campaign cases, Gaussian-peak and random-walk spectra. Secondaries: the SciPy correlate composition of the same rule (equivalent) and pyicoshift 0.0.3 (known divergence: it leaves a shorter last interval unshifted and selects other shifts on smooth random-walk spectra).
+The generic transformer stores the provided reference spectrum or the calibration mean and
+applies the interval alignment to later spectra. [Native
+implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp).
+
+To reproduce the primary, the authors' `icoshift.m` 3.0 in GNU Octave 10.3.0, use
+`tail_mode=align` and `lag_bounds=manual`. Match its explicit consecutive intervals, integer
+`max_shift` and reference spectrum, with previous-point filling in the toolbox.
+
+To reproduce Python pyicoshift 0.0.3 on explicit consecutive end-exclusive windows, use
+`tail_mode=keep_last` and `lag_bounds=manual` with matching `max_shift`. For its
+whole-spectrum mode, set `interval_size` to the spectrum width, `tail_mode=align` and
+`lag_bounds=half_interval`.
 
 The ABI-2 implementation is the `n4m_transform_icoshift_align_*` lifecycle in libn4m.
 
