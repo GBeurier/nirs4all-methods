@@ -1214,8 +1214,9 @@ def build_catalog(docs, methods, timing_reviews):
             if run["role"] in {"reference", "control"}:
                 key = f'{run["language"]}\u0000{run["implementation"]}'
                 if key not in labels:
+                    declared = reference_model.declared_secondary(identifier, run)
                     recorded = _reference(run, identifier) if run.get("reference_role") == "primary" else (
-                        run["language"], run["implementation"],
+                        run["language"], declared["implementation"] if declared else run["implementation"],
                     )
                     labels[key] = reference_identity(recorded)
         fixture_settings = {}

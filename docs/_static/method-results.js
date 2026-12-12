@@ -198,7 +198,7 @@
         const baselines = new Map();
         for (const row of rows) {
             if (row.type !== "secondary" || row.anchor.role !== "native" || !Number.isFinite(row.delta)) continue;
-            const key = `secondary:${row.implementation.language}:${row.implementation.implementation}`;
+            const key = `secondary:${row.implementation.reference_id}`;
             if (!baselines.has(key)) baselines.set(key, { name: row.label.name, rows: [] });
             baselines.get(key).rows.push(row);
         }
@@ -801,7 +801,8 @@
         const fixtures = new Set([...rows, ...unpaired].map(item => item.fixture)).size;
         const implementations = new Set(rows.map(row => `${row.type}:${row.implementation.implementation}:${row.implementation.build || ""}:${routeOf(row.implementation) || ""}`)).size;
         const counts = {};
-        for (const row of rows) counts[row.status] = (counts[row.status] || 0) + 1;
+        for (const row of rows) if (row.type !== "secondary") counts[row.status] = (counts[row.status] || 0) + 1;
+        const secondaryRows = rows.filter(row => row.type === "secondary").length;
         const facts = [
             ["Fixtures", fixtures],
             ["Comparisons", rows.length.toLocaleString("en-US")],
@@ -810,6 +811,7 @@
                 VERDICTS[key]?.[1] || "Outside parity scope", count.toLocaleString("en-US"),
             ]),
         ];
+        if (secondaryRows) facts.push(["Secondary reference comparisons, no verdict", secondaryRows.toLocaleString("en-US")]);
         if (unpaired.length) facts.push(["Other executed runs", unpaired.length]);
         root.querySelector("#method-result-facts").innerHTML = facts
             .map(([term, value]) => `<div><dt>${escape(term)}</dt><dd>${escape(value)}</dd></div>`).join("");

@@ -91,7 +91,7 @@ qualify by matching the reference or by reproducing the portable C++ result on
 the same inputs. When an independent reference exists, the C++ result has its
 own comparison against that reference.
 External libraries are not bindings. See the
-[reference rule](../benchmarks/methodology.md#one-reference-per-method) and
+[reference rule](../benchmarks/methodology.md#primary-and-secondary-references) and
 [CLI and n4a](../benchmarks/methodology.md#cli-and-n4a).
 
 Octave means GNU Octave running the shared MATLAB/Octave package in
