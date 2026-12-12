@@ -1,7 +1,7 @@
 # `emcuve_select` — EMCUVE — Ensemble MC-UVE
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **paper-only** (Qualified out of band against the paper-derived EMCUVE with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
+ · _Parity reference_: **published reference, recorded draws** (paper-derived EMCUVE)
 
 ## Description
 
@@ -74,7 +74,11 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
+- 📐 **Primary** — paper-derived EMCUVE (Python, composed-primitives): Han et al. 2008: an ensemble of the paper-derived UVE members, one noise record per member, majority vote. Native output compared with the recorded reference draws injected.
+
+- **Secondary** — plsVarSel 0.10.0 (no ensemble UVE) (R) · `known-divergence` · not run: plsVarSel has no ensemble UVE; the former comparison used mcuve_pls, a different procedure. It is not run.
+
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_emcuve_paper_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

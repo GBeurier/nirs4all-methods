@@ -1,7 +1,7 @@
 # `vissa_select` — VISSA — Variable Iterative Space-Shrinkage
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **paper-only** (Qualified out of band against Deng et al. 2014 authors' vissa.m (Octave) with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
+ · _Parity reference_: **published reference, recorded draws** (Deng et al. vissa.m (2014))
 
 ## Description
 
@@ -73,7 +73,11 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
+- 📐 **Primary** — Deng et al. vissa.m (2014) (GNU Octave, authors-code): The authors' VISSA code of 3 April 2014 (SourceForge VISSA.rar, the version the paper links; pinned by SHA-256, not redistributed), GNU Octave 10.3. Native output compared with the recorded reference draws injected.
+
+- **Secondary** — auswahl VISSA (version not pinned; not installed) (Python) · `known-divergence` · not run: auswahl VISSA fixes the number of returned variables, does not optimise the number of components and truncates the frequencies; it is not run.
+
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_vissa_authors_code`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

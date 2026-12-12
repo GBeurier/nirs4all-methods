@@ -1,7 +1,7 @@
 # `ga_select` — GA-PLS — Genetic Algorithm variable selection
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **paper-only** (Qualified out of band against Leardi's gapls.m (Octave) with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
+ · _Parity reference_: **published reference, recorded draws** (Leardi gapls.m)
 
 ## Description
 
@@ -79,7 +79,11 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
+- 📐 **Primary** — Leardi gapls.m (GNU Octave, authors-code): R. Leardi's gapls.m (genpls.zip, files pinned by SHA-256, not redistributed), GNU Octave 10.3. Native output compared with the recorded reference draws injected.
+
+- **Secondary** — plsVarSel 0.10.0 ga_pls (genalg 0.2.1) (R) · `known-divergence` · not run: plsVarSel ga_pls runs a genalg genetic algorithm with its own design (population, fitness and stopping), not the hybrid GA with backward stepwise of gapls.m; it is not run.
+
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_ga_leardi_gapls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

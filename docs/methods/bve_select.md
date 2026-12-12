@@ -1,7 +1,7 @@
 # `bve_select` — BVE — Backward Variable Elimination
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **paper-only** (Qualified out of band against R plsVarSel 0.10 bve_pls with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
+ · _Parity reference_: **published reference, recorded draws** (plsVarSel::bve_pls)
 
 ## Description
 
@@ -71,7 +71,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
+- 📐 **Primary** — plsVarSel::bve_pls (R, established-package): R plsVarSel 0.10.0 (Liland, Mehmood, Saebo) on pls 2.8-5: bve_pls with its calibration/test split recorded (base::sample). Native output compared with the recorded reference draws injected.
+
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_bve_plsvarsel`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

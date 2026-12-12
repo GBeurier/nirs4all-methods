@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import ast
 import csv
+import functools
 import hashlib
 import json
 import math
@@ -773,6 +774,54 @@ def render_cross_binding_surfaces(cross_bindings: dict[str, dict[str, Any]]) -> 
     return "\n".join(parts)
 
 
+def published_reference(spec: dict, cat: dict | None) -> dict | None:
+    """Reference-model declaration of a method qualified out of the registry lane.
+
+    The registry runs no reference for the stochastic selectors: their published
+    references are compared on recorded draws by
+    ``benchmarks/cross_binding/qualify_selector_published.py`` and timed in the
+    anchored campaign. Their pages render the declared primary and secondaries.
+    """
+    if not cat or not spec.get("paper_only"):
+        return None
+    entry = _reference_model().get(cat.get("method_id"))
+    return entry if entry and entry.get("primary") else None
+
+
+@functools.cache
+def _reference_model() -> dict:
+    path = ROOT / "parity" / "reference_model.json"
+    return json.loads(path.read_text(encoding="utf-8"))["methods"]
+
+
+def render_published_references(entry: dict, cat: dict) -> list[str]:
+    """Primary and secondary references with their status and parity evidence."""
+    primary = entry["primary"]
+    lines = [
+        (
+            f"- {TRUTH_SOURCE_ICON} **Primary** — {primary['implementation']} "
+            f"({primary['language']}, {primary['basis']}): {primary.get('provenance', '')}. "
+            "Native output compared with the recorded reference draws injected.\n"
+        )
+    ]
+    for secondary in entry.get("secondaries", []):
+        detail = secondary.get("domain") or secondary.get("divergence") or secondary.get("note") or ""
+        run = "measured in the campaign" if secondary.get("evidence") == "campaign" else "not run"
+        lines.append(
+            f"- **Secondary** — {secondary['implementation']} ({secondary['language']}) · "
+            f"`{secondary['status']}` · {run}: {detail}\n"
+        )
+    for profile in (cat.get("parity") or {}).get("profiles") or []:
+        if profile.get("kind") == "independent_reference":
+            lines.append(
+                f"- **Parity evidence** — {profile['metric']} "
+                f"`{profile['test']}`; protocol in "
+                "[selector published references](../parity/selector_published_references.md). "
+                "Timings and the per-case comparison are in the anchored campaign.\n"
+            )
+    return lines
+
+
 def usage_section(method: str, spec: dict, cat: dict | None,
                   public_api: Any,
                   cross_bindings: dict[str, dict[str, Any]],
@@ -833,6 +882,8 @@ def usage_section(method: str, spec: dict, cat: dict | None,
     original = ((cat or {}).get("parity", {}).get("qualification") or {}).get("category") == "original"
     if original:
         parts.append("- **Original Methods operation**. The qualification protocol below records its analytic tests.\n")
+    elif published_reference(spec, cat):
+        parts.extend(render_published_references(published_reference(spec, cat), cat))
     elif spec.get("paper_only"):
         parts.append(f"- {PAPER_ONLY_ICON} **Paper-only** — no executable parity reference; "
                      "the paper citation is recorded in *Bibliographic source*.\n")
@@ -846,7 +897,7 @@ def usage_section(method: str, spec: dict, cat: dict | None,
                          f"({meta.get('language', '?')} · {meta.get('role', '?')}) — "
                          f"`{meta.get('library', '?')}` {meta.get('version', '')} · "
                          f"{label}{note_clause}\n")
-    elif not spec.get("paper_only") and not original:
+    elif not spec.get("paper_only") and not original and not published_reference(spec, cat):
         parts.append("- No executable parity reference was resolved in this build; consult the "
                      "registry metadata and the bibliographic source above.\n")
     parts.append(":::\n")
@@ -975,6 +1026,9 @@ def render_method_page(spec: dict, cat: dict | None,
     original = ((cat or {}).get("parity", {}).get("qualification") or {}).get("category") == "original"
     if original:
         parts.append(" · **Original Methods operation**")
+    elif published_reference(spec, cat):
+        parts.append(" · _Parity reference_: **published reference, recorded draws** "
+                     f"({published_reference(spec, cat)['primary']['implementation']})")
     elif spec.get("paper_only"):
         parts.append(f" · _Parity reference_: **paper-only** "
                       f"({spec['paper_only']})")

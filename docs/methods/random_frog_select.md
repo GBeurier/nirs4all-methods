@@ -1,7 +1,7 @@
 # `random_frog_select` — Random Frog
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **paper-only** (Qualified out of band against libPLS 1.95 randomfrog_pls (Octave) with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
+ · _Parity reference_: **published reference, recorded draws** (libPLS 1.95 randomfrog_pls)
 
 ## Description
 
@@ -70,7 +70,11 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
+- 📐 **Primary** — libPLS 1.95 randomfrog_pls (GNU Octave, authors-code): libPLS 1.95 (H. D. Li, co-author of Random Frog) randomfrog_pls with the regression-coefficient criterion, GNU Octave 10.3. Native output compared with the recorded reference draws injected.
+
+- **Secondary** — auswahl RandomFrog (version not pinned; not installed) (Python) · `known-divergence` · not run: auswahl RandomFrog runs its own proposal chain and internal cross-validation; it is not run.
+
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_random_frog_libpls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

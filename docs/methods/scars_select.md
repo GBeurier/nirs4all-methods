@@ -1,7 +1,7 @@
 # `scars_select` — SCARS — Stability-CARS
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **paper-only** (Qualified out of band against the paper-derived scars_ref.m on libPLS 1.95 (Octave) with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
+ · _Parity reference_: **published reference, recorded draws** (paper-derived scars_ref.m on libPLS 1.95)
 
 ## Description
 
@@ -76,7 +76,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
+- 📐 **Primary** — paper-derived scars_ref.m on libPLS 1.95 (GNU Octave, composed-primitives): Zheng et al. 2012 published no code; benchmarks/cross_binding/selector_references/octave/scars_ref.m follows the paper on libPLS 1.95 pls/plscv. Native output compared with the recorded reference draws injected.
+
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_scars_paper_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

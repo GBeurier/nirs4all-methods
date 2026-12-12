@@ -1,7 +1,7 @@
 # `pso_select` — PSO-PLS — Particle Swarm Optimisation
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **paper-only** (Qualified out of band against the paper-derived binary PSO with its declared repair (secondary pyswarms 1.3.0) with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
+ · _Parity reference_: **published reference, recorded draws** (paper-derived binary PSO)
 
 ## Description
 
@@ -73,7 +73,13 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
+- 📐 **Primary** — paper-derived binary PSO (Python, composed-primitives): Kennedy and Eberhart 1997 synchronous binary PSO with the declared minimum-size repair (run_pso_paper), NumPy Generator draws recorded. Native output compared with the recorded reference draws injected.
+
+- **Secondary** — pyswarms 1.3.0 BinaryPSO (Python) · `equivalent-on-domain` · measured in the campaign: Positions that keep at least n_components variables, so that the declared repair never triggers: exact with the recorded pyswarms draws (its shared position uniforms repeated per particle).
+
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_pso_paper_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_pso_pyswarms`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

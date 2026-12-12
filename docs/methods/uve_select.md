@@ -1,7 +1,7 @@
 # `uve_select` — UVE — Uninformative Variable Elimination
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **paper-only** (Qualified out of band against the paper-derived Centner 1996 UVE with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
+ · _Parity reference_: **published reference, recorded draws** (paper-derived UVE)
 
 ## Description
 
@@ -73,7 +73,11 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
+- 📐 **Primary** — paper-derived UVE (Python, composed-primitives): Centner et al. 1996: jackknife PLS coefficients of [X, noise_scale U(0, 1)], stability |mean|/sd, threshold the largest artificial stability (run_uve_paper). Native output compared with the recorded reference draws injected.
+
+- **Secondary** — plsVarSel 0.10.0 mcuve_pls (R) · `known-divergence` · measured in the campaign: mcuve_pls draws Monte Carlo calibration subsets (N = 3, ratio 0.75) and unit-amplitude noise instead of the leave-one-out jackknife on noise_scale U(0, 1); the opt-in N4M_RNG_MT_R native path reproduces it (ctest test_uve_r_exact).
+
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_uve_paper_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

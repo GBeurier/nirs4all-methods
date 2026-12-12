@@ -1,7 +1,7 @@
 # `cars_select` — CARS — Competitive Adaptive Reweighted Sampling
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **paper-only** (Qualified out of band against libPLS 1.95 carspls (Octave) with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
+ · _Parity reference_: **published reference, recorded draws** (libPLS 1.95 carspls)
 
 ## Description
 
@@ -74,7 +74,15 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
+- 📐 **Primary** — libPLS 1.95 carspls (GNU Octave, authors-code): libPLS 1.95 (H. D. Li) carspls, originalVersion 1, GNU Octave 10.3; rand/randn/randperm/randsample recorded. Native output compared with the recorded reference draws injected.
+
+- **Secondary** — enpls 6.1.1 enpls.fs (R) · `known-divergence` · not run: enpls.fs ranks variables by Monte Carlo ensemble importance; it has no CARS elimination schedule.
+
+- **Secondary** — carsAlgo 0.5.0 fit (R) · `known-divergence` · not run: carsAlgo uses its own exponential feature budget and coefficient-weighted draws instead of the libPLS EDF schedule and adaptive reweighted sampling.
+
+- **Secondary** — auswahl CARS (version not pinned; not installed) (Python) · `known-divergence` · not run: auswahl CARS uses its own sampling and fold design; it is not run.
+
+- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_cars_libpls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 
