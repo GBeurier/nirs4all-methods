@@ -1028,7 +1028,9 @@ class EMCUVESelector(_BasePls4allSelector):
         noise_seed: int = 0,
         n_ensembles: int = 10,
         vote_threshold: float = 0.5,
-        n_folds: int = 3,
+        sample_size: int = 0,
+        n_runs: int = 100,
+        threshold_mode: int = 0,
     ) -> None:
         self.n_components = n_components
         self.noise_features = noise_features
@@ -1036,31 +1038,30 @@ class EMCUVESelector(_BasePls4allSelector):
         self.noise_seed = noise_seed
         self.n_ensembles = n_ensembles
         self.vote_threshold = vote_threshold
-        self.n_folds = n_folds
+        self.sample_size = sample_size
+        self.n_runs = n_runs
+        self.threshold_mode = threshold_mode
 
     def fit(self, X, y):
         X_arr, y_arr, _ = _check_X_y_p4a(self, X, y)
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], int(self.n_folds), int(self.noise_seed))
-        try:
-            res = _methods.emcuve_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                plan,
+        with (
+            Context() as ctx,
+            self._make_config() as cfg,
+            _methods.emcuve_select(
+                ctx, cfg, X_arr, y_arr,
+                sample_size=int(self.sample_size),
+                n_runs=int(self.n_runs),
                 noise_features=int(self.noise_features),
                 noise_scale=float(self.noise_scale),
                 noise_seed=int(self.noise_seed),
                 n_ensembles=int(self.n_ensembles),
                 vote_threshold=float(self.vote_threshold),
-            )
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-        finally:
-            cfg.close()
-            plan.close()
-        self._commit_fit(indices=indices, scores=None)
+                threshold_mode=int(self.threshold_mode),
+            ) as res,
+        ):
+            indices = res.vector_int64("selected_indices").copy()
+            scores = res.matrix("mean_real_stability_scores").ravel().copy()
+        self._commit_fit(indices=indices, scores=scores)
         return self
 
 

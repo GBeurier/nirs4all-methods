@@ -28,6 +28,7 @@
 #include "core/method_result.hpp"
 #include "core/pso_selection.hpp"
 #include "c_api/selection_draws.hpp"
+#include "core/emcuve_selection.hpp"
 #include "core/irf_selection.hpp"
 #include "core/iriv_selection.hpp"
 #include "core/random_frog_selection.hpp"
@@ -910,22 +911,22 @@ std::unique_ptr<Adapter> make_select_interval(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_select_emcuve(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
-                        auto out) {
+    return with_config([](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
         auto& core_ctx = static_cast<core::Context&>(*ctx);
         core::DrawSource draws = draw_source(p, in, "noise_seed");
         n4m_status_t st = draws.validate(core_ctx);
         if (st != N4M_OK) return st;
+        const core::EmcuveParams params{i32(p.get_int("sample_size")), i32(p.get_int("n_runs")),
+            i32(p.get_int("noise_features")), p.get_double("noise_scale"), u64(p, "noise_seed"),
+            i32(p.get_int("n_ensembles")), p.get_double("vote_threshold"),
+            i32(p.get_int("threshold_mode"))};
         auto result = std::make_unique<n4m_method_result_s>();
-        st = capi::emcuve_select(ctx, cfg, in.X, in.Y, plan, i32(p.get_int("noise_features")),
-                                 p.get_double("noise_scale"), u64(p, "noise_seed"),
-                                 i32(p.get_int("n_ensembles")), p.get_double("vote_threshold"),
-                                 draws, result.get());
+        st = capi::emcuve_select(ctx, cfg, in.X, in.Y, params, draws, result.get());
         if (st == N4M_OK) st = draws.finish(core_ctx);
         if (st != N4M_OK) return st;
         *out = result.release();
         return N4M_OK;
-    });
+    }, {nullptr, {}, true});
 }
 
 std::unique_ptr<Adapter> make_select_iriv(const MethodSpec&) {

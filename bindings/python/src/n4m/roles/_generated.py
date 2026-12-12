@@ -5749,7 +5749,15 @@ class EMCUVE(NativeSelector):
         "noise_seed": "int",
         "n_ensembles": "int",
         "vote_threshold": "double",
-        "cv": "int",
+        "sample_size": "int",
+        "n_runs": "int",
+        "threshold_mode": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "threshold_mode": (
+            "abs_max",
+            "max_abs",
+        ),
     }
 
     def __init__(
@@ -5761,7 +5769,9 @@ class EMCUVE(NativeSelector):
         noise_seed=None,
         n_ensembles=10,
         vote_threshold=0.5,
-        cv=3,
+        sample_size=0,
+        n_runs=100,
+        threshold_mode="abs_max",
     ) -> None:
         self.n_components = n_components
         self.noise_features = noise_features
@@ -5769,7 +5779,9 @@ class EMCUVE(NativeSelector):
         self.noise_seed = noise_seed
         self.n_ensembles = n_ensembles
         self.vote_threshold = vote_threshold
-        self.cv = cv
+        self.sample_size = sample_size
+        self.n_runs = n_runs
+        self.threshold_mode = threshold_mode
 
 
 class GA(NativeSelector):

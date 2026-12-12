@@ -18,10 +18,22 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "emcuve-plsvarsel-stage-policy"
+  references:
+    - library: "plsVarSel (R)"
+      version: "0.10.0"
+      function: "mcuve_pls (MCUVE stage only, secondary with known divergence)"
+      doi_or_url: "https://cran.r-project.org/web/packages/plsVarSel/refman/plsVarSel.html#mcuve_pls"
   tolerances: []
-  profiles: []
+  profiles:
+    - id: "emcuve_plsvarsel_loo_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "Secondary plsVarSel 0.10.0 mcuve_pls on the aligned single-member domain."
+      scenario: "One response, one component and all LOO calibration subsets. Share unit-range noise, choose max_abs and avoid cutoff ties and the package's top-component fallback."
+      output: "Real reliability magnitudes, artificial cutoff and selected indices for the MCUVE stage."
+      metric: "The aligned stage has equal support and max absolute 1.40e-12, max relative 1.06e-14 (atol 1e-12 + rtol 1e-10). Under the Han defaults the numeric outputs diverge."
+      test: "benchmarks/cross_binding/tests/test_emcuve_stage.py:test_emcuve_loo_stage_matches_plsvarsel_on_aligned_policy"
 bench:
   bench_id: "selection.emcuve"
   registry_entry: null
@@ -31,7 +43,21 @@ bindings: {}
 publications:
   - "Han, Q.-J., Wu, H.-L., Cai, C.-B., Xu, L. & Yu, R.-Q. (2008). An ensemble of Monte Carlo uninformative variable elimination for wavelength selection. Analytica Chimica Acta 612(2), 121-125. https://doi.org/10.1016/j.aca.2008.02.032"
   - "Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, B. M. & Sterna, C. (1996). Elimination of uninformative variables for multivariate calibration. Analytical Chemistry 68(21), 3851-3858. https://doi.org/10.1021/ac960321m"
-notes: "Uses one uniform artificial-noise record per UVE member and keeps features meeting the vote-frequency threshold. No published implementation verified for this ensemble profile."
+notes: >-
+  Each ensemble member adds artificial variables drawn uniformly from [0, noise_scale].
+  It fits centred, unscaled PLS with n_components (A) on n_runs (N) independent
+  calibration subsets of sample_size (M) rows, sampled without replacement within
+  each subset. Each coefficient's reliability is its mean divided by its sample
+  standard deviation (N - 1). A zero mean with zero deviation scores zero, and a
+  nonzero mean with zero deviation scores signed infinity. With multiple responses,
+  the real-feature score is the largest absolute reliability across targets and the
+  artificial cutoff pools the artificial coefficients across targets. The default
+  threshold_mode=abs_max takes abs(max(signed artificial reliability)), the literal
+  reading of Eq. 4. The alternate threshold_mode=max_abs takes max(abs(artificial
+  reliability)). Each member votes for variables whose absolute reliability meets
+  or exceeds its cutoff, and the n_ensembles (K) votes keep a feature when its
+  fraction reaches vote_threshold (rho). A tiny positive rho retains the union of
+  member selections. See the parity profile for the controlled plsVarSel stage check.
 c_surface:
   - "n4m_feature_selection_emcuve_select_v2"
   - "n4m_feature_selection_emcuve_select"
@@ -42,7 +68,6 @@ estimator:
   state: "selection"
   inputs:
     y: "required"
-    fold_ids: "optional"
     draws: "optional"
   params:
     - name: "n_components"
@@ -71,10 +96,18 @@ estimator:
       default: 0.5
       min: 0.0
       max: 1.0
-    - name: "cv"
+    - name: "sample_size"
       type: "int"
-      default: 3
+      default: 0
+      min: 0
+    - name: "n_runs"
+      type: "int"
+      default: 100
       min: 2
+    - name: "threshold_mode"
+      type: "enum"
+      choices: "[abs_max, max_abs]"
+      default: "abs_max"
 fq_name: "n4m.feature_selection.wrapper.emcuve"
 leaf: "emcuve"
 legacy_ids:

@@ -44,7 +44,20 @@ bindings: {}
 publications:
   - "Kneen, M. A. and Annegarn, H. J. (1996). Algorithm for fitting XRF, SEM and PIXE X-ray spectra backgrounds. Nuclear Instruments and Methods in Physics Research Section B 109-110, 209-213. https://doi.org/10.1016/0168-583X(95)00908-6"
   - "Liland, K. H., Almøy, T. and Mevik, B.-H. (2010). Optimal Choice of Baseline Correction for Multivariate Calibration of Spectra. Applied Spectroscopy 64(9), 1007-1016. https://doi.org/10.1366/000370210792434350"
-notes: "Fixed-width morphological opening (minimum then maximum), optional smoothing of the envelope and baseline subtraction. The existing default averages the available envelope samples at each edge; zero disables smoothing. Liland et al. describe the fixed-width variant and their baseline R implementation shortens end windows on observed data. The available text of the original energy-variable Kneen and Annegarn method does not establish its exact endpoint formula. Select linear_extrapolate to reproduce pybaselines smoothing, which linearly extrapolates the envelope before averaging. This profile qualifies every channel."
+notes: >-
+  The native fixed-width variant follows Liland, Almøy and Mevik (2010), using
+  a centred minimum filter, a centred maximum filter, optional moving-average
+  smoothing and baseline subtraction in floating point. The default clips all
+  three windows to the spectrum. In Kneen and Annegarn (1996), the Pascal FitBack
+  listing restricts each window to in-spectrum channels and divides the
+  smoothing sum by their count, establishing the native default endpoint rule.
+  The original SetWidth routine varies the half-width with channel energy using
+  a detector peak-width model. FitBack uses that width for all three passes
+  and rounds the background to integer counts. The fixed morphology radius
+  and separately configurable smoothing radius in the native variant are defined
+  on channels. Zero disables smoothing. Select edge_mode=linear_extrapolate
+  for pybaselines 1.2.1, which extends the opened envelope linearly before
+  smoothing. The compatibility profile qualifies every channel.
 c_surface:
   - "n4m_transform_rolling_ball_create"
   - "n4m_transform_rolling_ball_destroy"

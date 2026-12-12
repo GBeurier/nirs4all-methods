@@ -723,14 +723,12 @@ n4m_status_t uve_select(n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_m
 
 n4m_status_t emcuve_select(n4m_context_t* ctx, const n4m_config_t* cfg,
                            const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y,
-                           const n4m_validation_plan_t* plan, int32_t noise_features,
-                           double noise_scale, uint64_t noise_seed, int32_t n_ensembles,
-                           double vote_threshold, ::n4m::core::DrawSource& draws,
+                           const ::n4m::core::EmcuveParams& params,
+                           ::n4m::core::DrawSource& draws,
                            n4m_method_result_s* handle) {
     ::n4m::core::EmcuveSelectionResult res;
     const n4m_status_t status = ::n4m::core::select_by_emcuve(
-        *as_core(ctx), *as_core(cfg), *X, *Y, *as_core(plan),
-        noise_features, noise_scale, noise_seed, draws, n_ensembles, vote_threshold, res);
+        *as_core(ctx), *as_core(cfg), *X, *Y, params, draws, res);
     if (status != N4M_OK) return status;
 
     const auto p = static_cast<std::int64_t>(res.n_features);
@@ -760,7 +758,9 @@ n4m_status_t emcuve_select(n4m_context_t* ctx, const n4m_config_t* cfg,
                         static_cast<double>(res.noise_seed));
     handle->set_scalar("vote_threshold", res.vote_threshold);
 
-    handle->set_scalar("noise_scale", noise_scale);
+    handle->set_scalar("noise_scale", params.noise_scale);
+    handle->set_scalar("sample_size", res.sample_size);
+    handle->set_scalar("threshold_mode", params.threshold_mode);
     return N4M_OK;
 }
 
@@ -4289,26 +4289,28 @@ N4M_API n4m_status_t n4m_feature_selection_emcuve_select_v2(
     const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
+    int32_t sample_size,
+    int32_t n_runs,
     int32_t noise_features,
     double noise_scale,
     uint64_t noise_seed,
     int32_t n_ensembles,
     double vote_threshold,
+    int32_t threshold_mode,
     n4m_method_result_t** out_result) {
     if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
     *out_result = nullptr;
-    if (ctx == nullptr || cfg == nullptr || X == nullptr || Y == nullptr ||
-        plan == nullptr) {
+    if (ctx == nullptr || cfg == nullptr || X == nullptr || Y == nullptr) {
         set_error(ctx, "null pointer in n4m_feature_selection_emcuve_select_v2");
         return N4M_ERR_NULL_POINTER;
     }
     try {
         ::n4m::core::DrawSource draws(noise_seed);
         auto handle = std::make_unique<n4m_method_result_s>();
-        const n4m_status_t status = ::n4m::capi::emcuve_select(
-            ctx, cfg, X, Y, plan, noise_features, noise_scale, noise_seed, n_ensembles,
-            vote_threshold, draws, handle.get());
+        const ::n4m::core::EmcuveParams params{sample_size, n_runs, noise_features,
+            noise_scale, noise_seed, n_ensembles, vote_threshold, threshold_mode};
+        const n4m_status_t status =
+            ::n4m::capi::emcuve_select(ctx, cfg, X, Y, params, draws, handle.get());
         if (status != N4M_OK) return status;
         *out_result = handle.release();
         return N4M_OK;

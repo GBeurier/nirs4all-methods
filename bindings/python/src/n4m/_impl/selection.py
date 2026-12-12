@@ -751,34 +751,43 @@ class WVCThreshold(_BaseSelector):
 class EMCUVE(_BaseSelector):
     """Ensemble Monte-Carlo UVE selector.
 
-    ``noise_features=0`` adds as many noise variables as X has columns.
+    ``noise_features=0`` adds one artificial variable per input column.
+    ``threshold_mode`` is 0 for abs(max(noise scores)) or 1 for max(abs(noise scores)).
     """
 
     def __init__(self, *, n_components: int = 2, noise_features: int = 0,
                  noise_scale: float = 1e-10, noise_seed: int = 0,
-                 n_ensembles: int = 10, vote_threshold: float = 0.5, n_folds: int = 3) -> None:
+                 n_ensembles: int = 10, vote_threshold: float = 0.5,
+                 sample_size: int = 0, n_runs: int = 100, threshold_mode: int = 0) -> None:
         self.n_components = n_components
         self.noise_features = noise_features
         self.noise_scale = noise_scale
         self.noise_seed = noise_seed
         self.n_ensembles = n_ensembles
         self.vote_threshold = vote_threshold
-        self.n_folds = n_folds
+        self.sample_size = sample_size
+        self.n_runs = n_runs
+        self.threshold_mode = threshold_mode
 
     def fit(self, X, y):
         import ctypes
         X_arr, y_arr = _check_X_y(self, X, y)
         fields = _native._run_select(
             "n4m_feature_selection_emcuve_select_v2", X_arr, y_arr,
+            ctypes.c_int32(int(self.sample_size)),
+            ctypes.c_int32(int(self.n_runs)),
             ctypes.c_int32(int(self.noise_features)),
             ctypes.c_double(float(self.noise_scale)),
             ctypes.c_uint64(int(self.noise_seed)),
             ctypes.c_int32(int(self.n_ensembles)),
             ctypes.c_double(float(self.vote_threshold)),
+            ctypes.c_int32(int(self.threshold_mode)),
             n_components=int(self.n_components),
-            plan_folds=int(self.n_folds), plan_seed=int(self.noise_seed),
+            plan_folds=None,
         )
-        self._commit_fit(indices=_native._selected_indices(fields), scores=None)
+        self._commit_fit(
+            indices=_native._selected_indices(fields), scores=fields["mean_real_stability_scores"]
+        )
         return self
 
 

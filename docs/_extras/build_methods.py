@@ -877,7 +877,7 @@ def catalog_qualification(cat: dict | None) -> list[str]:
     profiles = [
         profile for profile in cat.get("parity", {}).get("profiles", [])
         if profile["id"] in {"published_stochastic_v1", "draws_published_reference_v1",
-                             "plsvarsel_compatibility_v1"}
+                             "plsvarsel_compatibility_v1", "emcuve_plsvarsel_loo_v1"}
     ]
     reason = entry.get("no_reference", "")
     if not profiles and not reason.startswith("No published implementation verified"):

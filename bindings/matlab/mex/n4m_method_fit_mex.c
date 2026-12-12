@@ -1313,16 +1313,16 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         uint64_t seed = get_u64_field(params, "noise_seed", 0);
         int ne = get_int_field(params, "n_ensembles", 10);
         double vt = get_scalar_field(params, "vote_threshold", 0.5);
-        { n4m_validation_plan_t *_plan = make_default_plan(n, 3);
-            if (!_plan) throw_status(N4M_ERR_OUT_OF_MEMORY, "emcuve_select", ctx, cfg, X, Y);
-            st = n4m_feature_selection_emcuve_select_v2(ctx, cfg, &Xv, &Yv, _plan, nf, ns, seed, ne,
-                                                     vt, &mr);
-            n4m_validation_plan_destroy(_plan);
-        }
+        int sample_size = get_int_field(params, "sample_size", 0);
+        int n_runs = get_int_field(params, "n_runs", 100);
+        int threshold_mode = get_int_field(params, "threshold_mode", N4M_EMCUVE_THRESHOLD_ABS_MAX);
+        st = n4m_feature_selection_emcuve_select_v2(ctx, cfg, &Xv, &Yv, sample_size, n_runs,
+                                                 nf, ns, seed, ne, vt, threshold_mode, &mr);
         if (st == N4M_OK) {
             static const char *i64[] = {"selected_indices", NULL};
-            static const char *sc[] = {"best_rmse", NULL};
-            out = pack_result(mr, NULL, NULL, i64, sc);
+            static const char *dm[] = {"mean_real_stability_scores", "vote_frequencies",
+                                       "noise_thresholds", NULL};
+            out = pack_result(mr, dm, NULL, i64, NULL);
         }
     } else if (strcmp(algo, "randomization_select") == 0) {
         int np = get_int_field(params, "n_permutations", 100);

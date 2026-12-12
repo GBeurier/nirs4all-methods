@@ -2796,7 +2796,8 @@ def _wvc_threshold_select_pls4all(ctx, cfg, X, Y, *, n_components, normalize=Tru
 
 def _emcuve_select_pls4all(ctx, cfg, X, Y, *, n_components,
                             noise_features, n_ensembles, vote_threshold,
-                            noise_scale=1e-10, noise_seed=0, **_):
+                            noise_scale=1e-10, noise_seed=0, sample_size=0,
+                            n_runs=100, threshold_mode=0, **_):
     """Run the Methods C ABI implementation."""
     import pls4all
     cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
@@ -2805,16 +2806,12 @@ def _emcuve_select_pls4all(ctx, cfg, X, Y, *, n_components,
     cfg.n_components = n_components
     cfg.center_x = True
     cfg.center_y = True
-    plan = _build_default_plan(X.shape[0])
-    try:
-        inner = pls4all.emcuve_select(ctx, cfg, X, Y, plan,
-                                       noise_features=int(noise_features),
-                                       noise_scale=float(noise_scale),
-                                       noise_seed=int(noise_seed),
-                                       n_ensembles=int(n_ensembles),
-                                       vote_threshold=float(vote_threshold))
-    finally:
-        plan.close()
+    inner = pls4all.emcuve_select(
+        ctx, cfg, X, Y, noise_features=int(noise_features),
+        noise_scale=float(noise_scale), noise_seed=int(noise_seed),
+        n_ensembles=int(n_ensembles), vote_threshold=float(vote_threshold),
+        sample_size=int(sample_size), n_runs=int(n_runs), threshold_mode=int(threshold_mode),
+    )
     return _SelectorMaskResult(inner, n_features=X.shape[1])
 
 
@@ -5626,90 +5623,6 @@ class _EcrLibPlsReference(ReferenceAdapter):
             raise RuntimeError("ECR libPLS reference not fitted")
         X = np.asarray(X, dtype=np.float64)
         return (X - self._x_mean) @ self._B + self._y_mean
-
-
-class _EmcuvePlsVarSelReference(_MaskReferenceAdapter):
-    """Ensemble of `plsVarSel::mcuve_pls` calls — same algorithm as
-    pls4all's EMCUVE selector (multiple MC-UVE runs + vote aggregation).
-    Composition of an external library call, not a reimplementation."""
-
-    library_name = "plsVarSel"
-    library_version = "0.10.0"
-    language = "R"
-    notes = ("R `plsVarSel::mcuve_pls` repeated N times with different "
-             "seeds, then vote-aggregated. Same algorithm family as "
-             "pls4all's EMCUVE. RNGs differ; mask metric ~0=perfect.")
-
-    def __init__(self, n_components: int, n_ensembles: int,
-                  vote_threshold: float) -> None:
-        super().__init__()
-        self._k = int(n_components)
-        self._n_ens = int(n_ensembles)
-        self._vote = float(vote_threshold)
-
-    def _r_call(self, n: int, p: int) -> str:
-        return f"""
-p <- ncol(X)
-votes <- integer(p)
-for (e in seq_len({self._n_ens})) {{
-  set.seed(11 + e)
-  res <- plsVarSel::mcuve_pls(y, X, ncomp={self._k}, N=3, ratio=0.75)
-  sel <- res$mcuve.selection
-  votes[sel] <- votes[sel] + 1L
-}}
-freq <- votes / {self._n_ens}
-selected <- sort(which(freq >= {self._vote}))
-"""
-
-    def _compute_indices(self, X, Y, **kwargs):
-        if not _R_HAS.get("plsVarSel", False):
-            raise RuntimeError("plsVarSel is not installed")
-        n, p = X.shape
-        Y2 = Y.reshape(n, -1)
-        tmp = Path(tempfile.mkdtemp(prefix="pls4all_emcuve_"))
-        x_path = tmp / "X.csv"
-        y_path = tmp / "y.csv"
-        idx_path = tmp / "selected.csv"
-        np.savetxt(x_path, X, delimiter=",")
-        np.savetxt(y_path, Y2[:, 0], delimiter=",")
-        script_text = f"""
-pdf(NULL)
-suppressPackageStartupMessages({{library(pls); library(plsVarSel)}})
-X <- as.matrix(read.csv('{x_path}', header=FALSE))
-y <- as.numeric(scan('{y_path}', quiet=TRUE))
-{self._r_call(n, p)}
-write.table(matrix(as.integer(selected), ncol=1),
-             file='{idx_path}', sep=',', row.names=FALSE,
-             col.names=FALSE)
-"""
-        if RAdapter._use_inproc:
-            ro = _ensure_inproc_r()
-            if ro is not None:
-                try:
-                    ro.r(script_text)
-                except Exception as exc:
-                    raise RuntimeError(
-                        f"emcuve rpy2 failed: {str(exc)[-400:]}") from exc
-            else:
-                RAdapter._use_inproc = False
-        if not RAdapter._use_inproc:
-            sp = tmp / "script.R"
-            sp.write_text(script_text, encoding="utf-8")
-            proc = subprocess.run(
-                [RSCRIPT, "--vanilla", str(sp)],
-                capture_output=True, text=True, env=R_ENV, timeout=900,
-            )
-            if proc.returncode != 0:
-                raise RuntimeError(
-                    f"emcuve R failed (rc={proc.returncode}): "
-                    f"{proc.stderr.strip()[-400:]}")
-        if not idx_path.exists():
-            return np.empty(0, dtype=np.int64)
-        try:
-            arr = np.loadtxt(idx_path, delimiter=",", dtype=np.int64)
-        except Exception:
-            return np.empty(0, dtype=np.int64)
-        return np.atleast_1d(arr) - 1  # 1-based to 0-based
 
 
 class NPlsNumPyReference(ReferenceAdapter):

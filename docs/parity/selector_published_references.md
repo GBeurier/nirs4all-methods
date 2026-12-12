@@ -37,12 +37,21 @@ traces, stabilities) must then agree within **atol 1e-12 + rtol 1e-10**, element
 | `selection.scars` | Zheng et al. 2012 | No published implementation verified | — |
 | `selection.pso` | Kennedy and Eberhart 1997 | PySwarms 1.3.0 `discrete.BinaryPSO` with recorded draws on masks that never trigger repair | The n4m minimum-size repair has a separate deterministic test |
 | `selection.uve` | Centner et al. 1996 | No published implementation verified for the default jackknife profile | R plsVarSel `mcuve_pls` for the Monte Carlo compatibility profile |
-| `selection.emcuve` | Han et al. 2008 | No published implementation verified | — |
+| `selection.emcuve` | Han et al. 2008 | No published implementation verified | Secondary MCUVE stage control below |
 | `selection.stability` | Cai, Li and Shao 2008 (MC-UVE) | libPLS 1.95 `mcuvepls`, GNU Octave, with the declared top-k of the absolute reliability index | R plsVarSel `mcuve_pls` (known-divergence: Centner's UVE with artificial noise variables); R pls `simpls.fit` fold restatement (known-divergence: the former native rule) |
 | `selection.iriv` | Yun et al. 2014 | libPLS 1.95 `iriv`, GNU Octave (statistics 1.7.7 `ranksum`) | libPLS `iriv` on its own Octave stream (known-divergence: another realisation); R pls `simpls.fit` composition (known-divergence: the former native rule) |
 | `selection.randomization` | Phipson and Smyth 2010 (permutation p-value) | No published implementation verified | — |
 
 Notes on individual selectors:
+
+- **EMCUVE.** The EMCUVE stage check calls `plsVarSel::mcuve_pls` 0.10.0 with one component and
+  recorded leave-one-out subsets. With shared unit-range noise, `max_abs`,
+  no cutoff ties and enough selections to bypass the package fallback, the
+  real reliability magnitudes, cutoff and selected indices agree at the
+  published-reference budget. The package uses unit-range noise, chooses
+  components by LOO within each subset, uses a strict cutoff and fills small
+  selections. These are known divergences from the Han defaults.
+  [Package documentation](https://rdrr.io/cran/plsVarSel/man/mcuve_pls.html).
 
 - **IRF.** `irf.m` returns its first ten ranked windows and fails below ten windows; the lane profiles narrow the
   window so every design keeps ten, and skip the 30 × 6 design. The native has no such limit. The final RMSECV

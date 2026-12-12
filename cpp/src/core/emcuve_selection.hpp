@@ -12,11 +12,23 @@
 #include "core/config.hpp"
 #include "core/common/context.hpp"
 #include "core/common/draws.hpp"
-#include "core/validation.hpp"
+#include "core/uve_selection.hpp"
 
 namespace n4m::core {
 
+struct EmcuveParams {
+    std::int32_t sample_size;
+    std::int32_t n_runs;
+    std::int32_t noise_features;
+    double noise_scale;
+    std::uint64_t noise_seed;
+    std::int32_t n_ensembles;
+    double vote_threshold;
+    std::int32_t threshold_mode;
+};
+
 struct EmcuveSelectionResult {
+    std::int32_t sample_size{0};
     std::int32_t n_features{0};
     std::int32_t n_targets{0};
     std::int32_t n_repeats{0};
@@ -37,13 +49,8 @@ struct EmcuveSelectionResult {
     const Config& cfg,
     const n4m_matrix_view_t& X,
     const n4m_matrix_view_t& Y,
-    const ValidationPlan& plan,
-    std::int32_t noise_features,
-    double noise_scale,
-    std::uint64_t noise_seed,
+    const EmcuveParams& params,
     DrawSource& draws,
-    std::int32_t n_ensembles,
-    double vote_threshold,
     EmcuveSelectionResult& out);
 
 }  // namespace n4m::core

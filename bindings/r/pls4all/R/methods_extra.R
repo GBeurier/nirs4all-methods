@@ -794,18 +794,29 @@ wvc_threshold_select <- function(X, Y, n_components = 2L, normalize = TRUE,
 #' @param vote_threshold Numeric in (0, 1]. Vote fraction a variable needs.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @param sample_size Number of calibration rows per Monte Carlo fit (0 uses the
+#'   larger of three quarters of the rows, rounded down, and n_components + 1).
+#' @param n_runs Number of Monte Carlo fits per ensemble member.
+#' @param threshold_mode Whether to take the absolute value of the largest
+#'   signed noise score or the largest absolute noise score.
 #' @return A named list of the native result entries; \code{selected_indices}
 #'   (1-based) is the selection.
 #' @export
 emcuve_select <- function(X, Y, n_components = 2L,
                            noise_features = 0L, noise_scale = 1e-10, noise_seed = 0L,
-                           n_ensembles = 10L, vote_threshold = 0.5) {
+                           n_ensembles = 10L, vote_threshold = 0.5,
+                           sample_size = 0L, n_runs = 100L,
+                           threshold_mode = c("abs_max", "max_abs")) {
+    threshold_mode <- match.arg(threshold_mode)
     n4m_method("emcuve_select", X, Y, n_components,
                    params = list(noise_features = as.integer(noise_features),
                                   noise_scale = as.numeric(noise_scale),
                                   noise_seed = as.numeric(noise_seed),
                                   n_ensembles = as.integer(n_ensembles),
-                                  vote_threshold = as.numeric(vote_threshold)))
+                                  vote_threshold = as.numeric(vote_threshold),
+                                  sample_size = as.integer(sample_size),
+                                  n_runs = as.integer(n_runs),
+                                  threshold_mode = match(threshold_mode, c("abs_max", "max_abs")) - 1L))
 }
 
 #' Randomization test selector.

@@ -522,8 +522,8 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         _src("cpp/src/core/wvc_selection.cpp"),
     ),
     "emcuve_select": (
-        "Voting over an ensemble of UVE runs, each with its own artificial variables, for a more stable wavelength screen.",
-        "Members inherit the UVE cutoff caveats; the vote threshold sets the subset size, and stability is not evidence of mechanistic relevance.",
+        "Screening wavelengths by aggregating stability votes from independent Monte Carlo calibration runs.",
+        "A tiny positive vote threshold takes the union of member selections. Features receiving zero votes remain excluded.",
         _src("cpp/src/core/emcuve_selection.cpp"),
     ),
     "randomization_select": (
@@ -784,7 +784,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                       'takes its dominant eigenvector, computes the corresponding scores and '
                       'loadings, and sequentially deflates X and Y. alpha therefore interpolates '
                       'the implemented variance and squared-covariance criteria.'},
- 'emcuve_select': {'implementation': 'Each member receives its own record of artificial variables. The native kernel returns vote frequencies and mean stability in addition to the selected support.',
+ 'emcuve_select': {'implementation': 'The generic draws input takes N records of M distinct zero-based calibration row indices, then one row-major record of rows times noise_features uniforms, for each of the K members. Without records, SplitMix64 starts at noise_seed. The kernel reports vote frequencies, mean absolute real reliability and each member cutoff.',
                    'paper': 'Han, Q.-J., Wu, H.-L., Cai, C.-B., Xu, L. & Yu, R.-Q. (2008). *An '
                             'ensemble of Monte Carlo uninformative variable elimination for '
                             'wavelength selection*. Analytica Chimica Acta 612(2), 121–125. '
@@ -795,11 +795,25 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                             'variables for multivariate calibration*. Analytical Chemistry 68(21), '
                             '3851–3858. Verified primary link: '
                             '[https://doi.org/10.1021/ac960321m](https://doi.org/10.1021/ac960321m).',
-                   'principle': 'EMCUVE runs `n_ensembles` UVE members, each with its own '
-                                'artificial variables (`noise_scale` · U(0, 1), as UVE). The vote '
-                                'frequency of a variable is the fraction of members that keep it; '
-                                'the variables with a frequency of at least `vote_threshold` are '
-                                'selected, ordered by frequency and then by mean stability.'},
+                   'principle': 'Each of K members adds p artificial columns by default, drawing '
+                                'entries uniformly from [0, noise_scale] with noise_scale=1e-10. '
+                                'Fit centred, unscaled PLS with A components on N independent '
+                                'subsets of M distinct calibration rows. For each coefficient, '
+                                'divide the mean across fits by the sample standard deviation '
+                                '(N - 1). A zero coefficient throughout scores zero and a '
+                                'constant nonzero coefficient scores signed infinity. The '
+                                'literal Eq. 4 cutoff is abs(max(signed artificial reliability)). '
+                                'Choose threshold_mode=max_abs to take max(abs(artificial reliability)), '
+                                'the other reading of the cutoff. With multiple targets, each '
+                                'real feature uses the largest absolute reliability across targets '
+                                'and the artificial cutoff pools all targets. A member keeps '
+                                'features meeting its cutoff. Select features with at least '
+                                'rho * K votes, ordered by vote frequency then mean absolute '
+                                'reliability. Set A, M, N, K and rho through n_components, '
+                                'sample_size, n_runs, n_ensembles and vote_threshold. With '
+                                'sample_size=0, M is the larger of A + 1 and three quarters of '
+                                'the calibration rows rounded down. Han et al. used N=100 and '
+                                'K=500 with M from 7 to 20 and rho from 0.2 to 0.8.'},
  'fused_sparse_pls': {'implementation': '`l1_lambda` shrinks the full predictive coefficient matrix '
                                         'as one group before four neighbour-averaging passes. '
                                         '`fusion_lambda` controls the strength of the n4m smoothing heuristic.',

@@ -122,11 +122,14 @@ _SPECS: dict[str, tuple[tuple[str, str, Any], ...]] = {
         ("threshold", "float", 0.5),
     ),
     "emcuve_select": (
-        ("noise_features", "int", _WIDTH),
+        ("sample_size", "code", 0),
+        ("n_runs", "int", 100),
+        ("noise_features", "code", 0),
         ("noise_scale", "float", 1e-10),
         ("noise_seed", "seed", _REQUIRED),
         ("n_ensembles", "int", 10),
         ("vote_threshold", "float", 0.5),
+        ("threshold_mode", "code", 0),
     ),
     "randomization_select": (
         ("n_permutations", "int", 100),
@@ -193,6 +196,7 @@ _PUBLISHED = {
     "wvc_threshold_select",
 }
 _NO_PLAN = {
+    "emcuve_select",
     "spa_select",
     "wvc_select",
     "randomization_select",
@@ -360,7 +364,7 @@ class Selector(_BaseSelector):
         indices = _native._selected_indices(fields)
         if (
             indices.ndim != 1
-            or indices.size < 1
+            or (indices.size == 0 and self.method != "emcuve_select")
             or len(np.unique(indices)) != indices.size
             or np.any(indices < 0)
             or np.any(indices >= X_arr.shape[1])

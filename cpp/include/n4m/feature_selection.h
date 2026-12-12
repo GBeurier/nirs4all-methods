@@ -392,19 +392,31 @@ N4M_API n4m_status_t n4m_feature_selection_wvc_threshold_select_v2(
     double threshold,
     n4m_method_result_t** out_result);
 
-/* EMCUVE (Han et al. 2008): n_ensembles UVE members, each with its own
- * artificial variables (noise_scale U(0, 1), as UVE). */
+/* Equation 4 readings for EMCUVE (Han et al. 2008). */
+enum {
+    N4M_EMCUVE_THRESHOLD_ABS_MAX = 0, /* abs(max(signed noise reliability)) */
+    N4M_EMCUVE_THRESHOLD_MAX_ABS = 1  /* max(abs(noise reliability)) */
+};
+
+/* EMCUVE fits centred, unscaled PLS with cfg's component count on n_runs
+ * independent subsets of sample_size rows per member. Zero sample_size means
+ * max(n_components + 1, floor(3 * rows / 4), 2). Each member adds noise_scale
+ * times uniforms on [0, 1] (noise_features = 0 uses X.cols). Keep variables
+ * at or above the noise cutoff and vote_threshold. For recorded subsets and
+ * uniforms, use the selection.emcuve generic fit with the draws input. */
 N4M_API n4m_status_t n4m_feature_selection_emcuve_select_v2(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
-    const n4m_validation_plan_t* plan,
+    int32_t sample_size,
+    int32_t n_runs,
     int32_t noise_features,
     double noise_scale,
     uint64_t noise_seed,
     int32_t n_ensembles,
     double vote_threshold,
+    int32_t threshold_mode,
     n4m_method_result_t** out_result);
 
 /* Randomization-test selector (Phase 5o). */

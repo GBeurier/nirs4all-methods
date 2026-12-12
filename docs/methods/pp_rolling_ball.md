@@ -33,7 +33,9 @@ Source signature: [`RollingBall(half_window: int = 20, smooth_half_window: int =
 
 ### Bibliographic source
 
-Kneen & Annegarn (1996), *Algorithm for fitting XRF, SEM and PIXE X-ray spectra backgrounds*, Nuclear Instruments and Methods in Physics Research B 109–110, 209–213, https://doi.org/10.1016/0168-583X(95)00908-6.
+Kneen, M. A. and Annegarn, H. J. (1996), *Algorithm for fitting XRF, SEM and PIXE X-ray spectra backgrounds*, Nuclear Instruments and Methods in Physics Research Section B 109–110, 209–213, https://doi.org/10.1016/0168-583X(95)00908-6.
+
+Liland, K. H., Almøy, T. and Mevik, B.-H. (2010), *Optimal Choice of Baseline Correction for Multivariate Calibration of Spectra*, Applied Spectroscopy 64(9), 1007–1016, https://doi.org/10.1366/000370210792434350.
 
 ### Mathematical principle
 
@@ -45,7 +47,7 @@ Removing slowly varying positive backgrounds without fitting a global polynomial
 
 ### Limits and validation
 
-The fixed-width variant follows Liland et al. (2010), Applied Spectroscopy 64(9), 1007–1016, https://doi.org/10.1366/000370210792434350. Their R implementation shortens the windows at both ends. The available text of the original energy-variable method does not establish the exact endpoint formula. Wide features can enter the envelope.
+The Liland et al. fixed-width variant works in floating point with separately configurable morphology and smoothing radii. In the 1996 Pascal FitBack listing, SetWidth derives the half-width from channel energy and a detector peak-width model. FitBack uses that width for all three passes, restricts all windows to channels inside the spectrum, divides the smoothing sum by the number of available channels and rounds the background to integer counts. The native default uses the same endpoint rule. Wide features can enter the envelope.
 
 ### Implementation
 

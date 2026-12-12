@@ -181,7 +181,8 @@ static int is_index_int64_name(const char* name) {
 static SEXP mr_int64_vector(const n4m_method_result_t* mr, const char* name) {
     const int64_t* data = NULL;
     int64_t size = 0;
-    if (n4m_method_result_get_int64_vector(mr, name, &data, &size) != N4M_OK || !data)
+    if (n4m_method_result_get_int64_vector(mr, name, &data, &size) != N4M_OK ||
+        (size > 0 && !data))
         return R_NilValue;
     SEXP out = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)size));
     int shift = is_index_int64_name(name);
@@ -661,7 +662,8 @@ static SEXP dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
     static const char* VISSA_SC[]   = {"final_rmsecv", "n_rounds", NULL};
     static const char* UVE_DMAT[]   = {"real_stability_scores", NULL};
     static const char* UVE_SC[]     = {"noise_threshold", NULL};
-    static const char* EMCUVE_DMAT[] = {"vote_frequencies", NULL};
+    static const char* EMCUVE_DMAT[] = {"mean_real_stability_scores", "vote_frequencies",
+                                        "noise_thresholds", NULL};
 
     /* Standard regressor key sets used across many fits. */
     static const char* REG_DMAT[] = {"coefficients", "predictions",
@@ -1344,13 +1346,16 @@ static SEXP dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
                         get_u64(params, "seed", 0), &mr),
         NULL, NULL, SEL_IDX,
         BVE_SC)
-    DISPATCH_PLAN_SELECT("emcuve_select",
-        n4m_feature_selection_emcuve_select_v2(ctx, cfg, &Xv, &Yv, _plan,
-                           get_int(params, "noise_features", p),
+    DISPATCH_SELECT("emcuve_select",
+        n4m_feature_selection_emcuve_select_v2(ctx, cfg, &Xv, &Yv,
+                           get_int(params, "sample_size", 0),
+                           get_int(params, "n_runs", 100),
+                           get_int(params, "noise_features", 0),
                            get_double(params, "noise_scale", 1e-10),
                            get_u64(params, "noise_seed", 0),
                            get_int(params, "n_ensembles", 10),
-                           get_double(params, "vote_threshold", 0.5), &mr),
+                           get_double(params, "vote_threshold", 0.5),
+                           get_int(params, "threshold_mode", N4M_EMCUVE_THRESHOLD_ABS_MAX), &mr),
         EMCUVE_DMAT, NULL, SEL_IDX,
         NULL)
     DISPATCH_PLAN_SELECT("bipls_select",

@@ -10254,6 +10254,7 @@ def _method_result_all(result: ctypes.c_void_p) -> dict[str, np.ndarray]:
         "coefficient_scores",
         "stability_scores",
         "real_stability_scores",
+        "mean_real_stability_scores",
         "inclusion_frequencies",
         "final_probabilities",
         "score_path",

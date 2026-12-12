@@ -58,3 +58,20 @@ testthat::test_that("enumerated selector parameters take their catalog names", {
                 n_runs = 10L)$selected_indices,
     auto$selected_indices)
 })
+
+testthat::test_that("EMCUVE's seeded direct and generic routes agree", {
+  d <- selector_data()
+  for (mode in c("abs_max", "max_abs")) {
+    direct <- emcuve_select(d$X, d$y, noise_seed = 3L, n_ensembles = 3L,
+                           sample_size = 21L, n_runs = 12L, threshold_mode = mode)
+    est <- n4m_emcuve(noise_seed = 3L, n_ensembles = 3L, sample_size = 21L,
+                      n_runs = 12L, threshold_mode = mode)
+    fit <- n4m_fit_result(n4m_estimator_fit(est, d$X, d$y))
+    # Generic diagnostics preserve the native zero-based indices.
+    testthat::expect_equal(direct$selected_indices, fit$selected_indices + 1, tolerance = 0)
+    for (field in c("mean_real_stability_scores", "vote_frequencies", "noise_thresholds")) {
+      testthat::expect_equal(as.numeric(direct[[field]]), as.numeric(fit[[field]]),
+                             tolerance = 0)
+    }
+  }
+})

@@ -461,7 +461,8 @@ n4m_status_t select_by_uve(Context& ctx,
                            double noise_scale,
                            std::uint64_t noise_seed,
                            DrawSource& draws,
-                           UveSelectionResult& out, bool complete_r_selection) {
+                           UveSelectionResult& out, bool complete_r_selection,
+                           UveCutoff cutoff) {
     try {
         out = UveSelectionResult{};
         if (noise_features == 0) noise_features = static_cast<std::int32_t>(X.cols);
@@ -473,7 +474,8 @@ n4m_status_t select_by_uve(Context& ctx,
         // Opt-in R-exact MCUVE path (additive): reproduces R
         // plsVarSel::mcuve_pls bit-for-set. The default rng_kind
         // (SPLITMIX64) falls through to the historical path below, unchanged.
-        if (cfg.rng_kind == static_cast<std::int32_t>(N4M_RNG_MT_R)) {
+        if (cutoff == UveCutoff::legacy &&
+            cfg.rng_kind == static_cast<std::int32_t>(N4M_RNG_MT_R)) {
             if (Y.cols != 1 || plan.folds.front().train_indices.size() < 3) {
                 ctx.set_error("plsVarSel UVE requires one response and at least three calibration rows");
                 return N4M_ERR_INVALID_ARGUMENT;
@@ -514,19 +516,45 @@ n4m_status_t select_by_uve(Context& ctx,
 
         const auto real_cols = static_cast<std::size_t>(X.cols);
         const auto noise_cols = static_cast<std::size_t>(noise_features);
+        double signed_noise_max = -std::numeric_limits<double>::infinity();
+        if (cutoff != UveCutoff::legacy) {
+            // Eq. 2 and 5 use the signed mean and sample SD. An absolute
+            // epsilon floor would change the score of small artificial variables.
+            const auto targets = static_cast<std::size_t>(Y.cols);
+            for (std::size_t feature = 0; feature < stability.stability_scores.size(); ++feature) {
+                double best = 0.0;
+                for (std::size_t target = 0; target < targets; ++target) {
+                    const auto coef = idx(feature, targets, target);
+                    const double mean = stability.mean_coefficients[coef];
+                    const double sd = stability.std_coefficients[coef];
+                    const double score = mean == 0.0 ? 0.0
+                        : (sd == 0.0 ? std::copysign(std::numeric_limits<double>::infinity(), mean)
+                                     : mean / sd);
+                    best = std::max(best, std::fabs(score));
+                    if (feature >= real_cols) {
+                        signed_noise_max = std::max(signed_noise_max, score);
+                    }
+                }
+                stability.stability_scores[feature] = best;
+            }
+        }
+
         out.real_stability_scores.assign(stability.stability_scores.begin(),
                                          stability.stability_scores.begin() +
                                              static_cast<std::ptrdiff_t>(real_cols));
         out.noise_stability_scores.assign(stability.stability_scores.begin() +
                                               static_cast<std::ptrdiff_t>(real_cols),
                                           stability.stability_scores.end());
-        out.noise_threshold = *std::max_element(out.noise_stability_scores.begin(),
-                                                out.noise_stability_scores.end());
+        out.noise_threshold = cutoff == UveCutoff::abs_max
+            ? std::fabs(signed_noise_max)
+            : *std::max_element(out.noise_stability_scores.begin(),
+                                out.noise_stability_scores.end());
 
         std::vector<std::int64_t> order = rank_descending(out.real_stability_scores);
         for (const std::int64_t feature : order) {
-            if (out.real_stability_scores[static_cast<std::size_t>(feature)] >
-                out.noise_threshold) {
+            const double score = out.real_stability_scores[static_cast<std::size_t>(feature)];
+            if (score > out.noise_threshold ||
+                (cutoff != UveCutoff::legacy && score == out.noise_threshold)) {
                 out.selected_indices.push_back(feature);
             }
         }

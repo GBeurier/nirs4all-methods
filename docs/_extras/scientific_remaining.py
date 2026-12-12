@@ -1531,25 +1531,32 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_rolling_ball": _entry(
         "Rolling-ball morphological baseline correction",
-        "Kneen & Annegarn (1996), *Algorithm for fitting XRF, SEM and PIXE X-ray spectra "
-        "backgrounds*, Nuclear Instruments and Methods in Physics Research B 109, 209–213, "
-        "https://doi.org/10.1016/0168-583X(95)00908-6.",
-        "A lower morphological envelope is estimated with a structuring radius "
-        "`half_window` (erosion followed by dilation/rolling-ball analogue), optionally "
-        "smoothed, and subtracted from the spectrum.",
+        "Kneen, M. A. and Annegarn, H. J. (1996), *Algorithm for fitting XRF, SEM and PIXE X-ray spectra "
+        "backgrounds*, Nuclear Instruments and Methods in Physics Research Section B 109–110, "
+        "209–213, https://doi.org/10.1016/0168-583X(95)00908-6.\n\n"
+        "Liland, K. H., Almøy, T. and Mevik, B.-H. (2010), *Optimal Choice of Baseline Correction "
+        "for Multivariate Calibration of Spectra*, Applied Spectroscopy 64(9), 1007–1016, "
+        "https://doi.org/10.1366/000370210792434350.",
+        "A lower morphological envelope is estimated with a structuring radius `half_window`: a "
+        "minimum filter followed by a maximum filter on centred windows clipped at the array ends. "
+        "When `smooth_half_window` is positive the envelope is smoothed by a centred moving average "
+        "over the available window (0 disables smoothing), and the result is subtracted from the "
+        "spectrum.",
         "Removing slowly varying positive backgrounds without fitting a global polynomial.",
-        "The fixed-width variant follows Liland et al. (2010), Applied Spectroscopy 64(9), "
-        "1007–1016, https://doi.org/10.1366/000370210792434350. Their R implementation shortens "
-        "the windows at both ends. The available text of the original energy-variable method "
-        "does not establish the exact endpoint formula. Wide features can enter the envelope.",
+        "The Liland et al. fixed-width variant works in floating point "
+        "with separately configurable morphology and smoothing radii. In the 1996 Pascal "
+        "FitBack listing, SetWidth derives the half-width from channel energy and a detector "
+        "peak-width model. FitBack uses that width for all three passes, restricts all "
+        "windows to channels inside the spectrum, divides the smoothing sum by the number "
+        "of available channels and rounds the background to integer counts. The native "
+        "default uses the same endpoint rule. Wide features can enter the envelope.",
         "`n4m.roles.RollingBall` accepts `edge_mode='linear_extrapolate'` to match primary "
         "pybaselines 1.2.1: extrapolate the opened envelope before smoothing. Thirteen cases "
         "compare all channels (max absolute 2.67e-15 at atol 1e-12 + rtol 1e-10). The default "
         "truncates the averaging window. See the discrepancy register and "
         "`benchmarks/cross_binding/model_references/rolling_ball.py`.",
-        "https://doi.org/10.1016/0168-583X(95)00908-6; "
-        + _REPO
-        + "cpp/src/core/preprocessing/baselines/rolling_ball.c",
+        "https://doi.org/10.1016/0168-583X(95)00908-6; https://pypi.org/project/pybaselines/; "
+        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/rolling_ball.c",
     ),
     "pp_saps": _entry(
         "Score-augmented projection standardization (SAPS)",

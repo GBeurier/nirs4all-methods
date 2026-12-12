@@ -128,11 +128,14 @@ argument list.
     pretreatment, n_loops, n_monte_carlo, sample_ratio, lv_rule, cv_order,
     seed, out)`.
 
-  `n4m_feature_selection_uve_select_v2` and
-  `n4m_feature_selection_emcuve_select_v2` keep `cfg` and the plan of their
-  2.28 predecessors and add `double noise_scale` after `noise_features`: the
-  artificial variables are `noise_scale · U(0, 1)` (1e-10 in Centner et al.
-  1996). `n4m_feature_selection_pso_select` keeps its symbol and signature and
+  `n4m_feature_selection_uve_select_v2` keeps `cfg` and the plan and adds
+  `double noise_scale` after `noise_features`. The unreleased
+  `n4m_feature_selection_emcuve_select_v2` keeps `cfg`, replaces the plan
+  with `sample_size` and `n_runs`, and adds `threshold_mode`. The
+  `selection.emcuve` role likewise replaces `cv` and `fold_ids` with
+  Monte Carlo settings and supports recorded subsets through `draws`.
+  Earlier EMCUVE N4ME states with the CV parameter schema are refused.
+  Both selectors use `noise_scale · U(0, 1)` for the default artificial variables. `n4m_feature_selection_pso_select` keeps its symbol and signature and
   reports the declared repair count as the scalar `n_repairs`. The results of
   all twelve selectors change; see the 1.7.0 changelog.
 - Superseded selector entry points. `n4m_feature_selection_bve_select`,

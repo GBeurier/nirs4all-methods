@@ -13,6 +13,10 @@
 #include "core/common/draws.hpp"
 #include "core/method_result.hpp"
 
+namespace n4m::core {
+struct EmcuveParams;
+}
+
 namespace n4m::capi {
 
 n4m_status_t uve_select(n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X,
@@ -23,9 +27,8 @@ n4m_status_t uve_select(n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_m
 
 n4m_status_t emcuve_select(n4m_context_t* ctx, const n4m_config_t* cfg,
                            const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y,
-                           const n4m_validation_plan_t* plan, int32_t noise_features,
-                           double noise_scale, uint64_t noise_seed, int32_t n_ensembles,
-                           double vote_threshold, ::n4m::core::DrawSource& draws,
+                           const ::n4m::core::EmcuveParams& params,
+                           ::n4m::core::DrawSource& draws,
                            n4m_method_result_s* out);
 
 }  // namespace n4m::capi

@@ -119,14 +119,15 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
   `rep_pls`, `ipw_pls` and `stpls`; `selection.cars` and `random_frog`
   against libPLS 1.95 `carspls` and `randomfrog_pls`; `selection.ga` against
   Leardi's `gapls.m`; `selection.vissa` against the authors' 2014 MATLAB code;
-  `selection.scars`, `pso`, `uve` and `emcuve` against paper-derived
-  references (no published code exists for SCARS). Their results and role
+  `selection.scars`, `pso`, `uve` and `emcuve` have no verified published
+  implementation for their default profiles. Their results and role
   parameters change: for example CARS takes `n_folds`, `pretreatment`,
   `n_runs`, `lv_rule` and `cv_order`, and GA the `gapls.m` settings. Their
   direct C entry points are new `_v2` symbols (ABI 2.29): all but UVE and
-  EMCUVE drop the configuration and validation plan and take the published
-  parameters plus a `seed`; UVE and EMCUVE add `noise_scale`. PSO keeps its
-  symbol.
+  EMCUVE drop the configuration and take the published parameters plus a
+  seed. UVE retains its validation plan. EMCUVE draws independent calibration
+  subsets for each ensemble member and adds `sample_size`, `n_runs` and
+  `threshold_mode`. UVE and EMCUVE accept `noise_scale`. PSO keeps its symbol.
 - The ABI 2.28 entry points of those eleven selectors (for example
   `n4m_feature_selection_cars_select`) keep their signatures but return
   `N4M_ERR_UNSUPPORTED`, because their algorithms were not those of the cited

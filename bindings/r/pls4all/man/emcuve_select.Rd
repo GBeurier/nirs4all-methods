@@ -13,7 +13,10 @@ emcuve_select(
   noise_scale = 1e-10,
   noise_seed = 0L,
   n_ensembles = 10L,
-  vote_threshold = 0.5
+  vote_threshold = 0.5,
+  sample_size = 0L,
+  n_runs = 100L,
+  threshold_mode = c("abs_max", "max_abs")
 )
 }
 \arguments{
@@ -33,6 +36,13 @@ the columns of X).}
 \item{n_ensembles}{Integer. Number of UVE ensemble members.}
 
 \item{vote_threshold}{Numeric in (0, 1]. Vote fraction a variable needs.}
+\item{sample_size}{Number of calibration rows per Monte Carlo fit (0 uses the
+larger of three quarters of the rows, rounded down, and n_components + 1).}
+
+\item{n_runs}{Number of Monte Carlo fits per ensemble member.}
+
+\item{threshold_mode}{Whether to take the absolute value of the largest
+signed noise score or the largest absolute noise score.}
 }
 \value{
 A named list of the native result entries; \code{selected_indices}

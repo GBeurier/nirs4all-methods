@@ -6,14 +6,14 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <new>
+#include <utility>
 #include <vector>
 
 #include "core/uve_selection.hpp"
 
 namespace {
-
-constexpr std::uint64_t kSplitMixGolden = 0x9E3779B97F4A7C15ull;
 
 [[nodiscard]] std::vector<std::int64_t> rank_selected(
     const std::vector<double>& vote_frequencies,
@@ -42,117 +42,99 @@ constexpr std::uint64_t kSplitMixGolden = 0x9E3779B97F4A7C15ull;
     return selected;
 }
 
-[[nodiscard]] n4m_status_t validate_request(::n4m::core::Context& ctx,
-                                            std::int32_t n_ensembles,
-                                            double vote_threshold) {
-    if (n_ensembles <= 0) {
-        ctx.set_errorf("n_ensembles must be >= 1; got %d",
-                       static_cast<int>(n_ensembles));
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    if (!std::isfinite(vote_threshold) || vote_threshold <= 0.0 || vote_threshold > 1.0) {
-        ctx.set_errorf("vote_threshold must be finite and in (0, 1]; got %.17g",
-                       vote_threshold);
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    return N4M_OK;
-}
-
 }  // namespace
 
 namespace n4m::core {
 
-n4m_status_t select_by_emcuve(Context& ctx,
-                              const Config& cfg,
-                              const n4m_matrix_view_t& X,
-                              const n4m_matrix_view_t& Y,
-                              const ValidationPlan& plan,
-                              std::int32_t noise_features,
-                              double noise_scale,
-                              std::uint64_t noise_seed,
-                              DrawSource& draws,
-                              std::int32_t n_ensembles,
-                              double vote_threshold,
-                              EmcuveSelectionResult& out) {
+n4m_status_t select_by_emcuve(Context& ctx, const Config& cfg, const n4m_matrix_view_t& X,
+                              const n4m_matrix_view_t& Y, const EmcuveParams& params,
+                              DrawSource& draws, EmcuveSelectionResult& out) {
     try {
         out = EmcuveSelectionResult{};
-        n4m_status_t status = validate_request(ctx, n_ensembles, vote_threshold);
-        if (status != N4M_OK) {
-            return status;
+        if (params.n_ensembles < 1 || params.n_runs < 2) {
+            ctx.set_error("EMCUVE requires n_ensembles >= 1 and n_runs >= 2");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        if (!(params.vote_threshold > 0.0 && params.vote_threshold <= 1.0)) {
+            ctx.set_error("vote_threshold must be in (0, 1]");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        if (params.threshold_mode != N4M_EMCUVE_THRESHOLD_ABS_MAX &&
+            params.threshold_mode != N4M_EMCUVE_THRESHOLD_MAX_ABS) {
+            ctx.set_error("EMCUVE threshold_mode must be abs_max or max_abs");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        if (X.rows < 2 || X.rows > std::numeric_limits<std::int32_t>::max()) {
+            ctx.set_error("EMCUVE requires between 2 and INT32_MAX calibration rows");
+            return N4M_ERR_INVALID_ARGUMENT;
         }
 
-        const std::size_t ensemble_count = static_cast<std::size_t>(n_ensembles);
-        std::vector<double> stability_sums;
-        std::vector<double> vote_counts;
-        out.noise_thresholds.assign(ensemble_count, 0.0);
+        const auto min_size = std::max<std::int64_t>(2, std::int64_t{cfg.n_components} + 1);
+        const auto sample_size = params.sample_size == 0
+            ? std::max(min_size, X.rows * 3 / 4)
+            : params.sample_size;
+        if (sample_size < min_size || sample_size > X.rows) {
+            ctx.set_error("sample_size must exceed n_components, be at least 2 and at most X.rows");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
 
+        Config pls = cfg;
+        pls.algorithm = N4M_ALGO_PLS_REGRESSION;
+        pls.deflation = N4M_DEFLATION_REGRESSION;
+        pls.center_x = pls.center_y = 1;
+        pls.scale_x = pls.scale_y = 0;
+        const auto cutoff = params.threshold_mode == N4M_EMCUVE_THRESHOLD_ABS_MAX
+            ? UveCutoff::abs_max : UveCutoff::max_abs;
+
+        // Only training indices are used by the shared UVE coefficient fit.
+        ValidationPlan plan;
+        plan.n_samples = X.rows;
+        plan.folds.resize(static_cast<std::size_t>(params.n_runs));
+        EmcuveSelectionResult result;
+        const auto ensemble_count = static_cast<std::size_t>(params.n_ensembles);
+        result.noise_thresholds.reserve(ensemble_count);
         for (std::size_t ensemble = 0; ensemble < ensemble_count; ++ensemble) {
-            // Each member draws its own artificial variables from the
-            // shared stream (one record per member, in member order).
-            const std::uint64_t member_seed =
-                noise_seed + static_cast<std::uint64_t>(ensemble) * kSplitMixGolden;
+            for (auto& fold : plan.folds) {
+                const auto status = draws.distinct(ctx, "EMCUVE calibration subset",
+                    static_cast<std::size_t>(sample_size), static_cast<std::size_t>(X.rows),
+                    {}, fold.train_indices);
+                if (status != N4M_OK) return status;
+            }
+
             UveSelectionResult member;
-            status = select_by_uve(ctx,
-                                   cfg,
-                                   X,
-                                   Y,
-                                   plan,
-                                   noise_features,
-                                   noise_scale,
-                                   member_seed,
-                                   draws,
-                                   member);
-            if (status != N4M_OK) {
-                out = EmcuveSelectionResult{};
-                return status;
-            }
+            const auto status = select_by_uve(ctx, pls, X, Y, plan, params.noise_features,
+                params.noise_scale, params.noise_seed, draws, member, false, cutoff);
+            if (status != N4M_OK) return status;
 
-            if (ensemble == 0U) {
-                stability_sums.assign(member.real_stability_scores.size(), 0.0);
-                vote_counts.assign(member.real_stability_scores.size(), 0.0);
-                out.n_features = member.n_features;
-                out.n_targets = member.n_targets;
-                out.n_repeats = member.n_repeats;
-                out.n_noise_features = member.n_noise_features;
-            } else if (member.real_stability_scores.size() != stability_sums.size() ||
-                       member.n_features != out.n_features ||
-                       member.n_targets != out.n_targets ||
-                       member.n_repeats != out.n_repeats ||
-                       member.n_noise_features != out.n_noise_features) {
-                ctx.set_error("EMCUVE member result dimensions are inconsistent");
-                out = EmcuveSelectionResult{};
-                return N4M_ERR_INTERNAL;
+            if (ensemble == 0) {
+                result.n_features = member.n_features;
+                result.n_targets = member.n_targets;
+                result.n_noise_features = member.n_noise_features;
+                result.mean_real_stability_scores.assign(member.real_stability_scores.size(), 0.0);
+                result.vote_frequencies.assign(member.real_stability_scores.size(), 0.0);
             }
-
-            out.noise_thresholds[ensemble] = member.noise_threshold;
-            for (std::size_t feature = 0; feature < stability_sums.size(); ++feature) {
-                stability_sums[feature] += member.real_stability_scores[feature];
+            result.noise_thresholds.push_back(member.noise_threshold);
+            for (std::size_t feature = 0; feature < result.mean_real_stability_scores.size();
+                 ++feature) {
+                result.mean_real_stability_scores[feature] += member.real_stability_scores[feature];
             }
-            for (std::int64_t feature : member.selected_indices) {
-                if (feature < 0 ||
-                    static_cast<std::size_t>(feature) >= vote_counts.size()) {
-                    ctx.set_error("EMCUVE member selected index is out of range");
-                    out = EmcuveSelectionResult{};
-                    return N4M_ERR_INTERNAL;
-                }
-                vote_counts[static_cast<std::size_t>(feature)] += 1.0;
+            for (const auto feature : member.selected_indices) {
+                result.vote_frequencies[static_cast<std::size_t>(feature)] += 1.0;
             }
         }
 
-        const double inv_ensemble = 1.0 / static_cast<double>(ensemble_count);
-        out.mean_real_stability_scores.assign(stability_sums.size(), 0.0);
-        out.vote_frequencies.assign(vote_counts.size(), 0.0);
-        for (std::size_t feature = 0; feature < stability_sums.size(); ++feature) {
-            out.mean_real_stability_scores[feature] = stability_sums[feature] * inv_ensemble;
-            out.vote_frequencies[feature] = vote_counts[feature] * inv_ensemble;
-        }
-
-        out.selected_indices =
-            rank_selected(out.vote_frequencies, out.mean_real_stability_scores, vote_threshold);
-        out.selected_count = static_cast<std::int32_t>(out.selected_indices.size());
-        out.n_ensembles = n_ensembles;
-        out.noise_seed = noise_seed;
-        out.vote_threshold = vote_threshold;
+        const auto divisor = static_cast<double>(ensemble_count);
+        for (auto& score : result.mean_real_stability_scores) score /= divisor;
+        for (auto& votes : result.vote_frequencies) votes /= divisor;
+        result.selected_indices = rank_selected(result.vote_frequencies,
+            result.mean_real_stability_scores, params.vote_threshold);
+        result.selected_count = static_cast<std::int32_t>(result.selected_indices.size());
+        result.sample_size = static_cast<std::int32_t>(sample_size);
+        result.n_repeats = params.n_runs;
+        result.n_ensembles = params.n_ensembles;
+        result.noise_seed = params.noise_seed;
+        result.vote_threshold = params.vote_threshold;
+        out = std::move(result);
         ctx.clear_error();
         return N4M_OK;
     } catch (const std::bad_alloc&) {

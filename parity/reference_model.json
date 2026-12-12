@@ -3812,12 +3812,25 @@
   "selection.emcuve": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "r-plsvarsel-mcuve-stage",
+     "language": "R",
+     "implementation": "plsVarSel::mcuve_pls",
+     "version": "0.10.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "shared-draws",
+     "divergence": "The package runs a single MCUVE stage with unit-range noise, per-subset LOO component selection, a strict max(abs(noise reliability)) cutoff and a top-component fallback.",
+     "note": "The controlled one-member LOO check aligns A=1, recorded rows and noise, noise_scale=1 and threshold_mode=max_abs, with no cutoff ties or fallback. Real score and cutoff differences are within tolerance and selected indices agree in that case."
+    }
+   ],
    "selection_outputs": [
     "selected_set",
     "scores"
    ],
-   "no_reference": "No published implementation verified for this ensemble UVE procedure."
+   "no_reference": "No published implementation verified for the Han et al. ensemble procedure."
   },
   "selection.ga": {
    "stochastic": true,

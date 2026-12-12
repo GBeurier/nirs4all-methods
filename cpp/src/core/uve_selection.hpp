@@ -16,6 +16,8 @@
 
 namespace n4m::core {
 
+enum class UveCutoff { legacy, abs_max, max_abs };
+
 struct UveSelectionResult {
     std::int32_t n_features{0};
     std::int32_t n_targets{0};
@@ -41,6 +43,7 @@ struct UveSelectionResult {
     double noise_scale,           // artificial variables noise_scale U(0, 1)
     std::uint64_t noise_seed,     // N4M_RNG_MT_R (plsVarSel mcuve_pls) path only
     DrawSource& draws,            // artificial variables of the default path
-    UveSelectionResult& out, bool complete_r_selection = true);
+    UveSelectionResult& out, bool complete_r_selection = true,
+    UveCutoff cutoff = UveCutoff::legacy);
 
 }  // namespace n4m::core

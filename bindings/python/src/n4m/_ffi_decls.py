@@ -366,7 +366,7 @@ SYMBOLS = (
     ("n4m_feature_selection_correlation_output_cols", (c_void_p, POINTER(c_int64)), c_int),
     ("n4m_feature_selection_correlation_transform", (c_void_p, MatrixView, MatrixView), c_int),
     ("n4m_feature_selection_emcuve_select", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_void_p, c_int32, c_uint64, c_int32, c_double, POINTER(c_void_p)), c_int),
-    ("n4m_feature_selection_emcuve_select_v2", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_void_p, c_int32, c_double, c_uint64, c_int32, c_double, POINTER(c_void_p)), c_int),
+    ("n4m_feature_selection_emcuve_select_v2", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_int32, c_int32, c_int32, c_double, c_uint64, c_int32, c_double, c_int32, POINTER(c_void_p)), c_int),
     ("n4m_feature_selection_ga_select", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_void_p, c_int32, c_int32, c_int32, c_int32, c_double, c_uint64, POINTER(c_void_p)), c_int),
     ("n4m_feature_selection_ga_select_v2", (c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_int32, c_int32, c_int32, c_double, c_int32, c_double, c_double, c_int32, c_int32, c_int32, c_int32, c_uint64, POINTER(c_void_p)), c_int),
     ("n4m_feature_selection_interval_generator_create", (POINTER(c_void_p), c_int32, c_int32), c_int),

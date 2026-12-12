@@ -581,12 +581,12 @@ lib.n4m_feature_selection_emcuve_select_v2.restype = ctypes.c_int
 lib.n4m_feature_selection_emcuve_select_v2.argtypes = [
     ctypes.c_void_p, ctypes.c_void_p,
     ctypes.POINTER(MatrixView), ctypes.POINTER(MatrixView),
-    ctypes.c_void_p,
-    ctypes.c_int32,
+    ctypes.c_int32, ctypes.c_int32, ctypes.c_int32,
     ctypes.c_double,
     ctypes.c_uint64,
     ctypes.c_int32,
     ctypes.c_double,
+    ctypes.c_int32,
     ctypes.POINTER(ctypes.c_void_p),
 ]
 
@@ -2032,27 +2032,30 @@ def wvc_threshold_select(ctx: Context,
     return _resolve_handle(out, ctx, "n4m_feature_selection_wvc_threshold_select_v2")
 
 
-def emcuve_select(ctx: Context, cfg: Config, X: Any, Y: Any, plan: Any,
-                  *, noise_features: int,
+def emcuve_select(ctx: Context, cfg: Config, X: Any, Y: Any,
+                  *, noise_features: int = 0,
                   noise_scale: float = 1e-10,
                   noise_seed: int = 0,
                   n_ensembles: int = 10,
-                  vote_threshold: float = 0.5) -> MethodResult:
+                  vote_threshold: float = 0.5,
+                  sample_size: int = 0, n_runs: int = 100,
+                  threshold_mode: int = 0) -> MethodResult:
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)
     y_view = _matrix_view(Y_arr)
-    plan_handle = getattr(plan, "handle", plan)
     out = ctypes.c_void_p(0)
     status = lib.n4m_feature_selection_emcuve_select_v2(
         ctx.handle, cfg.handle,
         ctypes.byref(x_view), ctypes.byref(y_view),
-        plan_handle,
+        ctypes.c_int32(int(sample_size)),
+        ctypes.c_int32(int(n_runs)),
         ctypes.c_int32(int(noise_features)),
         ctypes.c_double(float(noise_scale)),
         ctypes.c_uint64(int(noise_seed)),
         ctypes.c_int32(int(n_ensembles)),
         ctypes.c_double(float(vote_threshold)),
+        ctypes.c_int32(int(threshold_mode)),
         ctypes.byref(out),
     )
     _check(status, ctx)

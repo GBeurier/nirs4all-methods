@@ -6899,8 +6899,12 @@ export interface EMCUVEParams {
     n_ensembles?: number;
     /** Default 0.5. */
     vote_threshold?: number;
-    /** Default 3. */
-    cv?: number;
+    /** Default 0. */
+    sample_size?: number;
+    /** Default 100. */
+    n_runs?: number;
+    /** Default "abs_max". */
+    threshold_mode?: "abs_max" | "max_abs";
 }
 
 /** Native `selection.emcuve` (selector). */
@@ -6913,7 +6917,9 @@ export class EMCUVE extends NativeEstimator implements Selector {
         noise_seed: "int",
         n_ensembles: "int",
         vote_threshold: "double",
-        cv: "int",
+        sample_size: "int",
+        n_runs: "int",
+        threshold_mode: "enum",
     } as const;
 
     constructor(params: EMCUVEParams = {}) {

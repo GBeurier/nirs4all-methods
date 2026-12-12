@@ -1756,8 +1756,8 @@ n4m_cars <- function(n_components = 2L, n_folds = 5L, pretreatment = "center", n
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_emcuve <- function(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, cv = 3L) {
-  .n4m_estimator("selection.emcuve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed, n_ensembles = n_ensembles, vote_threshold = vote_threshold, cv = cv))
+n4m_emcuve <- function(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, sample_size = 0L, n_runs = 100L, threshold_mode = "abs_max") {
+  .n4m_estimator("selection.emcuve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed, n_ensembles = n_ensembles, vote_threshold = vote_threshold, sample_size = sample_size, n_runs = n_runs, threshold_mode = threshold_mode))
 }
 
 #' @rdname n4m_estimator_role_constructors

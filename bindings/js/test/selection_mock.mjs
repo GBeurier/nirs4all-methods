@@ -71,7 +71,8 @@ test('all 25 selector ABI entries marshal ranked int64 and three signature group
   const { api, calls, data } = await harness();
   assert.equal(api.selectorMethods.length, 25);
   const vectorParams = { t2_select: { alpha_thresholds: [0.05, 0.2] },
-    st_select: { shrink: [0.1, 0.4] } };
+    st_select: { shrink: [0.1, 0.4] },
+    emcuve_select: { sample_size: 4, n_runs: 20, threshold_mode: 1 } };
   // Selectors without n4m_config_t; all but GA take n_components after X and Y.
   const configless = ['wvc_select', 'wvc_threshold_select', 'bve_select', 'rep_select',
     'ipw_select', 'st_select', 'cars_select', 'random_frog_select', 'scars_select', 'ga_select',
@@ -96,7 +97,11 @@ test('all 25 selector ABI entries marshal ranked int64 and three signature group
     else if (name === 'spa_select') assert.deepEqual(invoke.args.slice(3, 6), [0, 0, 1]);
     else if (name === 'vip_spa_select') assert.deepEqual(invoke.args.slice(3, 6), [0, 0, 2]);
     else if (noConfig) assert.equal(invoke.args[3], 2, name);
-    const plan = !noConfig && !['spa_select', 'randomization_select', 'vip_spa_select'].includes(name);
+    if (name === 'emcuve_select') {
+      assert.deepEqual(invoke.args.slice(4, -1), [4, 20, 0, 1e-10, 0n, 10, 0.5, 1]);
+    }
+    const plan = !noConfig &&
+      !['spa_select', 'randomization_select', 'vip_spa_select', 'emcuve_select'].includes(name);
     assert.equal(own.some((call) => call.name === 'n4m_validation_plan_create'), plan, name);
     if (plan) {
       const folds = own.filter((call) => call.name === 'n4m_validation_plan_add_fold');

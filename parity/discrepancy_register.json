@@ -493,6 +493,30 @@
    "reproduction": "benchmarks/cross_binding/model_references/ari.py::cases"
   },
   {
+   "id": "emcuve-plsvarsel-stage-policy",
+   "method_id": "selection.emcuve",
+   "implementation": {
+    "package": "plsVarSel (R)",
+    "version": "0.10.0",
+    "function": "mcuve_pls"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.jaca.2008.02.032",
+   "aspect": "MCUVE stage noise, component choice, cutoff and selected set",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The package documents an automatic or supplied MCUVE.threshold and describes its output by prediction error. Its UVE.R source specifies the automatic cutoff, strict comparison and fallback. https://rdrr.io/cran/plsVarSel/man/mcuve_pls.html",
+   "paper_rule": "Use very small artificial noise with a fixed component count. Keep variables when abs(real reliability) meets abs(max(signed artificial reliability)) before aggregating ensemble votes.",
+   "implemented_rule": "Use unit-range artificial noise and choose components by LOO PRESS within each subset. Keep coefficients strictly above max(abs(artificial reliability)), with a top-component fallback for small selections.",
+   "native_compatibility": {
+    "noise_scale": 1,
+    "threshold_mode": "max_abs",
+    "n_components": 1,
+    "n_ensembles": 1
+   },
+   "magnitude": "On the recorded LOO stage, the aligned real scores and cutoff differ by at most 1.40e-12 absolute and 1.06e-14 relative, with equal support. This domain excludes cutoff ties and fallback. Using the literal cutoff and small noise gives a maximum difference of 2.03 absolute and 0.0138 relative on the same recorded test.",
+   "reproduction": "benchmarks/cross_binding/tests/test_emcuve_stage.py::test_emcuve_loo_stage_matches_plsvarsel_on_aligned_policy"
+  },
+  {
    "id": "rolling-ball-pybaselines-extrapolate-edges",
    "method_id": "preprocessing.baselines.rolling_ball",
    "implementation": {
@@ -505,7 +529,7 @@
    "nature": "algorithmic-choice",
    "announced": true,
    "announcement": "Baseline.rolling_ball documents pad_kwargs for smoothing and pybaselines.utils.pad_edges documents its default first-order extrapolation and fit-window length. https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.rolling_ball.html",
-   "paper_rule": "Liland et al. describe a fixed-width min/max envelope and window averaging. Their baseline::baseline.rollingBall code uses shorter windows on observed channels at the ends. The available Kneen–Annegarn text establishes energy-variable morphology but does not establish an endpoint formula.",
+   "paper_rule": "Liland et al. describe a fixed-width min/max envelope and window averaging. Their baseline::baseline.rollingBall code uses shorter windows on observed channels at the ends. Kneen and Annegarn's Pascal FitBack listing clips the min, max and smoothing windows to the spectrum and divides the smoothing sum by the count of available channels.",
    "implemented_rule": "With smoothing enabled, extend the opened envelope by fitting lines to up to smooth_half_window samples at the respective ends; then average across the full window.",
    "native_compatibility": {
     "edge_mode": "linear_extrapolate"
