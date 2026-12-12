@@ -205,6 +205,11 @@ void fill_required(int32_t index, n4m_params_t* params) {
                                      pi.name + " @" + current_);
         }
     }
+    // cow.m refuses a segment longer than the spectrum (default interval_size 32 > 12 columns).
+    if (std::strcmp(info.method_id, "preprocessing.alignment.cow_align") == 0) {
+        CHECK(n4m_params_set_int(params, "interval_size", 5) == N4M_OK);
+        CHECK(n4m_params_set_int(params, "max_shift", 2) == N4M_OK);
+    }
 }
 
 // States that retain training rows export only when the caller allows it.

@@ -3124,15 +3124,27 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1002/(SICI)1099-128X(199811/12)12:6%3C521::AID-CEM515%3E3.0.CO;2-Z"
+          "value": "10.1002/cem.859"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1016/S0021-9673(98)00021-1"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1002/(SICI)1099-128X(199811/12)12:6%3C521::AID-CEM515%3E3.0.CO;2-Z"
+          "value": "https://doi.org/10.1002/cem.859"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/S0021-9673(98)00021-1"
         },
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://sid.erda.dk/share_redirect/B83t79Rsim/WarpingTB.zip"
         }
       ],
       "page": "pp_cow_align"
@@ -4314,7 +4326,15 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1002/cem.3226"
+        },
+        {
+          "kind": "doi",
           "value": "10.1016/j.chemolab.2012.07.010"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1002/cem.3226"
         },
         {
           "kind": "url",
@@ -4331,7 +4351,15 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1016/S0003-2670(01)01056-X"
+        },
+        {
+          "kind": "doi",
           "value": "10.1366/0003702001949500"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/S0003-2670(01)01056-X"
         },
         {
           "kind": "url",
@@ -4647,11 +4675,11 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1016/j.chemolab.2016.03.020"
+          "value": "10.1016/j.chemolab.2016.03.001"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1016/j.chemolab.2016.03.020"
+          "value": "https://doi.org/10.1016/j.chemolab.2016.03.001"
         },
         {
           "kind": "url",
@@ -4824,12 +4852,32 @@
     {
       "links": [
         {
-          "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/variable_selection.cpp"
+          "kind": "doi",
+          "value": "10.1002/cem.3226"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1016/j.chemolab.2008.08.004"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1016/s0169-7439(01)00155-1"
         },
         {
           "kind": "url",
-          "value": "https://search.worldcat.org/title/Multivariate-calibration/oclc/19847282"
+          "value": "https://doi.org/10.1002/cem.3226"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/j.chemolab.2008.08.004"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/s0169-7439(01)00155-1"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/variable_selection.cpp"
         }
       ],
       "page": "variable_select_coef"
@@ -4838,11 +4886,27 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1002/cem.3226"
+        },
+        {
+          "kind": "doi",
           "value": "10.1016/j.chemolab.2008.08.004"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1016/s0169-7439(01)00155-1"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1002/cem.3226"
         },
         {
           "kind": "url",
           "value": "https://doi.org/10.1016/j.chemolab.2008.08.004"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/s0169-7439(01)00155-1"
         },
         {
           "kind": "url",
@@ -4855,11 +4919,27 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1016/S0169-7439(01)00155-1"
+          "value": "10.1002/cem.3226"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1016/j.chemolab.2008.08.004"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1016/s0169-7439(01)00155-1"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1016/S0169-7439(01)00155-1"
+          "value": "https://doi.org/10.1002/cem.3226"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/j.chemolab.2008.08.004"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/s0169-7439(01)00155-1"
         },
         {
           "kind": "url",
@@ -4870,6 +4950,22 @@
     },
     {
       "links": [
+        {
+          "kind": "doi",
+          "value": "10.1016/S0169-7439(01)00119-8"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1016/s0169-7439(01)00155-1"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/S0169-7439(01)00119-8"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/s0169-7439(01)00155-1"
+        },
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/vip_spa_selection.cpp"
@@ -4911,11 +5007,19 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1016/j.aca.2011.06.037"
+          "value": "10.1002/cem.3226"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1016/j.chemolab.2018.11.003"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1016/j.aca.2011.06.037"
+          "value": "https://doi.org/10.1002/cem.3226"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/j.chemolab.2018.11.003"
         },
         {
           "kind": "url",
@@ -4928,11 +5032,19 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1016/j.aca.2011.06.037"
+          "value": "10.1002/cem.3226"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1016/j.chemolab.2018.11.003"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1016/j.aca.2011.06.037"
+          "value": "https://doi.org/10.1002/cem.3226"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/j.chemolab.2018.11.003"
         },
         {
           "kind": "url",
@@ -4944,10 +5056,20 @@
   ],
   "schema": 1,
   "source_digests": {
+    "catalog/methods/selection.bipls.yaml": "440af8361a13b65908282a43ef53aaf6c60356ddf34c78e17ba88fe5a48af15f",
+    "catalog/methods/selection.interval_select.yaml": "f21aa20cc1e6be973abac4b6fed74806fb3549d27e006041b4652395c9ccf804",
+    "catalog/methods/selection.shaving.yaml": "f2ec2256decce27ce40797e935cac8456601a608ebbd22091c1dae20d822bab6",
+    "catalog/methods/selection.sipls.yaml": "a799979dd2b50a302c3bba1be8ed000652f1bb03f792977697c0dea0779ac3c3",
+    "catalog/methods/selection.spa.yaml": "9c7745f57d7a8c770548e6d1cfdfb0fe50519ac5bf59d85ae45fb6921893c722",
+    "catalog/methods/selection.t2.yaml": "6e1190b9cc6efba4efc18f353e572ae8bb1eaa1e321b73042a7ac4457c33d676",
+    "catalog/methods/selection.variable_select.yaml": "99fb038112d670a5cba1581df0cb97b62efc0862c8afa7aaee37a7de985ad73a",
+    "catalog/methods/selection.vip_spa.yaml": "5fd44f69a0a955fe5728e1ac38dac84c3e8afd457b28bf4781a89e6ac0b5ccc7",
+    "catalog/methods/selection.wvc.yaml": "6547a415f43d1dfa8deffd57318f907b4503a239a2cde078e18c5ecc4a76430b",
+    "catalog/methods/selection.wvc_threshold.yaml": "831258ad0edc3f71416b21e7013b8f82d2b9424e529d4d940c780bdeb5eb978f",
     "docs/_extras/methods_bibliography.py": "9b39fe123d072fa871cb446b98caec599d678cd1c3dec7f660aa198243fe20ae",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff",
     "docs/_extras/scientific_legacy.py": "fe796490b5793c37c093ecb2c1df0f17df90566faf6d01c9f72f7926e4862f8a",
-    "docs/_extras/scientific_remaining.py": "3053bd35f0293a798446dfba5f68fba0ea020f518fb9dacf0337372b8aaacb0d"
+    "docs/_extras/scientific_remaining.py": "ac0697dcf840231d0e5b96f00bbc67aff4886b62644c998c952b8ab83db8fe42"
   }
 }

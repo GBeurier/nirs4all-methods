@@ -1075,11 +1075,14 @@ bool icoshift_layout_valid(const AlignState& s, std::int64_t cols) {
     return true;
 }
 
+bool cow_layout_valid(const AlignState& s, std::int64_t n);
+
 n4m_status_t align_fit(AlignState& s, const n4m_matrix_view_t& x_v) {
     MatrixIn x;
     n4m_status_t st = require_f64_rowmajor(x_v, x);
     if (st != N4M_OK) return st;
     if (s.interval_mode && !icoshift_layout_valid(s, x.cols)) return N4M_ERR_INVALID_ARGUMENT;
+    if (s.cow && !cow_layout_valid(s, x.cols)) return N4M_ERR_INVALID_ARGUMENT;
     if (!s.initial_reference.empty()) {
         if (static_cast<std::int64_t>(s.initial_reference.size()) != x.cols) {
             return N4M_ERR_SHAPE_MISMATCH;
@@ -1111,6 +1114,7 @@ n4m_status_t align_load(AlignState& s, n4m_state_reader_t* r, std::int64_t n_fea
         return N4M_ERR_CORRUPT_BUFFER;
     }
     if (s.interval_mode && !icoshift_layout_valid(s, n_features)) return N4M_ERR_INVALID_ARGUMENT;
+    if (s.cow && !cow_layout_valid(s, n_features)) return N4M_ERR_INVALID_ARGUMENT;
     s.features = n_features;
     s.fitted = true;
     return N4M_OK;
@@ -1226,197 +1230,147 @@ void dtw_row(const MatrixIn& x, MatrixOut& out, const AlignState& s,
     }
 }
 
-std::vector<double> resample_segment(const double* row, std::int64_t start,
-                                     std::int64_t end, std::int64_t new_len) {
-    std::vector<double> out(static_cast<std::size_t>(new_len), 0.0);
-    const std::int64_t old_len = end - start;
-    if (old_len <= 0 || new_len <= 0) return out;
-    if (new_len == 1) {
-        out[0] = row[start];
-        return out;
+// Correlation optimized warping (Nielsen, Carstensen and Smedsgaard 1998), as
+// the authors' cow.m (Tomasi, van den Berg and Andersson 2004; WarpingTB
+// 2007-08-21) with a scalar segment length, slack = max_shift, correlation
+// power 1 and no band constraint. interval_size w is the segment length in
+// intervals (Seg = w + 1 points): N = floor((n - 1) / w) segments share their
+// boundary points and the remainder joins the last segment. Boundary i moves
+// within slack * min(i, N - i) of its position; a segment of target length L
+// takes L + k sample intervals, k in -slack..slack. Each candidate is
+// linearly interpolated to L + 1 points and scored by its Pearson
+// correlation with the target segment (0 when undefined); the dynamic
+// program maximises the sum, keeping the first maximum (the shortest
+// candidate) on a tie. The warped row interpolates each sample segment back
+// onto its target segment. cow_layout_valid checks the authors' refusals.
+struct CowLayout {
+    std::vector<std::int64_t> length;    // target = sample segment lengths
+    std::vector<std::int64_t> boundary;  // N + 1 shared boundary indices
+};
+
+CowLayout cow_layout(std::int64_t n, std::int64_t w) {
+    CowLayout layout;
+    const std::int64_t segments = (n - 1) / w;
+    layout.length.assign(to_index(segments), w);
+    layout.length.back() += (n - 1) % w;
+    layout.boundary.assign(to_index(segments + 1), 0);
+    for (std::int64_t k = 0; k < segments; ++k) {
+        layout.boundary[to_index(k + 1)] = layout.boundary[to_index(k)] + layout.length[to_index(k)];
     }
-    if (old_len == new_len) {
-        for (std::int64_t i = 0; i < new_len; ++i) out[static_cast<std::size_t>(i)] = row[start + i];
-        return out;
-    }
-    for (std::int64_t i = 0; i < new_len; ++i) {
-        const double pos = static_cast<double>(i) * static_cast<double>(old_len - 1)
-                         / static_cast<double>(new_len - 1);
-        std::int64_t lo = static_cast<std::int64_t>(std::floor(pos));
-        if (lo > old_len - 2) lo = old_len - 2;
-        const double frac = pos - static_cast<double>(lo);
-        const double a = row[start + lo];
-        const double b = row[start + lo + 1];
-        out[static_cast<std::size_t>(i)] = a + frac * (b - a);
-    }
-    return out;
+    return layout;
 }
 
-double centered_norm(std::vector<double>& values) {
-    if (values.empty()) return 0.0;
-    double mean = 0.0;
-    for (double value : values) mean += value;
-    mean /= static_cast<double>(values.size());
-    double norm_sq = 0.0;
-    for (double& value : values) {
-        value -= mean;
-        norm_sq += value * value;
-    }
-    return std::sqrt(norm_sq);
-}
-
-double centered_correlation(const std::vector<double>& ref_centered,
-                            double ref_norm,
-                            std::vector<double> sample) {
-    const double sample_norm = centered_norm(sample);
-    if (ref_norm == 0.0 && sample_norm == 0.0) return 1.0;
-    if (ref_norm == 0.0 || sample_norm == 0.0) return 0.0;
-    double dot = 0.0;
-    for (std::size_t i = 0; i < ref_centered.size(); ++i) dot += ref_centered[i] * sample[i];
-    return dot / (ref_norm * sample_norm);
+// cow.m refuses a segment longer than the signal and a slack that leaves a
+// segment of slack + 2 intervals or fewer; max_shift == 0 keeps the input.
+bool cow_layout_valid(const AlignState& s, std::int64_t n) {
+    if (s.interval_size < 1 || s.max_shift < 0) return false;
+    if (s.max_shift == 0) return true;
+    return static_cast<std::int64_t>(s.interval_size) + 1 <= n &&
+           static_cast<std::int64_t>(s.interval_size) > static_cast<std::int64_t>(s.max_shift) + 2;
 }
 
 void cow_row(const MatrixIn& x, MatrixOut& out, const AlignState& s,
              std::int64_t row) {
     const std::int64_t n = x.cols;
-    const std::int64_t min_len = 3;
-    std::int64_t segment_len = std::max<std::int64_t>(min_len, s.interval_size);
-    // A caller can disable warping explicitly, including for two or more segments.
-    if (s.max_shift == 0 || segment_len > n / 2 || n < 2 * min_len + 1) {
-        align_segment(x, out, s, row, 0, n);
+    const double* xr = x.data + row_major(to_index(row), to_index(x.cols), 0);
+    double* orow = out.data + row_major(to_index(row), to_index(out.cols), 0);
+    if (s.max_shift == 0) {
+        std::copy(xr, xr + n, orow);
         return;
     }
-    std::int64_t num_intervals = n / segment_len;
-    if (num_intervals < 2) {
-        align_segment(x, out, s, row, 0, n);
-        return;
+    const CowLayout layout = cow_layout(n, s.interval_size);
+    const std::int64_t segments = static_cast<std::int64_t>(layout.length.size());
+    const std::int64_t slack = s.max_shift;
+    std::vector<std::int64_t> lo(to_index(segments + 1)), hi(to_index(segments + 1));
+    for (std::int64_t i = 0; i <= segments; ++i) {
+        const std::int64_t reach = slack * std::min(i, segments - i);
+        lo[to_index(i)] = layout.boundary[to_index(i)] - reach;
+        hi[to_index(i)] = layout.boundary[to_index(i)] + reach;
     }
-    const std::int64_t max_slack = std::max<std::int64_t>(1, segment_len - min_len);
-    const std::int64_t slack = std::max<std::int64_t>(1, std::min<std::int64_t>(s.max_shift, max_slack));
-    std::vector<std::int64_t> boundaries(static_cast<std::size_t>(num_intervals + 1), 0);
-    for (std::int64_t i = 0; i < num_intervals; ++i) boundaries[static_cast<std::size_t>(i)] = i * segment_len;
-    boundaries[static_cast<std::size_t>(num_intervals)] = n;
-
-    std::vector<std::vector<double>> ref_segments(static_cast<std::size_t>(num_intervals));
-    std::vector<double> ref_norms(static_cast<std::size_t>(num_intervals), 0.0);
-    for (std::int64_t k = 0; k < num_intervals; ++k) {
-        const std::int64_t lo = boundaries[static_cast<std::size_t>(k)];
-        const std::int64_t hi = boundaries[static_cast<std::size_t>(k + 1)];
-        auto& seg = ref_segments[static_cast<std::size_t>(k)];
-        seg.assign(s.reference.begin() + static_cast<std::ptrdiff_t>(lo),
-                   s.reference.begin() + static_cast<std::ptrdiff_t>(hi));
-        ref_norms[static_cast<std::size_t>(k)] = centered_norm(seg);
-    }
-
-    const std::int64_t states = slack * num_intervals + 1;
-    auto idx = [states](std::int64_t r, std::int64_t c) -> std::size_t {
-        return static_cast<std::size_t>(r * states + c);
-    };
-    std::vector<double> best(static_cast<std::size_t>(num_intervals * states), -1.0);
-    std::vector<std::int64_t> possible(static_cast<std::size_t>(num_intervals * states), -1);
-    std::vector<std::int64_t> best_end(static_cast<std::size_t>((num_intervals - 1) * states), -1);
-    const std::size_t row_sz = to_index(row);
-    const std::size_t x_cols = to_index(x.cols);
-    const std::size_t out_cols = to_index(out.cols);
-    const double* row_ptr = x.data + row_major(row_sz, x_cols, 0);
-
-    std::int64_t start_idx = 0;
-    std::int64_t interval_start = boundaries[static_cast<std::size_t>(num_intervals - 1)] - slack;
-    std::int64_t interval_end = boundaries[static_cast<std::size_t>(num_intervals - 1)] + slack + 1;
-    const std::int64_t last_len = n - boundaries[static_cast<std::size_t>(num_intervals - 1)];
-    for (std::int64_t new_start = interval_start; new_start < interval_end && start_idx < states; ++new_start) {
-        if (new_start < 0 || n - new_start < min_len) continue;
-        std::vector<double> sample = resample_segment(row_ptr, new_start, n, last_len);
-        best[idx(0, start_idx)] = centered_correlation(
-            ref_segments[static_cast<std::size_t>(num_intervals - 1)],
-            ref_norms[static_cast<std::size_t>(num_intervals - 1)],
-            std::move(sample));
-        possible[idx(0, start_idx)] = new_start;
-        ++start_idx;
-    }
-
-    std::int64_t end_first = interval_start;
-    std::int64_t end_last = interval_end;
-    for (std::int64_t interval_idx = 1; interval_idx < num_intervals; ++interval_idx) {
-        const std::int64_t ref_idx = num_intervals - interval_idx - 1;
-        const auto& ref = ref_segments[static_cast<std::size_t>(ref_idx)];
-        const double ref_norm = ref_norms[static_cast<std::size_t>(ref_idx)];
-        const std::int64_t slack_mult = std::min(interval_idx + 1, num_intervals - interval_idx - 1);
-        const std::int64_t max_border_shift = slack * slack_mult;
-        start_idx = 0;
-        interval_start = boundaries[static_cast<std::size_t>(ref_idx)] - max_border_shift;
-        interval_end = boundaries[static_cast<std::size_t>(ref_idx)] + max_border_shift + 1;
-        std::int64_t first_valid = interval_start;
-        std::int64_t last_valid = interval_end;
-        const std::int64_t target_len = boundaries[static_cast<std::size_t>(ref_idx + 1)]
-                                      - boundaries[static_cast<std::size_t>(ref_idx)];
-        for (std::int64_t new_start = interval_start; new_start < interval_end && start_idx < states; ++new_start) {
+    // value[i][P - lo[i]]: best summed correlation of a path ending at P;
+    // pred[i]: its boundary i - 1.
+    std::vector<std::vector<double>> value(to_index(segments + 1));
+    std::vector<std::vector<std::int64_t>> pred(to_index(segments + 1));
+    value[0].assign(1, 0.0);
+    std::vector<double> target, sample;
+    for (std::int64_t seg = 0; seg < segments; ++seg) {
+        const std::int64_t len_t = layout.length[to_index(seg)];
+        const std::int64_t points = len_t + 1;
+        const std::int64_t t0 = layout.boundary[to_index(seg)];
+        target.assign(s.reference.begin() + t0, s.reference.begin() + t0 + points);
+        double t_mean = 0.0;
+        for (double v : target) t_mean += v;
+        t_mean /= static_cast<double>(points);
+        double t_norm = 0.0;
+        for (double& v : target) {
+            v -= t_mean;
+            t_norm += v * v;
+        }
+        t_norm = std::sqrt(t_norm);
+        const std::int64_t nodes = hi[to_index(seg + 1)] - lo[to_index(seg + 1)] + 1;
+        auto& next_value = value[to_index(seg + 1)];
+        auto& next_pred = pred[to_index(seg + 1)];
+        next_value.assign(to_index(nodes), -std::numeric_limits<double>::infinity());
+        next_pred.assign(to_index(nodes), -1);
+        sample.resize(to_index(points));
+        for (std::int64_t node = 0; node < nodes; ++node) {
+            const std::int64_t end = lo[to_index(seg + 1)] + node;
             bool any = false;
-            double best_val = -std::numeric_limits<double>::infinity();
-            std::int64_t chosen_end = -1;
-            for (std::int64_t len = std::max(min_len, segment_len - slack);
-                 len <= segment_len + slack; ++len) {
-                const std::int64_t new_end = new_start + len;
-                if (new_start < 0 || new_end > n || new_end < end_first || new_end >= end_last) continue;
-                const std::int64_t prev_col = new_end - end_first;
-                if (prev_col < 0 || prev_col >= states) continue;
-                std::vector<double> sample = resample_segment(row_ptr, new_start, new_end, target_len);
-                const double corr = centered_correlation(ref, ref_norm, std::move(sample));
-                const double cumulative = corr + best[idx(interval_idx - 1, prev_col)];
-                if (cumulative > best_val) {
-                    best_val = cumulative;
-                    chosen_end = new_end;
+            double best = -std::numeric_limits<double>::infinity();
+            std::int64_t best_start = -1;
+            for (std::int64_t k = -slack; k <= slack; ++k) {
+                const std::int64_t len_x = len_t + k;
+                const std::int64_t start = end - len_x;
+                if (start < lo[to_index(seg)] || start > hi[to_index(seg)]) continue;
+                // cow.m InterpCoeff: p = j * len_x / len_t + 1 (1-based), left
+                // point floor(p) capped at len_x, fraction p - left.
+                double sum = 0.0, sum_sq = 0.0, dot = 0.0;
+                for (std::int64_t j = 0; j < points; ++j) {
+                    const double p = static_cast<double>(j * len_x) / static_cast<double>(len_t) + 1.0;
+                    std::int64_t left = static_cast<std::int64_t>(std::floor(p));
+                    if (p >= static_cast<double>(len_x + 1)) left = len_x;
+                    const double frac = p - static_cast<double>(left);
+                    const std::int64_t at_x = start + left - 1;
+                    const double v = xr[at_x] + frac * (xr[at_x + 1] - xr[at_x]);
+                    sample[to_index(j)] = v;
+                    sum += v;
+                    sum_sq += v * v;
                 }
-                any = true;
+                const double mean = sum / static_cast<double>(points);
+                for (std::int64_t j = 0; j < points; ++j) dot += target[to_index(j)] * sample[to_index(j)];
+                double cc = dot / (t_norm * std::sqrt(sum_sq - static_cast<double>(points) * mean * mean));
+                if (!std::isfinite(cc)) cc = 0.0;
+                const double cost = value[to_index(seg)][to_index(start - lo[to_index(seg)])] + cc;
+                if (!any || cost > best) {
+                    best = cost;
+                    best_start = start;
+                    any = true;
+                }
             }
-            if (!any) {
-                if (new_start == interval_start) ++first_valid;
-                continue;
-            }
-            last_valid = new_start;
-            possible[idx(interval_idx, start_idx)] = new_start;
-            best_end[idx(interval_idx - 1, start_idx)] = chosen_end;
-            best[idx(interval_idx, start_idx)] = best_val;
-            ++start_idx;
-        }
-        end_first = first_valid;
-        end_last = last_valid + 1;
-    }
-
-    std::vector<std::int64_t> path(static_cast<std::size_t>(num_intervals + 1), 0);
-    path.front() = 0;
-    path.back() = n;
-    std::int64_t best_col = 0;
-    double best_value = -std::numeric_limits<double>::infinity();
-    for (std::int64_t c = 0; c < states; ++c) {
-        if (best[idx(num_intervals - 1, c)] > best_value) {
-            best_value = best[idx(num_intervals - 1, c)];
-            best_col = c;
-        }
-    }
-    const std::int64_t back_base = num_intervals - 1;
-    for (std::int64_t i = 1; i < num_intervals; ++i) {
-        const std::int64_t r = back_base - i;
-        const std::int64_t border = best_end[idx(r, best_col)];
-        path[static_cast<std::size_t>(i)] = border;
-        for (std::int64_t c = 0; c < states; ++c) {
-            if (possible[idx(r, c)] == border) {
-                best_col = c;
-                break;
+            if (any) {
+                next_value[to_index(node)] = best;
+                next_pred[to_index(node)] = best_start;
             }
         }
     }
-
-    for (std::int64_t k = 0; k < num_intervals; ++k) {
-        const std::int64_t src_lo = path[static_cast<std::size_t>(k)];
-        const std::int64_t src_hi = path[static_cast<std::size_t>(k + 1)];
-        const std::int64_t dst_lo = boundaries[static_cast<std::size_t>(k)];
-        const std::int64_t dst_hi = boundaries[static_cast<std::size_t>(k + 1)];
-        const std::int64_t dst_len = dst_hi - dst_lo;
-        std::vector<double> segment = resample_segment(row_ptr, src_lo, src_hi, dst_len);
-        for (std::int64_t j = 0; j < dst_len; ++j) {
-            out.data[row_major(row_sz, out_cols, to_index(dst_lo + j))] =
-                segment[static_cast<std::size_t>(j)];
+    std::vector<std::int64_t> warp(to_index(segments + 1));
+    warp[to_index(segments)] = n - 1;
+    for (std::int64_t i = segments; i > 0; --i) {
+        warp[to_index(i - 1)] = pred[to_index(i)][to_index(warp[to_index(i)] - lo[to_index(i)])];
+    }
+    for (std::int64_t seg = 0; seg < segments; ++seg) {
+        const std::int64_t len_t = layout.length[to_index(seg)];
+        const std::int64_t start = warp[to_index(seg)];
+        const std::int64_t len_x = warp[to_index(seg + 1)] - start;
+        const std::int64_t t0 = layout.boundary[to_index(seg)];
+        for (std::int64_t j = 0; j <= len_t; ++j) {
+            // interp1(1:len_x + 1, x(start..), j / len_t * len_x + 1), linear.
+            const double pos = static_cast<double>(j) / static_cast<double>(len_t) * static_cast<double>(len_x);
+            std::int64_t left = static_cast<std::int64_t>(std::floor(pos));
+            if (left > len_x - 1) left = len_x - 1;
+            const double frac = pos - static_cast<double>(left);
+            const double a = xr[start + left];
+            orow[t0 + j] = a + frac * (xr[start + left + 1] - a);
         }
     }
 }

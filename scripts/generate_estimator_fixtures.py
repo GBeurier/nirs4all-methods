@@ -134,6 +134,9 @@ def explicit_params(cls) -> dict:
         params["window_size"] = 20  # IRF also has a window_size
     if cls is roles.EMCUVE:
         params["noise_features"] = 12  # 50 noise columns swamp 12 real ones
+    if cls is roles.CorrelationOptimizedWarping:
+        # cow.m refuses a segment longer than the 12 columns (default 32).
+        params.update(interval_size=5, max_shift=2)
     if cls._method_id.startswith("aom_pop."):
         params.pop("alphas", None)  # the AOM Ridge grids keep their defaults
     return params

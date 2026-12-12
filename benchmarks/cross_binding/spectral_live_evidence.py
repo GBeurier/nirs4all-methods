@@ -2211,37 +2211,56 @@ def exhaustive_dtw(reference, evaluation):
     return np.stack(aligned)
 
 def exhaustive_cow(reference, evaluation, width, slack):
+    """Enumerate every warping of the authors' COW (cow.m) and keep the unique best one.
+
+    Segments of ``width`` intervals share their boundary points (``N = (n - 1) // width``, remainder in the last
+    segment); boundary i lies within ``slack * min(i, N - i)`` of its target position and every sample segment has
+    ``L - slack .. L + slack`` intervals. Each sample segment is interpolated onto its target segment and scored by
+    the Pearson correlation; the summed correlation must have a unique maximum.
+    """
     from itertools import pairwise, product
 
-    segments = len(reference) // width
-    layouts = [
-        np.r_[0, np.cumsum(lengths)]
-        for lengths in product(
-            range(max(3, width - slack), width + slack + 1), repeat=segments
+    n = len(reference)
+    segments = (n - 1) // width
+    lengths = [width] * segments
+    lengths[-1] += (n - 1) % width
+    bounds = np.r_[0, np.cumsum(lengths)]
+    interior = [
+        range(
+            bounds[i] - slack * min(i, segments - i),
+            bounds[i] + slack * min(i, segments - i) + 1,
         )
-        if sum(lengths) == len(reference)
+        for i in range(1, segments)
     ]
+    layouts = [
+        np.r_[0, inner, n - 1]
+        for inner in product(*interior)
+        if all(
+            abs((stop - start) - length) <= slack
+            for (start, stop), length in zip(
+                pairwise(np.r_[0, inner, n - 1]), lengths, strict=True
+            )
+        )
+    ]
+    targets = [reference[lo : hi + 1] for lo, hi in pairwise(bounds)]
     aligned = []
-    target = reference.reshape(segments, width)
     for row in evaluation:
         warped = [
-            np.stack(
-                [
-                    np.interp(
-                        np.linspace(start, stop - 1, width),
-                        np.arange(start, stop),
-                        row[start:stop],
-                    )
-                    for start, stop in pairwise(layout)
-                ]
-            )
+            [
+                np.interp(
+                    np.linspace(start, stop, length + 1),
+                    np.arange(start, stop + 1),
+                    row[start : stop + 1],
+                )
+                for (start, stop), length in zip(pairwise(layout), lengths, strict=True)
+            ]
             for layout in layouts
         ]
         scores = np.array(
             [
                 sum(
-                    np.corrcoef(ref, seg)[0, 1]
-                    for ref, seg in zip(target, option, strict=True)
+                    np.corrcoef(target, segment)[0, 1]
+                    for target, segment in zip(targets, option, strict=True)
                 )
                 for option in warped
             ]
@@ -2249,7 +2268,8 @@ def exhaustive_cow(reference, evaluation, width, slack):
         best, runner_up = np.argsort(scores)[-2:][::-1]
         if scores[best] - scores[runner_up] <= 1e-10:
             raise ValueError("COW evaluation needs a unique maximizing layout")
-        aligned.append(warped[best].ravel())
+        option = warped[best]
+        aligned.append(np.concatenate([option[0], *[segment[1:] for segment in option[1:]]]))
     return np.stack(aligned)
 
 def alignment_cases(x):
@@ -2339,8 +2359,8 @@ def alignment_cases(x):
         )
 
     for segments, width, slack in ((2, 6, 2), (3, 5, 1), (4, 4, 1)):
-        reference = rng.normal(size=segments * width)
-        evaluation = rng.normal(size=(4, segments * width))
+        reference = rng.normal(size=segments * width + 1)
+        evaluation = rng.normal(size=(4, segments * width + 1))
         yield case(
             "cow_align",
             f"width-{width}-slack-{slack}",

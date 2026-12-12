@@ -109,14 +109,13 @@ def test_icoshift_refuses_an_interval_not_longer_than_the_shift():
     not sources.available("warping/WarpingTB.zip"),
     reason="WarpingTB is not in the published sources directory",
 )
-@pytest.mark.xfail(
-    strict=True,
-    reason="cow.m shares boundary points between segments (Seg points, N = floor((n-1)/(Seg-1)) segments); the native "
-    "partitions the axis into disjoint half-open segments. Closest mapping (n = 65, native width 16 = Seg 17, slack 3): "
-    "max abs difference 0.26.",
+@pytest.mark.parametrize(
+    ("n", "interval_size", "slack", "seed"),
+    [(65, 16, 3, 5), (61, 20, 4, 6), (100, 10, 3, 8), (120, 25, 5, 9), (200, 40, 8, 12)],
+    ids=lambda value: str(value),
 )
-def test_cow_matches_the_authors_code():
-    x = np.linspace(0, 1, 65)
+def test_cow_matches_the_authors_code(n, interval_size, slack, seed):
+    x = np.linspace(0, 1, n)
 
     def spectrum(shift):
         return sum(
@@ -129,17 +128,58 @@ def test_cow_matches_the_authors_code():
             )
         )
 
-    rng = np.random.default_rng(5)
+    rng = np.random.default_rng(seed)
     reference = spectrum(0.0)
     evaluate = np.stack(
-        [spectrum(s) + rng.normal(0, 0.005, 65) for s in (0.03, -0.04, 0.02)]
+        [spectrum(s) + rng.normal(0, 0.005, n) for s in (0.03, -0.04, 0.02)]
     )
     native = alignment.native_alignment(
         "CorrelationOptimizedWarping",
         reference,
         evaluate,
-        interval_size=16,
-        max_shift=3,
+        interval_size=interval_size,
+        max_shift=slack,
     )
-    run = alignment.cow_authors(reference, evaluate, segment=17, slack=3)
+    run = alignment.cow_authors(
+        reference, evaluate, segment=interval_size + 1, slack=slack
+    )
     assert runtime.compare(native, run.outputs["corrected"]).within_budget
+
+
+@pytest.mark.skipif(not runtime.octave_available(), reason="GNU Octave is absent")
+@pytest.mark.skipif(
+    not sources.available("warping/WarpingTB.zip"),
+    reason="WarpingTB is not in the published sources directory",
+)
+def test_cow_matches_the_authors_code_on_unstructured_rows():
+    rng = np.random.default_rng(4)
+    for n, interval_size, slack in ((60, 10, 3), (47, 8, 2), (115, 11, 5)):
+        reference = rng.normal(size=n)
+        evaluate = rng.laplace(size=(4, n))
+        native = alignment.native_alignment(
+            "CorrelationOptimizedWarping",
+            reference,
+            evaluate,
+            interval_size=interval_size,
+            max_shift=slack,
+        )
+        run = alignment.cow_authors(
+            reference, evaluate, segment=interval_size + 1, slack=slack
+        )
+        assert runtime.compare(native, run.outputs["corrected"]).within_budget
+
+
+def test_cow_refuses_the_layouts_the_authors_refuse():
+    from n4m._errors import N4MError
+
+    reference = np.linspace(0.0, 1.0, 20) ** 2
+    evaluate = reference[None, :] + 0.1
+    for interval_size, slack in ((20, 2), (5, 3)):
+        with pytest.raises(N4MError, match="INVALID_ARGUMENT"):
+            alignment.native_alignment(
+                "CorrelationOptimizedWarping",
+                reference,
+                evaluate,
+                interval_size=interval_size,
+                max_shift=slack,
+            )

@@ -830,8 +830,13 @@ TRANSFORMER_PARAMS = {
 }
 
 
+# cow.m refuses a segment longer than the spectrum (default interval_size 32).
+CLASS_PARAMS = {"CorrelationOptimizedWarping": {"interval_size": 5, "max_shift": 2}}
+
+
 def transformer(cls):
-    return cls(**{k: v for k, v in TRANSFORMER_PARAMS.items() if k in cls._param_types})
+    params = {k: v for k, v in TRANSFORMER_PARAMS.items() if k in cls._param_types}
+    return cls(**params, **CLASS_PARAMS.get(cls.__name__, {}))
 
 
 def positive_spectra(data):

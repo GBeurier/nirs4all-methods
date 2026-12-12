@@ -18,7 +18,7 @@ DTW_MAPPING = {
     "cost": "|x - y| (dist.method Euclidean on scalars)",
     "steps": "symmetric1",
 }
-# The native COW partitions the axis into disjoint segments; cow.m shares the boundary points between neighbours.
+# The native COW uses cow.m's layout: segments of interval_size intervals sharing their boundary points.
 COW_MAPPING = {
     "interval_size": "segment = interval_size + 1 points, boundaries shared",
     "max_shift": "slack",

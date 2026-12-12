@@ -25,12 +25,28 @@ parity:
   references: []
   tolerances: []
   profiles:
+    - id: "published_reference_cow_m_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Primary reference: the authors' cow.m (WarpingTB 2007-08-21, Tomasi, van den Berg and Andersson; pinned SHA-256 3b3778c1) under GNU Octave 10.3.0, Seg = interval_size + 1, Slack = max_shift, Options [0 1 0 0 0]."
+      scenario: "Gaussian-peak spectra (n 61-200, interval_size 10-40, slack 3-8, three shifted noisy rows) and unstructured normal/Laplace rows (n 47-115)."
+      output: "Entire warped spectra."
+      metric: "Per-element atol 1e-12 + rtol 1e-10; measured max abs difference 3.6e-15."
+      test: "benchmarks/cross_binding/tests/test_published_references_alignment.py:test_cow_matches_the_authors_code"
+    - id: "layout_refusal_v1"
+      operation: "fit"
+      kind: "analytic_witness"
+      reference: "cow.m refuses a segment longer than the signal and a slack with interval_size <= max_shift + 2."
+      scenario: "20 channels: interval_size 20 (21-point segment) with slack 2, and interval_size 5 with slack 3."
+      output: "N4M_ERR_INVALID_ARGUMENT."
+      metric: "Exact status."
+      test: "benchmarks/cross_binding/tests/test_published_references_alignment.py:test_cow_refuses_the_layouts_the_authors_refuse"
     - id: "numerical_witness_v1"
       operation: "transform"
       kind: "analytic_witness"
-      reference: "Exhaustive enumeration of the three admissible cuts maximizes summed centered correlations, linearly interpolating each interval."
-      scenario: "Eight features, two four-bin intervals, slack one, fixed asymmetric reference and held-out spectrum; enumerate cuts 3, 4, 5."
-      output: "Unique best cut 5, its interpolated two-segment spectrum, and refusal of wrong-width input."
+      reference: "Exhaustive enumeration of the three admissible positions of the shared middle boundary maximizes the summed Pearson correlations, linearly interpolating each segment."
+      scenario: "Nine features, two segments of four intervals sharing point 4, slack one, fixed asymmetric reference and held-out spectrum; enumerate boundaries 3, 4, 5."
+      output: "Unique best boundary 5, its interpolated two-segment spectrum, and refusal of wrong-width input."
       metric: "Binary64 allclose with 1e-14 absolute and relative tolerances; shape refusal."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_cow_agrees_with_exhaustive_two_segment_warp"
     - id: "two_segments_zero_slack"
@@ -44,8 +60,8 @@ parity:
     - id: "scoped_numerical_reference_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "Exhaustive enumeration of the summed segmentwise Pearson correlation objective from Nielsen et al. (https://doi.org/10.1016/S0021-9673(98)00021-1) using NumPy interpolation."
-      scenario: "Four query spectra per profile, two to four equal reference segments, slack 1 and 2, unique maximizing cuts."
+      reference: "Secondary: exhaustive enumeration of every admissible cow.m warping (shared boundaries, boundary i within slack*min(i, N-i)) with the summed segmentwise Pearson correlation objective of Nielsen et al. (https://doi.org/10.1016/S0021-9673(98)00021-1) and NumPy interpolation."
+      scenario: "Four query spectra per profile, two to four reference segments, slack 1 and 2, unique maximizing warpings."
       output: "Entire held-out transformed spectra."
       metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
       test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_cow_exhaustive_correlation"
@@ -55,8 +71,10 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+publications:
+  - "Nielsen, N.-P. V., Carstensen, J. M. & Smedsgaard, J. (1998). Aligning of single and multiple wavelength chromatographic profiles for chemometric data analysis using correlation optimised warping. Journal of Chromatography A 805(1-2), 17-35. https://doi.org/10.1016/S0021-9673(98)00021-1"
+  - "Tomasi, G., van den Berg, F. & Andersson, C. (2004). Correlation optimized warping and dynamic time warping as preprocessing methods for chromatographic data. Journal of Chemometrics 18(5), 231-241. https://doi.org/10.1002/cem.859"
+notes: "Correlation optimized warping as the authors' cow.m: segments of interval_size intervals sharing their boundary points (remainder in the last), boundary i within max_shift*min(i, N-i), candidate segments of L +/- max_shift intervals interpolated to the reference segment and scored by Pearson correlation, first maximum kept, warped segments interpolated back. Refuses a segment longer than the spectrum and interval_size <= max_shift + 2, as cow.m. Primary reference: cow.m under Octave (agreement within 3.6e-15). Methods 1.7.0 replaced the former disjoint-segment layout and global-shift fallback."
 c_surface:
   - "n4m_transform_cow_align_create"
   - "n4m_transform_cow_align_destroy"

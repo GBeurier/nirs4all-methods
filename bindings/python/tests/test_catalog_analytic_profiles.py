@@ -139,22 +139,24 @@ def test_dtw_recovers_a_zero_cost_plateau_warp():
 
 
 def test_cow_agrees_with_exhaustive_two_segment_warp():
-    reference = np.array([0.0, 1.0, 4.0, 2.0, 0.0, 0.0, 1.0, 3.0])
-    shifted = np.array([0.0, 0.0, 1.0, 4.0, 2.0, 0.0, 0.0, 3.0])
+    # cow.m layout: interval_size 4 on 9 points gives two segments of 4 intervals sharing
+    # the boundary point 4, which slack 1 moves to 3, 4 or 5.
+    reference = np.array([0.0, 1.0, 4.0, 2.0, 0.0, 0.0, 1.0, 3.0, 1.0])
+    shifted = np.array([0.0, 0.0, 1.0, 4.0, 2.0, 0.0, 0.0, 3.0, 1.0])
 
     def warp(segment):
         return np.interp(
-            np.linspace(0, len(segment) - 1, 4), np.arange(len(segment)), segment
+            np.linspace(0, len(segment) - 1, 5), np.arange(len(segment)), segment
         )
 
     scores = {}
     for cut in (3, 4, 5):
-        sides = (warp(shifted[:cut]), warp(shifted[cut:]))
+        sides = (warp(shifted[: cut + 1]), warp(shifted[cut:]))
         rho = sum(
             np.corrcoef(ref, side)[0, 1]
-            for ref, side in zip((reference[:4], reference[4:]), sides, strict=True)
+            for ref, side in zip((reference[:5], reference[4:]), sides, strict=True)
         )
-        scores[cut] = rho, np.concatenate(sides)
+        scores[cut] = rho, np.concatenate((sides[0], sides[1][1:]))
     best = max(scores, key=lambda cut: scores[cut][0])
     assert best == 5
     method = roles.CorrelationOptimizedWarping(
@@ -165,7 +167,7 @@ def test_cow_agrees_with_exhaustive_two_segment_warp():
         method.transform([shifted]), [scores[best][1]], rtol=1e-14, atol=1e-14
     )
     with pytest.raises(N4MError, match="SHAPE_MISMATCH"):
-        method.transform([shifted[:7]])
+        method.transform([shifted[:8]])
 
 
 def test_fused_sparse_pls_three_feature_fusion_has_closed_form():

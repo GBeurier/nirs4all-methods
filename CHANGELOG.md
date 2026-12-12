@@ -117,6 +117,19 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Fixed
 
+- Correlation optimized warping (`preprocessing.alignment.cow_align`)
+  implements the authors' cow.m (Nielsen, Carstensen and Smedsgaard 1998;
+  Tomasi, van den Berg and Andersson 2004): segments of `interval_size`
+  intervals share their boundary points (remainder in the last segment),
+  boundary i moves within `max_shift`·min(i, N − i), candidate segments of
+  L ± `max_shift` intervals are interpolated to the reference segment and
+  scored by Pearson correlation, and the dynamic program keeps the first
+  maximum. The native used disjoint segments with independent ends and a
+  global cross-correlation fallback (max abs 0.26 from cow.m on a
+  Gaussian-peak case); it now agrees with cow.m under Octave within
+  3e-15. A segment longer than the spectrum or `interval_size` ≤
+  `max_shift` + 2 is refused (`N4M_ERR_INVALID_ARGUMENT` at fit and state
+  import), as by cow.m.
 - icoshift (`preprocessing.alignment.icoshift_align`) implements the
   interval step of the authors' icoshift 3.0 (Savorani, Tomasi and Engelsen
   2010): zero-padded raw cross-product of the interval with the reference

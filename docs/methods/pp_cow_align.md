@@ -34,29 +34,29 @@ Source signature: [`CorrelationOptimizedWarping(reference = None, interval_size:
 
 ### Bibliographic source
 
-Nielsen, Carstensen & Smedsgaard (1998), *Aligning of single and multiple wavelength chromatographic profiles for chemometric data analysis using correlation optimised warping*, Journal of Chromatography A 805(1–2), 17–35, https://doi.org/10.1016/S0021-9673(98)00021-1. Tomasi, van den Berg & Andersson (2004), *Correlation optimized warping and dynamic time warping as preprocessing methods for chromatographic data*, Journal of Chemometrics 18(5), 231–241, https://doi.org/10.1002/cem.859, describe the MATLAB implementation used as the published reference.
+Nielsen, N.-P. V., Carstensen, J. M. & Smedsgaard, J. (1998), *Aligning of single and multiple wavelength chromatographic profiles for chemometric data analysis using correlation optimised warping*, Journal of Chromatography A 805(1–2), 17–35, https://doi.org/10.1016/S0021-9673(98)00021-1. Tomasi, G., van den Berg, F. & Andersson, C. (2004), *Correlation optimized warping and dynamic time warping as preprocessing methods for chromatographic data*, Journal of Chemometrics 18(5), 231–241, https://doi.org/10.1002/cem.859, describe the authors' MATLAB implementation (cow.m) that this method follows.
 
 ### Mathematical principle
 
-The reference is divided into fixed intervals. A dynamic program moves internal sample boundaries within a slack derived from `max_shift`, tries admissible segment lengths, linearly resamples each candidate to the reference interval width, and maximizes cumulative centered correlation before backtracking the best warping path.
+With n channels and `interval_size` w, the reference is cut into N = ⌊(n − 1)/w⌋ segments of w intervals (w + 1 points) that share their boundary points; the remainder joins the last segment. The first and last boundaries are fixed, and boundary i may move within `max_shift`·min(i, N − i) channels of its reference position. A sample segment ending at a candidate boundary has L + k intervals, k = −`max_shift` … `max_shift`, where L is the reference segment length; it is linearly interpolated to L + 1 points and scored by its Pearson correlation with the reference segment (0 when undefined). A dynamic program maximises the summed correlation over the boundary path (the first maximum, i.e. the shortest candidate segment, wins a tie), and each warped sample segment is linearly interpolated back onto its reference segment.
 
 ### Appropriate uses
 
-Correcting local wavelength-axis displacement while preserving a common output grid, for example before multivariate calibration across instrument sessions.
+Correcting local axis displacement while preserving a common output grid, for example aligning chromatographic or spectral profiles before multivariate calibration.
 
 ### Limits and validation
 
-This compact API couples slack to `max_shift` and fixes other classical COW choices. Setting `max_shift=0` preserves the input spectrum, including when several segments are fitted. Piecewise linear resampling can smooth narrow peaks, short spectra fall back to global cross-correlation shifting, and a poor reference can induce an incorrect path.
+The slack is `max_shift` and the correlation power is 1; cow.m's band constraint, equal-segment option and per-segment lengths are not offered. As in cow.m, a segment of w + 1 points longer than the spectrum and a slack with w ≤ `max_shift` + 2 are refused (`max_shift` = 0 returns the input unchanged). Piecewise linear interpolation can smooth narrow peaks, and a poor reference can induce an incorrect path. Methods releases before 1.7.0 used disjoint segments with independent ends and a global-shift fallback, and differ from this definition.
 
 ### Implementation
 
-`n4m.transform.alignment.CorrelationOptimizedWarping` uses `n4m_transform_cow_align_*`; the current algorithm is implemented in `cpp/src/c_api/c_api_advanced.cpp`.
+`n4m.transform.alignment.CorrelationOptimizedWarping` and the generic role use `n4m_transform_cow_align_*`; the dynamic program is in `cpp/src/c_api/c_api_advanced.cpp`. Primary reference: the authors' cow.m (WarpingTB, 2007-08-21) under GNU Octave 10.3, Seg = w + 1, Slack = `max_shift`, Options [0 1 0 0 0]; agreement within 3e-15 (worst budget ratio 1.3e-4) on Gaussian-peak spectra of 50 to 200 channels (w 7 to 40, slack 1 to 8) and on unstructured rows. Secondary: the exhaustive enumeration of every admissible cow.m warping with NumPy interpolation and Pearson correlation (equivalent).
 
 The ABI-2 implementation is the `n4m_transform_cow_align_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
-https://doi.org/10.1016/S0021-9673(98)00021-1; https://doi.org/10.1002/cem.859; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+https://doi.org/10.1016/S0021-9673(98)00021-1; https://doi.org/10.1002/cem.859; https://sid.erda.dk/share_redirect/B83t79Rsim/WarpingTB.zip; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 
 ---

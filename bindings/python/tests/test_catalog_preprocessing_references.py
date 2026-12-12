@@ -472,47 +472,56 @@ def test_dtw_exhaustive_absolute_distance(width, check):
 
 @pytest.mark.parametrize("n_segments,width,slack", [(2, 6, 2), (3, 5, 1), (4, 4, 1)])
 def test_cow_exhaustive_correlation(n_segments, width, slack, check):
+    """Every cow.m warping: shared boundary points, boundary i within slack * min(i, N - i)."""
     rng = np.random.default_rng(410)
-    n = n_segments * width
+    n = n_segments * width + 1
     reference = rng.normal(size=n)
     data = rng.normal(size=(4, n))
-    widths = range(max(3, width - slack), width + slack + 1)
-    candidates = [
-        np.r_[0, np.cumsum(ws)]
-        for ws in product(widths, repeat=n_segments)
-        if sum(ws) == n
+    targets = [reference[k * width : (k + 1) * width + 1] for k in range(n_segments)]
+    interior = [
+        range(
+            k * width - slack * min(k, n_segments - k),
+            k * width + slack * min(k, n_segments - k) + 1,
+        )
+        for k in range(1, n_segments)
     ]
-    target = reference.reshape(n_segments, width)
+    candidates = [
+        np.r_[0, inner, n - 1]
+        for inner in product(*interior)
+        if all(
+            abs(stop - start - width) <= slack
+            for start, stop in pairwise(np.r_[0, inner, n - 1])
+        )
+    ]
     expected = []
     for row in data:
 
         def interpolated(row, boundaries):
-            return np.stack(
-                [
-                    np.interp(
-                        np.linspace(start, stop - 1, width),
-                        np.arange(start, stop),
-                        row[start:stop],
-                    )
-                    for start, stop in pairwise(boundaries)
-                ]
-            )
+            return [
+                np.interp(
+                    np.linspace(start, stop, width + 1),
+                    np.arange(start, stop + 1),
+                    row[start : stop + 1],
+                )
+                for start, stop in pairwise(boundaries)
+            ]
 
         warped = [interpolated(row, cuts) for cuts in candidates]
         scores = [
-            sum(np.corrcoef(ref, seg)[0, 1] for ref, seg in zip(target, option))
+            sum(np.corrcoef(ref, seg)[0, 1] for ref, seg in zip(targets, option))
             for option in warped
         ]
         best, second = np.argsort(scores)[-2:][::-1]
         assert scores[best] - scores[second] > 1e-10
-        expected.append(warped[best].ravel())
+        option = warped[best]
+        expected.append(np.concatenate([option[0], *[seg[1:] for seg in option[1:]]]))
     model = roles.CorrelationOptimizedWarping(
         reference=reference, interval_size=width, max_shift=slack
     )
     check(
         model.fit([reference]).transform(data),
         expected,
-        reference="Exhaustive window layouts with NumPy interpolation and Pearson correlation",
+        reference="Exhaustive cow.m warpings with NumPy interpolation and Pearson correlation",
         seed=410,
     )
 

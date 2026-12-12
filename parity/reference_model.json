@@ -2070,13 +2070,27 @@
   "preprocessing.alignment.cow_align": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-exhaustive-layouts-cow",
-    "language": "Python",
-    "implementation": "NumPy exhaustive layouts (COW)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "octave-authors-cow-m",
+    "language": "GNU Octave",
+    "implementation": "authors' cow.m (WarpingTB; Tomasi, van den Berg and Andersson)",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "WarpingTB cow.m 2007-08-21 (University of Copenhagen, pinned SHA-256 3b3778c1) under GNU Octave 10.3.0: Seg = interval_size + 1 points (boundaries shared), Slack = max_shift, Options [0 1 0 0 0]. Measured on Gaussian-peak spectra (n 50-200, interval_size 7-40, slack 1-8; 9 layouts x 3 rows) and on unstructured normal/Laplace rows (n 47-115): max abs difference 3.6e-15, worst budget ratio 1.3e-4. A segment longer than the spectrum or interval_size <= max_shift + 2 is refused by both. Before Methods 1.7.0 the native used disjoint segments with independent ends and a global-shift fallback (max abs difference 0.26)."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-numpy-exhaustive-layouts-cow",
+     "language": "Python",
+     "implementation": "NumPy exhaustive layouts (COW)",
+     "match": [
+      "NumPy exhaustive layouts (COW)"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Every admissible cow.m warping (shared boundaries, boundary i within slack*min(i, N-i), segment lengths L +/- slack) enumerated with NumPy linear interpolation and Pearson correlation, unique maximum required; agrees with the native within 5e-15 on 13- to 17-channel random rows (Methods 1.7.0)."
+    }
+   ]
   },
   "preprocessing.alignment.dtw_align": {
    "stochastic": false,
