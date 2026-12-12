@@ -47,7 +47,7 @@ Source signature: [`AirPLS(lam: float = 1000000.0, max_iter: int = 50, tol: floa
 
 ### Bibliographic source
 
-Zhang, Z.-M., Chen, S. & Liang, Y.-Z. (2010), *Baseline correction using adaptive iteratively reweighted penalized least squares*, Analyst 135(5), 1138–1146, https://doi.org/10.1039/B922045C.
+- Zhang, Z.-M., Chen, S. & Liang, Y.-Z. (2010). Baseline correction using adaptive iteratively reweighted penalized least squares. Analyst 135(5), 1138-1146. https://doi.org/10.1039/B922045C
 
 ### Mathematical principle
 
