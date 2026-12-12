@@ -867,8 +867,8 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{standardize}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{start}{Native parameter (int); defaults come from the n4m manifest.}
 \item{std_penalty}{Native parameter (double); defaults come from the n4m manifest.}
-\item{stop_rule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{step}{Native parameter (int); defaults come from the n4m manifest.}
+\item{stop_rule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{strategy}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{stray_light}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{stray_light_fraction}{Native parameter (double); defaults come from the n4m manifest.}

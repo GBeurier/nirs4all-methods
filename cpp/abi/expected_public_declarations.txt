@@ -785,10 +785,10 @@ n4m_status_t n4m_transform_icoshift_align_fit( n4m_pp_icoshift_align_handle_t* h
 n4m_status_t n4m_transform_icoshift_align_is_fitted( const n4m_pp_icoshift_align_handle_t* handle, int* out_fitted);
 n4m_status_t n4m_transform_icoshift_align_transform( const n4m_pp_icoshift_align_handle_t* handle, n4m_matrix_view_t X, n4m_matrix_view_t out);
 n4m_status_t n4m_transform_imodpoly_create(n4m_pp_imodpoly_handle_t** out, int32_t polyorder, int32_t max_iter, double tol);
+n4m_status_t n4m_transform_imodpoly_create_v2(n4m_pp_imodpoly_handle_t** out, int32_t polyorder, int32_t max_iter, double tol, int32_t mask_initial_peaks, int32_t deviation_points);
 void n4m_transform_imodpoly_destroy(n4m_pp_imodpoly_handle_t* handle);
 n4m_status_t n4m_transform_imodpoly_transform( const n4m_pp_imodpoly_handle_t* handle, n4m_matrix_view_t X, n4m_matrix_view_t out);
 n4m_status_t n4m_transform_kbins_discretizer_create(n4m_pp_kbins_disc_handle_t** out, int32_t n_bins, int32_t strategy);
-n4m_status_t n4m_transform_imodpoly_create_v2(n4m_pp_imodpoly_handle_t** out, int32_t polyorder, int32_t max_iter, double tol, int32_t mask_initial_peaks, int32_t deviation_points);
 void n4m_transform_kbins_discretizer_destroy(n4m_pp_kbins_disc_handle_t* h);
 n4m_status_t n4m_transform_kbins_discretizer_fit(n4m_pp_kbins_disc_handle_t* h, n4m_matrix_view_t X);
 n4m_status_t n4m_transform_kbins_discretizer_is_fitted( const n4m_pp_kbins_disc_handle_t* h, int* out_fitted);
