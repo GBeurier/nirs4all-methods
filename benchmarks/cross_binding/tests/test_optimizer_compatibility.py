@@ -15,7 +15,10 @@ from benchmarks.cross_binding.model_references.optimizer_compatibility import (
     optimum_evidence,
     statsmodels_fit,
 )
-from benchmarks.cross_binding.qualification_validation import budget, warning_justification
+from benchmarks.cross_binding.qualification_validation import (
+    budget,
+    warning_justification,
+)
 from parity.generate_mixed_effects_reference import design
 
 
