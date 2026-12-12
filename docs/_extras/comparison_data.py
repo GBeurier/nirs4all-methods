@@ -154,8 +154,9 @@ def build_comparison(docs: Path, snapshot: dict) -> dict:
 
 
 def comparison_index(docs: Path) -> list[dict]:
-    """Include a new generated stub as soon as its catalogue declaration exists."""
+    """Include generated stubs and use authored titles where available."""
     from build_methods import parse_methods_catalog
+    from method_article import article
 
     directory = docs / "methods"
     entries = json.loads((directory / "comparison-index.json").read_text(encoding="utf-8"))
@@ -181,6 +182,9 @@ def comparison_index(docs: Path) -> list[dict]:
         params = (method.get("estimator") or {}).get("params", ())
         entries.append({"id": identifier, "family": method["category"], "page": page, "name": name,
                         "seedParameters": [param["name"] for param in params if param["name"] in seed_names]})
+    for entry in entries:
+        if title := article(entry["id"]).get("title"):
+            entry["name"] = title
     return entries
 
 

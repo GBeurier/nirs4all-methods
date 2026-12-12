@@ -26,7 +26,7 @@ preprocessing.alignment.cow_align:
   quantitative: true
   parameters:
     reference: Spectrum defining the alignment target. An empty reference uses the calibration mean.
-    max_shift: Maximum searched displacement from the original channel positions.
+    max_shift: Slack $s$ in the length of each segment. Boundary $i$ of $N$ segments may move by up to $s\min(i,N-i)$ channels.
     interval_size: Nominal number of channels in one wavelength alignment region.
   reference_notes: >-
     Methods releases before 1.7.0 used disjoint segments with independent ends and a global-shift fallback,
@@ -37,7 +37,7 @@ preprocessing.alignment.dtw_align:
   when_to_use: |-
     Aligning spectra with nonlinear local wavelength shifts that cannot be represented by one global offset.
 
-    Unconstrained DTW can align unrelated bands and is quadratic in spectrum length. Amplitude differences affect the path, and the result depends on the reference. The reference and the rows must have the same number of channels. Exact ties between equal-cost paths are resolved by the order above; the comparison with R dtw uses real-valued random and smooth spectra without such ties.
+    Unconstrained DTW can align unrelated bands and is quadratic in spectrum length. Amplitude differences affect the path, and the result depends on the reference. The reference and the rows must have the same number of channels. For equal-cost predecessors, prefer the diagonal, then the reference step, then the row step.
   principle: >-
     With reference $r$ and a row $x$ of the same length, the cumulative cost is $D(i,j)=|r_i-x_j|+\min(D(i-1,j),D(i,j-1),D(i-1,j-1))$
     over the full grid, with unit step weights and no band constraint (the `symmetric1` step pattern of
@@ -50,20 +50,19 @@ preprocessing.alignment.dtw_align:
   quantitative: true
   parameters:
     reference: Spectrum defining the alignment target. An empty reference uses the calibration mean.
+  reference_notes: |-
+    The comparison with R dtw uses real-valued random and smooth spectra without exact ties.
 
 preprocessing.alignment.icoshift_align:
   purpose: Align corresponding spectral bands by estimating an integer shift for each wavelength interval.
-  when_to_use: |-
-    Fast correction of piecewise-constant local channel shifts when peak order is stable.
-
-    This implements the authors' fixed-interval mode with a user-defined integer maximum shift and previous-point filling; the automatic shift search, coshift pre-alignment, NaN filling and reference-window options of icoshift 3.0 are not offered.
-
-    An interval of `max_shift` channels or fewer, the last one included, is refused, as in the authors' code.
-
-    Independent intervals may create seams and weak intervals yield unstable correlations.
+  when_to_use: >-
+    Use for fast correction of piecewise-constant channel shifts when peak order is stable.
+    Independent intervals can create seams, and weak intervals yield unstable correlations.
+    With manual lag bounds, every interval being aligned must be longer than `max_shift`.
   principle: >-
     Compare each interval with its reference by correlation over candidate shifts, then apply the winning
     shift inside the interval. Replicate interval endpoints when the shifted index falls outside the interval.
+    By default, align every interval with the manual lag bound, including the final interval.
   mathematics: >-
     For an interval indexed $0,\ldots,L-1$ and chosen shift $k$, return $y_j=x_{\min(L-1,\max(0,j+k))}$.
     A positive $k$ moves spectral content to lower channel indices.
@@ -72,8 +71,8 @@ preprocessing.alignment.icoshift_align:
     reference: Spectrum defining the alignment target. An empty reference uses the calibration mean.
     max_shift: Maximum searched displacement from the original channel positions.
     interval_size: Nominal number of channels in one wavelength alignment region.
-    tail_mode: Align the final interval or leave it unchanged.
-    lag_bounds: Search the declared maximum shift or use half the current interval length as the lag bound.
+    tail_mode: With `align`, align all intervals. With `keep_last`, copy the final interval unchanged, including when it is full-width.
+    lag_bounds: With `manual`, each aligned interval of length $L$ must satisfy $L>\mathrm{max\_shift}$. With `half_interval`, use $\lfloor L/2\rfloor$ in each direction and ignore `max_shift` for the search.
   reference_notes: >-
     Methods releases before 1.7.0 scored the mean-centred, edge-replicated window with the opposite shift
     sign and differ from this definition.
@@ -312,8 +311,8 @@ preprocessing.baselines.modpoly:
     The reference packages cite these papers but implement other stop rules; to compare with them the native adapts to their choices through compatibility options.
   principle: >-
     Repeatedly fit a least-squares polynomial to the working spectrum, clipping peak regions between fits.
-    By default compare each polynomial with the original spectrum and stop when the count of points above
-    it is zero or unchanged.
+    By default compare each polynomial with the original spectrum and count channels where the fitted
+    polynomial exceeds the original intensity. Stop when that count is zero or unchanged.
   mathematics: |-
     Let $y_0$ be the input spectrum, $p_k$ the polynomial fitted at iteration $k$ and $j$ the channel index. For original-spectrum clipping, the next fit uses the clipped spectrum $s_k$ and the count-based stop uses $c_k$.
 
@@ -563,7 +562,7 @@ preprocessing.feature_selection.flexible_svd:
     n_components: Integer projection rank or a fraction of projected calibration variance to retain.
 
 preprocessing.feature_selection.spectral_encoding:
-  purpose: Compress a spectral matrix using either local latent features or groupwise sparse fitting.
+  purpose: Compress a spectral matrix using either local SVD features or global nonnegative matrix factorization.
   when_to_use: |-
     Representing NIR spectra by local subspaces or global nonnegative factors before a downstream estimator, with encoder window, rank and overlap chosen inside training-fold validation.
 
@@ -574,24 +573,23 @@ preprocessing.feature_selection.spectral_encoding:
     LVSE centers and optionally scales each channel on training rows, then uses exact local Gram SVD bases
     over fixed or overlapping windows; small singular modes are zeroed and the retained coordinates form
     a fitted spectral representation. GCU subtracts training channel minima, applies a global scale and
-    fits nonnegative factors with NNDSVDa initialization and cyclic coordinate descent. Query rows reuse
+    fits global nonnegative factors with NNDSVDa initialization and cyclic coordinate descent without a group-sparsity penalty. Query rows reuse
     the fitted bases and scaling instead of refitting them.
   mathematics: >-
     For an LVSE window with fitted loading matrix $V$, transform the calibrated window row $z$ to $zV$.
-    For groupwise sparse fitting, approximate nonnegative scaled training data by a nonnegative factor
-    product and stop cyclic coordinate updates using relative violation.
+    For GCU, approximate the full nonnegative training matrix $Z$ by $WH$ with $W,H\geq 0$ and
+    minimize $\|Z-WH\|_F^2$ by alternating cyclic coordinate updates. Use the relative projected-gradient
+    violation to stop.
   quantitative: true
   parameters:
     max_iter: Maximum iterations for iterative solvers.
-    tol: >-
-      Relative coordinate-descent violation used to stop the groupwise sparse fit. Local SVD uses its
-      own decomposition.
+    tol: Relative projected-gradient violation used to stop GCU coordinate descent. Local SVD uses its own decomposition.
     standardize: Scale wavelength columns by their calibration standard deviations before local encoding.
     overlap: Overlap between adjacent windows used to build the local features.
     rank: Number of latent scores or factors retained by the chosen representation.
     snv: Apply rowwise scatter normalization before extracting local features.
     width: Nominal number of wavelengths in each local window.
-    kind: Choose between local SVD features and a groupwise sparse spectral representation.
+    kind: Choose local SVD features (LVSE) or global nonnegative matrix factorization (GCU).
   validation: >-
     Exact SVD on all supplied rows does not promise bitwise parity with stochastic or subsampled research
     prototypes.
@@ -608,13 +606,14 @@ preprocessing.orthogonalization.epo:
     mode forms $D$ by subtracting each sample's group mean from its repeated spectra. Regression mode
     estimates a single direction from the regression of X on a measured external parameter.
   mathematics: >-
-    If the columns of $V$ are orthonormal nuisance directions estimated from the calibration differences
-    or nuisance regression, apply $X(I-VV^\top)$ to remove their contribution to spectral matrix $X$.
+    If the columns of $V$ are orthonormal nuisance directions estimated from calibration differences
+    or nuisance regression, apply $(X-m)(I-VV^\top)+m$. Here $m$ is the calibration column mean
+    when `scale` is enabled and zero otherwise.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
-    scale: Standardize the calibration variables when estimating nuisance directions.
-    differences: Explicit matrix of spectral differences used to estimate nuisance directions.
+    scale: Apply the projection about the calibration column mean instead of the origin. There is no variance scaling.
+    differences: Choose nuisance regression on a measured external variable or group-mean differences from repeated measurements.
 
 preprocessing.orthogonalization.osc:
   purpose: Remove spectral variation orthogonal to the calibration response before fitting a predictor.
@@ -801,8 +800,9 @@ preprocessing.scaling.block_rms:
     uses a scaled sum of squares to avoid forming overflowing X_ij^2. With population-standardized columns,
     s=sqrt(p), so the block multiplier is 1/sqrt(p), where p is the block width.
   mathematics: >-
-    For calibration block $X$ with $n$ rows and $p$ channels, divide by the fitted scalar $\sqrt{\sum_{ij}X_{ij}^2/(np)}$
-    when nonzero.
+    For a calibration block $X$ with $n$ rows and $p$ channels, fit
+    $s=\sqrt{\sum_{i=1}^{n}\sum_{j=1}^{p}X_{ij}^2/n}$. Divide new rows by $s$.
+    An all-zero calibration block uses $s=1$.
   quantitative: true
   parameters: {}
   validation: >-
@@ -816,15 +816,16 @@ preprocessing.scaling.log_transform:
     A log transform has the sign and units of physical absorbance only under the corresponding measurement
     convention.
   principle: >-
-    Fit an automatic offset when the smallest calibration value is nonpositive. Apply that offset to new
-    values and replace remaining nonpositive log arguments by the configured lower value.
+    Let $m=\min_{\rm calibration}(X+a)$ for the supplied offset $a$. If `auto_offset` is enabled and
+    $m\leq 0$, increase $a$ by `min_value` minus $m$. Use the fitted offset for new values and replace
+    any remaining nonpositive log argument with `min_value`.
   mathematics: >-
     With fitted offset $a$, input $x$ and positive fallback $\epsilon$, transform $\log_b z$, where $z=x+a$
     when positive and $z=\epsilon$ otherwise, using base $b$.
   quantitative: true
   parameters:
     min_value: Positive replacement for nonpositive log arguments after applying the offset.
-    auto_offset: Increase the supplied offset if needed to make the training minimum positive.
+    auto_offset: If the minimum after the supplied offset is nonpositive, increase the offset so the shifted calibration minimum is `min_value`.
     base: Logarithm base, with zero selecting the natural logarithm.
     offset: Constant added to all intensities before taking the logarithm.
 
@@ -1318,15 +1319,14 @@ preprocessing.signal_conversion.to_absorbance:
     A positive floor maps zero or negative signals to a finite absorbance. With `epsilon=0`, zero gives positive infinity and negative input gives NaN. Reflectance absorbance is an empirical pseudo-absorbance.
   principle: Use the decadic logarithm of the fractional optical signal, with optional flooring.
   mathematics: >-
-    Percent inputs are first divided by 100. The operator then computes $A=-\log_{10}(\max(v,\epsilon))$
-    on the fraction $v$, flooring values below `epsilon` (negative values included) before the logarithm.
-    `clip_negative` is kept for compatibility and does not change the result, because the floor applies
-    in either setting.
+    First divide percentages by 100 to obtain the fraction $v$. With $\epsilon>0$, return
+    $A=-\log_{10}(\max(v,\epsilon))$. With $\epsilon=0$, return $-\log_{10}(v)$ directly.
+    Values above unit fraction can produce negative absorbance.
   quantitative: true
   parameters:
     is_percent: Divide the input by 100 before conversion.
     epsilon: Positive lower bound in fractional units. Zero selects the unfloored transform.
-    clip_negative: Enforce nonnegative absorbance for signals above the unit fraction.
+    clip_negative: Retained for compatibility. It has no effect, including on negative absorbance above unit reflectance.
   reference_notes: >-
     Astropy 7.2.0 stock Dex is equivalent with epsilon=0 and the Dex sign reversed. The finite outputs
     agree exactly on the fraction and percent stress cases.
@@ -1519,7 +1519,7 @@ preprocessing.wavelets.wavelet_features:
     Producing compact, fixed-size multiscale descriptors for classification or regression.
 
     Band summaries discard coefficient position and sign structure beyond the mean. Entropy definitions are implementation-specific and depend on family, mode, and feasible decomposition depth.
-  principle: Summarize wavelet coefficient bands with statistics of their location, spread and energy.
+  principle: Summarize wavelet coefficient bands with statistics of their location, spread, energy and entropy.
   mathematics: >-
     After multilevel DWT, every approximation/detail band contributes four values: mean, population standard
     deviation, energy $\sum c_i^2$, and either normalized-energy entropy or ten-bin histogram entropy.
@@ -1527,7 +1527,7 @@ preprocessing.wavelets.wavelet_features:
   quantitative: true
   parameters:
     family: Wavelet filter family used in the multiresolution decomposition.
-    entropy: Include a measure of how concentrated the energy is across coefficients within each band.
+    entropy: Entropy is emitted for every band. Choose normalized-energy entropy or ten-bin histogram entropy.
     mode: Boundary extension applied before filtering and downsampling.
     max_level: Maximum number of wavelet decomposition stages to retain, subject to filter and data width.
 

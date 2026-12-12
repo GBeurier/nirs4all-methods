@@ -62,8 +62,6 @@ diagnostics.bh_adjust:
     BH controls the false discovery rate under independence or positive regression dependence (PRDS) of the test statistics, not the family-wise error rate.
 
     The caller defines the family.
-
-    Six p-value vectors (ties, 0 and 1, tiny values, singleton, n up to 500) agree with the native result with maximum absolute and relative difference 0, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|.
   principle: >-
     For one family of $m$ p-values sorted ascending (stable sort) as $p_{(1)}\le\dots\le p_{(m)}$, the
     adjusted value of rank $i$ is $\min(1,\min_{j\ge i} m\,p_{(j)}/j)$. The suffix minimum runs from the
@@ -88,6 +86,8 @@ diagnostics.bh_adjust:
     Secondaries: statsmodels 0.15.0 `multipletests(method="fdr_bh")`, equivalent, maximum absolute difference 1.1e-16 on the same six vectors; NumPy sort with a monotone cumulative adjustment, equivalent (campaign record, kept as an analytic control).
 
     Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.bh_adjust`.
+
+    Six p-value vectors (ties, 0 and 1, tiny values, singleton, n up to 500) agree with the native result with maximum absolute and relative difference 0, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|.
 
 diagnostics.cluster_jaccard_matrix:
   purpose: Compare how much clusters overlap across two partitions of the same specimens.
@@ -177,12 +177,6 @@ diagnostics.explain.linear_shap:
     Exact, evaluation-free explanations of PLS, PCR, Ridge and any linear pipeline whose coefficients and intercept are expressed in the space being explained, per wavelength or over spectral groups, and as an oracle for sampled model-agnostic estimators.
 
     Valid only when the supplied coefficients represent the explained function in the explained space; coefficients of a terminal estimator after preprocessing explain the transformed features, not raw spectra. Interventional attributions ignore feature correlation, so strongly collinear wavelengths can receive large opposing values. The reference is caller supplied; inputs, coefficients, intercept and reference must be finite.
-
-    Primary: `shap.LinearExplainer` 0.51.0 with `feature_perturbation='interventional'` (the authors' code, deterministic; multi-output coefficients passed as an (n_outputs, n_features) array).
-
-    The catalog profile `interventional_affine_shap_v1` compares Ridge and PLSRegression models with the installed shap at 1e-10.
-
-    No decision is pending for this method.
   principle: |-
     For an affine model $f(z)=z\cdot B+c$ with coefficients B (features by outputs) expressed in the explained space and a reference vector r of background column means, the attribution of group g to output o is $\sum_{j\in g}B_{jo}(x_j-r_j)$ and the expected value is $r\cdot B_{:,o}+c_o$.
 
@@ -196,12 +190,18 @@ diagnostics.explain.linear_shap:
     Because the model is additive, this equals exact interventional SHAP against the background, and group sums are exact group Shapley values; attributions plus the expected value reproduce the prediction.
 
     Secondary: independent affine contributions from background column means (NumPy), equivalent (campaign record, the former primary, kept as an analytic control).
+
+    Primary: `shap.LinearExplainer` 0.51.0 with `feature_perturbation='interventional'` (the authors' code, deterministic; multi-output coefficients passed as an (n_outputs, n_features) array).
   validation: |-
     Reference implementations and parity.
 
     Three cells (one output, three outputs, a fitted scikit-learn Ridge model) agree with a maximum absolute difference of 8.9e-16 and a maximum relative difference of 7.5e-15, inside the budget |native - reference| <= 1e-12 + 1e-10 |reference|. `feature_perturbation='correlation_dependent'` is a different estimator and differs by up to 1.0 absolute on the one outside-domain cell (one output, 50 background rows); it is not claimed.
 
     Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.explain.linear_shap`.
+
+    The catalog profile `interventional_affine_shap_v1` compares Ridge and PLSRegression models with the installed shap at 1e-10.
+
+    No decision is pending for this method.
 
 diagnostics.explain.model_agnostic:
   purpose: >-
@@ -273,13 +273,14 @@ diagnostics.factor_association_exact:
     each arrangement. It returns $N$, the exact p-value $\#\{T\ge T_{obs}-\sqrt{\epsilon}\}/N$, the minimal
     attainable exact p-value $\#\{T\ge T_{max}-\sqrt{\epsilon}\}/N$ and $T_{max}$.
   mathematics: >-
-    For $n$ rows with target multiplicities $m_j$, enumerate $n!/\prod_j m_j!$ distinct arrangements.
-    For an observed statistic $T_{\rm obs}$, the exact upper-tail probability is the fraction of these
-    arrangements whose statistic is at least $T_{\rm obs}$.
+    For $n$ rows, the distinct arrangement count of either side is $n!/\prod_j m_j!$, where
+    $m_j$ counts repeated values on that side. Enumerate the side with fewer arrangements (the
+    factor in a tie). The exact upper-tail probability is $\#\{T\ge T_{\rm obs}-\sqrt{\epsilon}\}/N$,
+    where $N$ is the number enumerated and $\epsilon$ is binary64 machine epsilon.
   quantitative: true
   parameters:
     max_arrangements: Maximum number of permutations considered feasible for exact enumeration.
-    categorical: Treat the explanatory factor as categorical instead of ordinal or quantitative.
+    categorical: Treat the target as categorical and use Cramér’s $V^2$. A numerical target uses $\eta^2$.
   reference_notes: >-
     Exhaustive enumeration is limited to $N\le 10^7$ and to 250 million operations; larger spaces return
     `N4M_ERR_UNSUPPORTED`.
@@ -317,14 +318,6 @@ diagnostics.hdbscan:
     Membership is a relative strength, not a probability.
 
     Cost is quadratic in rows, and workloads above 2.5e9 distance products are refused; finite inputs with nonzero |x| in [2^-256, 2^256] and spread at most 2^32 are required.
-
-    Secondary: Python `hdbscan` 0.8.44 `HDBSCAN`, equivalent-on-domain, with `algorithm='generic'` (exact all-pairs MST) and `min_samples` equal to the native value minus one (the native counts the row itself).
-
-    On designs without tied mutual-reachability weights (separated blobs, varying density with EOM and leaf selection, pure noise) labels, membership, GLOSH scores, persistence and the condensed tree agree to 6.7e-14 absolute (4 cells, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|).
-
-    With tied weights (a continuum, duplicated rows) the hierarchies differ by tie order (2 outside-domain cells), and the package's default KD-tree algorithms already give another partition on all three tie-free designs.
-
-    No decision is pending for this method.
   principle: |-
     The core distance of a row is the Euclidean distance to its `min_samples`-th nearest row, counting the row itself.
 
@@ -349,12 +342,20 @@ diagnostics.hdbscan:
     Equal-weight MST edges keep Prim insertion order, which scikit-learn leaves unspecified, so designs with tied mutual-reachability weights have a hierarchy that depends on row order.
 
     Primary: scikit-learn 1.9.1 stable minimum spanning tree and the `hdbscan` 0.8.44 condensed tree (composed primitives, deterministic; MST edges sorted stably because the scikit-learn order of equal weights is unspecified).
+
+    Secondary: Python `hdbscan` 0.8.44 `HDBSCAN`, equivalent-on-domain, with `algorithm='generic'` (exact all-pairs MST) and `min_samples` equal to the native value minus one (the native counts the row itself).
   validation: |-
     Reference implementations and parity.
 
     The reference lane measured no new cell against it; the frozen fixture `parity/fixtures/hdbscan_v1.json` and the live test `test_hdbscan_live_pinned_c_abi` of the catalog profiles are its evidence.
 
     Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.hdbscan`.
+
+    On designs without tied mutual-reachability weights (separated blobs, varying density with EOM and leaf selection, pure noise) labels, membership, GLOSH scores, persistence and the condensed tree agree to 6.7e-14 absolute (4 cells, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|).
+
+    With tied weights (a continuum, duplicated rows) the hierarchies differ by tie order (2 outside-domain cells), and the package's default KD-tree algorithms already give another partition on all three tie-free designs.
+
+    No decision is pending for this method.
 
 diagnostics.holm_adjust:
   purpose: Control the probability of any false rejection across a family of tests.
@@ -424,7 +425,7 @@ diagnostics.local_density:
     No decision is pending for this method.
   principle: >-
     Local outlier factor compares each observation's local reachability density with the densities of
-    its neighbours. For training rows, exclude the query itself by row identity. In reference mode, compare
+    its neighbours. For training rows, exclude the query itself by row identity. In novelty mode, compare
     queries with the frozen reference population.
   mathematics: >-
     For neighbour $o$ of $x$, use reachability distance $\max(d_k(o),\|x-o\|_2)$, where $d_k(o)$ is the
@@ -433,9 +434,8 @@ diagnostics.local_density:
   quantitative: true
   parameters:
     n_neighbors: Fixed neighbourhood size for LOF, capped at the reference population size minus one.
-    valid_mask: Eligibility mask marking values that contribute to spectral statistics.
-    mode: >-
-      Score the calibration population against itself or score new spectra against a frozen reference.
+    valid_mask: Optional completeness mask. Every supplied entry must be one.
+    mode: Training scores the calibration population against itself. Novelty scores new spectra against a frozen reference.
   reference_notes: |-
     Primary: scikit-learn 1.9.1 `LocalOutlierFactor` (established package, deterministic), compared on negated scores in training and novelty mode with an exact unavailability boundary for identical rows (absolute and relative tolerance 1e-9, catalog profile `independent_diagnostics_v1`); the reference lane measured no new cell against it.
 
@@ -629,21 +629,18 @@ diagnostics.pls_monitoring:
   when_to_use: |-
     Process or instrument monitoring with paired score-leverage and X-residual alarms from a PLS model of reference (phase-one) data.
 
-    Control limits are empirical reference quantiles, so a small reference set limits their resolution, and the reference statistics are in-sample for the PLS model fitted on the same rows. The PLS model needs the reference responses; at least two reference rows are required, a zero score variance is an error, and `alpha` must lie in $(0,1)$. The default flags standardize X and Y; the centring and scaling flags change $T^2$ and $Q$ and must follow the intended convention.
-
-    Four cells with one to three components and tail probabilities 0.01, 0.05 and 0.10 passed (max absolute 4.98e-13).
-
-    Stock moment-based limits differ by up to 3.82, and uncentered stock T² differs by up to 35.
+    The default limits are empirical reference quantiles, whose resolution depends on the reference set size, and the reference statistics are in-sample for the PLS model fitted on the same rows. The PLS model needs the reference responses; at least two reference rows are required, a zero reference score scale is an error, and `alpha` must lie in $(0,1)$. The default flags standardize X and Y; the centring and scaling flags change $T^2$ and $Q$ and must follow the intended convention.
   principle: >-
     Estimate a PLS score-space and residual-space reference on calibration spectra from the process operating
     normally. Evaluate each new spectrum against the fitted model and flag it when its statistic exceeds
     the corresponding limit.
   mathematics: >-
     In model space, for predictor row $x$, score row $t$ and loadings $P$, compute reconstruction error
-    $Q=\|x-tP^\top\|_2^2$. The score distance sums squared scores relative to their fitted scale. By default
-    compare both statistics with the empirical type-7 $1-\alpha$ quantiles from calibration. The optional
-    distribution-based limits estimate the cutoffs from moments, robust distance summaries or residual
-    eigenvalues, according to the selected convention.
+    $Q=\|x-tP^\top\|_2^2$. Compute $T^2=\sum_a t_a^2/s_a^2$. For $m$ reference rows the default scale is
+    $s_a^2=\sum_i(t_{ia}-\bar t_a)^2/(m-1)$. `uncentered_second_moment` instead uses
+    $s_a^2=\sum_i t_{ia}^2/(m-1)$. The default thresholds are the empirical type-7 $1-\alpha$ quantiles
+    of the calibration statistics. Distribution-based options use moments, robust distance summaries,
+    or the residual eigenvalues, according to the selected convention.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
@@ -652,17 +649,18 @@ diagnostics.pls_monitoring:
     center_y: Subtract the column mean of y before fitting.
     scale_y: Standardize y columns to unit variance before fitting.
     alpha: Upper-tail probability for each fitted monitoring limit.
-    score_scale: >-
-      Normalize each squared score by the centred calibration variance or by its uncentred second moment.
-    limit_type: >-
-      Choose empirical quantiles or the fitted moment, chi-square, robust-distance or Jackson–Mudholkar
-      limits.
+    score_scale: Use sample variance or the uncentred sum of squared reference scores, both with divisor $m-1$.
+    limit_type: Use empirical type-7 quantiles, distance-distribution limits (`ddmoments` or `ddrobust`), chi-square limits (`chisq`), or Jackson–Mudholkar limits (`jm`).
   reference_notes: |-
     Primary: R `mdatools::pls` and `predict.pls` 0.15.0 supply the centered SIMPLS geometry on calibration and independent monitored rows.
 
     The adapter applies `stats::quantile(type=7)` to the calibration distances.
 
     See the discrepancy register and `benchmarks/cross_binding/model_references/diagnostics.py`.
+  validation: |-
+    Four cells with one to three components and tail probabilities 0.01, 0.05 and 0.10 passed (max absolute 4.98e-13).
+
+    Stock moment-based limits differ by up to 3.82, and uncentered stock T² differs by up to 35.
 
 diagnostics.preflight_qualification:
   purpose: Screen a spectral dataset for data-quality or calibration-design problems before model fitting.

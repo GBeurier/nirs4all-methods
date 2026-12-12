@@ -147,18 +147,20 @@ aom_pop.aom_pls:
     folds and estimate the performance of the entire search on independent data or outer folds.
   principle: >-
     Fit PLS for each operator in the bank and score each allowable component prefix. Refit the operator
-    and prefix with the lowest cross-validation error on the full calibration set. The default bank contains
-    nine operators, with up to three components and three folds.
+    and prefix with the lowest mean fold RMSE on the full calibration set. The default bank contains
+    nine operators, with up to three components and three folds. Within PLS, both predictors and
+    responses remain unscaled during the search and final fit.
   mathematics: >-
-    For each candidate transform $A_b$ and component count $a$, let $\hat y_{i,-f(i)}(b,a)$ be the prediction
-    for calibration row $i$ from the model fitted without its fold $f(i)$. Choose the pair minimizing
-    the pooled squared prediction error.
+    For candidate transform $A_b$ and component count $a$, let $\hat y_{ir,-f}(b,a)$ be the prediction
+    for row $i$ and response $r$ from the model fitted without fold $f$. Choose the pair minimizing
+    $F^{-1}\sum_{f=1}^F\sqrt{\sum_{i\in f}\sum_{r=1}^q(y_{ir}-\hat y_{ir,-f}(b,a))^2/(n_f q)}$,
+    where $n_f$ is the fold size, $F$ is the number of folds and $q$ is the number of responses.
   quantitative: true
   parameters:
     center_x: Subtract the column mean of X before fitting.
-    scale_x: Standardize X columns to unit variance before fitting.
+    scale_x: Compatibility flag. PLS scaling is disabled in both cross-validation and refit.
     center_y: Subtract the column mean of y before fitting.
-    scale_y: Standardize y columns to unit variance before fitting.
+    scale_y: Compatibility flag. PLS scaling is disabled in both cross-validation and refit.
     cv: Number of folds shared by all operator and component candidates.
     max_components: Largest PLS prefix evaluated for each candidate operator.
     param_offsets: Boundaries separating the controls for successive preprocessing operations.
@@ -380,8 +382,8 @@ aom_pop.operator_pls_stack:
   principle: >-
     For each declared strict AOM view, standardize its $n\times p$ matrix, fit a PLS1 projector with $k_{eff}$
     retained components, and concatenate the resulting latent scores into an $n\times\sum_b k_{eff,b}$
-    design. A Ridge head is fitted on that design. Cross-validation scores and selects the component count
-    and Ridge penalty; it does not use base-model prediction stacking.
+    design. Fit a ridge head with centred score columns and a centred response, both unscaled. Cross-validation
+    selects the component count and ridge penalty from the stacked scores.
   mathematics: >-
     Concatenate scores from the candidate views and fit a ridge meta-model. Candidate selection can penalize
     the variability of fold losses and the gap between validation and training losses in addition to mean
@@ -389,11 +391,11 @@ aom_pop.operator_pls_stack:
   quantitative: true
   parameters:
     gap_penalty: Weight on the gap between validation and calibration loss.
-    center_x: Subtract the column mean of X before fitting.
-    center_y: Subtract the column mean of y before fitting.
-    scale_y: Standardize y columns to unit variance before fitting.
+    center_x: Compatibility flag. Each view is centred during standardization, and the ridge score columns are centred.
+    center_y: Compatibility flag. The ridge head always centres the response.
+    scale_y: Compatibility flag. The response is unscaled.
     std_penalty: Weight on the variability of validation loss across folds.
-    scale_x: Divide centred predictors by their calibration standard deviations when enabled.
+    scale_x: Compatibility flag. View scaling is fixed, and the ridge score columns remain unscaled.
     profile: Preset governing which preprocessing chains are included in the search.
     components: Candidate numbers of latent scores contributed by each view.
     alphas: Candidate strengths of squared-coefficient shrinkage.
@@ -408,17 +410,17 @@ aom_pop.pop_pls:
   principle: >-
     At each component, evaluate each operator on the current continuation by cross-validation and commit
     the best extension. Compare the resulting prefixes by cross-validation and retain the best prefix
-    for the final fit.
+    for the final fit. X and Y are always column-centred and remain unscaled in every fold and in the refit.
   mathematics: >-
     Given the already selected operators $(b_1,\ldots,b_{a-1})$, append the operator $b$ minimizing the
     validation prediction error for prefix $(b_1,\ldots,b_{a-1},b)$. After growing the path, select its
     lowest-error prefix.
   quantitative: true
   parameters:
-    center_x: Subtract the column mean of X before fitting.
-    scale_x: Standardize X columns to unit variance before fitting.
-    center_y: Subtract the column mean of y before fitting.
-    scale_y: Standardize y columns to unit variance before fitting.
+    center_x: Compatibility flag. X is always column-centred.
+    scale_x: Compatibility flag. X is never scaled.
+    center_y: Compatibility flag. Y is always column-centred.
+    scale_y: Compatibility flag. Y is never scaled.
     cv: Number of folds used to compare extensions and prefixes.
     max_components: Maximum length of the greedy component path.
     param_offsets: Boundaries separating the controls for successive preprocessing operations.

@@ -71,6 +71,12 @@ def test_all_catalogue_articles_pass_quality_audit():
     assert not audit_articles()
 
 
+def test_authored_titles_replace_legacy_index_labels():
+    titles = {entry["id"]: entry["name"] for entry in comparison_index(DOCS)}
+    assert titles["models.pls.kernel"] == "Centered-Gram SIMPLS kernel regression"
+    assert titles["augmentation.splines.spline_smoothing"] == "FITPACK cubic smoothing"
+
+
 def test_parameter_cells_preserve_unions_optional_and_arrays():
     method = {
         "params": [
@@ -130,4 +136,6 @@ def test_quality_checks_detect_science_and_metadata_regressions():
 
 
 if __name__ == "__main__":
-    print(json.dumps(audit_articles(), ensure_ascii=False, indent=2))
+    issues = audit_articles()
+    print(json.dumps(issues, ensure_ascii=False, indent=2))
+    raise SystemExit(bool(issues))

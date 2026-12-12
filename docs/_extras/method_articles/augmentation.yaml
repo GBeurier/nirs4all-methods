@@ -27,14 +27,14 @@ augmentation.drift.path_length:
     Training against moderate sample-thickness or optical path-length variability.
 
     Every wavelength receives the same factor, so wavelength-dependent scattering and additive baselines are absent. The lower clamp makes the factor distribution non-Gaussian when variability is large.
-  principle: Apply a single positive optical path-length factor across each spectrum.
+  principle: Apply a single nonnegative optical path-length factor across each spectrum.
   mathematics: >-
     For row $i$, draw $L_i=1+sZ_i$ with `path_length_std` $s$ and $Z_i\sim\mathcal N(0,1)$, clamp $L_i$
     below by `min_path_length`, and return $X'_{ij}=L_iX_{ij}$.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
-    min_path_length: Lower bound on simulated multiplicative path length.
+    min_path_length: Nonnegative lower bound on the factor. The default is 0.1 and zero is allowed.
     path_length_std: Standard deviation of the multiplicative path-length factor before flooring.
 
 augmentation.drift.poly_drift:
@@ -86,11 +86,11 @@ augmentation.edge_artifacts.edge_artifacts:
 
     Composition is noncommutative and `overall_strength` scales suboperators differently; it is not a universal scalar severity. Suboperator defaults are fixed rather than individually exposed.
   principle: >-
-    Enabled effects run in the fixed order truncated peaks, stray-light compression, edge curvature, then
+    Enabled effects run in the fixed order truncated peaks, edge curvature, stray-light compression, then
     detector roll-off. Each stage receives the output of the preceding enabled stage.
   mathematics: >-
     For stage transforms $T$ (truncated peaks), $S$ (stray light), $C$ (curvature) and $R$ (roll-off),
-    return $R(C(S(T(x))))$ for input spectrum $x$. A disabled stage is the identity.
+    return $R(S(C(T(x))))$ for input spectrum $x$. A disabled stage is the identity.
   quantitative: true
   parameters:
     detector_model: Illustrative sensitivity profile used by the roll-off stage.
@@ -154,7 +154,7 @@ augmentation.edge_artifacts.truncated_peak:
   when_to_use: |-
     Testing sensitivity to partially observed absorption bands at cropped spectral edges.
 
-    Only Gaussian positive tails from enabled edges are represented. Width and amplitude units must match the wavelength axis and data scale; overlapping real bands are not inferred.
+    Each enabled edge can contribute a Gaussian tail. The default amplitude bounds give positive tails, and signed bounds can give negative tails. Match width and amplitude units to the wavelength axis and intensity scale.
   principle: >-
     Test each enabled edge independently for a peak. Its centre lies 0.5–1.5 Gaussian standard deviations
     outside that boundary.
@@ -272,7 +272,7 @@ augmentation.mixup.mixup:
   when_to_use: |-
     Regularizing models by filling linear neighborhoods between observed spectra.
 
-    Pairing is restricted to the batch. The published Keras profile uses numeric targets that can be interpolated and compares the per-row weights on float64 input.
+    Pairing is restricted to the batch. Use numeric targets that can be interpolated.
   principle: >-
     A random permutation pairs rows. The role applies the same convex interpolation to spectra and targets.
     By default, an independent Beta(alpha, alpha) weight is sampled per row. Set per_batch to share a
@@ -288,6 +288,8 @@ augmentation.mixup.mixup:
       Shape of the symmetric beta distribution. Small values favour mixtures close to one of the source
       observations.
     per_batch: Share one mixing weight across all spectra in a batch.
+  validation: |-
+    The published Keras profile compares the per-row weights on float64 inputs with interpolable targets.
 
 augmentation.noise.gaussian_noise:
   purpose: Simulate independent detector noise scaled to the amplitude variation of each spectrum.
@@ -703,6 +705,7 @@ augmentation.splines.spline_curve_simplification:
   validation: Parity with the historical curve-simplification operator and sparse-curve stress tests.
 
 augmentation.splines.spline_smoothing:
+  title: FITPACK cubic smoothing
   purpose: Generate smoother spectra by fitting a cubic smoothing spline along the channel grid.
   when_to_use: |-
     Creating a smoothed view of spectra to reduce high-frequency variation during training.
@@ -710,17 +713,17 @@ augmentation.splines.spline_smoothing:
     This operator is deterministic and therefore does not enlarge a dataset with multiple draws.
 
     A fixed $1/p$ smoothing choice may be inappropriate across data scales.
-
-    Both fits meet the solver's tolerance around the requested residual sum of squares.
   principle: >-
     Choose cubic spline knots using the FITPACK smoothing criterion with unit observation weights. Leave
     unchanged rows with fewer than four channels.
   mathematics: >-
-    For $p$ channels, the residual sum of squares of the cubic spline $f$ is controlled by the target
-    $s=1/p$, with $\sum_{j=0}^{p-1}(x_j-f(j))^2\leq s$ for spectrum $x$.
+    For $p$ channels, the cubic spline $f$ uses the residual sum of squares
+    $R=\sum_{j=0}^{p-1}(x_j-f(j))^2$ with target $s=1/p$. FITPACK accepts a smoothing solution
+    within relative tolerance $10^{-3}$ of $s$. A least-squares cubic polynomial can already
+    satisfy the smoothing bound with $R<s$.
   quantitative: true
   parameters:
-    seed: Seed that makes random draws reproducible.
+    seed: Retained for interface compatibility. The fit is deterministic and does not use the seed.
   reference_notes: |-
     Fit a cubic smoothing spline independently to each row on the channel grid and evaluate it on that same grid, following `scipy.interpolate.UnivariateSpline(x, y, k=3, s=1/p)` for $p$ channels: FITPACK `curfit` knot selection and smoothing followed by `splev`.
 
@@ -729,6 +732,8 @@ augmentation.splines.spline_smoothing:
     On the 3 × 32 augmentation test fixture, SciPy 1.17.1 and n4m agree.
 
     SciPy 1.18 ported FITPACK to C. [Test fixture](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_catalog_augmentation_references.py) · [SciPy release notes](https://docs.scipy.org/doc/scipy/release/1.18.0-notes.html)
+
+    Both fits meet the solver's tolerance around the requested residual sum of squares.
 
 augmentation.splines.spline_x_perturbations:
   purpose: Simulate small, smoothly linked deviations in the placement of wavelength channels.
@@ -759,9 +764,11 @@ augmentation.splines.spline_x_simplification:
 
     Fine features between controls are irrecoverable and cubic interpolation may overshoot. This x variant does not apply the curve variant's final `unique` step in uniform mode.
   principle: >-
-    Keep `spline_points` channel/value controls (default $p/4$), selected uniformly or by PCG64 sampling
-    without replacement. Fit an interpolating not-a-knot cubic B-spline through those controls and evaluate
-    it at all original channels.
+    Keep uniformly spaced channel indices or sample indices without replacement using PCG64.
+    In nonuniform mode, insert the first and last indices, then sort and deduplicate, so the
+    number of controls can differ from `spline_points`. Fit an interpolating not-a-knot cubic
+    B-spline and evaluate it at all original channels. With fewer than four controls or a failed
+    spline fit, return the original spectrum.
   mathematics: >-
     Build the spline from retained pairs $(j,x_j)$ of channel index and intensity. Evaluate it at the
     full set of channel positions after simplifying the coordinate controls.
@@ -769,8 +776,7 @@ augmentation.splines.spline_x_simplification:
   parameters:
     seed: Seed that makes random draws reproducible.
     uniform: Keep evenly spaced control points rather than drawing their locations.
-    spline_points: >-
-      Number of spline control points. The automatic setting selects about a quarter of the spectral width.
+    spline_points: Requested number of controls before endpoint insertion and deduplication in nonuniform mode. The automatic count is $\lfloor p/4\rfloor$ for $p$ channels.
 
 augmentation.splines.spline_y_perturbations:
   purpose: Add smooth baseline changes that remain correlated across nearby wavelengths.
@@ -781,15 +787,14 @@ augmentation.splines.spline_y_perturbations:
   principle: Construct a smooth additive perturbation from sampled spline controls.
   mathematics: >-
     Let $v=\max(X)$ times `perturbation_intensity` and draw one batch-shared baseline from $U(-v,v)$.
-    For every row, draw y offsets at `spline_points` controls (default $p/2$, minimum 4) from the baseline-shifted
+    For every row, draw y offsets at `spline_points` controls (automatic count $\max(4,\lfloor p/2\rfloor)$) from the baseline-shifted
     interval, fit a not-a-knot cubic curve on [0,p], evaluate it on channels 0 through p-1, and add that
     curve to the row.
   quantitative: true
   parameters:
     seed: Seed that makes random draws reproducible.
     perturbation_intensity: Scale of the additive spline perturbation relative to the data maximum.
-    spline_points: >-
-      Number of spline control points. The automatic setting selects about a quarter of the spectral width.
+    spline_points: Requested number of spline controls, with a minimum of four. The automatic count is $\max(4,\lfloor p/2\rfloor)$ for $p$ channels.
 
 augmentation.wavelength.local_warp:
   purpose: Simulate small, smooth local errors in wavelength registration.

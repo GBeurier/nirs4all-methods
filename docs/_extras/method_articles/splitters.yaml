@@ -142,13 +142,12 @@ splitters.spxy:
 splitters.spxy_fold:
   purpose: >-
     Construct validation folds that span calibration diversity in spectra and, optionally, in the response.
-  when_to_use: |-
-    Deterministic folds intended to spread X/Y diversity across validation partitions.
-
-    The public string aliases `y_metric='euclidean'` and `'mahalanobis'` both map to the same Euclidean-Y code; the latter name does not invoke a Mahalanobis kernel. `x_only` is pure Kennard–Stone. Using y in fold design is supervised resampling and must remain inside the training data.
+  when_to_use: >-
+    Deterministic folds intended to spread X/Y diversity across validation partitions. Use X-only Kennard–Stone when fold construction should ignore the response. Supervised fold design must remain inside the training data.
   principle: >-
     Use X-only Euclidean distances, a normalized sum of Euclidean X and Y distances, or Euclidean X with
-    Hamming distance on Y. Allocate observations with the selected distance ordering.
+    binary Hamming distance on Y. A pair of multicolumn response rows has distance one if any coordinate
+    differs and zero if they are identical. Allocate observations with the selected distance ordering.
   mathematics: >-
     Where both signals are used, add $D_X/\max D_X$ and $D_Y/\max D_Y$ over the pairwise distance matrices,
     with a zero contribution for a constant distance matrix.
@@ -156,6 +155,10 @@ splitters.spxy_fold:
     y_metric: >-
       Determines whether response distances contribute to fold construction and how they are measured.
     n_splits: Number of validation folds to construct.
+  interface_notes: |-
+    ### Legacy Python API
+
+    The historical `mahalanobis` alias for `y_metric` maps to the same Euclidean-Y code as `euclidean`.
 
 splitters.spxy_g_fold:
   purpose: Construct spectrally diverse folds while keeping observations of each specimen together.
@@ -163,20 +166,24 @@ splitters.spxy_g_fold:
     Preventing replicates, batches, subjects, or lots from crossing train/test folds while spreading representatives.
 
     A mean or median representative can hide within-group heterogeneity; fold sample counts may be unbalanced.
-
-    As in SPXYFold, `'mahalanobis'` currently aliases Euclidean Y distance.
   principle: >-
-    Aggregate the distance information at group level and assign whole groups to folds. The distance choices
-    use Euclidean X alone, normalized Euclidean X and Y, or Euclidean X with Hamming Y.
+    Compute a representative of each group by taking the mean or median of each X coordinate
+    and, when responses are used, each Y coordinate. Calculate distances between these
+    representatives and assign them to folds. Give every member of a group its representative's
+    fold assignment.
   mathematics: >-
     For joint predictor–response distance, normalize each pairwise distance matrix by its own maximum
     before summing the X and Y contributions. Group membership constrains the allocation.
   parameters:
     y_metric: >-
       Determines whether response distances contribute to fold construction and how they are measured.
-    aggregation: Rule for combining sample-level distances before assigning complete groups.
+    aggregation: Coordinatewise mean or median for the group representatives used to compute distances.
     n_splits: Number of validation folds to construct.
   reference_notes: Only int64 group labels cross the C ABI.
+  interface_notes: |-
+    ### Legacy Python API
+
+    The historical `mahalanobis` alias for `y_metric` uses Euclidean Y distance.
 
 splitters.systematic_circular:
   purpose: >-

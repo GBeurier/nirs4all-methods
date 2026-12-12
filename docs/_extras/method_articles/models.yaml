@@ -326,10 +326,6 @@ models.multiblock.mb_pls_standardized_simpls:
     Joint calibration with blocks of different widths and units, such as spectral ranges or different instruments. Use fixed, explicitly declared feature order and block widths.
 
     Preserve the block partition and calibration fit scope; the block sizes must sum to the number of columns. The component count depends on calibration rank. A match with this profile does not establish equivalence to other MB-PLS weighting or deflation rules.
-
-    With two responses they differ by up to 1.3 (`mbpls`) and 0.057 (`ade4`, `MBAnalysis`), outside the budget: they deflate by NIPALS, and `mbpls` also standardizes the responses, while the native centers them and uses SIMPLS.
-
-    No decision is pending for this method.
   principle: >-
     On the calibration rows, center each predictor column and divide it by its sample standard deviation
     (a constant column keeps scale one), divide each block by the square root of its column count, concatenate
@@ -355,6 +351,10 @@ models.multiblock.mb_pls_standardized_simpls:
     Secondaries, all equivalent-on-domain: Python `mbpls` 1.0.3 (package metadata 1.0.4; NIPALS, `standardize=True`), `ade4::mbpls(option='uniform', scale=TRUE)` 1.7.24 and `MBAnalysis::MBPLS(scale=TRUE, scale.block=TRUE, scale.Y=FALSE)` 2.1.1 agree for one response (1.8e-15, 2.7e-13 and 1.3e-15 maximum absolute difference).
 
     Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.multiblock.mb_pls_standardized_simpls`.
+
+    With two responses they differ by up to 1.3 (`mbpls`) and 0.057 (`ade4`, `MBAnalysis`), outside the budget: they deflate by NIPALS, and `mbpls` also standardizes the responses, while the native centers them and uses SIMPLS.
+
+    No decision is pending for this method.
 
 models.multiblock.mir_pls:
   purpose: >-
@@ -382,12 +382,6 @@ models.multiblock.o2pls:
     The joint-SVD profile checks the requested dimensions and uses a relative singular-value cutoff of machine epsilon times the matrix dimension and largest singular value.
 
     The blocks are used as given: the fit neither centres nor scales them.
-
-    Five configurations with 24 X columns, 40 calibration rows and 15 held-out rows, Y with 2, 3, 4, 6 and 6 columns and (joint, X-orthogonal, Y-orthogonal) counts (1,0,0), (1,1,1), (2,1,1), (2,2,2) and (2,1,2), are all within atol 1e-12 + rtol 1e-10 (max abs 6.5e-13, max rel 3.0e-11).
-
-    OmicsPLS forms its orthogonal residual by subtraction, which can lose precision near the predictive subspace, whereas the native works in the orthogonal complement.
-
-    Package citation: Bouhaddani et al. (2018), DOI [10.1186/s12859-018-2371-3](https://doi.org/10.1186/s12859-018-2371-3), checked against Crossref; [OmicsPLS on CRAN](https://cloud.r-project.org/web/packages/OmicsPLS/index.html).
   principle: >-
     The generic role fits the joint-SVD formulation of O2PLS used by the R package OmicsPLS, not the NIPALS
     peel-and-fit recipe of the original article. It works on the blocks as given: nothing is centred or
@@ -407,9 +401,9 @@ models.multiblock.o2pls:
     y}=\mathbf x\,(\mathbf I-\mathbf W_\perp\mathbf P_\perp^\top)\,\mathbf W\mathbf B_T\mathbf C^\top$,
     stored as one $p\times q$ coefficient matrix.
   mathematics: >-
-    For centred predictor blocks $X,Y$, take a singular value decomposition of their cross-product $X^\top
-    Y$ to estimate joint directions. Form block-specific orthogonal components from the residual variation
-    outside the shared score spaces.
+    Form the cross-product $X^\top Y$ from the supplied blocks, with no automatic centering or
+    scaling in the joint-SVD profile. Its leading singular directions describe joint variation.
+    Estimate the block-specific orthogonal components from the residual variation outside the shared score spaces.
   quantitative: true
   parameters:
     n_predictive: Number of joint (predictive) components shared by X and Y in O2-PLS.
@@ -425,25 +419,38 @@ models.multiblock.o2pls:
     Registry qualification compares held-out predictions on identical tall Gaussian and wide Student-t fixtures with one or two joint components in the direct and R SDK modes; the R SDK controller passes the full calibration response matrix to `OmicsPLS::o2m`, and the [R qualification driver](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/qualification_drivers/omicspls_reference.R) runs either path on the recorded arrays.
 
     Reproduce the cells with `python -m benchmarks.cross_binding.model_references.run --only models.multiblock.o2pls`.
-  validation: Reference implementations and parity.
+
+    Package citation: Bouhaddani et al. (2018), DOI [10.1186/s12859-018-2371-3](https://doi.org/10.1186/s12859-018-2371-3), checked against Crossref; [OmicsPLS on CRAN](https://cloud.r-project.org/web/packages/OmicsPLS/index.html).
+  validation: |-
+    Reference implementations and parity.
+
+    Five configurations with 24 X columns, 40 calibration rows and 15 held-out rows, Y with 2, 3, 4, 6 and 6 columns and (joint, X-orthogonal, Y-orthogonal) counts (1,0,0), (1,1,1), (2,1,1), (2,2,2) and (2,1,2), are all within atol 1e-12 + rtol 1e-10 (max abs 6.5e-13, max rel 3.0e-11).
+
+    OmicsPLS forms its orthogonal residual by subtraction, which can lose precision near the predictive subspace, whereas the native works in the orthogonal complement.
 
 models.multiblock.on_pls:
   purpose: >-
-    Regress a response using several spectral blocks after filtering variation unique to each block.
+    Extract joint latent scores from aligned spectral blocks after filtering block-specific variation.
   when_to_use: >-
-    Use for aligned measurements from multiple spectral ranges or instruments. Assess the shared and block-specific
-    variation before selecting ranks and verify the resulting calibration on held-out specimens.
+    Use when several instruments or spectral ranges measure the same specimens. The blocks must
+    contain the same rows in the same order. Choose joint and unique ranks from the variation
+    resolved across those blocks.
   principle: >-
-    Centre the blocks and find a joint basis on their concatenation. Estimate and remove each block's
-    unique variation and use the resulting blocks for multiblock regression.
+    Centre each block on the calibration rows. Estimate a joint loading basis for each block from
+    its pairwise cross-products with the other blocks. Use that basis to estimate and remove
+    block-specific components, then extract joint scores by multiblock latent component analysis.
+    This is an unsupervised transformer. It takes no response and returns joint scores grouped by block.
   mathematics: >-
-    For centred blocks $X_b$, obtain a joint score basis from $[X_1,\ldots,X_B]$. Project each block off
-    the joint score space to estimate its block-unique directions. Subtract the variation along retained
-    unique directions before fitting the multiblock predictor.
+    For centred blocks $X_i,X_j$, use the leading right singular vectors of $X_j^\top X_i$ as
+    candidate joint loadings for block $i$. Assemble and rank-trim these loadings to form $W_i$.
+    During unique filtering, form $T_i=X_iW_i$ and $E_i=X_i-T_iW_i^\top$. Use the leading
+    direction from $T_i^\top E_i$ to estimate a unique score $t_{io}$ and loading $p_{io}$, then
+    deflate $X_i$ by $t_{io}p_{io}^\top$. Extract joint components from the resulting blocks
+    together, deflating each block by its joint score and loading after every retained component.
   quantitative: true
   parameters:
-    n_unique_per_block: Number of block-specific directions removed from each block.
-    n_joint: Number of scores retained for joint variation across centred blocks.
+    n_unique_per_block: Maximum number of unique components to remove in each block.
+    n_joint: Requested joint score count for each centred block.
   reference_notes: >-
     The CRAN `OnPLS` package was archived in 2024 so the Python implementation is vendored at `bindings/python/vendor/OnPLS/`
     to remove the dependency.
@@ -454,16 +461,6 @@ models.multiblock.rosa:
     Response-oriented sequential extraction across blocks when each component should be assigned to a contributing block.
 
     Greedy block selection and block scaling can change the extraction order and the resulting interpretation. The blocks are not scaled, so a block with larger variance or more columns can win the selection unless the caller scales the blocks beforehand. The selection is made on the calibration fit, so the number of components must be validated on rows not used for fitting.
-
-    With three 8-column blocks, 40 calibration rows, 15 held-out rows, one, two and three responses and 2, 3 and 4 components, all nine centered cases are within atol 1e-12 + rtol 1e-10 (max abs 2.0e-12, worst budget ratio 0.16).
-
-    The responses are centred by the caller: for several responses the package subtracts `rep(colMeans(y), nrow(y))` from the column-major response matrix, which cycles through the means within each column (a reference defect, not reproduced: the native centres each response by its own mean, and on centred responses the package step is the identity).
-
-    Two additional cases with distinct response means pass after the adapter centers and restores them per column (max absolute 1.53e-13).
-
-    Before Methods 1.7.0 the native used the PLS2 rule for several responses, 1.99, 2.11 and 0.24 (k = 2, 3, 4) from the default package fit on centred two-response data.
-
-    The article record was checked against Crossref.
   principle: |-
     The blocks are centred column-wise on the calibration rows and are neither scaled nor weighted; every response is centred by its own mean.
 
@@ -517,7 +514,16 @@ models.multiblock.rosa:
     Reproduce the cells with `python -m benchmarks.cross_binding.model_references.run --only models.multiblock.rosa`.
 
     [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/models.multiblock.rosa.yaml) · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
-  validation: Reference implementations and parity.
+
+    The responses are centred by the caller: for several responses the package subtracts `rep(colMeans(y), nrow(y))` from the column-major response matrix, which cycles through the means within each column (a reference defect, not reproduced: the native centres each response by its own mean, and on centred responses the package step is the identity).
+  validation: |-
+    Reference implementations and parity.
+
+    With three 8-column blocks, 40 calibration rows, 15 held-out rows, one, two and three responses and 2, 3 and 4 components, all nine centered cases are within atol 1e-12 + rtol 1e-10 (max abs 2.0e-12, worst budget ratio 0.16).
+
+    Two additional cases with distinct response means pass after the adapter centers and restores them per column (max absolute 1.53e-13).
+
+    Before Methods 1.7.0 the native used the PLS2 rule for several responses, 1.99, 2.11 and 0.24 (k = 2, 3, 4) from the default package fit on centred two-response data.
 
 models.multiblock.so_pls:
   purpose: >-
@@ -527,10 +533,6 @@ models.multiblock.so_pls:
     Sequential modelling of ordered data blocks after orthogonalizing each new block against previous block scores.
 
     Results depend on block order and component allocation; validation must repeat the complete sequential procedure (block order and every per-block component count) inside each training fold. The component allocation is an input; the native routine does not select it.
-
-    Eight cases with one or two responses and four block allocations pass (max absolute 3.1e-14).
-
-    Stock `predict.sopls` differs from its own calibration fit by up to 0.791 in the replay.
   principle: >-
     The blocks are processed in the order given. Y and every block are centred on the calibration rows;
     there is no scaling and there are no block weights. Block $b$ is first orthogonalised against every
@@ -557,6 +559,10 @@ models.multiblock.so_pls:
     Secondary R `rchemo::soplsr` 0.1.4 with centered blocks and the same allocations passes all eight held-out cases (max absolute 7.4e-15).
 
     See the discrepancy register and `benchmarks/cross_binding/model_references/multiblock.py`.
+  validation: |-
+    Eight cases with one or two responses and four block allocations pass (max absolute 3.1e-14).
+
+    Stock `predict.sopls` differs from its own calibration fit by up to 0.791 in the replay.
 
 models.neural.multibranch_regressor:
   purpose: Learn a joint predictor from spectral and other feature blocks using separate neural branches.
@@ -613,6 +619,7 @@ models.pls.cppls:
     formula formerly shown here.
 
 models.pls.kernel:
+  title: Centered-Gram SIMPLS kernel regression
   purpose: >-
     Fit a nonlinear spectral calibration by extracting PLS components from a centred kernel Gram matrix.
   when_to_use: |-
@@ -669,7 +676,7 @@ models.pls.kernel_rosipal_trejo:
     matrix grows quadratically with the number of training spectra. Tune kernel parameters and latent
     rank inside the validation design.
   principle: >-
-    Centre the training Gram matrix and targets. Kernel-and-response deflation updates both the Gram matrix
+    Centre the training Gram matrix and targets. The default bilateral deflation updates both the Gram matrix
     and response residuals, with up to 500 score iterations per component. Response-only mode keeps the
     centred Gram matrix fixed, with up to 1,000 score iterations.
   mathematics: >-
@@ -679,11 +686,10 @@ models.pls.kernel_rosipal_trejo:
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
-    coef0: Independent term in polynomial / sigmoid kernels.
+    coef0: Additive constant in the polynomial kernel.
     degree: Degree of the polynomial kernel (ignored otherwise).
     gamma: Nonlinear kernel coefficient. A zero value uses the reciprocal predictor count.
-    deflation: >-
-      Choose bilateral kernel and response deflation, or response-only updates with a fixed Gram matrix.
+    deflation: Use bilateral kernel-and-response deflation (default), or response-only updates with a fixed Gram matrix.
     kernel: Similarity function used to construct the Gram matrix.
 
 models.pls.opls:
@@ -693,16 +699,18 @@ models.pls.opls:
     Separating X variation correlated with Y from orthogonal spectral variation for interpretation and linear prediction.
 
     Orthogonal filtering is supervised and must be fitted inside each validation fold; it does not make the final predictor nonlinear.
-  principle: |-
-    OPLS rotates the standard PLS latent space so that a single direction captures all $\mathbf{Y}$-correlated variation while the remaining components capture $\mathbf{Y}$-orthogonal structural variation in $\mathbf{X}$. The resulting decomposition $\mathbf{X} = \mathbf{t}_p\mathbf{p}_p^{\top} + \mathbf{T}_o\mathbf{P}_o^{\top} + \mathbf{E}$ separates the **predictive component** $\mathbf{t}_p$ from the orthogonal block $\mathbf{T}_o$, which absorbs spectroscopic baselines, scatter and other nuisance factors that confound interpretation of the predictive loading.
-
-    Numerically OPLS proceeds by NIPALS-deflating $\mathbf{X}$ against directions orthogonal to $\mathbf{X}^{\top}\mathbf{y}$ before each new predictive component is extracted. Predictions are identical to those of a one-component PLS on the orthogonal-corrected $\mathbf{X}$; the value is in **the interpretation of the loadings**, not in better predictions per se.
-
-    OPLS shines in metabolomics and process spectroscopy where the spectra carry strong systematic but non-predictive variation; in those settings the single-vector predictive loading is far easier to relate to biology / chemistry than a multi-component PLS loading matrix.
+  principle: >-
+    Extract $k-1$ orthogonal components and then one predictive score from the filtered X.
+    At each orthogonal step, estimate a predictive weight on the current X, remove its direction from
+    the X loading, and use the resulting orthogonal direction to deflate the block. With one response,
+    the predictive weight is proportional to $X^\top y$. With multiple responses, use the leading
+    left singular direction of $X^\top Y$ and regress all response columns on the final score.
   mathematics: >-
-    For total component count $k$, extract one predictive score aligned with response variation and $k-1$
-    orthogonal scores representing additional predictor variation. Orthogonal predictor contributions
-    are removed before fitting the predictive head.
+    For total component count $k$, decompose the model-space predictor matrix as
+    $X=t_p p_p^\top+T_oP_o^\top+E$, where $T_o$ contains $k-1$ orthogonal scores and $t_p$
+    is the single retained predictive score. In the multiresponse fit that score represents the
+    leading cross-covariance direction after filtering, while other directions may also carry
+    response-associated variation.
   quantitative: true
   parameters:
     n_components: Total count including one predictive and the remaining orthogonal components.
@@ -952,8 +960,8 @@ models.regularized.robust_pls:
 
     The default PRM-style path uses Fair weights and reinterprets huber_k as its tuning constant; Huber IRLS is available only in legacy mode.
   principle: >-
-    The default single-response partial robust M-regression profile median-centres the predictors and
-    response, with optional MAD scaling. The residual control sets the Fair weight rather than a hard
+    The default single-response partial robust M-regression profile uses optional median centering and
+    $1.4826\,\mathrm{MAD}$ scaling for predictors and response. The residual control sets the Fair weight rather than a hard
     clipping boundary.
   mathematics: >-
     For standardized residual $u$ and Fair tuning constant $c$, the Fair residual weight used in the fit
@@ -963,10 +971,10 @@ models.regularized.robust_pls:
     n_components: Number of latent components extracted (k).
     huber_k: Fair residual weight tuning constant in the default single-response PRM profile.
     max_irls_iter: Maximum IRLS reweighting iterations.
-    center_x: Subtract the column mean of X before fitting.
-    scale_x: Standardize X columns to unit variance before fitting.
-    center_y: Subtract the column mean of y before fitting.
-    scale_y: Standardize y columns to unit variance before fitting.
+    center_x: Subtract each predictor column’s calibration median in the PRM profile. Legacy IRLS uses means.
+    scale_x: Divide each predictor by $1.4826$ times its median absolute deviation in the PRM profile. Legacy IRLS uses standard deviations.
+    center_y: Subtract the response’s calibration median in the PRM profile. Legacy IRLS uses means.
+    scale_y: Divide the response by $1.4826$ times its median absolute deviation in the PRM profile. Legacy IRLS uses standard deviations.
 
 models.regularized.weighted_pls:
   purpose: Calibrate spectra while giving each training observation a declared relative influence.
@@ -1264,6 +1272,10 @@ models.transfer.di_pls:
   parameters:
     n_components: Number of latent components extracted (k).
     di_lambda: Domain-invariance penalty weight balancing covariance alignment vs response fit.
+  references: >-
+    Nikzad-Langerodi, R., Zellinger, W., Lughofer, E. & Saminger-Platz, S. (2018).
+    *Domain-Invariant Partial Least Squares Regression*. Analytical Chemistry 90(11), 6693–6701.
+    [DOI 10.1021/acs.analchem.8b00498](https://doi.org/10.1021/acs.analchem.8b00498).
 
 models.transfer.ds:
   purpose: Transfer spectra from one instrument to another with a paired, affine wavelength map.

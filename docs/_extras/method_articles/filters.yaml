@@ -139,9 +139,7 @@ filters.x_outlier:
   quantitative: true
   parameters:
     threshold: Detector-specific cutoff on the selected outlier statistic.
-    n_components: >-
-      Number of scores retained for PCA residual or leverage detection, or for robust covariance estimated
-      in a PCA representation.
+    n_components: Retained rank for PCA residual or leverage detection. Mahalanobis modes reduce wide inputs to calibration PCA scores when their dimension exceeds the effective cap, which also depends on the row count.
     contamination: Expected outlying fraction used to establish a score cutoff where supported.
     seed: Seed that makes random draws reproducible.
     n_estimators: Number of trees in the isolation forest.
@@ -155,7 +153,7 @@ filters.x_outlier:
     mcd_max_c_steps: Maximum number of concentration steps in robust covariance refinement.
     mcd_finite_sample_correction: Adjust the robust covariance scale for the calibration sample size.
     max_samples: Number of training spectra sampled for each isolation tree.
-    mcd_input: Use original predictor coordinates or reduced score coordinates for robust distances.
+    mcd_input: Type of supplied MCD initialization data (permutations, initial supports, raw support, or initial estimates).
     mcd_assume_centered: Use a fixed zero centre where the robust covariance profile supports it.
     mcd_alpha: Robust support fraction used by the selected minimum covariance determinant profile.
     mcd_nsamp: Number of random starting subsets considered by the robust covariance search.
