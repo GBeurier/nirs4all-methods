@@ -142,25 +142,57 @@ n4m_status_t compute_vip_from_scores(Context& ctx,
             return N4M_ERR_INTERNAL;
         }
 
-        // VIP_j = sqrt(p sum_a SSY_a (w_ja / ||w_a||)^2 / sum_a SSY_a), with
-        // SSY_a = ||t_a||^2 ||q_a||^2 (R plsVarSel::VIP, which normalises each
-        // weight column to unit sum of squares: NIPALS weights are unit
-        // vectors already, SIMPLS stores R = W / ||X w||). Only the ratios
-        // SSY_a / sum SSY and w_ja / ||w_a|| matter, so they are formed from
-        // scaled norms: s_a = ||t_a|| ||q_a|| (the norm of the Y part the
-        // component explains, representable inside the supported domain) and
+        // Wold VIP (Wold, Sjostrom & Eriksson 2001; R plsVarSel::VIP, libPLS
+        // vip): VIP_j = sqrt(p sum_a SSY_a w_ja^2 / sum_a SSY_a) with the
+        // orthonormal NIPALS loading weights w_a and SSY_a = ||t_a||^2
+        // ||q_a||^2. The weights are the modified Gram-Schmidt
+        // orthonormalisation of the stored weight columns in component
+        // order: NIPALS weights are orthonormal already, and for one
+        // response the rotations R of any solver (SIMPLS stores R) span the
+        // same nested Krylov spaces, R = W U with U upper triangular, so the
+        // orthonormalisation recovers W up to signs (and the scores, hence
+        // SSY_a, up to scale). Only the ratios SSY_a / sum SSY matter, so
+        // they are formed from scaled norms: s_a = ||t_a|| ||q_a|| and
         // SSY_a / sum SSY = (s_a / s_max)^2 / sum (s_b / s_max)^2. No
         // magnitude threshold is applied; a null component (flagged
         // unresolved, or with an exactly zero weight, score or Y-loading
-        // column) does not contribute.
+        // column, or a weight column inside the span of the previous ones)
+        // does not contribute.
         std::vector<double> explained(a, 0.0);
-        std::vector<double> weight_norm(a, 0.0);
+        std::vector<double> basis(p * a, 0.0);
+        std::vector<double> column(p, 0.0);
         double largest = 0.0;
         for (std::size_t comp = 0; comp < a; ++comp) {
-            weight_norm[comp] = scaled_norm(
+            const double weight_norm = scaled_norm(
                 p, [&](std::size_t f) { return model.weights_w[idx(f, a, comp)]; });
-            if (flagged_unresolved(model, comp) || weight_norm[comp] == 0.0) {
+            if (flagged_unresolved(model, comp) || weight_norm == 0.0) {
                 continue;
+            }
+            for (std::size_t f = 0; f < p; ++f) {
+                column[f] = model.weights_w[idx(f, a, comp)] / weight_norm;
+            }
+            // Two passes of modified Gram-Schmidt against the previous
+            // orthonormal columns (re-orthogonalisation keeps the basis
+            // orthonormal to rounding).
+            for (int pass = 0; pass < 2; ++pass) {
+                for (std::size_t prev = 0; prev < comp; ++prev) {
+                    double dot = 0.0;
+                    for (std::size_t f = 0; f < p; ++f) {
+                        dot += basis[idx(f, a, prev)] * column[f];
+                    }
+                    for (std::size_t f = 0; f < p; ++f) {
+                        column[f] -= dot * basis[idx(f, a, prev)];
+                    }
+                }
+            }
+            const double residual_norm = scaled_norm(p, [&](std::size_t f) { return column[f]; });
+            // A column that the previous ones span to rounding carries no new
+            // direction.
+            if (!(residual_norm > 64.0 * std::numeric_limits<double>::epsilon())) {
+                continue;
+            }
+            for (std::size_t f = 0; f < p; ++f) {
+                basis[idx(f, a, comp)] = column[f] / residual_norm;
             }
             const double t_norm = scaled_norm(
                 n, [&](std::size_t row) { return scores[idx(row, a, comp)]; });
@@ -187,7 +219,7 @@ n4m_status_t compute_vip_from_scores(Context& ctx,
                 if (explained[comp] == 0.0) {
                     continue;
                 }
-                const double w = model.weights_w[idx(feature, a, comp)] / weight_norm[comp];
+                const double w = basis[idx(feature, a, comp)];
                 weighted += explained[comp] * (w * w);
             }
             out[feature] = std::sqrt(static_cast<double>(p) * weighted / total);
@@ -302,26 +334,25 @@ n4m_status_t compute_selectivity_ratio(Context& ctx,
                                        std::vector<double>& out) {
     try {
         out.clear();
-        n4m_status_t status = validate_scores_available(ctx, model);
-        if (status != N4M_OK) {
-            return status;
+        if (model.n_samples <= 0 || model.n_features <= 0 || model.n_targets <= 0) {
+            ctx.set_error("fitted model dimensions are invalid for variable importance");
+            return N4M_ERR_INVALID_ARGUMENT;
         }
-        status = validate_model_arrays(ctx, model);
-        if (status != N4M_OK) {
-            return status;
-        }
-        status = validate_x(ctx, model, X);
-        if (status != N4M_OK) {
-            return status;
-        }
-
         const auto n = static_cast<std::size_t>(model.n_samples);
         const auto p = static_cast<std::size_t>(model.n_features);
-        const auto a = static_cast<std::size_t>(model.n_components);
+        const auto q = static_cast<std::size_t>(model.n_targets);
+        if (model.coefficients.size() != p * q || model.x_mean.size() != p ||
+            model.x_scale.size() != p) {
+            ctx.set_error("fitted model arrays are inconsistent for variable importance");
+            return N4M_ERR_INTERNAL;
+        }
+        n4m_status_t status = validate_x(ctx, model, X);
+        if (status != N4M_OK) {
+            return status;
+        }
 
-        // Model-space column x_j = (X_j - x_mean_j) / x_scale_j, reconstructed
-        // by the stored training scores and the X loadings.
-        std::vector<double> x_model(n * p, 0.0);
+        // Model-space column z_j = (X_j - x_mean_j) / x_scale_j.
+        std::vector<double> z(n * p, 0.0);
         for (std::size_t row = 0; row < n; ++row) {
             for (std::size_t feature = 0; feature < p; ++feature) {
                 const double value = read_value(X, row, feature);
@@ -329,15 +360,71 @@ n4m_status_t compute_selectivity_ratio(Context& ctx,
                     ctx.set_errorf("X contains NaN or Inf at row %llu col %llu",
                                    ull(row),
                                    ull(feature));
-                    out.clear();
                     return N4M_ERR_INVALID_ARGUMENT;
                 }
-                x_model[idx(row, p, feature)] =
+                z[idx(row, p, feature)] =
                     (value - model.x_mean[feature]) / model.x_scale[feature];
             }
         }
-        return selectivity_ratio_from_reconstruction(ctx, x_model, n, p, model.scores_t,
-                                                     model.loadings_p, a, out);
+
+        // Target projection (Rajalahti et al. 2009; R plsVarSel::SR, libPLS
+        // tp): w_tp = b / ||b|| with b the model-space regression vector of
+        // the response (x_scale times the coefficients; the response scale
+        // does not change the direction), t = Z w_tp, p_tp = Z' t / t't and
+        // SR_j = ||t p_tp,j||^2 / ||z_j - t p_tp,j||^2. With several
+        // responses the score of a variable is its largest SR over the
+        // responses whose regression vector is not zero.
+        std::vector<double> w(p, 0.0), t(n, 0.0), loading(p, 0.0), ratio;
+        bool any = false;
+        for (std::size_t target = 0; target < q; ++target) {
+            for (std::size_t feature = 0; feature < p; ++feature) {
+                w[feature] = model.coefficients[idx(feature, q, target)] * model.x_scale[feature];
+            }
+            const double w_norm = scaled_norm(p, [&](std::size_t f) { return w[f]; });
+            if (!(w_norm > 0.0)) {
+                continue;
+            }
+            std::fill(t.begin(), t.end(), 0.0);
+            for (std::size_t row = 0; row < n; ++row) {
+                double sum = 0.0;
+                for (std::size_t feature = 0; feature < p; ++feature) {
+                    sum += z[idx(row, p, feature)] * (w[feature] / w_norm);
+                }
+                t[row] = sum;
+            }
+            const double t_norm = scaled_norm(n, [&](std::size_t row) { return t[row]; });
+            if (!(t_norm > 0.0)) {
+                continue;
+            }
+            for (std::size_t feature = 0; feature < p; ++feature) {
+                double sum = 0.0;
+                for (std::size_t row = 0; row < n; ++row) {
+                    sum += z[idx(row, p, feature)] * (t[row] / t_norm);
+                }
+                loading[feature] = sum / t_norm;
+            }
+            status = selectivity_ratio_from_reconstruction(ctx, z, n, p, t, loading, 1, ratio);
+            if (status != N4M_OK) {
+                out.clear();
+                return status;
+            }
+            if (!any) {
+                out = ratio;
+                any = true;
+            } else {
+                for (std::size_t feature = 0; feature < p; ++feature) {
+                    out[feature] = std::max(out[feature], ratio[feature]);
+                }
+            }
+        }
+        if (!any) {
+            ctx.set_error("the regression vector or its target-projected scores are zero: the "
+                          "selectivity ratio is undefined");
+            out.clear();
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        ctx.clear_error();
+        return N4M_OK;
     } catch (const std::bad_alloc&) {
         ctx.set_error("out of memory while computing selectivity ratio");
         out.clear();

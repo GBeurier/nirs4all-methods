@@ -142,7 +142,7 @@ def test_the_receipt_needs_a_fit_and_names_the_columns_r_selected():
 
 def qualification_cases():
     qualify = pytest.importorskip("benchmarks.cross_binding.qualify_registry_selectors")
-    return [case for case in qualify.cases() if case.registry_method == CELL]
+    return [case for case in qualify.cases() if case.registry_method == CELL and not case.variant]
 
 
 def test_rc_equals_the_canonical_magnitudes_of_the_matched_fit_on_both_scopes_in_r():
@@ -522,8 +522,8 @@ def test_the_vip_and_bipls_alternatives_are_not_the_same_recipe_as_their_canonic
         registry._VipKernelRankReference)
     assert set(EXPECTED_VERSIONS["plsvarsel"]) == {"R", "plsVarSel"} and "pls" not in EXPECTED_VERSIONS["plsvarsel"]
     assert "computes VIP from pls::kernelpls.fit loading weights" in vip[3] and vip[3].startswith("Stock plsVarSel::VIP")
-    # Neither has a CLI (direct C ABI) comparison with the stock code: that mode runs the canonical reference only.
-    assert "extra_references" not in inspect.getsource(qualify)
+    # The CLI (direct C ABI) campaign compares the ranked selectors with plsVarSel as separate variant cells.
+    assert {case.extra_reference for case in qualify.cases() if case.variant} == {None, "plsvarsel"}
     # Both keep the warning and an unqualified algorithm in every staged row.
     for method, cell, alternative in (("selection.bipls", None, "mdatools"), (METHOD, "variable_select_vip", "plsvarsel")):
         declared = alternatives(method, cell)[alternative]

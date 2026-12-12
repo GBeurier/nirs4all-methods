@@ -5,8 +5,8 @@ Each case fits ``selector -> SIMPLS PLS`` on one materialized calibration
 partition and evaluates one held-out partition through four pipelines:
 
 * ``r-reference``: the R SDK runs an independent R selection policy (base R
-  with ``pls``, or the published ``mdatools`` VIP of a SIMPLS fit for VIP
-  ranking) followed by ``pls::plsr`` inside one ``nirs4all_controller``.
+  with ``pls``, or ``plsVarSel`` for VIP and selectivity-ratio ranking)
+  followed by ``pls::plsr`` inside one ``nirs4all_controller``.
 * ``r-methods``: the R SDK fits the portable n4m role recipe
   ``n4m:<selector> -> n4m:models.pls.pls_regression`` with
   ``nirs4all_fit_role_recipe``.
@@ -102,17 +102,16 @@ DRIVER = Path(__file__).with_name("run_selection_pipeline_qualification.R")
 WASM_DRIVER = Path(__file__).with_name("run_selection_pipeline_qualification.mjs")
 TESTED_NODE = "model"
 # Pinned R libraries that may supply an independent selection policy.
-R_LIBRARIES = {"pls": "2.8.5", "mdatools": "0.15.0"}
-# The catalog selector roles fit SIMPLS. A registry cell may fit another
-# solver for the same operation: `variable_select_vip` fits kernel PLS, whose
-# VIP uses loading weights W, while the SIMPLS role's VIP uses projection
-# weights R. These profiles use a reference for the role's own definition.
-ROLE_REFERENCES = {"variable_select_vip": registry._VipSimplsProjectionRankReference}
+R_LIBRARIES = {"pls": "2.8.5", "mdatools": "0.15.0", "plsVarSel": "0.10.0"}
+ROLE_REFERENCES = {
+    "variable_select_vip": registry._PlsVipRankReference,
+    "variable_select_sr": registry._PlsSrRankReference,
+}
 # Genuinely different third-party definitions of the same operation. Their
 # pipelines run and are archived, but their comparisons are reported as
 # documented discrepancies, not as gates.
 THIRD_PARTY_DISCREPANCIES = {
-    "variable_select_vip": {"pls-loading-weights": registry._VipKernelRankReference},
+    "variable_select_vip": {"mdatools-projection-weights": registry._VipSimplsProjectionRankReference},
 }
 DISCREPANCY = "third-party-discrepancy"
 DAG_NODE = "model:selection-pls"
@@ -164,12 +163,25 @@ def materialize(label, seed, rows, features, held_out, kind):
 
 def reference_policy(name, reference, options):
     """Describe one independent R selection policy as a saved recipe step."""
-    if type(reference)._r_inputs is not registry._PlsMaskReference._r_inputs:
-        raise ValueError(f"{name}: the reference consumes external draws or inputs")
     library = reference.library_name
     if R_LIBRARIES.get(library) != reference.library_version:
         raise ValueError(f"{name}: unpinned reference library {library}")
-    source = reference._r_selection().strip() + "\n"
+    if isinstance(reference, registry._PlsVarSelRReference):
+        body = reference._r_call(None, None)
+        score = "VIP" if name == "variable_select_vip" else "SR"
+        if score == "VIP":
+            # Orthogonal-scores PLS is the NIPALS implementation in pls.
+            body = body.replace("method='kernelpls'", "method='oscorespls'")
+        source = (
+            f"y <- drop(Y)\nplsr <- pls::plsr\n{score} <- plsVarSel::{score}\n"
+            + body
+            # The registry mask adapters sort indices. The pipeline also compares rank order.
+            + "selected <- o[seq_along(selected)]\n"
+        )
+    else:
+        if type(reference)._r_inputs is not registry._PlsMaskReference._r_inputs:
+            raise ValueError(f"{name}: the reference consumes external draws or inputs")
+        source = reference._r_selection().strip() + "\n"
     return {
         "call": type(reference).__name__,
         "params": {"n_components": COMPONENTS, **options},

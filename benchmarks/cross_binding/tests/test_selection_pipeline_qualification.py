@@ -45,23 +45,25 @@ def test_profiles_are_deterministic_with_contiguous_validation_folds():
         cohort.selector_profile("ga_select")
 
 
-def test_vip_reference_uses_projection_weights_and_keeps_loading_weights():
+def test_vip_reference_uses_plsvarsel_with_nipals_weights():
     _, _, policies = cohort.selector_profile("variable_select_vip")
-    (_, _, reference), (identifier, role, loading) = policies
-    assert reference["library"] == "mdatools"
-    assert 'method="simpls"' in reference["r_source"]
-    assert "mdatools::vipscores" in reference["r_source"]
+    (_, _, reference), (identifier, role, projection) = policies
+    assert reference["library"] == "plsVarSel"
+    assert "method='oscorespls'" in reference["r_source"]
+    assert "plsVarSel::VIP" in reference["r_source"]
     assert (identifier, role) == (
-        "r-third-party-pls-loading-weights",
+        "r-third-party-mdatools-projection-weights",
         cohort.DISCREPANCY,
     )
-    assert loading["library"] == "pls" and "kernelpls.fit" in loading["r_source"]
-    # The kernel-PLS registry cell keeps its loading-weight comparator.
-    registry_cell = cohort.registry.get_method("variable_select_vip")
-    assert (
-        loading["call"]
-        == type(registry_cell.r_reference(n_components=2, top_k=5)).__name__
-    )
+    assert projection["library"] == "mdatools"
+    assert "mdatools::vipscores" in projection["r_source"]
+
+
+def test_selectivity_ratio_reference_centers_the_calibration_matrix():
+    _, _, [(_, _, reference)] = cohort.selector_profile("variable_select_sr")
+    assert reference["library"] == "plsVarSel"
+    assert "plsVarSel::SR" in reference["r_source"]
+    assert "sweep(X, 2L, colMeans(X))" in reference["r_source"]
 
 
 def route(identifier, columns, order, predictions, state="a" * 64):

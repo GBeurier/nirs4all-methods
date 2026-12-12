@@ -20,6 +20,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "plsvarsel_vip_sr_scores_v1"
+      operation: "variable_select_rank"
+      kind: "independent_reference"
+      reference: "R 4.3.3 plsVarSel 0.10.0 VIP(fit, A) and SR(fit, A, X) on pls 2.8.5 plsr(method = 'kernelpls'), centred X: Wold VIP on the loading weights and the target-projection selectivity ratio of Rajalahti et al. (2009)."
+      scenario: "Four centred rows, three columns, PLS1 with one and two components, for the NIPALS, SIMPLS, orthogonal-scores, kernel and wide-kernel solvers."
+      output: "VIP and selectivity-ratio scores of every column."
+      metric: "Relative 1e-12 and absolute 1e-12 on each score."
+      test: "cpp/tests/test_pls_null_components.cpp:test_vip_sr_plsvarsel"
 bench:
   bench_id: "selection.variable_select"
   registry_entry: null

@@ -542,6 +542,48 @@ void test_vip_scale_invariance() {
     }
 }
 
+// Wold VIP and the target-projection selectivity ratio (Rajalahti et al.
+// 2009) against plsVarSel 0.10.0 (R 4.3.3, pls 2.8.5): X = [a, b, c] with
+// c = (2, 0, -1, -1), y = a + b / 2 + c / 5 + (0.1, -0.2, 0.15, -0.05),
+// kernelpls, VIP(fit, A) and SR(fit, A, X) for A = 1, 2. VIP uses the NIPALS
+// weights W (the SIMPLS projection R orthonormalised in component order
+// spans the same directions); SR projects X on the normalised regression
+// vector. Former outputs: VIP on the SIMPLS projection R, SR from the A-component
+// reconstruction (relative errors up to 1.45 and 5e6 on the campaign data).
+void test_vip_sr_plsvarsel() {
+    const std::vector<double> c = {2.0, 0.0, -1.0, -1.0};
+    const std::vector<double> noise = {0.1, -0.2, 0.15, -0.05};
+    std::vector<double> x(12), y(4);
+    for (std::size_t i = 0; i < 4; ++i) {
+        x[i * 3] = kA[i];
+        x[i * 3 + 1] = kB[i];
+        x[i * 3 + 2] = c[i];
+        y[i] = kA[i] + 0.5 * kB[i] + 0.2 * c[i] + noise[i];
+    }
+    const std::vector<std::vector<double>> vip_want = {
+        {1.357593803360746, 0.84944416746594176, 0.65983609437086532},
+        {1.351342872520356, 0.85846783953843586, 0.66098820667742897}};
+    const std::vector<std::vector<double>> sr_want = {
+        {3.831026624208258, 0.25145986645203844, 2.4907245701505043},
+        {2.3855263995319556, 0.4099386091722475, 1.706447288848931}};
+    for (const auto& s : kSolvers) {
+        if (s.solver == N4M_SOLVER_SVD || s.solver == N4M_SOLVER_POWER ||
+            s.solver == N4M_SOLVER_RANDOMIZED_SVD) {
+            continue;  // not PLS weight solvers for A = 2
+        }
+        for (std::int32_t a = 1; a <= 2; ++a) {
+            Fit f;
+            fit(f, N4M_ALGO_PLS_REGRESSION, s.solver, x, 3, y, 1, a);
+            const std::string where = std::string(s.tag) + " A=" + std::to_string(a);
+            std::vector<double> got;
+            N4M_TEST_REQUIRE(variable_scores(f, x, 3, 0, got) == N4M_OK);
+            expect_close(where + " VIP vs plsVarSel", got, vip_want[a - 1], 1e-12);
+            N4M_TEST_REQUIRE(variable_scores(f, x, 3, 2, got) == N4M_OK);
+            expect_close(where + " SR vs plsVarSel", got, sr_want[a - 1], 1e-12);
+        }
+    }
+}
+
 // The selectivity ratio is invariant to the units of X. X = s [a + b, a - b],
 // Y = a, one component: t = s sqrt 2 a, T P' = s [a, a], so the explained
 // and residual sums are both 20 s^2 and SR = (1, 1) for every s != 0. The
@@ -725,6 +767,7 @@ void register_pls_null_component_tests(n4m_testing::Runner& r) {
     r.run("pls_null_components/lda_no_direction", test_lda_no_direction);
     r.run("pls_null_components/t2_selection", test_t2_selection_null_component);
     r.run("pls_null_components/vip_scale_invariance", test_vip_scale_invariance);
+    r.run("pls_null_components/vip_sr_plsvarsel", test_vip_sr_plsvarsel);
     r.run("pls_null_components/selectivity_ratio_scale_invariance",
           test_selectivity_ratio_scale_invariance);
     r.run("pls_null_components/dmodx_degenerate_reference", test_dmodx_degenerate_reference);

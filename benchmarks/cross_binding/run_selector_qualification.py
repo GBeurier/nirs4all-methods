@@ -509,7 +509,8 @@ def experiment(
     shape_report = []
     fixture_method = INTERVAL_SELECTOR_METHOD if method == INTERVAL_METHOD else method
     for case in column_filter_cases() if method in COLUMN_REFERENCES else cases():
-        if case.method != fixture_method:
+        # The ranked-selector variants are CLI-only registry campaign cells.
+        if case.method != fixture_method or getattr(case, "variant", ""):
             continue
         x, y = (case.inputs[key].astype(np.float32) for key in ("X", "Y"))
         rng = np.random.default_rng(case.seed + 1)

@@ -3881,8 +3881,9 @@ class _PlsVipRankReference(_PlsVarSelRReference):
 
 
 class _PlsSrRankReference(_PlsVarSelRReference):
-    notes = ("R `plsVarSel::SR` selectivity ratio on a fitted "
-             "`pls::plsr` model. Top-k indices.")
+    notes = ("R `plsVarSel::SR` target-projection selectivity ratio (Rajalahti et al. "
+             "2009) on a fitted `pls::plsr` model and the column-centred X it was "
+             "fitted on. Top-k indices.")
 
     def __init__(self, n_components: int, top_k: int) -> None:
         super().__init__()
@@ -3893,7 +3894,7 @@ class _PlsSrRankReference(_PlsVarSelRReference):
         return (
             f"fit <- plsr(y ~ X, ncomp={self._k}, method='simpls',"
             f" scale=FALSE)\n"
-            f"sr <- SR(fit, opt.comp={self._k}, X)\n"
+            f"sr <- SR(fit, opt.comp={self._k}, sweep(X, 2L, colMeans(X)))\n"
             f"o <- order(sr, decreasing=TRUE)\n"
             f"selected <- sort(head(o, {self._top_k}))\n"
         )
@@ -3974,11 +3975,11 @@ selected <- head(order(-vip, seq_along(vip)), {self._top_k})
 class _VipSimplsProjectionRankReference(_PlsMaskReference):
     """Rank features by the published mdatools VIP of an mdatools SIMPLS fit.
 
-    Methods computes VIP from the weights stored by the fitted model. The
-    `variable_select_vip` registry cell fits kernel PLS, whose loading
-    weights W match `_VipKernelRankReference`. The catalog selector role
-    `selection.variable_select` fits SIMPLS, whose projection weights R match
-    this reference; the SDK selection pipeline cohort uses it for that role.
+    Diagnostic only. Methods computes the Wold VIP on the loading weights W
+    for every solver (a SIMPLS model orthonormalises its projection weights R
+    in component order, which spans the same directions), as plsVarSel::VIP
+    and `_VipKernelRankReference`. This reference uses R itself, the
+    definition Methods 1.6 applied to SIMPLS models.
     """
 
     library_name = "mdatools"
@@ -4171,9 +4172,11 @@ selected <- which(pvals <= {self._alpha})
 
 
 class _SelectivityRatioPlsReference(_PlsMaskReference):
-    """Rank variables by the energy of the SIMPLS reconstruction and residual."""
+    """Rank variables by the target-projection selectivity ratio (Rajalahti et al. 2009)."""
 
-    notes = "R pls::simpls.fit scores and X loadings define the reconstruction selectivity ratio."
+    notes = ("R pls::simpls.fit regression vector b: the centred X is projected on "
+             "w = b / ||b||, and SR is the explained over the residual column energy of "
+             "that one-component target projection (largest over target columns).")
 
     def __init__(self, n_components: int, top_k: int):
         super().__init__(n_components)
@@ -4182,10 +4185,18 @@ class _SelectivityRatioPlsReference(_PlsMaskReference):
     def _r_selection(self) -> str:
         return f"""
 fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE)
-projected <- tcrossprod(fit$scores, fit$loadings)
-fitted_energy <- colSums(projected^2)
-residual_energy <- colSums((sweep(X, 2L, fit$Xmeans) - projected)^2)
-ratio <- ifelse(fitted_energy == 0, 0, fitted_energy / residual_energy)
+centred <- sweep(X, 2L, fit$Xmeans)
+b <- matrix(fit$coefficients[, , {self._k}], nrow=ncol(X))
+ratio <- rep(-Inf, ncol(X))
+for (o in seq_len(ncol(b))) {{
+  if (all(b[, o] == 0)) next
+  w <- b[, o] / sqrt(sum(b[, o]^2))
+  t <- centred %*% w
+  projected <- tcrossprod(t, crossprod(centred, t) / sum(t^2))
+  fitted_energy <- colSums(projected^2)
+  residual_energy <- colSums((centred - projected)^2)
+  ratio <- pmax(ratio, ifelse(fitted_energy == 0, 0, fitted_energy / residual_energy))
+}}
 selected <- head(order(-ratio, seq_along(ratio)), {self._top_k})
 """
 
@@ -4678,8 +4689,9 @@ Z <- scale(X, scale=ifelse(sd > .Machine$double.eps, sd, 1))
 class _VipSpaPlsReference(_SpaProjectionPlsReference):
     """Use R SIMPLS VIP and QR projections on the uncentered candidate columns."""
 
-    notes = ("R pls::simpls.fit with normalized SIMPLS projection weights. SPA starts "
-             "at maximum VIP and chooses the largest raw residual projection norm.")
+    notes = ("R pls::simpls.fit; Wold VIP on the SIMPLS projection weights orthonormalised "
+             "in component order (the loading weights W). SPA starts at maximum VIP and "
+             "chooses the largest raw residual projection norm.")
 
     def __init__(self, n_components: int, vip_threshold: float, top_k: int):
         super().__init__(n_components, top_k)
@@ -4688,7 +4700,7 @@ class _VipSpaPlsReference(_SpaProjectionPlsReference):
     def _r_selection(self) -> str:
         return f"""
 fit <- pls::simpls.fit(X, Y, ncomp={self._k}, center=TRUE)
-weights <- fit$projection
+weights <- qr.Q(qr(fit$projection))
 {_R_VIP_WEIGHTS}
 selected <- which.max(vip)
 eligible <- setdiff(which(vip > {self._threshold}), selected)
@@ -9153,8 +9165,8 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "top_k": 10},
         python_reference=None,
-        # This cell fits kernel PLS, so VIP uses loading weights W. The SIMPLS
-        # selector role is compared with _VipSimplsProjectionRankReference.
+        # Wold VIP on the loading weights W, for every solver (the SIMPLS
+        # selector role included).
         r_reference=lambda **kw: _VipKernelRankReference(kw["n_components"], kw["top_k"]),
         extra_references=(("plsvarsel", (lambda **kw: _PlsVipRankReference(
             n_components=kw["n_components"], top_k=kw["top_k"])

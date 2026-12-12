@@ -173,7 +173,7 @@ cpp_route <- function(model) {
                       native_probe_sha256 = digest::digest(file = runner, algo = "sha256")))
 }
 
-# Independent R selection policy (pls or mdatools) and pls::plsr wrapped as
+# Independent R selection policy and pls::plsr wrapped as
 # one SDK controller.
 reference_route <- function(model) {
   steps <- model$steps
@@ -182,8 +182,8 @@ reference_route <- function(model) {
   }
   selection <- steps[[1L]]
   learner <- steps[[2L]]
-  if (!is.character(selection$library) || !(selection$library %in% c("pls", "mdatools"))) {
-    stop("The selection policy must use a pinned pls or mdatools release.", call. = FALSE)
+  if (!is.character(selection$library) || !(selection$library %in% c("pls", "mdatools", "plsVarSel"))) {
+    stop("The selection policy must use a pinned pls, mdatools or plsVarSel release.", call. = FALSE)
   }
   check_library(selection, selection$library)
   check_library(learner, "pls")

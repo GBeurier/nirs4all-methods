@@ -141,11 +141,64 @@ class Case:
     inputs: dict[str, np.ndarray]
     parameters: dict
     reference_parameters: dict
+    # Extra scenarios of the ranked selectors: a suffix of the scenario id and
+    # the registry extra reference (plsVarSel) used instead of r_reference.
+    variant: str = ""
+    extra_reference: str | None = None
 
     @property
     def id(self) -> str:
         rows, cols = self.inputs["X"].shape
-        return f"{self.method}/{self.registry_method}/selection-mask-v1/{rows}x{cols}/{self.seed}"
+        base = f"{self.method}/{self.registry_method}/selection-mask-v1/{rows}x{cols}/{self.seed}"
+        return f"{base}/{self.variant}" if self.variant else base
+
+
+def campaign_data(seed: int, rows: int, features: int) -> tuple[np.ndarray, np.ndarray]:
+    rng = np.random.default_rng(seed)
+    x = rng.normal(size=(rows, features))
+    x[:, 1] += x[:, 0] * 0.5
+    x[:, 5] -= x[:, 4] * 0.4
+    y = (2.1 * x[:, 0] - 1.2 * x[:, 4] + 0.9 * x[:, 9] + 0.4 * rng.normal(size=rows))[
+        :, None
+    ]
+    return x, y
+
+
+def spectral_data(
+    seed: int, rows: int = 40, features: int = 60
+) -> tuple[np.ndarray, np.ndarray]:
+    """Three analyte bands, a strong interferent band, a sloped baseline and noise."""
+    rng = np.random.default_rng(seed)
+    axis = np.linspace(0.0, 1.0, features)
+
+    def band(centre: float, width: float) -> np.ndarray:
+        return np.exp(-0.5 * ((axis - centre) / width) ** 2)
+
+    conc = rng.uniform(0.0, 1.0, size=(rows, 3))
+    interferent = rng.normal(size=rows) * 2.0
+    baseline = rng.normal(size=(rows, 1)) * 0.3
+    x = (
+        conc[:, [0]] * band(0.2, 0.04)
+        + conc[:, [1]] * band(0.5, 0.06)
+        + conc[:, [2]] * band(0.75, 0.03)
+        + interferent[:, None] * band(0.45, 0.10)
+        + baseline * (1.0 + axis)
+        + 0.01 * rng.normal(size=(rows, features))
+    )
+    y = conc[:, 0] + 0.5 * conc[:, 2] + 0.02 * rng.normal(size=rows)
+    return x, y[:, None]
+
+
+# Ranked selectors (VIP, coefficient, selectivity ratio) for 1..k components
+# and on spectral data, against the registry R reference and plsVarSel
+# (VIP, RC, target-projection SR on the centred X).
+RANK_SCENARIOS = [
+    ("campaign", 1089, campaign_data(1089, 48, 16), 1, 5),
+    ("campaign", 1089, campaign_data(1089, 48, 16), 4, 5),
+    ("campaign", 1193, campaign_data(1193, 58, 20), 3, 5),
+    ("spectral", 7, spectral_data(7), 3, 10),
+    ("spectral", 11, spectral_data(11), 5, 10),
+]
 
 
 def cases():
@@ -160,7 +213,11 @@ def cases():
         fold_ids = np.minimum(np.arange(rows, dtype=np.int64) // (rows // 3), 2)
         for name, options in PROFILES.items():
             short = "variable_select" if name in RANKS else name.removesuffix("_select")
-            method = INTERVAL_SELECTOR_METHOD if name == "interval_select" else f"selection.{short}"
+            method = (
+                INTERVAL_SELECTOR_METHOD
+                if name == "interval_select"
+                else f"selection.{short}"
+            )
             ref = {"n_components": 2, **options}
             params = {key: value for key, value in ref.items() if key != "fold"}
             if name in RANKS:
@@ -174,6 +231,26 @@ def cases():
                     params["cv"] = 3
                 inputs["fold_ids"] = fold_ids
             yield Case(method, name, seed, inputs, params, ref)
+            if name in RANKS:
+                yield Case(
+                    method, name, seed, inputs, params, ref, "plsVarSel", "plsvarsel"
+                )
+    for label, seed, (x, y), components, top_k in RANK_SCENARIOS:
+        for name, rank in RANKS.items():
+            ref = {"n_components": components, "top_k": top_k}
+            params = {**ref, "rank_method": rank}
+            for extra in (None, "plsvarsel"):
+                variant = f"{label}/ncomp{components}" + ("/plsVarSel" if extra else "")
+                yield Case(
+                    "selection.variable_select",
+                    name,
+                    seed,
+                    {"X": x, "Y": y},
+                    params,
+                    ref,
+                    variant,
+                    extra,
+                )
 
 
 def native_symbols(case: Case) -> list[str]:
@@ -198,7 +275,16 @@ def run_case(
     ref_versions: dict,
 ) -> dict:
     spec = registry.get_method(case.registry_method)
-    model = spec.r_reference(**case.reference_parameters)
+    factory = (
+        dict(spec.extra_references)[case.extra_reference]
+        if case.extra_reference
+        else spec.r_reference
+    )
+    model = factory(**case.reference_parameters)
+    if model is None:
+        raise RuntimeError(
+            f"{case.extra_reference} is not installed in the R environment"
+        )
     scenario = {
         "id": case.id,
         "seed": case.seed,
@@ -222,8 +308,12 @@ def run_case(
         "language": "R",
         "kind": "external",
         "implementation": type(model).__name__,
-        "library": "pls",
-        "versions": ref_versions,
+        "library": "plsVarSel" if case.extra_reference else "pls",
+        "versions": (
+            {**ref_versions, "plsVarSel": registry.R_PACKAGE_VERSIONS.get("plsVarSel")}
+            if case.extra_reference
+            else ref_versions
+        ),
     }
     row = {
         "method": case.method,
