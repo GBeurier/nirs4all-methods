@@ -394,6 +394,44 @@
    "native_compatibility": null,
    "magnitude": "Max absolute 3.15 with two response means 5 and 10; 0.758 with three means 5, 10 and 15. Centering Y per column before the stock fit and restoring its column means at prediction reduces these differences to 7.11e-15 and 1.53e-13.",
    "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::rosa_cases, distinct-means cases"
+  },
+  {
+   "id": "snv-scipy-constant-row",
+   "method_id": "preprocessing.scatter.snv",
+   "implementation": {
+    "package": "SciPy",
+    "version": "1.17.1",
+    "function": "scipy.stats.zscore(axis=1, ddof=0)"
+   },
+   "cited_paper": "https://doi.org/10.1366/0003702894202201",
+   "aspect": "zero-spread row",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Checked the SciPy 1.17 zscore API Parameters, Returns, Notes and examples (https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.stats.zscore.html). Its nan_policy covers NaN inputs; no zero-spread output is specified.",
+   "paper_rule": "Barnes et al. standardize each spectrum by its row standard deviation. At zero spread the quotient is undefined; Methods chooses a zero centered row.",
+   "implemented_rule": "The package returns NaN in every column of the constant row.",
+   "native_compatibility": null,
+   "magnitude": "Zero versus NaN on a 1 by 7 row of 3.25; no finite numerical difference is defined.",
+   "reproduction": "benchmarks/cross_binding/model_references/snv.py::snv_case, constant=True"
+  },
+  {
+   "id": "snv-prospectr-constant-row",
+   "method_id": "preprocessing.scatter.snv",
+   "implementation": {
+    "package": "prospectr (R)",
+    "version": "0.2.8",
+    "function": "standardNormalVariate"
+   },
+   "cited_paper": "https://doi.org/10.1366/0003702894202201",
+   "aspect": "zero-spread row",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Checked prospectr 0.2.8 help(standardNormalVariate), Details and Value. It presents the normalization equation and gives no zero-spread policy.",
+   "paper_rule": "Barnes et al. standardize each spectrum by its row standard deviation. At zero spread the quotient is undefined; Methods chooses a zero centered row.",
+   "implemented_rule": "The package returns NaN in every column of the constant row.",
+   "native_compatibility": null,
+   "magnitude": "Zero versus NaN on a 1 by 7 row of 3.25; no finite numerical difference is defined.",
+   "reproduction": "benchmarks/cross_binding/model_references/snv.py::snv_case, constant=True"
   }
  ]
 }

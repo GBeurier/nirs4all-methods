@@ -3119,7 +3119,8 @@
     "implementation": "prospectr::standardNormalVariate",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "R prospectr 0.2.8 (Stevens and Ramirez-Lopez); centre and divide by the sample standard deviation (ddof 1). Measured on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1: max abs difference 1.3e-15. prospectr has no ddof 0, centre-only or scale-only form."
+    "provenance": "R prospectr 0.2.8 (Stevens and Ramirez-Lopez); centre and divide by the sample standard deviation (ddof 1). Measured on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1: max abs difference 1.3e-15. prospectr has no ddof 0, centre-only or scale-only form.",
+    "domain": "Nonconstant finite spectra with centering and sample variance scaling (ddof 1)."
    },
    "secondaries": [
     {
@@ -3133,6 +3134,18 @@
      "status": "equivalent",
      "draws": "deterministic",
      "note": "Former primary; it also covers ddof 0, centre-only and scale-only, which prospectr cannot express."
+    },
+    {
+     "id": "python-scipy-stats-zscore",
+     "language": "Python",
+     "implementation": "scipy.stats.zscore",
+     "match": [],
+     "evidence": "campaign",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Nonconstant finite spectra, mean centering and population variance scaling (axis=1, ddof=0).",
+     "divergence": "On a constant spectrum SciPy returns NaN and Methods returns zero.",
+     "note": "SciPy 1.17.1, two widths, max absolute 8.9e-16. See benchmarks/cross_binding/model_references/snv.py."
     }
    ]
   },
