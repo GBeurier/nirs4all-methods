@@ -1,6 +1,7 @@
 # `emcuve_select` — EMCUVE — Ensemble MC-UVE
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · _Parity reference_: **paper-only** (Qualified out of band against the paper-derived EMCUVE with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
 
 ## Description
 
@@ -11,7 +12,8 @@ EMCUVE ensemble MC-UVE
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
 | `n_components` | `int` | `2` | current public binding signature |
-| `noise_features` | `int` | `50` | current public binding signature |
+| `noise_features` | `int` | `0` | current public binding signature |
+| `noise_scale` | `float` | `1e-10` | current public binding signature |
 | `noise_seed` | `int` | `0` | current public binding signature |
 | `n_ensembles` | `int` | `10` | current public binding signature |
 | `vote_threshold` | `float` | `0.5` | current public binding signature |
@@ -21,25 +23,23 @@ EMCUVE ensemble MC-UVE
 
 ### Bibliographic source
 
-Han, Q.-J., Wu, H.-L., Cai, C.-B., Xu, L. & Yu, R.-Q. (2008). *An ensemble of Monte Carlo uninformative variable elimination for wavelength selection*. Analytica Chimica Acta 612(2), 121–125. https://doi.org/10.1016/j.aca.2008.02.032 — extends the MC-UVE procedure of Cai et al. (2008) (`stability_select`) by aggregating independent MC-UVE rounds through a vote rule.
+Han, Q.-J., Wu, H.-L., Cai, C.-B., Xu, L. & Yu, R.-Q. (2008). *An ensemble of Monte Carlo uninformative variable elimination for wavelength selection*. Analytica Chimica Acta 612(2), 121–125. Verified primary link: [https://doi.org/10.1016/j.aca.2008.02.032](https://doi.org/10.1016/j.aca.2008.02.032). UVE: Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, B. M. & Sterna, C. (1996). *Elimination of uninformative variables for multivariate calibration*. Analytical Chemistry 68(21), 3851–3858. Verified primary link: [https://doi.org/10.1021/ac960321m](https://doi.org/10.1021/ac960321m).
 
 ### Mathematical principle
 
-Run multiple independent MC-UVE rounds with different seeds, threshold each independently, then **vote** across rounds: a feature is selected if it survives thresholding in a majority of rounds. Robust against single-round instability caused by particular bootstrap samples.
-
-The voting rule has a free parameter (majority threshold); the default of $\lceil R/2 \rceil$ is the median-style majority. Stricter thresholds give smaller but more reliable subsets.
+EMCUVE runs `n_ensembles` UVE members, each with its own artificial variables (`noise_scale` · U(0, 1), as UVE). The vote frequency of a variable is the fraction of members that keep it; the variables with a frequency of at least `vote_threshold` are selected, ordered by frequency and then by mean stability.
 
 ### Appropriate uses
 
-Combining Monte Carlo coefficient stability with UVE-style elimination for wavelength screening.
+Voting over an ensemble of UVE runs, each with its own artificial variables, for a more stable wavelength screen.
 
 ### Limits and validation
 
-Noise-variable and resampling choices set the effective cutoff; stochastic stability is not evidence of mechanistic relevance.
+Members inherit the UVE cutoff caveats; the vote threshold sets the subset size, and stability is not evidence of mechanistic relevance.
 
 ### Implementation
 
-`n4m_feature_selection_emcuve_select`.
+`cpp/src/core/emcuve_selection.cpp`, on the UVE kernel above; one noise draw record per member, in member order. Primary reference: the paper-derived ensemble of the harness UVE (`run_uve_paper`), comparing the vote frequencies and mean stabilities. No secondary reference. The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
 
 ### Sources and provenance
 
@@ -48,7 +48,7 @@ Current implementation: [cpp/src/core/emcuve_selection.cpp](https://github.com/G
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_emcuve_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L318). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_emcuve_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L333). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -56,13 +56,16 @@ Current implementation: [cpp/src/core/emcuve_selection.cpp](https://github.com/G
 from n4m.feature_selection.wrapper import EMCUVE
 ```
 
-Source signature: `EMCUVE(*, n_components: int = 2, noise_features: int = 50, noise_seed: int = 0, n_ensembles: int = 10, vote_threshold: float = 0.5, n_folds: int = 3)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L674)).
+Source signature: `EMCUVE(*, n_components: int = 2, noise_features: int = 0, noise_scale: float = 1e-10, noise_seed: int = 0, n_ensembles: int = 10, vote_threshold: float = 0.5, n_folds: int = 3)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L701)).
 
-**R (source-verified):** [`emcuve_select(X, Y, n_components, noise_features = NULL, noise_seed = 0L, n_ensembles = 5L, vote_threshold = 0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`emcuve_select(X, Y, n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = 0L, n_ensembles = 10L, vote_threshold = 0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```r
+library(n4m)
+result <- emcuve_select(X, Y)
+```
 
-**MATLAB / Octave (source-verified):** [`emcuve_select(X, Y, n_components, noise_features, noise_seed, ... n_ensembles, vote_threshold)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/emcuve_select.m).
+**MATLAB / Octave (source-verified):** [`emcuve_select(X, Y, n_components, noise_features, noise_scale, noise_seed, ... n_ensembles, vote_threshold)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/emcuve_select.m).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
@@ -71,9 +74,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit with common calibration folds and SplitMix64 noise for each UVE member. Features at or above the vote cutoff survive.
-
-- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::mcuve_pls` repeated N times with different seeds, then vote-aggregated. Same algorithm family as pls4all's EMCUVE. RNGs differ; mask metric ~0=perfect.
+- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
 
 :::
 

@@ -105,76 +105,8 @@
         "version": "2.8.5"
       }
     },
-    "bve_select": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit on the greedy removal path with identical folds. The selected mask minimizes pooled validation error across visited subsets.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_plsvarsel": {
-        "comparison": "diagnostic",
-        "id": "r_plsvarsel",
-        "language": "R",
-        "library": "plsVarSel",
-        "notes": "R `plsVarSel::bve_pls` — backward variable elimination with VIP filter.",
-        "quality": "strict",
-        "role": "plsvarsel",
-        "tolerance": 0.0,
-        "version": "0.10.0"
-      }
-    },
-    "cars_select": {
-      "ref.matlab_libpls": {
-        "comparison": "diagnostic",
-        "id": "matlab_libpls",
-        "language": "matlab",
-        "library": "libPLS",
-        "notes": "Octave-bridged libPLS 1.95 `carspls(X, y, A, fold, method, num)`, simplified mode with five folds and MT19937 seed 0. Methods uses different elimination, validation and random draws.",
-        "quality": "strict",
-        "role": "libpls",
-        "tolerance": 0.0,
-        "version": "1.95"
-      },
-      "ref.r_carsalgo": {
-        "comparison": "diagnostic",
-        "id": "r_carsalgo",
-        "language": "R",
-        "library": "carsAlgo",
-        "notes": "Stock `carsAlgo::fit` uses the recorded seed, fold count and component cap with 50 Monte Carlo runs in the default comparison. It uses its own feature budget and coefficient-weighted draws. Set agreement is measured for each scenario. The fit uses `pls` 2.8-5. [Package reference](https://cran.r-project.org/web/packages/carsAlgo/refman/carsAlgo.html)",
-        "quality": "strict",
-        "role": "carsalgo",
-        "tolerance": 0.0,
-        "version": "0.5.0"
-      },
-      "ref.r_enpls": {
-        "comparison": "diagnostic",
-        "id": "r_enpls",
-        "language": "R",
-        "library": "enpls",
-        "notes": "R enpls::enpls.fs(method='mc') supplies Monte Carlo ensemble importance. It ranks variables without the CARS elimination path.",
-        "quality": "strict",
-        "role": "enpls",
-        "tolerance": 0.0,
-        "version": "6.1.1"
-      },
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "The qualification harness applies the Methods coefficient-pruning and validation rules around R `pls::simpls.fit`. The stock `pls` package supplies the fit primitive.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      }
-    },
+    "bve_select": {},
+    "cars_select": {},
     "continuum_regression": {
       "ref.python_stone_brooks_1990_py": {
         "id": "python_stone_brooks_1990_py",
@@ -246,30 +178,7 @@
         "version": "1.95"
       }
     },
-    "emcuve_select": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit with common calibration folds and SplitMix64 noise for each UVE member. Features at or above the vote cutoff survive.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_plsvarsel": {
-        "comparison": "diagnostic",
-        "id": "r_plsvarsel",
-        "language": "R",
-        "library": "plsVarSel",
-        "notes": "R `plsVarSel::mcuve_pls` repeated N times with different seeds, then vote-aggregated. Same algorithm family as pls4all's EMCUVE. RNGs differ; mask metric ~0=perfect.",
-        "quality": "strict",
-        "role": "plsvarsel",
-        "tolerance": 0.0,
-        "version": "0.10.0"
-      }
-    },
+    "emcuve_select": {},
     "fused_sparse_pls": {
       "ref.r_pls": {
         "id": "r_pls",
@@ -282,30 +191,7 @@
         "version": "2.8.5"
       }
     },
-    "ga_select": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit and a coefficient-guided genetic search using common SplitMix64 draws, fold membership, crossover and mutation rules.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_plsvarsel": {
-        "comparison": "diagnostic",
-        "id": "r_plsvarsel",
-        "language": "R",
-        "library": "plsVarSel",
-        "notes": "R `plsVarSel::ga_pls` — genetic-algorithm variable selection. RNG differs from pls4all's GA so set overlap is loose.",
-        "quality": "strict",
-        "role": "plsvarsel",
-        "tolerance": 0.0,
-        "version": "0.10.0"
-      }
-    },
+    "ga_select": {},
     "gpr_pls": {
       "ref.python_scikit_learn": {
         "id": "python_scikit_learn",
@@ -376,30 +262,7 @@
         "version": "2.8.5"
       }
     },
-    "ipw_select": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R SIMPLS coefficients drive damped weights with a common floor. Contiguous-fold validation selects the first minimum-error top-k mask.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_plsvarsel": {
-        "comparison": "diagnostic",
-        "id": "r_plsvarsel",
-        "language": "R",
-        "library": "plsVarSel",
-        "notes": "R `plsVarSel::ipw_pls` — iterative predictor weighting with the RC filter.",
-        "quality": "strict",
-        "role": "plsvarsel",
-        "tolerance": 0.0,
-        "version": "0.10.0"
-      }
-    },
+    "ipw_select": {},
     "irf_select": {
       "ref.matlab_libpls": {
         "comparison": "diagnostic",
@@ -919,65 +782,8 @@
       }
     },
     "pop_pls": {},
-    "pso_select": {
-      "ref.python_pyswarms": {
-        "comparison": "diagnostic",
-        "id": "python_pyswarms",
-        "language": "python",
-        "library": "pyswarms",
-        "notes": "Python pyswarms.discrete.BinaryPSO and contiguous three-fold PLS-CV RMSE. The seed and swarm budget match the cell. Draw sequences and swarm topology can differ across implementations.",
-        "quality": "strict",
-        "role": "pyswarms",
-        "tolerance": 0.0,
-        "version": "1.3.0"
-      },
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit and a global-best binary swarm on common SplitMix64 draws. Each particle updates and is evaluated before the next particle.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      }
-    },
-    "random_frog_select": {
-      "ref.matlab_libpls": {
-        "comparison": "diagnostic",
-        "id": "matlab_libpls",
-        "language": "matlab",
-        "library": "libPLS",
-        "notes": "Stock libPLS randomfrog_pls with Gaussian proposals and its component-selection policy.",
-        "quality": "strict",
-        "role": "libpls",
-        "tolerance": 0.0,
-        "version": "1.95"
-      },
-      "ref.python_auswahl": {
-        "comparison": "diagnostic",
-        "id": "python_auswahl",
-        "language": "python",
-        "library": "auswahl",
-        "notes": "AUSWAHL provides its own random draw sequence and candidate-size policy.",
-        "quality": "strict",
-        "role": "auswahl",
-        "tolerance": 0.0,
-        "version": "0.9.0"
-      },
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit with common SplitMix64 draws, coefficient-ranked proposals and validation loss. Features are ranked by chain inclusion frequency.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      }
-    },
+    "pso_select": {},
+    "random_frog_select": {},
     "random_subspace_pls": {
       "ref.python_scikit_learn": {
         "id": "python_scikit_learn",
@@ -1057,30 +863,7 @@
         "version": "2.8.5"
       }
     },
-    "rep_select": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R SIMPLS coefficients rank the variables on the current subset. The first minimum validation error along the fixed-count removal path wins.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_plsvarsel": {
-        "comparison": "diagnostic",
-        "id": "r_plsvarsel",
-        "language": "R",
-        "library": "plsVarSel",
-        "notes": "R `plsVarSel::rep_pls` — repeated VIP-thresholded variable selection.",
-        "quality": "strict",
-        "role": "plsvarsel",
-        "tolerance": 0.0,
-        "version": "0.10.0"
-      }
-    },
+    "rep_select": {},
     "ridge_pls": {
       "ref.python_scikit_learn": {
         "id": "python_scikit_learn",
@@ -1127,30 +910,7 @@
         "version": "0.8.10"
       }
     },
-    "scars_select": {
-      "ref.python_scars_numpy_port": {
-        "comparison": "diagnostic",
-        "id": "python_scars_numpy_port",
-        "language": "python",
-        "library": "scars_numpy_port",
-        "notes": "NumPy port of Stability CARS (Zheng 2014) — Monte-Carlo subsampling + stability scoring + CARS exponential shrinkage. Pinned `np.random.default_rng(seed)` for bit-exact reproducibility.",
-        "quality": "strict",
-        "role": "numpy",
-        "tolerance": 0.0,
-        "version": "1.0.0"
-      },
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit on the shared SplitMix64-ranked row subsets. Normalized coefficient magnitudes accumulate before exponential pruning.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      }
-    },
+    "scars_select": {},
     "shaving_select": {
       "ref.r_pls": {
         "comparison": "exact_mask",
@@ -1268,30 +1028,7 @@
         "version": "2.3.2"
       }
     },
-    "st_select": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R SIMPLS coefficient magnitudes are normalized by their maximum. The shared threshold grid and validation rule select the subset.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_plsvarsel": {
-        "comparison": "diagnostic",
-        "id": "r_plsvarsel",
-        "language": "R",
-        "library": "plsVarSel",
-        "notes": "R `plsVarSel::stpls` (Sæbø et al. 2008) — soft-threshold PLS variable selection. We sweep the shrink parameter and pick the most aggressive shrinkage that still keeps ≥ `min_selected` features non-zero (mirrors pls4all's min-selected guard).",
-        "quality": "strict",
-        "role": "plsvarsel",
-        "tolerance": 0.0,
-        "version": "0.10.0"
-      }
-    },
+    "st_select": {},
     "stability_select": {
       "ref.r_pls": {
         "comparison": "exact_mask",
@@ -1340,30 +1077,7 @@
         "version": "0.10.0"
       }
     },
-    "uve_select": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit with common calibration folds and SplitMix64 noise. Real variables must exceed the most stable sample-standardized noise column.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_plsvarsel": {
-        "comparison": "diagnostic",
-        "id": "r_plsvarsel",
-        "language": "R",
-        "library": "plsVarSel",
-        "notes": "R `plsVarSel::mcuve_pls` with a noise threshold — UVE elimination of low-stability features.",
-        "quality": "strict",
-        "role": "plsvarsel",
-        "tolerance": 0.0,
-        "version": "0.10.0"
-      }
-    },
+    "uve_select": {},
     "variable_select_coef": {
       "ref.r_pls": {
         "comparison": "exact_mask",
@@ -1460,30 +1174,7 @@
         "version": "2.8.5"
       }
     },
-    "vissa_select": {
-      "ref.python_auswahl": {
-        "comparison": "diagnostic",
-        "id": "python_auswahl",
-        "language": "python",
-        "library": "auswahl",
-        "notes": "AUSWAHL chooses a fixed number of features and exposes its submodel selection ratio. Methods uses a probability floor and threshold.",
-        "quality": "strict",
-        "role": "auswahl",
-        "tolerance": 0.0,
-        "version": "0.9.0"
-      },
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit with common Bernoulli uniforms, contiguous folds and a fixed iteration count. Selection uses the final probability cutoff.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      }
-    },
+    "vissa_select": {},
     "weighted_pls": {
       "ref.python_scikit_learn": {
         "id": "python_scikit_learn",
@@ -1551,6 +1242,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "a325686fc4a4989242b9421bdbcd2db9d35dbba61cd7ecf5b5e3b78a83b08f4e"
+    "sha256": "f52ad22f20263513e84b763045ab4cadce77c0dd6a73c7fc3992d40d580e1e27"
   }
 }

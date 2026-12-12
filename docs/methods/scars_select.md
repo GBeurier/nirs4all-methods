@@ -1,6 +1,7 @@
 # `scars_select` — SCARS — Stability-CARS
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · _Parity reference_: **paper-only** (Qualified out of band against the paper-derived scars_ref.m on libPLS 1.95 (Octave) with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
 
 ## Description
 
@@ -11,10 +12,13 @@ SCARS stability + CARS
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
 | `n_components` | `int` | `2` | current public binding signature |
-| `n_iterations` | `int` | `50` | current public binding signature |
-| `min_features` | `int \| None` | `None` | current public binding signature |
-| `sample_fraction` | `float` | `0.8` | current public binding signature |
-| `n_folds` | `int` | `3` | current public binding signature |
+| `n_folds` | `int` | `5` | current public binding signature |
+| `pretreatment` | `str` | `'center'` | current public binding signature |
+| `n_loops` | `int` | `50` | current public binding signature |
+| `n_monte_carlo` | `int` | `100` | current public binding signature |
+| `sample_ratio` | `float` | `0.7` | current public binding signature |
+| `lv_rule` | `str` | `'one_sd'` | current public binding signature |
+| `cv_order` | `str` | `'sorted'` | current public binding signature |
 | `seed` | `int` | `0` | current public binding signature |
 
 ## Explanations
@@ -25,21 +29,19 @@ Zheng, K., Li, Q., Wang, J., Geng, J., Cao, P., Sui, T., Wang, X. & Du, Y. (2012
 
 ### Mathematical principle
 
-Replace CARS's coefficient-magnitude weights with **coefficient-stability** weights: $w_j = |\bar{b}_j| / s(b_j)$ from the bootstrap distribution. Stability-weighted retention is more robust to spurious high-magnitude coefficients caused by particular bootstrap subsamples.
-
-Otherwise identical to CARS: exponential decay schedule and stochastic competition. SCARS typically improves CARS on datasets with strong baseline drift or where a few high-leverage samples dominate the coefficient estimates.
+Each of the `n_loops` loops (N) fits PLS on `n_monte_carlo` random subsets of floor(n · `sample_ratio`) rows. The stability of variable j is |mean(b_j)| / sd(b_j) over these fits. Enforced selection keeps the K = round(p r_i) most stable variables, with r_i = a e^(−k i) for i = 1..N, a = (p/2)^(1/(N−1)) and k = ln(p/2)/(N−1), so r_1 = 1 and r_N = 2/p. Adaptive reweighted sampling then draws p indices with replacement, weighted by stability, and their distinct values form the loop's subset. Each subset is cross-validated as in CARS (`n_folds`, `cv_order`, `lv_rule`); the selection is the subset of the first minimum RMSECV.
 
 ### Appropriate uses
 
-Sequential competitive elimination of weak wavelengths across repeated PLS evaluations.
+CARS with coefficient stability over Monte Carlo fits, rather than coefficient magnitude, as the competition weight.
 
 ### Limits and validation
 
-Aggressive elimination is irreversible within a run and can discard correlated alternatives; validation reuse creates optimism.
+No published implementation exists and the paper leaves choices open (documented here); the subset of least RMSECV is optimistic.
 
 ### Implementation
 
-`n4m_feature_selection_scars_select`.
+`cpp/src/core/scars_selection.cpp`. No implementation of the paper was published; H. D. Li's `scarspls.m` is a simplified CARS, a different method. Primary reference: the paper-derived `benchmarks/cross_binding/selector_references/octave/scars_ref.m`, written as a sibling of libPLS 1.95 `carspls` so that every shared step is libPLS, run in GNU Octave. The choices the paper leaves open (schedule index, defaults) are listed in the source header. No secondary reference. The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
 
 ### Sources and provenance
 
@@ -48,7 +50,7 @@ Current implementation: [cpp/src/core/scars_selection.cpp](https://github.com/GB
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_scars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L157). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_scars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L177). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -56,13 +58,16 @@ Current implementation: [cpp/src/core/scars_selection.cpp](https://github.com/GB
 from n4m.feature_selection.wrapper import SCARS
 ```
 
-Source signature: `SCARS(*, n_components: int = 2, n_iterations: int = 50, min_features: int | None = None, sample_fraction: float = 0.8, n_folds: int = 3, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L259)).
+Source signature: `SCARS(*, n_components: int = 2, n_folds: int = 5, pretreatment: str = 'center', n_loops: int = 50, n_monte_carlo: int = 100, sample_ratio: float = 0.7, lv_rule: str = 'one_sd', cv_order: str = 'sorted', seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L279)).
 
-**R (source-verified):** [`scars_select(X, Y, n_components, n_iterations = 50L, min_features = 5L, sample_fraction = 0.8, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`scars_select(X, Y, n_components = 2L, n_folds = 5L, pretreatment = c("center", "autoscaling"), n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = c("one_sd", "minimum"), cv_order = c("sorted", "random", "original"), seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```r
+library(n4m)
+result <- scars_select(X, Y)
+```
 
-**MATLAB / Octave (source-verified):** [`scars_select(X, Y, n_components, n_iterations, min_features, ... sample_fraction, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/scars_select.m).
+**MATLAB / Octave (source-verified):** [`scars_select(X, Y, n_components, n_folds, pretreatment, n_loops, ... n_monte_carlo, sample_ratio, lv_rule, cv_order, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/scars_select.m).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
@@ -71,9 +76,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scars_numpy_port`** (python · numpy) — `scars_numpy_port` 1.0.0 · diagnostic comparison — NumPy port of Stability CARS (Zheng 2014) — Monte-Carlo subsampling + stability scoring + CARS exponential shrinkage. Pinned `np.random.default_rng(seed)` for bit-exact reproducibility.
-
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit on the shared SplitMix64-ranked row subsets. Normalized coefficient magnitudes accumulate before exponential pruning.
+- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
 
 :::
 

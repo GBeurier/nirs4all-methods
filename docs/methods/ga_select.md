@@ -1,6 +1,7 @@
 # `ga_select` — GA-PLS — Genetic Algorithm variable selection
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · _Parity reference_: **paper-only** (Qualified out of band against Leardi's gapls.m (Octave) with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
 
 ## Description
 
@@ -10,40 +11,40 @@ GA-PLS genetic algorithm selection
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `2` | current public binding signature |
-| `n_generations` | `int` | `30` | current public binding signature |
-| `population_size` | `int` | `40` | current public binding signature |
-| `min_features` | `int \| None` | `None` | current public binding signature |
-| `max_features` | `int \| None` | `None` | current public binding signature |
-| `mutation_rate` | `float` | `0.05` | current public binding signature |
-| `n_folds` | `int` | `3` | current public binding signature |
+| `autoscaling` | `str` | `'autoscaling'` | current public binding signature |
+| `n_deletion_groups` | `int` | `5` | current public binding signature |
+| `population_size` | `int` | `30` | current public binding signature |
+| `initial_variables_mean` | `float` | `5.0` | current public binding signature |
+| `max_variables` | `int` | `30` | current public binding signature |
+| `mutation_probability` | `float` | `0.01` | current public binding signature |
+| `crossover_probability` | `float` | `0.5` | current public binding signature |
+| `backward_frequency` | `int` | `100` | current public binding signature |
+| `n_runs` | `int` | `100` | current public binding signature |
+| `max_components` | `int` | `15` | current public binding signature |
+| `n_evaluations` | `int` | `200` | current public binding signature |
 | `seed` | `int` | `0` | current public binding signature |
 
 ## Explanations
 
 ### Bibliographic source
 
-Leardi, R. (2000). *Application of genetic algorithm–PLS for feature selection in spectral data sets*. Journal of Chemometrics 14(5–6), 643–655. Verified primary link: [https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E](https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E).
+Leardi, R. (2000). *Application of genetic algorithm–PLS for feature selection in spectral data sets*. Journal of Chemometrics 14(5–6), 643–655. Verified primary link: [https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E](https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E). The hybrid algorithm with backward stepwise elimination: Leardi, R. & Lupiáñez González, A. (1998). *Genetic algorithms applied to feature selection in PLS regression: how and when to use them*. Chemometrics and Intelligent Laboratory Systems 41(2), 195–207. [https://doi.org/10.1016/S0169-7439(98)00051-3](https://doi.org/10.1016/S0169-7439(98)00051-3).
 
 ### Mathematical principle
 
-Wrap a binary genetic algorithm around PLS CV-RMSE. Each chromosome is a $p$-bit binary mask encoding which features to include; fitness is $-\mathrm{CV\text{-}RMSE}$ from PLS on the masked subset; standard GA operators (single-point crossover, bit-flip mutation, elitism) drive the population.
-
-Cost is high — every fitness evaluation is a full PLS fit — but GA-PLS handles non-convex fitness landscapes (non-additive interactions between selected features) that greedy methods miss. Recommended population sizes: 30–100; generations: 100–500.
-
-Stochastic by construction: results vary across RNG seeds. For deterministic comparisons against this selector the benchmark widens the parity tolerance and fixes the seed; in production use a small ensemble of GA runs and take the consensus.
+Each of `n_runs` independent runs evolves `population_size` chromosomes (30), binary masks started with on average `initial_variables_mean` variables and at most `max_variables`. The response of a chromosome is the percentage of y variance explained in cross-validation with `n_deletion_groups` venetian-blind deletion groups (5), at the best number of components. Crossover and mutation produce new chromosomes, and a backward stepwise elimination runs every `backward_frequency` evaluations (100) until `n_evaluations` evaluations. The variables are then ranked by how many runs select them, and a final stepwise over that ranking selects the prefix of maximum cross-validated variance.
 
 ### Appropriate uses
 
-Combinatorial wavelength-subset search with crossover and mutation under a PLS fitness score.
+Leardi's hybrid genetic algorithm with backward stepwise elimination, repeated over independent runs, for small high-variance spectral subsets.
 
 ### Limits and validation
 
-The stochastic search can converge prematurely and heavily reuses the fitness data; population size and seed affect results.
+The search is stochastic and reuses the CV data heavily; set the number of evaluations with care and validate the selection externally.
 
 ### Implementation
 
-`n4m_feature_selection_ga_select`. Reference: R `plsVarSel`.
+`cpp/src/core/ga_selection.cpp`, a port of the authors' MATLAB `gapls.m` with its defaults (100 runs). Primary reference: Leardi's `gapls.m` from the PLS-Genetic Algorithm toolbox ([genpls.zip](https://ucphchemometrics.com/pls-genetic/)), run in GNU Octave. Its sources carry no license, so they are never redistributed; the harness reads them from the `N4M_SELECTOR_REFERENCES` directory and pins them by SHA-256. Secondary reference: R plsVarSel `ga_pls` (via genalg), known-divergence (a different GA design). The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
 
 ### Sources and provenance
 
@@ -52,7 +53,7 @@ Current implementation: [cpp/src/core/ga_selection.cpp](https://github.com/GBeur
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_ga_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L170). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_ga_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L199). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -60,13 +61,16 @@ Current implementation: [cpp/src/core/ga_selection.cpp](https://github.com/GBeur
 from n4m.feature_selection.wrapper import GA
 ```
 
-Source signature: `GA(*, n_components: int = 2, n_generations: int = 30, population_size: int = 40, min_features: int | None = None, max_features: int | None = None, mutation_rate: float = 0.05, n_folds: int = 3, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L292)).
+Source signature: `GA(*, autoscaling: str = 'autoscaling', n_deletion_groups: int = 5, population_size: int = 30, initial_variables_mean: float = 5.0, max_variables: int = 30, mutation_probability: float = 0.01, crossover_probability: float = 0.5, backward_frequency: int = 100, n_runs: int = 100, max_components: int = 15, n_evaluations: int = 200, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L316)).
 
-**R (source-verified):** [`ga_select(X, Y, n_components, n_generations = 50L, population_size = 50L, min_features = NULL, max_features = NULL, mutation_rate = 0.01, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`ga_select(X, Y, autoscaling = c("autoscaling", "raw", "center"), n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```r
+library(n4m)
+result <- ga_select(X, Y)
+```
 
-**MATLAB / Octave (source-verified):** [`ga_select(X, Y, n_components, n_generations, population_size, ... min_features, max_features, mutation_rate, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/ga_select.m).
+**MATLAB / Octave (source-verified):** [`ga_select(X, Y, autoscaling, n_deletion_groups, population_size, ... initial_variables_mean, max_variables, mutation_probability, ... crossover_probability, backward_frequency, n_runs, ... max_components, n_evaluations, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/ga_select.m).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
@@ -75,9 +79,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit and a coefficient-guided genetic search using common SplitMix64 draws, fold membership, crossover and mutation rules.
-
-- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::ga_pls` — genetic-algorithm variable selection. RNG differs from pls4all's GA so set overlap is loose.
+- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
 
 :::
 

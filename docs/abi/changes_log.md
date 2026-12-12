@@ -1,10 +1,63 @@
 # ABI — Changes Log
 
-## 2026-12-12 — ABI 2.29.0: EPO from a difference matrix (unreleased)
+## 2026-12-12 — ABI 2.29.0: EPO from a difference matrix, recorded draws and the published selector algorithms (unreleased)
 
-Additive minor: five exported symbols and one new descriptor struct; no
-existing struct, enum value or signature changes. `N4M_ABI_VERSION_MINOR` is
-29; the Python, JavaScript and Rust bindings require 2.29.
+Five exported symbols, one new descriptor struct and one appended fit input.
+`N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings
+require 2.29. The direct entry points of eleven stochastic PLS selectors
+change their signatures in place (no symbol is added or removed for it). That
+is a break of the ABI 2.28 signatures, but 2.29 is unreleased, so it folds
+into 2.29 instead of a new version: code compiled against the 2.28 header must
+be rebuilt before it calls these entry points on a 2.29 library.
+
+- Fit input `N4M_FIT_INPUT_DRAWS` (10; `N4M_FIT_INPUT_COUNT` is now 11):
+  `draws`, `n_draws`, `draw_lengths` and `n_draw_calls` are appended to
+  `n4m_fit_inputs_v1_t`; a caller with the shorter 2.28 struct passes them as
+  absent (`struct_size`). `n4m_method_info_v1_t.inputs` gains the entry; a
+  caller with the 10-entry 2.28 layout still receives the prefix. The
+  sequence holds one record per random call of the method, in call order
+  (record k has `draw_lengths[k]` values; `draws` concatenates them). A record
+  is the semantic result of its call: uniforms in [0, 1], standard normals, a
+  permutation of 0..n-1, or 0-based indices sampled with or without
+  replacement. The method consumes the records instead of its SplitMix64
+  stream and ignores `seed`. A record of the wrong length or outside its
+  domain, a call without a record and a record left unconsumed are refused
+  (`N4M_ERR_INVALID_ARGUMENT` or `N4M_ERR_SHAPE_MISMATCH`, naming the call).
+  In a role pipeline only one step may receive draws. Without draws a fit
+  stays deterministic per seed. The manifest declares `draws: optional` on
+  `selection.bve`, `rep`, `ipw`, `st`, `cars`, `random_frog`, `ga`, `vissa`,
+  `scars`, `pso`, `uve` and `emcuve`.
+- In-place signature changes in `n4m/feature_selection.h`. These entry points
+  drop `cfg` and the validation plan and take the published parameters plus a
+  `seed`:
+  - `n4m_feature_selection_bve_select(ctx, X, Y, n_components, ratio,
+    vip_threshold, seed, out)`;
+  - `n4m_feature_selection_rep_select(ctx, X, Y, n_components, ratio,
+    vip_threshold, n_repeats, seed, out)`;
+  - `n4m_feature_selection_ipw_select(ctx, X, Y, n_components, n_iterations,
+    threshold, scale, seed, out)`;
+  - `n4m_feature_selection_st_select(ctx, X, Y, n_components, shrink,
+    n_shrink, n_segments, seed, out)`;
+  - `n4m_feature_selection_cars_select(ctx, X, Y, n_components, n_folds,
+    pretreatment, n_runs, lv_rule, cv_order, seed, out)`;
+  - `n4m_feature_selection_random_frog_select(ctx, X, Y, n_components,
+    pretreatment, n_iterations, initial_size, top_k, seed, out)`;
+  - `n4m_feature_selection_ga_select(ctx, X, Y, autoscaling,
+    n_deletion_groups, population_size, initial_variables_mean, max_variables,
+    mutation_probability, crossover_probability, backward_frequency, n_runs,
+    max_components, n_evaluations, seed, out)`;
+  - `n4m_feature_selection_vissa_select(ctx, X, Y, n_components, n_folds,
+    pretreatment, n_submodels, ratio, seed, out)`;
+  - `n4m_feature_selection_scars_select(ctx, X, Y, n_components, n_folds,
+    pretreatment, n_loops, n_monte_carlo, sample_ratio, lv_rule, cv_order,
+    seed, out)`.
+
+  `n4m_feature_selection_uve_select` and `n4m_feature_selection_emcuve_select`
+  keep `cfg` and the plan and gain `double noise_scale` after
+  `noise_features`: the artificial variables are `noise_scale · U(0, 1)`
+  (1e-10 in Centner et al. 1996). `n4m_feature_selection_pso_select` keeps its
+  signature and reports the declared repair count as the scalar `n_repairs`.
+  The results of all twelve selectors change; see the 1.7.0 changelog.
 
 - `n4m_domain_adaptation_epo_fit_groups(h, X, groups, groups_len,
   n_components)` builds the difference matrix D of Roger, Chauchard and

@@ -838,7 +838,15 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1016/j.aca.2008.12.002"
+        },
+        {
+          "kind": "doi",
           "value": "10.1186/1748-7188-6-27"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/j.aca.2008.12.002"
         },
         {
           "kind": "url",
@@ -1763,8 +1771,16 @@
           "value": "10.1016/j.aca.2008.02.032"
         },
         {
+          "kind": "doi",
+          "value": "10.1021/ac960321m"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1016/j.aca.2008.02.032"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1021/ac960321m"
         },
         {
           "kind": "url",
@@ -1884,8 +1900,16 @@
           "value": "10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E"
         },
         {
+          "kind": "doi",
+          "value": "10.1016/S0169-7439(98)00051-3"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1016/S0169-7439(98)00051-3"
         },
         {
           "kind": "url",
@@ -1954,15 +1978,11 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1002/(SICI)1099-128X(199903/04)13:2"
-        },
-        {
-          "kind": "doi",
-          "value": "10.1002/(SICI)1099-128X(199903/04)13:2<165::AID-CEM535>3.0.CO;2-Y"
+          "value": "10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2"
+          "value": "https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y"
         },
         {
           "kind": "url",
@@ -3771,8 +3791,16 @@
           "value": "10.1109/ICNN.1995.488968"
         },
         {
+          "kind": "doi",
+          "value": "10.1109/ICSMC.1997.637339"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1109/ICNN.1995.488968"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1109/ICSMC.1997.637339"
         },
         {
           "kind": "url",
@@ -3853,11 +3881,11 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1016/j.chemolab.2012.07.010"
+          "value": "10.1186/1748-7188-6-27"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1016/j.chemolab.2012.07.010"
+          "value": "https://doi.org/10.1186/1748-7188-6-27"
         },
         {
           "kind": "url",
@@ -4185,11 +4213,11 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1016/j.chemolab.2012.07.010"
+          "value": "10.1002/cem.1101"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1016/j.chemolab.2012.07.010"
+          "value": "https://doi.org/10.1002/cem.1101"
         },
         {
           "kind": "url",
@@ -4453,11 +4481,11 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1016/j.aca.2015.04.045"
+          "value": "10.1039/C4AN00730A"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1016/j.aca.2015.04.045"
+          "value": "https://doi.org/10.1039/C4AN00730A"
         },
         {
           "kind": "url",
@@ -4516,10 +4544,10 @@
   ],
   "schema": 1,
   "source_digests": {
-    "docs/_extras/methods_bibliography.py": "6fc3a3b4207c801af7d40aa03045c3c3c2319e9a61a549352f38db7704abe3b8",
+    "docs/_extras/methods_bibliography.py": "9b39fe123d072fa871cb446b98caec599d678cd1c3dec7f660aa198243fe20ae",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "62fb0f3110f067d2b9fb787afd81354fcfe968fda13076f56b1876f3b2e1735f",
-    "docs/_extras/scientific_legacy.py": "273a18c7d45958cd99451635d2e745e0466a3707136136f7f038ff771bd69728",
-    "docs/_extras/scientific_remaining.py": "7682bb7910e2c37abfe0a7bd9766cb0613c16e65fd5838371fede6e8fbb1834a"
+    "docs/_extras/scientific_legacy.py": "fff26b312dc212e03486d4a5cd97fbbf3a07514802530b01561babe4217cce65",
+    "docs/_extras/scientific_remaining.py": "35f7da0b57c0d0b9e8c65900079b2e8a2f4da5c2c35ec5a45769b29c923f086b"
   }
 }

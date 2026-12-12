@@ -2135,10 +2135,10 @@ BIBLIOGRAPHY: dict[str, dict] = {
         "group": "selector",
         "title": "VISSA — Variable Iterative Space-Shrinkage",
         "paper": (
-            "Deng, B. C., Yun, Y. H., Liang, Y. Z. & Yi, L. Z. (2014). "
-            "*A new strategy to prevent over-fitting in partial least "
-            "squares models based on model population analysis*. "
-            "Analytica Chimica Acta 880, 32–41."
+            "Deng, B.-C., Yun, Y.-H., Liang, Y.-Z. & Yi, L.-Z. (2014). "
+            "*A novel variable selection approach that iteratively "
+            "optimizes variable space using weighted binary matrix "
+            "sampling*. Analyst 139(19), 4836–4845."
         ),
         "principle": (
             "VISSA evaluates a **population of random subsets** of "

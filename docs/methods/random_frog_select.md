@@ -1,6 +1,7 @@
 # `random_frog_select` — Random Frog
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · _Parity reference_: **paper-only** (Qualified out of band against libPLS 1.95 randomfrog_pls (Octave) with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
 
 ## Description
 
@@ -11,39 +12,33 @@ Random Frog selection
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
 | `top_k` | `int` | `required` | current public binding signature |
-| `n_components` | `int` | `2` | current public binding signature |
-| `n_iterations` | `int` | `100` | current public binding signature |
-| `initial_size` | `int` | `20` | current public binding signature |
-| `min_size` | `int \| None` | `None` | current public binding signature |
-| `max_size` | `int \| None` | `None` | current public binding signature |
-| `n_folds` | `int` | `3` | current public binding signature |
+| `n_components` | `int` | `10` | current public binding signature |
+| `pretreatment` | `str` | `'center'` | current public binding signature |
+| `n_iterations` | `int` | `10000` | current public binding signature |
+| `initial_size` | `int` | `2` | current public binding signature |
 | `seed` | `int` | `0` | current public binding signature |
 
 ## Explanations
 
 ### Bibliographic source
 
-Li, H., Xu, Q. & Liang, Y. (2012). *Random frog: an efficient reversible jump Markov chain Monte Carlo-like approach for variable selection*. Analytica Chimica Acta 740, 20–26. Verified primary link: [https://doi.org/10.1016/j.aca.2012.06.031](https://doi.org/10.1016/j.aca.2012.06.031).
+Li, H., Xu, Q. & Liang, Y. (2012). *Random frog: an efficient reversible jump Markov chain Monte Carlo-like approach for variable selection with applications to gene selection and disease classification*. Analytica Chimica Acta 740, 20–26. Verified primary link: [https://doi.org/10.1016/j.aca.2012.06.031](https://doi.org/10.1016/j.aca.2012.06.031).
 
 ### Mathematical principle
 
-Random Frog runs a random walk over feature subsets: at each step it proposes a transition to a neighbouring subset (add / remove / swap a feature) and accepts the transition with a Metropolis-style probability based on the improvement in CV-RMSE. Features that appear frequently in the visited subsets are deemed important.
-
-Output: the **inclusion frequency** vector — fraction of iterations in which each feature was selected. Sort by frequency and take the top-$k$ for the final subset.
-
-Random Frog is sample-efficient compared to GA-PLS (no population of full subsets to maintain) but slower to mix on very high-dimensional data. Recommended on spectra of moderate size (a few hundred wavelengths).
+The chain starts from `initial_size` random variables (at least 2). Each of the `n_iterations` steps draws a candidate size from a normal centred on the initial size (standard deviation 0.3 times it, at least 2 and at most p). A larger candidate adds random variables outside the current set, refits PLS on the union and keeps the variables of largest absolute coefficients; a smaller one keeps the largest coefficients of the current set. The candidate replaces the current set when its RMSECV (3 folds, rows sorted by y) is lower, otherwise with probability 0.1 RMSECV_current / RMSECV_candidate. Every variable of the resulting set is counted; the selection probability is the count over the iterations, and the selection is the `top_k` most probable variables.
 
 ### Appropriate uses
 
-Sampling variable subsets to estimate inclusion probabilities under a PLS validation objective.
+Estimating variable selection probabilities from a reversible-jump-like chain over PLS variable subsets.
 
 ### Limits and validation
 
-Finite-chain inclusion frequencies depend on initialization, proposal settings, and seed; they are not Bayesian posterior probabilities.
+Finite-chain probabilities depend on the chain length, initial size and draws; they are not Bayesian posterior probabilities, and top_k sets the subset size.
 
 ### Implementation
 
-`n4m_feature_selection_random_frog_select`.
+`cpp/src/core/random_frog_selection.cpp`, the reversible-jump chain of libPLS 1.95 `randomfrog_pls` with the regression-coefficient criterion; `top_k` is required. Primary reference: libPLS 1.95 `randomfrog_pls`, run in GNU Octave. Secondary reference: auswahl RandomFrog, known-divergence (its own proposal chain and candidate-size policy). The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
 
 ### Sources and provenance
 
@@ -52,7 +47,7 @@ Current implementation: [cpp/src/core/random_frog_selection.cpp](https://github.
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_random_frog_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L142). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_random_frog_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L158). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -60,13 +55,13 @@ Current implementation: [cpp/src/core/random_frog_selection.cpp](https://github.
 from n4m.feature_selection.wrapper import RandomFrog
 ```
 
-Source signature: `RandomFrog(top_k: int, *, n_components: int = 2, n_iterations: int = 100, initial_size: int = 20, min_size: int | None = None, max_size: int | None = None, n_folds: int = 3, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L223)).
+Source signature: `RandomFrog(top_k: int, *, n_components: int = 10, pretreatment: str = 'center', n_iterations: int = 10000, initial_size: int = 2, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L249)).
 
-**R (source-verified):** [`random_frog_select(X, Y, n_components, n_iterations = 100L, initial_size = 30L, min_size = NULL, max_size = NULL, top_k = 10L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`random_frog_select(X, Y, n_components = 10L, top_k, pretreatment = c("center", "autoscaling"), n_iterations = 10000L, initial_size = 2L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
-**MATLAB / Octave (source-verified):** [`random_frog_select(X, Y, n_components, n_iterations, ... initial_size, min_size, max_size, top_k, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/random_frog_select.m).
+**MATLAB / Octave (source-verified):** [`random_frog_select(X, Y, n_components, pretreatment, n_iterations, ... initial_size, top_k, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/random_frog_select.m).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
@@ -75,11 +70,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.matlab_libpls`** (matlab · libpls) — `libPLS` 1.95 · diagnostic comparison — Stock libPLS randomfrog_pls with Gaussian proposals and its component-selection policy.
-
-- 📐 **`ref.python_auswahl`** (python · auswahl) — `auswahl` 0.9.0 · diagnostic comparison — AUSWAHL provides its own random draw sequence and candidate-size policy.
-
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit with common SplitMix64 draws, coefficient-ranked proposals and validation loss. Features are ranked by chain inclusion frequency.
+- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
 
 :::
 

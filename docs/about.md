@@ -68,6 +68,7 @@ parity/pls_logistic_reference
 parity/beads_solver_sensitivity
 parity/airpls_stopping
 parity/campaign_divergences
+parity/selector_published_references
 parity/missing_aware_nipals_imputation
 parity/portable_stack_recipes
 parity/preflight_pca_weak_scores

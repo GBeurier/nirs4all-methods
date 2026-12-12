@@ -305,38 +305,38 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         _src("cpp/src/core/stability_selection.cpp"),
     ),
     "uve_select": (
-        "Eliminating variables whose PLS coefficient stability is no better than injected noise variables.",
-        "Results depend on resampling, noise construction, and scaling; UVE must be rerun inside each validation fold.",
+        "Eliminating variables whose PLS coefficient stability over the training folds does not exceed that of added low-amplitude random variables.",
+        "The cutoff depends on the folds and on the number of artificial variables; UVE must be rerun inside each validation fold.",
         _src("cpp/src/core/uve_selection.cpp"),
     ),
     "cars_select": (
-        "Competitive wavelength reduction through repeated Monte Carlo PLS fits and adaptive elimination.",
-        "CARS is stochastic and optimizes a validation criterion over many subsets, so nested or external validation is required.",
+        "Competitive wavelength reduction by Monte Carlo PLS fits, an exponentially decreasing retained fraction and adaptive reweighted sampling.",
+        "CARS is stochastic and keeps the subset of least RMSECV among many, so that RMSECV is optimistic; nested or external validation is required.",
         _src("cpp/src/core/cars_selection.cpp"),
     ),
     "random_frog_select": (
-        "Sampling variable subsets to estimate inclusion probabilities under a PLS validation objective.",
-        "Finite-chain inclusion frequencies depend on initialization, proposal settings, and seed; they are not Bayesian posterior probabilities.",
+        "Estimating variable selection probabilities from a reversible-jump-like chain over PLS variable subsets.",
+        "Finite-chain probabilities depend on the chain length, initial size and draws; they are not Bayesian posterior probabilities, and top_k sets the subset size.",
         _src("cpp/src/core/random_frog_selection.cpp"),
     ),
     "scars_select": (
-        "Sequential competitive elimination of weak wavelengths across repeated PLS evaluations.",
-        "Aggressive elimination is irreversible within a run and can discard correlated alternatives; validation reuse creates optimism.",
+        "CARS with coefficient stability over Monte Carlo fits, rather than coefficient magnitude, as the competition weight.",
+        "No published implementation exists and the paper leaves choices open (documented here); the subset of least RMSECV is optimistic.",
         _src("cpp/src/core/scars_selection.cpp"),
     ),
     "ga_select": (
-        "Combinatorial wavelength-subset search with crossover and mutation under a PLS fitness score.",
-        "The stochastic search can converge prematurely and heavily reuses the fitness data; population size and seed affect results.",
+        "Leardi's hybrid genetic algorithm with backward stepwise elimination, repeated over independent runs, for small high-variance spectral subsets.",
+        "The search is stochastic and reuses the CV data heavily; set the number of evaluations with care and validate the selection externally.",
         _src("cpp/src/core/ga_selection.cpp"),
     ),
     "pso_select": (
-        "Population-based exploration of binary wavelength masks under a predictive fitness function.",
-        "Binary PSO is a heuristic without global-optimum guarantees and can overfit a repeatedly queried validation set.",
+        "Population-based exploration of binary wavelength masks under a PLS cross-validation RMSE.",
+        "Binary PSO has no global-optimum guarantee and can overfit the queried folds; masks with fewer than n_components variables are completed by a declared repair outside the paper.",
         _src("cpp/src/core/pso_selection.cpp"),
     ),
     "vissa_select": (
-        "Iteratively concentrating weighted sampling on wavelengths associated with better PLS subsets.",
-        "Sampling probabilities are path-dependent and stochastic; reported subsets need independent assessment.",
+        "Iteratively shrinking the variable space by weighted binary matrix sampling while the RMSECV of the best sub-models improves.",
+        "Thousands of sub-models per step make it costly; sampling weights are path-dependent and stochastic, so reported subsets need independent assessment.",
         _src("cpp/src/core/vissa_selection.cpp"),
     ),
     "shaving_select": (
@@ -345,23 +345,23 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         _src("cpp/src/core/shaving_selection.cpp"),
     ),
     "bve_select": (
-        "Backward variable elimination using a PLS-derived relevance score.",
-        "Greedy removal ignores interactions among discarded variables and requires nested validation of the stopping point.",
+        "Backward elimination of low-VIP variables on one calibration/test split.",
+        "One random split decides the stopping point, so the selection varies with the split; correlated variables share VIP and need validation outside the split.",
         _src("cpp/src/core/bve_selection.cpp"),
     ),
     "rep_select": (
-        "Iterative elimination based on regression-coefficient-derived variable importance for parsimonious calibration.",
-        "Coefficient rankings inherit scaling and collinearity sensitivity, and repeated validation queries can bias model choice.",
+        "Parsimonious selection by repeating VIP backward elimination over random splits and keeping frequently selected variables.",
+        "Frequencies depend on the number of repeats and the split ratio; the t-test step choice is heuristic and reuses the test rows.",
         _src("cpp/src/core/rep_selection.cpp"),
     ),
     "ipw_select": (
-        "Iteratively reweighting predictors from PLS coefficients to concentrate a model on consistently influential wavelengths.",
+        "Iteratively reweighting predictors by their regression-coefficient importance to concentrate a PLS model on influential wavelengths.",
         "The update is heuristic and can amplify early ranking errors; convergence does not establish causal relevance.",
         _src("cpp/src/core/ipw_selection.cpp"),
     ),
     "st_select": (
-        "Removing wavelengths with small stability-normalized PLS coefficients.",
-        "Reliability estimates depend on the resampling design, and the ratio becomes unstable when coefficient variability is poorly estimated.",
+        "Sparse PLS by soft-thresholding the loading weights, with the (components, shrinkage) pair chosen by cross-validated PRESS.",
+        "The variables kept depend on the shrinkage grid and the random CV segments; the CV minimum over the grid is optimistic.",
         _src("cpp/src/core/st_selection.cpp"),
     ),
     "interval_select": (
@@ -395,8 +395,8 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         _src("cpp/src/core/wvc_selection.cpp"),
     ),
     "emcuve_select": (
-        "Combining Monte Carlo coefficient stability with UVE-style elimination for wavelength screening.",
-        "Noise-variable and resampling choices set the effective cutoff; stochastic stability is not evidence of mechanistic relevance.",
+        "Voting over an ensemble of UVE runs, each with its own artificial variables, for a more stable wavelength screen.",
+        "Members inherit the UVE cutoff caveats; the vote threshold sets the subset size, and stability is not evidence of mechanistic relevance.",
         _src("cpp/src/core/emcuve_selection.cpp"),
     ),
     "randomization_select": (
@@ -458,33 +458,72 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                'predictors is still one linear map from X to Y. Boosting can '
                                'regularize the stagewise fit but does not introduce nonlinear '
                                'features.'},
- 'bve_select': {'implementation': '`cpp/src/core/bve_selection.cpp` evaluates the CV RMSE of every '
-                                  'one-variable removal at each of the exact `n_steps`, records '
-                                  'all generated subsets, then returns the global RMSE minimum. '
-                                  "The registry's `plsVarSel::bve_pls` reference documents the "
-                                  'canonical comparison; it does not establish identical behavior '
-                                  'for every compatibility path.',
-                'limitations': 'The greedy path is not globally optimal. Correlated predictors can '
-                               'exchange predictive signal, making the removal order and the '
-                               'selected trajectory step unstable; repeat the whole elimination '
-                               'inside an outer validation protocol rather than treating one CV '
-                               'minimum as unbiased evidence.',
-                'paper': 'Mehmood, T. et al. (2011). *A Partial Least Squares based algorithm for '
-                         'parsimonious variable selection*. Algorithms for Molecular Biology 6, '
-                         '27. DOI '
-                         '[10.1186/1748-7188-6-27](https://doi.org/10.1186/1748-7188-6-27).',
-                'principle': 'Starting from the full variable set, the routine performs exactly '
-                             '`n_steps` backward-elimination rounds. At every round it scores '
-                             'every available one-variable removal by CV RMSE, removes the '
-                             'candidate with the smallest RMSE, and stores the resulting subset. '
-                             'It finally returns the stored step whose CV RMSE is smallest over '
-                             'the complete trajectory; it does not stop when a single removal '
-                             'increases RMSE.'},
- 'cars_select': {'paper': 'Li, H., Liang, Y., Xu, Q. & Cao, D. (2009). *Key wavelengths screening '
+ 'bve_select': {'implementation': '`cpp/src/core/bve_selection.cpp` with the elimination path '
+                                  'shared with REP-PLS (`cpp/src/core/rep_selection.cpp`). Primary '
+                                  'reference: R plsVarSel 0.10 `bve_pls` (pls 2.8-5), written by '
+                                  "the method's authors; no secondary reference. The direct C "
+                                  'function takes `n_components`, `ratio`, `vip_threshold` and the '
+                                  '`seed` of the split permutation. The native result is proven '
+                                  'against the primary reference with its recorded random draws '
+                                  'injected through the `draws` fit input: the selected variables '
+                                  'and the exposed criteria agree within atol 1e-12 + rtol 1e-10 '
+                                  '([selector published '
+                                  'references](../parity/selector_published_references.md)).',
+                'paper': 'Mehmood, T., Martens, H., Sæbø, S., Warringer, J. & Snipen, L. (2011). '
+                         '*A partial least squares based algorithm for parsimonious variable '
+                         'selection*. Algorithms for Molecular Biology 6, 27. Verified primary '
+                         'link: '
+                         '[https://doi.org/10.1186/1748-7188-6-27](https://doi.org/10.1186/1748-7188-6-27). '
+                         'The VIP backward elimination of this algorithm is R plsVarSel `bve_pls`. '
+                         'Backward variable selection for PLS: Fernández Pierna, J. A., Abbas, O., '
+                         'Baeten, V. & Dardenne, P. (2009). *A Backward Variable Selection method '
+                         'for PLS regression (BVSPLS)*. Analytica Chimica Acta 642(1–2), 89–93. '
+                         '[https://doi.org/10.1016/j.aca.2008.12.002](https://doi.org/10.1016/j.aca.2008.12.002).',
+                'principle': 'One permutation of the rows splits them: the first floor(n · '
+                             '`ratio`) calibrate, the others test. Each iteration fits kernel PLS '
+                             'on the calibration rows with up to min(`n_components`, variables − '
+                             '1) components, takes the number of components at the first minimum '
+                             'of the leave-one-out PRESS, refits, and records the test error '
+                             'sqrt(Σ (y_test − ŷ)²) of the current set. It then removes the '
+                             'variables whose VIP is below `vip_threshold` (the `n_components` '
+                             'smallest VIPs when no more than `n_components` + 1 fall under it) '
+                             'and the calibration columns of zero variance. The loop stops when no '
+                             'more than `n_components` + 1 variables remain. The selection is the '
+                             'set recorded at the first minimum of the test error; as in '
+                             'plsVarSel, the error of an iteration is measured before its removal '
+                             'and the set returned is the one after it.'},
+ 'cars_select': {'implementation': '`cpp/src/core/cars_selection.cpp`, the libPLS 1.95 `carspls` '
+                                   'algorithm with `originalVersion = 1`, including the libPLS '
+                                   '`plscv` fold layout. Primary reference: libPLS 1.95 `carspls`, '
+                                   'run in GNU Octave with the statistics package. Secondary '
+                                   'references, all known-divergence: auswahl CARS (different '
+                                   'sampling and fold design, not run), R carsAlgo 0.5.0 `fit` '
+                                   '(its own feature budget and coefficient-weighted draws) and R '
+                                   'enpls 6.1.1 `enpls.fs` (Monte Carlo ensemble importance '
+                                   'without the CARS elimination path). The native result is '
+                                   'proven against the primary reference with its recorded random '
+                                   'draws injected through the `draws` fit input: the selected '
+                                   'variables and the exposed criteria agree within atol 1e-12 + '
+                                   'rtol 1e-10 ([selector published '
+                                   'references](../parity/selector_published_references.md)).',
+                 'paper': 'Li, H., Liang, Y., Xu, Q. & Cao, D. (2009). *Key wavelengths screening '
                           'using competitive adaptive reweighted sampling method for multivariate '
                           'calibration*. Analytica Chimica Acta 648(1), 77–84. Verified primary '
                           'link: '
-                          '[https://doi.org/10.1016/j.aca.2009.06.046](https://doi.org/10.1016/j.aca.2009.06.046).'},
+                          '[https://doi.org/10.1016/j.aca.2009.06.046](https://doi.org/10.1016/j.aca.2009.06.046).',
+                 'principle': 'With A = min(n, p, `n_components`) and Q = floor(0.9 n), each of '
+                              'the `n_runs` runs draws Q calibration rows (Monte Carlo sampling) '
+                              'and fits PLS on the current variables, after centring or '
+                              'autoscaling (`pretreatment`). The exponentially decreasing function '
+                              'keeps the K = round(p a e^(−k(i+1))) largest absolute regression '
+                              'coefficients, with a = (p/2)^(1/(N−1)) and k = ln(p/2)/(N−1); '
+                              'adaptive reweighted sampling then draws p indices with replacement, '
+                              'weighted by those coefficients, and their distinct values form the '
+                              "next subset. Each run's subset is cross-validated with `n_folds` "
+                              'folds (rows sorted by y, permuted or kept, `cv_order`); its RMSECV '
+                              'is the minimum over components or the one-standard-deviation choice '
+                              '(`lv_rule`). The selection is the subset of the first minimum '
+                              'RMSECV over the runs.'},
  'continuum_regression': {'implementation': 'The default eigensystem path applies the fractional covariance power. '
                                             'The explicit NIPALS solver rescales scores and has its own comparison profile.',
                           'paper': 'Stone, M. & Brooks, R. J. (1990). *Continuum regression: '
@@ -533,6 +572,31 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                       'takes its dominant eigenvector, computes the corresponding scores and '
                       'loadings, and sequentially deflates X and Y. alpha therefore interpolates '
                       'the implemented variance and squared-covariance criteria.'},
+ 'emcuve_select': {'implementation': '`cpp/src/core/emcuve_selection.cpp`, on the UVE kernel '
+                                     'above; one noise draw record per member, in member order. '
+                                     'Primary reference: the paper-derived ensemble of the harness '
+                                     'UVE (`run_uve_paper`), comparing the vote frequencies and '
+                                     'mean stabilities. No secondary reference. The native result '
+                                     'is proven against the primary reference with its recorded '
+                                     'random draws injected through the `draws` fit input: the '
+                                     'selected variables and the exposed criteria agree within '
+                                     'atol 1e-12 + rtol 1e-10 ([selector published '
+                                     'references](../parity/selector_published_references.md)).',
+                   'paper': 'Han, Q.-J., Wu, H.-L., Cai, C.-B., Xu, L. & Yu, R.-Q. (2008). *An '
+                            'ensemble of Monte Carlo uninformative variable elimination for '
+                            'wavelength selection*. Analytica Chimica Acta 612(2), 121–125. '
+                            'Verified primary link: '
+                            '[https://doi.org/10.1016/j.aca.2008.02.032](https://doi.org/10.1016/j.aca.2008.02.032). '
+                            'UVE: Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., '
+                            'Vandeginste, B. M. & Sterna, C. (1996). *Elimination of uninformative '
+                            'variables for multivariate calibration*. Analytical Chemistry 68(21), '
+                            '3851–3858. Verified primary link: '
+                            '[https://doi.org/10.1021/ac960321m](https://doi.org/10.1021/ac960321m).',
+                   'principle': 'EMCUVE runs `n_ensembles` UVE members, each with its own '
+                                'artificial variables (`noise_scale` · U(0, 1), as UVE). The vote '
+                                'frequency of a variable is the fraction of members that keep it; '
+                                'the variables with a frequency of at least `vote_threshold` are '
+                                'selected, ordered by frequency and then by mean stability.'},
  'fused_sparse_pls': {'implementation': '`l1_lambda` shrinks the full predictive coefficient matrix '
                                         'as one group before four neighbour-averaging passes. '
                                         '`fusion_lambda` controls a smoothing heuristic, not a '
@@ -545,10 +609,40 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                    'neither minimizes an L1 plus total-variation objective nor '
                                    'calls the Condat fused-lasso algorithm described in the '
                                    'historical text.'},
- 'ga_select': {'paper': 'Leardi, R. (2000). *Application of genetic algorithm–PLS for feature '
+ 'ga_select': {'implementation': "`cpp/src/core/ga_selection.cpp`, a port of the authors' MATLAB "
+                                 '`gapls.m` with its defaults (100 runs). Primary reference: '
+                                 "Leardi's `gapls.m` from the PLS-Genetic Algorithm toolbox "
+                                 '([genpls.zip](https://ucphchemometrics.com/pls-genetic/)), run '
+                                 'in GNU Octave. Its sources carry no license, so they are never '
+                                 'redistributed; the harness reads them from '
+                                 'the `N4M_SELECTOR_REFERENCES` directory and pins them by SHA-256. Secondary '
+                                 'reference: R plsVarSel `ga_pls` (via genalg), known-divergence '
+                                 '(a different GA design). The native result is proven against the '
+                                 'primary reference with its recorded random draws injected '
+                                 'through the `draws` fit input: the selected variables and the '
+                                 'exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector '
+                                 'published '
+                                 'references](../parity/selector_published_references.md)).',
+               'paper': 'Leardi, R. (2000). *Application of genetic algorithm–PLS for feature '
                         'selection in spectral data sets*. Journal of Chemometrics 14(5–6), '
                         '643–655. Verified primary link: '
-                        '[https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E](https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E).'},
+                        '[https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E](https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E). '
+                        'The hybrid algorithm with backward stepwise elimination: Leardi, R. & '
+                        'Lupiáñez González, A. (1998). *Genetic algorithms applied to feature '
+                        'selection in PLS regression: how and when to use them*. Chemometrics and '
+                        'Intelligent Laboratory Systems 41(2), 195–207. '
+                        '[https://doi.org/10.1016/S0169-7439(98)00051-3](https://doi.org/10.1016/S0169-7439(98)00051-3).',
+               'principle': 'Each of `n_runs` independent runs evolves `population_size` '
+                            'chromosomes (30), binary masks started with on average '
+                            '`initial_variables_mean` variables and at most `max_variables`. The '
+                            'response of a chromosome is the percentage of y variance explained in '
+                            'cross-validation with `n_deletion_groups` venetian-blind deletion '
+                            'groups (5), at the best number of components. Crossover and mutation '
+                            'produce new chromosomes, and a backward stepwise elimination runs '
+                            'every `backward_frequency` evaluations (100) until `n_evaluations` '
+                            'evaluations. The variables are then ranked by how many runs select '
+                            'them, and a final stepwise over that ranking selects the prefix of '
+                            'maximum cross-validated variance.'},
  'gpr_pls': {'implementation': 'No marginal-likelihood search or L-BFGS hyperparameter '
                                'optimization is run. The seed is currently unused, so the '
                                'documented fit is deterministic for fixed inputs and parameters.',
@@ -580,6 +674,30 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                               'near-infrared spectroscopy*. Applied Spectroscopy 54(3), 413–419. '
                               'Verified primary link: '
                               '[https://doi.org/10.1366/0003702001949500](https://doi.org/10.1366/0003702001949500).'},
+ 'ipw_select': {'implementation': '`cpp/src/core/ipw_selection.cpp`, the regression-coefficient '
+                                  'filter (`filter = "RC"`). Primary reference: R plsVarSel 0.10 '
+                                  '`ipw_pls` (pls 2.8-5); no secondary reference. The direct C '
+                                  'function takes `n_components`, `n_iterations`, `threshold`, '
+                                  '`scale` and the `seed` of the CV segments. The native result is '
+                                  'proven against the primary reference with its recorded random '
+                                  'draws injected through the `draws` fit input: the selected '
+                                  'variables and the exposed criteria agree within atol 1e-12 + '
+                                  'rtol 1e-10 ([selector published '
+                                  'references](../parity/selector_published_references.md)).',
+                'paper': 'Forina, M., Casolino, C. & Pizarro Millán, C. (1999). *Iterative '
+                         'predictor weighting (IPW) PLS: a technique for the elimination of '
+                         'useless predictors in regression problems*. Journal of Chemometrics '
+                         '13(2), 165–184. Verified primary link: '
+                         '[https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y](https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y).',
+                'principle': 'With s the column standard deviations of X, the weights start at z = '
+                             's / Σ s (X and y standardized when `scale` is true). Each iteration '
+                             'fits kernel PLS on X · z with ten random cross-validation segments, '
+                             'takes the number of components at the first minimum of the CV PRESS, '
+                             'and sets z = |b| s / Σ |b| s from its regression coefficients b. '
+                             'Weights below `threshold` are set to 0; when every weight vanishes, '
+                             'only the largest is kept and the iterations stop early. The '
+                             'selection is the set of weights at or above `threshold` after '
+                             '`n_iterations`.'},
  'irf_select': {'implementation': '`cpp/src/core/irf_selection.cpp` contains no decision trees or '
                                   'random-forest feature importance. Interval width, proposal '
                                   'count, seed, and chain mixing determine the frequency '
@@ -835,15 +953,72 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                           'estimates a separate mean and sample covariance for each class and '
                           'compares Gaussian discriminant scores including the empirical log class '
                           'prior.'},
- 'pso_select': {'paper': 'Kennedy, J. & Eberhart, R. (1995). *Particle swarm optimization*. IEEE '
-                         'ICNN 1995, vol. 4, 1942–1948. — binary PSO variant used for variable '
-                         'selection. Verified primary link: '
-                         '[https://doi.org/10.1109/ICNN.1995.488968](https://doi.org/10.1109/ICNN.1995.488968).'},
- 'random_frog_select': {'paper': 'Li, H., Xu, Q. & Liang, Y. (2012). *Random frog: an efficient '
+ 'pso_select': {'implementation': '`cpp/src/core/pso_selection.cpp`. Primary reference: the '
+                                  'paper-derived shared-draw binary PSO of the published-reference '
+                                  'harness (`run_pso_paper`), with the same declared repair; the '
+                                  'number of repaired positions is reported as the scalar '
+                                  '`n_repairs`, and its draws come from the draw source like every '
+                                  'other random call. Secondary reference: pyswarms 1.3.0 '
+                                  '`discrete.BinaryPSO`, equivalent-on-domain: exact where the '
+                                  'repair never triggers (pyswarms shares one vector of position '
+                                  'uniforms across the particles). The native result is proven '
+                                  'against the primary reference with its recorded random draws '
+                                  'injected through the `draws` fit input: the selected variables '
+                                  'and the exposed criteria agree within atol 1e-12 + rtol 1e-10 '
+                                  '([selector published '
+                                  'references](../parity/selector_published_references.md)).',
+                'paper': 'Kennedy, J. & Eberhart, R. C. (1997). *A discrete binary version of the '
+                         'particle swarm algorithm*. IEEE International Conference on Systems, '
+                         'Man, and Cybernetics, vol. 5, 4104–4108. Verified primary link: '
+                         '[https://doi.org/10.1109/ICSMC.1997.637339](https://doi.org/10.1109/ICSMC.1997.637339). '
+                         'Particle swarm optimization: Kennedy, J. & Eberhart, R. (1995). IEEE '
+                         'ICNN 1995, vol. 4, 1942–1948. '
+                         '[https://doi.org/10.1109/ICNN.1995.488968](https://doi.org/10.1109/ICNN.1995.488968).',
+                'principle': 'Each of the `n_swarm` particles is a binary mask over the p '
+                             'variables with a continuous velocity. Positions start uniform on {0, '
+                             '1} and velocities uniform on [−`v_max`, `v_max`]. Each step '
+                             'evaluates every particle by the CV RMSE of PLS on its variables; a '
+                             'personal best moves only on a strictly smaller RMSE, and the global '
+                             'best is updated once the whole swarm is evaluated (synchronous). The '
+                             'velocity becomes clamp(w v + c1 r1 (pbest − x) + c2 r2 (gbest − x), '
+                             '±`v_max`) and each bit is set when a uniform draw is below the '
+                             'sigmoid 1 / (1 + e^(−v)). Declared repair, outside the paper: a mask '
+                             'with fewer than `n_components` variables gets random unselected '
+                             'variables turned on until it has `n_components`. The selection is '
+                             'the global-best mask.'},
+ 'random_frog_select': {'implementation': '`cpp/src/core/random_frog_selection.cpp`, the '
+                                          'reversible-jump chain of libPLS 1.95 `randomfrog_pls` '
+                                          'with the regression-coefficient criterion; `top_k` is '
+                                          'required. Primary reference: libPLS 1.95 '
+                                          '`randomfrog_pls`, run in GNU Octave. Secondary '
+                                          'reference: auswahl RandomFrog, known-divergence (its '
+                                          'own proposal chain and candidate-size policy). The '
+                                          'native result is proven against the primary reference '
+                                          'with its recorded random draws injected through the '
+                                          '`draws` fit input: the selected variables and the '
+                                          'exposed criteria agree within atol 1e-12 + rtol 1e-10 '
+                                          '([selector published '
+                                          'references](../parity/selector_published_references.md)).',
+                        'paper': 'Li, H., Xu, Q. & Liang, Y. (2012). *Random frog: an efficient '
                                  'reversible jump Markov chain Monte Carlo-like approach for '
-                                 'variable selection*. Analytica Chimica Acta 740, 20–26. Verified '
-                                 'primary link: '
-                                 '[https://doi.org/10.1016/j.aca.2012.06.031](https://doi.org/10.1016/j.aca.2012.06.031).'},
+                                 'variable selection with applications to gene selection and '
+                                 'disease classification*. Analytica Chimica Acta 740, 20–26. '
+                                 'Verified primary link: '
+                                 '[https://doi.org/10.1016/j.aca.2012.06.031](https://doi.org/10.1016/j.aca.2012.06.031).',
+                        'principle': 'The chain starts from `initial_size` random variables (at '
+                                     'least 2). Each of the `n_iterations` steps draws a candidate '
+                                     'size from a normal centred on the initial size (standard '
+                                     'deviation 0.3 times it, at least 2 and at most p). A larger '
+                                     'candidate adds random variables outside the current set, '
+                                     'refits PLS on the union and keeps the variables of largest '
+                                     'absolute coefficients; a smaller one keeps the largest '
+                                     'coefficients of the current set. The candidate replaces the '
+                                     'current set when its RMSECV (3 folds, rows sorted by y) is '
+                                     'lower, otherwise with probability 0.1 RMSECV_current / '
+                                     'RMSECV_candidate. Every variable of the resulting set is '
+                                     'counted; the selection probability is the count over the '
+                                     'iterations, and the selection is the `top_k` most probable '
+                                     'variables.'},
  'random_subspace_pls': {'paper': 'Ho, T. K. (1998). *The random subspace method for constructing '
                                   'decision forests*. IEEE TPAMI 20(8), 832–844. — adapted for PLS '
                                   'regressors. Verified primary link: '
@@ -868,6 +1043,29 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                             'Chemometrics and Intelligent Laboratory Systems 14(1--3), 129--137. '
                             'DOI '
                             '[10.1016/0169-7439(92)80098-O](https://doi.org/10.1016/0169-7439(92)80098-O).'},
+ 'rep_select': {'implementation': '`cpp/src/core/rep_selection.cpp`. Primary reference: R '
+                                  'plsVarSel 0.10 `rep_pls` (pls 2.8-5); no secondary reference. '
+                                  'The direct C function takes `n_components`, `ratio`, '
+                                  '`vip_threshold`, `n_repeats` and `seed`. The native result is '
+                                  'proven against the primary reference with its recorded random '
+                                  'draws injected through the `draws` fit input: the selected '
+                                  'variables and the exposed criteria agree within atol 1e-12 + '
+                                  'rtol 1e-10 ([selector published '
+                                  'references](../parity/selector_published_references.md)).',
+                'paper': 'Mehmood, T., Martens, H., Sæbø, S., Warringer, J. & Snipen, L. (2011). '
+                         '*A partial least squares based algorithm for parsimonious variable '
+                         'selection*. Algorithms for Molecular Biology 6, 27. Verified primary '
+                         'link: '
+                         '[https://doi.org/10.1186/1748-7188-6-27](https://doi.org/10.1186/1748-7188-6-27).',
+                'principle': 'REP-PLS runs the BVE-PLS VIP elimination path on `n_repeats` '
+                             'independent calibration/test splits. On each split the chosen step '
+                             'starts at the first minimum of the test error and moves to every '
+                             'later step whose test predictions a paired one-sided t test (the '
+                             "minimum's predictions against the later step's) does not separate at "
+                             'p > 0.1; the last such step wins. A variable is kept when its '
+                             'selection frequency over the splits exceeds mean(frequency) + '
+                             'sd(frequency) / p, with p the number of variables.',
+                'title': 'REP-PLS — Regularized elimination procedure'},
  'ridge_pls': {'implementation': 'The fit honours the requested centring and scaling for X and Y '
                                  'and the selected PLS solver. It fits the augmented matrices '
                                  'without re-centring and maps coefficients back to the original units.',
@@ -901,12 +1099,37 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                    'partial least squares regression for multiblock data analysis*. Journal of '
                    'Chemometrics 30(11), 651--662. DOI '
                    '[10.1002/cem.2824](https://doi.org/10.1002/cem.2824).'},
- 'scars_select': {'paper': 'Zheng, K., Li, Q., Wang, J., Geng, J., Cao, P., Sui, T., Wang, X. & '
+ 'scars_select': {'implementation': '`cpp/src/core/scars_selection.cpp`. No implementation of the '
+                                    "paper was published; H. D. Li's `scarspls.m` is a simplified "
+                                    'CARS, a different method. Primary reference: the '
+                                    'paper-derived '
+                                    '`benchmarks/cross_binding/selector_references/octave/scars_ref.m`, '
+                                    'written as a sibling of libPLS 1.95 `carspls` so that every '
+                                    'shared step is libPLS, run in GNU Octave. The choices the '
+                                    'paper leaves open (schedule index, defaults) are listed in '
+                                    'the source header. No secondary reference. The native result '
+                                    'is proven against the primary reference with its recorded '
+                                    'random draws injected through the `draws` fit input: the '
+                                    'selected variables and the exposed criteria agree within atol '
+                                    '1e-12 + rtol 1e-10 ([selector published '
+                                    'references](../parity/selector_published_references.md)).',
+                  'paper': 'Zheng, K., Li, Q., Wang, J., Geng, J., Cao, P., Sui, T., Wang, X. & '
                            'Du, Y. (2012). *Stability competitive adaptive reweighted sampling '
                            '(SCARS) and its applications to multivariate calibration of NIR '
                            'spectra*. Chemometrics and Intelligent Laboratory Systems 112, 48–54. '
                            'Verified primary link: '
-                           '[https://doi.org/10.1016/j.chemolab.2012.01.002](https://doi.org/10.1016/j.chemolab.2012.01.002).'},
+                           '[https://doi.org/10.1016/j.chemolab.2012.01.002](https://doi.org/10.1016/j.chemolab.2012.01.002).',
+                  'principle': 'Each of the `n_loops` loops (N) fits PLS on `n_monte_carlo` random '
+                               'subsets of floor(n · `sample_ratio`) rows. The stability of '
+                               'variable j is |mean(b_j)| / sd(b_j) over these fits. Enforced '
+                               'selection keeps the K = round(p r_i) most stable variables, with '
+                               'r_i = a e^(−k i) for i = 1..N, a = (p/2)^(1/(N−1)) and k = '
+                               'ln(p/2)/(N−1), so r_1 = 1 and r_N = 2/p. Adaptive reweighted '
+                               'sampling then draws p indices with replacement, weighted by '
+                               "stability, and their distinct values form the loop's subset. Each "
+                               'subset is cross-validated as in CARS (`n_folds`, `cv_order`, '
+                               '`lv_rule`); the selection is the subset of the first minimum '
+                               'RMSECV.'},
  'shaving_select': {'paper': 'Mehmood, T., Liland, K. H., Snipen, L. & Sæbø, S. (2012). *A review '
                              'of variable selection methods in partial least squares regression*. '
                              'Chemometrics and Intelligent Laboratory Systems 118, 62–69 (§3.2 '
@@ -960,6 +1183,30 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                 'deflated for the next component. The final model is therefore a '
                                 'SIMPLS refit on the selected columns, not merely a permanently '
                                 'thresholded weight vector.'},
+ 'st_select': {'implementation': '`cpp/src/core/st_selection.cpp`. Primary reference: R plsVarSel '
+                                 '0.10 `stpls` (`stpls.fit` with CV PRESS; pls 2.8-5); no '
+                                 'secondary reference. The direct C function takes `n_components`, '
+                                 'the `shrink` array, `n_segments` and the `seed` of the CV '
+                                 'segments. The native result is proven against the primary '
+                                 'reference with its recorded random draws injected through the '
+                                 '`draws` fit input: the selected variables and the exposed '
+                                 'criteria agree within atol 1e-12 + rtol 1e-10 ([selector '
+                                 'published '
+                                 'references](../parity/selector_published_references.md)).',
+               'paper': 'Sæbø, S., Almøy, T., Aarøe, J. & Aastveit, A. H. (2008). *ST-PLS: a '
+                        'multi-directional nearest shrunken centroid type classifier via PLS*. '
+                        'Journal of Chemometrics 22(1), 54–62. Verified primary link: '
+                        '[https://doi.org/10.1002/cem.1101](https://doi.org/10.1002/cem.1101).',
+               'principle': 'For each shrinkage s of the `shrink` grid and each component, the '
+                            "loading weight w = X'u / max |X'u| of the centred, deflated X is "
+                            'soft-thresholded (|w_j| < s gives 0, otherwise sign(w_j)(|w_j| − s)) '
+                            'and normalised; t = X w and the deflation follow PLS. Several '
+                            'responses iterate u from the response of largest sum of squares until '
+                            'the scores converge. `n_segments` random CV segments give the PRESS '
+                            'of every (components, shrinkage) pair; the pair of least PRESS summed '
+                            'over responses is refitted on all rows, and the variables with a '
+                            'nonzero coefficient for some response are selected.',
+               'title': 'ST-PLS — Soft-threshold PLS'},
  'stability_select': {'implementation': '`cpp/src/core/stability_selection.cpp` computes sample '
                                         'mean and sample standard deviation of each fitted '
                                         'coefficient over `plan.folds`, takes the maximum '
@@ -1000,11 +1247,36 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                             'subset, and reports both `selected_indices_best_error` (smallest CV '
                             'RMSE) and `selected_indices_min_set` (fewest variables, then CV-RMSE '
                             'tie-break).'},
- 'uve_select': {'paper': 'Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, '
+ 'uve_select': {'implementation': '`cpp/src/core/uve_selection.cpp`; the noise amplitude is the '
+                                  'declared parameter `noise_scale` (after `noise_features` in the '
+                                  'direct C function). Primary reference: the paper-derived '
+                                  'shared-draw UVE of the published-reference harness '
+                                  '(`run_uve_paper`). Secondary reference: R plsVarSel '
+                                  '`mcuve_pls`, known-divergence (Monte Carlo resampling and '
+                                  'unit-amplitude noise); the opt-in `N4M_RNG_MT_R` path still '
+                                  'reproduces it and is checked by the ctest `test_uve_r_exact`. '
+                                  'The selector role completes a short selection to `min_features` '
+                                  'with the most stable real variables (unchanged). The native '
+                                  'result is proven against the primary reference with its '
+                                  'recorded random draws injected through the `draws` fit input: '
+                                  'the selected variables and the exposed criteria agree within '
+                                  'atol 1e-12 + rtol 1e-10 ([selector published '
+                                  'references](../parity/selector_published_references.md)).',
+                'paper': 'Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, '
                          'B. M. & Sterna, C. (1996). *Elimination of uninformative variables for '
                          'multivariate calibration*. Analytical Chemistry 68(21), 3851–3858. '
                          'Verified primary link: '
-                         '[https://doi.org/10.1021/ac960321m](https://doi.org/10.1021/ac960321m).'},
+                         '[https://doi.org/10.1021/ac960321m](https://doi.org/10.1021/ac960321m).',
+                'principle': 'X is augmented with `noise_features` artificial variables (0 means '
+                             'as many as X has columns) drawn as `noise_scale` · U(0, 1), without '
+                             'standardization; the default `noise_scale` 1e-10 follows Centner et '
+                             'al., so the artificial variables do not change the PLS model while '
+                             'their coefficient stability, which is scale invariant, stays '
+                             'defined. PLS is fitted on [X, noise] on every training fold '
+                             "(leave-one-out when the role's `cv` is 0, the jackknife of the "
+                             'paper). The stability of variable j is mean(b_j) / sd(b_j) over the '
+                             'fits; a real variable is kept when its |stability| exceeds the '
+                             'largest |stability| of the artificial variables.'},
  'variable_select_coef': {'paper': 'Martens, H. & Næs, T. (1989). *Multivariate Calibration*, §5. '
                                    '— the simplest ranking baseline. Verified primary catalogue: '
                                    '[https://search.worldcat.org/title/Multivariate-calibration/oclc/19847282](https://search.worldcat.org/title/Multivariate-calibration/oclc/19847282).'},
@@ -1026,10 +1298,37 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                   'a basic tool of chemometrics*. Chemometrics and Intelligent '
                                   'Laboratory Systems 58(2), 109–130. Verified primary link: '
                                   '[https://doi.org/10.1016/S0169-7439(01)00155-1](https://doi.org/10.1016/S0169-7439(01)00155-1).'},
- 'vissa_select': {'paper': 'Deng, B. C., Yun, Y. H., Liang, Y. Z. & Yi, L. Z. (2015). *A new '
-                           'strategy to prevent over-fitting in partial least squares models based '
-                           'on model population analysis*. Analytica Chimica Acta 880, 32--41. DOI '
-                           '[10.1016/j.aca.2015.04.045](https://doi.org/10.1016/j.aca.2015.04.045).'},
+ 'vissa_select': {'implementation': "`cpp/src/core/vissa_selection.cpp`, a port of the authors' "
+                                    'MATLAB code of 3 April 2014 that the paper links (`vissa.m`, '
+                                    '`vissa_round.m`, `plscvfold.m`). Primary reference: that code '
+                                    '(SourceForge `multivariate-analysis`, VISSA.rar), run in GNU '
+                                    'Octave; it is not redistributed, and the harness reads it '
+                                    'from the `N4M_SELECTOR_REFERENCES` directory, pinned by SHA-256. The later '
+                                    'File Exchange version (BSD-2, August 2014) is a different '
+                                    'procedure and is not ported. Secondary reference: auswahl '
+                                    'VISSA, known-divergence (fixed `n_features_to_select`, '
+                                    'scikit-learn PLS without component optimisation, '
+                                    'integer-truncated frequencies). The native result is proven '
+                                    'against the primary reference with its recorded random draws '
+                                    'injected through the `draws` fit input: the selected '
+                                    'variables and the exposed criteria agree within atol 1e-12 + '
+                                    'rtol 1e-10 ([selector published '
+                                    'references](../parity/selector_published_references.md)).',
+                  'paper': 'Deng, B.-C., Yun, Y.-H., Liang, Y.-Z. & Yi, L.-Z. (2014). *A novel '
+                           'variable selection approach that iteratively optimizes variable space '
+                           'using weighted binary matrix sampling*. Analyst 139(19), 4836–4845. '
+                           'Verified primary link: '
+                           '[https://doi.org/10.1039/C4AN00730A](https://doi.org/10.1039/C4AN00730A).',
+                  'principle': 'Each step draws `n_submodels` sub-models (5000) by weighted binary '
+                               'matrix sampling: variable j enters a sub-model with its current '
+                               'weight. Every sub-model is scored by its minimum RMSECV over 1 to '
+                               '`n_components` components (`n_folds` folds, centred or autoscaled '
+                               'data); the new weight of a variable is its frequency in the best '
+                               '`ratio` (5 %) of the sub-models. A step is kept only while it '
+                               'lowers the mean RMSECV of the best sub-models. Outer rounds repeat '
+                               'these inner shrinking steps on the variables of weight 1 and stop '
+                               'at the first round that does not improve the RMSECV; the selection '
+                               'is the last improving variable space.'},
  'weighted_pls': {'implementation': 'The centring and scaling flags control weighted preprocessing '
                                     'of X and Y. The fit multiplies the preprocessed rows by the '
                                     'square roots of their weights and fits PLS without re-centring. '

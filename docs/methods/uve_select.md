@@ -1,6 +1,7 @@
 # `uve_select` — UVE — Uninformative Variable Elimination
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · _Parity reference_: **paper-only** (Qualified out of band against the paper-derived Centner 1996 UVE with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
 
 ## Description
 
@@ -11,9 +12,11 @@ UVE noise-thresholded selection
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
 | `n_components` | `int` | `2` | current public binding signature |
-| `noise_features` | `int` | `50` | current public binding signature |
+| `noise_features` | `int` | `0` | current public binding signature |
+| `noise_scale` | `float` | `1e-10` | current public binding signature |
 | `noise_seed` | `int` | `0` | current public binding signature |
 | `min_features` | `int \| None` | `None` | current public binding signature |
+| `n_folds` | `int` | `0` | current public binding signature |
 
 ## Explanations
 
@@ -23,21 +26,19 @@ Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, B. M. & 
 
 ### Mathematical principle
 
-UVE introduces a clever threshold: augment $\mathbf{X}$ with $p$ columns of **deterministic artificial noise** (unit-variance Gaussian, fixed seed), fit a PLS on the augmented $[\mathbf{X}, \mathbf{X}_{\mathrm{noise}}]$, then compute MC-UVE stability ratios for *all* columns. The noise columns establish a baseline distribution of stabilities under the null hypothesis 'this column contributes nothing'. Any real feature whose stability falls below the maximum stability of the noise columns is eliminated.
-
-The threshold is therefore data-adaptive — it tightens automatically as $n$ grows (noise stabilities concentrate) and relaxes when the SNR is low. UVE is the canonical starting point for any chemometrics paper proposing a new selector; everything since is benchmarked against it.
+X is augmented with `noise_features` artificial variables (0 means as many as X has columns) drawn as `noise_scale` · U(0, 1), without standardization; the default `noise_scale` 1e-10 follows Centner et al., so the artificial variables do not change the PLS model while their coefficient stability, which is scale invariant, stays defined. PLS is fitted on [X, noise] on every training fold (leave-one-out when the role's `cv` is 0, the jackknife of the paper). The stability of variable j is mean(b_j) / sd(b_j) over the fits; a real variable is kept when its |stability| exceeds the largest |stability| of the artificial variables.
 
 ### Appropriate uses
 
-Eliminating variables whose PLS coefficient stability is no better than injected noise variables.
+Eliminating variables whose PLS coefficient stability over the training folds does not exceed that of added low-amplitude random variables.
 
 ### Limits and validation
 
-Results depend on resampling, noise construction, and scaling; UVE must be rerun inside each validation fold.
+The cutoff depends on the folds and on the number of artificial variables; UVE must be rerun inside each validation fold.
 
 ### Implementation
 
-`n4m_feature_selection_uve_select`. Reference: R `plsVarSel`.
+`cpp/src/core/uve_selection.cpp`; the noise amplitude is the declared parameter `noise_scale` (after `noise_features` in the direct C function). Primary reference: the paper-derived shared-draw UVE of the published-reference harness (`run_uve_paper`). Secondary reference: R plsVarSel `mcuve_pls`, known-divergence (Monte Carlo resampling and unit-amplitude noise); the opt-in `N4M_RNG_MT_R` path still reproduces it and is checked by the ctest `test_uve_r_exact`. The selector role completes a short selection to `min_features` with the most stable real variables (unchanged). The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
 
 ### Sources and provenance
 
@@ -46,7 +47,7 @@ Current implementation: [cpp/src/core/uve_selection.cpp](https://github.com/GBeu
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_uve_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L111). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_uve_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L115). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -54,13 +55,16 @@ Current implementation: [cpp/src/core/uve_selection.cpp](https://github.com/GBeu
 from n4m.feature_selection.wrapper import UVE
 ```
 
-Source signature: `UVE(*, n_components: int = 2, noise_features: int = 50, noise_seed: int = 0, min_features: int | None = None)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L154)).
+Source signature: `UVE(*, n_components: int = 2, noise_features: int = 0, noise_scale: float = 1e-10, noise_seed: int = 0, min_features: int | None = None, n_folds: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L166)).
 
-**R (source-verified):** [`uve_select(X, Y, n_components, noise_features = NULL, noise_seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`uve_select(X, Y, n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```r
+library(n4m)
+result <- uve_select(X, Y)
+```
 
-**MATLAB / Octave (source-verified):** [`uve_select(X, Y, n_components, noise_features, noise_seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/uve_select.m).
+**MATLAB / Octave (source-verified):** [`uve_select(X, Y, n_components, noise_features, noise_scale, noise_seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/uve_select.m).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
@@ -69,9 +73,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit with common calibration folds and SplitMix64 noise. Real variables must exceed the most stable sample-standardized noise column.
-
-- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::mcuve_pls` with a noise threshold — UVE elimination of low-stability features.
+- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
 
 :::
 

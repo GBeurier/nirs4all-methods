@@ -8,11 +8,11 @@ This generated index covers the scientific records rendered in the method pages.
 
 ## Source inputs
 
-- `docs/_extras/methods_bibliography.py` — SHA-256 `6fc3a3b4207c801af7d40aa03045c3c3c2319e9a61a549352f38db7704abe3b8`
+- `docs/_extras/methods_bibliography.py` — SHA-256 `9b39fe123d072fa871cb446b98caec599d678cd1c3dec7f660aa198243fe20ae`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `62fb0f3110f067d2b9fb787afd81354fcfe968fda13076f56b1876f3b2e1735f`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `273a18c7d45958cd99451635d2e745e0466a3707136136f7f038ff771bd69728`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `7682bb7910e2c37abfe0a7bd9766cb0613c16e65fd5838371fede6e8fbb1834a`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `fff26b312dc212e03486d4a5cd97fbbf3a07514802530b01561babe4217cce65`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `35f7da0b57c0d0b9e8c65900079b2e8a2f4da5c2c35ec5a45769b29c923f086b`
 
 ## References by documentation page
 
@@ -408,7 +408,7 @@ Friedman, J. H. (2001). *Greedy function approximation: a gradient boosting mach
 
 ### [`bve_select`](bve_select.md) — BVE — Backward Variable Elimination
 
-Mehmood, T. et al. (2011). *A Partial Least Squares based algorithm for parsimonious variable selection*. Algorithms for Molecular Biology 6, 27. DOI [10.1186/1748-7188-6-27](https://doi.org/10.1186/1748-7188-6-27).
+Mehmood, T., Martens, H., Sæbø, S., Warringer, J. & Snipen, L. (2011). *A partial least squares based algorithm for parsimonious variable selection*. Algorithms for Molecular Biology 6, 27. Verified primary link: [https://doi.org/10.1186/1748-7188-6-27](https://doi.org/10.1186/1748-7188-6-27). The VIP backward elimination of this algorithm is R plsVarSel `bve_pls`. Backward variable selection for PLS: Fernández Pierna, J. A., Abbas, O., Baeten, V. & Dardenne, P. (2009). *A Backward Variable Selection method for PLS regression (BVSPLS)*. Analytica Chimica Acta 642(1–2), 89–93. [https://doi.org/10.1016/j.aca.2008.12.002](https://doi.org/10.1016/j.aca.2008.12.002).
 
 **Provenance:** Current implementation: [cpp/src/core/bve_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/bve_selection.cpp).
 
@@ -612,7 +612,7 @@ Li, H.-D., Liang, Y.-Z. & Xu, Q.-S. (2010). *Uncover the path from PCR to PLS vi
 
 ### [`emcuve_select`](emcuve_select.md) — EMCUVE — Ensemble MC-UVE
 
-Han, Q.-J., Wu, H.-L., Cai, C.-B., Xu, L. & Yu, R.-Q. (2008). *An ensemble of Monte Carlo uninformative variable elimination for wavelength selection*. Analytica Chimica Acta 612(2), 121–125. https://doi.org/10.1016/j.aca.2008.02.032 — extends the MC-UVE procedure of Cai et al. (2008) (`stability_select`) by aggregating independent MC-UVE rounds through a vote rule.
+Han, Q.-J., Wu, H.-L., Cai, C.-B., Xu, L. & Yu, R.-Q. (2008). *An ensemble of Monte Carlo uninformative variable elimination for wavelength selection*. Analytica Chimica Acta 612(2), 121–125. Verified primary link: [https://doi.org/10.1016/j.aca.2008.02.032](https://doi.org/10.1016/j.aca.2008.02.032). UVE: Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, B. M. & Sterna, C. (1996). *Elimination of uninformative variables for multivariate calibration*. Analytical Chemistry 68(21), 3851–3858. Verified primary link: [https://doi.org/10.1021/ac960321m](https://doi.org/10.1021/ac960321m).
 
 **Provenance:** Current implementation: [cpp/src/core/emcuve_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/emcuve_selection.cpp).
 
@@ -666,7 +666,7 @@ Implementation-specific heuristic inspired by fused sparsity; no canonical fused
 
 ### [`ga_select`](ga_select.md) — GA-PLS — Genetic Algorithm variable selection
 
-Leardi, R. (2000). *Application of genetic algorithm–PLS for feature selection in spectral data sets*. Journal of Chemometrics 14(5–6), 643–655. Verified primary link: [https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E](https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E).
+Leardi, R. (2000). *Application of genetic algorithm–PLS for feature selection in spectral data sets*. Journal of Chemometrics 14(5–6), 643–655. Verified primary link: [https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E](https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E). The hybrid algorithm with backward stepwise elimination: Leardi, R. & Lupiáñez González, A. (1998). *Genetic algorithms applied to feature selection in PLS regression: how and when to use them*. Chemometrics and Intelligent Laboratory Systems 41(2), 195–207. [https://doi.org/10.1016/S0169-7439(98)00051-3](https://doi.org/10.1016/S0169-7439(98)00051-3).
 
 **Provenance:** Current implementation: [cpp/src/core/ga_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ga_selection.cpp).
 
@@ -696,7 +696,7 @@ Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S
 
 ### [`ipw_select`](ipw_select.md) — IPW — Iterative Predictor Weighting
 
-Forina, M., Casolino, C. & Pizarro Millán, C. (1999). *Iterative predictor weighting (IPW) PLS: a technique for the elimination of useless predictors in regression problems*. Journal of Chemometrics 13(2), 165–184. https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2<165::AID-CEM535>3.0.CO;2-Y
+Forina, M., Casolino, C. & Pizarro Millán, C. (1999). *Iterative predictor weighting (IPW) PLS: a technique for the elimination of useless predictors in regression problems*. Journal of Chemometrics 13(2), 165–184. Verified primary link: [https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y](https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y).
 
 **Provenance:** Current implementation: [cpp/src/core/ipw_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ipw_selection.cpp).
 
@@ -1332,13 +1332,13 @@ Hueni & Bialek (2017), *Cause, effect, and correction of field spectroradiometer
 
 ### [`pso_select`](pso_select.md) — PSO-PLS — Particle Swarm Optimisation
 
-Kennedy, J. & Eberhart, R. (1995). *Particle swarm optimization*. IEEE ICNN 1995, vol. 4, 1942–1948. — binary PSO variant used for variable selection. Verified primary link: [https://doi.org/10.1109/ICNN.1995.488968](https://doi.org/10.1109/ICNN.1995.488968).
+Kennedy, J. & Eberhart, R. C. (1997). *A discrete binary version of the particle swarm algorithm*. IEEE International Conference on Systems, Man, and Cybernetics, vol. 5, 4104–4108. Verified primary link: [https://doi.org/10.1109/ICSMC.1997.637339](https://doi.org/10.1109/ICSMC.1997.637339). Particle swarm optimization: Kennedy, J. & Eberhart, R. (1995). IEEE ICNN 1995, vol. 4, 1942–1948. [https://doi.org/10.1109/ICNN.1995.488968](https://doi.org/10.1109/ICNN.1995.488968).
 
 **Provenance:** Current implementation: [cpp/src/core/pso_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pso_selection.cpp).
 
 ### [`random_frog_select`](random_frog_select.md) — Random Frog
 
-Li, H., Xu, Q. & Liang, Y. (2012). *Random frog: an efficient reversible jump Markov chain Monte Carlo-like approach for variable selection*. Analytica Chimica Acta 740, 20–26. Verified primary link: [https://doi.org/10.1016/j.aca.2012.06.031](https://doi.org/10.1016/j.aca.2012.06.031).
+Li, H., Xu, Q. & Liang, Y. (2012). *Random frog: an efficient reversible jump Markov chain Monte Carlo-like approach for variable selection with applications to gene selection and disease classification*. Analytica Chimica Acta 740, 20–26. Verified primary link: [https://doi.org/10.1016/j.aca.2012.06.031](https://doi.org/10.1016/j.aca.2012.06.031).
 
 **Provenance:** Current implementation: [cpp/src/core/random_frog_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/random_frog_selection.cpp).
 
@@ -1360,9 +1360,9 @@ Helland, K., Berntsen, H. E., Borgen, O. S. & Martens, H. (1992). *Recursive alg
 
 **Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
-### [`rep_select`](rep_select.md) — REP — Recursive Elimination of Predictors
+### [`rep_select`](rep_select.md) — REP-PLS — Regularized elimination procedure
 
-Mehmood, T., Liland, K. H., Snipen, L. & Sæbø, S. (2012). *A review of variable selection methods in partial least squares regression*. Chemometrics and Intelligent Laboratory Systems 118, 62–69. https://doi.org/10.1016/j.chemolab.2012.07.010 — same review as `shaving_select`; §3.3 *Recursive elimination* introduces the fixed-count variant implemented here.
+Mehmood, T., Martens, H., Sæbø, S., Warringer, J. & Snipen, L. (2011). *A partial least squares based algorithm for parsimonious variable selection*. Algorithms for Molecular Biology 6, 27. Verified primary link: [https://doi.org/10.1186/1748-7188-6-27](https://doi.org/10.1186/1748-7188-6-27).
 
 **Provenance:** Current implementation: [cpp/src/core/rep_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/rep_selection.cpp).
 
@@ -1480,9 +1480,9 @@ No canonical paper defines this exact rotate-and-systematically-sample implement
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/systematic_circular.h
 
-### [`st_select`](st_select.md) — ST-PLS — Score Threshold selection
+### [`st_select`](st_select.md) — ST-PLS — Soft-threshold PLS
 
-Mehmood, T., Liland, K. H., Snipen, L. & Sæbø, S. (2012). *A review of variable selection methods in partial least squares regression*. Chemometrics and Intelligent Laboratory Systems 118, 62–69. https://doi.org/10.1016/j.chemolab.2012.07.010 — same review as `shaving_select`; §3.4 *Score-threshold methods* covers the deterministic-threshold family implemented here.
+Sæbø, S., Almøy, T., Aarøe, J. & Aastveit, A. H. (2008). *ST-PLS: a multi-directional nearest shrunken centroid type classifier via PLS*. Journal of Chemometrics 22(1), 54–62. Verified primary link: [https://doi.org/10.1002/cem.1101](https://doi.org/10.1002/cem.1101).
 
 **Provenance:** Current implementation: [cpp/src/core/st_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/st_selection.cpp).
 
@@ -1578,7 +1578,7 @@ Hybrid heuristic combining VIP ranking and the Successive Projections Algorithm.
 
 ### [`vissa_select`](vissa_select.md) — VISSA — Variable Iterative Space-Shrinkage
 
-Deng, B. C., Yun, Y. H., Liang, Y. Z. & Yi, L. Z. (2015). *A new strategy to prevent over-fitting in partial least squares models based on model population analysis*. Analytica Chimica Acta 880, 32--41. DOI [10.1016/j.aca.2015.04.045](https://doi.org/10.1016/j.aca.2015.04.045).
+Deng, B.-C., Yun, Y.-H., Liang, Y.-Z. & Yi, L.-Z. (2014). *A novel variable selection approach that iteratively optimizes variable space using weighted binary matrix sampling*. Analyst 139(19), 4836–4845. Verified primary link: [https://doi.org/10.1039/C4AN00730A](https://doi.org/10.1039/C4AN00730A).
 
 **Provenance:** Current implementation: [cpp/src/core/vissa_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/vissa_selection.cpp).
 

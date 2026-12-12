@@ -1,6 +1,7 @@
 # `bve_select` — BVE — Backward Variable Elimination
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · _Parity reference_: **paper-only** (Qualified out of band against R plsVarSel 0.10 bve_pls with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
 
 ## Description
 
@@ -10,32 +11,32 @@ Backward Variable Elimination
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `2` | current public binding signature |
-| `n_steps` | `int` | `10` | current public binding signature |
-| `min_features` | `int \| None` | `None` | current public binding signature |
-| `n_folds` | `int` | `3` | current public binding signature |
+| `n_components` | `int` | `10` | current public binding signature |
+| `ratio` | `float` | `0.75` | current public binding signature |
+| `vip_threshold` | `float` | `1.0` | current public binding signature |
+| `seed` | `int` | `0` | current public binding signature |
 
 ## Explanations
 
 ### Bibliographic source
 
-Mehmood, T. et al. (2011). *A Partial Least Squares based algorithm for parsimonious variable selection*. Algorithms for Molecular Biology 6, 27. DOI [10.1186/1748-7188-6-27](https://doi.org/10.1186/1748-7188-6-27).
+Mehmood, T., Martens, H., Sæbø, S., Warringer, J. & Snipen, L. (2011). *A partial least squares based algorithm for parsimonious variable selection*. Algorithms for Molecular Biology 6, 27. Verified primary link: [https://doi.org/10.1186/1748-7188-6-27](https://doi.org/10.1186/1748-7188-6-27). The VIP backward elimination of this algorithm is R plsVarSel `bve_pls`. Backward variable selection for PLS: Fernández Pierna, J. A., Abbas, O., Baeten, V. & Dardenne, P. (2009). *A Backward Variable Selection method for PLS regression (BVSPLS)*. Analytica Chimica Acta 642(1–2), 89–93. [https://doi.org/10.1016/j.aca.2008.12.002](https://doi.org/10.1016/j.aca.2008.12.002).
 
 ### Mathematical principle
 
-Starting from the full variable set, the routine performs exactly `n_steps` backward-elimination rounds. At every round it scores every available one-variable removal by CV RMSE, removes the candidate with the smallest RMSE, and stores the resulting subset. It finally returns the stored step whose CV RMSE is smallest over the complete trajectory; it does not stop when a single removal increases RMSE.
+One permutation of the rows splits them: the first floor(n · `ratio`) calibrate, the others test. Each iteration fits kernel PLS on the calibration rows with up to min(`n_components`, variables − 1) components, takes the number of components at the first minimum of the leave-one-out PRESS, refits, and records the test error sqrt(Σ (y_test − ŷ)²) of the current set. It then removes the variables whose VIP is below `vip_threshold` (the `n_components` smallest VIPs when no more than `n_components` + 1 fall under it) and the calibration columns of zero variance. The loop stops when no more than `n_components` + 1 variables remain. The selection is the set recorded at the first minimum of the test error; as in plsVarSel, the error of an iteration is measured before its removal and the set returned is the one after it.
 
 ### Appropriate uses
 
-Backward variable elimination using a PLS-derived relevance score.
+Backward elimination of low-VIP variables on one calibration/test split.
 
 ### Limits and validation
 
-The greedy path is not globally optimal. Correlated predictors can exchange predictive signal, making the removal order and the selected trajectory step unstable; repeat the whole elimination inside an outer validation protocol rather than treating one CV minimum as unbiased evidence.
+One random split decides the stopping point, so the selection varies with the split; correlated variables share VIP and need validation outside the split.
 
 ### Implementation
 
-`cpp/src/core/bve_selection.cpp` evaluates the CV RMSE of every one-variable removal at each of the exact `n_steps`, records all generated subsets, then returns the global RMSE minimum. The registry's `plsVarSel::bve_pls` reference documents the canonical comparison; it does not establish identical behavior for every compatibility path.
+`cpp/src/core/bve_selection.cpp` with the elimination path shared with REP-PLS (`cpp/src/core/rep_selection.cpp`). Primary reference: R plsVarSel 0.10 `bve_pls` (pls 2.8-5), written by the method's authors; no secondary reference. The direct C function takes `n_components`, `ratio`, `vip_threshold` and the `seed` of the split permutation. The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
 
 ### Sources and provenance
 
@@ -44,7 +45,7 @@ Current implementation: [cpp/src/core/bve_selection.cpp](https://github.com/GBeu
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_bve_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L266). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_bve_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L280). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -52,13 +53,16 @@ Current implementation: [cpp/src/core/bve_selection.cpp](https://github.com/GBeu
 from n4m.feature_selection.wrapper import BVE
 ```
 
-Source signature: `BVE(*, n_components: int = 2, n_steps: int = 10, min_features: int | None = None, n_folds: int = 3)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L427)).
+Source signature: `BVE(*, n_components: int = 10, ratio: float = 0.75, vip_threshold: float = 1.0, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L456)).
 
-**R (source-verified):** [`bve_select(X, Y, n_components, n_steps = 10L, min_features = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`bve_select(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```r
+library(n4m)
+result <- bve_select(X, Y)
+```
 
-**MATLAB / Octave (source-verified):** [`bve_select(X, Y, n_components, n_steps, min_features)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/bve_select.m).
+**MATLAB / Octave (source-verified):** [`bve_select(X, Y, n_components, ratio, vip_threshold, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/bve_select.m).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
@@ -67,9 +71,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R pls::simpls.fit on the greedy removal path with identical folds. The selected mask minimizes pooled validation error across visited subsets.
-
-- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::bve_pls` — backward variable elimination with VIP filter.
+- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
 
 :::
 

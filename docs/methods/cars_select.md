@@ -1,6 +1,7 @@
 # `cars_select` — CARS — Competitive Adaptive Reweighted Sampling
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · _Parity reference_: **paper-only** (Qualified out of band against libPLS 1.95 carspls (Octave) with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
 
 ## Description
 
@@ -11,11 +12,12 @@ CARS competitive adaptive reweighted sampling
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
 | `n_components` | `int` | `2` | current public binding signature |
-| `n_iterations` | `int` | `50` | current public binding signature |
-| `min_features` | `int \| None` | `None` | current public binding signature |
-| `n_folds` | `int` | `3` | current public binding signature |
+| `n_folds` | `int` | `5` | current public binding signature |
+| `pretreatment` | `str` | `'center'` | current public binding signature |
+| `n_runs` | `int` | `50` | current public binding signature |
+| `lv_rule` | `str` | `'one_sd'` | current public binding signature |
+| `cv_order` | `str` | `'sorted'` | current public binding signature |
 | `seed` | `int` | `0` | current public binding signature |
-| `top_k` | `int` | `15` | registry benchmark cell value |
 
 ## Explanations
 
@@ -25,23 +27,19 @@ Li, H., Liang, Y., Xu, Q. & Cao, D. (2009). *Key wavelengths screening using com
 
 ### Mathematical principle
 
-CARS is one of the most widely-used spectroscopic variable selectors. It runs $M$ iterations of: (1) draw a Monte-Carlo subsample, (2) fit PLS, (3) compute coefficient weights $w_j = |b_j| / \sum |b_j|$, (4) keep a shrinking fraction of features ranked by weighted competitive sampling — features compete stochastically with probability proportional to $w_j$.
-
-The retention fraction shrinks **exponentially**: $r_m = \exp(-\mu(m - 1))$ with $\mu$ chosen so that two features survive at the final iteration. The iteration whose surviving subset minimises CV-RMSE is returned.
-
-CARS combines deterministic exponential decay with stochastic competition; the latter prevents premature elimination of correlated features. Practically very robust to noise.
+With A = min(n, p, `n_components`) and Q = floor(0.9 n), each of the `n_runs` runs draws Q calibration rows (Monte Carlo sampling) and fits PLS on the current variables, after centring or autoscaling (`pretreatment`). The exponentially decreasing function keeps the K = round(p a e^(−k(i+1))) largest absolute regression coefficients, with a = (p/2)^(1/(N−1)) and k = ln(p/2)/(N−1); adaptive reweighted sampling then draws p indices with replacement, weighted by those coefficients, and their distinct values form the next subset. Each run's subset is cross-validated with `n_folds` folds (rows sorted by y, permuted or kept, `cv_order`); its RMSECV is the minimum over components or the one-standard-deviation choice (`lv_rule`). The selection is the subset of the first minimum RMSECV over the runs.
 
 ### Appropriate uses
 
-Competitive wavelength reduction through repeated Monte Carlo PLS fits and adaptive elimination.
+Competitive wavelength reduction by Monte Carlo PLS fits, an exponentially decreasing retained fraction and adaptive reweighted sampling.
 
 ### Limits and validation
 
-CARS is stochastic and optimizes a validation criterion over many subsets, so nested or external validation is required.
+CARS is stochastic and keeps the subset of least RMSECV among many, so that RMSECV is optimistic; nested or external validation is required.
 
 ### Implementation
 
-`n4m_feature_selection_cars_select`. Reference: R `enpls 6.1.1` (`enpls.fs(method='mc')` is the closest analogue).
+`cpp/src/core/cars_selection.cpp`, the libPLS 1.95 `carspls` algorithm with `originalVersion = 1`, including the libPLS `plscv` fold layout. Primary reference: libPLS 1.95 `carspls`, run in GNU Octave with the statistics package. Secondary references, all known-divergence: auswahl CARS (different sampling and fold design, not run), R carsAlgo 0.5.0 `fit` (its own feature budget and coefficient-weighted draws) and R enpls 6.1.1 `enpls.fs` (Monte Carlo ensemble importance without the CARS elimination path). The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
 
 ### Sources and provenance
 
@@ -50,7 +48,7 @@ Current implementation: [cpp/src/core/cars_selection.cpp](https://github.com/GBe
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_cars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L131). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_cars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L141). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -58,13 +56,16 @@ Current implementation: [cpp/src/core/cars_selection.cpp](https://github.com/GBe
 from n4m.feature_selection.wrapper import CARS
 ```
 
-Source signature: `CARS(*, n_components: int = 2, n_iterations: int = 50, min_features: int | None = None, n_folds: int = 3, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L197)).
+Source signature: `CARS(*, n_components: int = 2, n_folds: int = 5, pretreatment: str = 'center', n_runs: int = 50, lv_rule: str = 'one_sd', cv_order: str = 'sorted', seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L217)).
 
-**R (source-verified):** [`cars_select(X, Y, n_components, n_iterations = 50L, min_features = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/selectors.R).
+**R (source-verified):** [`cars_select(X, Y, n_components = 2L, n_folds = 5L, pretreatment = c("center", "autoscaling"), n_runs = 50L, lv_rule = c("one_sd", "minimum"), cv_order = c("sorted", "random", "original"), seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/selectors.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```r
+library(n4m)
+result <- cars_select(X, Y)
+```
 
-**MATLAB / Octave (source-verified):** [`cars_select(X, Y, n_components, n_iterations, min_features)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/cars_select.m).
+**MATLAB / Octave (source-verified):** [`cars_select(X, Y, n_components, n_folds, pretreatment, n_runs, ... lv_rule, cv_order, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/cars_select.m).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
@@ -73,13 +74,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.matlab_libpls`** (matlab · libpls) — `libPLS` 1.95 · diagnostic comparison — Octave-bridged libPLS 1.95 `carspls(X, y, A, fold, method, num)`, simplified mode with five folds and MT19937 seed 0. Methods uses different elimination, validation and random draws.
-
-- 📐 **`ref.r_carsalgo`** (R · carsalgo) — `carsAlgo` 0.5.0 · diagnostic comparison — Stock `carsAlgo::fit` uses the recorded seed, fold count and component cap with 50 Monte Carlo runs in the default comparison. It uses its own feature budget and coefficient-weighted draws. Set agreement is measured for each scenario. The fit uses `pls` 2.8-5. [Package reference](https://cran.r-project.org/web/packages/carsAlgo/refman/carsAlgo.html)
-
-- 📐 **`ref.r_enpls`** (R · enpls) — `enpls` 6.1.1 · diagnostic comparison — R enpls::enpls.fs(method='mc') supplies Monte Carlo ensemble importance. It ranks variables without the CARS elimination path.
-
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — The qualification harness applies the Methods coefficient-pruning and validation rules around R `pls::simpls.fit`. The stock `pls` package supplies the fit primitive.
+- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
 
 :::
 

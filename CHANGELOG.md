@@ -9,7 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ## [1.7.0] - 2026-12-12
 
 Methods 1.7.0 changes numerical results for the profiles below. The release
-uses ABI 2.29.0 with the additive EPO and conditional-input symbols
+uses ABI 2.29.0 with the additive EPO and conditional-input symbols, the
+`draws` fit input and the in-place signatures of the stochastic PLS selectors
 documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Added
@@ -33,6 +34,17 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
   `target_tags.required` tag.
   Rust reads it with `MethodInfo::required_when`. The catalog declares it in
   `estimator.required_inputs_when`.
+- Recorded random draws, ABI 2.29: the generic fit input `draws`
+  (`N4M_FIT_INPUT_DRAWS`; `draws`, `n_draws`, `draw_lengths`, `n_draw_calls`
+  in `n4m_fit_inputs_v1_t`). A stochastic method that declares it consumes
+  one record per random call, in its documented order, instead of its
+  SplitMix64 stream, and refuses a record of the wrong length or domain, a
+  missing record and an unconsumed one. Only one step of a role pipeline may
+  receive draws; without them a fit stays deterministic per seed. The twelve
+  selectors below declare it optional.
+- `noise_scale` of `selection.uve` and `selection.emcuve` (default 1e-10, as
+  in Centner et al. 1996), also a `double` argument after `noise_features` of
+  `n4m_feature_selection_uve_select` and `n4m_feature_selection_emcuve_select`.
 
 ### Changed
 
@@ -73,6 +85,29 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
   fits therefore reproduce plsRglm's early-stopped iterates instead of the fully
   converged maximum likelihood estimate. Their predictions change by up to about
   `1e-8` relative. Gaussian fits are unchanged.
+- Twelve stochastic PLS selectors implement the algorithm of their cited paper
+  and are proven exact against its published implementation, with the
+  reference's recorded draws injected through `draws` (atol 1e-12 + rtol
+  1e-10; [selector published references](docs/parity/selector_published_references.md)):
+  `selection.bve`, `rep`, `ipw` and `st` against R plsVarSel 0.10 `bve_pls`,
+  `rep_pls`, `ipw_pls` and `stpls`; `selection.cars` and `random_frog`
+  against libPLS 1.95 `carspls` and `randomfrog_pls`; `selection.ga` against
+  Leardi's `gapls.m`; `selection.vissa` against the authors' 2014 MATLAB code;
+  `selection.scars`, `pso`, `uve` and `emcuve` against paper-derived
+  references (no published code exists for SCARS). Their results and role
+  parameters change: for example CARS takes `n_folds`, `pretreatment`,
+  `n_runs`, `lv_rule` and `cv_order`, and GA the `gapls.m` settings. The
+  direct C entry points of all but PSO, UVE and EMCUVE drop the configuration
+  and validation plan and take the published parameters plus a `seed`
+  (ABI 2.29, in place).
+- `selection.pso` declares its repair, which the binary PSO of Kennedy and
+  Eberhart (1997) does not contain: a mask with fewer than `n_components`
+  variables gets random unselected variables until it has `n_components`,
+  drawn by the draw source. The result reports the count as `n_repairs`.
+- The parity harness no longer runs the R `pls::simpls.fit` references that
+  transcribed the former Methods selector rules; the published-reference
+  harness `benchmarks/cross_binding/qualify_selector_published.py` gives
+  these selectors' verdict.
 
 ### Fixed
 
@@ -112,6 +147,9 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
   The binding previously recomputed these steps in NumPy and differed from the
   C++ composition by up to about `1e-10`. Their predictions now equal it bitwise
   on the campaign fixtures.
+- The VISSA method page cites the paper of the method, Deng et al. (2014),
+  Analyst 139, 4836–4845 (doi:10.1039/C4AN00730A), instead of an unrelated
+  2015 Analytica Chimica Acta paper of the same group.
 
 ## [1.6.1] - 2026-12-10
 

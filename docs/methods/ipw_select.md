@@ -1,6 +1,7 @@
 # `ipw_select` — IPW — Iterative Predictor Weighting
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · _Parity reference_: **paper-only** (Qualified out of band against R plsVarSel 0.10 ipw_pls with recorded draws: benchmarks/cross_binding/qualify_selector_published.py.)
 
 ## Description
 
@@ -10,29 +11,25 @@ IPW-PLS iterative predictor weighting
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `top_k` | `int` | `required` | current public binding signature |
-| `n_components` | `int` | `2` | current public binding signature |
-| `n_iterations` | `int` | `20` | current public binding signature |
-| `damping` | `float` | `0.5` | current public binding signature |
-| `weight_floor` | `float` | `1e-06` | current public binding signature |
-| `n_folds` | `int` | `3` | current public binding signature |
+| `n_components` | `int` | `10` | current public binding signature |
+| `n_iterations` | `int` | `10` | current public binding signature |
+| `threshold` | `float` | `0.01` | current public binding signature |
+| `scale` | `bool` | `True` | current public binding signature |
 | `seed` | `int` | `0` | current public binding signature |
 
 ## Explanations
 
 ### Bibliographic source
 
-Forina, M., Casolino, C. & Pizarro Millán, C. (1999). *Iterative predictor weighting (IPW) PLS: a technique for the elimination of useless predictors in regression problems*. Journal of Chemometrics 13(2), 165–184. https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2<165::AID-CEM535>3.0.CO;2-Y
+Forina, M., Casolino, C. & Pizarro Millán, C. (1999). *Iterative predictor weighting (IPW) PLS: a technique for the elimination of useless predictors in regression problems*. Journal of Chemometrics 13(2), 165–184. Verified primary link: [https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y](https://doi.org/10.1002/(SICI)1099-128X(199903/04)13:2%3C165::AID-CEM535%3E3.0.CO;2-Y).
 
 ### Mathematical principle
 
-IPW iteratively re-weights features in $\mathbf{X}$ by their importance, refits PLS on the re-weighted data, and tracks the score path. Weights are derived from coefficient magnitude after each fit; the iteration converges to a stable importance ranking.
-
-Compared to single-fit coefficient ranking, IPW's iterative refinement gives more stable rankings when the calibration set is small or noisy. Exposes both the score path (for diagnostic) and the weight path (for interpretation).
+With s the column standard deviations of X, the weights start at z = s / Σ s (X and y standardized when `scale` is true). Each iteration fits kernel PLS on X · z with ten random cross-validation segments, takes the number of components at the first minimum of the CV PRESS, and sets z = |b| s / Σ |b| s from its regression coefficients b. Weights below `threshold` are set to 0; when every weight vanishes, only the largest is kept and the iterations stop early. The selection is the set of weights at or above `threshold` after `n_iterations`.
 
 ### Appropriate uses
 
-Iteratively reweighting predictors from PLS coefficients to concentrate a model on consistently influential wavelengths.
+Iteratively reweighting predictors by their regression-coefficient importance to concentrate a PLS model on influential wavelengths.
 
 ### Limits and validation
 
@@ -40,7 +37,7 @@ The update is heuristic and can amplify early ranking errors; convergence does n
 
 ### Implementation
 
-`n4m_feature_selection_ipw_select`.
+`cpp/src/core/ipw_selection.cpp`, the regression-coefficient filter (`filter = "RC"`). Primary reference: R plsVarSel 0.10 `ipw_pls` (pls 2.8-5); no secondary reference. The direct C function takes `n_components`, `n_iterations`, `threshold`, `scale` and the `seed` of the CV segments. The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
 
 ### Sources and provenance
 
@@ -49,7 +46,7 @@ Current implementation: [cpp/src/core/ipw_selection.cpp](https://github.com/GBeu
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_ipw_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L376). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_ipw_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L394). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -57,13 +54,16 @@ Current implementation: [cpp/src/core/ipw_selection.cpp](https://github.com/GBeu
 from n4m.feature_selection.wrapper import IPW
 ```
 
-Source signature: `IPW(top_k: int, *, n_components: int = 2, n_iterations: int = 20, damping: float = 0.5, weight_floor: float = 1e-06, n_folds: int = 3, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L479)).
+Source signature: `IPW(*, n_components: int = 10, n_iterations: int = 10, threshold: float = 0.01, scale: bool = True, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L509)).
 
-**R (source-verified):** [`ipw_select(X, Y, n_components, n_iterations = 10L, top_k = 10L, damping = 0.5, weight_floor = 1e-6)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`ipw_select(X, Y, n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```r
+library(n4m)
+result <- ipw_select(X, Y)
+```
 
-**MATLAB / Octave (source-verified):** [`ipw_select(X, Y, n_components, n_iterations, top_k, damping, weight_floor)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/ipw_select.m).
+**MATLAB / Octave (source-verified):** [`ipw_select(X, Y, n_components, n_iterations, threshold, scale, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/ipw_select.m).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
@@ -72,9 +72,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — R SIMPLS coefficients drive damped weights with a common floor. Contiguous-fold validation selects the first minimum-error top-k mask.
-
-- 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::ipw_pls` — iterative predictor weighting with the RC filter.
+- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
 
 :::
 

@@ -1440,13 +1440,19 @@
     "id": "selection.bve",
     "family": "selection",
     "page": "bve_select",
-    "name": "BVE \u2014 Backward Variable Elimination"
+    "name": "BVE \u2014 Backward Variable Elimination",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "selection.cars",
     "family": "selection",
     "page": "cars_select",
-    "name": "CARS \u2014 Competitive Adaptive Reweighted Sampling"
+    "name": "CARS \u2014 Competitive Adaptive Reweighted Sampling",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "selection.emcuve",
@@ -1479,7 +1485,10 @@
     "id": "selection.ipw",
     "family": "selection",
     "page": "ipw_select",
-    "name": "IPW \u2014 Iterative Predictor Weighting"
+    "name": "IPW \u2014 Iterative Predictor Weighting",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "selection.irf",
@@ -1527,7 +1536,10 @@
     "id": "selection.rep",
     "family": "selection",
     "page": "rep_select",
-    "name": "REP \u2014 Recursive Elimination of Predictors"
+    "name": "REP-PLS \u2014 Regularized elimination procedure",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "selection.scars",
@@ -1560,7 +1572,10 @@
     "id": "selection.st",
     "family": "selection",
     "page": "st_select",
-    "name": "ST-PLS \u2014 Score Threshold selection"
+    "name": "ST-PLS \u2014 Soft-threshold PLS",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "selection.stability",
