@@ -45,7 +45,10 @@ def fixture_arrays(method: str, seed: int, shape) -> list[np.ndarray]:
     if method == "diagnostics.permanova":
         return list(design_data(seed, *shape))
     X, y = band_data(seed, *shape)
-    if method == "models.ensembles.bagging_pls":
+    if method in (
+        "models.ensembles.bagging_pls",
+        "models.ensembles.random_subspace_pls",
+    ):
         return [X, y, band_data(seed + 1000, 9, shape[1])[0]]
     return [X]
 

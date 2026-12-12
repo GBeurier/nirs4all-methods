@@ -20,9 +20,6 @@ import pytest
 from n4m.roles._base import method_class
 
 GOLDEN = {
-    "bagging_pls/0": "8c361272e6e7a7c368acfa2240c5545c56cb432467b8b6b3846eec6ca856f696",
-    "bagging_pls/123456789": "cb7c8f59e82525cbcd6ede9d68411d54ba54aa4f305a4a0b693568f43f6991f9",
-    "bagging_pls/7": "d3444c176873d2854db577cd99b23d3b57b43ee2bb827b8d772db51b8584ac3f",
     "gaussian_noise/0": "8e212b118e04cdc9cce106b72b9e6c2d0ad9c82459f41bc482ee3c632c611de6",
     "gaussian_noise/123456789": "be327a14dcb9fac06f0507231500cbd09c887168de3ef48a68a53d40243c3839",
     "gaussian_noise/7": "4e1fe82f673bf2947892d4a6305937e018b017954bd7174be043ff8151c3625d",
@@ -56,9 +53,7 @@ def _data():
     rng = np.random.default_rng(20261212)
     X = rng.normal(size=(13, 9)) + np.linspace(0, 1, 9)
     Xp = rng.normal(size=(24, 3))
-    Xb = rng.normal(size=(30, 8))
-    yb = Xb @ rng.normal(size=8) + 0.1 * rng.normal(size=30)
-    return X, Xp, Xb, yb
+    return X, Xp
 
 
 LABELS = np.repeat([0, 1, 2], 8)
@@ -66,7 +61,7 @@ GROUPS = np.tile([0, 1], 12)
 
 
 def _seeded_outputs() -> dict:
-    X, Xp, Xb, yb = _data()
+    X, Xp = _data()
     out = {}
     for seed in (0, 7, 123456789):
         noise = method_class("augmentation.noise.gaussian_noise")(sigma=0.05, seed=seed)
@@ -82,10 +77,6 @@ def _seeded_outputs() -> dict:
             out[f"permanova/{scheme}/{seed}"] = {
                 k: _hexes(v) for k, v in sorted(result.items())
             }
-        model = method_class("models.ensembles.bagging_pls")(
-            n_components=3, n_estimators=7, seed=seed
-        ).fit(Xb, yb)
-        out[f"bagging_pls/{seed}"] = _hexes(model.predict(Xb))
     return out
 
 

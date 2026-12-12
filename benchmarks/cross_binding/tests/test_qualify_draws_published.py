@@ -78,17 +78,17 @@ def test_campaign_scope_anchors_on_the_primary_and_measures_the_secondary():
         "time_repeats": 3,
         "cells": [
             _cell(
-                "r-r-pls-simpls-fit-on-matched-bootstrap-draws",
+                "python-scikit-learn-baggingregressor",
                 "pass",
                 native,
                 [1.0 + 1e-15, 2.0],
                 [40.0, 50.0, 60.0],
             ),
             _cell(
-                "python-scikit-learn-baggingregressor",
-                "fail",
+                "r-r-pls-simpls-fit-on-matched-bootstrap-draws",
+                "pass",
                 native,
-                [1.01, 2.0],
+                [1.0, 2.0],
                 [7.0, 8.0, 9.0],
             ),
         ],
@@ -99,16 +99,12 @@ def test_campaign_scope_anchors_on_the_primary_and_measures_the_secondary():
     assert clocks == {
         "cli-cpp-dev-release": 2.0,
         "cli-reference": 50.0,
-        "cli-secondary-python-scikit-learn-baggingregressor": 8.0,
+        "cli-secondary-r-r-pls-simpls-fit-on-matched-bootstrap-draws": 8.0,
     }
     scope = project_scope(json.loads(json.dumps(case)), validate_outputs=True)
     rows = {row["relation"]: row for row in scope["comparisons"]}
     assert rows["primary"]["status"] == "pass"
-    assert rows["secondary"]["status"] == "fail"
-    assert (
-        "per member" in rows["secondary"]["reason"]
-        or "each member" in rows["secondary"]["reason"]
-    )
+    assert rows["secondary"]["status"] == "pass"
 
 
 def _run(method: str) -> list[dict]:
@@ -134,14 +130,11 @@ def test_permanova_replays_vegan_adonis2(native):
         )
 
 
-def test_bagging_pls_primary_parity_and_sklearn_centering_divergence(native):
-    cells = _run("models.ensembles.bagging_pls")
-    for cell in cells:
-        if cell["status"] == "skipped":
-            continue
-        if cell["reference_id"] == "python-scikit-learn-baggingregressor":
-            # Known divergence: scikit-learn recenters every member on its bootstrap rows.
-            assert cell["status"] == "fail"
-            assert cell["checks"]["predictions"]["max_abs_diff"] > 1e-6
-        else:
-            assert cell["status"] == "pass", cell.get("error", cell.get("checks"))
+@pytest.mark.parametrize("method", ["bagging_pls", "random_subspace_pls"])
+def test_pls_ensemble_replays_sklearn(native, method):
+    for cell in _run(f"models.ensembles.{method}"):
+        assert cell["status"] in ("pass", "skipped"), cell.get(
+            "error", cell.get("checks")
+        )
+        if cell["status"] == "pass":
+            assert cell["n_draw_records"] == cell["parameters"]["n_estimators"]

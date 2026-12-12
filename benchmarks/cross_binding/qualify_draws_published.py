@@ -15,10 +15,10 @@ agree within atol 1e-12 + rtol 1e-10.
   permutation matrix is drawn as adonis2 draws it for an integer
   ``permutations`` and passed back as ``permutations = P``; its rows are the
   records (one per stratum for the within-strata scheme).
-* models.ensembles.bagging_pls: primary R pls 2.8-5 ``simpls.fit`` members on
-  the recorded bootstrap rows (composed primitives: global centering, the
-  native recipe); secondary scikit-learn ``BaggingRegressor(PLSRegression)``
-  whose ``RandomState.randint(0, n, n)`` bootstrap draws are recorded.
+* models.ensembles.bagging_pls and random_subspace_pls: scikit-learn
+  ``BaggingRegressor(PLSRegression(scale=False))`` on the single-response
+  domain, with its bootstrap rows or sampled columns recorded. R pls
+  ``simpls.fit`` on the same bootstrap rows is the bagging secondary.
 
     python -m benchmarks.cross_binding.qualify_draws_published \\
         --library build/dev-release/cpp/src/libn4m.so --out <dir> [--time-repeats 5]
@@ -45,7 +45,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar
+from unittest.mock import patch
 
 import numpy as np
 
@@ -224,17 +224,6 @@ def run_adonis2(X, labels, groups, params: dict, seed: int) -> dict:
     }
 
 
-class RecordingRandomState(np.random.RandomState):
-    """RandomState whose randint calls are recorded (arguments and values)."""
-
-    log: ClassVar[list[tuple[tuple, np.ndarray]]] = []
-
-    def randint(self, *args, **kwargs):
-        value = super().randint(*args, **kwargs)
-        RecordingRandomState.log.append((args, np.asarray(value).reshape(-1)))
-        return value
-
-
 def run_bagging_sklearn(
     X, y, X_test, params: dict, seed: int, record: bool = True
 ) -> dict:
@@ -244,35 +233,34 @@ def run_bagging_sklearn(
         from sklearn.ensemble import BaggingRegressor, _bagging
     except ImportError as exc:
         raise SkipCell(f"scikit-learn is not installed: {exc}") from exc
-    n = X.shape[0]
+
+    subspace = "features_per_subspace" in params
     model = BaggingRegressor(
         PLSRegression(n_components=params["n_components"], scale=False),
         n_estimators=params["n_estimators"],
+        bootstrap=not subspace,
+        max_features=params.get("features_per_subspace", 1.0),
+        bootstrap_features=False,
         random_state=seed,
+        n_jobs=1,
     )
-    stock = _bagging.check_random_state
-    RecordingRandomState.log = []
+    generate = _bagging._generate_bagging_indices
+    records = []
+
+    def recording_indices(*args, **kwargs):
+        # sklearn calls sample_without_replacement for features and
+        # RandomState.randint(0, n, n) for bootstrap rows.
+        features, rows = generate(*args, **kwargs)
+        records.append((features if subspace else rows).copy())
+        return features, rows
+
     if record:
-
-        def check(state):
-            if isinstance(state, (int, np.integer)):
-                return RecordingRandomState(state)
-            return stock(state)
-
-        _bagging.check_random_state = check
-    try:
+        with patch.object(_bagging, "_generate_bagging_indices", recording_indices):
+            model.fit(X, y)
+        if len(records) != params["n_estimators"]:
+            raise RuntimeError(f"recorded {len(records)} index calls")
+    else:
         model.fit(X, y)
-    finally:
-        _bagging.check_random_state = stock
-    # The bootstrap rows of each member: RandomState.randint(0, n, n).
-    records = [
-        v.astype(float) for args, v in RecordingRandomState.log if args == (0, n, n)
-    ]
-    if record and len(records) != params["n_estimators"]:
-        raise RuntimeError(
-            f"recorded {len(records)} bootstrap draws for "
-            f"{params['n_estimators']} members"
-        )
     return {
         "result": {"predictions": model.predict(X_test)},
         "records": records,
@@ -281,7 +269,7 @@ def run_bagging_sklearn(
 
 
 def run_bagging_r_simpls(X, y, X_test, params: dict, records: list) -> dict:
-    """The declared primary: R pls::simpls.fit members on the recorded rows."""
+    """Secondary: R pls::simpls.fit on each independently centered bootstrap."""
     if shutil.which(RSCRIPT) is None:
         raise SkipCell(f"{RSCRIPT} not found")
     script = """
@@ -289,21 +277,21 @@ suppressPackageStartupMessages(library(jsonlite))
 a <- commandArgs(trailingOnly = TRUE)
 input <- fromJSON(a[[1]])
 X <- matrix(as.double(input$X), nrow = input$n, byrow = TRUE)
-Y <- matrix(as.double(input$y), ncol = 1)
+Y <- matrix(as.double(input$y), nrow = input$n, byrow = TRUE)
 Xn <- matrix(as.double(input$X_test), nrow = input$n_test, byrow = TRUE)
 draws <- matrix(as.integer(input$rows), nrow = input$members, byrow = TRUE) + 1L
-xm <- colMeans(X); ym <- colMeans(Y)
-X <- sweep(X, 2L, xm, '-'); Y <- sweep(Y, 2L, ym, '-'); Xn <- sweep(Xn, 2L, xm, '-')
 bag <- function() {
-  out <- matrix(0, nrow(Xn), 1)
+  out <- matrix(0, nrow(Xn), ncol(Y))
   for (member in seq_len(nrow(draws))) {
     rows <- draws[member, ]
     k <- min(input$k, length(rows) - 1L, ncol(X))
     model <- pls::simpls.fit(X[rows, , drop = FALSE], Y[rows, , drop = FALSE],
-                             ncomp = k, center = FALSE, stripped = TRUE)
-    out <- out + Xn %*% matrix(model$coefficients[, , k], nrow = ncol(X))
+                             ncomp = k, center = TRUE, stripped = TRUE)
+    centered <- sweep(Xn, 2L, model$Xmeans, '-')
+    predictions <- centered %*% matrix(model$coefficients[, , k], nrow = ncol(X))
+    out <- out + sweep(predictions, 2L, model$Ymeans, '+')
   }
-  out / nrow(draws) + ym
+  out / nrow(draws)
 }
 out <- bag()
 elapsed <- numeric()
@@ -312,7 +300,7 @@ for (r in seq_len(input$repeats)) {
   bag()
   elapsed <- c(elapsed, 1000 * (proc.time()[["elapsed"]] - started))
 }
-writeLines(toJSON(list(predictions = as.numeric(out), elapsed_ms = elapsed,
+writeLines(toJSON(list(predictions = as.numeric(t(out)), elapsed_ms = elapsed,
                        pls = as.character(packageVersion("pls"))), digits = NA,
                   auto_unbox = TRUE), a[[2]])
 """
@@ -483,13 +471,21 @@ def _permanova_cases():
     return cases
 
 
-def _bagging_cases():
+def _ensemble_cases(subspace: bool = False):
     from n4m.roles._base import method_class
 
-    role = method_class("models.ensembles.bagging_pls")
+    method = (
+        "models.ensembles.random_subspace_pls"
+        if subspace
+        else "models.ensembles.bagging_pls"
+    )
+    role = method_class(method)
     cases = []
     for k, members, seed, shape in ((2, 10, 7, (30, 12)), (3, 25, 13, (45, 20))):
         params = {"n_components": k, "n_estimators": members}
+
+        if subspace:
+            params["features_per_subspace"] = shape[1] // 2
 
         def data(seed=seed, shape=shape):
             X, y = band_data(seed, *shape)
@@ -501,11 +497,11 @@ def _bagging_cases():
             model = role(**params).fit(X, y, draws=records)
             return {"predictions": np.asarray(model.predict(X_test)).reshape(-1)}
 
-        def secondary(seed=seed, shape=shape, params=params):
+        def primary(seed=seed, shape=shape, params=params):
             X, y, X_test = data(seed, shape)
             return X, run_bagging_sklearn(X, y, X_test, params, seed)
 
-        def primary(seed=seed, shape=shape, params=params):
+        def secondary(seed=seed, shape=shape, params=params):
             X, y, X_test = data(seed, shape)
             recorded = run_bagging_sklearn(X, y, X_test, params, seed)
             return X, run_bagging_r_simpls(X, y, X_test, params, recorded["records"])
@@ -520,37 +516,43 @@ def _bagging_cases():
 
         cases.append(
             Case(
-                "models.ensembles.bagging_pls",
-                "R pls::simpls.fit members",
-                "r-r-pls-simpls-fit-on-matched-bootstrap-draws",
-                params,
-                seed,
-                shape,
-                primary,
-                native,
-                None,
-                timed_native,
-            )
-        )
-        cases.append(
-            Case(
-                "models.ensembles.bagging_pls",
+                method,
                 "scikit-learn BaggingRegressor",
                 "python-scikit-learn-baggingregressor",
                 params,
                 seed,
                 shape,
-                secondary,
+                primary,
                 native,
                 timed_sklearn,
                 timed_native,
             )
         )
+        if not subspace:
+            cases.append(
+                Case(
+                    method,
+                    "R pls::simpls.fit members",
+                    "r-r-pls-simpls-fit-on-matched-bootstrap-draws",
+                    params,
+                    seed,
+                    shape,
+                    secondary,
+                    native,
+                    None,
+                    timed_native,
+                )
+            )
     return cases
 
 
 def all_cases():
-    return _gaussian_cases() + _permanova_cases() + _bagging_cases()
+    return (
+        _gaussian_cases()
+        + _permanova_cases()
+        + _ensemble_cases()
+        + _ensemble_cases(subspace=True)
+    )
 
 
 # --------------------------------------------------------------------------

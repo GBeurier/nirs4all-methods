@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Changed
+
+- Bagging PLS fits and centers each member on its own bootstrap sample. The
+  ensemble averages the fitted member predictions, including their intercepts.
+  Newly fitted models can produce different predictions for the same seed.
+
 ## [1.7.0] - 2026-12-12
 
 Methods 1.7.0 changes numerical results for the profiles below. The release

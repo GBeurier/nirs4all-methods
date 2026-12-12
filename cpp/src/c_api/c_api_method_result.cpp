@@ -2724,7 +2724,11 @@ N4M_API n4m_status_t n4m_ensemble_boosting_pls_fit(
     }
 }
 
-N4M_API n4m_status_t n4m_ensemble_random_subspace_pls_fit(
+}  // extern "C"
+
+namespace n4m::core {
+
+n4m_status_t ensemble_random_subspace_pls_fit(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
@@ -2732,6 +2736,7 @@ N4M_API n4m_status_t n4m_ensemble_random_subspace_pls_fit(
     int32_t n_estimators,
     int32_t features_per_subspace,
     uint64_t seed,
+    DrawSource& draws,
     n4m_method_result_t** out_result) {
     if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
     *out_result = nullptr;
@@ -2744,7 +2749,7 @@ N4M_API n4m_status_t n4m_ensemble_random_subspace_pls_fit(
         const n4m_status_t status =
             ::n4m::core::fit_random_subspace_pls(
                 *as_core(ctx), *as_core(cfg), *X, *Y, n_estimators,
-                features_per_subspace, seed, res);
+                features_per_subspace, seed, res, draws);
         if (status != N4M_OK) return status;
         auto handle = std::make_unique<n4m_method_result_s>();
         pack_ensemble_result(*handle, res, *X, *Y);
@@ -2762,6 +2767,24 @@ N4M_API n4m_status_t n4m_ensemble_random_subspace_pls_fit(
                    "internal error in n4m_ensemble_random_subspace_pls_fit");
         return N4M_ERR_INTERNAL;
     }
+}
+
+}  // namespace n4m::core
+
+extern "C" {
+
+N4M_API n4m_status_t n4m_ensemble_random_subspace_pls_fit(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    int32_t n_estimators,
+    int32_t features_per_subspace,
+    uint64_t seed,
+    n4m_method_result_t** out_result) {
+    ::n4m::core::DrawSource draws(seed);
+    return ::n4m::core::ensemble_random_subspace_pls_fit(
+        ctx, cfg, X, Y, n_estimators, features_per_subspace, seed, draws, out_result);
 }
 
 N4M_API n4m_status_t n4m_estimators_gpr_pls_fit(

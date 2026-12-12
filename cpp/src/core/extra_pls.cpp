@@ -3956,9 +3956,7 @@ n4m_status_t fit_bagging_pls(Context& ctx,
     const std::size_t p = static_cast<std::size_t>(X.cols);
     const std::size_t q = static_cast<std::size_t>(Y.cols);
     column_means(X_buf, n, p, out.x_mean);
-    subtract_means(X_buf, n, p, out.x_mean);
-    column_means(Y_buf, n, q, out.y_mean);
-    subtract_means(Y_buf, n, q, out.y_mean);
+    out.y_mean.assign(q, 0.0);
     out.coefficients.assign(p * q, 0.0);
     const std::size_t a = std::min<std::size_t>(
         static_cast<std::size_t>(cfg.n_components),
@@ -3966,6 +3964,7 @@ n4m_status_t fit_bagging_pls(Context& ctx,
     std::vector<double> X_boot(n * p, 0.0);
     std::vector<double> Y_boot(n * q, 0.0);
     std::vector<std::int64_t> rows;
+    std::vector<double> x_boot_mean, y_boot_mean, coefs;
     for (std::int32_t e = 0; e < n_estimators; ++e) {
         status = draws.choices(ctx, "bagging_pls.bootstrap", n, n, {}, rows);
         if (status != N4M_OK) return status;
@@ -3976,13 +3975,24 @@ n4m_status_t fit_bagging_pls(Context& ctx,
             for (std::size_t target = 0; target < q; ++target)
                 Y_boot[r * q + target] = Y_buf[idx_row * q + target];
         }
-        std::vector<double> coefs;
+        column_means(X_boot, n, p, x_boot_mean);
+        column_means(Y_boot, n, q, y_boot_mean);
+        subtract_means(X_boot, n, p, x_boot_mean);
+        subtract_means(Y_boot, n, q, y_boot_mean);
         status = simple_simpls(ctx, X_boot, Y_boot, n, p, q, a, coefs, nullptr);
         if (status != N4M_OK) return status;
         accumulate_coefficients(out.coefficients, coefs);
+        // Express each member's prediction at the common training X mean.
+        for (std::size_t target = 0; target < q; ++target) {
+            double at_mean = y_boot_mean[target];
+            for (std::size_t f = 0; f < p; ++f)
+                at_mean += (out.x_mean[f] - x_boot_mean[f]) * coefs[f * q + target];
+            out.y_mean[target] += at_mean;
+        }
     }
     const double inv = 1.0 / static_cast<double>(n_estimators);
     for (double& c : out.coefficients) c *= inv;
+    for (double& y : out.y_mean) y *= inv;
     out.n_estimators = n_estimators;
     out.n_features = static_cast<std::int32_t>(p);
     out.n_targets = static_cast<std::int32_t>(q);
@@ -4052,6 +4062,20 @@ n4m_status_t fit_random_subspace_pls(Context& ctx,
                                       std::int32_t features_per_subspace,
                                       std::uint64_t seed,
                                       EnsemblePlsResult& out) {
+    DrawSource draws(seed);
+    return fit_random_subspace_pls(ctx, cfg, X, Y, n_estimators, features_per_subspace, seed,
+                                   out, draws);
+}
+
+n4m_status_t fit_random_subspace_pls(Context& ctx,
+                                      const Config& cfg,
+                                      const n4m_matrix_view_t& X,
+                                      const n4m_matrix_view_t& Y,
+                                      std::int32_t n_estimators,
+                                      std::int32_t features_per_subspace,
+                                      std::uint64_t seed,
+                                      EnsemblePlsResult& out,
+                                      DrawSource& draws) {
     out = EnsemblePlsResult{};
     if (n_estimators < 1 || features_per_subspace < 1) {
         ctx.set_error("n_estimators and features_per_subspace must be >= 1");
@@ -4080,9 +4104,16 @@ n4m_status_t fit_random_subspace_pls(Context& ctx,
     std::mt19937_64 rng(seed);
     std::vector<std::size_t> indices(p);
     for (std::size_t i = 0; i < p; ++i) indices[i] = i;
+    std::vector<std::int64_t> features;
     for (std::int32_t e = 0; e < n_estimators; ++e) {
-        portable_shuffle(indices, rng);
         const std::size_t sub_p = static_cast<std::size_t>(features_per_subspace);
+        if (draws.external()) {
+            status = draws.distinct(ctx, "random_subspace_pls.features", sub_p, p, {}, features);
+            if (status != N4M_OK) return status;
+            std::copy(features.begin(), features.end(), indices.begin());
+        } else {
+            portable_shuffle(indices, rng);
+        }
         std::vector<double> X_sub(n * sub_p, 0.0);
         for (std::size_t r = 0; r < n; ++r) {
             for (std::size_t fi = 0; fi < sub_p; ++fi) {

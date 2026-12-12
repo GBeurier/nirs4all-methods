@@ -361,6 +361,7 @@ struct EnsemblePlsResult {
     // Averaged coefficients across base learners.
     std::vector<double> coefficients;
     std::vector<double> x_mean;
+    // Ensemble prediction at x_mean (the training X mean).
     std::vector<double> y_mean;
 };
 
@@ -405,5 +406,17 @@ struct EnsemblePlsResult {
     std::int32_t features_per_subspace,
     std::uint64_t seed,
     EnsemblePlsResult& out);
+
+// One record of distinct feature indices per member, in sampled order.
+[[nodiscard]] n4m_status_t fit_random_subspace_pls(
+    Context& ctx,
+    const Config& cfg,
+    const n4m_matrix_view_t& X,
+    const n4m_matrix_view_t& Y,
+    std::int32_t n_estimators,
+    std::int32_t features_per_subspace,
+    std::uint64_t seed,
+    EnsemblePlsResult& out,
+    DrawSource& draws);
 
 }  // namespace n4m::core

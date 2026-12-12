@@ -21,4 +21,9 @@ n4m_status_t ensemble_bagging_pls_fit(n4m_context_t* ctx, const n4m_config_t* cf
                                       std::int32_t n_estimators, std::uint64_t seed,
                                       DrawSource& draws, n4m_method_result_t** out_result);
 
+n4m_status_t ensemble_random_subspace_pls_fit(
+    n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y, std::int32_t n_estimators, std::int32_t features_per_subspace,
+    std::uint64_t seed, DrawSource& draws, n4m_method_result_t** out_result);
+
 }  // namespace n4m::core

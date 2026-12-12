@@ -613,10 +613,14 @@ std::unique_ptr<Adapter> make_affine_boosting_pls(const MethodSpec&) {
 
 std::unique_ptr<Adapter> make_affine_random_subspace_pls(const MethodSpec&) {
     return affine([](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
-        return n4m_ensemble_random_subspace_pls_fit(
-            ctx, cfg, in.X, in.Y, narrow(p.get_int("n_estimators")),
-            narrow(p.get_int("features_per_subspace")),
-            static_cast<std::uint64_t>(p.get_int("seed")), out);
+        const auto seed = static_cast<std::uint64_t>(p.get_int("seed"));
+        const auto members = narrow(p.get_int("n_estimators"));
+        const auto features = narrow(p.get_int("features_per_subspace"));
+        core::DrawSource draws = fit_draws(in, core::DrawSource(seed));
+        return with_fit_draws(ctx, draws, [&](core::DrawSource& source) {
+            return core::ensemble_random_subspace_pls_fit(
+                ctx, cfg, in.X, in.Y, members, features, seed, source, out);
+        });
     });
 }
 

@@ -1455,22 +1455,25 @@
   "models.ensembles.bagging_pls": {
    "stochastic": true,
    "primary": {
-    "id": "r-r-pls-simpls-fit-on-matched-bootstrap-draws",
-    "language": "R",
-    "implementation": "R pls::simpls.fit on matched bootstrap draws",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
+    "id": "python-scikit-learn-baggingregressor",
+    "language": "Python",
+    "implementation": "scikit-learn BaggingRegressor(PLSRegression(scale=False))",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "version": "1.9.1",
+    "domain": "Single-response SIMPLS and unscaled NIPALS with matched component counts and rows or columns."
    },
    "secondaries": [
     {
-     "id": "python-scikit-learn-baggingregressor",
-     "language": "Python",
-     "implementation": "scikit-learn BaggingRegressor",
+     "id": "r-r-pls-simpls-fit-on-matched-bootstrap-draws",
+     "language": "R",
+     "implementation": "R pls::simpls.fit with per-member centering",
+     "version": "2.8-5",
      "match": [],
      "evidence": "campaign",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "divergence": "On the same recorded bootstrap rows, scikit-learn 1.9.1 centers each member on its bootstrap sample, whereas the native method centers the training data once and fits every member on the globally centered rows (max prediction difference 1.8e-2)."
+     "status": "equivalent-on-domain",
+     "draws": "shared-draws",
+     "domain": "SIMPLS members fit to the same bootstrap rows with per-member centering and matched component counts."
     }
    ]
   },
@@ -1506,24 +1509,15 @@
   "models.ensembles.random_subspace_pls": {
    "stochastic": true,
    "primary": {
-    "id": "r-r-pls-simpls-fit-on-matched-feature-draws",
-    "language": "R",
-    "implementation": "R pls::simpls.fit on matched feature draws",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
+    "id": "python-scikit-learn-baggingregressor",
+    "language": "Python",
+    "implementation": "scikit-learn BaggingRegressor(PLSRegression(scale=False))",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "version": "1.9.1",
+    "domain": "Single-response SIMPLS and unscaled NIPALS with matched component counts and rows or columns."
    },
-   "secondaries": [
-    {
-     "id": "python-scikit-learn-baggingregressor",
-     "language": "Python",
-     "implementation": "scikit-learn BaggingRegressor",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "divergence": "Stock BaggingRegressor with full sample rows and the library's feature draws is a distinct diagnostic comparison."
-    }
-   ]
+   "secondaries": []
   },
   "models.heads.pls_cox": {
    "stochastic": false,
