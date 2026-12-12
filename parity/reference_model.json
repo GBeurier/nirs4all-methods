@@ -4111,7 +4111,7 @@
       "profile": "mdatools"
      },
      "domain": "Matched folds and explicit equal-interval limits; one response, component rules min and wold, with full traversal or early stopping.",
-     "note": "All 72 profile cells pass including selected support, removal order, components and RMSE path."
+     "note": "All 61 archived cases and 16 additional Wold/early-stop cells pass including support, removal order, components and RMSE path."
     }
    ],
    "selection_outputs": [
