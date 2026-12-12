@@ -2751,6 +2751,18 @@
      "register_ids": [
       "npls-tensorly-unsupervised-factors"
      ]
+    },
+    {
+     "id": "python-tensorly-cp-plsr",
+     "language": "Python",
+     "version": "0.10.0",
+     "implementation": "TensorLy CP_PLSR (supervised)",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Centered three-way predictors and a single response, one to three components, using stock CP_PLSR defaults on the two recorded tensors.",
+     "note": "Six held-out cells, maximum absolute 2.67e-15 and relative 2.97e-14."
     }
    ]
   },

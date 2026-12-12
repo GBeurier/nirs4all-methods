@@ -1731,8 +1731,8 @@
    "magnitude": "S10 replay: 6/6 outside; maxima 2.795446 absolute and 52.823308 relative on 40 x 6 x 5 tensors.",
    "reproduction": "reference-lane-a.md; model_references.tensor.tensor_pls_cases",
    "reference_id": "python-tensorly",
-   "compatibility_requirement": "Implement an unsupervised CP-ALS factorization plus the same calibrated regression and held-out projection.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "Unsupervised CP-ALS followed by least squares is a separate estimator. TensorLy CP_PLSR is the supervised implementation of the cited N-PLS method.",
+   "compatibility_status": "distinct-method"
   },
   {
    "id": "icoshift-pyicoshift-tail-and-shifts",

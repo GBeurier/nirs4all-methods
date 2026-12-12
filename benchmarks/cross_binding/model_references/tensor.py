@@ -153,6 +153,15 @@ def tensorly_parafac(X, y, Xt, ncomp):
     }
 
 
+def tensorly_cp_plsr(X, y, Xt, ncomp):
+    """Supervised multilinear PLS through TensorLy's published estimator."""
+    version = py_version("tensorly")
+    from tensorly.regression import CP_PLSR
+
+    prediction = CP_PLSR(ncomp).fit(X, y).predict(Xt)
+    return {"outputs": {"predictions": prediction.ravel()}, "versions": {"tensorly": version}}
+
+
 def tensor_pls_cases():
     method = "models.specialized.tensor_pls"
     for seed in (141, 142):
@@ -185,6 +194,18 @@ def tensor_pls_cases():
                 "rank=n_components; PARAFAC of the centred calibration tensor without the "
                 "response; the response is regressed on the sample factors and held-out rows are "
                 "projected on the fitted mode loadings by least squares",
+            )
+            yield Case(
+                method,
+                "python-tensorly-cp-plsr",
+                "secondary",
+                "TensorLy CP_PLSR (supervised)",
+                f"40x6x5-seed{seed}-k{ncomp}",
+                lambda X=X, y=y, Xt=Xt, k=ncomp: tensorly_cp_plsr(X, y, Xt, k),
+                lambda X=X, y=y, Xt=Xt, k=ncomp: native_npls(X, y, Xt, k),
+                {"predictions": "predictions"},
+                {"n_components": ncomp, "mode_j": X.shape[1], "mode_k": X.shape[2]},
+                "Stock CP_PLSR score deflation and prediction for a single response.",
             )
 
 
