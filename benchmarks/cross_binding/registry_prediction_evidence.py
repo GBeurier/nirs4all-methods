@@ -21,7 +21,9 @@ from benchmarks.cross_binding.qualify_registry_predictions import (
     case_id,
     case_inputs,
     cases,
+    coefficient_budget_ratio,
     comparison,
+    native_symbols,
     source_hashes,
 )
 from benchmarks.cross_binding.registry_release_evidence import binary_digest
@@ -38,6 +40,7 @@ REFERENCE_PINS = {
     "pls": {"pls": R_PINS["pls"]},
     "pls+MASS": {"pls": R_PINS["pls"], "MASS": R_PINS["mass"]},
     "kernlab+pls": {"kernlab": R_PINS["kernlab"], "pls": R_PINS["pls"]},
+    "chemometrics": {"chemometrics": R_PINS["chemometrics"]},
     "ropls": {"ropls": R_PINS["ropls"]},
     "r_base": {"R": EXTENDED_R_PINS["base"]},
     "diplslib": {"diPLSlib": "2.5.0", **REFERENCE_VERSIONS},
@@ -99,7 +102,7 @@ def replay_case(
         or native["status"] != "measured"
         or native["library_revision"] != revision
         or native["library_sha256"] != sha
-        or native["symbols"] != ["n4m_estimator_fit", f"n4m_estimator_{case.role}"]
+        or native["symbols"] != native_symbols(case)
         or not math.isfinite(native["fit_and_role_ms"])
         or native["fit_and_role_ms"] < 0
         or reference["kind"] != "external"
@@ -131,6 +134,19 @@ def replay_case(
         raise ValueError(
             "recorded native comparison did not replay within the declared tolerance"
         )
+    if case.compare_coefficients:
+        actual_coef, expected_coef = (
+            read_output(directory, operand["coefficients"])
+            for operand in (native, reference)
+        )
+        ratio = coefficient_budget_ratio(case, actual_coef, expected_coef)
+        recorded = row["coefficients"]
+        if (
+            ratio > 1
+            or recorded["status"] != "pass"
+            or not math.isclose(ratio, recorded["worst_budget_ratio"], rel_tol=1e-10)
+        ):
+            raise ValueError("recorded coefficient comparison did not replay")
     measured = reference_parity(actual, expected, case.tolerance)
     metrics = {
         "rmse_abs": measured.rmse_abs,

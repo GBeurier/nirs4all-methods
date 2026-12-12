@@ -583,7 +583,7 @@ Operation operation_for(const std::string& role) {
     if (role == "transform") {
         return {N4M_CAP_TRANSFORM, n4m_estimator_transform, "n4m_estimator_transform"};
     }
-    if (role == "predict") {
+    if (role == "predict" || role == "predict_with_coefficients") {
         return {N4M_CAP_PREDICT, n4m_estimator_predict, "n4m_estimator_predict"};
     }
     if (role == "decision_function") {
@@ -1561,6 +1561,18 @@ void run(const char* method_id, int threads, const std::string& role) {
     auto output_view = output.view();
     check(operator_clock.call(operation.execute, context.get(), estimator.get(), &eval_view, &output_view),
           operation.symbol, context.get());
+
+    if (role == "predict_with_coefficients") {
+        const n4m_method_result_t* result = nullptr;
+        check(n4m_estimator_fit_result(estimator.get(), &result), "n4m_estimator_fit_result");
+        const auto coefficients = result_matrix(result, "coefficients");
+        if (coefficients.rows != train.cols || coefficients.cols != columns) {
+            throw std::runtime_error("Coefficient shape differs from fit dimensions");
+        }
+        output.rows += coefficients.rows;
+        output.values.insert(output.values.end(), coefficients.values.begin(),
+                             coefficients.values.end());
+    }
 
     const double* axis_values = nullptr;
     int64_t axis_rows = 0;

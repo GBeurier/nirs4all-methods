@@ -38,15 +38,19 @@ from benchmarks.parity_timing.registry import (
     GprPlsSklearnReference,
     LwPlsSklearnReference,
     MatchedEnsemblePlsRReference,
+    MbPlsMultiblockRReference,
+    MissingAwareNipalsMixOmicsReference,
     NPlsNumPyReference,
     O2PlsNumPyReference,
     PlsCoxSurvivalReference,
     PlsLdaMassReference,
     PlsLogisticScipyReference,
     PlsQdaMassReference,
+    PlsrRReference,
     RidgePlsSklearnReference,
     RosaNumPyReference,
     SparsePlsDaPythonReference,
+    SparseSimplsPythonReference,
     SparseSimplsRReference,
     WeightedPlsSklearnReference,
     _BoostingPlsRReference,
@@ -59,6 +63,7 @@ from benchmarks.parity_timing.registry import (
     _PdsBaseReference,
     _PlsRglmReference,
     _resolve_octave,
+    _RobustPlsChemometricsReference,
 )
 
 ARTIFACT = "registry-heldout-evidence-v1.json"
@@ -68,7 +73,15 @@ R_PINS = {
     "mass": "7.3-60.0.1",
     "kernlab": "0.9-33",
     "ropls": "1.34.0",
+    "spls": "2.3-2",
+    "mixomics": "6.26.0",
+    "multiblock": "0.8.10",
+    "chemometrics": "1.4.4",
 }
+# Campaign budget of the extended model parity scenarios, elementwise:
+# |native - reference| <= BUDGET_ATOL + BUDGET_RTOL * |reference|.
+BUDGET_RTOL = 1e-10
+BUDGET_ATOL = 1e-12
 EXTENDED_R_PINS = {
     "spls": "2.3-2",
     "plsrglm": "1.7.0",
@@ -113,6 +126,9 @@ class Case:
     target_domain: np.ndarray | None = None
     feature_groups: np.ndarray | None = None
     block_sizes: np.ndarray | None = None
+    # Absolute tolerance of an elementwise comparison; None uses `tolerance`.
+    atol: float | None = None
+    compare_coefficients: bool = False
 
 
 def linear_cases():
@@ -337,8 +353,9 @@ def latent_regression_cases():
             1e-8,
         )
 
-        # Paired rows with equal partner weights preserve weighted means when
-        # sklearn centers the square-root-weighted design a second time.
+        # Paired rows with equal partner weights: the weighted means of the
+        # square-root-weighted design are zero, so the unweighted and weighted
+        # centring coincide (`extended_parity_cases` covers unequal weights).
         weights = rng.uniform(0.1, 2.0, rows)
         weighted_x = np.concatenate((x, -x)) + 0.7
         weighted_y = np.concatenate((y, -y)) + 1.2
@@ -689,10 +706,349 @@ def transfer_and_specialized_cases():
         )
 
 
+def extended_parity_cases():
+    """Discriminating model fixtures at the campaign budget.
+
+    Each scenario separates a declared estimator from a near variant that the
+    usual fixtures cannot tell apart: non-mirrored unequal weights, declared
+    centring/scaling flags, missing values, several responses, response
+    order and the ridge-augmented design.
+    """
+    budget = {"tolerance": BUDGET_RTOL, "atol": BUDGET_ATOL, "elementwise": True}
+
+    def latent(seed, rows, queries, features, targets):
+        rng = np.random.default_rng(seed)
+        scores = rng.normal(size=(rows + queries, 3))
+        x = scores @ rng.normal(size=(3, features)) + 0.3 * rng.normal(
+            size=(rows + queries, features)
+        )
+        y = scores @ rng.normal(size=(3, targets)) + 0.1 * rng.normal(
+            size=(rows + queries, targets)
+        )
+        return rng, x[:rows] + 2.0, x[rows:] + 2.0, y[:rows] + 1.0
+
+    def weighted_moments(x, weights):
+        mean = weights @ x / weights.sum()
+        spread = np.sqrt(weights @ (x - mean) ** 2 / weights.sum())
+        return mean, spread
+
+    # Weighted PLS on non-mirrored rows with unequal weights: weighted
+    # centring and sqrt(w) row scaling, no unweighted re-centring.
+    rng, x, query, y = latent(8101, 40, 11, 12, 1)
+    weights = rng.uniform(0.1, 3.0, len(x))
+
+    def weighted(x=x, y=y, weights=weights, query=query):
+        model = WeightedPlsSklearnReference(2)
+        model.fit(x, y, sample_weights=weights)
+        return model.predict(query)
+
+    yield Case(
+        "models.regularized.weighted_pls",
+        "unequal_weights_unmirrored_v1/40x12",
+        8101,
+        {"n_components": 2, "scale_x": False, "scale_y": False},
+        x, query, y, weighted,
+        "weighted-centred sqrt(w) sklearn PLSRegression without re-centring",
+        "scikit-learn",
+        sample_weights=weights,
+        **budget,
+    )
+
+    rng, x, query, y = latent(8102, 45, 9, 14, 3)
+    weights = rng.uniform(0.1, 3.0, len(x))
+
+    def weighted_pls2(x=x, y=y, weights=weights, query=query):
+        x_mean, _ = weighted_moments(x, weights)
+        y_mean, _ = weighted_moments(y, weights)
+        root = np.sqrt(weights)[:, None]
+        oracle = PlsrRReference(3, "kernelpls", center=False)
+        oracle.fit((x - x_mean) * root, (y - y_mean) * root)
+        return y_mean + oracle.predict(query - x_mean)
+
+    yield Case(
+        "models.regularized.weighted_pls",
+        "unequal_weights_three_responses_v1/45x14",
+        8102,
+        {"n_components": 3, "scale_x": False, "scale_y": False},
+        x, query, y, weighted_pls2,
+        "pls::plsr(kernelpls, center=FALSE) on the weighted design",
+        "pls",
+        sample_weights=weights,
+        **budget,
+    )
+
+    # Declared centring and scaling flags.
+    rng, x, query, y = latent(8111, 50, 10, 10, 1)
+    x = x * np.geomspace(1e-2, 1e2, x.shape[1])
+    query = query * np.geomspace(1e-2, 1e2, x.shape[1])
+
+    def ridge_scaled(x=x, y=y, query=query):
+        x_mean, x_scale = x.mean(axis=0), x.std(axis=0, ddof=1)
+        y_mean, y_scale = y.mean(axis=0), y.std(axis=0, ddof=1)
+        model = RidgePlsSklearnReference(n_components=2, ridge_lambda=0.45)
+        model.fit((x - x_mean) / x_scale, (y - y_mean) / y_scale)
+        return y_mean + y_scale * model.predict((query - x_mean) / x_scale)
+
+    yield Case(
+        "models.regularized.ridge_pls",
+        "standardized_flags_v1/50x10",
+        8111,
+        {"n_components": 2, "ridge_lambda": 0.45, "scale_x": True, "scale_y": True},
+        x, query, y, ridge_scaled,
+        "ridge-augmented sklearn PLSRegression on standardised X and y",
+        "scikit-learn",
+        **budget,
+    )
+
+    def ridge_uncentred(x=x, y=y, query=query, penalty=0.45):
+        augmented = np.vstack((x, np.sqrt(penalty) * np.eye(x.shape[1])))
+        response = np.vstack((y, np.zeros((x.shape[1], y.shape[1]))))
+        oracle = PlsrRReference(2, "simpls", center=False)
+        oracle.fit(augmented, response)
+        return oracle.predict(query)
+
+    yield Case(
+        "models.regularized.ridge_pls",
+        "uncentred_flags_v1/50x10",
+        8111,
+        {
+            "n_components": 2,
+            "ridge_lambda": 0.45,
+            "center_x": False,
+            "center_y": False,
+            "scale_x": False,
+            "scale_y": False,
+        },
+        x, query, y, ridge_uncentred,
+        "pls::plsr(simpls, center=FALSE) on the augmented raw design",
+        "pls",
+        **budget,
+    )
+
+    weights = rng.uniform(0.1, 3.0, len(x))
+
+    def weighted_scaled(x=x, y=y, weights=weights, query=query):
+        _, x_scale = weighted_moments(x, weights)
+        model = WeightedPlsSklearnReference(2)
+        model.fit(x / x_scale, y, sample_weights=weights)
+        return model.predict(query / x_scale)
+
+    yield Case(
+        "models.regularized.weighted_pls",
+        "weighted_standardized_x_v1/50x10",
+        8111,
+        {"n_components": 2, "scale_x": True, "scale_y": False},
+        x, query, y, weighted_scaled,
+        "sqrt(w) sklearn PLSRegression on weighted-standardised X",
+        "scikit-learn",
+        sample_weights=weights,
+        **budget,
+    )
+
+    prm_defaults = {"n_components": 2, "huber_k": 4.0, "max_irls_iter": 30}
+    for scenario, flags, description in (
+        ("default_flags_v1", {}, " using its default preprocessing"),
+        ("mad_scaled_x_v1", {"scale_x": True}, " after scaling X by training R mad()"),
+        (
+            "mad_scaled_x_y_v1",
+            {"scale_x": True, "scale_y": True},
+            " after scaling X and y by training R mad()",
+        ),
+    ):
+
+        def prm(x=x, y=y, query=query, flags=flags):
+            oracle = _RobustPlsChemometricsReference(2, include_coefficients=True, **flags)
+            oracle.fit(x, y)
+            return oracle.predict(query)
+
+        yield Case(
+            "models.regularized.robust_pls",
+            f"{scenario}/50x10",
+            8111,
+            {**prm_defaults, **flags},
+            x, query, y, prm,
+            'chemometrics::prm(opt="median")' + description,
+            "chemometrics",
+            compare_coefficients=True,
+            **budget,
+        )
+
+    # Missing values: NIPALS skips missing X cells; rows with a missing
+    # response are not targets.
+    for scenario, seed, missing_y in (
+        ("missing_x_v1/60x12", 8201, 0.0),
+        ("missing_x_and_y_v1/60x12", 8202, 0.08),
+    ):
+        rng, x, query, y = latent(seed, 60, 12, 12, 1)
+        x = np.where(rng.random(x.shape) < 0.1, np.nan, x)
+        if missing_y:
+            y = np.where(rng.random(y.shape) < missing_y, np.nan, y)
+
+        def mixomics(x=x, y=y, query=query):
+            oracle = MissingAwareNipalsMixOmicsReference(2)
+            oracle.fit(x, y)
+            return oracle.predict(query)
+
+        yield Case(
+            "models.specialized.missing_aware_nipals",
+            scenario,
+            seed,
+            {"n_components": 2},
+            x, query, y, mixomics,
+            "mixOmics::pls NIPALS with missing X, complete-case responses",
+            "mixOmics",
+            **budget,
+        )
+
+    # Several responses: every PLS regression solver against the exact
+    # NIPALS PLS2 (kernelpls) or SIMPLS fit.
+    _, x, query, y = latent(8301, 60, 12, 30, 3)
+    for solver in (
+        "nipals",
+        "simpls",
+        "orthogonal_scores",
+        "kernel_algorithm",
+        "wide_kernel",
+        "svd",
+        "power",
+        "randomized_svd",
+    ):
+        method = "simpls" if solver == "simpls" else "kernelpls"
+
+        def plsr(x=x, y=y, query=query, method=method):
+            oracle = PlsrRReference(3, method)
+            oracle.fit(x, y)
+            return oracle.predict(query)
+
+        yield Case(
+            "models.pls.pls_regression",
+            f"three_responses_{solver}_v1/60x30",
+            8301,
+            {"n_components": 3, "solver": solver, "scale_x": False, "scale_y": False},
+            x, query, y, plsr,
+            f"pls::plsr(method={method}, scale=FALSE)",
+            "pls",
+            **budget,
+        )
+
+    # Kernel PLS with several responses is SIMPLS on the centred Gram matrix.
+    _, x, query, y = latent(8302, 50, 10, 8, 3)
+
+    def kernel(x=x, y=y, query=query):
+        oracle = _KernelPlsKernlabReference(3, 1, 0.05, 0.0, 3)
+        oracle.fit(x, y)
+        return oracle.predict(query)
+
+    yield Case(
+        "models.pls.kernel",
+        "rbf_three_responses_v1/50x8",
+        8302,
+        {"n_components": 3, "kernel": "rbf", "gamma": 0.05},
+        x, query, y, kernel,
+        "kernlab::kernelMatrix + pls::plsr(method=simpls) on the centred Gram matrix",
+        "kernlab+pls",
+        **budget,
+    )
+
+    # Ridge PLS: PLS on the augmented design without re-centring it.
+    _, x, query, y = latent(8401, 40, 10, 12, 2)
+    for targets in (1, 2):
+        response = y[:, :targets]
+        method = "simpls" if targets == 1 else "kernelpls"
+
+        def ridge(x=x, y=response, query=query, method=method, penalty=0.6):
+            x_mean, y_mean = x.mean(axis=0), y.mean(axis=0)
+            augmented = np.vstack((x - x_mean, np.sqrt(penalty) * np.eye(x.shape[1])))
+            zeros = np.zeros((x.shape[1], y.shape[1]))
+            oracle = PlsrRReference(2, method, center=False)
+            oracle.fit(augmented, np.vstack((y - y_mean, zeros)))
+            return y_mean + oracle.predict(query - x_mean)
+
+        yield Case(
+            "models.regularized.ridge_pls",
+            f"augmented_uncentred_q{targets}_v1/40x12",
+            8401,
+            {"n_components": 2, "ridge_lambda": 0.6, "scale_x": False, "scale_y": False},
+            x, query, response, ridge,
+            f"pls::plsr({method}, center=FALSE) on the centred augmented design",
+            "pls",
+            **budget,
+        )
+
+    # MB-PLS: Westerhuis MB-PLS as multiblock::mbpls, all responses, in
+    # either response order.
+    rng, x, query, y = latent(8501, 50, 10, 31, 2)
+    x = x * np.repeat([1.0, 0.2, 3.0], [10, 10, 11])
+    query = query * np.repeat([1.0, 0.2, 3.0], [10, 10, 11])
+    blocks = np.array([10, 10, 11], dtype=np.int64)
+    for method, standardized in (
+        ("models.multiblock.mb_pls", False),
+        ("models.multiblock.mb_pls_standardized_simpls", True),
+    ):
+        for order in ((0, 1), (1, 0)):
+            response = y[:, list(order)]
+
+            def mbpls(x=x, y=y, query=query, order=order, standardized=standardized):
+                oracle = MbPlsMultiblockRReference(2, 3, standardized=standardized)
+                oracle.fit(x, y)
+                return oracle.predict(query)[:, list(order)]
+
+            yield Case(
+                method,
+                f"responses_{order[0]}{order[1]}_v1/50x31",
+                8501,
+                {"n_components": 2},
+                x, query, response, mbpls,
+                "multiblock::mbpls(blockScale=sqrtnvar)"
+                + (" scale=TRUE, method=simpls" if standardized else " defaults"),
+                "multiblock",
+                block_sizes=blocks,
+                **budget,
+            )
+
+    # Sparse PLS-DA decision scores: stock spls::spls on dummy-coded classes.
+    rng, x, query, _ = latent(8601, 60, 12, 15, 1)
+    labels = np.tile(np.arange(3, dtype=np.int64), 20)
+    x = x + np.eye(3, x.shape[1])[labels] * 0.9
+    dummy = np.eye(3)[labels]
+    for eta, components in ((0.25, 2), (0.5, 3)):
+
+        def spls_r(x=x, dummy=dummy, query=query, eta=eta, components=components):
+            oracle = SparseSimplsRReference(components, eta)
+            oracle.fit(x, dummy)
+            return oracle.predict(query)
+
+        def spls_numpy(x=x, dummy=dummy, query=query, eta=eta, components=components):
+            oracle = SparseSimplsPythonReference(components, eta, inner="simpls")
+            oracle.fit(x, dummy)
+            return oracle.predict(query)
+
+        for scenario, reference, name, package in (
+            ("stock_spls", spls_r, "spls::spls(K, eta) on dummy-coded classes", "spls"),
+            (
+                "numpy_spls",
+                spls_numpy,
+                "NumPy Chun–Keles sparse PLS (SIMPLS inner) on dummy-coded classes",
+                "numpy_splsda",
+            ),
+        ):
+            yield Case(
+                "models.sparse.sparse_pls_da",
+                f"{scenario}_decision_eta{eta}_k{components}_v1/60x15",
+                8601,
+                {"n_components": components, "sparsity_lambda": eta},
+                x, query, None, reference, name, package,
+                role="decision_function",
+                labels=labels,
+                **budget,
+            )
+
+
 def cases(extended_models: bool = False):
     yield from linear_cases()
     yield from latent_regression_cases()
     yield from classification_cases()
+    yield from extended_parity_cases()
     if extended_models:
         yield from transfer_and_specialized_cases()
 
@@ -716,15 +1072,37 @@ def case_id(case: Case) -> str:
     return f"{case.method}/{case.scenario}"
 
 
+def case_atol(case: Case) -> float:
+    return case.tolerance if case.atol is None else case.atol
+
+
 def comparison(case: Case) -> dict:
     rule = {"metric": "rmse_rel", "tolerance": case.tolerance}
     if case.elementwise:
         rule = {
             "metric": "elementwise_allclose",
             "rtol": case.tolerance,
-            "atol": case.tolerance,
+            "atol": case_atol(case),
         }
     return {"left": "native_c_abi", "right": "reference", **rule}
+
+
+def coefficient_budget_ratio(case: Case, actual: np.ndarray, expected: np.ndarray) -> float:
+    shape = (case.train.shape[1], case.target.shape[1])
+    if any(
+        values.shape != shape or not np.isfinite(values).all()
+        for values in (actual, expected)
+    ):
+        return float("inf")
+    budget = case_atol(case) + case.tolerance * np.abs(expected)
+    return float(np.max(np.abs(actual - expected) / budget))
+
+
+def native_symbols(case: Case) -> list[str]:
+    symbols = ["n4m_estimator_fit", f"n4m_estimator_{case.role}"]
+    if case.compare_coefficients:
+        symbols.extend(["n4m_estimator_fit_result", "n4m_method_result_get_double_matrix"])
+    return symbols
 
 
 def run_case(
@@ -761,7 +1139,7 @@ def run_case(
                 "kind": "standalone_c_abi",
                 "library_revision": revision,
                 "library_sha256": library_sha256,
-                "symbols": ["n4m_estimator_fit", f"n4m_estimator_{case.role}"],
+                "symbols": native_symbols(case),
             },
             "reference": {
                 "kind": "external",
@@ -773,8 +1151,7 @@ def run_case(
     }
     native = cell["operands"]["native_c_abi"]
     reference = cell["operands"]["reference"]
-
-    def predict(query, target_domain=case.target_domain):
+    def predict(query, target_domain=case.target_domain, *, include_coefficients=False):
         return probe_transform(
             probe,
             library,
@@ -788,7 +1165,7 @@ def run_case(
             None,
             False,
             threads=1,
-            role=case.role,
+            role="predict_with_coefficients" if include_coefficients else case.role,
             labels=case.labels,
             sample_weights=case.sample_weights,
             target_domain=target_domain,
@@ -797,7 +1174,12 @@ def run_case(
         )
 
     try:
-        actual, elapsed = predict(case.evaluate)
+        actual, elapsed = predict(
+            case.evaluate, include_coefficients=case.compare_coefficients
+        )
+        if case.compare_coefficients:
+            actual, actual_coef = np.split(actual, [len(case.evaluate)])
+            native["coefficients"] = store_array(out, actual_coef)
         native.update(
             status="measured", output=store_array(out, actual), fit_and_role_ms=elapsed
         )
@@ -809,6 +1191,9 @@ def run_case(
     try:
         with threadpool_limits(limits=1):
             expected = case.reference()
+        if case.compare_coefficients:
+            expected, expected_coef = np.split(expected, [len(case.evaluate)])
+            reference["coefficients"] = store_array(out, expected_coef)
         reference.update(status="measured", output=store_array(out, expected))
     except (RuntimeError, ValueError, subprocess.SubprocessError) as error:
         reference.update(status="error", reason=str(error))
@@ -831,8 +1216,16 @@ def run_case(
     passed = metrics.ok
     if case.elementwise:
         passed = bool(
-            np.allclose(actual, expected, rtol=case.tolerance, atol=case.tolerance)
+            np.allclose(actual, expected, rtol=case.tolerance, atol=case_atol(case))
         )
+    coefficients_ok = True
+    if case.compare_coefficients:
+        ratio = coefficient_budget_ratio(case, actual_coef, expected_coef)
+        coefficients_ok = ratio <= 1
+        cell["coefficients"] = {
+            "status": "pass" if coefficients_ok else "divergence",
+            "worst_budget_ratio": ratio if np.isfinite(ratio) else None,
+        }
 
     try:
         predict(case.evaluate[:, :-1])
@@ -871,7 +1264,7 @@ def run_case(
     return {
         **cell,
         "status": "pass"
-        if passed and pairing_ok and refusal["status"] == "pass"
+        if passed and coefficients_ok and pairing_ok and refusal["status"] == "pass"
         else "fail",
         "metrics": {
             "rmse_abs": metrics.rmse_abs,
@@ -953,6 +1346,14 @@ def main() -> int:
             "pls": r_packages["pls"],
             "MASS": r_packages["mass"],
             "R": r_version,
+        },
+        "spls": {"spls": r_packages["spls"], "R": r_version},
+        "mixOmics": {"mixOmics": r_packages["mixomics"], "R": r_version},
+        "multiblock": {"multiblock": r_packages["multiblock"], "R": r_version},
+        "chemometrics": {"chemometrics": r_packages["chemometrics"], "R": r_version},
+        "numpy_splsda": {
+            "numpy": versions["numpy"],
+            "adapter": "chun_keles_splsda 1.0",
         },
     }
     if args.extended_models:

@@ -32,6 +32,7 @@ ONPLS_VENDOR = REPO / "bindings/python/vendor/OnPLS"
 R_VERSIONS = {"R": "4.3.3", "chemometrics": "1.4.4"}
 MISSING_VERSIONS = {
     "R": "4.3.3",
+    "mixOmics": "6.26.0",
     "pls": "2.8-5",
     "scikit-learn": "1.4.2",
     "numpy": "1.26.4",
@@ -100,7 +101,14 @@ def cases():
             PRM,
             seed,
             {"X": x, "y": y[:, None], "X_eval": query},
-            {"n_components": k, "huber_k": 4.0, "max_irls_iter": 30},
+            # chemometrics::prm centres with medians and does not scale.
+            {
+                "n_components": k,
+                "huber_k": 4.0,
+                "max_irls_iter": 30,
+                "scale_x": False,
+                "scale_y": False,
+            },
         )
 
     for seed, n, p, k in [(5513, 73, 9, 1), (6041, 58, 15, 3)]:
@@ -270,20 +278,25 @@ def run_case(
             "symbol": "n4m_config_set_robust_pls_legacy + n4m_estimators_robust_pls_fit",
         }
     else:
+        # NIPALS that skips missing X cells, fitted on the rows with an
+        # observed response; a missing query cell contributes nothing after
+        # centring (its training mean).
+        oracle = registry.MissingAwareNipalsMixOmicsReference(
+            case.parameters["n_components"]
+        )
+        oracle.fit(x, y)
+        expected = oracle.predict(query)
+        reference = {
+            "library": "R mixOmics::pls",
+            "language": "R",
+            "versions": MISSING_VERSIONS,
+            "missing_x": "NIPALS skips missing cells",
+            "missing_y": "rows with a missing response are dropped",
+            "solver": "regression mode, unscaled, tol=1e-14, max.iter=1000",
+        }
         imputer = SimpleImputer(strategy="mean").fit(x)
-        completed_x = imputer.transform(x)
         completed_y = SimpleImputer(strategy="mean").fit_transform(y)
         completed_query = imputer.transform(query)
-        oracle = registry.PlsRReference(case.parameters["n_components"])
-        oracle.fit(completed_x, completed_y)
-        expected = oracle.predict(completed_query)
-        reference = {
-            "library": "scikit-learn SimpleImputer + R pls::plsr",
-            "language": "Python/R",
-            "versions": MISSING_VERSIONS,
-            "imputation": "training column means",
-            "solver": "centered, unscaled SIMPLS",
-        }
         actual, elapsed = native("predict", query)
         related = SoftImputePrediction(case.parameters["n_components"])
         related.fit(x, completed_y)
@@ -383,6 +396,7 @@ def main():
         or version("scipy") != "1.11.4"
         or version("scikit-learn") != MISSING_VERSIONS["scikit-learn"]
         or registry.R_PACKAGE_VERSIONS.get("pls") != MISSING_VERSIONS["pls"]
+        or registry.R_PACKAGE_VERSIONS.get("mixomics") != MISSING_VERSIONS["mixOmics"]
         or registry.R_PACKAGE_VERSIONS.get("softimpute") != SOFTIMPUTE_VERSION
     ):
         parser.error(
