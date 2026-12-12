@@ -2040,13 +2040,27 @@
   "preprocessing.alignment.dtw_align": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-exhaustive-monotone-paths-dtw",
-    "language": "Python",
-    "implementation": "NumPy exhaustive monotone paths (DTW)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-dtw-dtw",
+    "language": "R",
+    "implementation": "dtw::dtw (symmetric1, absolute-difference cost)",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "R dtw 1.23-3 (Giorgino 2009), unit step pattern symmetric1; each reference index takes the mean of the row values the warping path maps to it (the Methods warp application). Measured on random rows of width 5, 6 and 30 and on smooth shifted spectra: max abs difference 2.2e-16."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-numpy-exhaustive-monotone-paths-dtw",
+     "language": "Python",
+     "implementation": "NumPy exhaustive monotone paths (DTW)",
+     "match": [
+      "NumPy exhaustive monotone paths (DTW)"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Former primary: exhaustive monotone paths on small widths."
+    }
+   ]
   },
   "preprocessing.alignment.icoshift_align": {
    "stochastic": false,
@@ -2101,7 +2115,19 @@
     "basis": "established-package",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "r-baseline-baseline-als",
+     "language": "R",
+     "implementation": "baseline::baseline(method = 'als')",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). baseline 1.3-7, lambda = log10(lam), p, maxit = max_iter, three campaign scenarios: within budget for lam <= 100 (worst ratio 0.28); the difference grows in proportion to lam (8.8e-10 at lam 50000) with the conditioning of the penalty system, as for pybaselines.",
+     "domain": "lam <= 100 (second-difference penalty system well conditioned)"
+    }
+   ]
   },
   "preprocessing.baselines.beads": {
    "stochastic": false,
@@ -2170,7 +2196,19 @@
     "basis": "established-package",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "r-baseline-baseline-modpolyfit",
+     "language": "R",
+     "implementation": "baseline::baseline(method = 'modpolyfit')",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). baseline 1.3-7, degree 2, tol 1e-3, rep 250: max abs difference 0.41 on pls-normal-tall-v1.",
+     "divergence": "baseline::modpolyfit clips the fit against the original spectrum at every iteration and stops on a summed relative change, where the native clips against the previous modified spectrum."
+    }
+   ]
   },
   "preprocessing.baselines.rolling_ball": {
    "stochastic": false,
@@ -2296,24 +2334,63 @@
   "preprocessing.orthogonalization.epo": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-linear-model-external-parameter-regression",
-    "language": "Python",
-    "implementation": "sklearn.linear_model (external-parameter regression)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-rchemo-eposvd",
+    "language": "R",
+    "implementation": "rchemo::eposvd",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "R rchemo 0.1.4 (Brandolini-Bunlon, Jaillais, Roger and Lesnoff); Roger et al. 2003 EPO by SVD of the difference matrix, corrected = X M. Native differences='groups', 1 to 3 components, scale False and True (centred around the calibration mean): max abs difference 2.5e-14. The regression mode (measured external parameter) has no published function and stays with the former primary."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-pycaltransfer-epo-fit",
+     "language": "Python",
+     "implementation": "pycaltransfer.caltransfer.epo_fit",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). pycaltransfer 0.1.8, the same difference rows, 1 and 2 components, scale False and True: max abs difference 2.5e-14."
+    },
+    {
+     "id": "python-sklearn-linear-model-external-parameter-regression",
+     "language": "Python",
+     "implementation": "sklearn.linear_model (external-parameter regression)",
+     "match": [
+      "sklearn.linear_model (external-parameter regression)"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "note": "Former primary: regression of the spectra on the measured external parameter (differences='regression'), the mode of every campaign case.",
+     "domain": "differences='regression' with a measured external parameter and one component"
+    }
+   ]
   },
   "preprocessing.orthogonalization.osc": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-cross-decomposition-plsregression-linearregre",
+    "id": "python-pyopls-opls",
     "language": "Python",
-    "implementation": "sklearn.cross_decomposition.PLSRegression+LinearRegression (OSC)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "pyopls.OPLS",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "Python pyopls 20.3.post1 (BiRG): O-PLS orthogonal filter of Trygg and Wold 2002, stated equal to the libPLS MATLAB code. scale=True returned on the input scale, 1 or 2 components, three campaign scenarios: max abs difference 1e-13. The native scale=False applies no centring while pyopls scale=False centres, and a rank-1 centred X has no orthogonal variation (pyopls then normalises rounding noise); neither is covered."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-sklearn-cross-decomposition-plsregression-linearregre",
+     "language": "Python",
+     "implementation": "sklearn.cross_decomposition.PLSRegression+LinearRegression (OSC)",
+     "match": [
+      "sklearn.cross_decomposition.PLSRegression+LinearRegression (OSC)"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Former primary: PLS1 weights and loadings with least squares, scale=True."
+    }
+   ]
   },
   "preprocessing.resampling.axis_unit_conversion": {
    "stochastic": false,
@@ -2516,13 +2593,37 @@
   "preprocessing.scatter.msc": {
    "stochastic": false,
    "primary": {
-    "id": "python-scipy-linalg-lstsq-gelsd-msc",
-    "language": "Python",
-    "implementation": "scipy.linalg.lstsq (gelsd, MSC)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-prospectr-msc",
+    "language": "R",
+    "implementation": "prospectr::msc",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "R prospectr 0.2.8 (Stevens and Ramirez-Lopez), reference spectrum = calibration mean. Measured on three campaign scenarios: max abs difference 6.5e-12, worst budget ratio 0.047."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "r-pls-msc",
+     "language": "R",
+     "implementation": "pls::msc",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). pls 2.8-5, reference = calibration mean, three campaign scenarios: max abs difference 7.8e-12, worst budget ratio 0.057."
+    },
+    {
+     "id": "python-scipy-linalg-lstsq-gelsd-msc",
+     "language": "Python",
+     "implementation": "scipy.linalg.lstsq (gelsd, MSC)",
+     "match": [
+      "scipy.linalg.lstsq (gelsd, MSC)"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Former primary: an independent least-squares restatement."
+    }
+   ]
   },
   "preprocessing.scatter.piecewise_msc": {
    "stochastic": false,
@@ -2560,13 +2661,27 @@
   "preprocessing.scatter.snv": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-mean-numpy-std",
-    "language": "Python",
-    "implementation": "numpy.mean+numpy.std",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-prospectr-standardnormalvariate",
+    "language": "R",
+    "implementation": "prospectr::standardNormalVariate",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "R prospectr 0.2.8 (Stevens and Ramirez-Lopez); centre and divide by the sample standard deviation (ddof 1). Measured on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1: max abs difference 1.3e-15. prospectr has no ddof 0, centre-only or scale-only form."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-numpy-mean-numpy-std",
+     "language": "Python",
+     "implementation": "numpy.mean+numpy.std",
+     "match": [
+      "numpy.mean+numpy.std"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Former primary; it also covers ddof 0, centre-only and scale-only, which prospectr cannot express."
+    }
+   ]
   },
   "preprocessing.scatter.vsn": {
    "stochastic": false,
@@ -2716,24 +2831,52 @@
   "preprocessing.transfer.direct_standardization": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-linear-model-paired-transfer",
+    "id": "python-pycaltransfer-ds-pc-transfer-fit",
     "language": "Python",
-    "implementation": "sklearn.linear_model (paired transfer)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "pycaltransfer.caltransfer.ds_pc_transfer_fit",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "Python pycaltransfer 0.1.8 (GitLab chemsoftware/python/pycaltransfer), Wang, Veltkamp and Kowalski 1991 DS in its PCR form; Measured fitted on paired rows and applied to held-out rows (widths 8, 12, 30; planted and noisy targets): max abs difference 1.1e-12. Domain: n_pairs - 1 >= n_channels; with fewer pairs both pycaltransfer and sklearn return the minimum-norm solution while the native returns another (difference up to 391 at 50 channels, 32 pairs). The package needs scikit-learn < 1.3 for its PLS functions."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-sklearn-linear-model-paired-transfer",
+     "language": "Python",
+     "implementation": "sklearn.linear_model (paired transfer)",
+     "match": [
+      "sklearn.linear_model (paired transfer)"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Former primary: ordinary least squares of the target on the source rows."
+    }
+   ]
   },
   "preprocessing.transfer.piecewise_direct_standardization": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-linear-model-paired-transfer",
+    "id": "python-pycaltransfer-pds-pls-transfer-fit",
     "language": "Python",
-    "implementation": "sklearn.linear_model (paired transfer)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "pycaltransfer.caltransfer.pds_pls_transfer_fit",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "Python pycaltransfer 0.1.8 (GitLab chemsoftware/python/pycaltransfer), Wang and Kowalski 1991 PDS with a full-rank PLS per window (max_ncp = window width), ww = (window_size - 1) / 2. Measured for window_size 1, 3, 5, 7 on planted and noisy targets: max abs difference 1.4e-14. The package needs scikit-learn < 1.3 (it reads PLSRegression.coef_[:, 0])."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-sklearn-linear-model-paired-transfer",
+     "language": "Python",
+     "implementation": "sklearn.linear_model (paired transfer)",
+     "match": [
+      "sklearn.linear_model (paired transfer)"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Former primary: ordinary least squares per window."
+    }
+   ]
   },
   "preprocessing.transfer.robust_direct_standardization": {
    "stochastic": false,
@@ -3498,7 +3641,18 @@
     "basis": "established-package",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-astartes-kennard-stone",
+     "language": "Python",
+     "implementation": "astartes.train_test_split(sampler='kennard_stone')",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent",
+     "draws": "deterministic",
+     "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). astartes 1.3.3, four shapes from 24x24 to 20x220: identical training rows in identical selection order and identical test sets."
+    }
+   ]
   },
   "splitters.kmeans": {
    "stochastic": true,
@@ -3509,7 +3663,19 @@
     "basis": "established-package",
     "draws": "shared-draws"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "r-stats-kmeans-lloyd",
+     "language": "R",
+     "implementation": "stats::kmeans(algorithm = 'Lloyd')",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "shared-draws",
+     "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). R 4.3.3 stats, centers = the observed rows of the native k-means++ draws, iter.max = 100, training rows = nearest observed row of each fitted centre: identical row sets on the six clustered campaign cases and on unstructured data with 5 to 20 clusters of 40 to 200 rows; they differ at 30 clusters of 40 rows.",
+     "domain": "clusters at most half the rows"
+    }
+   ]
   },
   "splitters.split_splitter": {
    "stochastic": true,
