@@ -2240,7 +2240,8 @@
      "divergence": "For multiple responses with distinct offsets, stock rosa.fit cycles column means across rows; see rosa-multiblock-response-mean-recycling.",
      "register_ids": [
       "rosa-multiblock-response-mean-recycling"
-     ]
+     ],
+     "note": "Stock multiblock 0.8.10 ROSA recycles response means down rows during centering and adds them back by column. The package defect is not reproduced. Center responses by column before the package fit and restore those means to replay its corrected profile."
     }
    ]
   },

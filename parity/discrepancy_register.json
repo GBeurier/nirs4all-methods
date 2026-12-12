@@ -462,8 +462,8 @@
    "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::rosa_cases, distinct-means cases",
    "reference_id": "r-multiblock-rosa-cycled-means",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "The stock bug would require an explicit mean-recycling profile; preprocessing Y reproduces the corrected package fit.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "Center responses by column before the package fit and restore those means to replay its corrected profile.",
+   "compatibility_status": "package-defect-not-reproduced"
   },
   {
    "id": "snv-scipy-constant-row",
