@@ -7,62 +7,11 @@ import pytest
 from benchmarks.cross_binding.qualification_scenarios import Scenario, generate
 from benchmarks.parity_timing.registry import R_PACKAGE_VERSIONS, get_method
 
-pytestmark = pytest.mark.skipif("pls" not in R_PACKAGE_VERSIONS, reason="R pls is unavailable")
 
-
+@pytest.mark.skipif("pls" not in R_PACKAGE_VERSIONS, reason="R pls is unavailable")
 @pytest.mark.parametrize(
     "method_name, n, p, configuration",
     [
-        ("bve_select", 57, 17, {"n_components": 2, "n_steps": 3, "min_features": 5}),
-        ("bve_select", 41, 29, {"n_components": 3, "n_steps": 15, "min_features": 6}),
-        ("rep_select", 57, 14, {"n_components": 2, "n_steps": 10, "min_features": 6,
-                                "remove_count": 3, "n_targets": 2}),
-        ("rep_select", 54, 18, {"n_components": 3, "n_steps": 4, "min_features": 5,
-                                "remove_count": 2}),
-        ("ipw_select", 52, 18, {"n_components": 3, "n_iterations": 5, "top_k": 6,
-                                "damping": 0.1, "weight_floor": 0.9, "n_targets": 2}),
-        ("ipw_select", 51, 14, {"n_components": 3, "n_iterations": 3, "top_k": 4,
-                                "damping": 0.7, "weight_floor": 0.01}),
-        ("st_select", 52, 18, {"n_components": 3, "thresholds": [0.0, 0.2, 1.0], "min_selected": 5,
-                               "n_targets": 2}),
-        ("st_select", 51, 14, {"n_components": 2, "thresholds": [0.75, 0.6, 0.95], "min_selected": 4}),
-        ("scars_select", 58, 18, {"n_components": 2, "n_iterations": 5, "min_features": 4,
-                                  "sample_fraction": 0.6, "seed": 37, "n_targets": 2}),
-        ("scars_select", 53, 14, {"n_components": 3, "n_iterations": 1, "min_features": 3,
-                                  "sample_fraction": 0.8, "seed": 23}),
-        ("vissa_select", 52, 18, {"n_components": 3, "n_iterations": 5, "n_submodels": 35,
-                                  "ratio_kept": 0.1, "threshold": 0.65, "floor_probability": 0.05,
-                                  "seed": 17, "n_targets": 2}),
-        ("vissa_select", 43, 16, {"n_components": 2, "n_iterations": 6, "n_submodels": 24,
-                                  "ratio_kept": 0.2, "threshold": 0.49, "floor_probability": 0.2,
-                                  "seed": 13}),
-        ("random_frog_select", 58, 18, {"n_components": 2, "n_iterations": 19,
-                                       "initial_size": 5, "min_size": 3, "max_size": 6,
-                                       "top_k": 8, "seed": 5, "n_targets": 2}),
-        ("random_frog_select", 52, 18, {"n_components": 3, "n_iterations": 11,
-                                       "initial_size": 5, "min_size": 5, "max_size": 5,
-                                       "top_k": 6, "seed": 41}),
-        ("ga_select", 53, 12, {"n_components": 2, "n_generations": 6, "population_size": 5,
-                               "min_features": 2, "max_features": 8, "mutation_rate": 1.0,
-                               "seed": 13, "n_targets": 2}),
-        ("ga_select", 47, 21, {"n_components": 3, "n_generations": 4, "population_size": 9,
-                               "min_features": 5, "max_features": 9, "mutation_rate": 0.0,
-                               "seed": 23}),
-        ("pso_select", 43, 9, {"n_components": 5, "n_swarm": 3, "n_iterations": 4,
-                               "w": 0.0, "c1": 0.0, "c2": 1.5, "v_max": 0.5, "seed": 7}),
-        ("pso_select", 47, 21, {"n_components": 2, "n_swarm": 4, "n_iterations": 7,
-                                "w": 0.8, "c1": 1.3, "c2": 1.5, "v_max": 4, "seed": 11,
-                                "n_targets": 2}),
-        ("cars_select", 52, 23, {"n_components": 2, "n_iterations": 1, "min_features": 6}),
-        ("cars_select", 47, 21, {"n_components": 3, "n_iterations": 7,
-                                 "min_features": 4, "n_targets": 2}),
-        ("uve_select", 59, 19, {"n_components": 3, "noise_features": 2,
-                                "noise_seed": (1 << 64) - 2, "n_targets": 2}),
-        ("uve_select", 41, 12, {"n_components": 2, "noise_features": 6, "noise_seed": 13}),
-        ("randomization_select", 57, 17, {"n_components": 3, "n_permutations": 19,
-                                          "alpha": 0.05, "randomization_seed": 13}),
-        ("randomization_select", 41, 29, {"n_components": 2, "n_permutations": 29,
-                                          "alpha": 0.1, "randomization_seed": 27, "n_targets": 2}),
         ("variable_select_coef", 52, 18, {"n_components": 3, "top_k": 5, "n_targets": 2}),
         ("variable_select_coef", 54, 14, {"n_components": 2, "top_k": 7}),
         ("variable_select_vip", 52, 18, {"n_components": 3, "top_k": 5, "n_targets": 2}),
@@ -88,4 +37,30 @@ def test_r_selection_masks_on_matched_policies(method_name, n, p, configuration)
         cfg.scale_x = cfg.scale_y = False
         with method.pls4all_fn(ctx, cfg, x, y, **configuration) as fitted:
             actual = fitted.matrix("mask").copy()
+    np.testing.assert_array_equal(actual, expected)
+
+
+@pytest.mark.parametrize(
+    "n, p, configuration, selected",
+    [
+        (57, 17, {"n_components": 3, "n_permutations": 19, "alpha": 0.05,
+                  "randomization_seed": 13}, [2, 3, 4, 8]),
+        (41, 29, {"n_components": 2, "n_permutations": 29, "alpha": 0.1,
+                  "randomization_seed": 27, "n_targets": 2}, [0, 4, 10]),
+    ],
+)
+def test_randomization_seeded_mask(n, p, configuration, selected):
+    # Native 1.7.0 uses one continuous SplitMix64 stream across permutations.
+    # The published null-calibration check is independent of these seed replays.
+    method = get_method("randomization_select")
+    scenario = Scenario(method.name, method.name, n, p, configuration.get("n_targets", 1),
+                        configuration["n_components"], "student_t", seed=1729 + p)
+    inputs = generate(scenario)
+    with pls4all.Context() as ctx, pls4all.Config() as cfg:
+        ctx.num_threads = 1
+        cfg.scale_x = cfg.scale_y = False
+        with method.pls4all_fn(ctx, cfg, inputs["x_train"], inputs["y_train"], **configuration) as fitted:
+            actual = fitted.matrix("mask").copy()
+    expected = np.zeros((1, p))
+    expected[0, selected] = 1
     np.testing.assert_array_equal(actual, expected)

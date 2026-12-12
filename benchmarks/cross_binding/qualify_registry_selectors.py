@@ -40,7 +40,6 @@ RANKS = {
     "variable_select_vip": "vip",
 }
 NO_FOLDS = {
-    "randomization",
     "wvc",
     "variable_select",
 }
@@ -49,11 +48,6 @@ NO_FOLDS = {
 # qualify_selector_published.py.
 PROFILES = {
     "interval_select": {"interval_width": 4, "interval_step": 2},
-    "randomization_select": {
-        "n_permutations": 31,
-        "alpha": 0.1,
-        "randomization_seed": 11,
-    },
     "variable_select_coef": {"top_k": 5},
     "variable_select_sr": {"top_k": 5},
     "variable_select_vip": {"top_k": 5},

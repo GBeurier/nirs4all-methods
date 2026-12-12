@@ -19,7 +19,8 @@ octave-cli on PATH): R with plsVarSel 0.10 (pls 2.8-5), GNU Octave with the
 statistics package, Python pyswarms 1.3.0 and scikit-learn. The libPLS 1.95
 sources are the vendored copy in bindings/octave/libPLS_1.95. The authors'
 GA-PLS and VISSA codes carry no redistribution license: download them into
-$N4M_SELECTOR_REFERENCES (default ~/.cache/n4m-selector-references):
+$N4M_SELECTOR_REFERENCES (default published-sources/selectors under the
+qualification environment root):
   genpls/  the files of genpls.zip inside the archive of
            https://ucphchemometrics.com/pls-genetic/ (Leardi GA-PLS)
   vissa_S/ the files of VISSA.rar from
@@ -50,6 +51,7 @@ import numpy as np
 
 from benchmarks.cross_binding import reference_model
 from benchmarks.cross_binding.execution_host import execution_host
+from benchmarks.cross_binding.published_references.runtime import qualification_root
 
 REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent / "selector_references"
@@ -58,9 +60,8 @@ RSCRIPT = os.environ.get("N4M_RSCRIPT", "Rscript")
 OCTAVE = os.environ.get("N4M_OCTAVE", "octave-cli")
 ARTIFACT = "selector-published-reference-v1.json"
 EXTERNAL = Path(
-    os.environ.get(
-        "N4M_SELECTOR_REFERENCES", Path.home() / ".cache" / "n4m-selector-references"
-    )
+    os.environ.get("N4M_SELECTOR_REFERENCES")
+    or qualification_root() / "published-sources" / "selectors"
 )
 PINNED = {
     "genpls/gapls.m": "f3ffc0dd0d5bafdef3de06a140edf517d78403746e2973f66690fa64ae440e85",

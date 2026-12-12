@@ -5,6 +5,7 @@ import json
 import numpy as np
 import pytest
 
+from benchmarks.cross_binding import reference_model
 from benchmarks.cross_binding.pipeline_qualification import MIXED_CALIBRATION
 from benchmarks.cross_binding.report_anchored_campaign import (
     merge_augmentation_hosts,
@@ -150,13 +151,15 @@ def test_typed_selector_names_the_r_callable_attested_by_the_r_sdk():
     fixture["runs"]["sdk"][1]["sdk_execution"]["entry_point"] = (
         "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict"
     )
-    # The retired composed adapter stays readable in sealed archives as a declared secondary.
+    # The historical callable keeps its identity without carrying a reference verdict.
     refs = [row for row in project_scope(fixture)["runs"] if row["id"].endswith("-reference")]
     assert {row["language"] for row in refs} == {"R"}
     assert {row["implementation"] for row in refs} == {
         "pls::simpls.fit (_IrivPathPlsReference)"
     }
-    assert {row["reference_id"] for row in refs} == {"r-pls-simpls-fit-irivpathplsreference"}
+    assert {row["reference_role"] for row in refs} == {reference_model.UNQUALIFIED}
+    ids = {row["reference_id"] for row in refs}
+    assert len(ids) == 1 and next(iter(ids)).startswith("unqualified-r-pls-simpls-fit-")
 
 
 @pytest.mark.parametrize(

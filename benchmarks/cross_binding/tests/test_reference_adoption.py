@@ -347,6 +347,7 @@ def test_two_sources_may_carry_the_old_identity_proof_byte_for_byte(tmp_path, st
 
 
 def test_the_production_verification_reports_an_adopted_case_whose_proof_is_broken(tmp_path, staged, monkeypatch):
+    from benchmarks.cross_binding import cpp_pipeline_reference_evidence
     from benchmarks.cross_binding import stage_spectral_sdk_preview as stager
 
     staged.merge(tmp_path)
@@ -355,7 +356,13 @@ def test_the_production_verification_reports_an_adopted_case_whose_proof_is_brok
     monkeypatch.setattr(stager, "verify_preview_results", lambda *args: seen.append("results"))
     monkeypatch.setattr(stager, "verify_sdk_numerical_limits", lambda *args: None)
     monkeypatch.setattr(stager, "verify_wasm_replay_runtime", lambda *args, **kwargs: {})
-    assert aggregate.stager_verify(out, Path("sdk.js"), "node", None, workers=1)["ok"] and seen == ["results"]
+    # The fixture has synthetic archive bytes. Stub the Core readers while
+    # exercising the real adoption proof against those bytes.
+    monkeypatch.setattr(cpp_pipeline_reference_evidence, "apply_cpp_pipeline_runs",
+                        lambda *args, **kwargs: None)
+    report = aggregate.stager_verify(out, Path("sdk.js"), "node", None, workers=1)
+    assert report["ok"], report
+    assert seen == ["results"]
     (out / DIRECTORY / "python-reference.n4a").write_bytes(b"other")
     report = aggregate.stager_verify(out, Path("sdk.js"), "node", None, workers=1)
     assert not report["ok"] and "referenceAdoption" in report["failures"][0]["error"] and seen == ["results"]

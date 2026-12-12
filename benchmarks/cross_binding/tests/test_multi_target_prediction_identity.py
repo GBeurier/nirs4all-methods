@@ -126,6 +126,6 @@ def test_python_route_comparison_rejects_a_broadcast_single_target():
         compare(one, two, 1e-12, "left", "right")
     assert compare(swapped, two, 1e-12, "left", "right")["status"] == "fail"
     reordered = {"outputs": [{**two["outputs"][0], "sample_ids": ids[::-1]}]}
-    with pytest.raises(ValueError, match="prediction identities"):
+    with pytest.raises(ValueError, match="different sample identities"):
         compare(reordered, two, 1e-12, "left", "right")
     assert np.isfinite(compare(swapped, two, 1e-12, "left", "right")["value"])

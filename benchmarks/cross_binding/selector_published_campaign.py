@@ -85,7 +85,8 @@ def reference_run(method: str, cell: dict, scope: str) -> dict:
     else:
         entry = next(s for s in declared["secondaries"] if s["id"] == secondary_id)
         identifier, role = f"cli-secondary-{secondary_id}", reference_model.SECONDARY
-    return {
+    recorded_versions = cell.get("reference_versions", {})
+    run = {
         "id": identifier,
         "role": "reference",
         "reference_role": role,
@@ -95,9 +96,12 @@ def reference_run(method: str, cell: dict, scope: str) -> dict:
         "language": entry["language"],
         "elapsed_ms": median(cell["timing"]["reference_ms"]),
         "timing_scope": scope,
-        "versions": cell.get("reference_versions", {}),
+        "versions": recorded_versions,
         "output": output(cell["outputs"]["reference"]),
     }
+    if secondary_id in {"r-mdatools-bipls", "r-mdatools-ipls"} and "mdatools" in recorded_versions:
+        run["version"] = recorded_versions["mdatools"]
+    return run
 
 
 def comparisons(native: dict, reference: dict, atol: float, rtol: float, divergence):

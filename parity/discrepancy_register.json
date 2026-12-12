@@ -467,6 +467,7 @@
   },
   {
    "id": "snv-scipy-constant-row",
+   "reference_id": "python-scipy-stats-zscore",
    "method_id": "preprocessing.scatter.snv",
    "implementation": {
     "package": "SciPy",
@@ -648,6 +649,7 @@
   },
   {
    "id": "pls-diagnostics-mdatools-uncentered-t2",
+   "reference_id": "r-mdatools",
    "method_id": "diagnostics.pls_diagnostics",
    "implementation": {
     "package": "mdatools (R)",
@@ -672,6 +674,7 @@
   },
   {
    "id": "pls-diagnostics-mdatools-dmodx",
+   "reference_id": "r-mdatools",
    "method_id": "diagnostics.pls_diagnostics",
    "implementation": {
     "package": "mdatools (R)",
@@ -696,6 +699,7 @@
   },
   {
    "id": "pls-monitoring-mdatools-uncentered-t2",
+   "reference_id": "r-mdatools",
    "method_id": "diagnostics.pls_monitoring",
    "implementation": {
     "package": "mdatools (R)",
@@ -720,6 +724,7 @@
   },
   {
    "id": "pls-monitoring-mdatools-control-limits",
+   "reference_id": "r-mdatools",
    "method_id": "diagnostics.pls_monitoring",
    "implementation": {
     "package": "mdatools (R)",

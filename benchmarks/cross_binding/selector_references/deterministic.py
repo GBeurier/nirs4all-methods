@@ -4,12 +4,16 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import tempfile
 from functools import partial
-from importlib.metadata import version
 from pathlib import Path
+
+import numpy as np
+
+from benchmarks.cross_binding.published_references import runtime
 
 
 def run_r(lane, method, package, X, y, params, seed):
@@ -56,33 +60,18 @@ def run_r(lane, method, package, X, y, params, seed):
         return json.loads(output.read_text())
 
 
-def run_auswahl(lane, X, y, params, seed):
-    try:
-        from auswahl import VIP_SPA
-    except ModuleNotFoundError as exc:
-        if exc.name == "auswahl":
-            raise lane.SkipCell("Python package absent: auswahl") from exc
-        raise
-    from sklearn.cross_decomposition import PLSRegression
-
-    model = VIP_SPA(
-        n_features_to_select=params["top_k"],
-        n_cv_folds=params["cv"],
-        pls=PLSRegression(
-            n_components=params["ncomp"], scale=False, tol=1e-12, max_iter=500
-        ),
-    ).fit(X, y)
-    vip = model.vip.vips_
-    return {
-        "result": {
-            "selected": model.get_support(indices=True),
-            "vip_scores": vip,
-            "vip_mask": vip > params["threshold"],
-        },
-        "versions": {
-            package: version(package) for package in ("auswahl", "scikit-learn")
-        },
-    }
+def run_auswahl(lane, X, y, params, seed, *, operation="vip_spa"):
+    # auswahl 0.9.0 calls the scikit-learn 1.4 estimator validation API.
+    configured = os.environ.get("N4M_AUSWAHL_PYTHON")
+    interpreter = configured or runtime.qualification_root() / "auswahl" / "bin" / "python"
+    if not shutil.which(interpreter):
+        raise lane.SkipCell(f"auswahl 0.9.0 reference interpreter absent: {interpreter}")
+    run = runtime.run_python(
+        "run_auswahl", operation, {"X": X, "y": y}, params, interpreter=interpreter
+    )
+    result = {name: values.ravel() for name, values in run.outputs.items()}
+    result["selected"] = result["selected"].astype(np.int64)
+    return {"result": result, "versions": run.versions}
 
 
 def cases(lane):

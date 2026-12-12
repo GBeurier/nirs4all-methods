@@ -17,7 +17,10 @@ def test_attaching_direct_receipts_never_rewrites_the_preview_it_copies(tmp_path
     preview, measured, out = tmp_path / "preview", tmp_path / "measured", tmp_path / "out"
     (preview / METHOD / IDENTIFIER).mkdir(parents=True)
     (preview / METHOD / IDENTIFIER / "python-dev-release.n4a").write_bytes(b"archive")
-    index = {METHOD: {"cases": [{"id": IDENTIFIER, "kind": "classification", "matchedReceipt": "receipt.json"}]}}
+    reference = Path(METHOD) / IDENTIFIER / "reference.n4a"
+    (preview / reference).write_bytes(b"reference archive")
+    index = {METHOD: {"cases": [{"id": IDENTIFIER, "kind": "classification",
+                                "matchedReceipt": "receipt.json", "reference": reference.as_posix()}]}}
     (preview / "index.json").write_text(json.dumps(index))
     before = (preview / "index.json").read_bytes()
     case = measured / "case"
@@ -35,6 +38,7 @@ def test_attaching_direct_receipts_never_rewrites_the_preview_it_copies(tmp_path
     attached = json.loads((out / "index.json").read_bytes())[METHOD]["cases"][0]["directControls"]
     assert [row["left"] for row in attached["comparisons"]] == ["cli-cpp-dev-release"]
     assert attached["sha256"] == sha256((out / attached["receipt"]).read_bytes()).hexdigest()
+    assert attached["referenceArchiveSha256"] == sha256((preview / reference).read_bytes()).hexdigest()
     assert os.path.samefile(preview / METHOD / IDENTIFIER / "python-dev-release.n4a",
                             out / METHOD / IDENTIFIER / "python-dev-release.n4a")
 

@@ -49,6 +49,7 @@ def artifact():
                 "reference": "mdatools::ipls(backward) (secondary)",
                 "status": "measured",
                 "uses_draws": False,
+                "reference_versions": {"mdatools": "0.15.0"},
                 "timing": {**TIMING, "reference_ms": [9.0, 10.0, 11.0]},
                 "outputs": {"reference": {"selected": [1, 2, 4]}},
             },
@@ -72,7 +73,7 @@ def test_scope_carries_primary_parity_secondary_measurement_and_clocks():
     assert rows["primary", "Selected column differences"]["status"] == "pass"
     assert rows["primary", "rmsecv_by_step absolute error"]["status"] == "pass"
     secondary = rows["secondary", "Selected column differences"]
-    assert (secondary["status"], secondary["consistency"]) == ("fail", "consistent")
+    assert (secondary["status"], secondary["consistency"]) == ("fail", "unchecked")
     assert all(
         row["timing_paired"]
         for row in scope["comparisons"]

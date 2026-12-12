@@ -21,7 +21,6 @@ VIP_SPA (fixed-length chains scored by PLS cross-validation).
 from __future__ import annotations
 
 from functools import partial
-from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
@@ -149,25 +148,7 @@ def native_view(fit: dict) -> dict:
 
 
 def run_auswahl_spa(lane, X, y, params, seed):
-    try:
-        from auswahl import SPA
-    except ModuleNotFoundError as exc:
-        if exc.name == "auswahl":
-            raise lane.SkipCell("Python package absent: auswahl") from exc
-        raise
-    from sklearn.cross_decomposition import PLSRegression
-
-    model = SPA(
-        n_features_to_select=params["top_k"],
-        n_cv_folds=params["cv"],
-        pls=PLSRegression(
-            n_components=params["ncomp"], scale=False, tol=1e-12, max_iter=500
-        ),
-    ).fit(X, y)
-    return {
-        "result": {"selected": model.get_support(indices=True)},
-        "versions": {p: version(p) for p in ("auswahl", "scikit-learn")},
-    }
+    return run_auswahl(lane, X, y, params, seed, operation="spa")
 
 
 TRACES = ("chains", "press", "phase2_indices", "press_scree", "press_critical", "elimination_order")

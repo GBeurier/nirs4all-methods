@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from benchmarks.cross_binding import reference_model
 from benchmarks.cross_binding import stage_spectral_sdk_preview as stager
 from benchmarks.cross_binding.hosted_reference import (
     HostedReferenceError,
@@ -77,8 +78,9 @@ def test_the_plsvarsel_scores_of_the_variable_select_cells_are_adapted_primitive
     # VIP and SR are scores too (the registry adapter takes the top k itself), so no variable_select row is a whole selector.
     assert {scope_of(METHOD, "plsvarsel", cell) for cell in CELL_ALTERNATIVES[METHOD]} == {ADAPTED_PRIMITIVE}
     assert scope_of("selection.spa", "plsvarsel") == scope_of("selection.bipls", "mdatools") == WHOLE_METHOD
-    assert scope_of("selection.pso", "pyswarms") == ADAPTED_PRIMITIVE
-    assert all(scope_of(m, a) == WHOLE_METHOD for m, found in ALTERNATIVES.items() if m != "selection.pso" for a in found)
+    assert reference_model.declaration("selection.pso")["primary"]["id"] == "python-pyswarms-binarypso"
+    assert "pyswarms" not in alternatives("selection.pso")
+    assert all(scope_of(m, a) == WHOLE_METHOD for m, found in ALTERNATIVES.items() for a in found)
     with pytest.raises(KeyError):
         scope_of(METHOD, "plsvarsel")  # a cell must be named: three registry cells, three stock scores
 
@@ -335,21 +337,23 @@ def test_staging_refuses_a_receipt_that_contradicts_an_archived_selection(monkey
 
 # --- the earlier third-party archives asserted the registry cell's shape ------------------------------------------------
 
-def test_carsalgo_requires_the_stock_fit_seed_and_its_pls_dependency():
+def test_carsalgo_uses_the_reference_model_for_the_new_selector():
     method = "selection.cars"
     symbol = "carsAlgo::fit"
     candidate = recipe(symbol, "third_party", method, "cars_select", alternative="carsalgo",
                        params={"seed": 1089, "monte_carlo_runs": 50})
     measured = runtime(EXPECTED_VERSIONS["carsalgo"], alternative="carsalgo")
-    assert "R dependencies" in refusal(candidate, measured, "third_party", method)
     measured["reference_provenance"] = {"carsAlgo": {"dependencies": {"pls": "2.8-5"}}}
-    assert refusal(candidate, measured, "third_party", method) is None
-    candidate["pipeline"][0]["params"].pop("seed")
-    assert "random_state" in refusal(candidate, measured, "third_party", method)
+    assert "not a declared alternative" in refusal(candidate, measured, "third_party", method)
+    assert reference_model.classify_reference(
+        method, {"role": "reference", "language": "R", "implementation": symbol}
+    ) == (reference_model.SECONDARY, "r-carsalgo-fit")
 
 
 def test_staging_appends_a_selector_alternative_without_replacing_existing_archives(tmp_path):
-    from benchmarks.cross_binding.stage_spectral_sdk_preview import extend_selection_archives
+    from benchmarks.cross_binding.stage_spectral_sdk_preview import (
+        extend_selection_archives,
+    )
 
     staged, source = tmp_path / "staged", tmp_path / "source"
     for folder in (staged, source):
