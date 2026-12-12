@@ -465,7 +465,7 @@ n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L,
 n4m_emcuve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, sample_size = 0L, n_runs = 100L, threshold_mode = "abs_max")
 n4m_ga(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L)
 n4m_interval(interval_size = 32L, step = 0L)
-n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L)
+n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, profile = "itoolbox", component_selection = "minimum", max_steps = 1L, full_path = FALSE)
 n4m_ipw(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L)
 n4m_irf(n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L)
 n4m_iriv(n_components = 10L, n_folds = 5L, pretreatment = "center", seed = 0L)

@@ -7155,6 +7155,14 @@ export interface IntervalSelectParams {
     interval_step?: number;
     /** Default 3. */
     cv?: number;
+    /** Default "itoolbox". */
+    profile?: "itoolbox" | "mdatools";
+    /** Default "minimum". */
+    component_selection?: "minimum" | "wold";
+    /** Default 1. */
+    max_steps?: number;
+    /** Default false. */
+    full_path?: boolean;
 }
 
 /** Native `selection.interval_select` (selector). */
@@ -7165,6 +7173,10 @@ export class IntervalSelect extends NativeEstimator implements Selector {
         interval_width: "int",
         interval_step: "int",
         cv: "int",
+        profile: "enum",
+        component_selection: "enum",
+        max_steps: "int",
+        full_path: "bool",
     } as const;
 
     constructor(params: IntervalSelectParams = {}) {

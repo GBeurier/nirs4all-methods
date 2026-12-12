@@ -1782,8 +1782,8 @@ n4m_interval <- function(interval_size = 32L, step = 0L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_interval_select <- function(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L) {
-  .n4m_estimator("selection.interval_select", c("selector"), list(n_components = n_components, interval_width = interval_width, interval_step = interval_step, cv = cv))
+n4m_interval_select <- function(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, profile = "itoolbox", component_selection = "minimum", max_steps = 1L, full_path = FALSE) {
+  .n4m_estimator("selection.interval_select", c("selector"), list(n_components = n_components, interval_width = interval_width, interval_step = interval_step, cv = cv, profile = profile, component_selection = component_selection, max_steps = max_steps, full_path = full_path))
 }
 
 #' @rdname n4m_estimator_role_constructors

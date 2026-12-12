@@ -6098,6 +6098,20 @@ class IntervalSelect(NativeSelector):
         "interval_width": "int",
         "interval_step": "int",
         "cv": "int",
+        "profile": "enum",
+        "component_selection": "enum",
+        "max_steps": "int",
+        "full_path": "bool",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "itoolbox",
+            "mdatools",
+        ),
+        "component_selection": (
+            "minimum",
+            "wold",
+        ),
     }
 
     def __init__(
@@ -6107,11 +6121,19 @@ class IntervalSelect(NativeSelector):
         interval_width=10,
         interval_step=1,
         cv=3,
+        profile="itoolbox",
+        component_selection="minimum",
+        max_steps=1,
+        full_path=False,
     ) -> None:
         self.n_components = n_components
         self.interval_width = interval_width
         self.interval_step = interval_step
         self.cv = cv
+        self.profile = profile
+        self.component_selection = component_selection
+        self.max_steps = max_steps
+        self.full_path = full_path
 
 
 class IPW(NativeSelector):

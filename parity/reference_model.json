@@ -4198,12 +4198,17 @@
       "mdatools::ipls(forward) (secondary)"
      ],
      "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "mdatools chooses a component count for each window and can add windows by forward search.",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
      "register_ids": [
       "ipls-mdatools-forward-component-path"
-     ]
+     ],
+     "version": "0.15.0",
+     "native_compatibility": {
+      "profile": "mdatools"
+     },
+     "domain": "Matched explicit folds and sliding windows, one response. Greedy forward combination can reuse a feature in multiple candidate windows. Exported feature support is the unique union.",
+     "note": "All 72 profile cells pass including final support, window/component choices and RMSE path."
     }
    ],
    "selection_outputs": [

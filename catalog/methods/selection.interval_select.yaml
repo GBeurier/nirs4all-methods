@@ -47,7 +47,7 @@ publications:
 notes: |
   Score every complete contiguous window of `interval_width` columns at the specified `interval_step`. Return the first window with the lowest pooled held-out RMSE. The native role fits a fixed number of centred, unscaled SIMPLS components within each calibration fold. This is iPLS (Nørgaard et al. 2000) read at a fixed component count, the locked mode of iToolbox `iplsplot`.
 
-  The primary is the authors' iToolbox `ipls.m` in GNU Octave 10.3, files pinned by SHA-256 and never redistributed, called with the native windows as manual intervals and read at `n_components`: all 62 lane cases match exact supports and every trace within atol 1e-12 + rtol 1e-10. The domain is a single response: `ipls.m` autoscales Y, which changes PLS2 fits but not PLS1. R `mdatools::ipls(method = 'forward')` 0.15.0 is a known-divergence secondary: it chooses the component count of each window and adds windows by forward search. The catalog also retains the independent exhaustive window profile. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+  The primary is the authors' iToolbox `ipls.m` in GNU Octave 10.3, with manual intervals, one response and a fixed `n_components`. All 62 lane cases match exact supports and every trace within atol 1e-12 + rtol 1e-10. Select `profile=mdatools` for greedy forward window combinations in secondary R `mdatools::ipls(method='forward')` 0.15.0. Set `max_steps` to match `int.niter`, `full_path` to match `full` and `component_selection` to match `ncomp.selcrit`. The selection paths and component choices agree in all 72 measured cells. The returned feature support is the unique union of the selected windows.
 c_surface: "none"
 estimator:
   kind: "estimator"
@@ -74,6 +74,25 @@ estimator:
       type: "int"
       default: 3
       min: 2
+    - name: "profile"
+      type: "enum"
+      choices: "[itoolbox, mdatools]"
+      default: "itoolbox"
+      elided: true
+    - name: "component_selection"
+      type: "enum"
+      choices: "[minimum, wold]"
+      default: "minimum"
+      elided: true
+    - name: "max_steps"
+      type: "int"
+      default: 1
+      min: 1
+      elided: true
+    - name: "full_path"
+      type: "bool"
+      default: false
+      elided: true
 fq_name: "n4m.feature_selection.wrapper.interval_select"
 leaf: "interval_select"
 legacy_ids:

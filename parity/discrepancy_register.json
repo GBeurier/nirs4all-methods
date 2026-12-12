@@ -1857,12 +1857,16 @@
    "announcement": "mdatools ipls help, Arguments (method, int.niter and ncomp.selcrit), Details. https://search.r-project.org/CRAN/refmans/mdatools/html/ipls.html",
    "paper_rule": "The single-window iPLS scan compares matched windows at a caller-selected fixed component count.",
    "implemented_rule": "mdatools chooses a component count for each window and can add windows by forward search.",
-   "native_compatibility": null,
-   "magnitude": "With int.niter=1, 32/62 cells pass; max window RMSE 0.175142 absolute / 0.296534 relative and max support symmetric difference 16.",
-   "reproduction": "reference-lane-c.md, selection.interval_select; selector-fixes-lane-c.md",
+   "native_compatibility": {
+    "profile": "mdatools",
+    "component_selection": "minimum or wold",
+    "max_steps": "int.niter",
+    "full_path": "full"
+   },
+   "magnitude": "All 72 cells pass. Exact support, path and component choices, with maximum absolute RMSE difference 3.34e-15 and relative 1.39e-14.",
+   "reproduction": "benchmarks/cross_binding/selector_references/mdatools_ipls.py",
    "reference_id": "r-mdatools-ipls",
-   "compatibility_requirement": "Add forward interval combinations and the package component-selection policy.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible"
   },
   {
    "id": "cars-enpls-ensemble-importance",

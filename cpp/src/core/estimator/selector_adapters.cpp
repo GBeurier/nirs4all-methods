@@ -479,6 +479,19 @@ SelectionRule interval_window() {
             [](const Params& p, std::int64_t n_features, const Selected& s) {
                 const std::int64_t w = p.get_int("interval_width");
                 const auto [lo, hi] = std::minmax_element(s.begin(), s.end());
+                if (p.get_int("profile") == 1) {
+                    if (count(s) < w || *hi >= n_features) return false;
+                    std::vector<bool> present(static_cast<std::size_t>(n_features), false);
+                    for (auto index : s) present[static_cast<std::size_t>(index)] = true;
+                    std::vector<bool> covered(present.size(), false);
+                    for (auto start = *lo; start + w <= *hi + 1; ++start) {
+                        if (start % p.get_int("interval_step") != 0 ||
+                            !std::all_of(present.begin() + start, present.begin() + start + w,
+                                         [](bool selected) { return selected; })) continue;
+                        std::fill(covered.begin() + start, covered.begin() + start + w, true);
+                    }
+                    return covered == present;
+                }
                 return count(s) == w && *hi - *lo == w - 1 && *hi < n_features &&
                        *lo % p.get_int("interval_step") == 0;
             }};
@@ -913,6 +926,15 @@ std::unique_ptr<Adapter> make_select_sipls(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_interval(const MethodSpec&) {
     return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
                         auto out) {
+        if (p.get_int("profile") == 1) {
+            const core::MdatoolsIntervalOptions options{
+                i32(p.get_int("interval_width")), i32(p.get_int("interval_step")), 0, 0,
+                i32(p.get_int("max_steps")), false, p.get_bool("full_path"),
+                p.get_int("component_selection") == 1};
+            return core::select_mdatools_intervals(
+                *static_cast<core::Context*>(ctx), *static_cast<const core::Config*>(cfg),
+                *in.X, *in.Y, *static_cast<const core::ValidationPlan*>(plan), options, out);
+        }
         return n4m_feature_selection_interval_select(ctx, cfg, in.X, in.Y, plan,
                                                      i32(p.get_int("interval_width")),
                                                      i32(p.get_int("interval_step")), out);
