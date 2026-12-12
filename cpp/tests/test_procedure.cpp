@@ -806,7 +806,8 @@ const std::map<std::string, Direct>& generic_checks() {
              n4m_model_t* model = nullptr;
              CHECK(n4m_model_fit(ctx, cfg, in.X, in.Y, &model) == N4M_OK);
              same_as(r, [&](n4m_method_result_t** out) {
-                 return n4m_metrics_pls_diagnostics_compute(ctx, model, in.X, in.X, out);
+                 return n4m_metrics_pls_diagnostics_compute(
+                     ctx, model, in.X_target ? in.X_target : in.X, in.X, out);
              });
              n4m_model_destroy(model);
              n4m_config_destroy(cfg);
