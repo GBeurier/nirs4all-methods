@@ -4,7 +4,9 @@
 import pytest
 
 from benchmarks.cross_binding.model_references.common import run_case
-from benchmarks.cross_binding.model_references.missing_nipals import mixomics_compatibility_case
+from benchmarks.cross_binding.model_references.missing_nipals import (
+    mixomics_compatibility_case,
+)
 
 
 @pytest.mark.parametrize(
