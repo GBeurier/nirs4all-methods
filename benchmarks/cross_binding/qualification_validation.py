@@ -24,6 +24,14 @@ DISCRETE_METRICS = {
     "Partition or condensed tree mismatches",
     "Nonfinite output mismatches",
 }
+# Justified reference defects. A native-versus-reference warning is kept only for
+# a method listed here, with the study that shows n4m agrees with a high-precision
+# control while the reference does not. Add an entry only with such a study.
+REFERENCE_DEFECTS = {
+    "models.pls.kernel": "parity/campaign_divergences.html#kernel-pls",
+    "preprocessing.baselines.airpls": "parity/airpls_stopping.html",
+    "preprocessing.baselines.beads": "parity/beads_solver_sensitivity.html",
+}
 
 
 def budget(
@@ -46,6 +54,8 @@ def budget(
             "relative_metric": "mismatch fraction",
         }
     a, b = a.astype(np.float64), b.astype(np.float64)
+    if not b.size or not np.isfinite(b).any():
+        raise ValueError("Empty or entirely non-finite output")
     finite = np.isfinite(b)
     if not np.array_equal(np.isfinite(a), finite) or not np.array_equal(
         a[~finite], b[~finite], equal_nan=True
@@ -201,10 +211,16 @@ def qualified_edge(edge, left, right, *, method=None):
                 result = score_output(edge, left, right, metric)
         except ValueError as error:
             result = {**exact_budget(False, "output-contract"), "reason": str(error)}
-    if status == "warning":
+    if result["within_budget"]:
+        verdict = "pass"
+    elif (
+        status == "warning"
+        and method in REFERENCE_DEFECTS
+        and right.get("role") == "reference"
+    ):
         verdict = "warning"
     else:
-        verdict = "pass" if result["within_budget"] else "fail"
+        verdict = "fail"
     reason = edge.get("reason")
     if verdict == "fail":
         reason = (
@@ -263,14 +279,14 @@ def score_output(edge, left, right, metric):
             peak["relative_unavailable"] = unavailable[0]["relative_unavailable"]
         return peak
     if not isinstance(actual, (dict, list)) or not isinstance(expected, (dict, list)):
-        return declared_budget(edge)
+        raise ValueError("Missing observed output")  # noqa: TRY004 - an output-contract failure
     if isinstance(actual, dict) and isinstance(expected, dict):
         for key in ("parent_ids", "origin_ids"):
             if key in actual and key in expected and actual[key] != expected[key]:
                 raise ValueError(f"Different output coordinates: {key}")
     pair = field_pair(actual, expected, metric)
     if pair is None:
-        return declared_budget(edge)
+        raise ValueError(f"Compared output field not found for {metric}")
     a, b = pair
     has_lineage = any(key in a and key in b for key in ("parent_ids", "origin_ids"))
     for key in COORDINATES:
@@ -279,9 +295,9 @@ def score_output(edge, left, right, metric):
         if key in a and key in b and a[key] != b[key]:
             raise ValueError(f"Different output coordinates: {key}")
     if "values" not in a or "values" not in b:
-        return declared_budget(edge)
+        raise ValueError(f"Missing output values for {metric}")
     formats = [block.get("dtype") for block in pair]
-    single = any(fmt in {"float32", "<f4", "f32"} for fmt in formats)
+    single = all(fmt in {"float32", "<f4", "f32"} for fmt in formats)
     left_binary, right_binary = map(library_digest, (left, right))
     exact = (
         left["role"] == "binding"

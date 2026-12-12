@@ -65,3 +65,34 @@ def test_mixed_effects_reference_recomputes_field_specific_budgets():
     scored = qualified_edge(edge, left, right, method="model_selection.mixed_effects")
     assert scored["status"] == "fail"
     assert scored["validation"]["score"] > 1
+
+
+def test_upstream_warning_is_rechecked_outside_the_reference_defect_list():
+    left = {"role": "native", "output": {"values": [1.0], "dtype": "float64"}}
+    right = {"role": "reference", "output": {"values": [1.1], "dtype": "float64"}}
+    edge = {"metric": "Maximum absolute error", "status": "warning"}
+    assert qualified_edge(edge, left, right, method="models.pls.opls")["status"] == "fail"
+    assert qualified_edge(edge, left, right, method="models.pls.kernel")["status"] == "warning"
+    kept = qualified_edge(edge, left, right, method="preprocessing.baselines.beads")
+    assert kept["status"] == "warning"
+    right["output"]["values"] = [1.0]
+    assert qualified_edge(edge, left, right, method="models.pls.opls")["status"] == "pass"
+
+
+def test_one_binary32_side_keeps_the_binary64_budget():
+    left = {"role": "binding", "output": {"values": [1.0], "dtype": "float32"}}
+    right = {"role": "native", "output": {"values": [1 + 1e-8], "dtype": "float64"}}
+    edge = {"metric": "Maximum absolute error", "status": "pass"}
+    assert qualified_edge(edge, left, right)["status"] == "fail"
+    right["output"]["dtype"] = "float32"
+    assert qualified_edge(edge, left, right)["status"] == "pass"
+
+
+def test_missing_or_empty_outputs_fail():
+    edge = {"metric": "Maximum absolute error", "status": "pass"}
+    native = {"role": "native", "output": {"values": [1.0], "dtype": "float64"}}
+    assert qualified_edge(edge, {"role": "binding", "output": None}, native)["status"] == "fail"
+    empty = {"role": "binding", "output": {"values": [], "dtype": "float64"}}
+    assert qualified_edge(edge, empty, {"role": "native", "output": {"values": [], "dtype": "float64"}})["status"] == "fail"
+    nan = {"role": "native", "output": {"values": [float("nan")], "dtype": "float64"}}
+    assert qualified_edge(edge, nan, nan)["status"] == "fail"

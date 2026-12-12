@@ -72,24 +72,28 @@ def separate_r_proxy(case):
 
 
 def identify_r_selector_reference(case):
-    """Label the R runs of the typed selector driver with their executed library call."""
+    """Label R reference runs and identify the typed selector driver's library."""
     from benchmarks.cross_binding.selector_library_evidence import CANONICAL_CALLABLES
 
     cli, sdk = (
         next((run for run in case["runs"].get(mode, ()) if run["role"] == "reference"), None)
         for mode in ("cli", "sdk")
     )
-    if cli is None or sdk is None:
+    if sdk is None:
         return
     symbol = sdk["implementation"]
-    if symbol not in CANONICAL_CALLABLES or cli["implementation"] != symbol:
-        return
     entry_point = sdk.get("sdk_execution", {}).get("entry_point", "")
-    if not entry_point.startswith("nirs4all_r_pipeline_from_recipe /"):
+    r_sdk = entry_point.removeprefix("nirs4all::").startswith(
+        ("nirs4all_r_pipeline_from_recipe", "nirs4all_n4a_produce")
+    )
+    r_splitter = symbol.lower().startswith(("prospectr", "twinning"))
+    if not (r_splitter or (r_sdk and ("::" in symbol or symbol in CANONICAL_CALLABLES))):
         return
-    for run in (cli, sdk):
+    matching = (cli, sdk) if cli is not None and cli["implementation"] == symbol else (sdk,)
+    for run in matching:
         run["language"] = "R"
-        run["implementation"] = f"{CANONICAL_CALLABLES[symbol]} ({symbol})"
+        if r_sdk and symbol in CANONICAL_CALLABLES:
+            run["implementation"] = f"{CANONICAL_CALLABLES[symbol]} ({symbol})"
 
 
 def canonical_scopes(cases):

@@ -151,6 +151,24 @@ def test_typed_selector_names_the_r_callable_attested_by_the_r_sdk():
     }
 
 
+@pytest.mark.parametrize(
+    ("symbol", "entry_point"),
+    [
+        ("prospectr::kenStone with canonicalized initial pair", "nirs4all.run"),
+        ("twinning::twin with shared starting row", "nirs4all.run"),
+        ("pkg::operator", "nirs4all::nirs4all_r_pipeline_from_recipe / nirs4all_fit"),
+    ],
+)
+def test_reference_rows_use_the_operator_language(symbol, entry_point):
+    fixture = case()
+    for mode in ("cli", "sdk"):
+        fixture["runs"][mode][1].update(implementation=symbol, language="python")
+    fixture["runs"]["sdk"][1]["sdk_execution"]["entry_point"] = entry_point
+    refs = [row for row in project_scope(fixture)["runs"] if row["role"] == "reference"]
+    assert {row["language"] for row in refs} == {"R"}
+    assert {row["implementation"] for row in refs} == {symbol}
+
+
 def test_python_proxy_is_replaced_by_independent_r_sdk_and_r_cli_measurements():
     python, genuine = case(), case()
     for mode in python["runs"]:

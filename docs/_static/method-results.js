@@ -553,6 +553,10 @@
             label: implementationLabel(run, type, labels), unpaired: true,
         };
     }
+    /* A recorded clock is shown next to the baseline only when both cover the same work. */
+    function sameClock(row) {
+        return Boolean(row.implementation.timing_scope) && row.implementation.timing_scope === row.anchor?.timing_scope;
+    }
     function routeOf(run) {
         return run.binding_route || LANGUAGE_ROUTE[(run.language || "").toLowerCase()];
     }
@@ -691,7 +695,7 @@
                         html += `<td class="n4c-num n4c-delta"><b>${number(row.delta)}</b><small>${escape(row.metric)}</small>${relative}</td>`
                             + validationCell(row);
                         if (!position) {
-                            html += `<td class="n4c-num n4c-ms"${metrics.length > 1 ? ` rowspan="${metrics.length}"` : ""}>${milliseconds(row.implementation.elapsed_ms)}</td>`
+                            html += `<td class="n4c-num n4c-ms"${metrics.length > 1 ? ` rowspan="${metrics.length}"` : ""}>${sameClock(row) ? milliseconds(row.implementation.elapsed_ms) : `<span title="${escape(`Not comparable with the baseline clock: ${row.implementation.timing_scope || "unknown boundary"}`)}">—</span>`}</td>`
                                 + ratioCell(row, metrics.length);
                         }
                         html += `${verdictCell(row)}</tr>`;

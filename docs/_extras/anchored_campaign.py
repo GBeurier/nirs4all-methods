@@ -26,11 +26,8 @@ from benchmarks.cross_binding.paired_operator_timing import (
     augmentation_cli_spread,
     sample_spread,
 )
-from benchmarks.cross_binding.qualification_validation import (
-    POLICY as VALIDATION_POLICY,
-)
 from benchmarks.cross_binding.report_anchored_campaign import VERSION
-from scripts.campaign_reference_warning import STOCK_SIGMOID_WARNING, reviewed_recheck
+from scripts.campaign_reference_warning import STOCK_SIGMOID_WARNING
 
 VALIDATION_STUDIES = {
     "preprocessing.baselines.airpls": ("AirPLS precision study", "airpls_stopping"),
@@ -451,76 +448,6 @@ def case_file(docs):
     return Path(configured) if configured else docs / "benchmarks" / PUBLIC_DATA
 
 
-def _comparison_identity(row):
-    return tuple(row[key] for key in ("mode", "left", "right", "metric"))
-
-
-def _load_candidate_replay(docs, campaign, groups):
-    """Verify that the current comparisons reproduce the campaign scopes and budgets."""
-    path = docs / CANDIDATE_REPLAY
-    if not campaign.is_file():
-        return {}
-    if not path.is_file():
-        if not os.environ.get("N4M_ANCHORED_CAMPAIGN") and any(
-            row["status"] == "fail" for cases in groups.values()
-            for case in cases for row in case["comparisons"]
-        ):
-            raise ValueError(f"Missing comparison rechecks in {path}")
-        return {}
-    receipt = json.loads(path.read_bytes())
-    if receipt["schema"] != "nirs4all-methods.campaign-failure-replay.v1":
-        raise ValueError(f"Unsupported candidate replay schema in {path}")
-    if receipt["validation_policy"] != VALIDATION_POLICY:
-        raise ValueError(f"The comparison rechecks in {path} use another numerical policy")
-    if receipt["campaign_sha256"] != hashlib.sha256(campaign.read_bytes()).hexdigest():
-        if os.environ.get("N4M_ANCHORED_CAMPAIGN"):
-            return {}
-        raise ValueError(f"The candidate replay in {path} names a different reference campaign")
-    rechecked_methods = {scope["method"] for scope in receipt["scopes"]}
-    initial = {
-        (method, case["scenario"], case["fixture_sha256"], *_comparison_identity(row)):
-        row
-        for method, cases in groups.items()
-        for case in cases
-        for row in case["comparisons"]
-        if row["status"] == "fail" or (method in rechecked_methods and row["status"] == "pass")
-    }
-    results = {}
-    for scope in receipt["scopes"]:
-        method = scope["method"]
-        key = method, scope["scenario"], scope["fixture_sha256"]
-        for row in scope["comparisons"]:
-            identity = (*key, *_comparison_identity(row))
-            original = initial.get(identity)
-            if (
-                identity in results
-                or original is None
-                or row["archived"]["status"] != original["status"]
-                or row["archived"]["score"] != original["validation"]["score"]
-            ):
-                raise ValueError(f"Unmatched candidate replay comparison {identity}")
-            result = row["candidate"]
-            status = result["status"]
-            if status not in {"pass", "fail"}:
-                raise ValueError(f"Missing rechecked comparison {identity}")
-            validation = result["validation"]
-            if (
-                validation["within_budget"] != (status == "pass")
-                or any(validation.get(key) != original["validation"].get(key)
-                       for key in ("rule", "atol", "rtol"))
-                or (validation["rule"] == "absolute-relative"
-                    and validation["within_budget"] != (
-                        validation["score"] is not None and 0 <= validation["score"] <= 1
-                    ))
-            ):
-                raise ValueError(f"Invalid numerical recheck for {identity}")
-            results[identity] = reviewed_recheck(scope, row)
-    missing = {identity for identity, row in initial.items() if row["status"] == "fail"} - results.keys()
-    if missing:
-        raise ValueError(f"Missing {len(missing)} failed comparison rechecks, including {min(missing)}")
-    return results
-
-
 def _load_sdk_timings(docs, campaign):
     path = docs / "benchmarks" / SDK_TIMINGS
     if not path.is_file() or not campaign.is_file():
@@ -939,7 +866,6 @@ def build_catalog(docs, methods, timing_reviews):
     groups = defaultdict(list)
     for case in _load_cases(campaign):
         groups[case["method"]].append(case)
-    replay_rows = _load_candidate_replay(docs, campaign, groups)
     settings_path = docs / "benchmarks" / FIXTURE_SETTINGS
     all_settings = (
         json.loads(gzip.decompress(settings_path.read_bytes()))
@@ -988,9 +914,6 @@ def build_catalog(docs, methods, timing_reviews):
                 if run["id"] not in compared
             )
             for edge in case["comparisons"]:
-                replay = replay_rows.get(
-                    (identifier, case["scenario"], case["fixture_sha256"], *_comparison_identity(edge))
-                )
                 left, right = (runs[edge[key]] for key in ("left", "right"))
                 relation = (
                     "reference"
@@ -1008,14 +931,6 @@ def build_catalog(docs, methods, timing_reviews):
                     "fixture_sha256": case["fixture_sha256"],
                     "hardware": case["host"]["cpu_model"],
                 }
-                if replay is not None:
-                    row["initial"] = {key: edge[key] for key in ("status", "delta", "validation", "reason")}
-                    row.update(
-                        status=replay["status"],
-                        delta=replay["delta"],
-                        validation=replay["validation"],
-                        reason=replay.get("reason"),
-                    )
                 row["verdict"] = STATUS[row["status"]]
                 if row["status"] == "warning" and row.get("reason") in WARNING_EXPLANATIONS:
                     row["explanation"] = WARNING_EXPLANATIONS[row["reason"]]
@@ -1078,7 +993,7 @@ def build_catalog(docs, methods, timing_reviews):
                 for state in ("fail", "warning")
                 if any(row["status"] == state for row in rows)
             ),
-            "pass" if cases and not coverage_gaps else "warning",
+            "pass" if cases and not coverage_gaps else "fail",
         )
         versions = sorted({
             row["right"]["version"] for row in rows
@@ -1112,14 +1027,14 @@ def build_catalog(docs, methods, timing_reviews):
         if status == "warning" and (study := VALIDATION_STUDIES.get(identifier)):
             card["study"] = {"label": study[0], "url": f"parity/{study[1]}.html"}
         elif (section := DIVERGENCE_SECTIONS.get(identifier)) and (
-            status == "fail" or any("initial" in row for row in rows)
+            status == "fail"
         ):
             card["study"] = {
                 "label": "Kernel PLS rounding study" if identifier == "models.pls.kernel" else "Divergence analysis",
                 "url": f"parity/campaign_divergences.html#{section}",
             }
         if status in {"warning", "fail"}:
-            card["verdict_summary"] = VERDICT_SUMMARIES.get(identifier) or (
+            card["verdict_summary"] = (status == "warning" and VERDICT_SUMMARIES.get(identifier)) or (
                 "Some fixture comparisons are missing. See the run details for their scope."
                 if coverage_gaps and not card["notes"]
                 else "A recorded comparison has a numerical discrepancy. Open the run details to see the affected outputs."
