@@ -53,9 +53,12 @@ fit <- switch(method,
 if (method == "t2") grDevices::pdf(file = NULL)
 run <- function() {
   set.seed(request$seed)
-  started <- proc.time()[["elapsed"]]
-  invisible(utils::capture.output(result <- fit()))
-  list(result = result, ms = 1000 * (proc.time()[["elapsed"]] - started))
+  invisible(utils::capture.output({
+    started <- Sys.time()
+    result <- fit()
+    elapsed <- as.numeric(difftime(Sys.time(), started, units = "secs"))
+  }))
+  list(result = result, ms = 1000 * elapsed)
 }
 warmup <- run()
 elapsed <- if (request$repeats) replicate(request$repeats, run()$ms) else numeric()
