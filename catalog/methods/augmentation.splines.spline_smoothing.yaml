@@ -23,22 +23,23 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_numerical_reference_v1"
+    - id: "published_stochastic_v1"
       operation: "augment"
       kind: "independent_reference"
-      reference: "SciPy UnivariateSpline with cubic degree, unit weights, and reciprocal channel-count smoothing budget."
-      scenario: "Seed 107 on 3x32 Fortran-order and 7x17 C-order matrices with nonlinear, constant, signed and zero channels. Wavelength profiles use an irregular increasing axis."
-      output: "Every augmented channel and unchanged input data."
-      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
-      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_spline_smoothing_scipy"
+      reference: "SciPy UnivariateSpline 1.17.1."
+      scenario: "Finite spectra with at least four channels."
+      output: "All outputs compared in the named parity test."
+      metric: "atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly."
+      test: "benchmarks/cross_binding/tests/test_stochastic_augmentation_references.py:test_scipy_spline_smoothing"
 bench:
   bench_id: "augmentation.splines.spline_smoothing"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Reinsch, C. H. (1967). Smoothing by spline functions. Numerische Mathematik 10(3), 177-183. https://doi.org/10.1007/BF02162161"
+notes: "Fits a deterministic FITPACK cubic smoothing spline on the channel indices, with unit weights and smoothing factor 1 divided by the number of channels. Spectra shorter than four channels pass through."
 c_surface:
   - "n4m_augmentation_spline_smoothing_apply"
   - "n4m_augmentation_spline_smoothing_create"

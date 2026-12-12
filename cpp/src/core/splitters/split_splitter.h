@@ -37,6 +37,7 @@
 
 #include "n4m/n4m.h"
 #include "split_common.h"
+#include "core/common/draws.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -54,6 +55,11 @@ void n4m_split_splt_state_free(n4m_split_splt_state_t* state);
 n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
                                    const double* X, int64_t rows, int64_t cols,
                                    n4m_split_result_t* out);
+
+/* One zero-based starting row, when X has any varying columns. */
+n4m_status_t n4m_split_splt_run(const n4m_split_splt_state_t* state,
+                                   const double* X, int64_t rows, int64_t cols,
+                                   n4m_draws* draws, n4m_split_result_t* out);
 
 #ifdef __cplusplus
 }

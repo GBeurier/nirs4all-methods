@@ -25,14 +25,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "live_c_abi_reference_v1"
-      operation: "permutation_dispersion"
+    - id: "published_stochastic_v1"
+      operation: "run"
       kind: "independent_reference"
-      reference: "NumPy 1.26.4 centroid distances and residual permutation; SciPy 1.11.4 f_oneway."
-      scenario: "Three seeded Euclidean inputs with unequal sample sizes and unequal dispersion; two or three groups and 999 draws of the centroid-distance ANOVA residuals."
-      output: "Centroid distances and means, F statistic, df, group count, distinct assignments and Monte Carlo draw and exceedance counts and p-value."
-      metric: "Atol=1e-11 for distances and means, atol=1e-10 for F and atol=1e-12 for log-distinct assignments and p-values; exact counts and df."
-      test: "bindings/python/tests/test_live_diagnostic_references.py:test_permdisp_live_numpy_scipy_c_abi"
+      reference: "vegan::betadisper and permutest 2.7.3."
+      scenario: "Euclidean centroid distances, bias.adjust=FALSE, valid observed ANOVA."
+      output: "All outputs compared in the named parity test."
+      metric: "atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly."
+      test: "benchmarks/cross_binding/tests/test_stochastic_diagnostic_references.py:test_vegan_permdisp_draws"
 bench:
   bench_id: "diagnostics.permdisp"
   registry_entry: null
@@ -43,8 +43,9 @@ bindings:
     module: "n4m.metrics.diagnostics"
     class: "permdisp"
     legacy_aliases: []
-publications: []
-notes: "PERMDISP (Anderson 2006) as vegan betadisper(type='centroid') + permutest: Euclidean distances to group centroids, one-way ANOVA F and a seeded Monte Carlo permutation of the ANOVA residuals (PCG64, numpy.random.default_rng parity). Reference gate shared with diagnostics.permanova (parity/fixtures/permanova_v1.json, cpp/tests/test_permanova.cpp)."
+publications:
+  - "Anderson, M. J. (2006). Distance-Based Tests for Homogeneity of Multivariate Dispersions. Biometrics 62(1), 245-253. https://doi.org/10.1111/j.1541-0420.2005.00440.x"
+notes: "Computes Euclidean distances to group centroids and tests group dispersion with ANOVA on those distances. Supply one row permutation of centered ANOVA residuals per draw. Vegan is compared with type=centroid and bias.adjust=FALSE."
 c_surface:
   - "n4m_stats_permdisp"
 estimator:
@@ -53,6 +54,7 @@ estimator:
   roles: "[generic]"
   inputs:
     groups: "required"
+    draws: "optional"
   params:
     - name: "n_permutations"
       type: "int"

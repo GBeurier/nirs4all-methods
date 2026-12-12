@@ -21,6 +21,7 @@
 #include <stdint.h>
 
 #include "n4m/n4m.h"
+#include "core/common/draws.h"
 #include "core/common/rng_pcg64.h"
 
 #ifdef __cplusplus
@@ -35,6 +36,11 @@ n4m_aug_multiplicative_noise_state_t* n4m_aug_multiplicative_noise_state_new(
 
 void n4m_aug_multiplicative_noise_state_free(
     n4m_aug_multiplicative_noise_state_t* state);
+
+/* One standard normal per spectrum, in row order. */
+n4m_status_t n4m_aug_multiplicative_noise_run(
+    n4m_draws* draws, double sigma_gain,
+    const double* X, int64_t rows, int64_t cols, double* out);
 
 n4m_status_t n4m_aug_multiplicative_noise_state_apply(
     n4m_aug_multiplicative_noise_state_t* state,

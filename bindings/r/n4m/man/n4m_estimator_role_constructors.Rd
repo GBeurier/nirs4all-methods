@@ -283,7 +283,7 @@ n4m_truncated_peak(peak_probability = 0.5, amplitude_min = 0.01, amplitude_max =
 n4m_moisture(water_activity_delta = 0.0, use_aw_range = FALSE, aw_low = 0.0, aw_high = 1.0, reference_water_activity = 0.5, free_water_fraction = 0.3, bound_water_shift = 25.0, moisture_content = 0.1, enable_shift = TRUE, enable_intensity = TRUE, seed = NULL)
 n4m_temperature(temperature_delta = 0.0, use_temp_range = FALSE, temp_low = -5.0, temp_high = 5.0, enable_shift = TRUE, enable_intensity = TRUE, enable_broadening = TRUE, region_specific = TRUE, seed = NULL)
 n4m_local_mixup(alpha = 0.2, k_neighbors = 5L, seed = NULL, return_lineage = FALSE)
-n4m_mixup(alpha = 0.2, seed = NULL, return_lineage = FALSE)
+n4m_mixup(alpha = 0.2, seed = NULL, return_lineage = FALSE, per_batch = FALSE)
 n4m_gaussian_noise(sigma = 0.01, seed = NULL)
 n4m_hetero_noise(noise_base = 0.001, noise_signal_dep = 0.01, seed = NULL)
 n4m_multiplicative_noise(sigma_gain = 0.01, seed = NULL)
@@ -826,6 +826,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{regularization}{Native parameter (double); defaults come from the n4m manifest.}
 \item{regularizer}{Native parameter (double); defaults come from the n4m manifest.}
 \item{return_lineage}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{per_batch}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{ridge}{Native parameter (double); defaults come from the n4m manifest.}
 \item{ridge_lambda}{Native parameter (double); defaults come from the n4m manifest.}
 \item{ridge_lambdas}{Native parameter (double_array); defaults come from the n4m manifest.}

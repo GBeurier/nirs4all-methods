@@ -102,11 +102,24 @@ n4m_status_t n4m_aug_mixup_apply_impl(const n4m_aug_mixup_state_t* state,
                                       const double* Y, int64_t y_cols,
                                       double* out, double* out_y,
                                       int64_t* out_partner, double* out_weight) {
-    if (state == NULL || rng == NULL || X == NULL || out == NULL ||
+    if (state == NULL || rng == NULL) return N4M_ERR_NULL_POINTER;
+    n4m_draws draws;
+    n4m_draws_init_pcg64_borrowed(&draws, rng);
+    return n4m_aug_mixup_run(&draws, rng, state->alpha, 0, X, rows, cols, Y, y_cols, out,
+                            out_y, out_partner, out_weight);
+}
+
+n4m_status_t n4m_aug_mixup_run(n4m_draws* draws, n4m_rng_pcg64* rng,
+                              double alpha, int per_batch,
+                              const double* X, int64_t rows, int64_t cols,
+                              const double* Y, int64_t y_cols,
+                              double* out, double* out_y,
+                              int64_t* out_partner, double* out_weight) {
+    if (draws == NULL || rng == NULL || X == NULL || out == NULL ||
         (Y != NULL && out_y == NULL)) {
         return N4M_ERR_NULL_POINTER;
     }
-    if (rows < 0 || cols < 0 || (Y != NULL && y_cols < 0)) {
+    if (!(alpha > 0.0) || rows < 0 || cols < 0 || (Y != NULL && y_cols < 0)) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     if (rows == 0 || cols == 0) {
@@ -121,23 +134,30 @@ n4m_status_t n4m_aug_mixup_apply_impl(const n4m_aug_mixup_state_t* state,
         return N4M_ERR_OUT_OF_MEMORY;
     }
 
-    /* Match nirs4all reference draw order: permutation first, then beta. */
-    for (int64_t i = 0; i < rows; ++i) {
-        indices[i] = i;
+    n4m_status_t st = N4M_OK;
+    if (per_batch) {
+        st = n4m_draws_beta(draws, "mixup.beta", alpha, alpha, lam, 1);
+        if (st == N4M_OK) {
+            for (int64_t i = 1; i < rows; ++i) lam[i] = lam[0];
+        }
     }
-    n4m_aug_randint_state_t randint_state;
-    n4m_aug_randint_state_reset(&randint_state, rng);
-    for (int64_t i = rows - 1; i > 0; --i) {
-        const int64_t j = mixup_permutation_index(&randint_state, i + 1);
-        const int64_t tmp = indices[i];
-        indices[i] = indices[j];
-        indices[j] = tmp;
+    if (st == N4M_OK && n4m_draws_is_external(draws)) {
+        st = n4m_draws_permutation(draws, "mixup.partners", rows, indices);
+    } else if (st == N4M_OK) {
+        /* Retain the seeded shuffle's private half-word cache. */
+        for (int64_t i = 0; i < rows; ++i) indices[i] = i;
+        n4m_aug_randint_state_t randint_state;
+        n4m_aug_randint_state_reset(&randint_state, rng);
+        for (int64_t i = rows - 1; i > 0; --i) {
+            const int64_t j = mixup_permutation_index(&randint_state, i + 1);
+            const int64_t tmp = indices[i];
+            indices[i] = indices[j];
+            indices[j] = tmp;
+        }
     }
-    for (int64_t i = 0; i < rows; ++i) {
-        lam[i] = n4m_aug_rng_beta(rng, state->alpha, state->alpha);
-    }
-
-    n4m_status_t st = n4m_aug_mix_rows(X, rows, cols, indices, lam, out);
+    if (st == N4M_OK && !per_batch)
+        st = n4m_draws_beta(draws, "mixup.beta", alpha, alpha, lam, (size_t)rows);
+    if (st == N4M_OK) st = n4m_aug_mix_rows(X, rows, cols, indices, lam, out);
     if (st == N4M_OK && Y != NULL && y_cols > 0) {
         st = n4m_aug_mix_rows(Y, rows, y_cols, indices, lam, out_y);
     }

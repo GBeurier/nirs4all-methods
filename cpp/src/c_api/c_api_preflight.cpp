@@ -2981,9 +2981,13 @@ N4M_API n4m_status_t n4m_stats_permanova_freedman_lane(
                                                     out_fourteen, out_two, ss_exponent);
 }
 
-N4M_API n4m_status_t n4m_stats_permdisp(
+}  // extern "C"
+
+namespace n4m::core {
+
+n4m_status_t stats_permdisp(
     n4m_context_t* ctx, const n4m_matrix_view_t* X, const int64_t* group_codes,
-    int32_t n_permutations, uint64_t seed, double* distances,
+    int32_t n_permutations, DrawSource& draws, double* distances,
     double* group_mean_distances, double* out_eight, int64_t* out_two,
     int32_t* distance_exponent) {
     if (!ctx) return N4M_ERR_NULL_POINTER;
@@ -3078,13 +3082,14 @@ N4M_API n4m_status_t n4m_stats_permdisp(
         // squares around its own group means, never a total minus a part.
         const double f_observed = out_eight[0];
         const double tolerance = std::sqrt(std::numeric_limits<double>::epsilon());
-        n4m_rng_pcg64 rng{};
-        n4m_pcg64_engine_seed(&rng, seed);
+        // One zero-based row permutation per residual shuffle.
         std::vector<int64_t> perm(nn);
         std::vector<long double> means(g);
         int64_t at_least = 0;
         for (int32_t b = 0; b < n_permutations; ++b) {
-            n4m_pcg64_engine_permutation(&rng, perm.data(), n);
+            const auto draw_status = n4m_draws_permutation(draws.c(), "permdisp.residuals",
+                                                           n, perm.data());
+            if (draw_status != N4M_OK) return draw_status;
             std::fill(means.begin(), means.end(), 0.0L);
             long double mean_all = 0.0L;
             for (size_t i = 0; i < nn; ++i) {
@@ -3114,6 +3119,20 @@ N4M_API n4m_status_t n4m_stats_permdisp(
         return fail(ctx, N4M_ERR_OUT_OF_MEMORY, "PERMDISP allocation failed");
     } catch (...) { return fail(ctx, N4M_ERR_INTERNAL, "PERMDISP internal error"); }
 }
+}  // namespace n4m::core
+
+extern "C" {
+
+N4M_API n4m_status_t n4m_stats_permdisp(
+    n4m_context_t* ctx, const n4m_matrix_view_t* X, const int64_t* group_codes,
+    int32_t n_permutations, uint64_t seed, double* distances,
+    double* group_mean_distances, double* out_eight, int64_t* out_two,
+    int32_t* distance_exponent) {
+    auto draws = n4m::core::DrawSource::pcg64(seed);
+    return n4m::core::stats_permdisp(ctx, X, group_codes, n_permutations, draws, distances,
+                                     group_mean_distances, out_eight, out_two, distance_exponent);
+}
+
 N4M_API n4m_status_t n4m_stats_energy_distance(
     n4m_context_t* ctx, const n4m_matrix_view_t* X, const int64_t* group_codes,
     int32_t n_groups, int32_t n_permutations, uint64_t seed, double* energy,

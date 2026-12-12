@@ -52,6 +52,7 @@ def _cell(reference_id, status, native_value, reference_value, reference_ms):
         "id": reference_id,
         "method": "models.ensembles.bagging_pls",
         "reference_id": reference_id,
+        "reference_versions": {"scikit-learn": "1.9.1", "pls": "2.8.5"},
         "status": status,
         "uses_draws": True,
         "data": {"seed": 7, "shape": [30, 12]},

@@ -628,6 +628,27 @@
    },
    "magnitude": "Identical selected sets and max absolute 8.33e-17 in the best RMSECV traces with replayed draws and no repairs.",
    "reproduction": "benchmarks/cross_binding/qualify_selector_published.py::pso_cases"
+  },
+  {
+   "id": "mixup-author-minibatch-weight",
+   "method_id": "augmentation.mixup.mixup",
+   "implementation": {
+    "package": "mixup-cifar10",
+    "version": "eaff31ab397a90fbc0a4aac71fb5311144b3608b",
+    "function": "mixup_data"
+   },
+   "cited_paper": "https://arxiv.org/abs/1710.09412",
+   "aspect": "beta weight scope",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The paper describes shuffling within one minibatch in section 2 and examples of minibatch mixing in section 4.3. The README does not state that mixup_data samples just one coefficient: https://github.com/facebookresearch/mixup-cifar10#readme.",
+   "paper_rule": "Equations 2\u20133 define pairwise convex interpolation. The native default samples a separate coefficient per row, as Keras MixUp does.",
+   "implemented_rule": "The released training function samples a scalar Beta(alpha, alpha) once and broadcasts it to all minibatch pairs.",
+   "native_compatibility": {
+    "per_batch": true
+   },
+   "magnitude": "With the compatibility option and recorded draws, max absolute and relative differences were zero.",
+   "reproduction": "benchmarks/cross_binding/tests/test_stochastic_augmentation_references.py::test_mixup_published_draws"
   }
  ]
 }

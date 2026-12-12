@@ -20,12 +20,15 @@
 #include "core/aom_calibration.hpp"
 #include "core/augmentation/mixup/local_mixup.h"
 #include "core/augmentation/mixup/mixup.h"
+#include "core/augmentation/noise/multiplicative_noise.h"
 #include "core/augmentation/noise/gaussian_noise.h"
 #include "core/common/rng_pcg64.h"
 #include "core/estimator/fit_draws.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
 #include "core/method_result.hpp"
+#include "core/splitters/kbins_stratified.h"
+#include "core/splitters/split_splitter.h"
 #include "core/splitters/kennard_stone.h"
 
 namespace n4m::estimator {
@@ -182,6 +185,12 @@ constexpr DrawAugmenterEntry kDrawAugmenters[] = {
         double* out) {
          return n4m_aug_gaussian_noise_run(d, p.get_double("sigma"), X, rows, cols, out);
      }},
+    {"augmentation.noise.multiplicative_noise",
+     [](const Params& p, n4m_draws* d, const double* X, std::int64_t rows, std::int64_t cols,
+        double* out) {
+         return n4m_aug_multiplicative_noise_run(d, p.get_double("sigma_gain"), X, rows, cols,
+                                                 out);
+     }},
 };
 
 const DrawAugmenterEntry* draw_augmenter(const Params& params) {
@@ -333,6 +342,20 @@ n4m_status_t run_splitter(n4m_context_t* ctx, const Params& params, const FitInp
         if (counted_ks) {
             st = n4m_split_ks_apply_count(static_cast<const double*>(X.data), X.rows, X.cols,
                                           params.get_int("n_train"), &split.result);
+        } else if (in.draw_lengths != nullptr) {
+            auto draws = fit_draws(in, core::DrawSource(spec.seed));
+            st = with_fit_draws(ctx, draws, [&](core::DrawSource& source) {
+                if (e.kind == N4M_SPLITTER_KBINS_STRATIFIED) {
+                    if (Y.cols != 1) return N4M_ERR_SHAPE_MISMATCH;
+                    const n4m_split_kbins_state_t state{
+                        spec.test_size, spec.seed, spec.n_bins, spec.strategy};
+                    return n4m_split_kbins_run(&state, f64(Y), Y.rows, source.c(), &split.result);
+                }
+                const n4m_split_splt_state_t state{spec.test_size, spec.seed};
+                return n4m_split_splt_run(&state, f64(X), X.rows, X.cols, source.c(),
+                                          &split.result);
+            });
+            if (st != N4M_OK) return st;
         } else {
             st = n4m_splitter_run(&spec, e.uses_x ? &X : nullptr, in.Y != nullptr ? &Y : nullptr,
                                   in.groups, in.n_groups, fold, &split.result);
@@ -540,11 +563,13 @@ n4m_status_t run_aug_mixup(n4m_context_t* ctx, const Params& params, const FitIn
         ctx, params, in, out,
         [&](n4m_rng_pcg64* rng, const n4m_matrix_view_t& X, const n4m_matrix_view_t& Y,
             double* x_mixed, double* y_mixed, std::int64_t* partner, double* weight) {
-            const std::unique_ptr<n4m_aug_mixup_state_t, void (*)(n4m_aug_mixup_state_t*)> state(
-                n4m_aug_mixup_state_new(params.get_double("alpha")), n4m_aug_mixup_state_free);
-            if (!state) return N4M_ERR_INVALID_ARGUMENT;
-            return n4m_aug_mixup_apply_impl(state.get(), rng, f64(X), X.rows, X.cols, f64(Y),
-                                            Y.cols, x_mixed, y_mixed, partner, weight);
+            core::DrawSource draws = fit_draws(in, core::DrawSource::pcg64(seed_of(params)));
+            if (!draws.external()) n4m_draws_init_pcg64_borrowed(draws.c(), rng);
+            return with_fit_draws(ctx, draws, [&](core::DrawSource& source) {
+                return n4m_aug_mixup_run(source.c(), rng, params.get_double("alpha"),
+                                         params.get_bool("per_batch"), f64(X), X.rows, X.cols,
+                                         f64(Y), Y.cols, x_mixed, y_mixed, partner, weight);
+            });
         });
 }
 

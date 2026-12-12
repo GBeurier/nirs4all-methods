@@ -23,22 +23,23 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "seeded_numerical_reference_v1"
+    - id: "published_stochastic_v1"
       operation: "augment"
       kind: "independent_reference"
-      reference: "NumPy PCG64 Gaussian gains broadcast across each spectrum."
-      scenario: "Seed 107 on 3x32 Fortran-order and 7x17 C-order matrices with nonlinear, constant, signed and zero channels. Wavelength profiles use an irregular increasing axis."
-      output: "Every augmented channel and unchanged input data."
-      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
-      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_multiplicative_noise_numpy"
+      reference: "time_series_augmentation.scaling 656318d18c0945080c969ce2bf839760880b8d30."
+      scenario: "One channel per spectrum, equivalent to one Gaussian gain per row."
+      output: "All outputs compared in the named parity test."
+      metric: "atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly."
+      test: "benchmarks/cross_binding/tests/test_stochastic_augmentation_references.py:test_multiplicative_noise_published_draws"
 bench:
   bench_id: "augmentation.noise.multiplicative_noise"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Iwana, B. K. & Uchida, S. (2021). An empirical survey of data augmentation for time series classification with neural networks. PLOS ONE 16(7), e0254841. https://doi.org/10.1371/journal.pone.0254841"
+notes: "Multiplies each spectrum by an independent Gaussian gain with mean one and standard deviation sigma_gain. The draws input contains one record of standard normal deviates, in row order."
 c_surface:
   - "n4m_augmentation_multiplicative_noise_apply"
   - "n4m_augmentation_multiplicative_noise_create"
@@ -47,6 +48,8 @@ estimator:
   kind: "procedure"
   adapter: "augmentation_dispatch"
   roles: "[augmenter]"
+  inputs:
+    draws: "optional"
   params:
     - name: "sigma_gain"
       type: "double"

@@ -1375,6 +1375,8 @@ export interface MixupParams {
     seed?: number;
     /** Default false. */
     return_lineage?: boolean;
+    /** Default false. */
+    per_batch?: boolean;
 }
 
 /** Native `augmentation.mixup.mixup` (augmenter). Required inputs: y. */
@@ -1384,6 +1386,7 @@ export class Mixup extends NativeProcedure implements TargetMixingAugmenter {
         alpha: "double",
         seed: "int",
         return_lineage: "bool",
+        per_batch: "bool",
     } as const;
 
     constructor(params: MixupParams = {}) {

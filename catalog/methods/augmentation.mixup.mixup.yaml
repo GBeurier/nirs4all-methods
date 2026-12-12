@@ -23,22 +23,23 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "convex_mixing_law_v1"
+    - id: "published_stochastic_v1"
       operation: "augment"
       kind: "independent_reference"
-      reference: "Zhang et al., ICLR 2018 equations 2–3 (https://openreview.net/forum?id=r1Ddp1-Rb), verified by recovering permutation partners and comparing inferred weights with the SciPy beta CDF."
-      scenario: "Sixteen seeds, 53 nonlinear 11-channel spectra and identity-coded targets. The local profile tests neighborhoods of size 2 and 5."
-      output: "All mixed features, targets, inferred partner indices and weight distribution."
-      metric: "Partner membership checked exactly, absolute tolerance 2e-12 and relative tolerance 2e-13 for spectra and targets, and Kolmogorov distance below 0.075."
-      test: "bindings/python/tests/test_catalog_augmentation_references.py:test_mixup_paper_law"
+      reference: "Keras MixUp 3.13.2. Secondary: facebookresearch/mixup-cifar10 mixup_data with per_batch=true."
+      scenario: "Dense float64 features and numeric targets with a beta weight per row."
+      output: "All outputs compared in the named parity test."
+      metric: "atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly."
+      test: "benchmarks/cross_binding/tests/test_stochastic_augmentation_references.py:test_mixup_published_draws"
 bench:
   bench_id: "augmentation.mixup.mixup"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Zhang, H., Cisse, M., Dauphin, Y. N. & Lopez-Paz, D. (2018). mixup: Beyond Empirical Risk Minimization. International Conference on Learning Representations. https://doi.org/10.48550/arXiv.1710.09412"
+notes: "Runs Keras MixUp with per-row weights by default. Mixes features and numeric targets using the same weight. Per-row mode draws a partner permutation and a beta vector. The per_batch compatibility option follows the authors' training code, which draws one beta coefficient before the partner permutation."
 c_surface:
   - "n4m_augmentation_mixup_apply"
   - "n4m_augmentation_mixup_create"
@@ -49,6 +50,7 @@ estimator:
   roles: "[augmenter]"
   inputs:
     y: "required"
+    draws: "optional"
   params:
     - name: "alpha"
       type: "double"
@@ -60,6 +62,9 @@ estimator:
       optional: true
       min: 0
     - name: "return_lineage"
+      type: "bool"
+      default: false
+    - name: "per_batch"
       type: "bool"
       default: false
 fq_name: "n4m.augmentation.mixup.mixup"

@@ -236,7 +236,7 @@ static n4m_status_t assign_bins(const double* y, int64_t rows,
 static n4m_status_t approximate_mode(const int64_t* class_counts,
                                       int32_t n_classes,
                                       int64_t n_draws,
-                                      n4m_kbins_mt19937_t* rng,
+                                      n4m_kbins_mt19937_t* rng, n4m_draws* draws,
                                       int64_t* out) {
     int64_t total = 0;
     for (int32_t i = 0; i < n_classes; ++i) {
@@ -286,9 +286,20 @@ static n4m_status_t approximate_mode(const int64_t* class_counts,
             if (remainder[i] == best) tied[pos++] = i;
         }
 
-        mt19937_permutation_i64(rng, perm, n_tied);
         const int64_t add_now =
             need_to_add < (int64_t)n_tied ? need_to_add : (int64_t)n_tied;
+        if (draws != NULL) {
+            const n4m_status_t status =
+                n4m_draws_choice(draws, "kbins.tied_classes", n_tied, add_now, 0, perm);
+            if (status != N4M_OK) {
+                free(tied);
+                free(perm);
+                free(remainder);
+                return status;
+            }
+        } else {
+            mt19937_permutation_i64(rng, perm, n_tied);
+        }
         for (int64_t j = 0; j < add_now; ++j) {
             out[tied[perm[j]]] += 1;
         }
@@ -307,6 +318,12 @@ static n4m_status_t approximate_mode(const int64_t* class_counts,
 n4m_status_t n4m_split_kbins_apply(const n4m_split_kbins_state_t* state,
                                     const double* y, int64_t rows,
                                     n4m_split_result_t* out) {
+    return n4m_split_kbins_run(state, y, rows, NULL, out);
+}
+
+n4m_status_t n4m_split_kbins_run(const n4m_split_kbins_state_t* state,
+                                    const double* y, int64_t rows,
+                                    n4m_draws* draws, n4m_split_result_t* out) {
     if (state == NULL || y == NULL || out == NULL) {
         return N4M_ERR_NULL_POINTER;
     }
@@ -381,7 +398,7 @@ n4m_status_t n4m_split_kbins_apply(const n4m_split_kbins_state_t* state,
     n4m_kbins_mt19937_t rng;
     mt19937_seed(&rng, (uint32_t)state->seed);
 
-    st = approximate_mode(class_counts, n_classes, n_train, &rng, n_i);
+    st = approximate_mode(class_counts, n_classes, n_train, &rng, draws, n_i);
     if (st != N4M_OK) {
         free(bin_of_sample); free(bin_offset); free(bin_list);
         free(class_counts); free(class_starts); free(n_i); free(t_i);
@@ -390,7 +407,7 @@ n4m_status_t n4m_split_kbins_apply(const n4m_split_kbins_state_t* state,
     for (int32_t i = 0; i < n_classes; ++i) {
         t_i[i] = class_counts[i] - n_i[i];
     }
-    st = approximate_mode(t_i, n_classes, n_test, &rng, t_i);
+    st = approximate_mode(t_i, n_classes, n_test, &rng, draws, t_i);
     if (st != N4M_OK) {
         free(bin_of_sample); free(bin_offset); free(bin_list);
         free(class_counts); free(class_starts); free(n_i); free(t_i);
@@ -405,15 +422,15 @@ n4m_status_t n4m_split_kbins_apply(const n4m_split_kbins_state_t* state,
     }
     int64_t train_pos = 0;
     int64_t test_pos = 0;
-    for (int32_t i = 0; i < n_classes; ++i) {
-        int64_t* perm = (int64_t*)malloc((size_t)class_counts[i] * sizeof(int64_t));
-        if (perm == NULL) {
-            n4m_split_result_free(out);
-            free(bin_of_sample); free(bin_offset); free(bin_list);
-            free(class_counts); free(class_starts); free(n_i); free(t_i);
-            return N4M_ERR_OUT_OF_MEMORY;
+    int64_t* perm = (int64_t*)malloc((size_t)rows * sizeof(int64_t));
+    if (perm == NULL) st = N4M_ERR_OUT_OF_MEMORY;
+    for (int32_t i = 0; st == N4M_OK && i < n_classes; ++i) {
+        if (draws != NULL) {
+            st = n4m_draws_permutation(draws, "kbins.class", class_counts[i], perm);
+            if (st != N4M_OK) break;
+        } else {
+            mt19937_permutation_i64(&rng, perm, class_counts[i]);
         }
-        mt19937_permutation_i64(&rng, perm, class_counts[i]);
         for (int64_t j = 0; j < n_i[i]; ++j) {
             out->train_idx[train_pos++] =
                 bin_list[class_starts[i] + perm[j]];
@@ -422,12 +439,26 @@ n4m_status_t n4m_split_kbins_apply(const n4m_split_kbins_state_t* state,
             out->test_idx[test_pos++] =
                 bin_list[class_starts[i] + perm[n_i[i] + j]];
         }
-        free(perm);
     }
-    mt19937_shuffle_i64(&rng, out->train_idx, n_train);
-    mt19937_shuffle_i64(&rng, out->test_idx, n_test);
+    if (st == N4M_OK && draws != NULL) {
+        st = n4m_draws_permutation(draws, "kbins.train", n_train, perm);
+        if (st == N4M_OK) {
+            for (int64_t i = 0; i < n_train; ++i) bin_list[i] = out->train_idx[perm[i]];
+            memcpy(out->train_idx, bin_list, (size_t)n_train * sizeof(int64_t));
+            st = n4m_draws_permutation(draws, "kbins.test", n_test, perm);
+        }
+        if (st == N4M_OK) {
+            for (int64_t i = 0; i < n_test; ++i) bin_list[i] = out->test_idx[perm[i]];
+            memcpy(out->test_idx, bin_list, (size_t)n_test * sizeof(int64_t));
+        }
+    } else if (st == N4M_OK) {
+        mt19937_shuffle_i64(&rng, out->train_idx, n_train);
+        mt19937_shuffle_i64(&rng, out->test_idx, n_test);
+    }
+    if (st != N4M_OK) n4m_split_result_free(out);
+    free(perm);
 
     free(bin_of_sample); free(bin_offset); free(bin_list);
     free(class_counts); free(class_starts); free(n_i); free(t_i);
-    return N4M_OK;
+    return st;
 }

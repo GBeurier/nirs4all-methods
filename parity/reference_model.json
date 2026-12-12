@@ -278,13 +278,27 @@
   "augmentation.mixup.mixup": {
    "stochastic": true,
    "primary": {
-    "id": "python-numpy-reference-pcg64mixup",
+    "id": "python-keras-mixup",
     "language": "Python",
-    "implementation": "numpy_reference.PCG64Mixup",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
+    "implementation": "Keras MixUp",
+    "version": "3.13.2",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "domain": "Dense float64 features and numeric targets with a beta weight per row."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-zhang-mixup-data",
+     "language": "Python",
+     "implementation": "facebookresearch/mixup-cifar10 mixup_data",
+     "version": "eaff31ab397a90fbc0a4aac71fb5311144b3608b",
+     "match": [],
+     "evidence": "campaign",
+     "status": "equivalent-on-domain",
+     "draws": "injection-required",
+     "domain": "per_batch=true, torch 2.10.0+cpu, numeric labels mixed with the returned loss coefficient."
+    }
+   ]
   },
   "augmentation.noise.gaussian_noise": {
    "stochastic": true,
@@ -324,11 +338,13 @@
   "augmentation.noise.multiplicative_noise": {
    "stochastic": true,
    "primary": {
-    "id": "python-numpy-reference-multiplicativenoise",
+    "id": "python-uchida-scaling",
     "language": "Python",
-    "implementation": "numpy_reference.MultiplicativeNoise",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
+    "implementation": "time_series_augmentation.scaling",
+    "version": "656318d18c0945080c969ce2bf839760880b8d30",
+    "basis": "authors-code",
+    "draws": "injection-required",
+    "domain": "One channel per spectrum, equivalent to one Gaussian gain per row."
    },
    "secondaries": []
   },
@@ -520,13 +536,15 @@
    "secondaries": []
   },
   "augmentation.splines.spline_smoothing": {
-   "stochastic": true,
+   "stochastic": false,
    "primary": {
-    "id": "python-scipy-reference-splinesmoothing",
+    "id": "python-scipy-univariate-spline",
     "language": "Python",
-    "implementation": "scipy_reference.SplineSmoothing",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
+    "implementation": "SciPy UnivariateSpline",
+    "version": "1.17.1",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Finite spectra with at least four channels."
    },
    "secondaries": []
   },
@@ -953,11 +971,13 @@
   "diagnostics.permdisp": {
    "stochastic": true,
    "primary": {
-    "id": "python-numpy-centroid-distances-and-residual-permutation-sci",
-    "language": "Python",
-    "implementation": "NumPy centroid distances and residual permutation; SciPy one-way ANOVA",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
+    "id": "r-vegan-betadisper-permutest",
+    "language": "R",
+    "implementation": "vegan::betadisper and permutest",
+    "version": "2.7.3",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "domain": "Euclidean centroid distances, bias.adjust=FALSE, valid observed ANOVA."
    },
    "secondaries": []
   },
@@ -4228,8 +4248,10 @@
     "id": "python-sklearn-kbinsdiscretizer-and-stratifiedshufflesplit",
     "language": "Python",
     "implementation": "sklearn KBinsDiscretizer and StratifiedShuffleSplit",
-    "basis": "composed-primitives",
-    "draws": "injection-required"
+    "version": "1.9.1",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "domain": "One finite response column. Uniform bins or quantile bins with quantile_method=linear and subsample=None."
    },
    "secondaries": []
   },
@@ -4281,12 +4303,13 @@
   "splitters.split_splitter": {
    "stochastic": true,
    "primary": {
-    "id": "python-twinning-twin-with-shared-starting-row",
-    "language": "Python",
-    "implementation": "twinning::twin with shared starting row",
+    "id": "r-twinning-twin",
+    "language": "R",
+    "implementation": "twinning::twin",
+    "version": "1.1",
     "basis": "authors-code",
-    "draws": "shared-draws",
-    "provenance": "R twinning::twin (Vakayil & Joseph)"
+    "draws": "injection-required",
+    "domain": "At least one varying column and no ambiguous distance ties, with test count ceil(n/r) for the corresponding integer r."
    },
    "secondaries": []
   },

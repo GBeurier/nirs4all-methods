@@ -23,14 +23,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "independent_split_v1"
+    - id: "published_stochastic_v1"
       operation: "split"
       kind: "independent_reference"
-      reference: "scikit-learn 1.4.2 KBinsDiscretizer with three bins and StratifiedShuffleSplit with explicit test_size and random_state."
-      scenario: "Three sample counts, uniform and quantile binning, two seeds and positively shifted skewed targets."
-      output: "Exact calibration and test index arrays including their shuffled ordering."
-      metric: "Exact integer row indices."
-      test: "bindings/python/tests/test_catalog_splitter_references.py:test_kbins_matches_sklearn_stratification"
+      reference: "sklearn KBinsDiscretizer and StratifiedShuffleSplit 1.9.1."
+      scenario: "One finite response column. Uniform bins or quantile bins with quantile_method=linear and subsample=None."
+      output: "All outputs compared in the named parity test."
+      metric: "atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly."
+      test: "benchmarks/cross_binding/tests/test_stochastic_splitter_references.py:test_sklearn_kbins_draws"
 bench:
   bench_id: "splitters.kbins_stratified"
   registry_entry: null
@@ -38,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "Bins a single response column, then uses a stratified shuffle split. Draw records follow scikit-learn: positions among tied classes, one permutation per occupied class and then train and test order permutations."
 c_surface:
   - "n4m_model_selection_kbins_stratified_create"
   - "n4m_model_selection_kbins_stratified_destroy"
@@ -49,6 +49,7 @@ estimator:
   roles: "[splitter]"
   inputs:
     y: "required"
+    draws: "optional"
   params:
     - name: "test_size"
       type: "double"

@@ -31,6 +31,12 @@ void n4m_split_splt_state_free(n4m_split_splt_state_t* state) {
 n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
                                    const double* X, int64_t rows, int64_t cols,
                                    n4m_split_result_t* out) {
+    return n4m_split_splt_run(state, X, rows, cols, NULL, out);
+}
+
+n4m_status_t n4m_split_splt_run(const n4m_split_splt_state_t* state,
+                                   const double* X, int64_t rows, int64_t cols,
+                                   n4m_draws* draws, n4m_split_result_t* out) {
     if (state == NULL || X == NULL || out == NULL) {
         return N4M_ERR_NULL_POINTER;
     }
@@ -105,13 +111,21 @@ n4m_status_t n4m_split_splt_apply(const n4m_split_splt_state_t* state,
     }
     free(keep_col);
 
-    /* Step 2: pick starting index u1 = floor(uniform01 * N). */
-    n4m_rng_pcg64 rng;
-    n4m_pcg64_engine_seed(&rng, state->seed);
-    const double u_start = n4m_split_rng_uniform01(&rng);
-    int64_t current = (int64_t)floor(u_start * (double)rows);
-    if (current < 0) current = 0;
-    if (current >= rows) current = rows - 1;
+    int64_t current;
+    if (draws != NULL) {
+        const n4m_status_t status =
+            n4m_draws_integers(draws, "twinning.start", 0, rows, &current, 1);
+        if (status != N4M_OK) {
+            free(Xz);
+            return status;
+        }
+    } else {
+        n4m_rng_pcg64 rng;
+        n4m_pcg64_engine_seed(&rng, state->seed);
+        const double u_start = n4m_split_rng_uniform01(&rng);
+        current = (int64_t)floor(u_start * (double)rows);
+        if (current >= rows) current = rows - 1;
+    }
 
     const int64_t n_twin = n_test;
     int64_t* twin_idx = (int64_t*)malloc((size_t)n_twin * sizeof(int64_t));

@@ -442,9 +442,12 @@ n4m_status_t run_permdisp(n4m_context_t* ctx, const Params& params, const FitInp
     double eight[8];
     std::int64_t two[2];
     std::int32_t exponent = 0;
-    const n4m_status_t st = n4m_stats_permdisp(
-        ctx, &X, in.groups, int32_param(params, "n_permutations"), seed_of(params),
-        distances.data(), group_means.data(), eight, two, &exponent);
+    auto draws = fit_draws(in, core::DrawSource::pcg64(seed_of(params)));
+    const n4m_status_t st = with_fit_draws(ctx, draws, [&](core::DrawSource& source) {
+        return core::stats_permdisp(
+            ctx, &X, in.groups, int32_param(params, "n_permutations"), source,
+            distances.data(), group_means.data(), eight, two, &exponent);
+    });
     if (st != N4M_OK) return st;
     DenseCodes ids = dense_codes(in.groups, X.rows);
     group_means.resize(ids.ids.size());

@@ -1300,6 +1300,7 @@ class Mixup(NativeAugmenter):
         "alpha": "double",
         "seed": "int",
         "return_lineage": "bool",
+        "per_batch": "bool",
     }
 
     def __init__(
@@ -1308,10 +1309,12 @@ class Mixup(NativeAugmenter):
         alpha=0.2,
         seed=None,
         return_lineage=False,
+        per_batch=False,
     ) -> None:
         self.alpha = alpha
         self.seed = seed
         self.return_lineage = return_lineage
+        self.per_batch = per_batch
 
 
 class GaussianNoise(NativeAugmenter):

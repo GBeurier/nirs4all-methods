@@ -26,6 +26,7 @@
 
 #include "n4m/n4m.h"
 
+#include "core/common/draws.h"
 #include "core/common/rng_pcg64.h"
 
 #ifdef __cplusplus
@@ -46,6 +47,15 @@ n4m_status_t n4m_aug_mixup_apply_impl(const n4m_aug_mixup_state_t* state,
                                       const double* Y, int64_t y_cols,
                                       double* out, double* out_y,
                                       int64_t* out_partner, double* out_weight);
+
+/* Per-row draws: partner permutation then rows beta weights.
+ * Per-batch draws: one beta weight then the partner permutation. */
+n4m_status_t n4m_aug_mixup_run(n4m_draws* draws, n4m_rng_pcg64* rng,
+                              double alpha, int per_batch,
+                              const double* X, int64_t rows, int64_t cols,
+                              const double* Y, int64_t y_cols,
+                              double* out, double* out_y,
+                              int64_t* out_partner, double* out_weight);
 
 /* dst[i] = lam[i] * src[i] + (1 - lam[i]) * src[partner[i]] over row-major
  * rows x cols; dst may alias src. */

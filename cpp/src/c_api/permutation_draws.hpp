@@ -28,4 +28,10 @@ n4m_status_t stats_permanova_freedman_lane(n4m_context_t* ctx, const n4m_matrix_
                                            double* out_fourteen, std::int64_t* out_two,
                                            std::int32_t* ss_exponent);
 
+n4m_status_t stats_permdisp(n4m_context_t* ctx, const n4m_matrix_view_t* X,
+                            const std::int64_t* group_codes, std::int32_t n_permutations,
+                            DrawSource& draws, double* distances, double* group_mean_distances,
+                            double* out_eight, std::int64_t* out_two,
+                            std::int32_t* distance_exponent);
+
 }  // namespace n4m::core

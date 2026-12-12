@@ -74,7 +74,7 @@ def reference_run(method: str, cell: dict, scope: str) -> dict:
         )
         identifier = f"cli-secondary-{entry['id']}"
         role = reference_model.SECONDARY
-    return {
+    run = {
         "id": identifier,
         "role": "reference",
         "reference_role": role,
@@ -87,6 +87,14 @@ def reference_run(method: str, cell: dict, scope: str) -> dict:
         "versions": cell.get("reference_versions", {}),
         "output": output(cell["outputs"]["reference"]),
     }
+    versions = cell.get("reference_versions", {})
+    version_key = {
+        "python-scikit-learn-baggingregressor": "scikit-learn",
+        "r-r-pls-simpls-fit-on-matched-bootstrap-draws": "pls",
+    }.get(entry["id"])
+    if version_key in versions:
+        run["version"] = versions[version_key].replace("2.8.5", "2.8-5")
+    return run
 
 
 def scopes(artifact: dict) -> dict[tuple, list[dict]]:

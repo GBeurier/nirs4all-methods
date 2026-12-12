@@ -694,8 +694,8 @@ n4m_local_mixup <- function(alpha = 0.2, k_neighbors = 5L, seed = NULL, return_l
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_mixup <- function(alpha = 0.2, seed = NULL, return_lineage = FALSE) {
-  .n4m_estimator("augmentation.mixup.mixup", c("augmenter"), list(alpha = alpha, seed = seed, return_lineage = return_lineage))
+n4m_mixup <- function(alpha = 0.2, seed = NULL, return_lineage = FALSE, per_batch = FALSE) {
+  .n4m_estimator("augmentation.mixup.mixup", c("augmenter"), list(alpha = alpha, seed = seed, return_lineage = return_lineage, per_batch = per_batch))
 }
 
 #' @rdname n4m_estimator_role_constructors

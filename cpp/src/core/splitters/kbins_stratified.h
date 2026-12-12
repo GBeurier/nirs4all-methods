@@ -25,6 +25,7 @@
 
 #include "n4m/n4m.h"
 #include "split_common.h"
+#include "core/common/draws.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -54,6 +55,11 @@ void n4m_split_kbins_state_free(n4m_split_kbins_state_t* state);
 n4m_status_t n4m_split_kbins_apply(const n4m_split_kbins_state_t* state,
                                     const double* y, int64_t rows,
                                     n4m_split_result_t* out);
+
+/* Record positions among tied classes, bin permutations, then train/test permutations. */
+n4m_status_t n4m_split_kbins_run(const n4m_split_kbins_state_t* state,
+                                    const double* y, int64_t rows,
+                                    n4m_draws* draws, n4m_split_result_t* out);
 
 #ifdef __cplusplus
 }
