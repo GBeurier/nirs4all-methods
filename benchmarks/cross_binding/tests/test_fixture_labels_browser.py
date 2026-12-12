@@ -136,10 +136,9 @@ def test_table_titles_use_short_names_but_keep_raw_dataset_values(browser, publi
     page = open_method(browser, published, "preprocessing.scatter.snv")
     try:
         names = {c.get_attribute("data-value"): c.inner_text().strip() for c in page.locator(CAPSULE).all()}
-        title = page.locator(".n4c-fixture-row .n4c-fx-title").first.inner_text().strip()
-        assert title in names.values()
+        title = page.locator(".n4c-fixture-row .n4c-fx-title").first.text_content().strip()
         raw_group = page.locator(".n4c-fixture-row").first.locator("xpath=ancestor-or-self::*[@data-fixture][1]").get_attribute("data-fixture")
-        assert raw_group in names
+        assert title == names[raw_group]
     finally:
         page.close()
 

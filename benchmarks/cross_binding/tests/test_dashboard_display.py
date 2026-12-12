@@ -44,6 +44,8 @@ def test_served_comparison_browser(published):
 
     with urlopen(f"{published}/") as response:
         home = response.read()
+    with urlopen(f"{published}/matrix.html") as response:
+        catalog_page = response.read()
     has_campaign = b'id="method-comparison"' in home
     has_receipts = b'value="predict"' in home
     for path in ("bench-data.json", "comparison-archive.json"):
@@ -55,6 +57,9 @@ def test_served_comparison_browser(published):
         try:
             if has_campaign:
                 check_campaign_pages(page, published)
+                return
+            if b'id="method-comparison"' in catalog_page:
+                check_dedicated_catalog(page, published)
                 return
             page.goto(f"{published}/matrix.html?evidence=predict")
             with urlopen(f"{published}/_static/comparison-{'predict' if has_receipts else 'catalog'}.json") as response:
@@ -85,6 +90,37 @@ def test_served_comparison_browser(published):
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         finally:
             browser.close()
+
+
+def check_dedicated_catalog(page, published):
+    from playwright.sync_api import expect
+
+    with urlopen(f"{published}/_static/comparison-catalog.json") as response:
+        method_ids = {method["id"] for method in json.load(response)["methods"]}
+    page.goto(f"{published}/matrix.html")
+    cards = page.locator("#method-comparison article[data-algo]")
+    expect(cards).to_have_count(len(method_ids))
+    assert set(cards.evaluate_all("cards => cards.map(card => card.dataset.algo)")) == method_ids
+    expect(page.locator("#anchored-catalog-count")).to_have_text(
+        f"{len(method_ids)} of {len(method_ids)} methods"
+    )
+    search = page.get_by_role("searchbox")
+    method = "models.pls.pls_regression"
+    search.fill(method)
+    card = cards.locator(f"xpath=self::*[@data-algo='{method}']")
+    expect(cards.filter(visible=True)).to_have_count(1)
+    expect(card).to_be_visible()
+    documentation = card.locator("a.method-link")
+    documentation.focus()
+    page.keyboard.press("Enter")
+    expect(page).to_have_url(re.compile(r"/methods/models_pls_pls_regression\.html$"))
+
+    page.goto(f"{published}/validation.html")
+    rows = page.locator("tr[data-method]")
+    expect(rows).to_have_count(len(method_ids))
+    assert set(rows.evaluate_all("rows => rows.map(row => row.dataset.method)")) == method_ids
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
 def check_campaign_pages(page, published):

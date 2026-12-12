@@ -1,7 +1,7 @@
 """Published-reference qualification of the stochastic selectors.
 
-Each test runs the first harness cell of one selector against its reference
-with the reference's recorded draws injected into the native fit. A test
+Each test runs one published cell with the reference's recorded draws injected
+into the native fit. A test
 skips only when its reference tool (R plsVarSel, Octave, pyswarms) or its
 unredistributable authors' sources are absent.
 """
@@ -61,62 +61,33 @@ needs_pyswarms = pytest.mark.skipif(
 )
 
 
-def _assert_pass(method: str, reference_prefix: str = "") -> None:
-    case = next(
-        c
-        for c in q.all_cases()
-        if c.method == method and c.reference.startswith(reference_prefix)
-    )
+REFERENCE_EXECUTABLES = {
+    "selection.bve": needs_plsvarsel,
+    "selection.rep": needs_plsvarsel,
+    "selection.ipw": needs_plsvarsel,
+    "selection.st": needs_plsvarsel,
+    "selection.cars": needs_octave,
+    "selection.random_frog": needs_octave,
+    "selection.stability": needs_octave,
+    "selection.ga": needs_octave,
+    "selection.vissa": needs_octave,
+}
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(case, id=case.id, marks=REFERENCE_EXECUTABLES[case.method])
+        for case in q.all_cases()
+        if case.method in REFERENCE_EXECUTABLES and case.uses_draws
+    ],
+)
+def test_published_selector_draw_replay(case: q.Case) -> None:
     cell = q.run_case(case)
     if cell["status"] == "skipped":
         pytest.skip(cell["reason"])
     assert cell["status"] == "pass", cell
     assert cell["n_draw_records"] > 0
-
-
-@needs_plsvarsel
-def test_bve_plsvarsel() -> None:
-    _assert_pass("selection.bve")
-
-
-@needs_plsvarsel
-def test_rep_plsvarsel() -> None:
-    _assert_pass("selection.rep")
-
-
-@needs_plsvarsel
-def test_ipw_plsvarsel() -> None:
-    _assert_pass("selection.ipw")
-
-
-@needs_plsvarsel
-def test_st_plsvarsel() -> None:
-    _assert_pass("selection.st")
-
-
-@needs_octave
-def test_cars_libpls() -> None:
-    _assert_pass("selection.cars")
-
-
-@needs_octave
-def test_random_frog_libpls() -> None:
-    _assert_pass("selection.random_frog")
-
-
-@needs_octave
-def test_stability_libpls_mcuvepls() -> None:
-    _assert_pass("selection.stability")
-
-
-@needs_octave
-def test_ga_leardi_gapls() -> None:
-    _assert_pass("selection.ga")
-
-
-@needs_octave
-def test_vissa_authors_code() -> None:
-    _assert_pass("selection.vissa")
 
 
 @needs_octave
