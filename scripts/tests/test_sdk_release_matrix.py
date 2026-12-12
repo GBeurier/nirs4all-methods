@@ -1690,7 +1690,7 @@ def interval_scopes(matrix):
     return {scope["id"]: scope for scope in matrix["methods"][INTERVAL]["scopes"]}
 
 
-def third_party_gaps(matrix):
+def secondary_reference_gaps(matrix):
     return sorted((gap["scope"], gap["route"], gap["status"]) for gap in matrix["methods"][INTERVAL]["gaps"]
                   if gap["kind"] == "third_party")
 
@@ -1721,7 +1721,7 @@ def test_a_proven_interval_generator_scope_does_not_owe_the_supervised_selection
     assert selector["third_parties"]["r:pls"]["status"] == "covered"
     assert selector["third_parties"]["r:mdatools"]["status"] == "missing"
     assert "applicability" not in selector["third_parties"]["r:mdatools"]
-    assert third_party_gaps(matrix) == [("sel", "r:mdatools", "missing")]
+    assert secondary_reference_gaps(matrix) == [("sel", "r:mdatools", "missing")]
     assert matrix["summary"]["method_operations"] == {INTERVAL: {"interval_generator": 1, "interval_select": 1}}
     # NumPy is the generator's own reference: covered but never declared natively, so it was never an obligation.
     assert matrix["summary"]["cells"]["third_party"] == {
@@ -1753,7 +1753,7 @@ def test_an_unproven_or_wrong_scope_keeps_the_comparators_required(tmp_path, var
     assert scope["method_operation"]["name"] is None and scope["method_operation"]["unproven"], variant
     for party in ("r:mdatools", "r:pls"):
         assert scope["third_parties"][party]["status"] == "missing" and "applicability" not in scope["third_parties"][party]
-    assert third_party_gaps(matrix) == [("gen", "r:mdatools", "missing"), ("gen", "r:pls", "missing"),
+    assert secondary_reference_gaps(matrix) == [("gen", "r:mdatools", "missing"), ("gen", "r:pls", "missing"),
                                         ("sel", "r:mdatools", "missing")]
     assert matrix["summary"]["method_operations"] == {INTERVAL: {"interval_select": 1, "unproven": 1}}
 
@@ -1763,7 +1763,7 @@ def test_a_scope_is_never_classified_by_its_name_or_path(tmp_path):
     matrix = interval_evidence(tmp_path, generator=[{"id": "interval7-step0", "operator": "interval_transform"}])
     scope = interval_scopes(matrix)["gen"]
     assert scope["method_operation"]["name"] is None
-    assert third_party_gaps(matrix)[:2] == [("gen", "r:mdatools", "missing"), ("gen", "r:pls", "missing")]
+    assert secondary_reference_gaps(matrix)[:2] == [("gen", "r:mdatools", "missing"), ("gen", "r:pls", "missing")]
 
 
 def test_an_existing_archive_of_a_not_applicable_comparator_keeps_its_raw_result(tmp_path):
@@ -1773,7 +1773,7 @@ def test_an_existing_archive_of_a_not_applicable_comparator_keeps_its_raw_result
     assert cell["applicability"]["reason"] == "not_applicable"
     # r:pls has no archive: only that absent cell stops being owed.
     assert interval_scopes(matrix)["gen"]["third_parties"]["r:pls"]["status"] == "missing_not_applicable"
-    assert third_party_gaps(matrix) == [("sel", "r:mdatools", "missing")]
+    assert secondary_reference_gaps(matrix) == [("sel", "r:mdatools", "missing")]
 
 
 def test_a_comparator_the_declaration_does_not_name_stays_required_on_every_operation():

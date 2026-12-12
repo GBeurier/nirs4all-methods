@@ -2667,7 +2667,7 @@ def collect_live_spectral_witnesses(output: Path, core_sdk: Path, node: str) -> 
         }
         recipes = profile.alternatives()
         if profile.reference == "BEADS toolbox.beads":
-            third_party = recipe_alternatives(recipes[0]["recipe"], "transform", [{
+            library_recipe = recipe_alternatives(recipes[0]["recipe"], "transform", [{
                 "id": "pybaselines-beads",
                 "role": "third_party",
                 "implementation": {
@@ -2675,7 +2675,7 @@ def collect_live_spectral_witnesses(output: Path, core_sdk: Path, node: str) -> 
                     "params": {**BEADS_PARAMS, "freq_cutoff": 0.005, "fit_parabola": True},
                 },
             }])
-            recipes.extend(third_party)
+            recipes.extend(library_recipe)
         runs = []
         for recipe in recipes:
             result, route, elapsed = sdk_transform(case_id, inputs, recipe["recipe"])

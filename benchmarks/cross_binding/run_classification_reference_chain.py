@@ -31,6 +31,7 @@ from benchmarks.cross_binding.classification_third_party import (
     MGCV_LOGISTIC,
     PROFILES_BY_RUN,
     Recorder,
+    classification_library_recipe,
     cpp_archive,
     declared_tolerance,
     direct_blocks,
@@ -39,7 +40,6 @@ from benchmarks.cross_binding.classification_third_party import (
     observation_of,
     outputs_sha256,
     python_identity,
-    third_party_recipe,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
     classification_check,
@@ -83,12 +83,12 @@ def run_case(root: Path, method: str, case: dict, core_sdk: Path, node: str) -> 
     if hashlib.sha256((json.dumps(inputs, ensure_ascii=False, allow_nan=False, indent=2) + "\n").encode()
                       ).hexdigest() != primary["dataset_sha256"]:
         raise ValueError(f"{label}: the archived dataset does not reserialize to its own bytes")
-    recipe = third_party_recipe(primary["recipe"], PROFILE)
+    recipe = classification_library_recipe(primary["recipe"], PROFILE)
     step = recipe["pipeline"][1]
     declared = step["observation"]
     tolerance = declared_tolerance(case)
     recorder = Recorder(PROFILE, np.array(inputs["fit"]["x"]), np.array(inputs["evaluate"]["x"]))
-    blocks, engine_receipt, elapsed = sdk_classify(scenario, inputs, recipe, third_party=recorder)
+    blocks, engine_receipt, elapsed = sdk_classify(scenario, inputs, recipe, library_factory=recorder)
     expected = ["prediction_labels"] + ([] if declared == "prediction_labels" else [declared])
     if [block["name"] for block in blocks] != expected:
         raise ValueError(f"{label}: the chain returned {[block['name'] for block in blocks]}, expected {expected}")

@@ -218,7 +218,7 @@ def r_measurement(args: argparse.Namespace, profile: str, scope: dict, protocol:
 def seal_run(measurement: dict, scope: dict, profile: str, proof: dict, tarball: str, note: str | None,
              pins: ev.Pins) -> tuple[dict, dict]:
     """The third-party run of one measured protocol and its comparison with the scope's reference."""
-    run = ev.third_party_run(measurement, scope["dataset"], profile, owner_proof=proof, sdk_tarball_sha256=tarball,
+    run = ev.external_reference_run(measurement, scope["dataset"], profile, owner_proof=proof, sdk_tarball_sha256=tarball,
                              pins=pins)
     protocol = ev.km_protocol(profile, measurement) if ev.PROFILES[profile]["family"] == ev.KM_FAMILY else None
     comparison = ev.scope_comparison(profile, run["outputs"][0]["values"], scope["reference"], atol=scope["atol"],

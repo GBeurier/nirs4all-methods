@@ -436,7 +436,7 @@ def archived_base(runner, results, legacy_third_party=True):
 
 def test_a_refresh_replaces_a_false_shape_only_when_the_live_run_selects_the_same_columns(fake_runner):
     runner, state = fake_runner
-    fresh = runner.experiment(METHOD, "library", third_party=True)
+    fresh = runner.experiment(METHOD, "library", secondary_references=True)
     # The three variable_select cells x two shapes, each with one stock alternative.
     assert len(fresh["cases"]) == 6 and all(len(case["runs"]) == 3 for case in fresh["cases"])
     base = archived_base(runner, fresh)
@@ -446,12 +446,12 @@ def test_a_refresh_replaces_a_false_shape_only_when_the_live_run_selects_the_sam
 
     # Without the flag every archive is replayed verbatim and nothing runs live.
     state["calls"].clear()
-    replayed = runner.experiment(METHOD, "library", third_party=True, base=base)
+    replayed = runner.experiment(METHOD, "library", secondary_references=True, base=base)
     assert state["calls"] == [] and all("reused_archive_sha256" in run for case in replayed["cases"] for run in case["runs"])
     assert replayed["shape_refresh"] == []
 
     # With the flag only the third-party runs execute, with the true shape, and agree with the archive.
-    refreshed = runner.experiment(METHOD, "library", third_party=True, base=base, refresh_shape=True)
+    refreshed = runner.experiment(METHOD, "library", secondary_references=True, base=base, refresh_shape=True)
     assert sorted(operand for _, operand, _ in state["calls"]) == ["third_party"] * 6
     assert {shape for *_, shape in state["calls"]} == {48, 58}
     assert {entry["status"] for entry in refreshed["shape_refresh"]} == {"refreshed"}
@@ -468,7 +468,7 @@ def test_a_refresh_replaces_a_false_shape_only_when_the_live_run_selects_the_sam
     # A live run that selects other columns never replaces the archive: it is replayed unchanged and isolated, with the
     # parameters it asserted.
     state["third_party_columns"] = [2, 3]
-    isolated = runner.experiment(METHOD, "library", third_party=True, base=base, refresh_shape=True)
+    isolated = runner.experiment(METHOD, "library", secondary_references=True, base=base, refresh_shape=True)
     assert {entry["status"] for entry in isolated["shape_refresh"]} == {"isolated"}
     assert all("selected different columns" in entry["reason"] for entry in isolated["shape_refresh"])
     for case in isolated["cases"]:
@@ -479,17 +479,17 @@ def test_a_refresh_replaces_a_false_shape_only_when_the_live_run_selects_the_sam
 
 def test_a_run_that_already_records_the_true_shape_is_replayed_and_never_refreshed(fake_runner):
     runner, state = fake_runner
-    fresh = runner.experiment(METHOD, "library", third_party=True)
+    fresh = runner.experiment(METHOD, "library", secondary_references=True)
     base = archived_base(runner, fresh, legacy_third_party=False)
     state["calls"].clear()
-    again = runner.experiment(METHOD, "library", third_party=True, base=base, refresh_shape=True)
+    again = runner.experiment(METHOD, "library", secondary_references=True, base=base, refresh_shape=True)
     assert state["calls"] == [] and again["shape_refresh"] == []
     assert all("reused_archive_sha256" in run for case in again["cases"] for run in case["runs"])
 
 
 def test_a_live_failure_isolates_the_archive_instead_of_losing_it(fake_runner, monkeypatch):
     runner, _ = fake_runner
-    base = archived_base(runner, runner.experiment(METHOD, "library", third_party=True))
+    base = archived_base(runner, runner.experiment(METHOD, "library", secondary_references=True))
     real = runner.sdk_select
 
     def failing(scenario, inputs, recipe_value, **kwargs):
@@ -498,13 +498,13 @@ def test_a_live_failure_isolates_the_archive_instead_of_losing_it(fake_runner, m
         return real(scenario, inputs, recipe_value, **kwargs)
 
     monkeypatch.setattr(runner, "sdk_select", failing)
-    outcome = runner.experiment(METHOD, "library", third_party=True, base=base, refresh_shape=True)
+    outcome = runner.experiment(METHOD, "library", secondary_references=True, base=base, refresh_shape=True)
     assert {e["status"] for e in outcome["shape_refresh"]} == {"isolated"}
     assert all("the live run with the true shape failed: RuntimeError: Octave is not available" == e["reason"]
                for e in outcome["shape_refresh"])
     # The same failure without an archive to fall back on is an error, not a silent skip.
     with pytest.raises(RuntimeError, match="Octave is not available"):
-        runner.experiment(METHOD, "library", third_party=True)
+        runner.experiment(METHOD, "library", secondary_references=True)
 
 
 # --- explicit reasons the VIP and biPLS alternatives stay alternatives ---------------------------------------------------

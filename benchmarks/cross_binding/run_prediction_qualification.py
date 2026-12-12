@@ -1629,11 +1629,11 @@ def main() -> int:
     )
     parser.add_argument(
         "--third-party",
-        action="store_true",
+        dest="secondary_references", action="store_true",
         help="Measure independent R and Python libraries in paired SDK recipes",
     )
     args = parser.parse_args()
-    if args.third_party and (
+    if args.secondary_references and (
         args.additional_models
         or args.r_latent
         or args.kernel_continuum
@@ -1728,7 +1728,7 @@ def main() -> int:
     observations = []
     active_profile = (
         "third-party"
-        if args.third_party
+        if args.secondary_references
         else "explicit-solvers"
         if args.explicit_solvers
         else "kernel-continuum"
@@ -1770,14 +1770,14 @@ def main() -> int:
             else case.id in args.scenario
         )
     }
-    if args.third_party:
+    if args.secondary_references:
         runtime["ikpls"] = version("ikpls")
         ikpls_pin = library_profile("models.pls.pls_regression", IKPLS_SYMBOL)[2]
         if runtime["ikpls"] != ikpls_pin or runtime["numpy"] != IKPLS_NUMPY:
             parser.error(
                 f"--third-party requires ikpls {ikpls_pin} with NumPy {IKPLS_NUMPY}"
             )
-    if r_methods or args.third_party:
+    if r_methods or args.secondary_references:
         runtime["r_latent_reference"] = r_latent_runtime(
             {
                 R_LATENT_PACKAGES[MATCHED_MODELS[method]["reference"]]
@@ -1792,7 +1792,7 @@ def main() -> int:
                     )
                     if spec[0] not in PYTHON_SYMBOLS
                 }
-                if args.third_party
+                if args.secondary_references
                 else set()
             )
         )

@@ -736,7 +736,7 @@ def observation_of(profile: Profile, receipt: dict | None) -> dict:
     return found
 
 
-def third_party_recipe(portable_recipe: dict, profile: Profile) -> dict:
+def classification_library_recipe(portable_recipe: dict, profile: Profile) -> dict:
     """The portable recipe with only its tested classifier node replaced by the third-party operand."""
     recipe = copy.deepcopy(portable_recipe)
     _, step = recipe["pipeline"]

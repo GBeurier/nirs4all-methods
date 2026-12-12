@@ -18,9 +18,9 @@ from benchmarks.cross_binding.classification_third_party import (
 )
 from benchmarks.cross_binding.classification_third_party import (
     SIMPLS_CALL_TEXT,
+    classification_library_recipe,
     declared_profile,
     outputs_sha256,
-    third_party_recipe,
 )
 from benchmarks.cross_binding.matched_classification_evidence import (
     BINDING_TOLERANCE,
@@ -263,7 +263,7 @@ def add_third(cohort, profile, *, shift=0.0, cpp_sha=None, cpp_out=None):
                "third_party_observation": observation,
                **({"direct_outputs_sha256": outputs_sha256(result)} if profile.equivalent else {})}
     control_id = profile.case_id(SCENARIO)
-    sealed = archives.seal("third", control_id, profile.run_id, "third_party", third_party_recipe(RECIPE, profile),
+    sealed = archives.seal("third", control_id, profile.run_id, "third_party", classification_library_recipe(RECIPE, profile),
                            runtime, result)
     reference_out = cohort["stored"]["python-reference"]["result"]["outputs"]
     rows = [

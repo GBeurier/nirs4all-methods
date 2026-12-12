@@ -26,10 +26,10 @@ from benchmarks.cross_binding.selector_library_evidence import (
     PYTHON_SOURCES,
     RETIRED_CANONICAL,
     WHOLE_METHOD,
+    alternative_reference_params,
     alternatives,
     declared_methods,
     scope_of,
-    third_party_params,
 )
 
 PROFILE = "python-sdk-supervised-selection-v1"
@@ -370,7 +370,7 @@ def test_a_new_third_party_run_carries_the_real_shape_and_names_its_ambient_regi
     for case in qualify.cases():
         spec = registry.get_method(case.registry_method)
         shape = case.inputs["X"].shape
-        params, ambient = third_party_params(spec, case, shape)
+        params, ambient = alternative_reference_params(spec, case, shape)
         assert (params["n_samples"], params["n_features"]) == shape
         # The case's own parameters win over the registry cell, and the registry cell is never silently merged.
         assert all(params[key] == value for key, value in case.reference_parameters.items())

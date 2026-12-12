@@ -46,20 +46,20 @@ def test_snv_reference_is_the_numpy_row_formula_in_every_option_set_and_prospect
     }
     # prospectr::standardNormalVariate centers and scales with the sample standard deviation (ddof 1): that single
     # option set carries it, as a measured third party. No other option set can claim it.
-    third = {case.variant: case.third_party for case in snv}
+    third = {case.variant: case.secondary for case in snv}
     assert [variant for variant, party in third.items() if party is not None] == ["center-True-scale-True-ddof-1"]
     party = third["center-True-scale-True-ddof-1"]
     assert (party.key, party.symbol, party.language, party.packages) == (
         "prospectr", "prospectr::standardNormalVariate", "R", ())
-    assert all(case.description is None for case in snv if case.third_party is None)
-    described = next(case for case in snv if case.third_party is not None).description
+    assert all(case.description is None for case in snv if case.secondary is None)
+    described = next(case for case in snv if case.secondary is not None).description
     assert "sample standard deviation (ddof 1)" in described and "NaN (0 / 0)" in described
 
 
 def test_msc_reference_is_the_scipy_gelsd_composition_and_prospectr_is_a_third_party():
     (msc,) = (case for case in _scatter_cases() if case.method == "preprocessing.scatter.msc")
     assert _ref(msc) == ("Python", "scipy.linalg.lstsq (gelsd)") and msc.params == {} and msc.packages == ("scipy",)
-    assert (msc.third_party.key, msc.third_party.symbol, msc.third_party.language) == ("prospectr", "prospectr::msc", "R")
+    assert (msc.secondary.key, msc.secondary.symbol, msc.secondary.language) == ("prospectr", "prospectr::msc", "R")
     # The measured loss of the stock routine at a large offset is stated beside it, not hidden in a tolerance.
     assert "offset +500" in msc.description and "6.1e-8" in msc.description and "2.3e-13" in msc.description
     # The reference reproduces the regression: this is the NumPy mean and SciPy least squares, not the stock routine.
@@ -73,7 +73,7 @@ def test_msc_reference_is_the_scipy_gelsd_composition_and_prospectr_is_a_third_p
 def test_prospectr_snv_claim_is_refused_for_another_option_set_and_for_a_constant_row():
     ok = {"with_mean": True, "with_std": True, "ddof": 1}
     assert spectral.prospectr_snv_refusal(ok, EVALUATE) is None
-    assert spectral.prospectr_snv_third_party(ok, EVALUATE) is not None
+    assert spectral.prospectr_snv_secondary(ok, EVALUATE) is not None
     for params in (
         {"with_mean": True, "with_std": True, "ddof": 0},
         {"with_mean": True, "with_std": False, "ddof": 0},
@@ -81,13 +81,13 @@ def test_prospectr_snv_claim_is_refused_for_another_option_set_and_for_a_constan
         {"with_mean": True, "with_std": True},
     ):
         assert "no form" in spectral.prospectr_snv_refusal(params, EVALUATE)
-        assert spectral.prospectr_snv_third_party(params, EVALUATE) is None
+        assert spectral.prospectr_snv_secondary(params, EVALUATE) is None
     constant = np.vstack((np.full(EVALUATE.shape[1], 2.0), EVALUATE))
     assert "rows [0] are exactly constant" in spectral.prospectr_snv_refusal(ok, constant)
-    assert spectral.prospectr_snv_third_party(ok, constant) is None
+    assert spectral.prospectr_snv_secondary(ok, constant) is None
     # The call itself re-checks its rows, so an input changed after the claim was made cannot publish NaN as a result.
     rows = EVALUATE.copy()
-    party = spectral.prospectr_snv_third_party(ok, rows)
+    party = spectral.prospectr_snv_secondary(ok, rows)
     rows[1, :] = 0.5
     with pytest.raises(ValueError, match="exactly constant"):
         party.call()
@@ -121,8 +121,8 @@ def test_prospectr_msc_regresses_every_row_on_the_calibration_mean_spectrum():
 @needs_prospectr
 def test_the_third_party_calls_return_the_values_and_the_r_versions_they_ran():
     ok = {"with_mean": True, "with_std": True, "ddof": 1}
-    values, versions = spectral.prospectr_snv_third_party(ok, EVALUATE).call()
+    values, versions = spectral.prospectr_snv_secondary(ok, EVALUATE).call()
     assert values.shape == EVALUATE.shape and versions["prospectr"] == "0.2.8" and versions["R"] == "4.3.3"
     (msc,) = (case for case in _scatter_cases() if case.method == "preprocessing.scatter.msc")
-    values, versions = msc.third_party.call()
+    values, versions = msc.secondary.call()
     assert values.shape == np.asarray(msc.evaluation).shape and versions["prospectr"] == "0.2.8"

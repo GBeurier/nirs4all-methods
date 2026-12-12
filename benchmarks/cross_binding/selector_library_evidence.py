@@ -212,7 +212,7 @@ RETIRED_CANONICAL = frozenset(
 )
 
 
-def third_party_params(spec, case, shape: tuple[int, int]) -> tuple[dict, dict]:
+def alternative_reference_params(spec, case, shape: tuple[int, int]) -> tuple[dict, dict]:
     """Parameters of a *new* third-party run, and the ambient registry defaults among them.
 
     The case's own reference parameters win. ``n_samples`` and ``n_features`` are the real fit-matrix shape (earlier

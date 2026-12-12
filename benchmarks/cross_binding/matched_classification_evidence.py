@@ -31,9 +31,9 @@ from pathlib import Path
 import numpy as np
 
 from benchmarks.cross_binding.classification_library_evidence import (
+    classification_library_row,
     confirm_differences,
-    third_party_row,
-    verify_third_party_run,
+    verify_classification_library_run,
 )
 from benchmarks.cross_binding.classification_third_party import (
     PROFILES as THIRD_PARTY_PROFILES,
@@ -350,7 +350,7 @@ def verify_classification_case(directory, method: str, case: dict, sdk, node, co
     _require(len(set(names)) == len(names), f"{label}: one DAG-ML host classification result per host")
     dag_hosts.sort(key=lambda host: host["host"])
     reference_sha = _sha(reference_folder / reference_case["runs"][0]["archive"])
-    third_party = []
+    library_comparisons = []
     cpp, cpp_sha = None, None
     for folder, control in third:
         control_runs, control_records = read_runs(folder, method, control, sdk, node)
@@ -362,17 +362,17 @@ def verify_classification_case(directory, method: str, case: dict, sdk, node, co
             cpp_path = (directory / runs[portable_id]["archive"]).parent / "native-cpp" / "cpp-sdk-reference.n4a"
             _require(cpp_path.is_file(), f"{label}: the n4m C++ pipeline run of the scope is missing beside the routes")
             cpp, cpp_sha = read_archive(cpp_path, sdk, node), _sha(cpp_path)
-        facts = verify_third_party_run(label, method, control, control_runs[run_id], record, portable, reference,
+        facts = verify_classification_library_run(label, method, control, control_runs[run_id], record, portable, reference,
                                        expected_tolerance, portable_sha, reference_sha, cpp, cpp_sha)
-        third_party.append({**facts, "runs": control_runs, "record": record})
+        library_comparisons.append({**facts, "runs": control_runs, "record": record})
     order = {profile.run_id: position for position, profile in enumerate(THIRD_PARTY_PROFILES.get(method, ()))}
-    third_party.sort(key=lambda row: order[row["run"]])
-    _require(len({row["run"] for row in third_party}) == len(third_party)
-             and all(row["profile"].method == method for row in third_party),
+    library_comparisons.sort(key=lambda row: order[row["run"]])
+    _require(len({row["run"] for row in library_comparisons}) == len(library_comparisons)
+             and all(row["profile"].method == method for row in library_comparisons),
              f"{label}: one third-party result per declared comparator")
     primary_status = next(row["status"] for row in case["comparisons"]
                           if row["comparison_kind"] == "pipeline_vs_reference")
-    confirm_differences(third_party, primary_status == "pass" and cpp_is_exact(portable, cpp))
+    confirm_differences(library_comparisons, primary_status == "pass" and cpp_is_exact(portable, cpp))
     wasm_sha = _sha(directory / runs[wasm_id]["archive"])
     _require(len(replays) == 1, f"{label}: one Core WASM replay is required")
     (replay,) = replays
@@ -385,7 +385,7 @@ def verify_classification_case(directory, method: str, case: dict, sdk, node, co
             "dataset_sha256": dataset, "portable": portable_id, "wasm": wasm_id, "builds": builds,
             "reference": {"id": reference_id, "record": reference, "case": reference_case,
                           "runs": reference_runs},
-            "source_sha256": source_sha, "rust": hosts, "dag_hosts": dag_hosts, "third_party": third_party,
+            "source_sha256": source_sha, "rust": hosts, "dag_hosts": dag_hosts, "third_party": library_comparisons,
             "hosts": [], "replays": [replay]}
 
 
@@ -513,7 +513,7 @@ def project_classification_case(verified: dict, method: str, identifier: str, ha
     for third in verified["third_party"]:
         delta = _delta(third["pipeline"], " vs the portable pipeline")
         # A documented external difference keeps its numeric row and the tolerance it was measured against.
-        row = third_party_row(third["record"], third, delta)
+        row = classification_library_row(third["record"], third, delta)
         libraries.append(row)
         library_links.append({"label": third["profile"].archive_label,
                               "path": f"{folder}/{third['run']}.n4a", "sha256": third["record"]["sha256"]})

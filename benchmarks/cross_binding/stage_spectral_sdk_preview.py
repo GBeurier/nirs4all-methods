@@ -156,7 +156,7 @@ from benchmarks.cross_binding.r_external_transform_evidence import (
     library_row,
     reference_operand,
     verify_adopted_reference,
-    verify_third_party_archive,
+    verify_external_reference_archive,
 )
 from benchmarks.cross_binding.retention import publication as retention_publication
 from benchmarks.cross_binding.row_inputs import run_row_input_hosts as row_input_hosts
@@ -214,7 +214,7 @@ def library_rows_match(expected, published):
     return True
 
 
-def third_party_archive(method, identifier, run):
+def library_archive(method, identifier, run):
     """The route and method-relative path a third-party spectral run must keep."""
     route = path_key(run["id"])
     archive = f"{identifier}/{route}.n4a"
@@ -256,7 +256,7 @@ def spectral_libraries(directory, method, identifier, case, reference, sdk, node
     for run in case.get("runs", []):
         if run["role"] != "third_party":
             continue
-        route, archive = third_party_archive(method, identifier, run)
+        route, archive = library_archive(method, identifier, run)
         observed = _read_primary(directory / archive, sdk, node, opened)
         node_spec = observed["recipe"]["pipeline"][0]
         symbol = node_spec["operator"]
@@ -278,7 +278,7 @@ def spectral_libraries(directory, method, identifier, case, reference, sdk, node
             r_calibration.verify_archive(observed, reference, binding, route)
         elif r_sdk:
             # An R SDK run is another language's graph: its structure and identity are checked, not equated to Python's.
-            verify_third_party_archive(observed, reference, route=route, binding=binding)
+            verify_external_reference_archive(observed, reference, route=route, binding=binding)
         elif route == "python-sdk-spectral-library":
             from benchmarks.cross_binding.run_python_spectral_libraries import (
                 verify_archive,
@@ -1975,7 +1975,7 @@ def spectral_archives(stage, method, case, receipt, hosts=()):
         paths += sealed_runs(stage / host_directory(method, case, folder), method, host)[1].values()
     if receipt is not None:
         identifier, pair, _ = pair_archives(stage / method, receipt)
-        paths += [*pair.values(), *(stage / method / third_party_archive(method, identifier, run)[1]
+        paths += [*pair.values(), *(stage / method / library_archive(method, identifier, run)[1]
                                     for run in receipt.get("runs", []) if run["role"] == "third_party")]
     return paths
 

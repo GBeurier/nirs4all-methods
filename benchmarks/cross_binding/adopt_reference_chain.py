@@ -35,7 +35,10 @@ from benchmarks.cross_binding.classification_third_party import (
     match_output_fields,
     outputs_sha256,
 )
-from benchmarks.cross_binding.cpp_pipeline_reference_evidence import _project_external, _rebase_third_party
+from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+    _project_external,
+    _rebase_classification_library,
+)
 from benchmarks.cross_binding.pipeline_qualification import (
     classification_check,
     graph_shape,
@@ -194,7 +197,7 @@ def project_reference_chain(case, scenario, chain, previous, records, checks):
             # Its earlier comparison named the previous live reference, which is no longer the reference of the scope.
             row["note"] = row["note"].replace(" · Compared with the live reference:",
                                               f" · Compared with the previous live reference ({old_reference['name']}):")
-            _rebase_third_party(LOGISTIC, case, row, record, chain, declared_tolerance(case), against=AGAINST,
+            _rebase_classification_library(LOGISTIC, case, row, record, chain, declared_tolerance(case), against=AGAINST,
                                 operand=RUN_ID)
     # The previous live reference stays attached to every converted case, plain or matched, as a measured third-party row.
     scenario["libraries"].append(scipy)

@@ -282,7 +282,7 @@ def staged_cpp_reference(method, case, primary, cpp):
     return operand, {**receipt, "comparison": comparison}
 
 
-def _rebase_third_party(method, case, row, record, cpp, tolerance, against="the n4m C++ pipeline", operand="n4m-cpp-pipeline"):
+def _rebase_classification_library(method, case, row, record, cpp, tolerance, against="the n4m C++ pipeline", operand="n4m-cpp-pipeline"):
     """Recompute a third-party classifier row against the C++ run that becomes the canonical reference.
 
     The matched projection compared the package with the portable pipeline, which this case proves identical to the
@@ -354,7 +354,7 @@ def _rebase_diagnostic_library(method, case, row, record, cpp):
 
 def _project(method, case, scenario, primary, reference, revision, related=None, libraries=()):
     # The declared field tolerance is read before the staged class outputs are replaced by the C++ comparison.
-    third_party_tolerance = _declared_tolerance(case) if _classification(case) and libraries else None
+    library_tolerance = _declared_tolerance(case) if _classification(case) and libraries else None
     scenario_reference = _verify_cpp(method, case, primary, reference, revision, case["cppReference"], True)
     workflow = reference["run"]["runtime"].get("original_workflow")
     comparison, metric, value = native_comparison(case, primary["result"], reference["result"], workflow=workflow)
@@ -395,7 +395,7 @@ def _project(method, case, scenario, primary, reference, revision, related=None,
                 f"{method}/{case['id']}: {len(scenario['libraries'])} library rows and {len(libraries)} archives")
         for row, record in zip(scenario["libraries"], libraries, strict=True):
             if _classification(case):
-                _rebase_third_party(method, case, row, record, reference, third_party_tolerance)
+                _rebase_classification_library(method, case, row, record, reference, library_tolerance)
             elif case.get("kind") == "diagnostics":
                 _rebase_diagnostic_library(method, case, row, record, reference)
             else:

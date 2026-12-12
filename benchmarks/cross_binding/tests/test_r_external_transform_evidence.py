@@ -346,10 +346,10 @@ class TestOwnerRecords:
             ev.verify_owner_record(record)
 
 
-def methods_third_party(data, tmp_path):
+def methods_reference_archive(data, tmp_path):
     """A Methods-wire record of an R SDK run beside the scope's Python reference, as Core would return them."""
     measurement = msc_measurement(data)
-    run = ev.third_party_run(measurement, data, MSC, owner_proof={"wire": ev.WIRE}, sdk_tarball_sha256="7" * 64)
+    run = ev.external_reference_run(measurement, data, MSC, owner_proof={"wire": ev.WIRE}, sdk_tarball_sha256="7" * 64)
     reference_rows = ev.decode_matrix(measurement["direct"]["heldout"]).astype(np.float32).astype(np.float64)
     reference = {
         "wire": pq.METHODS_WIRE, "datasetSha256": "5" * 64,
@@ -369,15 +369,15 @@ def methods_third_party(data, tmp_path):
 class TestMethodsRun:
     def test_the_run_is_an_r_native_graph_with_the_exact_binary64_rows(self, tmp_path):
         data = dataset()
-        third, reference, run = methods_third_party(data, tmp_path)
+        third, reference, run = methods_reference_archive(data, tmp_path)
         output = run["outputs"][0]
         assert run["role"] == "third_party" and run["recipe"]["language"] == "R" and run["recipe"]["graph_kind"] == ev.GRAPH_KIND
         assert output["dtype"] == "float64" and output["raw_f64le_sha256"] == ev.f64_digest(output["values"])
         assert output["sample_ids"] == data["evaluate"]["sample_ids"] and "partition" not in output
-        ev.verify_third_party_archive(third, reference)
+        ev.verify_external_reference_archive(third, reference)
 
     def test_source_built_sdk_must_match_the_sealed_binding(self, tmp_path):
-        third, reference, _ = methods_third_party(dataset(), tmp_path)
+        third, reference, _ = methods_reference_archive(dataset(), tmp_path)
         runtime = third["run"]["runtime"]
         runtime.update(sdk_git_commit="a" * 40, library_revision="b" * 40, native_library_sha256="c" * 64)
         runtime["owner_proof"] = {"kind": ev.SOURCE_INSTALL, "sdk_git_commit": runtime["sdk_git_commit"],
@@ -385,16 +385,16 @@ class TestMethodsRun:
         binding = {"datasetSha256": third["datasetSha256"], "sha256": "d" * 64,
                    "run": {"role": "binding", "method": third["run"]["method"], "scenario": third["run"]["scenario"],
                            "runtime": {key: runtime[key] for key in ("library_revision", "native_library_sha256")}}}
-        ev.verify_third_party_archive(third, reference, binding=binding)
+        ev.verify_external_reference_archive(third, reference, binding=binding)
         with pytest.raises(ValueError, match="sealed binding"):
-            ev.verify_third_party_archive(third, reference)
+            ev.verify_external_reference_archive(third, reference)
         with pytest.raises(ValueError, match="sealed binding"):
-            ev.verify_third_party_archive(third, reference, binding={**binding, "sha256": "e" * 64})
+            ev.verify_external_reference_archive(third, reference, binding={**binding, "sha256": "e" * 64})
         with pytest.raises(ValueError, match="sealed binding"):
-            ev.verify_third_party_archive(third, reference, binding=forged(
+            ev.verify_external_reference_archive(third, reference, binding=forged(
                 binding, "run", "runtime", "native_library_sha256", value="e" * 64))
         with pytest.raises(ValueError, match="installation provenance"):
-            ev.verify_third_party_archive(forged(third, "run", "runtime", "sdk_tarball_sha256", value="f" * 64),
+            ev.verify_external_reference_archive(forged(third, "run", "runtime", "sdk_tarball_sha256", value="f" * 64),
                                           reference, binding=binding)
 
     @pytest.mark.parametrize(("path", "value", "message"), [
@@ -408,26 +408,26 @@ class TestMethodsRun:
         (("wire",), ev.WIRE, "third-party run"),
     ])
     def test_a_forged_third_party_record_is_refused(self, tmp_path, path, value, message):
-        third, reference, _ = methods_third_party(dataset(), tmp_path)
+        third, reference, _ = methods_reference_archive(dataset(), tmp_path)
         with pytest.raises(ValueError, match=message):
-            ev.verify_third_party_archive(forged(third, *path, value=value), reference)
+            ev.verify_external_reference_archive(forged(third, *path, value=value), reference)
 
     def test_the_graph_must_keep_the_structure_of_the_scopes_graph(self, tmp_path):
-        third, reference, _ = methods_third_party(dataset(), tmp_path)
+        third, reference, _ = methods_reference_archive(dataset(), tmp_path)
         third["recipe"]["pipeline"][1]["inputs"] = ["somewhere else"]
         with pytest.raises(ValueError, match="structure"):
-            ev.verify_third_party_archive(third, reference)
+            ev.verify_external_reference_archive(third, reference)
 
     def test_another_callable_is_not_the_profile(self, tmp_path):
-        third, reference, _ = methods_third_party(dataset(), tmp_path)
+        third, reference, _ = methods_reference_archive(dataset(), tmp_path)
         third["recipe"]["pipeline"][0]["operator"] = "prospectr::standardNormalVariate"
         with pytest.raises(ValueError, match="profile's callable"):
-            ev.verify_third_party_archive(third, reference)
+            ev.verify_external_reference_archive(third, reference)
 
 
 def staged_library(tmp_path, comparison_overrides=None, mutate=None):
     data = dataset()
-    third, reference, run = methods_third_party(data, tmp_path)
+    third, reference, run = methods_reference_archive(data, tmp_path)
     comparison = ev.scope_comparison(MSC, run["outputs"][0]["values"], reference["result"]["outputs"][0], atol=5e-7,
                                      label="scipy.linalg.lstsq (gelsd, MSC)")
     comparison |= {"left": ev.ROUTE, "right": "python-reference", **(comparison_overrides or {})}
@@ -860,10 +860,10 @@ class TestKubelkaMunkOwnerRecords:
             ev.verify_owner_record(record)
 
 
-def km_third_party(profile, options, data, tmp_path, protocol=None):
+def km_reference_archive(profile, options, data, tmp_path, protocol=None):
     """A Methods-wire record of a Kubelka-Munk R SDK run beside the scope's NumPy reference, as Core returns them."""
     measurement = km_measurement(profile, options, data, protocol)
-    run = ev.third_party_run(measurement, data, profile, owner_proof={"wire": ev.WIRE}, sdk_tarball_sha256="7" * 64)
+    run = ev.external_reference_run(measurement, data, profile, owner_proof={"wire": ev.WIRE}, sdk_tarball_sha256="7" * 64)
     reference_rows = km_n4m(profile, data["evaluate"]["x"], options).astype(np.float32).astype(np.float64)
     reference = {
         "wire": pq.METHODS_WIRE, "datasetSha256": "5" * 64,
@@ -883,8 +883,8 @@ def km_third_party(profile, options, data, tmp_path, protocol=None):
 class TestKubelkaMunkMethodsRun:
     @pytest.mark.parametrize(("profile", "options", "shape"), KM_CASES)
     def test_the_run_is_an_r_native_graph_carrying_the_declared_options(self, tmp_path, profile, options, shape):
-        third, reference, run = km_third_party(profile, options, km_dataset(**shape), tmp_path)
-        ev.verify_third_party_archive(third, reference)
+        third, reference, run = km_reference_archive(profile, options, km_dataset(**shape), tmp_path)
+        ev.verify_external_reference_archive(third, reference)
         assert run["id"] == "r-mdatools-sdk" and run["recipe"]["methods_params"] == options
         steps = {node["id"]: node for node in run["recipe"]["pipeline"]}
         assert steps["transform"]["params"] == {"reflectance_unit": "fraction" if profile == KM else ev.km_unit(options)}
@@ -901,17 +901,17 @@ class TestKubelkaMunkMethodsRun:
         (("run", "runtime", "stats"), "4.4.0", "declared options"),
     ])
     def test_a_forged_record_is_refused(self, tmp_path, path, value, message):
-        third, reference, _ = km_third_party(KM, FORWARD_OPTIONS, km_dataset(), tmp_path)
+        third, reference, _ = km_reference_archive(KM, FORWARD_OPTIONS, km_dataset(), tmp_path)
         with pytest.raises(ValueError, match=message):
-            ev.verify_third_party_archive(forged(third, *path, value=value), reference)
+            ev.verify_external_reference_archive(forged(third, *path, value=value), reference)
 
     def test_the_inverse_traces_one_solve_per_value(self, tmp_path):
         data = km_dataset(inverse=True)
-        third, reference, run = km_third_party(KM_INVERSE, {"is_percent": False}, data, tmp_path)
+        third, reference, run = km_reference_archive(KM_INVERSE, {"is_percent": False}, data, tmp_path)
         assert run["runtime"]["traced_calls"]["predict"]["uniroot"] == 15
         short = forged(third, "run", "runtime", "traced_calls", "predict", "uniroot", value=14)
         with pytest.raises(ValueError, match="runtime record"):
-            ev.verify_third_party_archive(short, reference)
+            ev.verify_external_reference_archive(short, reference)
 
     def test_the_comparison_keeps_the_scope_tolerance_and_records_signed_differences(self):
         stock = km_stock(KM, [[0.3, 0.5]], FORWARD_OPTIONS)
@@ -928,7 +928,7 @@ class TestKubelkaMunkMethodsRun:
 
 
 def km_staged(tmp_path, profile, options, data, overrides=None, note=None, protocol=None, route=None):
-    third, reference, run = km_third_party(profile, options, data, tmp_path, protocol)
+    third, reference, run = km_reference_archive(profile, options, data, tmp_path, protocol)
     comparison = ev.scope_comparison(profile, run["outputs"][0]["values"], reference["result"]["outputs"][0], atol=5e-7,
                                      label="Kubelka–Munk equation (NumPy)", note=note,
                                      protocol=third["recipe"]["protocol"])
@@ -1100,12 +1100,12 @@ class TestEpsilonClipAdapter:
 
     def test_the_adapted_run_records_its_step_before_the_external_node(self, tmp_path):
         data = km_dataset(**PLANTED)
-        third, reference, run = km_third_party(KM, PERCENT_OPTIONS, data, tmp_path)
+        third, reference, run = km_reference_archive(KM, PERCENT_OPTIONS, data, tmp_path)
         pipeline = run["recipe"]["pipeline"]
         assert [node["id"] for node in pipeline] == ["epsilon_clip", "transform", "observer"] and run["id"] == "r-mdatools-sdk"
         assert pipeline[0]["operator"] == ev.ADAPTER_OPERATOR and pipeline[0]["params"]["heldout"]["above"] == 1
         assert pipeline[1]["params"] == {"reflectance_unit": "fraction"}
-        ev.verify_third_party_archive(third, reference, route="r-mdatools-sdk")
+        ev.verify_external_reference_archive(third, reference, route="r-mdatools-sdk")
 
     @pytest.mark.parametrize(("mutate", "message"), [
         (lambda third: third["recipe"]["pipeline"].reverse(), "adapter step"),
@@ -1118,22 +1118,22 @@ class TestEpsilonClipAdapter:
         (lambda third: third["recipe"].update(protocol="made-up"), "protocol of its profile"),
     ])
     def test_a_forged_adapted_archive_is_refused(self, tmp_path, mutate, message):
-        third, reference, _ = km_third_party(KM, PERCENT_OPTIONS, km_dataset(**PLANTED), tmp_path)
+        third, reference, _ = km_reference_archive(KM, PERCENT_OPTIONS, km_dataset(**PLANTED), tmp_path)
         mutate(third)
         with pytest.raises(ValueError, match=message):
-            ev.verify_third_party_archive(third, reference, route="r-mdatools-sdk")
+            ev.verify_external_reference_archive(third, reference, route="r-mdatools-sdk")
 
     def test_a_raw_default_run_is_never_the_adapted_route_nor_the_reverse(self, tmp_path):
         data = km_dataset(**PLANTED)
-        raw, reference, run = km_third_party(KM, PERCENT_OPTIONS, data, tmp_path, ev.PROTOCOL_RAW)
+        raw, reference, run = km_reference_archive(KM, PERCENT_OPTIONS, data, tmp_path, ev.PROTOCOL_RAW)
         assert run["id"] == "r-mdatools-sdk-raw-default" and [n["id"] for n in run["recipe"]["pipeline"]] == [
             "transform", "observer"] and run["recipe"]["pipeline"][0]["params"] == {"reflectance_unit": "percent"}
-        ev.verify_third_party_archive(raw, reference, route="r-mdatools-sdk-raw-default")
+        ev.verify_external_reference_archive(raw, reference, route="r-mdatools-sdk-raw-default")
         with pytest.raises(ValueError, match="route of its protocol"):
-            ev.verify_third_party_archive(raw, reference, route="r-mdatools-sdk")
-        adapted, reference, _ = km_third_party(KM, PERCENT_OPTIONS, data, tmp_path)
+            ev.verify_external_reference_archive(raw, reference, route="r-mdatools-sdk")
+        adapted, reference, _ = km_reference_archive(KM, PERCENT_OPTIONS, data, tmp_path)
         with pytest.raises(ValueError, match="route of its protocol"):
-            ev.verify_third_party_archive(adapted, reference, route="r-mdatools-sdk-raw-default")
+            ev.verify_external_reference_archive(adapted, reference, route="r-mdatools-sdk-raw-default")
 
     def test_the_adapted_row_passes_and_says_what_the_step_clipped(self, tmp_path):
         data = km_dataset(**PLANTED)
@@ -1155,7 +1155,7 @@ class TestEpsilonClipAdapter:
 
     def test_an_adapted_run_beyond_the_scope_tolerance_stays_a_failure(self, tmp_path):
         data = km_dataset(**PLANTED)
-        third, reference, run = km_third_party(KM, PERCENT_OPTIONS, data, tmp_path)
+        third, reference, run = km_reference_archive(KM, PERCENT_OPTIONS, data, tmp_path)
         output = reference["result"]["outputs"][0]
         output["values"] = (np.asarray(output["values"]) + 1e-5).tolist()
         comparison = ev.scope_comparison(KM, run["outputs"][0]["values"], output, atol=5e-7, label="NumPy",
@@ -1255,7 +1255,7 @@ SOURCE_SHA = "9" * 64
 def promoted(tmp_path, profile=KM, options=FORWARD_OPTIONS, data=None, protocol=None):
     """(adopted record, control record, source record) of one scope: the sealed R SDK run, promoted, and the NumPy reference."""
     data = data or km_dataset()
-    third, control, run = km_third_party(profile, options, data, tmp_path, protocol)
+    third, control, run = km_reference_archive(profile, options, data, tmp_path, protocol)
     control["run"] = {"method": KM_METHODS[profile], "scenario": "scope", "role": "reference", "mode": "in-n4a",
                       "runtime": {"numpy": "2.4.6", "python": "3.11", "sdk_version": "1.4.15"}}
     third["run"]["mode"] = "in-n4a"
@@ -1290,7 +1290,7 @@ class TestAdoptedReference:
 
     def test_the_raw_stock_default_is_never_promoted(self, tmp_path):
         data = km_dataset(scale=100.0, low=0.05)
-        third, _, run = km_third_party(KM, PERCENT_OPTIONS, data, tmp_path, ev.PROTOCOL_RAW)
+        third, _, run = km_reference_archive(KM, PERCENT_OPTIONS, data, tmp_path, ev.PROTOCOL_RAW)
         third["run"]["mode"] = "in-n4a"
         members = {"run.json": third["run"], "recipe.json": third["recipe"], "result.json": {"outputs": run["outputs"], "metrics": run["metrics"]}}
         with pytest.raises(ValueError, match="external behaviour variant"):

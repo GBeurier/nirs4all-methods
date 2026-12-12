@@ -58,7 +58,7 @@ def model(**fields):
     return [{"id": "input", "kind": "input", "inputs": []}, {"id": "model", "kind": "model", **fields}]
 
 
-def selection_case(stored, third_party=True, third_agrees=False):
+def selection_case(stored, secondary=True, third_agrees=False):
     state = {"selector_state_sha256": "c" * 64}
     plls = {"call": "pls::plsr", "library": "pls"}
     runs = [
@@ -79,7 +79,7 @@ def selection_case(stored, third_party=True, third_agrees=False):
                {"sdk_version": "0.5.0", "node": "v22.21.1", "methods_version": "1.6.0", "methodsWasmSha256": "e" * 64},
                outputs([1, 3], [3, 1], [1.0, 2.0], **state), DATASET),
     ]
-    if third_party:
+    if secondary:
         third_output = outputs([1, 3], [3, 1], [1.0, 2.0]) if third_agrees else outputs([0, 3], [3, 0], [1.5, 2.0])
         runs.append(sealed(stored, METHOD, CASE, "r-third-party-pls-loading-weights", DISCREPANCY, "R",
                            model(entrypoint="nirs4all_controller", steps=[policy("_VipKernel", "pls"), plls]),
@@ -118,14 +118,14 @@ def test_third_party_is_green_when_its_outputs_agree(tmp_path, archives):
 
 
 def test_selection_case_rejects_a_mask_that_does_not_match_the_selected_columns(tmp_path, archives):
-    case = selection_case(archives, third_party=False)
+    case = selection_case(archives, secondary=False)
     archives["core-wasm"]["result"]["outputs"][0]["selection_mask"] = [0, 1, 1, 1]
     with pytest.raises(ValueError, match="mask or order disagree"):
         verify_selection_case(tmp_path, METHOD, case, "sdk", "node")
 
 
 def test_selection_case_rejects_a_recorded_prediction_difference_the_archives_do_not_reproduce(tmp_path, archives):
-    case = selection_case(archives, third_party=False)
+    case = selection_case(archives, secondary=False)
     (row,) = (row for row in case["comparisons"] if row["id"] == "prediction:r-methods-vs-r-reference")
     row["max_absolute_difference"] = 0.0
     with pytest.raises(ValueError, match="recorded comparisons differ"):
@@ -133,7 +133,7 @@ def test_selection_case_rejects_a_recorded_prediction_difference_the_archives_do
 
 
 def test_selection_case_rejects_an_r_policy_whose_source_digest_differs(tmp_path, archives):
-    case = selection_case(archives, third_party=False)
+    case = selection_case(archives, secondary=False)
     archives["r-reference"]["recipe"]["pipeline"][1]["steps"][0]["r_source"] += "# edited\n"
     with pytest.raises(ValueError, match="R policy source"):
         verify_selection_case(tmp_path, METHOD, case, "sdk", "node")

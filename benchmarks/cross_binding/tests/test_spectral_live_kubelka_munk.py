@@ -96,15 +96,15 @@ class TestCases:
         for variant, case in forward.items():
             clip = variant.endswith("epsilon-clip")
             assert case.language == "R" and case.symbol == "mdatools::prep.ref2km" and case.evidence == {}
-            assert ("epsilon" in case.params) == clip and (case.third_party is not None) == clip
+            assert ("epsilon" in case.params) == clip and (case.secondary is not None) == clip
             assert case.params["is_percent"] == variant.startswith("percent")
             if clip:
                 assert case.params["epsilon"] == 0.15
-                assert case.third_party.key == "mdatools_raw_default" and "raw default" in case.third_party.symbol
+                assert case.secondary.key == "mdatools_raw_default" and "raw default" in case.secondary.symbol
 
     def test_the_inverse_variants_are_unchanged_and_carry_their_own_evidence_holder(self, cases):
         inverse = [case for case in cases if case.method == PREFIX + "from_kubelka_munk"]
         assert {case.variant for case in inverse} == {"fraction", "percent"}
-        assert all(case.third_party is None and case.evidence == {} and case.params in ({"is_percent": False},
+        assert all(case.secondary is None and case.evidence == {} and case.params in ({"is_percent": False},
                                                                                        {"is_percent": True})
                    for case in inverse)

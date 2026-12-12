@@ -46,11 +46,11 @@ from benchmarks.cross_binding.classification_third_party import (
     SPARSE,
     SPLS_ARGMAX,
     RPlsMgcvBaseline,
+    classification_library_recipe,
     cpp_archive,
     declared_tolerance,
     outputs_sha256,
     splsda_call,
-    third_party_recipe,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
     classification_check,
@@ -118,7 +118,7 @@ def _check_observation(where: str, profile, observation, params: dict, classes: 
     return None
 
 
-def verify_third_party_run(label: str, method: str, control: dict, run: dict, record: dict, portable: dict,
+def verify_classification_library_run(label: str, method: str, control: dict, run: dict, record: dict, portable: dict,
                            reference: dict, tolerance: float, portable_sha: str, reference_sha: str,
                            cpp: dict | None = None, cpp_sha: str | None = None) -> dict:
     """Check one sealed third-party run and return the facts a displayed row states.
@@ -139,7 +139,7 @@ def verify_third_party_run(label: str, method: str, control: dict, run: dict, re
           == (method, control["id"], "in-n4a", "third_party"), "role, mode or identity")
     _need(where, record["datasetSha256"] == portable["datasetSha256"] and record["dataset"] == portable["dataset"],
           "dataset differs from the portable archive")
-    _need(where, recipe == third_party_recipe(portable["recipe"], profile),
+    _need(where, recipe == classification_library_recipe(portable["recipe"], profile),
           "recipe is not the portable recipe with the declared third-party operand")
     step = recipe["pipeline"][1]
     declared = step["observation"]
@@ -246,7 +246,7 @@ def _stack(profile, runtime: dict, versions: dict) -> str:
     return chain
 
 
-def third_party_row(record: dict, facts: dict, delta: dict) -> dict:
+def classification_library_row(record: dict, facts: dict, delta: dict) -> dict:
     """The displayed library row of a verified third-party run."""
     profile, runtime = facts["profile"], record["run"]["runtime"]
     versions = facts["versions"]
@@ -300,7 +300,7 @@ def staged_library_rows(stage: Path, method: str, case: dict, controls: list[dic
     evidence = {}
     for (run_id, (control, run)), record in zip(by_id.items(), alternatives, strict=True):
         _need(label, run["runtime"] == record["run"]["runtime"], "staged comparator runtime differs from its receipt")
-        facts = verify_third_party_run(label, method, control, run, record, portable, reference, tolerance,
+        facts = verify_classification_library_run(label, method, control, run, record, portable, reference, tolerance,
                                       portable["sha256"], reference["sha256"], cpp, cpp["sha256"])
         evidence[run_id] = (facts, record, run)
     cpp_matches = classification_check(cpp["result"], portable["result"], 0.0, CPP_RUN, PORTABLE_RUN)["status"] == "pass"
@@ -315,7 +315,7 @@ def staged_library_rows(stage: Path, method: str, case: dict, controls: list[dic
                 and facts["versions"] == reference["run"]["runtime"].get("reference_versions")):
             continue  # The same package chain already supplies the reference row.
         reference_facts = {**facts, "status": facts["reference"]["status"]}
-        rows.append(third_party_row(record, reference_facts, classification_delta(facts["reference"])))
+        rows.append(classification_library_row(record, reference_facts, classification_delta(facts["reference"])))
         links.append({"label": profile.archive_label, "path": run["archive"], "sha256": record["sha256"]})
     return rows, links
 

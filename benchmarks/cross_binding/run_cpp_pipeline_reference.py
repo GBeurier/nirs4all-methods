@@ -437,11 +437,11 @@ def _refresh_classification_reference(args, stage, method, case, target, fresh, 
     new_sha = hashlib.sha256(fresh.read_bytes()).hexdigest()
     for host, row in comparisons:
         _, records = read_runs(stage / method, method, host, args.core_sdk, args.node)
-        third_party = records[row["right"]]
-        check = classification_check(record["result"], third_party["result"], row["tolerance"],
+        library_record = records[row["right"]]
+        check = classification_check(record["result"], library_record["result"], row["tolerance"],
                                      row["left"], row["right"])
         if (row["cpp_reference_archive_sha256"] != old_sha
-                or third_party["datasetSha256"] != record["datasetSha256"]
+                or library_record["datasetSha256"] != record["datasetSha256"]
                 or {key: row[key] for key in RECORD_KEYS} != check):
             raise ValueError(f"{method}/{case['id']}: stored comparison differs from the verified archives")
         row["cpp_reference_archive_sha256"] = new_sha

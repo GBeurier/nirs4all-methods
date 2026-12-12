@@ -145,8 +145,8 @@ class QualifiedClassifier(ClassifierMixin, BaseEstimator):
     # Standalone C ABI role runner standing in for the binding, and the per-class roles it returns.
     native_runner: dict | None = None
     native_roles: tuple[str, ...] = ()
-    # Builds the installed third-party estimator of the ``third_party`` operand: ``factory(n_classes, **params)``.
-    third_party_factory = None
+    # Builds the installed reference estimator for the legacy ``third_party`` operand.
+    library_factory = None
 
     def __init__(self, method: str, params: dict, operand: str, observation: str):
         self.method = method
@@ -183,7 +183,7 @@ class QualifiedClassifier(ClassifierMixin, BaseEstimator):
                 )
         else:
             factory = (
-                type(self).third_party_factory if self.operand == "third_party"
+                type(self).library_factory if self.operand == "third_party"
                 else REFERENCES[self.method]
             )
             self.estimator_ = factory(n_classes=len(self.classes_), **self.params)
@@ -223,7 +223,7 @@ class QualifiedClassifier(ClassifierMixin, BaseEstimator):
 
 def sdk_classify(
     scenario: str, inputs: dict, recipe: dict, fields: tuple[str, ...] | None = None,
-    *, native_runner: dict | None = None, third_party=None,
+    *, native_runner: dict | None = None, library_factory=None,
 ) -> tuple[list[dict], dict, float]:
     """Get full-refit SDK class predictions, indexed by original sample ID.
 
@@ -232,8 +232,8 @@ def sdk_classify(
     observation. A field other than the declared one is read from the binding
     estimator during the same full-refit inference as the SDK labels.
     ``native_runner`` replaces the binding estimator by the standalone C ABI
-    role runner at every fit and query of the same SDK graph. ``third_party``
-    is the estimator factory of a ``third_party`` operand: an installed
+    role runner at every fit and query of the same SDK graph. ``library_factory``
+    builds the estimator for a legacy ``third_party`` operand: an installed
     package in its own language that returns the declared field.
     """
     data = SpectroDataset(scenario)
@@ -284,10 +284,10 @@ def sdk_classify(
     QualifiedClassifier.effective_inputs = None
     QualifiedClassifier.native_runner = native_runner
     QualifiedClassifier.native_roles = tuple(FIELD_TO_ROLE[field] for field in fields)
-    QualifiedClassifier.third_party_factory = third_party
+    QualifiedClassifier.library_factory = library_factory
     if native_runner is not None and step["operand"] != "binding":
         raise ValueError(f"{scenario}: the C++ role runner replaces only the binding operand")
-    if (step["operand"] == "third_party") != (third_party is not None):
+    if (step["operand"] == "third_party") != (library_factory is not None):
         raise ValueError(f"{scenario}: the third_party operand and its estimator factory go together")
     with (
         TemporaryDirectory() as work,

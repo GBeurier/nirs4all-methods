@@ -221,7 +221,7 @@ def run_case(args: argparse.Namespace) -> bool:
     if reference_id != "python-reference":
         from benchmarks.cross_binding.classification_third_party import (
             LOGISTIC,
-            third_party_recipe,
+            classification_library_recipe,
         )
         from benchmarks.cross_binding.run_classification_reference_chain import (
             PROFILE,
@@ -230,7 +230,7 @@ def run_case(args: argparse.Namespace) -> bool:
 
         if (method, reference_id) != (LOGISTIC, RUN_ID):
             raise ValueError(f"{method}: no runner for classifier reference {reference_id}")
-        reference_recipe = third_party_recipe(recipe, PROFILE)
+        reference_recipe = classification_library_recipe(recipe, PROFILE)
     if (
         inputs != json.loads(json.dumps(case_inputs(case)))
         or source["recipe"] != recipe

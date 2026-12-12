@@ -452,7 +452,7 @@ def _live_spectral_receipts(
                 ("native_c_abi", "spectral_reference", "output"),
                 ("python_roles", "native_c_abi", "output"),
             }
-            third_party = set()
+            reference_calls = set()
             if row["method"] == "preprocessing.resampling.axis_unit_conversion" or "axis" in reference:
                 if any(
                     operand["axis"]["shape"] != [direct["output"]["shape"][1]]
@@ -480,7 +480,7 @@ def _live_spectral_receipts(
                 if any(tuple(operand["output"]["shape"]) != expected_shape
                        for operand in (binding, reference, direct, third)):
                     raise ValueError("Expected the complete baseline-corrected spectra from all BEADS operands")
-                third_party.add("pybaselines")
+                reference_calls.add("pybaselines")
             prospectr_symbol = None
             if row["method"] == "preprocessing.scatter.snv":
                 if prospectr_snv_refusal(row["scenario"]["parameters"], evaluation) is None:
@@ -497,7 +497,7 @@ def _live_spectral_receipts(
                     or prospectr["output"]["shape"] != reference["output"]["shape"]
                 ):
                     raise ValueError("Invalid versioned prospectr measurement")
-                third_party.add("prospectr")
+                reference_calls.add("prospectr")
             elif "prospectr" in operands:
                 raise ValueError("Unexpected prospectr measurement for this spectral scenario")
             raw_key = "mdatools_raw_default"
@@ -509,7 +509,7 @@ def _live_spectral_receipts(
                         or raw.get("versions") != {"R": "4.3.3", "mdatools": "0.15.0"}
                         or raw["output"]["shape"] != reference["output"]["shape"]):
                     raise ValueError("Invalid versioned mdatools raw-default measurement")
-                third_party.add(raw_key)
+                reference_calls.add(raw_key)
             elif raw_key in operands:
                 raise ValueError("Unexpected mdatools raw-default measurement for this spectral scenario")
             raw_absorbance = "astropy_raw_dex"
@@ -525,10 +525,10 @@ def _live_spectral_receipts(
                     or raw["output"]["shape"] != reference["output"]["shape"]
                 ):
                     raise ValueError("Invalid versioned Astropy absorbance measurements")
-                third_party.add(raw_absorbance)
+                reference_calls.add(raw_absorbance)
             elif raw_absorbance in operands:
                 raise ValueError("Unexpected raw Astropy measurement for this spectral scenario")
-            required.update((key, "spectral_reference", "output") for key in third_party)
+            required.update((key, "spectral_reference", "output") for key in reference_calls)
             if Counter((edge["left"], edge["right"], edge["output"])
                        for edge in row["comparisons"]) != Counter(required):
                 raise ValueError("Missing or duplicate spectral output comparisons")
@@ -559,7 +559,7 @@ def _live_spectral_receipts(
                                             rel_tol=1e-13, abs_tol=0.0)):
                     raise ValueError("Spectral outcome does not replay")
             native_passed = all(
-                edge["status"] == "pass" for edge in row["comparisons"] if edge["left"] not in third_party
+                edge["status"] == "pass" for edge in row["comparisons"] if edge["left"] not in reference_calls
             )
             if row["status"] != ("pass" if native_passed else "fail"):
                 raise ValueError("Spectral verdict disagrees with the native comparison")

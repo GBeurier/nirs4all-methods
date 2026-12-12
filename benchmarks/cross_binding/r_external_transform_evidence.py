@@ -736,7 +736,7 @@ def _expected_calls(profile: str, dataset: dict, traced: dict) -> bool:
                and traced[key]["prep.ref2km"] >= 2 * solves[key] for key in solves)
 
 
-def third_party_run(measurement: dict, dataset: dict, profile: str, *, owner_proof: dict, sdk_tarball_sha256: str,
+def external_reference_run(measurement: dict, dataset: dict, profile: str, *, owner_proof: dict, sdk_tarball_sha256: str,
                     pins: Pins | None = None) -> dict:
     """The Methods ``third_party`` run of one scope: its R-native recipe, runtime record and held-out rows.
 
@@ -825,7 +825,7 @@ def scope_comparison(profile: str, run_rows, reference: dict, *, atol: float, la
     }
 
 
-def verify_third_party_archive(observed: dict, reference: dict, pins: Pins | None = None, route: str | None = None,
+def verify_external_reference_archive(observed: dict, reference: dict, pins: Pins | None = None, route: str | None = None,
                                *, binding: dict | None = None) -> None:
     """Check a Core-verified Methods ``third_party`` record of an R SDK run against the scope's reference record.
 
@@ -975,7 +975,7 @@ def verify_adopted_reference(observed: dict, control: dict, pins: Pins | None = 
     view = adopted_view(observed)
     protocol = view["recipe"].get("protocol")
     _require(protocol != PROTOCOL_RAW, "The raw stock default cannot be the scope's reference")
-    verify_third_party_archive(view, control, pins=pins, route=KM_ROUTE, binding=binding)
+    verify_external_reference_archive(view, control, pins=pins, route=KM_ROUTE, binding=binding)
     (left,), (right,) = (record["result"]["outputs"] for record in (observed, control))
     _require(all(left.get(key) == right.get(key) for key in ("name", "axis", "axis_unit", "sample_ids", "shape")),
              "The promoted reference and the control differ in coordinates")

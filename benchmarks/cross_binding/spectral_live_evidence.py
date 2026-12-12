@@ -73,7 +73,7 @@ def spectral_profile_id(method: str) -> str:
 
 
 @dataclass(frozen=True)
-class ThirdParty:
+class SecondaryReference:
     key: str
     symbol: str
     packages: tuple[str, ...]
@@ -100,7 +100,7 @@ class Case:
     language: str = "Python"
     target: np.ndarray | None = None
     evaluation_target: np.ndarray | None = None
-    third_party: ThirdParty | None = None
+    secondary: SecondaryReference | None = None
     description: str | None = None
     target_domain: np.ndarray | None = None
     seed: int = 20261203
@@ -196,7 +196,7 @@ def baseline_cases(x, profile: str):
         rtol=BEADS_TOLERANCE[0],
         atol=BEADS_TOLERANCE[1],
         language="Octave",
-        third_party=ThirdParty(
+        secondary=SecondaryReference(
             "pybaselines",
             "pybaselines.Baseline.beads",
             ("pybaselines", "numpy", "scipy"),
@@ -940,7 +940,7 @@ def prospectr_snv_refusal(params, rows):
     return None
 
 
-def prospectr_snv_third_party(params, rows):
+def prospectr_snv_secondary(params, rows):
     """The prospectr third-party comparator of one SNV case, or None when it cannot stand for the case."""
     if prospectr_snv_refusal(params, rows) is not None:
         return None
@@ -951,7 +951,7 @@ def prospectr_snv_third_party(params, rows):
             raise ValueError(reason)
         return r_prospectr("snv", rows, rows)
 
-    return ThirdParty("prospectr", "prospectr::standardNormalVariate", (), call, language="R")
+    return SecondaryReference("prospectr", "prospectr::standardNormalVariate", (), call, language="R")
 
 
 ABSORBANCE = "preprocessing.signal_conversion.to_absorbance"
@@ -998,7 +998,7 @@ def absorbance_cases():
             params,
             evaluation=evaluate,
             seed=seed,
-            third_party=ThirdParty(
+            secondary=SecondaryReference(
                 "astropy_raw_dex", ASTROPY_RAW_ABSORBANCE, ("astropy",),
                 partial(CLAIMS[ASTROPY_RAW_ABSORBANCE]["call"], None, query, {"is_percent": percent}),
             ),
@@ -1073,7 +1073,7 @@ def conversion_cases(x, rng):
                 ),
                 options,
                 language="R",
-                third_party=ThirdParty(
+                secondary=SecondaryReference(
                     "mdatools_raw_default",
                     "mdatools::prep.ref2km (raw default, no epsilon clip)",
                     (),
@@ -1403,7 +1403,7 @@ def measure(out, name, case, native_metadata, probe, library, *, threads=None):
             {**native_metadata, "symbol": direct_symbol},
         ),
     ]
-    if third := case.third_party:
+    if third := case.secondary:
         routes.append(
             (
                 third.key,
@@ -1417,7 +1417,7 @@ def measure(out, name, case, native_metadata, probe, library, *, threads=None):
         external_process = (
             key == "spectral_reference"
             and (language != "Python" or case.external_reference)
-        ) or (case.third_party is not None and key == case.third_party.key and language != "Python")
+        ) or (case.secondary is not None and key == case.secondary.key and language != "Python")
         in_process_clock = case.method == BEADS and key == "spectral_reference"
         if in_process_clock:
             metadata["source_sha256"] = BEADS_TOOLBOX_SHA256
@@ -1480,8 +1480,8 @@ def measure(out, name, case, native_metadata, probe, library, *, threads=None):
             recorded = (
                 case.evidence
                 if key == "spectral_reference"
-                else case.third_party.evidence
-                if case.third_party is not None and key == case.third_party.key
+                else case.secondary.evidence
+                if case.secondary is not None and key == case.secondary.key
                 else None
             )
             if recorded:
@@ -1505,7 +1505,7 @@ def measure(out, name, case, native_metadata, probe, library, *, threads=None):
                 "status": status,
                 "reason": f"{type(exc).__name__}: {detail}",
             }
-            if (case.third_party is None or key != case.third_party.key) and (
+            if (case.secondary is None or key != case.secondary.key) and (
                 status == "execution_error" or "status" not in row
             ):
                 row["status"] = status
@@ -1523,7 +1523,7 @@ def measure(out, name, case, native_metadata, probe, library, *, threads=None):
                 ("python_roles", "native_c_abi", "axis"),
             ]
         )
-    if third := case.third_party:
+    if third := case.secondary:
         products.append((third.key, "spectral_reference", "output"))
     for key, baseline, output in products:
         edge = {
@@ -1548,7 +1548,7 @@ def measure(out, name, case, native_metadata, probe, library, *, threads=None):
         if all(
             edge["status"] == "pass"
             for edge in row["comparisons"]
-            if case.third_party is None or edge["left"] != case.third_party.key
+            if case.secondary is None or edge["left"] != case.secondary.key
         )
         else "fail"
     )
@@ -1950,7 +1950,7 @@ def scatter_cases(x, rng):
         query=evaluation,
         packages=("numpy",),
         language="Python",
-        third_party=None,
+        secondary=None,
         description=None,
     ):
         return Case(
@@ -1965,7 +1965,7 @@ def scatter_cases(x, rng):
             rtol=2e-11,
             atol=2e-12,
             language=language,
-            third_party=third_party,
+            secondary=secondary,
             description=description,
         )
 
@@ -1979,14 +1979,14 @@ def scatter_cases(x, rng):
         params = {"with_mean": center_row, "with_std": scale_row, "ddof": ddof}
         # The reference of every option set is the NumPy row formula (theory); prospectr::standardNormalVariate only
         # exists for centre + scale with ddof 1 and rows with spread, and is measured beside it as a third party.
-        comparator = prospectr_snv_third_party(params, evaluation)
+        comparator = prospectr_snv_secondary(params, evaluation)
         yield case(
             "snv",
             variant,
             SNV_REFERENCE_CALL,
             lambda params=params: standard_normal_variate(evaluation, **params, axis=1),
             params,
-            third_party=comparator,
+            secondary=comparator,
             description=PROSPECTR_SNV_DESCRIPTION if comparator else None,
         )
 
@@ -2136,7 +2136,7 @@ def scatter_cases(x, rng):
         {},
         msc_query,
         ("scipy",),
-        third_party=ThirdParty(
+        secondary=SecondaryReference(
             "prospectr",
             "prospectr::msc",
             (),

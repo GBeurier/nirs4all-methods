@@ -33,6 +33,7 @@ from benchmarks.cross_binding.classification_third_party import (
     PROFILES_BY_RUN,
     Profile,
     Recorder,
+    classification_library_recipe,
     cpp_archive,
     declared_tolerance,
     direct_blocks,
@@ -41,7 +42,6 @@ from benchmarks.cross_binding.classification_third_party import (
     observation_of,
     outputs_sha256,
     python_identity,
-    third_party_recipe,
 )
 from benchmarks.cross_binding.pipeline_qualification import (
     classification_check,
@@ -103,13 +103,13 @@ def run_case(profile: Profile, case: dict, preview: Path, core_sdk: Path, node: 
     read_archive(reference_path, core_sdk, node)
     if portable["dataset_sha256"] != reference["dataset_sha256"]:
         raise ValueError(f"{identifier}: the reference archive holds another dataset")
-    recipe = third_party_recipe(portable["recipe"], profile)
+    recipe = classification_library_recipe(portable["recipe"], profile)
     step = recipe["pipeline"][1]
     declared = step["observation"]
     inputs = portable["dataset"]
     ids = inputs["evaluate"]["sample_ids"]
     recorder = Recorder(profile, np.array(inputs["fit"]["x"]), np.array(inputs["evaluate"]["x"]))
-    blocks, engine_receipt, elapsed = sdk_classify(scenario, inputs, recipe, third_party=recorder)
+    blocks, engine_receipt, elapsed = sdk_classify(scenario, inputs, recipe, library_factory=recorder)
     names = [block["name"] for block in blocks]
     expected = ["prediction_labels"] + ([] if declared == "prediction_labels" else [declared])
     if names != expected:
@@ -208,7 +208,7 @@ def replay(archives: list[Path], core_sdk: Path, node: str, factories: dict) -> 
                       and (run["role"] == "reference" or item.case_id(scenario) == run["scenario"]))
         inputs = archived["dataset"]
         recorder = Recorder(profile, np.array(inputs["fit"]["x"]), np.array(inputs["evaluate"]["x"]))
-        fresh, _, _ = sdk_classify(scenario, inputs, recipe, third_party=recorder)
+        fresh, _, _ = sdk_classify(scenario, inputs, recipe, library_factory=recorder)
         adapter = recorder.final()
         if identity_of(profile, adapter.receipt if adapter is not None else None) != run["runtime"]["reference_versions"]:
             raise ValueError(f"{path}: the installed third-party versions differ from the archive")

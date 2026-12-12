@@ -51,9 +51,9 @@ from benchmarks.cross_binding.selector_library_evidence import (
     PYTHON_DEPENDENCIES,
     PYTHON_SOURCES,
     R_ALTERNATIVE_DEPENDENCIES,
+    alternative_reference_params,
     alternatives,
     declared_methods,
-    third_party_params,
 )
 from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
 from benchmarks.parity_timing import registry
@@ -470,7 +470,7 @@ def true_shape_recipe(recipe: dict, spec, case, shape: tuple[int, int]) -> tuple
     The case's own parameters win, the shape is the matrix actually fitted, and every registry default the case does not
     set is named under ``ambient_parameters`` (see ``third_party_params``).
     """
-    params, ambient = third_party_params(spec, case, shape)
+    params, ambient = alternative_reference_params(spec, case, shape)
     if recipe["pipeline"][0].get("alternative") == "carsalgo":
         # Use the scenario seed as the stock selector's explicit random_state.
         params["seed"] = case.seed
@@ -484,7 +484,7 @@ def true_shape_recipe(recipe: dict, spec, case, shape: tuple[int, int]) -> tuple
 def experiment(
     method: str,
     library: Path,
-    third_party: bool = False,
+    secondary_references: bool = False,
     base: dict | None = None,
     refresh_shape: bool = False,
 ) -> dict:
@@ -568,7 +568,7 @@ def experiment(
                 None,
             ),
         ]
-        if third_party:
+        if secondary_references:
             # A registry cell without a stock counterpart (``variable_select_coef``) declares none and runs two operands.
             declared = alternatives(method, case.registry_method)
             for alternative, (package, operator, language, _) in declared.items():
@@ -712,7 +712,7 @@ def main() -> int:
     parser.add_argument("--node", default="node")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--method", choices=sorted(available | {INTERVAL_METHOD, INTERVAL_SELECTOR_METHOD}))
-    parser.add_argument("--third-party", action="store_true")
+    parser.add_argument("--third-party", dest="secondary_references", action="store_true")
     parser.add_argument(
         "--extend",
         type=Path,
@@ -751,9 +751,9 @@ def main() -> int:
         return int(not all(item["exact_replay"] for item in report))
     if args.out is None or args.method is None:
         parser.error("--method and --out are required for new experiments")
-    if args.third_party and args.method not in declared_methods():
+    if args.secondary_references and args.method not in declared_methods():
         parser.error(f"--third-party supports: {', '.join(declared_methods())}")
-    if args.extend and not args.third_party:
+    if args.extend and not args.secondary_references:
         parser.error("--extend adds declared third-party alternatives; pass --third-party")
     if args.refresh_shape and not args.extend:
         parser.error("--refresh-shape refreshes archives of an earlier run; pass --extend")
@@ -765,7 +765,7 @@ def main() -> int:
         else None
     )
     results = experiment(
-        args.method, Path(os.environ["N4M_LIB_PATH"]), args.third_party, base, args.refresh_shape
+        args.method, Path(os.environ["N4M_LIB_PATH"]), args.secondary_references, base, args.refresh_shape
     )
     reused = {
         (case["id"], run.get("id", f"python-{run['role']}")): run.pop(

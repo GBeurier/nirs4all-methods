@@ -7,14 +7,13 @@ import pytest
 
 from benchmarks.cross_binding import classification_third_party as third
 from benchmarks.cross_binding.classification_library_evidence import (
+    classification_library_row,
     confirm_differences,
-    third_party_row,
-    verify_third_party_run,
+    verify_classification_library_run,
 )
 from benchmarks.cross_binding.classification_third_party import (
     EVIDENCE_PROFILE,
     HYBRID_LDA,
-    SKLEARN_POPULATION,
     LDA,
     LOGISTIC,
     MGCV_LOGISTIC,
@@ -22,6 +21,7 @@ from benchmarks.cross_binding.classification_third_party import (
     PROFILES_BY_RUN,
     QDA,
     SIMPLS_CALL_TEXT,
+    SKLEARN_POPULATION,
     SPARSE,
     SPLS_ARGMAX,
     Recorder,
@@ -30,15 +30,17 @@ from benchmarks.cross_binding.classification_third_party import (
     RSplsArgmax,
     SklearnPlsHead,
     build_adapter,
+    classification_library_recipe,
     declared_profile,
     direct_blocks,
     identity_of,
     observation_of,
     outputs_sha256,
     splsda_call,
-    third_party_recipe,
 )
-from benchmarks.cross_binding.cpp_pipeline_reference_evidence import _rebase_third_party
+from benchmarks.cross_binding.cpp_pipeline_reference_evidence import (
+    _rebase_classification_library,
+)
 from benchmarks.cross_binding.pipeline_qualification import classification_check
 
 DATASET = "d" * 64
@@ -112,7 +114,7 @@ def sealed(method, scenario, *, observation_field, params, labels, field, shift=
     if observation is None:
         observation = default_observation(profile, params, labels)
     case_id = profile.case_id(scenario)
-    record = {"dataset": DATA, "datasetSha256": DATASET, "recipe": third_party_recipe(recipe, profile),
+    record = {"dataset": DATA, "datasetSha256": DATASET, "recipe": classification_library_recipe(recipe, profile),
               "result": {"outputs": out}, "sha256": "c" * 64,
               "run": {"method": method, "scenario": case_id, "mode": "in-n4a", "role": "third_party",
                       "runtime": runtime(profile, observation, out)}}
@@ -132,7 +134,7 @@ def sealed(method, scenario, *, observation_field, params, labels, field, shift=
 def verify(parts, method):
     control, run, record, portable, reference, cpp = parts
     equivalent = PROFILES_BY_RUN[(method, run["id"])].equivalent if (method, run["id"]) in PROFILES_BY_RUN else False
-    return verify_third_party_run("case", method, control, run, record, portable, reference, TOLERANCE, PORTABLE_SHA,
+    return verify_classification_library_run("case", method, control, run, record, portable, reference, TOLERANCE, PORTABLE_SHA,
                                   REFERENCE_SHA, cpp if equivalent else None, CPP_SHA if equivalent else None)
 
 
@@ -221,8 +223,8 @@ def test_the_archive_links_of_two_rows_of_one_package_stay_distinguishable():
 
 def test_a_declared_composition_has_no_stages_and_keeps_its_original_recipe():
     base = portable_recipe(QDA, "prediction_probabilities", {"n_components": 2})
-    declared = third_party_recipe(base, declared_profile(QDA))["pipeline"][1]["external"]
-    chain = third_party_recipe(base, equivalent_profile(QDA))["pipeline"][1]["external"]
+    declared = classification_library_recipe(base, declared_profile(QDA))["pipeline"][1]["external"]
+    chain = classification_library_recipe(base, equivalent_profile(QDA))["pipeline"][1]["external"]
     assert set(declared) == {"package", "language", "differences"} and "stages" not in declared
     assert [stage["language"] for stage in chain["stages"]] == ["R", "Python"] and chain["differences"] == []
 
@@ -261,7 +263,7 @@ def test_the_scikit_learn_composition_refuses_a_missing_class_and_an_unknown_met
 
 def test_the_third_party_recipe_replaces_only_the_tested_node():
     base = portable_recipe(QDA, "prediction_probabilities", {"n_components": 2})
-    recipe = third_party_recipe(base, declared_profile(QDA))
+    recipe = classification_library_recipe(base, declared_profile(QDA))
     assert recipe["pipeline"][0] == base["pipeline"][0]
     assert {key: value for key, value in recipe.items() if key != "pipeline"} == {
         key: value for key, value in base.items() if key != "pipeline"}
@@ -282,7 +284,7 @@ def test_the_third_party_recipe_refuses_a_recipe_that_is_not_a_portable_classifi
     base = portable_recipe(QDA, "prediction_probabilities", {"n_components": 2})
     mutate(base)
     with pytest.raises(ValueError):
-        third_party_recipe(base, declared_profile(QDA))
+        classification_library_recipe(base, declared_profile(QDA))
 
 
 def test_the_spls_call_string_is_the_one_the_r_process_records():
@@ -313,7 +315,7 @@ def test_the_recorder_keeps_the_adapter_fitted_on_the_full_calibration_rows(monk
 def test_a_matching_run_states_its_facts_and_a_passing_row(qda):
     facts = verify(qda, QDA)
     assert facts["status"] == "pass" and facts["confirmed"] is False and facts["attribution"] is None
-    row = third_party_row(qda[2], facts, {"status": "pass"})
+    row = classification_library_row(qda[2], facts, {"status": "pass"})
     assert (row["name"], row["version"], row["language"], row["status"]) == ("scikit-learn", "1.4.2", "Python",
                                                                           "measured")
     assert row["referenceCheck"] == "pass" and row["externalWarning"] is False
@@ -328,7 +330,7 @@ def test_a_labelled_difference_without_proof_is_a_plain_failure(qda):
     facts = verify(parts, QDA)
     confirm_differences([facts], True)
     assert facts["status"] == "fail" and facts["confirmed"] is False
-    row = third_party_row(parts[2], facts, {"status": "fail"})
+    row = classification_library_row(parts[2], facts, {"status": "fail"})
     assert row["referenceCheck"] == "fail" and row["externalWarning"] is False
     assert "Unmatched by the mapping" in row["note"] and "1 different labels" in row["note"]
 
@@ -347,7 +349,7 @@ def test_stock_splsda_labels_are_a_documented_difference_only_when_the_argmax_ru
                                     "lda_vs_argmax": 1}
     confirm_differences([facts], True)
     assert facts["confirmed"] is True
-    row = third_party_row(parts[2], facts, {"status": "fail", "tolerance": 0.0})
+    row = classification_library_row(parts[2], facts, {"status": "fail", "tolerance": 0.0})
     assert row["referenceCheck"] == "informational" and row["externalWarning"] is True
     assert "Documented external difference" in row["note"] and "R 4.3.3 · MASS 7.3-60" in row["note"]
     assert row["version"] == "2.3-2" and row["language"] == "R"
@@ -370,7 +372,7 @@ def test_a_passing_stock_splsda_run_states_attribution_without_a_warning(sparse)
     facts = verify(sparse, SPARSE)
     confirm_differences([facts], True)
     assert facts["status"] == "pass" and facts["attribution"]["lda_vs_methods"] == 0 and not facts["confirmed"]
-    assert third_party_row(sparse[2], facts, {"status": "pass"})["referenceCheck"] == "pass"
+    assert classification_library_row(sparse[2], facts, {"status": "pass"})["referenceCheck"] == "pass"
 
 
 MUTATIONS = [
@@ -466,13 +468,13 @@ def cpp_row(parts, *, warning=False, shift=0.0, labels=None):
 
 def test_a_third_party_row_is_recomputed_against_the_cpp_operand_that_becomes_canonical(qda):
     row, record, cpp = cpp_row(qda)
-    _rebase_third_party(QDA, {"id": "case"}, row, record, cpp, 1e-8)
+    _rebase_classification_library(QDA, {"id": "case"}, row, record, cpp, 1e-8)
     assert row["referenceCheck"] == "pass" and row["referenceDelta"] == {
         "metric": "Maximum per-class output difference vs the n4m C++ pipeline", "value": 0.0, "tolerance": 1e-8}
     assert row["note"].endswith("Compared with the n4m C++ pipeline run: 0 different labels, "
                                 "prediction probabilities max |Δ| 0")
     row, record, cpp = cpp_row(qda, shift=1e-3)
-    _rebase_third_party(QDA, {"id": "case"}, row, record, cpp, 1e-8)
+    _rebase_classification_library(QDA, {"id": "case"}, row, record, cpp, 1e-8)
     assert row["referenceCheck"] == "fail" and row["referenceDelta"]["value"] == pytest.approx(1e-3)
 
 
@@ -480,7 +482,7 @@ def test_a_documented_difference_stays_informational_against_the_cpp_operand_and
     record = {**sparse[2], "run": {**sparse[2]["run"], "method": SPARSE}}
     cpp = {"datasetSha256": DATASET, "result": {"outputs": blocks(["cedar", "fir", "fir", "cedar"])}}
     row = {"note": "measured", "externalWarning": True}
-    _rebase_third_party(SPARSE, {"id": "case"}, row, record, cpp, 0.0)
+    _rebase_classification_library(SPARSE, {"id": "case"}, row, record, cpp, 0.0)
     assert row["referenceCheck"] == "informational" and row["externalWarning"] is True
     assert row["referenceDelta"] == {"metric": "Different predicted class labels vs the n4m C++ pipeline", "value": 1,
                                      "tolerance": 0.0}
@@ -495,14 +497,14 @@ def test_a_library_archive_that_is_not_a_third_party_run_of_the_cpp_scope_is_ref
     row, record, cpp = cpp_row(qda)
     mutate(record, cpp)
     with pytest.raises(ValueError, match="not a run of the C\\+\\+ scope's dataset"):
-        _rebase_third_party(QDA, {"id": "case"}, row, record, cpp, 1e-8)
+        _rebase_classification_library(QDA, {"id": "case"}, row, record, cpp, 1e-8)
 
 
 def test_an_independent_equivalence_chain_states_its_facts_stages_and_a_passing_row(hybrid):
     facts = verify(hybrid, QDA)
     assert facts["status"] == "pass" and facts["cpp"]["status"] == "pass" and facts["attribution"] is None
     assert facts["versions"] == {key: VERSIONS[key] for key in ("R", "pls", "scikit-learn", "numpy", "scipy")}
-    row = third_party_row(hybrid[2], facts, {"status": "pass"})
+    row = classification_library_row(hybrid[2], facts, {"status": "pass"})
     assert (row["name"], row["version"], row["language"], row["referenceCheck"]) == (
         "scikit-learn", "1.4.2", "Python", "pass")
     assert row["externalWarning"] is False and equivalent_profile(QDA).call == row["symbol"]
@@ -531,7 +533,7 @@ def test_population_covariance_requires_a_passing_moment_control(hybrid):
 def test_the_mgcv_baseline_chain_is_a_pure_r_row_with_its_own_package_identity(mgcv):
     facts = verify(mgcv, LOGISTIC)
     assert facts["status"] == "pass"
-    row = third_party_row(mgcv[2], facts, {"status": "pass"})
+    row = classification_library_row(mgcv[2], facts, {"status": "pass"})
     assert (row["name"], row["version"], row["language"]) == ("mgcv", "1.9-3", "R")
     assert "Hybrid" not in row["note"] and "R stage: pls 2.8-5" in row["note"] and "R stage: mgcv 1.9-3" in row["note"]
 
@@ -540,7 +542,7 @@ def test_the_spls_chain_with_the_methods_rule_is_an_r_row_that_does_not_borrow_t
     facts = verify(spls_argmax, SPARSE)
     assert facts["status"] == "pass" and facts["attribution"] is None and facts["versions"] == {
         "R": "4.3.3", "spls": "2.3-2"}
-    row = third_party_row(spls_argmax[2], facts, {"status": "pass"})
+    row = classification_library_row(spls_argmax[2], facts, {"status": "pass"})
     assert (row["name"], row["language"], row["version"]) == ("spls", "R", "2.3-2")
     assert "spls::spls(" in row["symbol"] and "MASS" not in row["note"]
 
@@ -576,7 +578,7 @@ def test_an_equivalence_run_that_is_not_what_it_claims_is_refused(hybrid, name, 
 def test_an_equivalence_run_without_the_cpp_reference_is_refused(hybrid):
     control, run, record, portable, reference, _ = hybrid
     with pytest.raises(ValueError, match="C\\+\\+ pipeline reference"):
-        verify_third_party_run("case", QDA, control, run, record, portable, reference, TOLERANCE, PORTABLE_SHA,
+        verify_classification_library_run("case", QDA, control, run, record, portable, reference, TOLERANCE, PORTABLE_SHA,
                                REFERENCE_SHA)
 
 
@@ -650,7 +652,7 @@ def test_a_failing_composition_is_a_confirmed_external_warning_when_the_independ
     assert declared["confirmed"] is True and chain["confirmed"] is False
     assert declared["confirmation"]["chains"][0]["run"] == chain["run"]
     delta = {"metric": "Maximum per-class output difference vs the portable pipeline", "value": 0.2, "tolerance": TOLERANCE}
-    row = third_party_row(parts[2], declared, delta)
+    row = classification_library_row(parts[2], declared, delta)
     assert row["referenceCheck"] == "informational" and row["externalWarning"] is True
     assert row["referenceDelta"] == delta and row["referenceDelta"]["tolerance"] == TOLERANCE
     assert "Documented external difference" in row["note"] and "NIPALS" in row["note"]
@@ -675,7 +677,7 @@ def test_a_failing_canonical_comparison_cannot_be_concealed_by_a_confirmed_diffe
                                                  field="prediction_probabilities", params={"n_components": 2})
     confirm_differences([declared, chain], False)
     assert declared["confirmed"] is False
-    row = third_party_row(parts[2], declared, {"status": "fail"})
+    row = classification_library_row(parts[2], declared, {"status": "fail"})
     assert row["referenceCheck"] == "fail" and row["externalWarning"] is False and "Unmatched by the mapping" in row["note"]
 
 
@@ -684,8 +686,8 @@ def test_the_logistic_penalty_difference_is_confirmed_by_the_mgcv_chain_and_stay
         LOGISTIC, observation_field="decision_scores", field="decision_scores", params={"n_components": 2})
     confirm_differences([declared, chain], True)
     assert declared["confirmed"] is True and "baseline class" in declared["profile"].differences[1]
-    keep = third_party_row(parts[2], declared, {"status": "fail"})
-    closing = third_party_row(chain_parts[2], chain, {"status": "pass"})
+    keep = classification_library_row(parts[2], declared, {"status": "fail"})
+    closing = classification_library_row(chain_parts[2], chain, {"status": "pass"})
     assert (keep["name"], keep["language"]) == ("scikit-learn", "Python")
     assert (closing["name"], closing["language"]) == ("mgcv", "R")
 
