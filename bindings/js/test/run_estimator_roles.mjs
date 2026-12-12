@@ -129,9 +129,11 @@ const checkCase = (c, operation, run) => {
 for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fit_and_replay", () => {
     const Cls = byMethod.get(c.method_id);
     if (c.n4me_base64 === null) {
-        // Train-only filter without a serializable state: refit only.
+        // Train-only filter without a serializable state: refit only. A refit
+        // control replaces the stored mask whose fresh fit changed.
+        const control = refits[c.method_id];
         const fitted = new Cls(c.params).fit(xTrain, yTrain, inputsFor(c.fit_inputs));
-        checkMask(fitted, c, `${c.method_id} JS fit`);
+        checkMask(fitted, control?.mask ? { ...c, mask: control.mask } : c, `${c.method_id} JS fit`);
         fitted.dispose();
         return;
     }
