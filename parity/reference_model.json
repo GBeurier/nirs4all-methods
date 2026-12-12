@@ -3551,33 +3551,13 @@
   },
   "selection.emcuve": {
    "stochastic": true,
-   "primary": {
-    "id": "python-paper-derived-emcuve",
-    "language": "Python",
-    "implementation": "paper-derived EMCUVE",
-    "basis": "composed-primitives",
-    "draws": "injection-required",
-    "provenance": "Han et al. 2008: an ensemble of the paper-derived UVE members, one noise record per member, majority vote"
-   },
-   "secondaries": [
-    {
-     "id": "r-plsvarsel-emcuve",
-     "language": "R",
-     "implementation": "plsVarSel 0.10.0 (no ensemble UVE)",
-     "match": [
-      "plsVarSel · emcuve",
-      "plsVarSel 0.10.0 (no ensemble UVE)"
-     ],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "divergence": "plsVarSel has no ensemble UVE; the former comparison used mcuve_pls, a different procedure. It is not run.",
-     "draws": "injection-required"
-    }
-   ],
+   "primary": null,
+   "secondaries": [],
    "selection_outputs": [
     "selected_set",
     "scores"
-   ]
+   ],
+   "no_reference": "No published implementation verified for this ensemble UVE procedure."
   },
   "selection.ga": {
    "stochastic": true,
@@ -3843,7 +3823,7 @@
   "selection.randomization": {
    "stochastic": true,
    "primary": null,
-   "no_reference": "No published implementation of the per-variable PLS coefficient permutation selector was identified. A null-calibration KS check is statistical evidence.",
+   "no_reference": "No published implementation verified for the per-variable PLS coefficient permutation selector. Null calibration is tested independently.",
    "secondaries": [],
    "selection_outputs": [
     "selected_set",
@@ -3870,21 +3850,15 @@
   },
   "selection.scars": {
    "stochastic": true,
-   "primary": {
-    "id": "gnu-octave-scars-ref-paper-derived",
-    "language": "GNU Octave",
-    "implementation": "paper-derived scars_ref.m on libPLS 1.95",
-    "basis": "composed-primitives",
-    "draws": "injection-required",
-    "provenance": "Zheng et al. 2012 published no code; benchmarks/cross_binding/selector_references/octave/scars_ref.m follows the paper on libPLS 1.95 pls/plscv"
-   },
+   "primary": null,
    "secondaries": [],
    "selection_outputs": [
     "selected_set",
     "scores",
     "selection_path",
     "optimal_step"
-   ]
+   ],
+   "no_reference": "No published implementation verified for Zheng et al.'s stability-weighted resampling procedure. The libPLS CARS implementations rank by coefficient magnitude."
   },
   "selection.shaving": {
    "stochastic": false,
@@ -4045,35 +4019,25 @@
   },
   "selection.uve": {
    "stochastic": true,
-   "primary": {
-    "id": "python-paper-derived-uve",
-    "language": "Python",
-    "implementation": "paper-derived UVE",
-    "basis": "composed-primitives",
-    "draws": "injection-required",
-    "provenance": "Centner et al. 1996: jackknife PLS coefficients of [X, noise_scale U(0, 1)], stability |mean|/sd, threshold the largest artificial stability (run_uve_paper)"
-   },
+   "primary": null,
    "secondaries": [
     {
      "id": "r-plsvarsel-uve",
      "language": "R",
-     "implementation": "plsVarSel 0.10.0 mcuve_pls",
-     "match": [
-      "plsVarSel · uve",
-      "plsVarSel::mcuve_pls",
-      "plsVarSel 0.10.0 mcuve_pls"
-     ],
+     "implementation": "plsVarSel::mcuve_pls",
+     "version": "0.10.0",
+     "match": [],
      "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "mcuve_pls draws Monte Carlo calibration subsets (N = 3, ratio 0.75) and unit-amplitude noise instead of the leave-one-out jackknife on noise_scale U(0, 1); the opt-in N4M_RNG_MT_R native path reproduces it (ctest test_uve_r_exact).",
-     "draws": "deterministic",
-     "note": "Measured by benchmarks/cross_binding/qualify_selector_published.py (recorded draws injected; atol 1e-12, rtol 1e-10). Run on its own R stream, timed."
+     "status": "equivalent-on-domain",
+     "draws": "injection-required",
+     "domain": "profile=plsvarsel on nondegenerate single-response fits, N=3, ratio=0.75, package-default threshold. Compare the raw support and the package's completed support separately."
     }
    ],
    "selection_outputs": [
     "selected_set",
     "scores"
-   ]
+   ],
+   "no_reference": "No published implementation verified for the Centner jackknife profile. plsVarSel mcuve_pls is a Monte Carlo compatibility reference."
   },
   "selection.variable_select": {
    "stochastic": false,

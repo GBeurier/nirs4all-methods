@@ -649,6 +649,28 @@
    },
    "magnitude": "With the compatibility option and recorded draws, max absolute and relative differences were zero.",
    "reproduction": "benchmarks/cross_binding/tests/test_stochastic_augmentation_references.py::test_mixup_published_draws"
+  },
+  {
+   "id": "uve-plsvarsel-noise-and-completion",
+   "method_id": "selection.uve",
+   "implementation": {
+    "package": "plsVarSel",
+    "version": "0.10.0",
+    "function": "mcuve_pls"
+   },
+   "cited_paper": "https://doi.org/10.1021/ac960321m",
+   "aspect": "noise amplitude, calibration resampling and support completion",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The mcuve_pls help documents N and ratio. It does not specify the unit noise amplitude, subset-wise LOO component selection or top-ncomp fallback: https://github.com/cran/plsVarSel/blob/master/man/mcuve_pls.Rd.",
+   "paper_rule": "Centner's jackknife compares coefficient stability with the largest stability of very small artificial variables.",
+   "implemented_rule": "mcuve_pls appends U(0,1) columns, samples calibration subsets, optimizes components by LOO PRESS within each subset and replaces any raw support of size at most ncomp+1 with its ncomp highest-stability predictors.",
+   "native_compatibility": {
+    "profile": "plsvarsel",
+    "min_features": -1
+   },
+   "magnitude": "With the compatibility profile, both support sets matched and the stability checks passed the equivalence budget.",
+   "reproduction": "benchmarks/cross_binding/tests/test_uve_published_reference.py::test_plsvarsel_raw_and_completed_uve"
   }
  ]
 }

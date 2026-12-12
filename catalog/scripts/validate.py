@@ -32,6 +32,7 @@ QUALIFICATION_KINDS = {"independent_reference", "frozen_output", "analytic_witne
 # registry lock and reference documentation. Execution is qualified separately.
 LOCKFILE = REPO / "benchmarks" / "parity_timing" / "truth_sources.lock.json"
 REFERENCES_DOC = REPO / "parity" / "REFERENCES.md"
+REFERENCE_MODEL = REPO / "parity" / "reference_model.json"
 
 # Categories whose every method uses nirs4all as the donor (parity/REFERENCES.md
 # "per-method donor summary": augmentation / preprocessing / filters / splitters,
@@ -179,8 +180,8 @@ def check_reference_coverage(methods: list[dict[str, Any]]) -> int:
       * it maps to a registry MethodSpec (via the committed lockfile) that
         declares at least one external reference and is not itself paper_only.
 
-    Reference data is NOT read from the catalog: the registry lockfile and
-    parity/REFERENCES.md remain the single source of truth.
+    Methods explicitly marked as having no verified implementation in the
+    reference model use native qualification.
     """
     fail_count = 0
     lock = load_registry_lockfile()
@@ -192,7 +193,8 @@ def check_reference_coverage(methods: list[dict[str, Any]]) -> int:
         print(f"  FAIL: donor documentation missing: {REFERENCES_DOC}")
         fail_count += 1
 
-    n_nirs4all = n_registry = n_paper = n_profile = 0
+    declarations = json.loads(REFERENCE_MODEL.read_text(encoding="utf-8"))["methods"]
+    n_nirs4all = n_registry = n_paper = n_profile = n_native = 0
     declared_paper_seen: set[str] = set()
     for method in methods:
         method_id = method.get("method_id")
@@ -200,6 +202,12 @@ def check_reference_coverage(methods: list[dict[str, Any]]) -> int:
             continue
         category = method.get("category")
 
+        declared = declarations.get(method_id, {})
+        if declared.get("no_reference") and declared.get("primary") is None:
+            n_native += 1
+            if method_id in PAPER_ONLY_METHODS:
+                declared_paper_seen.add(method_id)
+            continue
         if (method.get("parity") or {}).get("profiles"):
             n_profile += 1
             if method_id in PAPER_ONLY_METHODS:
@@ -248,7 +256,8 @@ def check_reference_coverage(methods: list[dict[str, Any]]) -> int:
     print(
         f"  evidence declarations: {n_profile} explicit profiles + {n_nirs4all} historical donor "
         f"designations + {n_registry} registry designations + {n_paper} paper_only "
-        f"= {n_profile + n_nirs4all + n_registry + n_paper}/{len(methods)} methods"
+        f"+ {n_native} native-only verdicts "
+        f"= {n_profile + n_nirs4all + n_registry + n_paper + n_native}/{len(methods)} methods"
     )
     return fail_count
 

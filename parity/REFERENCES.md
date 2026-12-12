@@ -197,6 +197,12 @@ if any **required** reference dependency is missing. `--json` for machine output
 - Frozen SDK-origin fixtures document regression behavior during the port.
   They do not establish independent reference parity.
 
+## Native-only verdicts
+
+`reference_model.json` identifies methods with no published implementation
+verified. Qualification checks these methods through the native contract.
+Ecosystem SDK operators can serve as secondary migration checks.
+
 ## Selected reference profiles
 
 | Profile | Independent sources |

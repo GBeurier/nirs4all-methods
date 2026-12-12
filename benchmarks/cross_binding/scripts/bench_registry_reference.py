@@ -178,34 +178,6 @@ def _selector_body(reference, x_path: Path, y_path: Path,
             "sep=',', row.names=FALSE, col.names=FALSE)\n"
             "})\n"
         )
-    if cls == "_RandomizationPermuteReference":
-        return (
-            "local({\n"
-            "pdf(NULL)\n"
-            "suppressPackageStartupMessages(library(pls))\n"
-            f"set.seed({int(reference._seed)})\n"
-            f"X <- as.matrix(read.csv({xq}, header=FALSE))\n"
-            f"y <- as.numeric(scan({yq}, quiet=TRUE))\n"
-            f"fit <- plsr(y ~ X, ncomp={int(reference._k)}, "
-            "method='simpls', scale=FALSE)\n"
-            f"obs <- abs(as.numeric(coef(fit, ncomp={int(reference._k)}, "
-            "intercept=FALSE)))\n"
-            f"p <- ncol(X); B <- {int(reference._n_perm)}\n"
-            "counts <- rep(0L, p)\n"
-            "for (b in 1:B) {\n"
-            "  yp <- sample(y)\n"
-            f"  fb <- plsr(yp ~ X, ncomp={int(reference._k)}, "
-            "method='simpls', scale=FALSE)\n"
-            f"  perm <- abs(as.numeric(coef(fb, ncomp={int(reference._k)}, "
-            "intercept=FALSE)))\n"
-            "  counts <- counts + as.integer(perm >= obs)\n"
-            "}\n"
-            "pvals <- (counts + 1) / (B + 1)\n"
-            f"selected <- sort(which(pvals < {float(reference._alpha)}))\n"
-            f"write.table(matrix(as.integer(selected), ncol=1), file={iq}, "
-            "sep=',', row.names=FALSE, col.names=FALSE)\n"
-            "})\n"
-        )
     return None
 
 

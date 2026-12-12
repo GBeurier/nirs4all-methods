@@ -3638,32 +3638,6 @@ selected <- head(order(-vip, seq_along(vip)), {self._top_k})
 """
 
 
-_SPLITMIX64_INCREMENT = 0x9E3779B97F4A7C15
-_UINT64_MASK = (1 << 64) - 1
-
-
-def _splitmix64_draws(seed: int):
-    """Yield standard SplitMix64 output words in unsigned 64-bit arithmetic."""
-    state = int(seed) & _UINT64_MASK
-    while True:
-        state = (state + _SPLITMIX64_INCREMENT) & _UINT64_MASK
-        z = ((state ^ (state >> 30)) * 0xBF58476D1CE4E5B9) & _UINT64_MASK
-        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & _UINT64_MASK
-        yield z ^ (z >> 31)
-
-
-def _randomization_draws(n: int, count: int, seed: int) -> np.ndarray:
-    draws = np.empty((count, n), dtype=np.int64)
-    for member in range(count):
-        rng = _splitmix64_draws(seed + (member + 1) * _SPLITMIX64_INCREMENT)
-        order = np.arange(1, n + 1)
-        for upper in range(n, 1, -1):
-            swap = next(rng) % upper
-            order[upper - 1], order[swap] = order[swap], order[upper - 1]
-        draws[member] = order
-    return draws
-
-
 class _StabilityPlsReference(_PlsMaskReference):
     """Rank the foldwise R SIMPLS coefficients by absolute stability."""
 
@@ -3704,40 +3678,6 @@ apply(matrix(ratio, nrow=ncol(Z)), 1L, max)
 {self._r_preprocess()}
 score <- stability(Z)
 {self._r_rank()}
-"""
-
-
-class _SharedPermutationPlsReference(_PlsMaskReference):
-    """Measure the null coefficient distribution on common row permutations."""
-
-    notes = ("R pls::simpls.fit with shared SplitMix64 response permutations. "
-             "The maximum coefficient magnitude across responses defines the feature statistic.")
-
-    def __init__(self, n_components: int, n_permutations: int, alpha: float, seed: int):
-        super().__init__(n_components)
-        self._n_perm = int(n_permutations)
-        self._alpha = float(alpha)
-        self._seed = int(seed)
-
-    def _r_inputs(self, directory: Path, n: int, p: int) -> str:
-        perm_path = directory / "permutations.csv"
-        np.savetxt(perm_path, _randomization_draws(n, self._n_perm, self._seed),
-                   delimiter=",", fmt="%d")
-        return f"permutations <- as.matrix(read.csv('{perm_path}', header=FALSE))"
-
-    def _r_selection(self) -> str:
-        return f"""
-coefficient_magnitude <- function(response) {{
-  fit <- pls::simpls.fit(X, response, ncomp={self._k}, center=TRUE, stripped=TRUE)
-  apply(abs(matrix(fit$coefficients[, , {self._k}], nrow=ncol(X))), 1L, max)
-}}
-observed <- coefficient_magnitude(Y)
-null <- vapply(seq_len(nrow(permutations)), function(i) {{
-  coefficient_magnitude(Y[permutations[i, ], , drop=FALSE])
-}}, numeric(ncol(X)))
-counts <- rowSums(null >= observed)
-pvals <- (counts + 1) / (nrow(permutations) + 1)
-selected <- which(pvals <= {self._alpha})
 """
 
 
@@ -6231,98 +6171,6 @@ write.table(out, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
 """
 
 
-class _RandomizationPermuteReference(RAdapter):
-    """Base R permutation test on PLS coefficients — selects variables
-    whose observed PLS coefficient magnitude exceeds the (1-α) quantile
-    of permuted-Y coefficient magnitudes."""
-
-    library_name = "pls+stats"
-    library_version = "2.8.5+4.3.3"
-    notes = ("Base R: SIMPLS coefficients vs permuted-Y null distribution. "
-             "Selects features with empirical p-value < alpha. Same idea "
-             "as pls4all's randomization_test selector.")
-
-    def __init__(self, n_components: int, n_permutations: int,
-                  alpha: float, seed: int) -> None:
-        super().__init__()
-        self._k = int(n_components)
-        self._n_perm = int(n_permutations)
-        self._alpha = float(alpha)
-        self._seed = int(seed)
-
-    def fit(self, X, Y, **kwargs):
-        self._X = np.asarray(X, dtype=np.float64)
-        self._Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
-        self._n_features = int(X.shape[1])
-        self._kwargs = kwargs
-
-    def predict(self, X):
-        tmp = Path(tempfile.mkdtemp(prefix="pls4all_rand_"))
-        x_path = tmp / "X.csv"
-        y_path = tmp / "y.csv"
-        idx_path = tmp / "selected.csv"
-        np.savetxt(x_path, self._X, delimiter=",")
-        np.savetxt(y_path, self._Y[:, 0], delimiter=",")
-        script = f"""
-pdf(NULL)
-suppressPackageStartupMessages(library(pls))
-set.seed({self._seed})
-X <- as.matrix(read.csv('{x_path}', header=FALSE))
-y <- as.numeric(scan('{y_path}', quiet=TRUE))
-fit <- plsr(y ~ X, ncomp={self._k}, method='simpls', scale=FALSE)
-obs <- abs(as.numeric(coef(fit, ncomp={self._k}, intercept=FALSE)))
-p <- ncol(X); B <- {self._n_perm}
-counts <- rep(0L, p)
-for (b in 1:B) {{
-  yp <- sample(y)
-  fb <- plsr(yp ~ X, ncomp={self._k}, method='simpls', scale=FALSE)
-  perm <- abs(as.numeric(coef(fb, ncomp={self._k}, intercept=FALSE)))
-  counts <- counts + as.integer(perm >= obs)
-}}
-pvals <- (counts + 1) / (B + 1)
-selected <- sort(which(pvals < {self._alpha}))
-write.table(matrix(as.integer(selected), ncol=1),
-             file='{idx_path}', sep=',', row.names=FALSE,
-             col.names=FALSE)
-"""
-        script_text = script
-        if RAdapter._use_inproc:
-            ro = _ensure_inproc_r()
-            if ro is not None:
-                try:
-                    ro.r(script_text)
-                except Exception as exc:
-                    raise RuntimeError(
-                        f"randomization rpy2 failed: {str(exc)[-400:]}") from exc
-            else:
-                RAdapter._use_inproc = False
-        if not RAdapter._use_inproc:
-            script_path = tmp / "script.R"
-            script_path.write_text(script_text, encoding="utf-8")
-            proc = subprocess.run(
-                [RSCRIPT, "--vanilla", str(script_path)],
-                capture_output=True, text=True, env=R_ENV, timeout=900,
-            )
-            if proc.returncode != 0:
-                raise RuntimeError(
-                    f"randomization script failed (rc={proc.returncode}): "
-                    f"{proc.stderr.strip()[-400:]}")
-        if not idx_path.exists():
-            arr = np.empty(0, dtype=np.int64)
-        else:
-            try:
-                arr = np.loadtxt(idx_path, delimiter=",", dtype=np.int64)
-            except Exception:
-                arr = np.empty(0, dtype=np.int64)
-        arr = np.atleast_1d(arr) - 1
-        mask = np.zeros(self._n_features, dtype=np.float64)
-        valid = (arr >= 0) & (arr < self._n_features)
-        mask[arr[valid]] = 1.0
-        return mask.reshape(1, -1)
-
-
-# ---- Method registry -----------------------------------------------------
-
 @dataclass(frozen=True)
 class MethodSpec:
     name: str
@@ -7274,11 +7122,7 @@ METHODS: list[MethodSpec] = [
                       "noise_scale": 1e-10, "noise_seed": 11},
         python_reference=None,
         r_reference=None,
-        paper_only=(
-            "Qualified out of band against the paper-derived Centner 1996 UVE with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
-            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
-        ),
+        paper_only="No published implementation verified for this native profile.",
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -7347,11 +7191,7 @@ METHODS: list[MethodSpec] = [
                       "lv_rule": 0, "cv_order": 0, "seed": 11},
         python_reference=None,
         r_reference=None,
-        paper_only=(
-            "Qualified out of band against the paper-derived scars_ref.m on libPLS 1.95 (Octave) with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
-            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
-        ),
+        paper_only="No published implementation verified for this native profile.",
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -7469,11 +7309,7 @@ METHODS: list[MethodSpec] = [
                       "vote_threshold": 0.5, "noise_seed": 11},
         python_reference=None,
         r_reference=None,
-        paper_only=(
-            "Qualified out of band against the paper-derived EMCUVE with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
-            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
-        ),
+        paper_only="No published implementation verified for this native profile.",
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -7485,13 +7321,8 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "n_permutations": 50,
                       "alpha": 0.05, "randomization_seed": 11},
         python_reference=None,
-        r_reference=lambda **kw: _SharedPermutationPlsReference(
-            kw["n_components"], kw["n_permutations"], kw["alpha"], kw["randomization_seed"]),
-        extra_references=(("r_sample", lambda **kw: _RandomizationPermuteReference(
-            n_components=kw["n_components"],
-            n_permutations=kw["n_permutations"],
-            alpha=kw["alpha"],
-            seed=kw["randomization_seed"])),),
+        r_reference=None,
+        paper_only="No published implementation verified for this native per-variable test.",
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),

@@ -3,8 +3,7 @@
 Each test runs the first harness cell of one selector against its reference
 with the reference's recorded draws injected into the native fit. A test
 skips only when its reference tool (R plsVarSel, Octave, pyswarms) or its
-unredistributable authors' sources are absent; the paper-derived UVE and
-EMCUVE references need only the native library.
+unredistributable authors' sources are absent.
 """
 
 from __future__ import annotations
@@ -121,10 +120,6 @@ def test_vissa_authors_code() -> None:
 
 
 @needs_octave
-def test_scars_paper_reference() -> None:
-    _assert_pass("selection.scars")
-
-
 def test_pso_minimum_size_repair():
     X, y = q.band_data(310, 30, 6)
     params = {
@@ -160,14 +155,6 @@ def test_pso_pyswarms(case) -> None:
     assert cell["status"] == "pass", cell
     assert cell["n_draw_records"] > 0
     assert cell["native_scalars"]["n_repairs"] == 0
-
-
-def test_uve_paper_reference() -> None:
-    _assert_pass("selection.uve")
-
-
-def test_emcuve_paper_reference() -> None:
-    _assert_pass("selection.emcuve")
 
 
 def test_external_source_is_pinned(

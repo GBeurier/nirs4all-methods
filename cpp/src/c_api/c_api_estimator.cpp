@@ -71,7 +71,7 @@ n4m_status_t copy_array(const std::int64_t* src, std::int64_t n, std::int64_t* o
     if (out == nullptr && capacity == 0) return N4M_OK;
     if (out == nullptr) return N4M_ERR_NULL_POINTER;
     if (capacity < n) return N4M_ERR_INVALID_ARGUMENT;
-    std::copy(src, src + n, out);
+    if (n > 0) std::copy_n(src, n, out);
     return N4M_OK;
 }
 

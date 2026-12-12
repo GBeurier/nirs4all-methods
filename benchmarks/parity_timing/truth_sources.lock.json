@@ -476,12 +476,10 @@
     },
     {
       "name": "randomization_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "r_sample"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },

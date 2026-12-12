@@ -41,7 +41,6 @@ NATIVE_ID = "cli-cpp-dev-release"
 PRIMARY_ID = "cli-reference"
 # Harness reference labels of the secondaries; every other cell runs the primary.
 SECONDARIES = {
-    "plsVarSel::mcuve_pls (secondary)": "r-plsvarsel-uve",
     "mdatools::ipls(backward) (secondary)": "r-mdatools-bipls",
     "mdatools::ipls(forward) (secondary)": "r-mdatools-ipls",
     "plsVarSel::spa_pls": "r-plsvarsel-spa",
@@ -149,6 +148,8 @@ def scopes(artifact: dict):
         if cell.get("deterministic") and cell["status"] != "pass"
     }
     for cell in artifact["cells"]:
+        if reference_model.declaration(cell["method"])["primary"] is None:
+            continue
         if cell["method"] == "selection.pso" and cell["reference"] not in {
             "pyswarms 1.3.0 BinaryPSO (primary)",
             "pyswarms 1.3.0 BinaryPSO (secondary)",  # historical published runs

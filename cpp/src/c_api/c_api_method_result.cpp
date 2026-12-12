@@ -685,11 +685,12 @@ namespace n4m::capi {
 n4m_status_t uve_select(n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X,
                         const n4m_matrix_view_t* Y, const n4m_validation_plan_t* plan,
                         int32_t noise_features, double noise_scale, uint64_t noise_seed,
-                        ::n4m::core::DrawSource& draws, n4m_method_result_s* handle) {
+                        ::n4m::core::DrawSource& draws, n4m_method_result_s* handle,
+                        bool complete_r_selection) {
     ::n4m::core::UveSelectionResult res;
     const n4m_status_t status = ::n4m::core::select_by_uve(
         *as_core(ctx), *as_core(cfg), *X, *Y, *as_core(plan), noise_features, noise_scale,
-        noise_seed, draws, res);
+        noise_seed, draws, res, complete_r_selection);
     if (status != N4M_OK) return status;
         const auto p = static_cast<std::int64_t>(res.n_features);
     const auto nn = static_cast<std::int64_t>(res.n_noise_features);
@@ -699,6 +700,7 @@ n4m_status_t uve_select(n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_m
     handle->set_double_matrix("noise_stability_scores",
                                std::move(res.noise_stability_scores),
                                1, nn);
+    handle->set_int64_vector("raw_selected_indices", std::move(res.raw_selected_indices));
     handle->set_int64_vector("selected_indices",
                               std::move(res.selected_indices));
     handle->set_scalar("n_features",

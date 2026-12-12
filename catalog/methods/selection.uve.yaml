@@ -20,24 +20,20 @@ parity:
   fixtures: []
   divergence_id: null
   references:
-    - library: "nirs4all-methods paper-derived reference"
-      version: "1.7.0"
-      function: "benchmarks/cross_binding/qualify_selector_published.py:run_uve_paper"
-      doi_or_url: "https://doi.org/10.1021/ac960321m"
     - library: "plsVarSel"
       version: "0.10.0"
       function: "mcuve_pls"
       doi_or_url: "https://cran.r-project.org/package=plsVarSel"
   tolerances: []
   profiles:
-    - id: "paper_uve_centner_v1"
+    - id: "plsvarsel_compatibility_v1"
       operation: "fit"
-      kind: "independent_reference"
-      reference: "Paper-derived UVE (Centner et al. 1996) in NumPy/scikit-learn with uniform noise of amplitude 1e-10 and leave-one-out coefficients, sharing the recorded noise."
-      scenario: "Two settings of noise variables and components."
-      output: "Selected variables and the stability of the real variables."
-      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
-      test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_uve_paper_reference"
+      kind: "analytic_witness"
+      reference: "Secondary comparison to plsVarSel 0.10.0 mcuve_pls (profile=plsvarsel)."
+      scenario: "Nondegenerate single-response band designs with recorded unit-scale noise and calibration draws."
+      output: "Raw and completed supports, stability scores and noise threshold."
+      metric: "Exact support sets and atol 1e-12 + rtol 1e-10 elementwise for numeric scores."
+      test: "benchmarks/cross_binding/tests/test_uve_published_reference.py:test_plsvarsel_raw_and_completed_uve"
 bench:
   bench_id: "selection.uve"
   registry_entry: null
@@ -46,7 +42,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, B. M. & Sterna, C. (1996). Elimination of uninformative variables for multivariate calibration. Analytical Chemistry 68(21), 3851-3858. https://doi.org/10.1021/ac960321m"
-notes: "Artificial variables noise_scale U(0, 1) without standardization (noise_scale default 1e-10, as in Centner); noise_features 0 means as many as X has columns; leave-one-out when cv = 0. Primary reference: the paper-derived shared-draw run_uve_paper. Secondary: R plsVarSel mcuve_pls, known-divergence (Monte Carlo resampling and unit-amplitude noise), still reproduced by the opt-in N4M_RNG_MT_R path and qualified by ctest test_uve_r_exact. The role-level min_features completion is unchanged. Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
+notes: "No published implementation verified for the default Centner jackknife profile. Artificial variables are noise_scale times U(0, 1) (default 1e-10); noise_features=0 chooses as many artificial variables as input columns. cv=0 uses leave-one-out. raw_selected_indices reports the uncompleted threshold decision, including an empty support. min_features=-1 completes it to n_components with the highest stability scores, and min_features=0 preserves it. The secondary profile=plsvarsel uses unit-amplitude noise, three random calibration subsets of floor(0.75 n) rows and LOO PRESS to choose the component count within each subset. With min_features=-1, it applies the package's top-n_components fallback when its raw support has at most n_components+1 features. This compatibility profile takes one column-major noise record followed by three row permutations. Compare both raw and completed supports and the stability scores to plsVarSel 0.10.0."
 c_surface:
   - "n4m_feature_selection_uve_select_v2"
   - "n4m_feature_selection_uve_select"
@@ -85,6 +81,11 @@ estimator:
       type: "int"
       default: 0
       min: 0
+    - name: "profile"
+      type: "enum"
+      default: "centner"
+      choices: "[centner, plsvarsel]"
+      elided: true
 fq_name: "n4m.feature_selection.wrapper.uve"
 leaf: "uve"
 legacy_ids:

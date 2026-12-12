@@ -18,7 +18,8 @@ namespace n4m::capi {
 n4m_status_t uve_select(n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X,
                         const n4m_matrix_view_t* Y, const n4m_validation_plan_t* plan,
                         int32_t noise_features, double noise_scale, uint64_t noise_seed,
-                        ::n4m::core::DrawSource& draws, n4m_method_result_s* out);
+                        ::n4m::core::DrawSource& draws, n4m_method_result_s* out,
+                        bool complete_r_selection = true);
 
 n4m_status_t emcuve_select(n4m_context_t* ctx, const n4m_config_t* cfg,
                            const n4m_matrix_view_t* X, const n4m_matrix_view_t* Y,

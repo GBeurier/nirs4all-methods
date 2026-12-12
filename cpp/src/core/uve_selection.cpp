@@ -299,7 +299,9 @@ constexpr double kDoubleUnit = 1.0 / 9007199254740992.0;  // 2^-53.
                                                  const n4m_matrix_view_t& Y,
                                                  const ::n4m::core::ValidationPlan& plan,
                                                  std::uint64_t seed,
-                                                 ::n4m::core::UveSelectionResult& out) {
+                                                 ::n4m::core::DrawSource& draws,
+                                                 ::n4m::core::UveSelectionResult& out,
+                                                 bool complete_selection) {
     const auto Mx = static_cast<std::size_t>(X.rows);
     const auto Nx = static_cast<std::size_t>(X.cols);
     const std::size_t total = 2U * Nx;                       // [X | W]
@@ -323,14 +325,29 @@ constexpr double kDoubleUnit = 1.0 / 9007199254740992.0;  // 2^-53.
             Z[idx(i, total, j)] = read_value(X, i, j);
     n4m_rng_mt_r rng;
     n4m_rng_mt_r_set_seed(&rng, static_cast<std::uint32_t>(seed));
-    for (std::size_t j = 0; j < Nx; ++j)                     // column-major (R matrix())
-        for (std::size_t i = 0; i < Mx; ++i)
-            Z[idx(i, total, Nx + j)] = n4m_rng_mt_r_unif(&rng);
+    std::vector<double> noise;
+    if (draws.external()) {
+        const auto status = draws.uniforms(ctx, "uve.plsvarsel.noise", Mx * Nx, noise);
+        if (status != N4M_OK) return status;
+    }
+    for (std::size_t j = 0; j < Nx; ++j) {  // Column-major R matrix.
+        for (std::size_t i = 0; i < Mx; ++i) {
+            Z[idx(i, total, Nx + j)] =
+                draws.external() ? noise[j * Mx + i] : n4m_rng_mt_r_unif(&rng);
+        }
+    }
 
     std::vector<double> C(N * total, 0.0);
     std::vector<int> perm(Mx, 0);
+    std::vector<std::int64_t> recorded;
     for (std::size_t it = 0; it < N; ++it) {
-        n4m_rng_mt_r_sample(&rng, static_cast<int>(Mx), perm.data());
+        if (draws.external()) {
+            const auto status = draws.permutation(ctx, "uve.plsvarsel.calibration", Mx, recorded);
+            if (status != N4M_OK) return status;
+            std::copy(recorded.begin(), recorded.end(), perm.begin());
+        } else {
+            n4m_rng_mt_r_sample(&rng, static_cast<int>(Mx), perm.data());
+        }
         const std::size_t k_rows = K;
         std::vector<double> Zcal(k_rows * total, 0.0);
         std::vector<double> ycal(k_rows, 0.0);
@@ -410,7 +427,8 @@ constexpr double kDoubleUnit = 1.0 / 9007199254740992.0;  // 2^-53.
         if (std::fabs(RI[j]) > thr) sel.push_back(static_cast<std::int64_t>(j));
     // R too-few fallback: take the top-ncomp |RI[real]| when the threshold rule
     // keeps no more than ncomp+1 features.
-    if (sel.size() <= static_cast<std::size_t>(ncomp + 1)) {
+    out.raw_selected_indices = sel;
+    if (complete_selection && sel.size() <= static_cast<std::size_t>(ncomp + 1)) {
         std::vector<std::int64_t> order = rank_descending(out.real_stability_scores);
         order.resize(static_cast<std::size_t>(ncomp));
         std::sort(order.begin(), order.end());
@@ -443,7 +461,7 @@ n4m_status_t select_by_uve(Context& ctx,
                            double noise_scale,
                            std::uint64_t noise_seed,
                            DrawSource& draws,
-                           UveSelectionResult& out) {
+                           UveSelectionResult& out, bool complete_r_selection) {
     try {
         out = UveSelectionResult{};
         if (noise_features == 0) noise_features = static_cast<std::int32_t>(X.cols);
@@ -456,7 +474,12 @@ n4m_status_t select_by_uve(Context& ctx,
         // plsVarSel::mcuve_pls bit-for-set. The default rng_kind
         // (SPLITMIX64) falls through to the historical path below, unchanged.
         if (cfg.rng_kind == static_cast<std::int32_t>(N4M_RNG_MT_R)) {
-            return select_by_uve_r_exact(ctx, cfg, X, Y, plan, noise_seed, out);
+            if (Y.cols != 1 || plan.folds.front().train_indices.size() < 3) {
+                ctx.set_error("plsVarSel UVE requires one response and at least three calibration rows");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            return select_by_uve_r_exact(ctx, cfg, X, Y, plan, noise_seed, draws, out,
+                                         complete_r_selection);
         }
 
         std::vector<double> augmented;
@@ -508,6 +531,7 @@ n4m_status_t select_by_uve(Context& ctx,
             }
         }
 
+        out.raw_selected_indices = out.selected_indices;
         out.n_features = static_cast<std::int32_t>(real_cols);
         out.n_targets = static_cast<std::int32_t>(Y.cols);
         out.n_repeats = static_cast<std::int32_t>(plan.folds.size());

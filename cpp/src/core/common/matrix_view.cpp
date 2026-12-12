@@ -33,6 +33,8 @@ n4m_status_t validate_nonnull_view(const n4m_matrix_view_t& v) noexcept {
     if (v.row_stride < 0 || v.col_stride < 0) {
         return N4M_ERR_STRIDE_INVALID;
     }
+    // Empty views cannot address any elements, including an empty selector output.
+    if (v.rows == 0 || v.cols == 0) return N4M_OK;
     if (v.rows >= 2 && v.row_stride < 1) {
         return N4M_ERR_STRIDE_INVALID;
     }
@@ -40,7 +42,7 @@ n4m_status_t validate_nonnull_view(const n4m_matrix_view_t& v) noexcept {
         return N4M_ERR_STRIDE_INVALID;
     }
     // For non-empty views, the data pointer must be non-NULL.
-    if (v.rows > 0 && v.cols > 0 && v.data == nullptr) {
+    if (v.data == nullptr) {
         return N4M_ERR_NULL_POINTER;
     }
     return N4M_OK;

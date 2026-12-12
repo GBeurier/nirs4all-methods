@@ -190,7 +190,6 @@ CANONICAL_CALLABLES = {
     "_IrivPathPlsReference": "pls::simpls.fit",
     "_PlsCoefRankReference": "pls::simpls.fit",
     "_SelectivityRatioPlsReference": "pls::simpls.fit",
-    "_SharedPermutationPlsReference": "pls::simpls.fit",
     "_SpaPathPlsReference": "pls::simpls.fit",
     "_StabilityPlsReference": "pls::simpls.fit",
     "_SynergyPlsReference": "pls::simpls.fit",

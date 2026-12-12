@@ -34,7 +34,7 @@ publications:
 notes: |
   Fit PLS with `n_components` components on the observed responses; the score of each variable is its largest absolute regression coefficient over the responses. Permute the responses `n_permutations` times (B) with a continuous SplitMix64 stream seeded by `randomization_seed`, refit, and count the permutations c whose score reaches the observed one. The p-value is (c + 1) / (B + 1) (Phipson & Smyth 2010) and the variables with p <= alpha are selected, without multiplicity correction.
 
-  No published implementation of this per-variable PLS coefficient permutation selector was found in plsVarSel, pls, mvdalab or auswahl. The null calibration checks one feature across independent null datasets with a coarse Kolmogorov–Smirnov bound. This provides distributional evidence only. Westad & Martens (2000) describes a separate jackknife significance test. Seeded results can change in 1.7.0.
+  No published implementation verified for this per-variable permutation selector after checking plsVarSel, pls, mvdalab and auswahl. The null calibration checks one feature across independent null datasets with a coarse Kolmogorov–Smirnov bound. This provides distributional evidence only. Westad & Martens (2000) describes a separate jackknife significance test. Seeded results can change in 1.7.0.
 c_surface:
   - "n4m_feature_selection_randomization_select"
 estimator:

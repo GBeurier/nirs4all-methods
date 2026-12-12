@@ -27,6 +27,7 @@ struct UveSelectionResult {
 
     std::vector<double> real_stability_scores;
     std::vector<double> noise_stability_scores;
+    std::vector<std::int64_t> raw_selected_indices;
     std::vector<std::int64_t> selected_indices;
 };
 
@@ -40,6 +41,6 @@ struct UveSelectionResult {
     double noise_scale,           // artificial variables noise_scale U(0, 1)
     std::uint64_t noise_seed,     // N4M_RNG_MT_R (plsVarSel mcuve_pls) path only
     DrawSource& draws,            // artificial variables of the default path
-    UveSelectionResult& out);
+    UveSelectionResult& out, bool complete_r_selection = true);
 
 }  // namespace n4m::core

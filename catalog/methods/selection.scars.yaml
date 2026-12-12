@@ -19,21 +19,9 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references:
-    - library: "nirs4all-methods paper-derived reference"
-      version: "1.7.0"
-      function: "benchmarks/cross_binding/selector_references/octave/scars_ref.m on libPLS 1.95"
-      doi_or_url: "https://doi.org/10.1016/j.chemolab.2012.01.002"
+  references: []
   tolerances: []
-  profiles:
-    - id: "paper_scars_libpls_v1"
-      operation: "fit"
-      kind: "independent_reference"
-      reference: "Paper-derived SCARS (Zheng 2012) written in GNU Octave on libPLS 1.95 pls/plscv and statistics randsample; no published code exists."
-      scenario: "Three settings covering CV order, pretreatment and LV rule."
-      output: "Selected variables, stability, subsets, ratio, RMSECV and components per loop."
-      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
-      test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_scars_paper_reference"
+  profiles: []
 bench:
   bench_id: "selection.scars"
   registry_entry: null
@@ -42,7 +30,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Zheng, K., Li, Q., Wang, J., Geng, J., Cao, P., Sui, T., Wang, X. & Du, Y. (2012). Stability competitive adaptive reweighted sampling (SCARS) and its applications to multivariate calibration of NIR spectra. Chemometrics and Intelligent Laboratory Systems 112, 48-54. https://doi.org/10.1016/j.chemolab.2012.01.002"
-notes: "Stability = |mean| / sd of coefficients over Monte Carlo runs, EDF schedule r_i = a e^(-k i) for i = 1..N, ARS on stability. No published code exists (H. D. Li's scarspls.m is a simplified CARS, a different method). Primary reference: the paper-derived scars_ref.m, a sibling of libPLS carspls; no secondary reference. Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
+notes: "SCARS ranks features by the absolute mean divided by the standard deviation of PLS coefficients over Monte Carlo fits. Exponential elimination and adaptive reweighted sampling use those stability scores. No published implementation verified for this profile; libPLS CARS uses a different weighting rule."
 c_surface:
   - "n4m_feature_selection_scars_select_v2"
   - "n4m_feature_selection_scars_select"

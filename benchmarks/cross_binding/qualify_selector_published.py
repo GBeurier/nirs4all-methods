@@ -404,21 +404,6 @@ def run_vissa(X, y, params, seed):
     return out
 
 
-def run_scars(X, y, params, seed):
-    out = run_octave("run_scars", "scars", X, y, params, seed)
-    res = out["result"]
-    out["result"] = {
-        "selected": np.atleast_1d(res["vsel"]).tolist(),
-        "stability": np.asarray(res["stability"]).reshape(-1).tolist(),
-        "subsets": np.asarray(res["subsets"]).reshape(-1).tolist(),
-        "ratio": res["ratio"],
-        "RMSECV": res["RMSECV"],
-        "LV": res["LV"],
-    }
-    out["versions"]["source"] = "paper-derived scars_ref.m on libPLS 1.95"
-    return out
-
-
 @contextlib.contextmanager
 def numpy_recorder():
     """Wrap numpy.random's legacy functions; record their return values."""
@@ -547,62 +532,6 @@ def run_pyswarms(X, y, params: dict, seed: int) -> dict:
         "versions": {"pyswarms": pyswarms.__version__},
         "n_particles": n,
         "dimensions": d,
-    }
-
-
-def run_uve_paper(X, y, params: dict, seed: int, ensembles: int = 0) -> dict:
-    """Paper-derived UVE (Centner 1996): jackknife coefficients of PLS on
-    [X, noise_scale U(0,1)], stability |mean|/sd, threshold max |noise|.
-    With ``ensembles`` > 0 it runs EMCUVE members (Han 2008) and votes."""
-    from sklearn.cross_decomposition import PLSRegression
-
-    rng = np.random.default_rng(seed)
-    n, p = X.shape
-    q = params["noise_features"] or p
-    folds = contiguous_folds(n, params["cv"])
-    records, members = [], []
-    for _ in range(max(1, ensembles)):
-        u = rng.random((n, q))
-        records.append(u.reshape(-1))
-        Z = np.hstack([X, params["noise_scale"] * u])
-        coefs = []
-        for f in np.unique(folds):
-            tr = folds != f
-            m = PLSRegression(n_components=params["n_components"], scale=False).fit(
-                Z[tr], y[tr]
-            )
-            coefs.append(np.asarray(m.coef_).reshape(-1))
-        coefs = np.asarray(coefs)
-        stab = np.abs(coefs.mean(0)) / np.maximum(
-            coefs.std(0, ddof=1), np.finfo(float).eps
-        )
-        thr = stab[p:].max()
-        members.append((stab[:p], thr, np.flatnonzero(stab[:p] > thr)))
-    if not ensembles:
-        stab, thr, sel = members[0]
-        order = sorted(sel, key=lambda j: (-stab[j], j))
-        return {
-            "result": {
-                "selected": order,
-                "real_stability_scores": stab.tolist(),
-                "noise_threshold": [thr],
-            },
-            "records": records,
-            "versions": {"scikit-learn": __import__("sklearn").__version__},
-        }
-    votes = np.zeros(p)
-    for _, _, sel in members:
-        votes[sel] += 1
-    freq = votes / ensembles
-    mean_stab = np.mean([m[0] for m in members], axis=0)
-    return {
-        "result": {
-            "vote_frequencies": freq.tolist(),
-            "mean_real_stability_scores": mean_stab.tolist(),
-            "noise_thresholds": [m[1] for m in members],
-        },
-        "records": records,
-        "versions": {"scikit-learn": __import__("sklearn").__version__},
     }
 
 
@@ -961,76 +890,6 @@ def pso_cases():
         )
 
 
-def uve_cases():
-    for i, (prm, shape) in enumerate(
-        [
-            (
-                {"n_components": 3, "noise_features": 0, "noise_scale": 1e-10, "cv": 0},
-                (30, 20),
-            ),
-            (
-                {
-                    "n_components": 2,
-                    "noise_features": 12,
-                    "noise_scale": 1e-10,
-                    "cv": 5,
-                },
-                (40, 30),
-            ),
-        ]
-    ):
-        native = {**prm, "min_features": 0}
-        yield Case(
-            "selection.uve",
-            "paper-derived UVE (primary)",
-            "UVE",
-            native,
-            prm,
-            run_uve_paper,
-            [("real_stability_scores", "real_stability_scores")],
-            400 + i,
-            shape,
-        )
-        if i == 0:
-            # Secondary on its own R stream, in the scope of this primary cell:
-            # plsVarSel mcuve_pls (Monte Carlo resampling, unit-amplitude noise).
-            yield Case(
-                "selection.uve",
-                "plsVarSel::mcuve_pls (secondary)",
-                "UVE",
-                native,
-                {"n_components": prm["n_components"], "n_repeats": 3, "ratio": 0.75},
-                lambda X, y, p, s: run_plsvarsel("mcuve", X, y, p, s),
-                [],
-                400 + i,
-                shape,
-                uses_draws=False,
-            )
-    prm = {
-        "n_components": 2,
-        "noise_features": 0,
-        "noise_scale": 1e-10,
-        "cv": 3,
-        "n_ensembles": 4,
-        "vote_threshold": 0.5,
-    }
-    yield Case(
-        "selection.emcuve",
-        "paper-derived EMCUVE (primary)",
-        "EMCUVE",
-        prm,
-        prm,
-        lambda X, y, p, s: run_uve_paper(X, y, p, s, ensembles=p["n_ensembles"]),
-        [
-            ("vote_frequencies", "vote_frequencies"),
-            ("mean_real_stability_scores", "mean_real_stability_scores"),
-        ],
-        410,
-        (40, 30),
-        compare_selection=False,
-    )
-
-
 def published_octave_cases():
     ga = {
         "autoscaling": 2,
@@ -1135,72 +994,6 @@ def published_octave_cases():
             600 + i,
             shape,
         )
-    for i, (prm, shape) in enumerate(
-        [
-            (
-                {
-                    "n_components": 2,
-                    "n_folds": 5,
-                    "pretreatment": 0,
-                    "n_loops": 20,
-                    "n_monte_carlo": 30,
-                    "sample_ratio": 0.7,
-                    "select_lv": 1,
-                    "order": 0,
-                },
-                (40, 30),
-            ),
-            (
-                {
-                    "n_components": 5,
-                    "n_folds": 5,
-                    "pretreatment": 1,
-                    "n_loops": 25,
-                    "n_monte_carlo": 40,
-                    "sample_ratio": 0.8,
-                    "select_lv": 0,
-                    "order": 2,
-                },
-                (50, 40),
-            ),
-            (
-                {
-                    "n_components": 3,
-                    "n_folds": 4,
-                    "pretreatment": 0,
-                    "n_loops": 15,
-                    "n_monte_carlo": 25,
-                    "sample_ratio": 0.6,
-                    "select_lv": 1,
-                    "order": 1,
-                },
-                (36, 25),
-            ),
-        ]
-    ):
-        native = {k: v for k, v in prm.items() if k not in ("select_lv", "order")}
-        native.update(
-            pretreatment=["center", "autoscaling"][prm["pretreatment"]],
-            lv_rule="one_sd" if prm["select_lv"] == 1 else "minimum",
-            cv_order=["sorted", "random", "original"][prm["order"]],
-        )
-        yield Case(
-            "selection.scars",
-            "paper-derived scars_ref.m (primary)",
-            "SCARS",
-            native,
-            prm,
-            run_scars,
-            [
-                ("stability", "stability_by_loop"),
-                ("subsets", "subset_mask_by_loop"),
-                ("ratio", "ratio_by_loop"),
-                ("RMSECV", "rmsecv_by_loop"),
-                ("LV", "n_components_by_loop"),
-            ],
-            700 + i,
-            shape,
-        )
 
 
 def all_cases():
@@ -1212,7 +1005,6 @@ def all_cases():
 
     yield from libpls_iriv.cases(sys.modules[__name__])
     yield from pso_cases()
-    yield from uve_cases()
 
 
 def _values(value) -> list:

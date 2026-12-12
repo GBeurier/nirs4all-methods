@@ -1864,8 +1864,8 @@ n4m_t2 <- function(n_components = 10L, alpha_thresholds = c(0.2, 0.15, 0.1, 0.05
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_uve <- function(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = -1L, cv = 0L) {
-  .n4m_estimator("selection.uve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed, min_features = min_features, cv = cv))
+n4m_uve <- function(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = -1L, cv = 0L, profile = "centner") {
+  .n4m_estimator("selection.uve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed, min_features = min_features, cv = cv, profile = profile))
 }
 
 #' @rdname n4m_estimator_role_constructors

@@ -5,6 +5,7 @@
 // order (the SelectorMixin convention every binding follows). The selection
 // itself is the existing native kernel's; the adapters only build its inputs.
 
+#include <numeric>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -119,6 +120,7 @@ struct SelectionRule {
     const char* name = nullptr;
     std::function<bool(const Params&, std::int64_t p, const std::vector<std::int64_t>& selected)>
         holds;
+    bool allow_empty = false;
 };
 
 class SelectorAdapter final : public Adapter {
@@ -155,11 +157,12 @@ class SelectorAdapter final : public Adapter {
         const std::int64_t* idx = nullptr;
         std::int64_t k = 0;
         st = n4m_method_result_get_int64_vector(result.get(), "selected_indices", &idx, &k);
-        if (st != N4M_OK || k <= 0) {
+        if (st != N4M_OK || (k == 0 && !rule_.allow_empty)) {
             set_error(ctx, "selector returned no selected_indices");
             return st != N4M_OK ? st : N4M_ERR_NUMERICAL_FAILURE;
         }
-        std::vector<std::int64_t> selected(idx, idx + k);
+        std::vector<std::int64_t> selected;
+        if (k > 0) selected.assign(idx, idx + k);
         st = validate(ctx, selected, in.X->cols);
         if (st != N4M_OK) return st;
         selected_ = std::move(selected);
@@ -208,7 +211,7 @@ class SelectorAdapter final : public Adapter {
         const auto& b = blocks[0].bytes;
         const std::uint64_t p = get_u64(b.data());
         const std::uint64_t k = get_u64(b.data() + 8);
-        if (p == 0 || p > (std::uint64_t{1} << 31) || k == 0 || k > p ||
+        if (p == 0 || p > (std::uint64_t{1} << 31) || (k == 0 && !rule_.allow_empty) || k > p ||
             b.size() != 16 + 8 * static_cast<std::size_t>(k)) {
             set_error(ctx, "selector state has inconsistent sizes");
             return N4M_ERR_CORRUPT_BUFFER;
@@ -233,9 +236,9 @@ class SelectorAdapter final : public Adapter {
     }
 
   private:
-    static n4m_status_t validate(n4m_context_t* ctx, const std::vector<std::int64_t>& selected,
-                                 std::int64_t p) {
-        if (selected.empty()) {
+    n4m_status_t validate(n4m_context_t* ctx, const std::vector<std::int64_t>& selected,
+                           std::int64_t p) const {
+        if (selected.empty() && !rule_.allow_empty) {
             set_error(ctx, "selector selected no column");
             return N4M_ERR_INVALID_ARGUMENT;
         }
@@ -403,7 +406,7 @@ SelectionRule uve_minimum() {
     return {"min_features", [](const Params& p, std::int64_t n_features, const Selected& s) {
                 const std::int64_t v = p.get_int("min_features");
                 return count(s) >= std::min(v < 0 ? p.get_int("n_components") : v, n_features);
-            }};
+            }, true};
 }
 
 // Every PSO mask is repaired to at least n_components columns.
@@ -610,25 +613,31 @@ std::unique_ptr<Adapter> make_select_stability(const MethodSpec&) {
 // appended after the native picks (non-finite scores rank last, ties to the
 // lower index) -- the n4m reference rule, now native.
 std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
-    return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
+    auto kernel = [](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
                         n4m_method_result_t** out) {
+        const bool compat = p.get_int("profile") == 1;
+        const auto seed = u64(p, "noise_seed");
         auto& core_ctx = static_cast<core::Context&>(*ctx);
         core::DrawSource draws = draw_source(p, in, "noise_seed");
         n4m_status_t st = draws.validate(core_ctx);
         if (st != N4M_OK) return st;
+        const auto minimum = p.get_int("min_features");
         auto owned = std::make_unique<n4m_method_result_s>();
-        st = capi::uve_select(ctx, cfg, in.X, in.Y, plan, i32(p.get_int("noise_features")),
-                              p.get_double("noise_scale"), u64(p, "noise_seed"), draws,
-                              owned.get());
+        st = capi::uve_select(ctx, cfg, in.X, in.Y, plan,
+                              compat ? 0 : i32(p.get_int("noise_features")),
+                              compat ? 1.0 : p.get_double("noise_scale"), seed, draws,
+                              owned.get(), minimum != 0);
         if (st == N4M_OK) st = draws.finish(core_ctx);
         if (st != N4M_OK) return st;
-        *out = owned.release();
         const std::int64_t min_features = p.get_int("min_features") < 0
                                               ? p.get_int("n_components")
                                               : p.get_int("min_features");
-        auto& result = static_cast<n4m_method_result_s&>(**out);
+        auto& result = *owned;
         auto& selected = result.int64_arrays["selected_indices"];
-        if (static_cast<std::int64_t>(selected.size()) >= min_features) return N4M_OK;
+        if (static_cast<std::int64_t>(selected.size()) >= min_features) {
+            *out = owned.release();
+            return N4M_OK;
+        }
         const auto scores_it = result.double_arrays.find("real_stability_scores");
         const std::int64_t n_features = in.X->cols;
         if (scores_it == result.double_arrays.end() ||
@@ -651,9 +660,45 @@ std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
                 selected.push_back(j);
             }
         }
+        result.set_scalar("selected_count", static_cast<double>(selected.size()));
+        *out = owned.release();
         return N4M_OK;
-    },
-                     uve_minimum());
+    };
+    return std::make_unique<SelectorAdapter>(
+        [kernel](n4m_context_t* ctx, const Params& p, const FitInputs& in,
+                 n4m_method_result_t** out) {
+            ConfigPtr cfg;
+            auto status = selector_config(p, false, cfg);
+            if (status != N4M_OK) return status;
+            PlanPtr plan;
+            if (p.get_int("profile") == 1) {
+                if (in.fold_ids != nullptr || p.get_int("cv") != 0 || in.X->rows < 4) {
+                    set_error(ctx, "the plsvarsel profile requires at least four rows and uses its own calibration subsets");
+                    return N4M_ERR_INVALID_ARGUMENT;
+                }
+                status = n4m_config_set_rng_kind(cfg.get(), N4M_RNG_MT_R);
+                if (status != N4M_OK) return status;
+                n4m_validation_plan_t* raw = nullptr;
+                status = n4m_validation_plan_create(&raw);
+                if (status != N4M_OK) return status;
+                plan.reset(raw);
+                const auto n = in.X->rows;
+                status = n4m_validation_plan_set_n_samples(raw, n);
+                const auto calibration = n - (n / 4 + (n % 4 != 0));
+                // Only the fold count and calibration size are used by MCUVE;
+                // its sampled permutations supply the actual row identities.
+                std::vector<std::int64_t> rows(static_cast<std::size_t>(n));
+                std::iota(rows.begin(), rows.end(), 0);
+                for (int i = 0; i < 3 && status == N4M_OK; ++i) {
+                    status = n4m_validation_plan_add_fold(raw, rows.data(), calibration,
+                                                          rows.data() + calibration, n - calibration);
+                }
+            } else {
+                status = make_plan(ctx, in, p.get_int("cv"), plan);
+            }
+            return status != N4M_OK ? status : kernel(ctx, cfg.get(), plan.get(), p, in, out);
+        },
+        uve_minimum());
 }
 
 std::unique_ptr<Adapter> make_select_cars(const MethodSpec&) {

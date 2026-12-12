@@ -6351,6 +6351,13 @@ class UVE(NativeSelector):
         "noise_seed": "int",
         "min_features": "int",
         "cv": "int",
+        "profile": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "centner",
+            "plsvarsel",
+        ),
     }
 
     def __init__(
@@ -6362,6 +6369,7 @@ class UVE(NativeSelector):
         noise_seed=None,
         min_features=-1,
         cv=0,
+        profile="centner",
     ) -> None:
         self.n_components = n_components
         self.noise_features = noise_features
@@ -6369,6 +6377,7 @@ class UVE(NativeSelector):
         self.noise_seed = noise_seed
         self.min_features = min_features
         self.cv = cv
+        self.profile = profile
 
 
 class VariableSelect(NativeSelector):
