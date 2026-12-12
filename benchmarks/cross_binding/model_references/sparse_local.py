@@ -205,7 +205,7 @@ def continuum_cases():
                     method,
                     "r-jico",
                     "primary",
-                    f"R JICO::continuum (lambda = 0, gam = {gam:.6g}) and JICO:::C2beta",
+                    "JICO::continuum",
                     f"45x8-seed{seed}-alpha{alpha}-k{ncomp}",
                     lambda X=X, y=y, Xt=Xt, g=gam, k=ncomp: run_r(
                         "sparse_local_refs.R",

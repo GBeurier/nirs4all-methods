@@ -16,6 +16,7 @@ never change the verdict. Bindings and build variants are validated against port
 """
 
 import functools
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -25,6 +26,8 @@ PATH = Path(__file__).resolve().parents[2] / "parity" / "reference_model.json"
 STATUSES = ("equivalent", "equivalent-on-domain", "known-divergence", "unqualified")
 PRIMARY = "primary"
 SECONDARY = "secondary"
+UNQUALIFIED = "unqualified"
+PENDING = "pending-requalification"
 PAIR = "reference-pair"
 # Relations whose comparisons decide a method verdict.
 VERDICT_RELATIONS = frozenset({PRIMARY, "binding", "variant"})
@@ -58,46 +61,51 @@ def slug(*parts):
     return re.sub(r"[^a-z0-9]+", "-", " ".join(filter(None, parts)).lower()).strip("-")[:60]
 
 
+def matches(run, reference):
+    """Match an exact recorded callable (or declared alias) and any declared version."""
+    # Some display labels append the package after a middle dot.
+    runtime = run["language"].partition(" · ")[0].casefold()
+    declared = reference.get("language", "").partition(" · ")[0].casefold()
+    if runtime != declared:
+        return False
+    if run["implementation"] not in (reference["implementation"], *reference.get("match", ())):
+        return False
+    return "version" not in reference or run.get("version") == reference["version"]
+
+
 def declared_secondary(method, run):
-    implementation = run["implementation"]
-    for secondary in declaration(method)["secondaries"]:
-        if implementation in secondary["match"] or implementation == secondary["implementation"]:
-            return secondary
-    return None
+    return next(
+        (item for item in declaration(method)["secondaries"] if matches(run, item)), None
+    )
 
 
 def classify_reference(method, run):
-    """Return (reference role, reference id) of a reference run, or None for other runs.
-
-    A run recorded as the campaign reference is the primary unless the model declares
-    its implementation as a secondary. A legacy third-party run is a secondary.
-    """
-    role = run["role"]
-    if role not in {"reference", LEGACY_SECONDARY_ROLE}:
+    """Identify a reference from recorded execution metadata and explicit declarations."""
+    if run["role"] not in {"reference", LEGACY_SECONDARY_ROLE}:
         return None
-    secondary = declared_secondary(method, run)
-    if secondary is not None:
-        return SECONDARY, secondary["id"]
     entry = declaration(method)
     primary = entry["primary"]
-    for variant in entry.get("additional_primaries", ()):
-        if run["implementation"] == variant["implementation"] and role == "reference":
-            return PRIMARY, variant["id"]
-    if primary and run["implementation"] in primary.get("match", ()):
-        # A swapped primary: older campaign records of the published implementation.
-        return PRIMARY, primary["id"]
-    if role == LEGACY_SECONDARY_ROLE or run.get("reference_role") == SECONDARY:
-        return SECONDARY, slug(run["language"], run["implementation"])
-    if entry.get("additional_primaries") and run["implementation"] != primary["implementation"]:
-        return SECONDARY, slug(run["language"], run["implementation"])
-    return PRIMARY, primary["id"] if primary else slug(run["language"], run["implementation"])
+    if primary:
+        for reference in (primary, *entry.get("additional_primaries", ())):
+            if matches(run, reference):
+                return PRIMARY, reference["id"]
+    if secondary := declared_secondary(method, run):
+        return SECONDARY, secondary["id"]
+    # Preserve distinct measurements, even when a label exceeds the slug limit.
+    identity = (run["language"], run["implementation"], run.get("version"))
+    digest = hashlib.sha256(json.dumps(identity).encode()).hexdigest()[:12]
+    return UNQUALIFIED, f"unqualified-{slug(*identity)}-{digest}"
 
 
 def assign_reference_roles(method, runs):
-    """Rewrite reference runs in place: role ``reference`` with ``reference_role`` and ``reference_id``."""
+    """Classify runs in place while preserving all recorded execution metadata."""
     for run in runs:
         found = classify_reference(method, run)
         if found is not None:
+            if run["role"] == "reference" and run.get("reference_role") is None:
+                run.setdefault("recorded_reference_role", "reference")
+            if "reference_id" in run and run["reference_id"] != found[1]:
+                run.setdefault("recorded_reference_id", run["reference_id"])
             run["role"] = "reference"
             run["reference_role"], run["reference_id"] = found
 
@@ -109,7 +117,7 @@ def relation(left, right):
         return PAIR
     if roles == {"native", "reference"}:
         reference = left if left["role"] == "reference" else right
-        return reference.get("reference_role", PRIMARY)
+        return reference.get("reference_role", UNQUALIFIED)
     if right["role"] == "native" and left["role"] in {"binding", "variant"}:
         return left["role"]
     raise ValueError(f"Invalid comparison operands: {left['id']} versus {right['id']}")
@@ -157,16 +165,16 @@ def scope_references(method, runs):
                 "role": PRIMARY,
                 "language": run["language"],
                 "implementation": run["implementation"],
-                "basis": primary.get("basis", "composed-primitives"),
-                "draws": primary.get("draws", "deterministic"),
+                "basis": primary["basis"],
+                "draws": primary["draws"],
             }
             continue
         declared = secondaries.get(run["reference_id"], {})
         described[run["reference_id"]] = {
             "id": run["reference_id"],
-            "role": SECONDARY,
+            "role": run["reference_role"],
             "language": run["language"],
-            "implementation": declared.get("implementation", run["implementation"]),
+            "implementation": run["implementation"],
             "status": declared.get("status", "unqualified"),
             "draws": declared.get("draws", "deterministic"),
             **{key: declared[key] for key in ("domain", "divergence") if key in declared},
@@ -178,7 +186,9 @@ def annotate_comparison(edge, left, right, declared):
     """Add the relation and, for reference comparisons, the equivalence of one edge."""
     kind = relation(left, right)
     edge["relation"] = kind
-    if kind in {SECONDARY, PAIR}:
+    edge.pop("equivalence", None)
+    edge.pop("consistency", None)
+    if kind in {SECONDARY, UNQUALIFIED, PAIR}:
         measured = equivalence(edge.get("validation"))
         edge["equivalence"] = measured
         if kind == SECONDARY:
@@ -205,35 +215,63 @@ def digest_pairs(mode, runs):
     return pairs
 
 
-def upgrade_scope(scope):
-    """Read a published v1 scope (third-party role, no relations) in the reference model.
-
-    The v1 records carry no outputs, so reference-versus-reference differences are
-    known only when two output digests are identical.
-    """
+def qualify_scope_identities(scope, *, legacy=False):
+    """Classify a scope against today’s declarations without rewriting the receipt."""
     runs = scope["runs"]
-    # This sealed campaign qualified airPLS against pybaselines. Keep the
-    # archived stopping verdict when the current model uses the authors' code.
-    historical_primary = [
-        run for run in runs
-        if scope["method"] == "preprocessing.baselines.airpls"
-        and run["role"] == "reference"
-        and run["implementation"] == "pybaselines.Baseline.airpls"
-    ]
-    assign_reference_roles(scope["method"], runs)
-    for run in historical_primary:
-        run["reference_role"] = PRIMARY
+    former_anchors = {
+        run["id"] for run in runs
+        if run["role"] == "reference" and (
+            run.get("reference_role") != SECONDARY or run.get("recorded_reference_role") == "reference"
+        )
+    }
+    former_anchors.update(
+        operand
+        for edge in scope["comparisons"] if edge["status"] == PENDING
+        for operand in (edge["left"], edge["right"])
+    )
+    method = scope["method"]
+    assign_reference_roles(method, runs)
     by_id = {run["id"]: run for run in runs}
-    declared = {item["id"]: item for item in scope_references(scope["method"], runs)}
-    for run in historical_primary:
-        declared[run["reference_id"]]["basis"] = "established-package"
-        scope["historical_primary"] = declared[run["reference_id"]]
+    declared = {item["id"]: item for item in scope_references(method, runs)}
+    primary_modes = {
+        edge["mode"] for edge in scope["comparisons"]
+        if relation(by_id[edge["left"]], by_id[edge["right"]]) == PRIMARY
+    }
+    pending_modes = set()
     for edge in scope["comparisons"]:
         left, right = by_id[edge["left"]], by_id[edge["right"]]
-        if left["role"] == "native" and right["role"] == "reference" and right["reference_role"] == SECONDARY:
+        kind = relation(left, right)
+        if (left["role"] == "native" and kind in {SECONDARY, UNQUALIFIED}) or (
+            right["role"] == "native" and kind == PRIMARY
+        ):
             edge["left"], edge["right"], left, right = edge["right"], edge["left"], right, left
+        if kind == PRIMARY and edge["status"] == PENDING:
+            edge["status"] = edge.pop("recorded_status")
         annotate_comparison(edge, left, right, declared)
-    for mode in ("cli", "sdk"):
-        scope["comparisons"].extend(digest_pairs(mode, runs))
+        if edge.get("validation", {}).get("rule") == "output-contract":
+            edge["status"] = "fail"
+        if kind in {SECONDARY, UNQUALIFIED}:
+            if (
+                left["id"] in former_anchors and edge["mode"] not in primary_modes
+                and declaration(method)["primary"]
+            ):
+                pending_modes.add(edge["mode"])
+                if edge["status"] != PENDING:
+                    edge["recorded_status"] = edge["status"]
+                edge["status"] = PENDING
+            elif edge["status"] == PENDING:
+                edge["status"] = edge.pop("recorded_status")
+    if legacy:
+        for mode in ("cli", "sdk"):
+            scope["comparisons"].extend(digest_pairs(mode, runs))
     scope["references"] = list(declared.values())
+    if pending_modes:
+        scope["requalification_modes"] = sorted(pending_modes)
+    else:
+        scope.pop("requalification_modes", None)
     return scope
+
+
+def upgrade_scope(scope):
+    """Upgrade a v1 receipt, adding pairs only where recorded digests match."""
+    return qualify_scope_identities(scope, legacy=True)

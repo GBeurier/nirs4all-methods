@@ -72,7 +72,7 @@ def test_adapter_matches_its_declared_status(case):
         return
     if case.role == "primary":
         assert declaration["primary"]["id"] == case.reference_id
-        assert cell["status"] in {"within", "outside-domain"}, cell
+        assert cell["status"] in {"within", "outside-domain", "warning"}, cell
         return
     declared = next(
         item for item in declaration["secondaries"] if item["id"] == case.reference_id

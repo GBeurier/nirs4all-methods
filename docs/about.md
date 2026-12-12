@@ -66,6 +66,7 @@ parity/tolerances
 parity/estimator_roles_coverage
 parity/pls_logistic_reference
 parity/beads_solver_sensitivity
+parity/mixed_effects_optimizer
 parity/airpls_stopping
 parity/campaign_divergences
 parity/selector_published_references

@@ -23,9 +23,12 @@ def case():
             {
                 "id": f"{mode}-{role}",
                 "role": role,
-                "implementation": role,
+                "implementation": {
+                    "reference": "pls::plsr",
+                    "third_party": "sklearn.cross_decomposition.PLSRegression",
+                }.get(role, role),
                 "mode": mode,
-                "language": "C++" if role == "native" else "Python",
+                "language": {"native": "C++", "reference": "R"}.get(role, "Python"),
                 "elapsed_ms": 1,
                 "timing_scope": "fit and predict",
                 "output": [1.0],
@@ -38,7 +41,7 @@ def case():
             for role in ("native", "reference", "binding", "third_party")
         ]
     return {
-        "method": "example",
+        "method": "models.pls.pls_regression",
         "scenario": "tall",
         "fixture_sha256": "b" * 64,
         "revision": "c" * 40,
@@ -105,9 +108,12 @@ def test_binding_cannot_compare_to_a_reference_or_another_mode(operand):
 
 def test_same_reference_symbol_in_another_language_is_a_different_route():
     fixture = case()
-    fixture["runs"]["sdk"][1]["language"] = "R"
-    with pytest.raises(ValueError, match="different reference callables"):
-        project_scope(fixture)
+    fixture["runs"]["sdk"][1]["language"] = "Python"
+    result = project_scope(fixture)
+    refs = {run["id"]: run for run in result["runs"]}
+    assert refs["cli-reference"]["reference_role"] == "primary"
+    assert refs["sdk-reference"]["reference_role"] == "unqualified"
+    assert result["requalification_modes"] == ["sdk"]
 
 
 def test_composed_workflow_compares_held_out_values_and_preserves_partial_sdk(tmp_path):
@@ -166,7 +172,7 @@ def test_reference_rows_use_the_operator_language(symbol, entry_point):
     for mode in ("cli", "sdk"):
         fixture["runs"][mode][1].update(implementation=symbol, language="python")
     fixture["runs"]["sdk"][1]["sdk_execution"]["entry_point"] = entry_point
-    refs = [row for row in project_scope(fixture)["runs"] if row.get("reference_role") == "primary"]
+    refs = [row for row in project_scope(fixture)["runs"] if row["id"].endswith("-reference")]
     assert {row["language"] for row in refs} == {"R"}
     assert {row["implementation"] for row in refs} == {symbol}
 
@@ -175,7 +181,7 @@ def test_python_proxy_is_replaced_by_independent_r_sdk_and_r_cli_measurements():
     python, genuine = case(), case()
     for mode in python["runs"]:
         [_, proxy, binding, _] = python["runs"][mode]
-        proxy["implementation"] = "r_reference.PairedPLS"
+        proxy.update(language="Python", implementation="r_reference.PairedPLS")
         binding["id"] = f"{mode}-python-binding"
         binding["output"] = {"sample_ids": ["test-0"], "values": [[1.0]]}
         for edge in python["comparisons"]:
@@ -261,7 +267,7 @@ def test_secondary_references_are_published_as_references_without_the_verdict_re
     # A secondary reference is listed first and compared with portable C++.
     assert relations[("cli-third_party", "cli-native")] == "secondary"
     assert [item["role"] for item in result["references"]] == ["primary", "secondary"]
-    assert result["references"][1]["status"] == "unqualified"
+    assert result["references"][1]["status"] == "equivalent-on-domain"
 
 
 def test_references_are_compared_with_each_other_at_the_equivalence_budget():

@@ -51,32 +51,74 @@ def test_augmented_rows_are_paired_on_lineage_and_threshold_is_checked():
     assert scored["validation"]["rule"] == "output-contract"
 
 
-def test_mixed_effects_reference_recomputes_field_specific_budgets():
-    left = {"role": "native", "output": {"fields": {"variances": {"values": [0.500001]}}}}
-    right = {"role": "reference", "output": {"fields": {"variances": {"values": [0.5]}}}}
+def test_mixed_effects_uses_common_budget_and_requires_convergence_evidence():
+    left = {"role": "native", "output": {"fields": {"variances": {"values": [0.5000001]}}}}
+    right = {
+        "role": "reference", "reference_role": "primary", "reference_id": "r-lme4-lmer",
+        "output": {"fields": {"variances": {"values": [0.5]}}},
+    }
     edge = {"metric": "variances · elementwise_allclose", "status": "pass"}
-    scored = qualified_edge(edge, left, right, method="model_selection.mixed_effects")
-    assert scored["status"] == "pass"
-    assert scored["validation"]["atol"] == 1e-8
-    assert scored["validation"]["rtol"] == 5e-5
-    assert scored["validation"]["score"] == pytest.approx(1e-6 / (1e-8 + 2.5e-5))
+    def check():
+        return qualified_edge(edge, left, right, method="model_selection.mixed_effects",
+                              profile="mixed-crossed-ml")
 
-    left["output"]["fields"]["variances"]["values"] = [0.5001]
-    scored = qualified_edge(edge, left, right, method="model_selection.mixed_effects")
+    scored = check()
     assert scored["status"] == "fail"
-    assert scored["validation"]["score"] > 1
+    assert scored["validation"]["atol"] == 1e-12
+    assert scored["validation"]["rtol"] == 1e-10
+    for run in (left, right):
+        run["output"]["convergence"] = {"variance_score": [1e-5, 0, 0], "log_likelihood": 0.1}
+    scored = check()
+    assert scored["status"] == "warning"
+    assert not scored["validation"]["within_budget"]
+    assert scored["validation"]["convergence"]["native"]["variance_score"] == [1e-5, 0, 0]
+    left["output"]["convergence"]["variance_score"][0] = 3e-4
+    assert check()["status"] == "fail"
 
 
-def test_upstream_warning_is_rechecked_outside_the_reference_defect_list():
-    left = {"role": "native", "output": {"values": [1.0], "dtype": "float64"}}
-    right = {"role": "reference", "output": {"values": [1.1], "dtype": "float64"}}
-    edge = {"metric": "Maximum absolute error", "status": "warning"}
-    assert qualified_edge(edge, left, right, method="models.pls.opls")["status"] == "fail"
-    assert qualified_edge(edge, left, right, method="models.pls.kernel")["status"] == "warning"
-    kept = qualified_edge(edge, left, right, method="preprocessing.baselines.beads")
-    assert kept["status"] == "warning"
-    right["output"]["values"] = [1.0]
-    assert qualified_edge(edge, left, right, method="models.pls.opls")["status"] == "pass"
+@pytest.mark.parametrize("status", ["pass", "warning", "fail", "measured"])
+@pytest.mark.parametrize(
+    ("expected", "metadata"),
+    [
+        ([[1.0, 2.0]], {}),
+        ([[1.0], [2.0]], {}),
+        ([1.0, 2.0], {"sample_ids": ["new", "row"]}),
+        ([1.0, float("nan")], {}),
+        ([1.0, 2.0], {"shape": [1, 2]}),
+    ],
+)
+def test_structural_errors_are_unconditional_failures(status, expected, metadata):
+    left = {"role": "native", "output": {"values": [1.0, 2.0], "sample_ids": ["a", "b"], "shape": [2]}}
+    right = {
+        "role": "reference", "reference_role": "primary",
+        "reference_id": "r-kernlab-kernelmatrix-and-pls-plsr-on-the-centered-gram-des",
+        "output": {"values": expected, "sample_ids": ["a", "b"], **metadata},
+    }
+    scored = qualified_edge({"status": status}, left, right, method="models.pls.kernel",
+                            profile="kernel_pls-wide-sigmoid-v1")
+    assert scored["status"] == "fail"
+    assert scored["validation"]["rule"] == "output-contract"
+
+
+def test_warning_requires_a_matching_scope_and_a_measured_delta_inside_the_bound():
+    left = {"role": "native", "output": {"values": [1.0, 1.0]}}
+    right = {
+        "role": "reference", "reference_role": "primary", "reference_id": "r-jico",
+        "output": {"values": [1.0 + 3e-10, 1.0]},
+    }
+    edge = {"metric": "predictions", "status": "warning"}
+    def check(profile):
+        return qualified_edge(edge, left, right, method="models.regularized.continuum_regression",
+                              profile=profile)
+
+    case = "45x8-seed123-alpha0.9-k2"
+    result = check(case)
+    assert result["status"] == "warning"
+    assert result["validation"]["justified_warning"]["id"] == "jico-newton-stopping"
+    assert not result["validation"]["within_budget"]
+    assert check("unreviewed-profile")["status"] == "fail"
+    right["output"]["values"][0] = 1.0 + 3.5e-10
+    assert check(case)["status"] == "fail"
 
 
 def test_one_binary32_side_keeps_the_binary64_budget():

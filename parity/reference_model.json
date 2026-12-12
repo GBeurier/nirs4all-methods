@@ -866,7 +866,10 @@
     "language": "Python · scikit-learn",
     "implementation": "sklearn.neighbors.LocalOutlierFactor",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "match": [
+     "sklearn.neighbors.LocalOutlierFactor with zero-reachability check"
+    ]
    },
    "secondaries": [
     {
@@ -1007,7 +1010,17 @@
     "language": "Python · NumPy / SciPy",
     "implementation": "independent(entry, label, data, params)",
     "basis": "composed-primitives",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "match": [
+     "NumPy centered SVD",
+     "NumPy one-way ANOVA and pooled within-unit variance",
+     "NumPy masked summary and linear quantiles",
+     "SciPy cdist and NumPy local contrast",
+     "SciPy Savitzky–Golay residual kernel and masked NumPy RMS",
+     "NumPy row SNV and group means",
+     "SciPy cdist and NumPy tolerance predicate",
+     "SciPy ANOVA or contingency test and NumPy PCG64 permutations"
+    ]
    },
    "secondaries": []
   },
@@ -1241,23 +1254,97 @@
   "model_selection.mixed_effects": {
    "stochastic": false,
    "primary": {
-    "id": "python-statsmodels-mixedlm-vcspec-and-numpy-gls",
-    "language": "Python",
-    "implementation": "statsmodels MixedLM VCSpec and NumPy GLS",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-lme4-lmer",
+    "language": "R",
+    "implementation": "R lme4 lmer (bobyqa) and NumPy GLS",
+    "version": "2.0.1",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "provenance": "R 4.3.3 lme4::lmer (bobyqa, maxfun = 1e6), with conditional plug-in GLS covariance computed independently in NumPy. Crossed and nested random-intercept profiles, ML and REML."
    },
    "secondaries": [
     {
-     "id": "r-lme4-lmer",
-     "language": "R",
-     "implementation": "lme4::lmer",
+     "id": "python-statsmodels-mixedlm-vcspec-and-numpy-gls",
+     "language": "Python",
+     "implementation": "statsmodels MixedLM VCSpec and NumPy GLS",
      "match": [],
+     "version": "0.15.0",
      "evidence": "registry",
      "status": "known-divergence",
      "draws": "deterministic",
-     "divergence": "lme4 (bobyqa) and the native optimizer (tolerance 1e-15) both stop near a flat optimum of the profiled criterion: the variance components differ by 8e-8 relative (REML) and 6e-8 (ML), the fixed effects by 8e-10, the log-likelihood by 4e-16.",
-     "note": "lme4 2.0.1, lmer(y ~ 0 + x1 + x2 + x3 + (1 | group)), REML and ML, 55 rows in 10 unbalanced groups; native run on a libn4m built with the optional Rust mixed-effects backend. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "divergence": "Compared with the lme4 primary on the same crossed and nested ML/REML designs, MixedLM with L-BFGS differs by up to 6.90e-4 in variance components and 7.67e-7 in log likelihood.",
+     "note": "Measured by running the former stock statsmodels adapter (parity/generate_mixed_effects_reference.py before 051b12e0a) with statsmodels 0.15.0. See docs/parity/mixed_effects_optimizer.md."
+    },
+    {
+     "id": "r-lme4-lmer-single-intercept",
+     "language": "R",
+     "implementation": "lme4::lmer",
+     "match": [],
+     "version": "2.0.1",
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "The one-intercept R vcov profile uses a different convergence configuration. The variance components differ from native by 8e-8 relative (REML) and 6e-8 (ML) on the unbalanced design.",
+     "note": "55 rows in 10 groups, bobyqa with rhoend 1e-12 and maxfun 1e7, measured by benchmarks/cross_binding/model_references."
+    }
+   ],
+   "justified_warnings": [
+    {
+     "id": "lme4-bobyqa-variances",
+     "reference_id": "r-lme4-lmer",
+     "profiles": [
+      "mixed-crossed-ml",
+      "mixed-crossed-reml",
+      "mixed-nested-ml",
+      "mixed-nested-reml"
+     ],
+     "metrics": [
+      "variances"
+     ],
+     "max_abs_diff": 4.01e-07,
+     "evidence": "docs/parity/mixed_effects_optimizer.md",
+     "convergence_limits": {
+      "variance_score_inf": 0.0001,
+      "log_likelihood_delta": 1e-11
+     }
+    },
+    {
+     "id": "lme4-bobyqa-covariance",
+     "reference_id": "r-lme4-lmer",
+     "profiles": [
+      "mixed-crossed-ml",
+      "mixed-crossed-reml",
+      "mixed-nested-ml",
+      "mixed-nested-reml"
+     ],
+     "metrics": [
+      "covariance"
+     ],
+     "max_abs_diff": 6.67e-08,
+     "evidence": "docs/parity/mixed_effects_optimizer.md",
+     "convergence_limits": {
+      "variance_score_inf": 0.0001,
+      "log_likelihood_delta": 1e-11
+     }
+    },
+    {
+     "id": "lme4-bobyqa-standard-errors",
+     "reference_id": "r-lme4-lmer",
+     "profiles": [
+      "mixed-crossed-ml",
+      "mixed-crossed-reml",
+      "mixed-nested-ml",
+      "mixed-nested-reml"
+     ],
+     "metrics": [
+      "standard_errors"
+     ],
+     "max_abs_diff": 9.38e-08,
+     "evidence": "docs/parity/mixed_effects_optimizer.md",
+     "convergence_limits": {
+      "variance_score_inf": 0.0001,
+      "log_likelihood_delta": 1e-11
+     }
     }
    ]
   },
@@ -1727,7 +1814,22 @@
     "basis": "composed-primitives",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [],
+   "justified_warnings": [
+    {
+     "id": "kernlab-sigmoid-centering-rounding",
+     "reference_id": "r-kernlab-kernelmatrix-and-pls-plsr-on-the-centered-gram-des",
+     "profiles": [
+      "kernel_pls-wide-sigmoid-v1",
+      "kernel_pls-wide-sigmoid-v1-matched-routes"
+     ],
+     "metrics": [
+      "Maximum fold relative RMSE"
+     ],
+     "max_abs_diff": 1.1e-09,
+     "evidence": "docs/parity/campaign_divergences.md#kernel-pls"
+    }
+   ]
   },
   "models.pls.opls": {
    "stochastic": false,
@@ -1875,9 +1977,26 @@
     "implementation": "JICO::continuum",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "R JICO 0.1 (Wang et al. 2024; nleqslv 3.3.7) continuum(X, y, lambda = 0, gam = alpha / (1 - alpha), om = n_components) on centred data, coefficients from JICO:::C2beta on the weights C. 96 cells (3 seeds, 45 x 8, alpha 0 to 0.9, 1 to 4 components): 93 within the budget; 3 outside by 6.4e-12 to 3.4e-10 (worst ratio 25). Justified Warning: JICO stops its Newton root search at nleqslv's default tolerance 1e-8, while a 50-digit mpmath replay of the same algorithm is 2e-15 to 5e-15 from the native and 6.4e-12 to 3.4e-10 from JICO on those cells. Before Methods 1.7.0 the role fitted (X'X)^(-tau) X'y followed by SIMPLS, which matches JICO only at tau = 0 (PLS) and tau = 1 (OLS); the earlier tau = 0.5 agreement compared JICO's auxiliary output a, not its continuum weights C."
+    "provenance": "R JICO 0.1 (Wang et al. 2024; nleqslv 3.3.7) continuum(X, y, lambda = 0, gam = alpha / (1 - alpha), om = n_components) on centred data, coefficients from JICO:::C2beta on the weights C. 96 cells (3 seeds, 45 x 8, alpha 0 to 0.9, 1 to 4 components): 93 within the budget; 3 outside by 6.4e-12 to 3.4e-10 (worst ratio 25). Justified Warning: JICO stops its Newton root search at nleqslv's default tolerance 1e-8, while a 50-digit mpmath replay of the same algorithm is 2e-15 to 5e-15 from the native and 6.4e-12 to 3.4e-10 from JICO on those cells. Before Methods 1.7.0 the role fitted (X'X)^(-tau) X'y followed by SIMPLS, which matches JICO only at tau = 0 (PLS) and tau = 1 (OLS); the earlier tau = 0.5 agreement compared JICO's auxiliary output a, not its continuum weights C.",
+    "version": "0.1"
    },
-   "secondaries": []
+   "secondaries": [],
+   "justified_warnings": [
+    {
+     "id": "jico-newton-stopping",
+     "reference_id": "r-jico",
+     "profiles": [
+      "45x8-seed121-alpha0.6-k2",
+      "45x8-seed123-alpha0.4-k4",
+      "45x8-seed123-alpha0.9-k2"
+     ],
+     "metrics": [
+      "predictions"
+     ],
+     "max_abs_diff": 3.4e-10,
+     "evidence": "docs/parity/campaign_divergences.md#continuum-regression"
+    }
+   ]
   },
   "models.regularized.ridge": {
    "stochastic": false,
@@ -2262,6 +2381,21 @@
      "note": "airPLS 3.0.0, github.com/zmzhang/airPLS_R commit 9f91b923, differences 2, itermax = max_iter + 1.",
      "divergence": "The authors' R code has no edge-weight arguments and always sets w[1] = w[m] = exp(i max(d-) / |sum(d-)|), a rule neither airPLS.m nor the paper uses (max abs difference 0.01 on the smooth campaign scenario)."
     }
+   ],
+   "justified_warnings": [
+    {
+     "id": "authors-airpls-ill-conditioned-reweighting",
+     "reference_id": "octave-authors-airpls-m",
+     "profiles": [
+      "pls-normal-tall-v1",
+      "pcr-heavy-square-v1"
+     ],
+     "metrics": [
+      "Maximum absolute error"
+     ],
+     "max_abs_diff": 3.5,
+     "evidence": "parity/reference_model.json#preprocessing.baselines.airpls"
+    }
    ]
   },
   "preprocessing.baselines.arpls": {
@@ -2334,6 +2468,20 @@
      "status": "known-divergence",
      "divergence": "pybaselines' SciPy sparse normal-equation solve amplifies rounding on uniform spectra; elsewhere agreement was only measured within atol 5e-7 and rtol 1e-6, not at the equivalence budget.",
      "draws": "deterministic"
+    }
+   ],
+   "justified_warnings": [
+    {
+     "id": "authors-beads-normal-equation-rounding",
+     "reference_id": "gnu-octave-beads-toolbox-beads-y-d-fc-r-lam0-lam1-lam2",
+     "profiles": [
+      "authors-toolbox-uniform"
+     ],
+     "metrics": [
+      "Maximum absolute error"
+     ],
+     "max_abs_diff": 0.000965,
+     "evidence": "docs/parity/beads_solver_sensitivity.md"
     }
    ]
   },
@@ -2553,7 +2701,10 @@
     "language": "Python · NumPy / scikit-learn",
     "implementation": "spectral_encoding_reference(kind, **params)",
     "basis": "composed-primitives",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "match": [
+     "spectral_encoding_reference"
+    ]
    },
    "secondaries": []
   },
@@ -2781,7 +2932,12 @@
     "language": "Python · NumPy / SciPy",
     "implementation": "area_normalization_reference(X, *, method, axis)",
     "basis": "composed-primitives",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "match": [
+     "numpy.sum",
+     "numpy.abs+numpy.sum",
+     "scipy.integrate.trapezoid"
+    ]
    },
    "secondaries": []
   },
@@ -3243,6 +3399,11 @@
      "divergence": "mdatools ipls(method = 'backward') chooses each model's component count with its own rule and returns the model before the first RMSECV increase, never the full model, whereas bipls.m scores every model at its first local RMSECV minimum and reports the whole elimination path, from which the lowest RMSECV, full model included, is selected.",
      "draws": "deterministic"
     }
+   ],
+   "selection_outputs": [
+    "selected_set",
+    "selection_path",
+    "optimal_step"
    ]
   },
   "selection.bve": {
@@ -3255,7 +3416,12 @@
     "draws": "injection-required",
     "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Saebo) on pls 2.8-5: bve_pls with its calibration/test split recorded (base::sample)"
    },
-   "secondaries": []
+   "secondaries": [],
+   "selection_outputs": [
+    "selected_set",
+    "selection_path",
+    "optimal_step"
+   ]
   },
   "selection.cars": {
    "stochastic": true,
@@ -3307,6 +3473,11 @@
      "divergence": "auswahl CARS uses its own sampling and fold design; it is not run.",
      "draws": "injection-required"
     }
+   ],
+   "selection_outputs": [
+    "selected_set",
+    "selection_path",
+    "optimal_step"
    ]
   },
   "selection.emcuve": {
@@ -3333,6 +3504,10 @@
      "divergence": "plsVarSel has no ensemble UVE; the former comparison used mcuve_pls, a different procedure. It is not run.",
      "draws": "injection-required"
     }
+   ],
+   "selection_outputs": [
+    "selected_set",
+    "scores"
    ]
   },
   "selection.ga": {
@@ -3359,6 +3534,14 @@
      "divergence": "plsVarSel ga_pls runs a genalg genetic algorithm with its own design (population, fitness and stopping), not the hybrid GA with backward stepwise of gapls.m; it is not run.",
      "draws": "injection-required"
     }
+   ],
+   "ranking_field": "variable_order",
+   "selection_outputs": [
+    "selected_set",
+    "ordered_ranking",
+    "scores",
+    "selection_path",
+    "optimal_step"
    ]
   },
   "selection.interval": {
@@ -3370,7 +3553,10 @@
     "basis": "composed-primitives",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [],
+   "selection_outputs": [
+    "selected_set"
+   ]
   },
   "selection.interval_select": {
    "stochastic": false,
@@ -3409,6 +3595,12 @@
      "draws": "deterministic",
      "note": "pls 2.8-5 simpls.fit composed into a window scan; the former primary, replaced by the authors' ipls.m."
     }
+   ],
+   "selection_outputs": [
+    "selected_set",
+    "scores",
+    "optimal_step",
+    "selection_path"
    ]
   },
   "selection.ipw": {
@@ -3421,7 +3613,12 @@
     "draws": "injection-required",
     "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Saebo) on pls 2.8-5: ipw_pls with the regression-coefficient filter, CV segment draws recorded"
    },
-   "secondaries": []
+   "secondaries": [],
+   "selection_outputs": [
+    "selected_set",
+    "scores",
+    "selection_path"
+   ]
   },
   "selection.irf": {
    "stochastic": true,
@@ -3470,6 +3667,14 @@
      "divergence": "Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (fixed component count, three-fold plan, union of the top_k ranked windows), not irf.m.",
      "draws": "injection-required"
     }
+   ],
+   "ranking_field": "interval_rank",
+   "selection_outputs": [
+    "selected_set",
+    "ordered_ranking",
+    "scores",
+    "selection_path",
+    "optimal_step"
    ]
   },
   "selection.iriv": {
@@ -3507,6 +3712,11 @@
      "divergence": "Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (fixed component count, bounded rounds, at most eight binary-matrix redraws, no backward elimination), not iriv.m.",
      "draws": "injection-required"
     }
+   ],
+   "selection_outputs": [
+    "selected_set",
+    "scores",
+    "selection_path"
    ]
   },
   "selection.pso": {
@@ -3534,6 +3744,10 @@
      "domain": "Positions that keep at least n_components variables, so that the declared repair never triggers: exact with the recorded pyswarms draws (its shared position uniforms repeated per particle).",
      "note": "Measured by benchmarks/cross_binding/qualify_selector_published.py (recorded draws injected; atol 1e-12, rtol 1e-10)."
     }
+   ],
+   "selection_outputs": [
+    "selected_set",
+    "selection_path"
    ]
   },
   "selection.random_frog": {
@@ -3560,6 +3774,12 @@
      "divergence": "auswahl RandomFrog runs its own proposal chain and internal cross-validation; it is not run.",
      "draws": "injection-required"
     }
+   ],
+   "selection_outputs": [
+    "selected_set",
+    "ordered_ranking",
+    "scores",
+    "selection_path"
    ]
   },
   "selection.randomization": {
@@ -3582,7 +3802,13 @@
     "draws": "injection-required",
     "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Saebo) on pls 2.8-5: rep_pls (Mehmood et al. 2011), split draws recorded"
    },
-   "secondaries": []
+   "secondaries": [],
+   "selection_outputs": [
+    "selected_set",
+    "scores",
+    "selection_path",
+    "optimal_step"
+   ]
   },
   "selection.scars": {
    "stochastic": true,
@@ -3594,7 +3820,13 @@
     "draws": "injection-required",
     "provenance": "Zheng et al. 2012 published no code; benchmarks/cross_binding/selector_references/octave/scars_ref.m follows the paper on libPLS 1.95 pls/plscv"
    },
-   "secondaries": []
+   "secondaries": [],
+   "selection_outputs": [
+    "selected_set",
+    "scores",
+    "selection_path",
+    "optimal_step"
+   ]
   },
   "selection.shaving": {
    "stochastic": false,
@@ -3606,7 +3838,12 @@
     "draws": "injection-required",
     "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: shaving, its random cross-validation segments (base::sample) recorded and injected"
    },
-   "secondaries": []
+   "secondaries": [],
+   "selection_outputs": [
+    "selected_set",
+    "selection_path",
+    "optimal_step"
+   ]
   },
   "selection.sipls": {
    "stochastic": false,
@@ -3618,7 +3855,12 @@
     "draws": "deterministic",
     "provenance": "Nørgaard's iToolbox sipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3"
    },
-   "secondaries": []
+   "secondaries": [],
+   "selection_outputs": [
+    "selected_set",
+    "selection_path",
+    "optimal_step"
+   ]
   },
   "selection.spa": {
    "stochastic": false,
@@ -3656,6 +3898,14 @@
      "divergence": "auswahl SPA scores fixed-length projection chains on raw X by PLS cross-validation; it has no MLR PRESS over the chain length and no elimination phase (Galvão et al. 2008).",
      "draws": "deterministic"
     }
+   ],
+   "ranking_field": "elimination_order",
+   "selection_outputs": [
+    "selected_set",
+    "selection_path",
+    "optimal_step",
+    "ordered_ranking",
+    "scores"
    ]
   },
   "selection.st": {
@@ -3668,7 +3918,12 @@
     "draws": "injection-required",
     "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Saebo) on pls 2.8-5: stpls (Saebo et al. 2008), CV segment draws recorded"
    },
-   "secondaries": []
+   "secondaries": [],
+   "selection_outputs": [
+    "selected_set",
+    "selection_path",
+    "optimal_step"
+   ]
   },
   "selection.stability": {
    "stochastic": true,
@@ -3705,6 +3960,11 @@
      "divergence": "Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (mean/sd of coefficients over three contiguous calibration folds, several responses), not Monte Carlo sampling of calibration rows.",
      "draws": "injection-required"
     }
+   ],
+   "selection_outputs": [
+    "selected_set",
+    "ordered_ranking",
+    "scores"
    ]
   },
   "selection.t2": {
@@ -3717,7 +3977,13 @@
     "draws": "injection-required",
     "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: T2_pls, its random calibration/test split and segments (base::sample) recorded and injected"
    },
-   "secondaries": []
+   "secondaries": [],
+   "selection_outputs": [
+    "selected_set",
+    "scores",
+    "selection_path",
+    "optimal_step"
+   ]
   },
   "selection.uve": {
    "stochastic": true,
@@ -3745,6 +4011,10 @@
      "draws": "deterministic",
      "note": "Measured by benchmarks/cross_binding/qualify_selector_published.py (recorded draws injected; atol 1e-12, rtol 1e-10). Run on its own R stream, timed."
     }
+   ],
+   "selection_outputs": [
+    "selected_set",
+    "scores"
    ]
   },
   "selection.variable_select": {
@@ -3772,6 +4042,11 @@
      "draws": "deterministic",
      "note": "Former primary using the registry R pls fit and ranking harness."
     }
+   ],
+   "selection_outputs": [
+    "selected_set",
+    "ordered_ranking",
+    "scores"
    ]
   },
   "selection.vip_spa": {
@@ -3797,6 +4072,14 @@
      "divergence": "auswahl VIP_SPA masks the columns whose VIP is not above a hard-coded 0.3 and runs its fixed-length PLS-scored SPA; it cites no paper, and its SPA has no MLR PRESS over the chain length and no elimination.",
      "draws": "deterministic"
     }
+   ],
+   "ranking_field": "elimination_order",
+   "selection_outputs": [
+    "selected_set",
+    "scores",
+    "selection_path",
+    "optimal_step",
+    "ordered_ranking"
    ]
   },
   "selection.vissa": {
@@ -3823,6 +4106,10 @@
      "divergence": "auswahl VISSA fixes the number of returned variables, does not optimise the number of components and truncates the frequencies; it is not run.",
      "draws": "injection-required"
     }
+   ],
+   "selection_outputs": [
+    "selected_set",
+    "selection_path"
    ]
   },
   "selection.wvc": {
@@ -3862,6 +4149,11 @@
      "divergence": "The historical secondary adapter sums cumulative score columns before ranking. Native ranks only the final cumulative score column.",
      "draws": "deterministic"
     }
+   ],
+   "selection_outputs": [
+    "selected_set",
+    "ordered_ranking",
+    "scores"
    ]
   },
   "selection.wvc_threshold": {
@@ -3874,7 +4166,11 @@
     "draws": "deterministic",
     "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: WVC_pls with a threshold, applied to the weights before deflation"
    },
-   "secondaries": []
+   "secondaries": [],
+   "selection_outputs": [
+    "selected_set",
+    "scores"
+   ]
   },
   "splitters.binned_strat_group_kfold": {
    "stochastic": true,

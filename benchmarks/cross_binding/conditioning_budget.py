@@ -40,15 +40,14 @@ def conditioning_budget(
     a, b = (
         np.asarray(field["values"], dtype=np.float64) for field in (actual, reference)
     )
-    a = a.reshape(b.shape)
     finite = np.isfinite(b)
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
         diff = np.abs(a[finite] - b[finite])
         relative = np.divide(
             diff, np.abs(b[finite]), out=np.zeros_like(diff), where=diff != 0
         )
-    max_abs = float(diff.max())
-    max_rel = float(relative.max())
+    max_abs = float(diff.max(initial=0))
+    max_rel = float(relative.max(initial=0))
     result = {
         "max_abs_diff": max_abs if math.isfinite(max_abs) else None,
         "max_rel_diff": max_rel if math.isfinite(max_rel) else None,

@@ -84,6 +84,7 @@ STATUS = {
     "warning": "Warning",
     "fail": "Fail",
     "measured": "Outside parity scope",
+    reference_model.PENDING: "Pending requalification",
 }
 NATIVE_CELL = (
     "Portable C++ anchor runs. They are validated against the primary reference, and every "
@@ -344,7 +345,7 @@ def percentage(value):
 def _reference(run, method):
     language = run["language"]
     implementation = run["implementation"]
-    if run["role"] == "reference":
+    if run.get("reference_role") == reference_model.PRIMARY:
         if method == PREFLIGHT and language.lower() == "python":
             return PREFLIGHT_REFERENCE
         if method == "diagnostics.local_density" and implementation in {
@@ -358,12 +359,6 @@ def _reference(run, method):
             "numpy.sum", "numpy.abs+numpy.sum", "scipy.integrate.trapezoid",
         }:
             return "Python · NumPy / SciPy", "area_normalization_reference(X, *, method, axis)"
-        if method == "selection.variable_select" and language == "R" and implementation in {
-            "pls::simpls.fit (_PlsCoefRankReference)",
-            "pls::simpls.fit (_SelectivityRatioPlsReference)",
-            "pls::kernelpls.fit (_VipKernelRankReference)",
-        }:
-            return "R · pls", "select_features(X, Y) · coefficient, SR or VIP"
     return ("Python" if language == "python" else language), implementation
 
 
@@ -441,6 +436,30 @@ def _stats(records, identifier, paired, operators=()):
     }
 
 
+def _historical_verdicts(scope):
+    """Review archived primary warnings using evidence available in the receipt."""
+    from benchmarks.cross_binding.qualification_validation import warning_justification
+
+    runs = {run["id"]: run for run in scope["runs"]}
+    for edge in scope["comparisons"]:
+        if edge["relation"] != reference_model.PRIMARY or edge["status"] != "warning":
+            continue
+        validation = edge.get("validation", {})
+        if edge["metric"] == "Maximum absolute error" and "max_abs_diff" not in validation:
+            validation = {**validation, "max_abs_diff": edge.get("delta")}
+        warning = warning_justification(
+            scope["method"], scope["scenario"], edge["metric"], validation,
+            runs[edge["right"]]["reference_id"], validation.get("convergence"),
+        )
+        if warning:
+            edge["validation"] = {**validation, "justified_warning": warning}
+        else:
+            edge["recorded_status"] = edge["status"]
+            edge["status"] = "fail"
+            edge["reason"] = "The recorded comparison has no applicable bounded warning."
+    return scope
+
+
 def _load_campaign(path):
     """Scopes in the reference model, and the modes published as pending."""
     if not path.is_file():
@@ -448,10 +467,12 @@ def _load_campaign(path):
     raw = gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()
     data = json.loads(raw)
     if data["schema"] in LEGACY_VERSIONS:
-        return [reference_model.upgrade_scope(scope) for scope in data["scopes"]], {}
+        return [_historical_verdicts(reference_model.upgrade_scope(scope)) for scope in data["scopes"]], {}
     if data["schema"] != VERSION:
         raise ValueError(f"Unsupported measurement schema in {path}")
-    return data["scopes"], data.get("pending_modes", {})
+    return [
+        _historical_verdicts(reference_model.qualify_scope_identities(scope)) for scope in data["scopes"]
+    ], data.get("pending_modes", {})
 
 
 def _load_cases(path):
@@ -794,12 +815,11 @@ PRIMARY_BASIS = {
 def reference_summary(identifier, canonical, versions, rows, cases):
     """The primary reference and every declared or measured secondary reference of one method."""
     declared = reference_model.declaration(identifier)
-    historical = next((case["historical_primary"] for case in cases if "historical_primary" in case), None)
-    primary = historical or declared.get("primary")
+    primary = declared.get("primary")
     measured = defaultdict(lambda: {"comparisons": 0, "within": 0, "outside": 0, "contradicted": 0, "fixtures": set()})
     executed = {}
     for row in rows:
-        if row["relation"] != reference_model.SECONDARY:
+        if row["relation"] not in {reference_model.SECONDARY, reference_model.UNQUALIFIED}:
             continue
         run = row["left"]
         executed.setdefault(run["reference_id"], run)
@@ -811,7 +831,7 @@ def reference_summary(identifier, canonical, versions, rows, cases):
         entry["contradicted"] += row.get("consistency") == "contradicted"
     for case in cases:
         for run in case["runs"]:
-            if run.get("reference_role") == reference_model.SECONDARY:
+            if run.get("reference_role") in {reference_model.SECONDARY, reference_model.UNQUALIFIED}:
                 executed.setdefault(run["reference_id"], run)
     secondaries = []
     seen = set()
@@ -820,14 +840,15 @@ def reference_summary(identifier, canonical, versions, rows, cases):
          "evidence": "campaign", "draws": "deterministic"}
         for key, run in executed.items()
     )]:
-        if item["id"] in seen or (historical and item["id"] == historical["id"]):
+        if item["id"] in seen:
             continue
         seen.add(item["id"])
         run = executed.get(item["id"])
         counts = measured.get(item["id"])
         secondaries.append({
             "id": item["id"],
-            "display": reference_identity((item["language"], item["implementation"]),
+            "role": run["reference_role"] if run else reference_model.SECONDARY,
+            "display": reference_identity((item["language"], run["implementation"] if run else item["implementation"]),
                                           [run["version"]] if run and run.get("version") else ()),
             "status": item["status"],
             "status_label": SECONDARY_STATUS[item["status"]],
@@ -844,6 +865,8 @@ def reference_summary(identifier, canonical, versions, rows, cases):
             "basis": primary["basis"],
             "basis_label": PRIMARY_BASIS[primary["basis"]],
             "draws": primary["draws"],
+            "implementation": primary["implementation"],
+            **({"version": primary["version"]} if primary.get("version") else {}),
             **({"provenance": primary["provenance"]} if primary.get("provenance") else {}),
         } if primary else None,
         "no_reference": declared.get("no_reference"),
@@ -859,7 +882,7 @@ def reference_agreement(rows, pairs, references):
     cells = defaultdict(lambda: {"deltas": [], "fixtures": set(), "within": 0, "outside": 0, "metrics": Counter()})
     nodes = defaultdict(dict)
     for row in (*rows, *pairs):
-        if row["relation"] not in {reference_model.PRIMARY, reference_model.SECONDARY, reference_model.PAIR}:
+        if row["relation"] not in {reference_model.PRIMARY, reference_model.SECONDARY, reference_model.UNQUALIFIED, reference_model.PAIR}:
             continue
         operands = []
         for run in (row["left"], row["right"]):
@@ -924,10 +947,9 @@ def _matrix_cells(rows, cases):
         ].append(row)
     result = {}
     for key, records in cells.items():
-        # Secondary references are measurements; their cell never carries a verdict colour.
-        status = "measured" if key[1] == "secondary" else next(
+        status = next(
             state
-            for state in ("fail", "warning", "pass", "measured")
+            for state in ("fail", reference_model.PENDING, "warning", "pass", "measured")
             if any(row["status"] == state for row in records)
         )
         checked = len({(row["fixture_sha256"], row["fixture"]) for row in records})
@@ -941,6 +963,15 @@ def _matrix_cells(rows, cases):
             "description": "\n".join(description),
         }
     for mode in ("cli", "sdk"):
+        pending = sum(mode in case.get("requalification_modes", ()) for case in cases)
+        if pending:
+            cells = result.setdefault(mode, {})
+            primary = cells.get("primary", {})
+            message = f"{pending} campaign fixture{'s' if pending != 1 else ''} await the declared primary reference."
+            cells["primary"] = {
+                "status": "fail" if primary.get("status") == "fail" else reference_model.PENDING,
+                "description": "\n".join(filter(None, (primary.get("description"), message))),
+            }
         descriptions = [
             f"{case['scenario']} · portable C++ {_milliseconds(run['elapsed_ms'])}"
             for case in cases
@@ -973,6 +1004,8 @@ def _coverage_gaps(rows, cases, original, method, pending=()):
         required.add("primary")
     coverage = defaultdict(set)
     for row in rows:
+        if row["relation"] not in reference_model.VERDICT_RELATIONS:
+            continue
         key = row["fixture"], row["fixture_sha256"], row["mode"]
         coverage[key].add(_column(row))
     names = {key: short for key, short, _ in COLUMNS}
@@ -1072,8 +1105,10 @@ def build_catalog(docs, methods, timing_reviews):
                 if edge["relation"] == reference_model.PAIR:
                     pairs.append(row)
                     continue
-                if edge["relation"] == reference_model.SECONDARY:
-                    # A secondary reference is measured; its recorded budget status never shows as a verdict.
+                if edge["status"] == reference_model.PENDING:
+                    row["verdict"] = STATUS[reference_model.PENDING]
+                    row["reason"] = "Awaiting a comparison with the declared primary reference."
+                elif edge["relation"] in {reference_model.SECONDARY, reference_model.UNQUALIFIED}:
                     row["recorded_status"], row["status"] = row["status"], "measured"
                     row["verdict"] = SECONDARY_EQUIVALENCE[edge.get("equivalence", "not-scored")]
                 else:
@@ -1113,7 +1148,7 @@ def build_catalog(docs, methods, timing_reviews):
             modes["sdk"]["reference_calls_only"] = sdk_reference_only
         qualification = declaration.get("parity", {}).get("qualification", {})
         declared = reference_model.declaration(identifier)
-        original = canonical is None and (
+        original = declared["primary"] is None and (
             qualification.get("category") == "original" or declared.get("no_reference") is not None
         )
         original_reason = (qualification.get("reason") or declared.get("no_reference")) if original else None
@@ -1138,6 +1173,7 @@ def build_catalog(docs, methods, timing_reviews):
         ]
         # Only the primary reference, the bindings and the builds decide the verdict.
         verdict_rows = [row for row in rows if row["relation"] in reference_model.VERDICT_RELATIONS]
+        requalification = any(row["status"] == reference_model.PENDING for row in rows)
         status = next(
             (
                 state
@@ -1146,6 +1182,8 @@ def build_catalog(docs, methods, timing_reviews):
             ),
             "pass" if cases and not coverage_gaps else "fail",
         )
+        if requalification and not any(row["status"] == "fail" for row in verdict_rows):
+            status = reference_model.PENDING
         for mode, reason in pending.items():
             modes[mode] = {**modes[mode], "pending": PENDING_LABEL.format(reason=reason)}
         versions = sorted({
@@ -1287,6 +1325,7 @@ STATUS_BADGES = {
     "pass": ("✓", "Pass"),
     "warning": ("!", "Warning"),
     "fail": ("×", "Fail"),
+    reference_model.PENDING: ("", "Pending requalification"),
 }
 HOURGLASS = (
     '<svg class="n4c-hourglass" width="12" height="12" viewBox="0 0 16 16" fill="none" '

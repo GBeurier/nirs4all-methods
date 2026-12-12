@@ -26,26 +26,12 @@ DISCRETE_METRICS = {
     "Partition or condensed tree mismatches",
     "Nonfinite output mismatches",
 }
-# Justified reference defects. A native-versus-reference warning is kept only for
-# a method listed here, with the study that shows n4m agrees with a high-precision
-# control while the reference does not. Add an entry only with such a study.
-REFERENCE_DEFECTS = {
-    "models.pls.kernel": "parity/campaign_divergences.html#kernel-pls",
-    "preprocessing.baselines.airpls": "parity/airpls_stopping.html",
-    "preprocessing.baselines.beads": "parity/beads_solver_sensitivity.html",
-}
-
-
 def budget(
     actual, expected, *, exact=False, single_precision=False, prediction=False,
     tolerances=None,
 ):
     """Return the worst elementwise error as a fraction of its allowed error."""
     a, b = np.asarray(actual), np.asarray(expected)
-    if a.ndim == 1 and b.shape == (a.size, 1):
-        a = a[:, None]
-    if b.ndim == 1 and a.shape == (b.size, 1):
-        b = b[:, None]
     if a.shape != b.shape:
         raise ValueError(f"Different output shapes: {a.shape} and {b.shape}")
     if a.dtype.kind in "biu" and b.dtype.kind in "biu":
@@ -82,6 +68,7 @@ def budget(
         ratio = float((diff / (atol + rtol * np.abs(b))).max(initial=0))
     result = {"rule": "absolute-relative", "atol": atol, "rtol": rtol}
     error, scale = (rms(diff), rms(b)) if b.size else (0.0, 0.0)
+    result["max_abs_diff"] = finite_score(float(diff.max(initial=0)))
     if error and scale <= atol:
         result["relative_unavailable"] = "Reference RMS at or below absolute tolerance"
     elif error == 0 or scale > 0:
@@ -184,48 +171,74 @@ def field_pair(left, right, metric):
     return None
 
 
-def qualified_edge(edge, left, right, *, method=None):
-    """Score only like-for-like output. Use the reviewed comparator for structural controls."""
+def warning_justification(method, profile, metric, validation, reference_id, convergence=None):
+    """Return a reviewed exception for this reference, profile, field and observed error."""
+    delta = validation.get("max_abs_diff")
+    if validation.get("rule") != "absolute-relative" or delta is None or validation.get("score") is None:
+        return None
+    for warning in reference_model.declaration(method).get("justified_warnings", ()):
+        limits = warning.get("convergence_limits")
+        if limits and not valid_convergence(convergence, limits):
+            continue
+        if (
+            warning["reference_id"] == reference_id
+            and profile in warning["profiles"]
+            and (metric in warning["metrics"] or metric.split(" · ", 1)[0] in warning["metrics"])
+            and delta <= warning["max_abs_diff"]
+        ):
+            return warning
+    return None
+
+
+def valid_convergence(evidence, limits):
+    if not evidence or evidence.keys() != {"native", "reference"} or not all(evidence.values()):
+        return False
+    return all(
+        len(arm["variance_score"]) == 3
+        and all(abs(score) <= limits["variance_score_inf"] for score in arm["variance_score"])
+        for arm in evidence.values()
+    ) and abs(evidence["native"]["log_likelihood"] - evidence["reference"]["log_likelihood"]) <= limits["log_likelihood_delta"]
+
+
+def qualified_edge(edge, left, right, *, method=None, profile=None):
+    """Apply the output contract, strict budget and declared scientific exceptions."""
     status = edge["status"]
-    if status == "measured":
-        return {**edge, "validation": {"rule": "measurement-only"}}
     metric = edge.get("metric", "Maximum absolute error")
     name = metric.split(" · ", 1)[0]
-    primary = (
-        right.get("role") == "reference"
-        and right.get("reference_role", "primary") == "primary"
-    )
+    primary = right.get("role") == "reference" and right.get("reference_role") == reference_model.PRIMARY
     conditioning = (
         reference_model.declaration(method).get("conditioning")
         if primary and left.get("role") == "native" else None
     )
-    reviewed_warning = status == "warning" and method in REFERENCE_DEFECTS and primary
-    if (name in DISCRETE_METRICS or name == "degrees_and_label_counts") and edge.get(
-        "atol"
-    ) == 0:
-        result = exact_budget(edge.get("delta") == 0, "exact")
-    elif (
-        "hdbscan_structural_or_scaled_error" in metric
-        or "monte_carlo" in metric
-    ):
-        result = declared_budget(edge)
-        if "monte_carlo" in metric:
-            relative = score_output(edge, left, right, metric)
-            result.update({key: value for key, value in relative.items() if key.startswith("relative_")})
-    else:
-        try:
-            if method == "model_selection.mixed_effects" and right["role"] == "reference":
-                result = mixed_effects_budget(left, right, name)
-            elif status == "fail" and conditioning is None:
-                result = declared_budget(edge)
-            else:
-                result = score_output(
-                    edge, left, right, metric, method=method, conditioning=conditioning
-                )
-        except ValueError as error:
-            result = {**exact_budget(False, "output-contract"), "reason": str(error)}
-    if reviewed_warning and (conditioning is not None or not result["within_budget"]):
-        verdict = "warning"
+    upstream = edge.get("validation", {})
+    try:
+        if upstream.get("rule") == "output-contract":
+            raise ValueError(upstream.get("reason") or edge.get("reason") or "Output contract violation")
+        if (name in DISCRETE_METRICS or name == "degrees_and_label_counts") and edge.get("atol") == 0:
+            result = exact_budget(edge.get("delta") == 0, "exact")
+        elif "hdbscan_structural_or_scaled_error" in metric or "monte_carlo" in metric:
+            result = declared_budget(edge)
+            if "monte_carlo" in metric:
+                relative = score_output(edge, left, right, metric)
+                result.update({key: value for key, value in relative.items() if key.startswith("relative_")})
+        else:
+            result = score_output(
+                edge, left, right, metric, method=method, conditioning=conditioning
+            )
+            if status == "fail" and not conditioning and method != "model_selection.mixed_effects":
+                # Preserve failures of upstream semantic checks after checking the arrays.
+                result["within_budget"] = False
+    except (KeyError, TypeError, ValueError) as error:
+        result = {**exact_budget(False, "output-contract"), "reason": str(error)}
+    if primary and method == "model_selection.mixed_effects" and result["rule"] == "absolute-relative":
+        result["convergence"] = {arm: run["output"].get("convergence") for arm, run in (("native", left), ("reference", right))}
+    if conditioning:
+        result["ratio"] = result["score"]
+        result.setdefault("tol_cond", None)
+    if result["rule"] == "output-contract":
+        verdict = "fail"
+    elif status == "measured":
+        return {**edge, "validation": {"rule": "measurement-only"}}
     elif result["within_budget"]:
         verdict = "pass"
     elif (
@@ -235,6 +248,13 @@ def qualified_edge(edge, left, right, *, method=None):
     ):
         verdict = "pass"
         result["qualifier"] = QUALIFIER
+    elif primary and (warning := warning_justification(
+        method, profile, metric, result, right.get("reference_id"),
+        {arm: run["output"].get("convergence", {}) for arm, run in (("native", left), ("reference", right))}
+        if method == "model_selection.mixed_effects" else None,
+    )):
+        verdict = "warning"
+        result["justified_warning"] = warning
     else:
         verdict = "fail"
     reason = None if result.get("qualifier") == QUALIFIER else edge.get("reason")
@@ -287,19 +307,6 @@ def reference_pair_edge(left, right, metric):
     return {**edge, "delta": delta, "reason": None, "validation": validation}
 
 
-def mixed_effects_budget(left, right, field):
-    """Recheck the Gaussian mixed-effects protocol against the observed field."""
-    from benchmarks.cross_binding.diagnostics_live_evidence import tolerance
-
-    fields = [observation_fields(run["output"]).get(field, {}) for run in (left, right)]
-    if any("values" not in entry for entry in fields):
-        raise ValueError(f"Missing mixed-effects output field: {field}")
-    rtol, atol = tolerance("mixed", field)
-    return budget(
-        fields[0]["values"], fields[1]["values"], tolerances=(atol, rtol)
-    )
-
-
 def score_output(edge, left, right, metric, *, method=None, conditioning=None):
     actual, expected = left["output"], right["output"]
     if metric == "Maximum fold relative RMSE":
@@ -316,6 +323,7 @@ def score_output(edge, left, right, metric, *, method=None, conditioning=None):
             key=lambda score: math.inf if score["score"] is None else score["score"],
         )
         peak = {key: value for key, value in peak.items() if not key.startswith("relative_")}
+        peak["max_abs_diff"] = max(score["max_abs_diff"] for score in scores)
         relative = [score["relative_error"] for score in scores if "relative_error" in score]
         unavailable = [score for score in scores if "relative_unavailable" in score]
         if relative and len(relative) + len(unavailable) == len(scores):
@@ -329,13 +337,15 @@ def score_output(edge, left, right, metric, *, method=None, conditioning=None):
     if not isinstance(actual, (dict, list)) or not isinstance(expected, (dict, list)):
         raise ValueError("Missing observed output")  # noqa: TRY004 - an output-contract failure
     if isinstance(actual, dict) and isinstance(expected, dict):
-        for key in ("parent_ids", "origin_ids"):
+        for key in ("name", "kind", "operation", "parent_ids", "origin_ids", "field_sample_ids"):
             if key in actual and key in expected and actual[key] != expected[key]:
                 raise ValueError(f"Different output coordinates: {key}")
     pair = field_pair(actual, expected, metric)
     if pair is None:
         raise ValueError(f"Compared output field not found for {metric}")
     a, b = pair
+    if "shape" in a and "shape" in b and tuple(a["shape"]) != tuple(b["shape"]):
+        raise ValueError(f"Different declared output dimensions for {metric}")
     has_lineage = any(key in a and key in b for key in ("parent_ids", "origin_ids"))
     for key in COORDINATES:
         if key == "sample_ids" and has_lineage:

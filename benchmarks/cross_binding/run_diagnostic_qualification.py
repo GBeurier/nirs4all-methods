@@ -37,6 +37,8 @@ from benchmarks.cross_binding.diagnostics_live_evidence import (
     INTEGER_FIELDS,
     PINS,
     cases,
+    cohort_status,
+    compare,
     declaration,
     encode,
     fanova_control_cases,
@@ -625,6 +627,15 @@ def evaluate_diagnostic(node, arrays, partitions, *, native=None):
             output = group.evaluate(profile, arrays, implementation != BINDING)
         integer_fields = group.INTEGER_FIELDS
         extra["comparison_tolerance"] = profile.tolerance
+    if entry == "mixed":
+        from parity.generate_mixed_effects_reference import convergence
+
+        extra["convergence"] = convergence(
+            arrays["X"], arrays["Y"], arrays["group_matrix"], params["reml"], output
+        )
+        if implementation == declaration(entry)[3]:
+            # The live call checks these against the versions R returned.
+            extra["reference_versions"] = versions(entry)
     fields = {}
     for key, value in output.items():
         array = np.asarray(value, dtype=np.float64)
@@ -909,23 +920,32 @@ def collect_all(
                         ),
                         **(
                             {"reference_language": "R"}
-                            if entry == supplements.COX
+                            if entry in {supplements.COX, "mixed"}
                             else {}
                         ),
                         "timing_scope": "One nirs4all.run call through the registered diagnostic controller",
                     },
                 }
             )
-        checks = compare_diagnostic_outputs(
-            runs[0]["outputs"][0], runs[1]["outputs"][0]
-        )
+        if entry == "mixed":
+            actual, expected = (run["outputs"][0] for run in runs)
+            checks = compare(
+                entry, diagnostic_fields(actual), diagnostic_fields(expected), label=label,
+                convergence_evidence={"native": actual["convergence"], "reference": expected["convergence"]},
+            )
+            checks = [
+                {**edge, "left": "python_sdk_binding", "right": "python_sdk_independent_reference"}
+                for edge in checks
+            ]
+        else:
+            checks = compare_diagnostic_outputs(runs[0]["outputs"][0], runs[1]["outputs"][0])
         grouped[method].append(
             {"id": identifier, "inputs": inputs, "runs": runs, "comparisons": checks}
         )
         print(
             method,
             identifier,
-            "pass" if all(row["status"] == "pass" for row in checks) else "divergence",
+            cohort_status(checks),
             flush=True,
         )
     for method, records in grouped.items():
@@ -967,7 +987,7 @@ def collect_all(
     )
     return int(
         any(
-            row["status"] != "pass"
+            row["status"] not in {"pass", "warning"}
             for records in grouped.values()
             for case in records
             for row in case["comparisons"]
@@ -1037,8 +1057,11 @@ def main() -> int:
             expected = supplements.reference_pins()
         elif not selected:
             expected.clear()
-        elif "mixed" not in selected:
-            expected.pop("statsmodels", None)
+        elif selected == {"mixed"}:
+            expected = versions("mixed")
+    # The R subprocess records and checks its own versions.
+    for name in ("R", "lme4"):
+        expected.pop(name, None)
     try:
         installed = {key: importlib.metadata.version(key) for key in expected}
     except importlib.metadata.PackageNotFoundError as error:

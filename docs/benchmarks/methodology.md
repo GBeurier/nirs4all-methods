@@ -83,6 +83,8 @@ Other published implementations are **secondary references**. Each is measured a
 | **Known divergence** | A documented scientific or numerical difference. Conversion to this implementation is refused. |
 | **Unqualified** | No campaign evidence is recorded yet. |
 
+A recorded callable must match a declaration, including its version when the declaration pins one. Runs with no match appear as unqualified measurements. They supply no coverage. If a historical fixture used a different primary, it is pending requalification until a comparison with the declared primary is available.
+
 A secondary reference never changes the verdict. A measurement that contradicts a declared equivalence is flagged in the run details. Stochastic references are compared with injected draws: the reference's realised draws are recorded and supplied to the native external-draws input. The declarations are kept in `parity/reference_model.json`.
 
 | Role | What it is | Numerical comparison |
@@ -100,6 +102,8 @@ The validation matrix places the CLI mark on the left and the n4a mark on the ri
 Each fixture records materialized input values and precision, sample and feature identities, wavelength axis and unit where relevant, targets or groups, parameters, and the calibration and evaluation partitions. The dataset digest identifies the inputs shared across modes. When a host materializes values at a different precision, the driver also records the effective inputs. For example, R and C++ can solve in binary64 from the same calibration targets stored by the Python SDK in binary32.
 
 The operation declares which outputs to compare. Spectral transforms can check both values and axis. Selectors can check column IDs, order and downstream predictions independently. Predictors compare held-out values and recorded calibration folds by sample identity. Stack runners reconstruct out-of-fold predictions in calibration sample order. The staged AOM drivers record three calibration folds and the held-out refit. Mixup and LocalMixup identify generated rows by ordered calibration parents and check the parent weights, spectra and mixed targets. Expected refusals have explicit evidence.
+
+Different output dimensions, identities or non-finite masks fail the output contract. Numerical warnings require a named profile, a measured difference within its declared bound and an evidence reference. For declared Whittaker baselines, the run details record the standard budget ratio and the conditioning tolerance separately. A difference within the conditioning tolerance receives Pass when the output contract holds.
 
 The [verification runs](../parity/campaign_divergences.md#verification-runs) measure both operands again for every previous failure. The catalog, matrix and run details use the recomputed differences and budget scores for these comparisons.
 

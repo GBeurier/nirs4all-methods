@@ -79,3 +79,15 @@ The current reference adapter passes `eps=1e-14` to the same `OnPLS` constructor
 The original joint-response workflow is checked against the portable C++ composition on the same recorded fold and sample identities. Only the out-of-fold prediction exceeds the elementwise budget in the failed profile. Its worst coordinate has a reference value of `-0.074765` and an absolute difference of `1.57e-11`. The held-out prediction passes.
 
 The cause is the one described for the [AOM Linear Ridge Stack](#aom-linear-ridge-stack). The Python `MomentStack` computed its base refits and Ridge meta-head in NumPy rather than through the Methods roles. After the binding delegates to the roles, the portable CLI and n4a routes reproduce the C++ composition bitwise. All four other Python builds pass, with a worst score of `0.00292`. <a href="../method-results.html?method=models.ensembles.moment_stack">Run details</a>
+
+## Continuum regression
+
+R JICO 0.1 calls nleqslv 3.3.7 with its default Newton stopping tolerance of
+`1e-8`. The 96 matched prediction cells cover seeds 121–123, 45 calibration
+rows, eight predictors, alpha values from zero to 0.9 and one to four
+components. Ninety-three cells met the common budget. The maximum absolute
+differences in the three remaining cells ranged from `6.4e-12` to `3.4e-10`.
+On those cells a 50-digit mpmath replay of the same fit was `2e-15` to
+`5e-15` from native. The declared warning retains the strict-budget failure
+and is limited to the matched JICO profiles and a maximum absolute prediction
+difference of `3.4e-10`.

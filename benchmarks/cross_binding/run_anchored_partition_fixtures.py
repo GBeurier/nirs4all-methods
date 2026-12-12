@@ -209,6 +209,11 @@ def evaluate(scope, fixtures, raw, builds):
                 run["sdk_execution"] = data["receipt"]["sdk_execution"]
             if "version" in data:
                 run["version"] = data["version"]
+            if (
+                role == "reference" and scope["method"] == "model_selection.mixed_effects"
+                and (versions := run["output"].get("reference_versions"))
+            ):
+                run.update(language="R", version=versions["lme4"])
             observations.append(run)
     if any(len(side) != 2 for side in runs.values()):
         return {"runs": {}, "comparisons": [], "gaps": gaps}

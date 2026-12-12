@@ -197,6 +197,31 @@ def run_case(case: Case) -> dict:
         checks[ref_key] = {"native_output": nat_key, **compare(outputs[ref_key], value)}
     ok = all(c["within_budget"] for c in checks.values())
     status = "within" if ok else ("outside-domain" if case.domain_note else "outside")
+    if status == "outside" and case.method == "models.regularized.continuum_regression":
+        from benchmarks.cross_binding import reference_model
+        from benchmarks.cross_binding.qualification_validation import (
+            budget,
+            warning_justification,
+        )
+
+        identity = {
+            "role": "reference", "implementation": case.implementation,
+            "language": "R", "version": versions.get("JICO"),
+        }
+        if reference_model.classify_reference(case.method, identity) == ("primary", case.reference_id):
+            failed = [key for key, check in checks.items() if not check["within_budget"]]
+            for ref_key in failed:
+                if checks[ref_key]["max_abs_diff"] is None:
+                    continue
+                try:
+                    score = budget(native[case.compare_keys[ref_key]], outputs[ref_key])
+                except ValueError:
+                    continue  # Keep the failed structural comparison.
+                warning = warning_justification(case.method, case.scenario, ref_key, score, case.reference_id)
+                if warning:
+                    checks[ref_key]["justified_warning"] = warning
+            if all("justified_warning" in checks[key] for key in failed):
+                status = "warning"
     # A mismatching cell can carry nan or inf differences; the artifact is strict
     # JSON, so those are stored as null and flagged, and the worst values are the
     # largest finite ones.

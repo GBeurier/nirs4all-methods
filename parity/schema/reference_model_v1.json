@@ -30,10 +30,39 @@
         "primary": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/primary"}]},
         "no_reference": {"type": "string", "minLength": 1},
         "secondaries": {"type": "array", "items": {"$ref": "#/$defs/secondary"}},
-        "conditioning": {"$ref": "#/$defs/conditioning"}
+        "conditioning": {"$ref": "#/$defs/conditioning"},
+        "additional_primaries": {"type": "array", "items": {"$ref": "#/$defs/primary"}},
+        "justified_warnings": {"type": "array", "items": {"$ref": "#/$defs/justified_warning"}},
+        "ranking_field": {"type": "string", "minLength": 1},
+        "selection_outputs": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"enum": ["selected_set", "ordered_ranking", "scores", "selection_path", "optimal_step"]}
+        }
       },
       "if": {"properties": {"primary": {"type": "null"}}},
       "then": {"required": ["no_reference"]}
+    },
+    "justified_warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "reference_id", "profiles", "metrics", "max_abs_diff", "evidence"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "reference_id": {"type": "string", "minLength": 1},
+        "profiles": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "metrics": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "max_abs_diff": {"type": "number", "exclusiveMinimum": 0},
+        "evidence": {"type": "string", "minLength": 1},
+        "convergence_limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["variance_score_inf", "log_likelihood_delta"],
+          "properties": {
+            "variance_score_inf": {"type": "number", "exclusiveMinimum": 0},
+            "log_likelihood_delta": {"type": "number", "exclusiveMinimum": 0}
+          }
+        }
+      }
     },
     "conditioning": {
       "type": "object",
@@ -56,6 +85,8 @@
         "implementation": {"type": "string", "minLength": 1},
         "basis": {"enum": ["authors-code", "established-package", "composed-primitives", "analytic-witness"]},
         "provenance": {"type": "string"},
+        "domain": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1},
         "match": {"description": "Recorded implementation strings of earlier campaign runs of this primary, for a primary swapped from a secondary.", "type": "array", "items": {"type": "string"}},
         "draws": {"$ref": "#/$defs/draws"}
       }
@@ -69,6 +100,7 @@
         "language": {"type": "string", "minLength": 1},
         "implementation": {"type": "string", "minLength": 1},
         "match": {"description": "Recorded implementation strings of campaign runs of this reference.", "type": "array", "items": {"type": "string"}},
+        "version": {"type": "string", "minLength": 1},
         "evidence": {"enum": ["campaign", "registry"]},
         "status": {"enum": ["equivalent", "equivalent-on-domain", "known-divergence", "unqualified"]},
         "domain": {"type": "string", "minLength": 1},

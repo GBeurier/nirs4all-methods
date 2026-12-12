@@ -1347,7 +1347,7 @@ def project_scope(case, *, validate_outputs=False):
                 run["timing_scope"] += ", reads precomputed signal type and confidence values"
             if case["method"] == "diagnostics.factor_association_exact" and run["role"] == "reference":
                 run["timing_scope"] += ", reads precomputed expected factor-association values"
-            for key in ("version", "build", "binding_route", "reference_role", "reference_id"):
+            for key in ("version", "build", "binding_route", "reference_role", "reference_id", "recorded_reference_id", "recorded_reference_role"):
                 if key in observation:
                     run[key] = observation[key]
             if mode == "sdk":
@@ -1389,7 +1389,7 @@ def project_scope(case, *, validate_outputs=False):
         raise ValueError(f"{scope['method']}/{scope['scenario']} has multiple anchors")
     # A mode withheld as pending has no runs; both executed modes must use one primary callable.
     executed = all(any(run["mode"] == mode for run in runs.values()) for mode in primaries)
-    if executed and primaries["cli"] != primaries["sdk"]:
+    if executed and primaries["cli"] and primaries["sdk"] and primaries["cli"] != primaries["sdk"]:
         raise ValueError(
             f"{scope['method']}/{scope['scenario']} used different reference callables"
         )
@@ -1419,7 +1419,7 @@ def project_scope(case, *, validate_outputs=False):
             raise ValueError(
                 f"Invalid operands for native parity: {left['id']} versus {right['id']}"
             )
-        if kind == reference_model.SECONDARY and left["role"] == "native":
+        if kind in {reference_model.SECONDARY, reference_model.UNQUALIFIED} and left["role"] == "native":
             # A secondary reference is listed first, the portable C++ anchor second.
             edge = {**edge, "left": right["id"], "right": left["id"]}
             left, right = right, left
@@ -1429,7 +1429,7 @@ def project_scope(case, *, validate_outputs=False):
         if validate_outputs:
             edge = qualified_edge(
                 edge, observations[edge["left"]], observations[edge["right"]],
-                method=case["method"],
+                method=case["method"], profile=case["scenario"],
             )
         row = {
             "mode": mode,
@@ -1454,7 +1454,7 @@ def project_scope(case, *, validate_outputs=False):
     if validate_outputs:
         scope["comparisons"].extend(reference_pairs(scope, runs, observations, declared))
     scope["runs"] = list(runs.values())
-    return scope
+    return reference_model.qualify_scope_identities(scope)
 
 
 MODE_WORDS = {"cli": {"cli"}, "sdk": {"sdk", "n4a"}}

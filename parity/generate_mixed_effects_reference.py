@@ -115,7 +115,30 @@ def live_mixed_effects_reference(x, y, groups, reml):
         "variances": variances.tolist(),
         "covariance": cov.tolist(),
         "log_likelihood": float(fit["log_likelihood"]),
-        "versions": fit["versions"],
+        "versions": {**fit["versions"], "numpy": np.__version__},
+    }
+
+
+def convergence(x, y, groups, reml, fit):
+    """Evaluate the same Gaussian variance score at either optimizer's solution."""
+    components = [
+        np.eye(len(y)),
+        *((group[:, None] == group[None, :]).astype(float) for group in groups.T),
+    ]
+    covariance = sum(v * matrix for v, matrix in zip(fit["variances"], components, strict=True))
+    inverse = np.linalg.solve(covariance, components[0])
+    solved_x = inverse @ x
+    residual = inverse @ (y.ravel() - x @ np.asarray(fit["beta"]).ravel())
+    trace_matrix = inverse
+    if reml:
+        trace_matrix = inverse - solved_x @ np.linalg.solve(x.T @ solved_x, solved_x.T)
+    gradient = [
+        float((residual @ matrix @ residual - np.sum(trace_matrix * matrix)) / 2)
+        for matrix in components
+    ]
+    return {
+        "variance_score": gradient,
+        "log_likelihood": float(np.asarray(fit["log_likelihood"]).item()),
     }
 
 
@@ -143,22 +166,28 @@ def main():
                     x, y, groups, reml=reml, tolerance=1e-10, max_evaluations=3000
                 )
                 assert native["state"] == "ready"
-                np.testing.assert_allclose(
-                    native["beta"], expected["beta"], rtol=1e-5, atol=1e-8
+                from benchmarks.cross_binding.diagnostics_live_evidence import (
+                    compare,
+                    mixed_convergence,
+                    versions,
                 )
-                np.testing.assert_allclose(
-                    native["variances"], expected["variances"], rtol=5e-5, atol=1e-8
+
+                assert expected["versions"] == versions("mixed")
+                fields = {
+                    "beta", "variances", "covariance", "standard_errors", "log_likelihood"
+                }
+                native["log_likelihood"] = native["diagnostics"]["log_likelihood"]
+                ref = {**expected, "standard_errors": np.sqrt(np.diag(expected["covariance"]))}
+                native_arrays = {key: np.asarray(native[key]) for key in fields}
+                ref_arrays = {key: np.asarray(ref[key]) for key in fields}
+                evidence = mixed_convergence(
+                    {"X": x, "Y": y, "group_matrix": groups}, {"reml": reml}, native_arrays, ref_arrays
                 )
-                np.testing.assert_allclose(
-                    native["covariance"], expected["covariance"], rtol=5e-5, atol=1e-8
+                checks = compare(
+                    "mixed", native_arrays, ref_arrays, label=f"{kind}-{'reml' if reml else 'ml'}",
+                    convergence_evidence=evidence,
                 )
-                assert (
-                    abs(
-                        native["diagnostics"]["log_likelihood"]
-                        - expected["log_likelihood"]
-                    )
-                    < 1e-6
-                )
+                assert all(check["status"] in {"pass", "warning"} for check in checks), checks
             fixtures.append(
                 {
                     "name": kind + ("_reml" if reml else "_ml"),

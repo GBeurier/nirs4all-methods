@@ -53,6 +53,7 @@ def operands(delta, *, channels=5, weights=True):
         native["output"]["final_weights"] = np.full((1, channels), 0.02).tolist()
     return native, {
         "role": "reference",
+        "reference_role": "primary",
         "output": {"values": reference.tolist(), "dtype": "float64"},
     }
 
@@ -180,16 +181,22 @@ def test_singular_reference_system_uses_strict_budget(smallest, delta, status):
     assert check["qualifier"] is None
 
 
-def test_reviewed_warning_takes_precedence_over_the_reference_conditioning_budget():
-    native, reference = operands(1e-9, weights=False)
-    reference["output"]["final_weights"] = [[0.02, 0.0, 0.02, 0.0, 0.02]]
-    edge = qualified_edge(
-        {"status": "warning", "reason": "Path flip"}, native, reference, method=AIRPLS
-    )
-    assert edge["status"] == "warning"
-    assert edge["reason"] == "Path flip"
-    assert edge["validation"]["max_abs_diff"] < edge["validation"]["tol_cond"]
-    assert edge["validation"]["qualifier"] is None
+@pytest.mark.parametrize(("order", "expected"), [(1, "fail"), (2, "pass")])
+@pytest.mark.parametrize("weights", [False, True])
+def test_audit_delta_is_checked_against_the_actual_penalty_order(order, expected, weights):
+    native, reference = operands(5e-8, weights=weights)
+    native["conditioning_inputs"] = {
+        "params": {"lam": 1e5, "p": 0.01, "diff_order": order}, "input_max_abs": 1.0,
+    }
+    if weights:
+        native["output"]["final_weights"] = [[0.01] * 5]
+    edge = qualified_edge({"status": "warning"}, native, reference, method=ASLS)
+    check = edge["validation"]
+    assert check["ratio"] == pytest.approx(495.0495)
+    assert check["within_budget"] is False
+    assert check["tol_cond"] == pytest.approx(4 * check["kappa"] * UNIT_ROUNDOFF)
+    assert (check["max_abs_diff"] <= check["tol_cond"]) == (expected == "pass")
+    assert edge["status"] == expected
 
 
 def test_non_declared_methods_and_secondary_references_use_the_standard_budget():

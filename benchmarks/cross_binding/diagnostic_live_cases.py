@@ -100,11 +100,11 @@ def diagnostic_reference_identity(method: str, symbol: str, versions: dict) -> d
                 ("pyrfr", "pyrfr.regression.fanova_forest.predict"),
             )
         elif method != FANOVA and symbol == ANALYSIS["mixed"][3]:
-            name, display_symbol = "statsmodels", "statsmodels.MixedLM.fit"
+            language = "R"
+            name, display_symbol = "lme4 + NumPy", "lme4::lmer (bobyqa)"
             scope = "Crossed and nested random-intercept likelihood and conditional GLS covariance"
             calls = (
-                ("statsmodels", "statsmodels.regression.mixed_linear_model.VCSpec"),
-                ("statsmodels", "statsmodels.regression.mixed_linear_model.MixedLM.fit"),
+                ("lme4", "lme4::lmer"),
                 ("numpy", "numpy.linalg.solve"),
                 ("numpy", "numpy.linalg.inv"),
             )
@@ -121,7 +121,7 @@ def diagnostic_reference_identity(method: str, symbol: str, versions: dict) -> d
         "composition": {
             "scope": scope,
             "components": [
-                {"language": language, "package": package, "version": versions[package], "callable": call}
+                {"language": "R" if package == "lme4" else ("Python" if package == "numpy" else language), "package": package, "version": versions[package], "callable": call}
                 for package, call in calls
             ],
         },

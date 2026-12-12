@@ -70,7 +70,7 @@ def main(argv=None) -> int:
     return int(
         any(
             c["role"] in ("primary", "candidate")
-            and c["status"] not in ("within", "skipped", "outside-domain")
+            and c["status"] not in ("within", "warning", "skipped", "outside-domain")
             for c in cells
         )
     )

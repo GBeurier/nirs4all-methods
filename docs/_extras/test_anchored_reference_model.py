@@ -35,25 +35,28 @@ def published(methods):
 def test_secondary_references_are_measured_without_a_verdict(published):
     cards, details = published
     card = next(card for card in cards if card["id"] == "models.pls.pls_regression")
-    secondaries = {item["display"]["library"]: item for item in card["references"]["secondaries"]}
-    assert secondaries["mixOmics"]["status"] == "equivalent"
-    assert secondaries["mixOmics"]["measured"]["contradicted"] == 0
-    assert secondaries["sklearn"]["status"] == "equivalent-on-domain"
+    secondaries = {item["id"]: item for item in card["references"]["secondaries"]}
+    mixomics = secondaries["r-mixomics-pls"]
+    assert mixomics["status"] == "equivalent"
+    assert mixomics["display"]["callable"] == "MixOmicsPLS"
+    assert mixomics["measured"]["contradicted"] == 0
+    assert secondaries["python-sklearn-cross-decomposition-plsregression"]["status"] == "equivalent-on-domain"
     rows = details[card["id"]]["rows"]
-    assert {row["status"] for row in rows if row["relation"] == "secondary"} == {"measured"}
+    assert {row["status"] for row in rows if row["relation"] == "secondary"} == {"measured", "pending-requalification"}
     assert not any(row["relation"] == reference_model.LEGACY_SECONDARY_ROLE for row in rows)
     agreement = details[card["id"]]["reference_agreement"]["cli"]
     assert [node["role"] for node in agreement["nodes"]][:2] == ["native", "primary"]
     assert {node["role"] for node in agreement["nodes"]} == {"native", "primary", "secondary"}
 
 
-def test_justified_reference_warnings_keep_their_verdict(published):
+def test_justified_warnings_require_the_executed_primary(published):
     cards, _ = published
     status = {card["id"]: card["status"] for card in cards}
     assert status["preprocessing.baselines.beads"] == "warning"
-    assert status["preprocessing.baselines.airpls"] == "warning"
+    assert status["preprocessing.baselines.airpls"] == "pending-requalification"
     card = next(card for card in cards if card["id"] == "preprocessing.baselines.airpls")
-    assert card["references"]["primary"]["display"]["library"] == "pybaselines"
+    assert card["references"]["primary"]["display"] is None
+    assert card["references"]["primary"]["id"] == "octave-authors-airpls-m"
 
 
 def test_a_pending_mode_has_no_verdict_and_no_coverage_gap(tmp_path, monkeypatch, methods):

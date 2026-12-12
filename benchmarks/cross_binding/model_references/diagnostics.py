@@ -360,7 +360,7 @@ def mixed_effects_case(scenario, reml) -> Case:
     options = {"reml": 1 if reml else 0, "tolerance": 1e-15, "max_evaluations": 100000}
     return Case(
         method="model_selection.mixed_effects",
-        reference_id="r-lme4-lmer",
+        reference_id="r-lme4-lmer-single-intercept",
         role="secondary",
         implementation="lme4::lmer",
         scenario=scenario,

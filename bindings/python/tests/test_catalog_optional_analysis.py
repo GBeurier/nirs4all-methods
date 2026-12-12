@@ -248,30 +248,34 @@ def test_mixed_effects_live_lme4(kind, likelihood, record_property):
     )
     assert result["state"] == "ready", result
 
-    actual_likelihood = result["diagnostics"]["log_likelihood"]
-    expected["standard_errors"] = np.sqrt(np.diag(expected["covariance"]))
-    metrics = []
-    comparisons = []
-    for field in ("beta", "variances", "covariance", "standard_errors"):
-        atol, rtol = (1e-8, 1e-5) if field == "beta" else (1e-8, 5e-5)
-        difference = np.abs(result[field] - np.asarray(expected[field]))
-        limit = atol + rtol * np.abs(expected[field])
-        metrics.append(
-            {
-                "name": f"{field} max. fraction of tolerance",
-                "value": float(np.max(difference / limit)),
-                "tolerance": 1,
-            }
-        )
-        comparisons.append((field, atol, rtol))
-    likelihood_error = abs(actual_likelihood - expected["log_likelihood"])
-    metrics.append(
-        {
-            "name": "absolute log-likelihood error",
-            "value": likelihood_error,
-            "tolerance": 1e-6,
-        }
+    from benchmarks.cross_binding.diagnostics_live_evidence import (
+        compare,
+        mixed_convergence,
+        versions,
     )
+
+    assert expected.pop("versions") == versions("mixed")
+    expected["standard_errors"] = np.sqrt(np.diag(expected["covariance"]))
+    result["log_likelihood"] = result["diagnostics"]["log_likelihood"]
+    actual = {field: np.asarray(result[field]) for field in expected}
+    reference = {field: np.asarray(value) for field, value in expected.items()}
+    convergence_evidence = mixed_convergence(
+        {"X": x, "Y": y, "group_matrix": groups}, {"reml": reml}, actual, reference
+    )
+    comparisons = compare(
+        "mixed", actual, reference, label=f"{kind}-{likelihood}",
+        convergence_evidence=convergence_evidence,
+    )
+    assert all(row["status"] in {"pass", "warning"} for row in comparisons)
+    metrics = [
+        {
+            "name": f"{row['field']} max. fraction of tolerance",
+            "value": row["validation"]["score"],
+            "tolerance": 1,
+            "status": row["status"],
+        }
+        for row in comparisons
+    ]
     record_property(
         "n4m_case",
         json.dumps(
@@ -281,13 +285,10 @@ def test_mixed_effects_live_lme4(kind, likelihood, record_property):
                 "reference": {
                     "name": "R lme4 lmer (bobyqa) and NumPy GLS",
                     "language": "R",
-                    "version": f"R {expected['versions']['R']}, "
-                    f"lme4 {expected['versions']['lme4']}, NumPy {np.__version__}",
+                    "version": ", ".join(f"{key} {value}" for key, value in versions("mixed").items()),
                 },
                 "metrics": metrics,
+                "convergence": convergence_evidence,
             }
         ),
     )
-    for field, atol, rtol in comparisons:
-        np.testing.assert_allclose(result[field], expected[field], atol=atol, rtol=rtol)
-    assert likelihood_error <= 1e-6

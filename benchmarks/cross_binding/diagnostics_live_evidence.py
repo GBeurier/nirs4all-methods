@@ -14,7 +14,11 @@ from pathlib import Path
 
 import numpy as np
 
-from benchmarks.cross_binding import stock_fanova
+from benchmarks.cross_binding import reference_model, stock_fanova
+from benchmarks.cross_binding.qualification_validation import (
+    budget,
+    warning_justification,
+)
 from benchmarks.cross_binding.qualify_binding_roles import (
     artifact,
     capture,
@@ -28,6 +32,7 @@ from benchmarks.cross_binding.qualify_predict import (
     store_array,
 )
 from benchmarks.cross_binding.replay_evidence import read_output
+from parity.generate_mixed_effects_reference import convergence
 
 ARTIFACT = "diagnostics-live-evidence-v1.json"
 DRIVER = "benchmarks/cross_binding/qualification_drivers/diagnostics_live_native.cpp"
@@ -185,16 +190,29 @@ def declaration(entry: str) -> tuple:
 def versions(entry: str) -> dict[str, str]:
     if entry == "fanova":
         return {"numpy": PINS["numpy"], **stock_fanova.PINS}
+    if entry == "mixed":
+        return {"numpy": np.__version__, "R": PINS["R"], "lme4": PINS["lme4"]}
     keys = (
         ("numpy", "shap", "scikit-learn")
         if entry == "tree_shap"
-        else ("numpy", "R", "lme4")
-        if entry == "mixed"
         else ("numpy", "scipy")
         if "SciPy" in declaration(entry)[3]
         else ("numpy",)
     )
     return {key: PINS[key] for key in keys}
+
+
+def environment_pins(entries: set[str] | None) -> dict[str, str]:
+    if entries == {"mixed"}:
+        return versions("mixed")
+    return PINS
+
+
+def installed_python_versions(pins: dict[str, str]) -> dict[str, str]:
+    # R package versions are verified from the lmer process on each mixed cell.
+    return {
+        name: importlib.metadata.version(name) for name in pins if name not in {"R", "lme4"}
+    }
 
 
 def tree_cases():
@@ -316,6 +334,8 @@ def mixed_cases(*, with_reference: bool = True):
         expected = None
         if with_reference:
             expected = live_mixed_effects_reference(x, y, groups, reml)
+            if expected.pop("versions") != versions("mixed"):
+                raise ValueError("The executed lme4 reference environment differs from the declared one")
             expected["standard_errors"] = np.sqrt(np.diag(expected["covariance"]))
         yield (
             f"{kind}-{'reml' if reml else 'ml'}",
@@ -376,13 +396,8 @@ def tolerance(entry: str, field: str) -> tuple[float, float]:
     if entry == "tree_shap":
         return 0.0, 1e-9 if field == "predictions" else 1e-7
     if entry == "mixed":
-        # R lme4 (bobyqa) reaches the likelihood optimum to about 5e-7 in the
-        # variance components; the native TrustBQ + COBYLA fit to about 1e-5.
-        if field == "beta":
-            return 1e-5, 1e-8
-        if field == "log_likelihood":
-            return 0.0, 1e-6
-        return 5e-5, 1e-8
+        atol, rtol = reference_model.equivalence_budget()
+        return rtol, atol
     if entry == "fanova":
         return 0.0, 2e-12
     if field == "resolution":
@@ -417,7 +432,7 @@ def comparison_fields(entry: str, native: dict, expected: dict) -> tuple[dict, d
     return actual, expected
 
 
-def compare(entry: str, native: dict, expected: dict) -> list[dict]:
+def compare(entry: str, native: dict, expected: dict, *, label=None, convergence_evidence=None) -> list[dict]:
     actual, expected = comparison_fields(entry, native, expected)
     edges = []
     for field in sorted(actual):
@@ -430,6 +445,16 @@ def compare(entry: str, native: dict, expected: dict) -> list[dict]:
         both_finite = np.isfinite(left) & np.isfinite(right)
         error = float(np.max(np.abs(left[both_finite] - right[both_finite]), initial=0))
         passing = np.allclose(left, right, rtol=rtol, atol=atol, equal_nan=True)
+        evidence = {}
+        status = "pass" if passing else "divergence"
+        if entry == "mixed" and convergence_evidence is not None:
+            validation = budget(left, right, tolerances=(atol, rtol))
+            warning = warning_justification(MIXED, f"mixed-{label}", field, validation, "r-lme4-lmer",
+                                            convergence_evidence)
+            if not passing and warning:
+                status = "warning"
+                validation["justified_warning"] = warning
+            evidence = {"validation": validation}
         edges.append(
             {
                 "left": "native_c_abi",
@@ -439,7 +464,8 @@ def compare(entry: str, native: dict, expected: dict) -> list[dict]:
                 "rtol": rtol,
                 "atol": atol,
                 "max_absolute_error": error,
-                "status": "pass" if passing else "divergence",
+                "status": status,
+                **evidence,
             }
         )
     return edges
@@ -493,7 +519,7 @@ def operand_identity(entry: str, revision: str, library_sha: str) -> tuple[dict,
             "library_sha256": library_sha,
         },
         {
-            "language": "Python",
+            "language": "R" if entry == "mixed" else "Python",
             "kind": "external",
             "status": "measured",
             "library": reference,
@@ -540,6 +566,20 @@ def fanova_execution(inputs: dict, params: dict, result: dict) -> dict:
     return {"attestation": attestation, "controls": controls, "identity": stock_fanova.identity()}
 
 
+def mixed_convergence(inputs, params, actual, expected):
+    return {
+        arm: convergence(inputs["X"], inputs["Y"], inputs["group_matrix"], params["reml"], fit)
+        for arm, fit in (("native", actual), ("reference", expected))
+    }
+
+
+def cohort_status(edges):
+    return next(
+        (status for status in ("divergence", "warning") if any(edge["status"] == status for edge in edges)),
+        "pass",
+    )
+
+
 def measure(
     out: Path, revision: str, binaries: dict[str, Path], entries: set[str] | None = None
 ) -> tuple[dict, list[dict]]:
@@ -571,10 +611,13 @@ def measure(
         native = read_native(result.stdout, revision)
         expected = {name: np.asarray(value) for name, value in expected.items()}
         check_score_consistency(entry, native, inputs)
-        edges = compare(entry, native, expected)
         native_fields = {
             name: val.reshape(expected[name].shape) for name, val in native.items()
         }
+        convergence_evidence = (
+            mixed_convergence(inputs, params, native_fields, expected) if entry == "mixed" else None
+        )
+        edges = compare(entry, native, expected, label=label, convergence_evidence=convergence_evidence)
         native_meta, reference_meta = operand_identity(
             entry, revision, builds[preset]["library"]["sha256"]
         )
@@ -608,9 +651,8 @@ def measure(
                     "reference": {**reference_meta, **bundle(out, expected)},
                 },
                 "comparisons": edges,
-                "status": "pass"
-                if all(edge["status"] == "pass" for edge in edges)
-                else "divergence",
+                "status": cohort_status(edges),
+                **({"convergence": convergence_evidence} if convergence_evidence else {}),
                 **(
                     {"reference_execution": fanova_execution(inputs, params, expected)}
                     if entry == "fanova"
@@ -661,7 +703,7 @@ def verify(
             or receipt["release_sha"] != revision
             or receipt["source_dirty"] is not False
             or receipt["source_sha256"] != source_hashes()
-            or receipt["reference_versions"] != PINS
+            or receipt["reference_versions"] != environment_pins(entries)
             or receipt.get("entries") != (sorted(entries) if entries else None)
             or set(builds) != {profile(entry) for entry in (entries or (*PREFLIGHT, *ANALYSIS))}
             or ("dev-release" in builds and (not portable_sha or builds["dev-release"]["library"]["sha256"] != portable_sha))
@@ -730,15 +772,21 @@ def verify(
                     f"{scenario['id']}: saved outputs differ from the C++ process"
                 )
             check_score_consistency(entry, native, inputs)
-            edges = compare(entry, native, expected)
+            convergence_evidence = (
+                mixed_convergence(inputs, scenario["parameters"], actual, expected)
+                if entry == "mixed" else None
+            )
+            if cell.get("convergence") != convergence_evidence:
+                raise ValueError(f"{scenario['id']}: inconsistent optimizer evidence")
+            edges = compare(entry, native, expected, label=label, convergence_evidence=convergence_evidence)
             if entry == "fanova":
                 check_fanova_execution(scenario["id"], cell["reference_execution"])
             elif "reference_execution" in cell:
                 raise ValueError(f"{scenario['id']}: unexpected reference execution record")
             if (
-                cell["status"] != "pass"
+                cohort_status(edges) == "divergence"
+                or cell["status"] != cohort_status(edges)
                 or cell["comparisons"] != edges
-                or any(edge["status"] != "pass" for edge in edges)
             ):
                 raise ValueError(
                     f"{scenario['id']}: inconsistent or failing comparison"
@@ -785,9 +833,11 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     if (out / ARTIFACT).exists():
         parser.error(f"{out / ARTIFACT} already exists")
-    installed = {name: importlib.metadata.version(name) for name in PINS}
-    if installed != PINS:
-        parser.error(f"Pinned reference versions differ: {installed}")
+    pins = environment_pins(entries)
+    wanted_python = {name: value for name, value in pins.items() if name not in {"R", "lme4"}}
+    installed = installed_python_versions(pins)
+    if installed != wanted_python:
+        parser.error(f"Pinned Python reference versions differ: {installed}")
     revision = capture(["git", "rev-parse", "HEAD"])
     dirty = bool(capture(["git", "status", "--porcelain"]))
     with threadpool_limits(limits=1):
@@ -797,13 +847,13 @@ def main() -> int:
         "release_sha": revision,
         "source_dirty": dirty,
         "source_sha256": source_hashes(),
-        "reference_versions": installed,
+        "reference_versions": pins,
         "entries": sorted(entries) if entries else None,
         "native_builds": builds,
         "cells": cells,
     }
     (out / ARTIFACT).write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
-    return int(any(cell["status"] != "pass" for cell in cells))
+    return int(any(cell["status"] == "divergence" for cell in cells))
 
 
 if __name__ == "__main__":

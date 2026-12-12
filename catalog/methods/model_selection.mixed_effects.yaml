@@ -41,10 +41,10 @@ parity:
     - id: "live_lme4_crossed_nested_ml_reml_v1"
       operation: "fit"
       kind: "independent_reference"
-      reference: "R 4.3.3 lme4 2.0.1 lmer with the bobyqa optimizer; NumPy 1.26.4 conditional plug-in GLS covariance."
+      reference: "R 4.3.3 lme4 2.0.1 lmer with the bobyqa optimizer; NumPy conditional plug-in GLS covariance."
       scenario: "Crossed and nested random-intercept designs with balanced replication, three fixed effects and identifiable interior variances, under ML and REML."
       output: "Fixed effects, residual and ordered random-effect variances, conditional GLS covariance and standard errors, and log likelihood."
-      metric: "Fixed effects rtol=1e-5 and atol=1e-8; variances, covariance and standard errors rtol=5e-5 and atol=1e-8; likelihood atol=1e-6."
+      metric: "Elementwise atol 1e-12 plus rtol 1e-10. Bounded optimizer warnings require both variance-score gradients and log-likelihood agreement."
       test: "bindings/python/tests/test_catalog_optional_analysis.py:test_mixed_effects_live_lme4"
 bench:
   bench_id: "model_selection.mixed_effects"

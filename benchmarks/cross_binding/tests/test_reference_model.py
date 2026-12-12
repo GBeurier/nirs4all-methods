@@ -3,6 +3,7 @@
 import json
 
 import jsonschema
+import pytest
 
 from benchmarks.cross_binding import reference_model
 
@@ -93,3 +94,44 @@ def test_a_declared_equivalence_contradicted_by_a_measurement_is_flagged():
     assert reference_model.consistency("known-divergence", "outside") == "consistent"
     assert reference_model.consistency("known-divergence", "within") == "agrees-on-fixture"
     assert reference_model.consistency("unqualified", "within") == "unchecked"
+
+
+@pytest.mark.parametrize(
+    ("method", "language", "implementation"),
+    [
+        ("preprocessing.scatter.snv", "R", "unknown_snv"),
+        ("models.ensembles.moment_stack", "Python", "unregistered stack oracle"),
+        ("selection.cars", "R", "pls::simpls.fit (_CarsPathPlsReference)"),
+    ],
+)
+def test_unknown_reference_does_not_acquire_the_primary_identity(method, language, implementation):
+    run = {"role": "reference", "language": language, "implementation": implementation}
+    role, identity = reference_model.classify_reference(method, run)
+    assert role == reference_model.UNQUALIFIED
+    assert identity.startswith("unqualified-")
+    assert role not in reference_model.VERDICT_RELATIONS
+
+
+def test_a_declared_version_must_match_the_recorded_version():
+    method = "model_selection.mixed_effects"
+    run = {"role": "reference", "language": "R", "implementation": "R lme4 lmer (bobyqa) and NumPy GLS"}
+    assert reference_model.classify_reference(method, run)[0] == reference_model.UNQUALIFIED
+    assert reference_model.classify_reference(method, {**run, "version": "2.0.0"})[0] == reference_model.UNQUALIFIED
+    assert reference_model.classify_reference(method, {**run, "version": "2.0.1"}) == ("primary", "r-lme4-lmer")
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_requalification_retains_the_historical_operand_and_its_original_result(legacy):
+    scope = _v1_scope()
+    scope["runs"] = scope["runs"][:2]
+    scope["comparisons"] = scope["comparisons"][:1]
+    reference = scope["runs"][1]
+    if not legacy:
+        reference.update(reference_role="primary", reference_id="historical-primary")
+    reference_model.qualify_scope_identities(scope, legacy=legacy)
+    assert scope["requalification_modes"] == ["cli"]
+    assert reference["implementation"] == "sklearn.cross_decomposition.PLSRegression"
+    [edge] = scope["comparisons"]
+    assert edge["status"] == "pending-requalification"
+    assert edge["recorded_status"] == "pass"
+    assert edge["relation"] == "secondary"

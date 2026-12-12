@@ -91,6 +91,7 @@ def run_spa(lane, X, y, params, seed, mask=None):
         "selected": _ints(r["selected"]),
         "phase2_indices": _ints(r["selected_phase2"]),
         "chains": np.asarray(r["chains"], float).reshape(-1).tolist(),
+        "elimination_order": _ints(r["elimination_order"]),
         "press": np.asarray(r["press"], float).reshape(-1).tolist(),
         "press_scree": np.atleast_1d(np.asarray(r["press_scree"], float)).tolist(),
         "press_critical": [float(r["press_critical"])],
@@ -169,7 +170,7 @@ def run_auswahl_spa(lane, X, y, params, seed):
     }
 
 
-TRACES = ("chains", "press", "phase2_indices", "press_scree", "press_critical")
+TRACES = ("chains", "press", "phase2_indices", "press_scree", "press_critical", "elimination_order")
 
 
 def cases(lane):

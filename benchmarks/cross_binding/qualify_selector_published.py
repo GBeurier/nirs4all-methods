@@ -48,6 +48,7 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmarks.cross_binding import reference_model
 from benchmarks.cross_binding.execution_host import execution_host
 
 REPO = Path(__file__).resolve().parents[2]
@@ -674,7 +675,7 @@ def fit_selector(role: str, params: dict, X, y, **fit_params):
 
 def native_fit(role: str, params: dict, X, y, records):
     model = fit_selector(role, params, X, y, draws=records)
-    return np.asarray(model.get_support(indices=True)), model.fit_result_ or {}
+    return np.asarray(model.selected_indices_), model.fit_result_ or {}
 
 
 def native_timing(role: str, params: dict, X, y) -> list[float]:
@@ -1347,12 +1348,16 @@ def run_case(case: Case) -> dict:
             "status": "error",
             "error": f"{type(exc).__name__}: {exc}"[-800:],
         }
-    expected = sorted(
-        int(v)
-        for v in np.atleast_1d(
+    contract = reference_model.declaration(case.method).get("selection_outputs", ())
+    ranking_field = reference_model.declaration(case.method).get("ranking_field")
+    ranked_selection = "ordered_ranking" in contract and ranking_field is None
+    expected = [
+        int(v) for v in np.atleast_1d(
             case.select_ref(ref["result"]) if case.select_ref else ref["result"].get("selected", [])
         )
-    )
+    ]
+    if not ranked_selection:
+        expected.sort()
     outputs = {"reference": {"selected": expected} if case.compare_selection else {}}
     timing = (
         {"repeats": TIME_REPEATS, "native_ms": native_ms, "reference_ms": reference_ms}
@@ -1369,14 +1374,28 @@ def run_case(case: Case) -> dict:
         }
     checks = {}
     ok = True
-    outputs["native"] = {"selected": sorted(int(v) for v in sel)} if case.compare_selection else {}
+    observed = [int(v) for v in sel]
+    if not ranked_selection:
+        observed.sort()
+    outputs["native"] = {"selected": observed} if case.compare_selection else {}
     if case.compare_selection:
         same = expected == outputs["native"]["selected"]
         checks["selected"] = {"equal": same, "n_selected": len(sel)}
+        if ranked_selection:
+            checks["ordered_ranking"] = {"equal": same}
         ok &= same
+    if ranking_field and not any(native == ranking_field for _, native in case.traces):
+        checks["ordered_ranking"] = {"equal": False, "reason": f"Missing {ranking_field} trace"}
+        ok = False
     for ref_key, nat_key in case.traces:
         native_value = fit.get(nat_key, [])
-        if case.deterministic:
+        if nat_key == ranking_field:
+            equal = np.array_equal(
+                np.asarray(ref["result"][ref_key]).ravel(), np.asarray(native_value).ravel()
+            )
+            checks["ordered_ranking"] = {"equal": equal, "field": nat_key}
+            checks[nat_key] = {"within_tolerance": equal, "max_abs_diff": 0.0 if equal else None}
+        elif case.deterministic:
             checks[nat_key] = numeric_check(ref["result"][ref_key], native_value)
         else:
             good, worst = compare(ref["result"][ref_key], native_value)

@@ -50,16 +50,16 @@
         "sdk-operator": ["n4a method", "Time spent in the tested method inside the same SDK pipeline."],
     };
     const TYPES = {
-        anchor: "Portable C++ anchor", reference: "Primary reference", secondary: "Secondary reference",
+        anchor: "Portable C++ anchor", reference: "Primary reference", secondary: "Secondary reference", unqualified: "Unqualified reference",
         binding: "n4m binding", variant: "Native build", control: "Control",
     };
-    const TYPE_ORDER = { anchor: 0, reference: 1, secondary: 2, control: 3, variant: 4, binding: 5 };
+    const TYPE_ORDER = { anchor: 0, reference: 1, secondary: 2, unqualified: 2, control: 3, variant: 4, binding: 5 };
     const SECONDARY_STATUS = {
         equivalent: "Equivalent", "equivalent-on-domain": "Equivalent on a declared domain",
         "known-divergence": "Known divergence", unqualified: "Unqualified",
     };
     const EQUIVALENCE = { within: "Within the equivalence budget", outside: "Outside the equivalence budget" };
-    const VERDICTS = { pass: ["✓", "Pass"], warning: ["!", "Warning"], fail: ["×", "Fail"] };
+    const VERDICTS = { pass: ["✓", "Pass"], warning: ["!", "Warning"], fail: ["×", "Fail"], "pending-requalification": ["", "Pending requalification"] };
     const HOURGLASS = '<svg class="n4c-hourglass" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 1.5h9M3.5 14.5h9M4.5 1.5c0 3.5 3.5 4.5 3.5 6.5S4.5 11 4.5 14.5M11.5 1.5c0 3.5-3.5 4.5-3.5 6.5s3.5 3 3.5 6.5"/></svg>';
 
     const escape = value => String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -553,7 +553,7 @@
     }
     function describeRun(run, index, labels) {
         const type = run.role === "native" ? "anchor" : run.role === "variant" ? "variant" : run.role === "binding" ? "binding"
-            : run.role === "reference" ? (run.reference_role === "secondary" ? "secondary" : "reference") : "control";
+            : run.role === "reference" ? (run.reference_role === "primary" ? "reference" : run.reference_role || "unqualified") : "control";
         return {
             fixture: run.fixture, fixture_sha256: run.fixture_sha256, mode: run.mode,
             type, index, implementation: run, hardware: run.hardware, id: `${run.mode}-run-${index}`, ...facets(run, type),
@@ -623,7 +623,8 @@
     function verdictCell(row) {
         const explanation = row.explanation || row.reason;
         const reason = explanation ? `<small class="n4c-reason">${escape(explanation)}</small>` : "";
-        const mark = row.relation === "secondary"
+        const mark = row.status === "pending-requalification" ? badge(row.status)
+            : ["secondary", "unqualified"].includes(row.relation)
             ? `<span class="n4c-executed">No verdict · ${escape(EQUIVALENCE[row.equivalence] || "Measured")}</span>`
             : row.status === "measured" ? '<span class="n4c-executed">Outside parity scope</span>' : badge(row.status);
         return `<td class="n4c-verdict">${mark}${reason}</td>`;
@@ -701,7 +702,7 @@
                         const check = row.validation;
                         const scaled = row.status === "pass" && check?.qualifier === "conditioning-limited"
                             && Number.isFinite(check.max_abs_diff) && Number.isFinite(check.tol_cond);
-                        html += differenceCell(row, scaled) + validationCell(row, scaled);
+                        html += differenceCell(row, scaled) + validationCell(row);
                         if (!position) {
                             html += `<td class="n4c-num n4c-ms"${metrics.length > 1 ? ` rowspan="${metrics.length}"` : ""}>${sameClock(row) ? milliseconds(row.implementation.elapsed_ms) : `<span title="${escape(`Not comparable with the baseline clock: ${row.implementation.timing_scope || "unknown boundary"}`)}">—</span>`}</td>`
                                 + ratioCell(row, metrics.length);
@@ -918,9 +919,14 @@
             : check?.relative_unavailable ? `<small>${escape(check.relative_unavailable)}</small>` : "";
         return `<td class="n4c-num n4c-delta"><b>${number(check?.max_abs_diff ?? row.delta)}</b><small>${escape(row.metric)}</small>${relative}</td>`;
     }
-    function validationCell(row, scaled) {
+    function validationCell(row) {
         const check = row.validation;
-        if (scaled) return `<td class="n4c-num"><b>${number(check.max_abs_diff / check.tol_cond)}</b></td>`;
+        if (check && Object.hasOwn(check, "tol_cond")) {
+            const strict = check.within_budget ? "Within standard budget" : "Outside standard budget";
+            const ratio = Number.isFinite(check.ratio ?? check.score) ? ` (${number(check.ratio ?? check.score)}×)` : "";
+            const tolerance = Number.isFinite(check.tol_cond) ? scientific(check.tol_cond) : "unavailable";
+            return `<td class="n4c-num">${strict}${ratio}<small>Conditioning tolerance ${tolerance}</small></td>`;
+        }
         if (!check) return `<td class="n4c-num">${row.atol == null ? "—" : number(row.atol)}</td>`;
         if (check.rule === "measurement-only") return '<td class="n4c-num">—</td>';
         const rule = check.rule === "absolute-relative"
