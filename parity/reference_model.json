@@ -2282,7 +2282,8 @@
      "divergence": "multiblock 0.8.10 predict.sopls fails to reproduce its fitted model on the calibration rows. See sopls-multiblock-predict-calibration in parity/discrepancy_register.json.",
      "register_ids": [
       "sopls-multiblock-predict-calibration"
-     ]
+     ],
+     "note": "Stock multiblock 0.8.10 predict.sopls disagrees with its stored fit on the original calibration rows. The package defect is not reproduced. Use the package calibration fitted values for the paired calibration check and rchemo for held-out prediction."
     }
    ]
   },

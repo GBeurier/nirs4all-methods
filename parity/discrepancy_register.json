@@ -438,8 +438,8 @@
    "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::sopls_cases, 3x8-q1-comps=1-2-0-calibration-replay",
    "reference_id": "r-multiblock-predict-sopls",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "Reproducing the package defect would require a separate predict.sopls calibration/recentering path.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "Use the package calibration fitted values for the paired calibration check and rchemo for held-out prediction.",
+   "compatibility_status": "package-defect-not-reproduced"
   },
   {
    "id": "rosa-multiblock-response-mean-recycling",
