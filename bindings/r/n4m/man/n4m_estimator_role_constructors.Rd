@@ -399,7 +399,7 @@ n4m_detrend(polyorder = 1L)
 n4m_iasls(lam = 1000000.0, p = 0.01, lam_1 = 0.0001, polyorder = 2L, diff_order = 2L, max_iter = 50L, tol = 0.001)
 n4m_imodpoly(polyorder = 2L, max_iter = 250L, tol = 0.05, mask_initial_peaks = TRUE, deviation_points = "retained")
 n4m_modpoly(polyorder = 2L, max_iter = 250L, tol = 0.001, reference_spectrum = "original", stop_rule = "paper")
-n4m_rolling_ball(half_window = 20L, smooth_half_window = 0L)
+n4m_rolling_ball(half_window = 20L, smooth_half_window = 0L, edge_mode = "truncate")
 n4m_saps(n_components = 5L, score_weight = 1.0, fit_intercept = TRUE, ridge = 0.0)
 n4m_snip(max_half_window = 20L)
 n4m_derivate(order = 1L, delta = 1.0)
@@ -596,6 +596,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{edge_enhancement}{Native parameter (double); defaults come from the n4m manifest.}
 \item{edge_focus}{Native parameter (double); defaults come from the n4m manifest.}
 \item{edge_fraction}{Native parameter (double); defaults come from the n4m manifest.}
+\item{edge_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{edge_order}{Native parameter (int); defaults come from the n4m manifest.}
 \item{edge_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{edge_width}{Native parameter (double); defaults come from the n4m manifest.}

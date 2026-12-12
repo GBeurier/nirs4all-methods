@@ -1390,8 +1390,8 @@ n4m_modpoly <- function(polyorder = 2L, max_iter = 250L, tol = 0.001, reference_
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_rolling_ball <- function(half_window = 20L, smooth_half_window = 0L) {
-  .n4m_estimator("preprocessing.baselines.rolling_ball", c("transformer"), list(half_window = half_window, smooth_half_window = smooth_half_window))
+n4m_rolling_ball <- function(half_window = 20L, smooth_half_window = 0L, edge_mode = "truncate") {
+  .n4m_estimator("preprocessing.baselines.rolling_ball", c("transformer"), list(half_window = half_window, smooth_half_window = smooth_half_window, edge_mode = edge_mode))
 }
 
 #' @rdname n4m_estimator_role_constructors

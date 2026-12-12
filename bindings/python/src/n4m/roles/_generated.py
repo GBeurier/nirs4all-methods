@@ -4290,6 +4290,13 @@ class RollingBall(NativeTransformer):
     _param_types: ClassVar[dict[str, str]] = {
         "half_window": "int",
         "smooth_half_window": "int",
+        "edge_mode": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "edge_mode": (
+            "truncate",
+            "linear_extrapolate",
+        ),
     }
 
     def __init__(
@@ -4297,9 +4304,11 @@ class RollingBall(NativeTransformer):
         *,
         half_window=20,
         smooth_half_window=0,
+        edge_mode="truncate",
     ) -> None:
         self.half_window = half_window
         self.smooth_half_window = smooth_half_window
+        self.edge_mode = edge_mode
 
 
 class ScoreAugmentedProjectionStandardization(NativeTransformer):

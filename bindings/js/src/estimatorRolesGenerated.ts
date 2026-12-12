@@ -5115,6 +5115,8 @@ export interface RollingBallParams {
     half_window?: number;
     /** Default 0. */
     smooth_half_window?: number;
+    /** Default "truncate". */
+    edge_mode?: "truncate" | "linear_extrapolate";
 }
 
 /** Native `preprocessing.baselines.rolling_ball` (transformer). */
@@ -5123,6 +5125,7 @@ export class RollingBall extends NativeEstimator implements Transformer {
     readonly paramTypes = {
         half_window: "int",
         smooth_half_window: "int",
+        edge_mode: "enum",
     } as const;
 
     constructor(params: RollingBallParams = {}) {

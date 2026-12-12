@@ -19,26 +19,32 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "rolling-ball-pybaselines-extrapolate-edges"
+  references:
+    - library: "pybaselines (Python)"
+      version: "1.2.1"
+      function: "Baseline.rolling_ball with default linear extrapolation"
+      doi_or_url: "https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.rolling_ball.html"
   tolerances: []
   profiles:
     - id: "rolling_ball_pybaselines_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "Secondary reference: Python pybaselines 1.2.1 Baseline.rolling_ball with smooth_half_window 0 (with smoothing the first and last smooth_half_window channels differ because the native averages the available window where pybaselines pads); the primary reference is composed SciPy morphology."
-      scenario: "half_window 3, smooth_half_window 0, on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1 of benchmarks/cross_binding/published_references/scenarios.py."
-      output: "The complete baseline-corrected sample-by-feature matrix."
-      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10 (the published-reference budget)."
-      test: "benchmarks/cross_binding/tests/test_published_references_baselines.py:test_baselines_match_pybaselines_within_the_budget"
+      reference: "Primary pybaselines 1.2.1 Baseline.rolling_ball with edge_mode=linear_extrapolate in the native call."
+      scenario: "The three campaign spectra, four half-window pairs and a short spectrum with a smoothing radius larger than its length."
+      output: "The complete baseline-corrected matrix, including both endpoints."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10; max absolute 2.67e-15."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "preprocessing.baselines.rolling_ball"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Kneen, M. A. and Annegarn, H. J. (1996). Algorithm for fitting XRF, SEM and PIXE X-ray spectra backgrounds. Nuclear Instruments and Methods in Physics Research Section B 109-110, 209-213. https://doi.org/10.1016/0168-583X(95)00908-6"
+  - "Liland, K. H., Almøy, T. and Mevik, B.-H. (2010). Optimal Choice of Baseline Correction for Multivariate Calibration of Spectra. Applied Spectroscopy 64(9), 1007-1016. https://doi.org/10.1366/000370210792434350"
+notes: "Fixed-width morphological opening (minimum then maximum), optional smoothing of the envelope and baseline subtraction. The existing default averages the available envelope samples at each edge; zero disables smoothing. Liland et al. describe the fixed-width variant and their baseline R implementation shortens end windows on observed data. The available text of the original energy-variable Kneen and Annegarn method does not establish its exact endpoint formula. Select linear_extrapolate to reproduce pybaselines smoothing, which linearly extrapolates the envelope before averaging. This profile qualifies every channel."
 c_surface:
   - "n4m_transform_rolling_ball_create"
   - "n4m_transform_rolling_ball_destroy"
@@ -59,6 +65,11 @@ estimator:
       type: "int"
       default: 0
       min: 0
+    - name: "edge_mode"
+      type: "enum"
+      choices: "[truncate, linear_extrapolate]"
+      default: "truncate"
+      elided: true
 fq_name: "n4m.transform.baseline.rolling_ball"
 leaf: "rolling_ball"
 legacy_ids:

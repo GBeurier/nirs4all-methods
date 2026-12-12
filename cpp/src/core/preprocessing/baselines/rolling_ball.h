@@ -8,7 +8,7 @@
  *   3. optional moving-average smoothing of z with half-window S
  *   4. out := y - z
  *
- * Edges use a centred window clipped to [0, n-1] (no reflection / padding).
+ * Smoothing uses a clipped window or extends the opened envelope linearly.
  * Internal parity fixture: parity/python_generator/src/n4m_parity_pybaselines_ref/rolling_ball.py
  */
 #ifndef N4M_CORE_PREPROCESSING_BASELINES_ROLLING_BALL_H
@@ -24,8 +24,8 @@ extern "C" {
 
 typedef struct n4m_pp_rolling_ball_state_t n4m_pp_rolling_ball_state_t;
 
-n4m_pp_rolling_ball_state_t* n4m_pp_rolling_ball_state_new(int32_t half_window,
-                                                             int32_t smooth_half_window);
+n4m_pp_rolling_ball_state_t* n4m_pp_rolling_ball_state_new(
+    int32_t half_window, int32_t smooth_half_window, int32_t extrapolate_edges);
 void n4m_pp_rolling_ball_state_free(n4m_pp_rolling_ball_state_t* state);
 
 n4m_status_t n4m_pp_rolling_ball_state_apply(

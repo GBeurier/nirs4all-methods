@@ -17,6 +17,7 @@
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/spec.hpp"
 #include "core/estimator/state_io.hpp"
+#include "core/preprocessing/baselines/rolling_ball.h"
 #include "core/preprocessing/scaling/row_l2_normalize.hpp"
 #include "core/preprocessing/signal_conversion/reference_conversions.hpp"
 
@@ -277,12 +278,19 @@ std::unique_ptr<Adapter> make_tr_modpoly(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_tr_rolling_ball(const MethodSpec&) {
-    return with_traits(stateless<n4m_pp_rolling_ball_handle_t>(
+    return with_traits(stateless<n4m_pp_rolling_ball_state_t>(
         {[](auto** h, const Params& p) {
-             return n4m_transform_rolling_ball_create(h, i32(p.get_int("half_window")),
-                                                      i32(p.get_int("smooth_half_window")));
+             *h = n4m_pp_rolling_ball_state_new(i32(p.get_int("half_window")),
+                                               i32(p.get_int("smooth_half_window")),
+                                               i32(p.get_int("edge_mode")));
+             return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
-         n4m_transform_rolling_ball_transform, n4m_transform_rolling_ball_destroy, {}}), kAligned);
+         [](const auto* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
+             return n4m_pp_rolling_ball_state_apply(
+                 h, static_cast<const double*>(x.data), x.rows, x.cols,
+                 static_cast<double*>(out.data));
+         },
+         n4m_pp_rolling_ball_state_free, {}}), kAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_snip(const MethodSpec&) {

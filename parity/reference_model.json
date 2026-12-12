@@ -2622,25 +2622,15 @@
   "preprocessing.baselines.rolling_ball": {
    "stochastic": false,
    "primary": {
-    "id": "python-scipy-ndimage-grey-opening-scipy-ndimage-uniform-filt",
+    "id": "python-pybaselines-baseline-rolling-ball",
     "language": "Python",
-    "implementation": "scipy.ndimage.grey_opening+scipy.ndimage.uniform_filter1d",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "pybaselines.Baseline.rolling_ball (linear extrapolation)",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Fixed positive morphology half-window and explicit nonnegative smoothing half-window. For smoothing, compare the native linear_extrapolate edge mode across all channels.",
+    "provenance": "pybaselines 1.2.1, with its documented default linear extrapolation of the opened baseline. Thirteen full-spectrum cells within the budget, maximum absolute 2.67e-15."
    },
-   "secondaries": [
-    {
-     "id": "python-pybaselines-baseline-rolling-ball",
-     "language": "Python",
-     "implementation": "pybaselines.Baseline.rolling_ball",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). pybaselines 1.2.1, half_window and smooth_half_window: max abs difference 1.1e-15 on the interior channels, exactly equal everywhere when smooth_half_window is 0; with smoothing the first and last smooth_half_window channels differ by up to 9.4e-2 because the native averages the available window where pybaselines pads.",
-     "domain": "channels at least half_window + smooth_half_window from either end, or smooth_half_window = 0"
-    }
-   ]
+   "secondaries": []
   },
   "preprocessing.baselines.saps": {
    "stochastic": false,

@@ -491,6 +491,27 @@
    },
    "magnitude": "Single-cluster, all-singleton and one-row partitions return native NaN by default and scikit-learn 1. All three are exact in the compatibility profile.",
    "reproduction": "benchmarks/cross_binding/model_references/ari.py::cases"
+  },
+  {
+   "id": "rolling-ball-pybaselines-extrapolate-edges",
+   "method_id": "preprocessing.baselines.rolling_ball",
+   "implementation": {
+    "package": "pybaselines (Python)",
+    "version": "1.2.1",
+    "function": "Baseline.rolling_ball"
+   },
+   "cited_paper": "https://doi.org/10.1366/000370210792434350",
+   "aspect": "smoothing at the spectrum ends",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "Baseline.rolling_ball documents pad_kwargs for smoothing and pybaselines.utils.pad_edges documents its default first-order extrapolation and fit-window length. https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.rolling_ball.html",
+   "paper_rule": "Liland et al. describe a fixed-width min/max envelope and window averaging. Their baseline::baseline.rollingBall code uses shorter windows on observed channels at the ends. The available Kneen–Annegarn text establishes energy-variable morphology but does not establish an endpoint formula.",
+   "implemented_rule": "With smoothing enabled, extend the opened envelope by fitting lines to up to smooth_half_window samples at the respective ends; then average across the full window.",
+   "native_compatibility": {
+    "edge_mode": "linear_extrapolate"
+   },
+   "magnitude": "Max absolute 1.15 for the stock truncated native option vs the extrapolated reference (smoothing half-window 3). Across thirteen full-spectrum compatibility cells, max absolute 2.67e-15.",
+   "reproduction": "benchmarks/cross_binding/model_references/rolling_ball.py::cases"
   }
  ]
 }

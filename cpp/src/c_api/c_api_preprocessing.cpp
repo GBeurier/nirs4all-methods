@@ -2089,7 +2089,7 @@ N4M_API n4m_status_t n4m_transform_rolling_ball_create(
     }
     try {
         n4m_pp_rolling_ball_state_t* s =
-            n4m_pp_rolling_ball_state_new(half_window, smooth_half_window);
+            n4m_pp_rolling_ball_state_new(half_window, smooth_half_window, 0);
         if (s == nullptr) {
             return N4M_ERR_OUT_OF_MEMORY;
         }
