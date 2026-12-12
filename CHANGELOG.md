@@ -117,6 +117,17 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Fixed
 
+- Group-sparse PLS (`models.sparse.group_sparse_pls`): the generic role is
+  now the gPLS of Liquet et al. (2016), as `sgPLS::gPLS`: whole groups are
+  selected inside every latent weight by group soft-thresholding (parameters
+  `keep_groups`, `mode`, `scale`, `max_iter`, `tol`), through the new
+  `n4m_estimators_group_sparse_pls_fit_v2`. The previous role fitted SIMPLS
+  and then shrank the coefficient groups once (`group_lambda`), 0.35 to 0.74
+  from gPLS with penalties. It now agrees with sgPLS::gPLS 1.8.1 and
+  predict.gPLS within 1.2e-14 on 18 cells. The ABI 1.0 symbol and the direct
+  `group_sparse_pls_fit` entry points keep the earlier estimator, which
+  `fused_sparse_pls` also uses. The role parameter `group_lambda` is
+  replaced; N4ME group-sparse states written before 2.29 are refused.
 - Continuum regression (`models.regularized.continuum_regression`): the
   generic role now fits the Stone and Brooks (1990) continuum with the
   parameter `alpha` in [0, 1) (0 = OLS, 0.5 = PLS, towards 1 = PCR), solved as

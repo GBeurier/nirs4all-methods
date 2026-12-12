@@ -48,6 +48,7 @@ struct GroupSparsePlsResult {
     std::vector<double> coefficients;       // p × q
     std::vector<double> x_mean;
     std::vector<double> y_mean;
+    std::vector<std::int32_t> iterations;   // gPLS inner iterations per component
 };
 
 [[nodiscard]] n4m_status_t fit_group_sparse_pls(
@@ -57,6 +58,24 @@ struct GroupSparsePlsResult {
     const n4m_matrix_view_t& Y,
     const std::vector<std::int32_t>& group_assignment,
     double group_lambda,
+    GroupSparsePlsResult& out);
+
+// Group PLS of Liquet et al. (2016), as sgPLS::gPLS: per component the X
+// weight is the group soft-thresholded power iteration on X_h'Y_h keeping
+// keep_groups groups (0 = all), then sgPLS deflation (regression or
+// canonical); X and Y centred and, when scale, divided by their standard
+// deviation (n - 1). Coefficients follow predict.gPLS, on the raw scale.
+[[nodiscard]] n4m_status_t fit_gpls(
+    Context& ctx,
+    const Config& cfg,
+    const n4m_matrix_view_t& X,
+    const n4m_matrix_view_t& Y,
+    const std::vector<std::int32_t>& group_assignment,
+    const std::vector<std::int32_t>& keep_groups,
+    bool canonical,
+    bool scale,
+    std::int32_t max_iter,
+    double tol,
     GroupSparsePlsResult& out);
 
 // Fused sparse PLS: penalizes consecutive feature pairs (|w_i - w_{i+1}|)

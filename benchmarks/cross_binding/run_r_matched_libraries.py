@@ -187,16 +187,21 @@ def r_learner(method: str, recipe: dict, responses: int, library: Library = PLS,
         binding = native["pipeline"][-1] if native else {}
         groups = params.get("feature_groups")
         n_components = params.get("n_components")
+        keep = params.get("keep_groups")
         if (operator != "r_reference.GroupSparsePLS" or binding.get("operator") != "n4m.roles.GroupSparsePLS"
-                or set(params) != {"n_components", "group_lambda", "feature_groups"} or params != binding.get("params")
+                or set(params) != {"n_components", "keep_groups", "feature_groups"} or params != binding.get("params")
                 or not isinstance(groups, list) or not all(type(group) is int for group in groups)
-                or type(n_components) is not int or n_components < 1 or responses != 1):
+                or type(n_components) is not int or n_components < 1 or responses != 1
+                or not isinstance(keep, list) or len(keep) not in (1, n_components)
+                or not all(type(k) is int and k >= 0 for k in keep)):
             raise ValueError("sgPLS::gPLS qualification requires matching feature groups and one response")
         boundaries = [i for i in range(1, len(groups)) if groups[i] != groups[i - 1]]
         if not boundaries or len(set(groups)) != len(boundaries) + 1:
             raise ValueError("sgPLS::gPLS requires contiguous, multiple feature groups")
+        # keep_groups 0 keeps every group; one value applies to every component.
+        keep_x = [k or len(boundaries) + 1 for k in (keep * n_components if len(keep) == 1 else keep)]
         return "sgPLS::gPLS", {"ncomp": n_components, "ind.block.x": boundaries,
-                              "keepX": [len(boundaries)] * n_components, "mode": "regression", "scale": True}
+                              "keepX": keep_x, "mode": "regression", "scale": True}
     if method == ROSA_METHOD and library is MULTIBLOCK:
         binding = native["pipeline"][-1] if native else {}
         binding_params = binding.get("params", {})

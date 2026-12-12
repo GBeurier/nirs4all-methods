@@ -4588,4 +4588,291 @@ n4m_status_t fit_random_subspace_pls(Context& ctx,
     return N4M_OK;
 }
 
+// ---- Group PLS (gPLS, Liquet et al. 2016) ------------------------------
+
+namespace {
+
+// res_k = 2 ||v_k|| / sqrt(p_k) per group (sgPLS step1.group.spls.sparsity).
+// The lambda keeping `keep` of the G groups is the (G - keep)-th smallest.
+double gpls_lambda(const std::vector<double>& norms,
+                   const std::vector<std::size_t>& sizes, std::size_t keep) {
+    const std::size_t groups = norms.size();
+    if (keep >= groups) return 0.0;
+    std::vector<double> res(groups);
+    for (std::size_t g = 0; g < groups; ++g) {
+        res[g] = 2.0 * norms[g] / std::sqrt(static_cast<double>(sizes[g]));
+    }
+    std::nth_element(res.begin(), res.begin() + static_cast<std::ptrdiff_t>(groups - keep - 1),
+                     res.end());
+    return res[groups - keep - 1];
+}
+
+}  // namespace
+
+n4m_status_t fit_gpls(Context& ctx,
+                      const Config& cfg,
+                      const n4m_matrix_view_t& X,
+                      const n4m_matrix_view_t& Y,
+                      const std::vector<std::int32_t>& group_assignment,
+                      const std::vector<std::int32_t>& keep_groups,
+                      bool canonical,
+                      bool scale,
+                      std::int32_t max_iter,
+                      double tol,
+                      GroupSparsePlsResult& out) {
+    out = GroupSparsePlsResult{};
+    if (group_assignment.size() != static_cast<std::size_t>(X.cols)) {
+        ctx.set_error("gPLS: group_assignment must have one entry per feature");
+        return N4M_ERR_SHAPE_MISMATCH;
+    }
+    if (std::any_of(group_assignment.begin(), group_assignment.end(),
+                    [](std::int32_t group) { return group < 0; })) {
+        ctx.set_error("gPLS: group_assignment must contain non-negative group ids");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    if (max_iter < 1 || !std::isfinite(tol) || tol < 0.0) {
+        ctx.set_error("gPLS: max_iter must be positive and tol finite and non-negative");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    std::vector<double> X_buf, Y_buf;
+    n4m_status_t status = copy_matrix(ctx, X, "X", X_buf);
+    if (status != N4M_OK) return status;
+    status = copy_matrix(ctx, Y, "Y", Y_buf);
+    if (status != N4M_OK) return status;
+    const std::size_t n = static_cast<std::size_t>(X.rows);
+    const std::size_t p = static_cast<std::size_t>(X.cols);
+    const std::size_t q = static_cast<std::size_t>(Y.cols);
+    if (n < 2 || p == 0 || q == 0) {
+        ctx.set_error("gPLS: needs at least two rows, one feature and one response");
+        return N4M_ERR_SHAPE_MISMATCH;
+    }
+    // Groups in ascending id order; members keep the feature order (gPLS is
+    // invariant to a column order that keeps each group together).
+    std::vector<std::int32_t> group_ids = group_assignment;
+    std::sort(group_ids.begin(), group_ids.end());
+    group_ids.erase(std::unique(group_ids.begin(), group_ids.end()), group_ids.end());
+    const std::size_t G = group_ids.size();
+    std::vector<std::vector<std::size_t>> members(G);
+    for (std::size_t f = 0; f < p; ++f) {
+        const auto it = std::lower_bound(group_ids.begin(), group_ids.end(), group_assignment[f]);
+        members[static_cast<std::size_t>(it - group_ids.begin())].push_back(f);
+    }
+    std::vector<std::size_t> sizes(G);
+    for (std::size_t g = 0; g < G; ++g) sizes[g] = members[g].size();
+
+    const std::size_t a = std::min<std::size_t>(
+        static_cast<std::size_t>(std::max(cfg.n_components, 0)), std::min(n - 1, p));
+    // keep_groups: one value for every component, or one per requested
+    // component; 0 keeps every group.
+    const std::size_t requested = static_cast<std::size_t>(std::max(cfg.n_components, 0));
+    if (keep_groups.empty() || (keep_groups.size() != 1 && keep_groups.size() != requested)) {
+        ctx.set_error("gPLS: keep_groups needs one value or one per component");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    std::vector<std::size_t> keep(a);
+    for (std::size_t h = 0; h < a; ++h) {
+        const std::int32_t k = keep_groups[keep_groups.size() == 1 ? 0 : h];
+        if (k < 0 || static_cast<std::size_t>(k) > G) {
+            ctx.set_error("gPLS: keep_groups values must be in [0, number of groups]");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        keep[h] = k == 0 ? G : static_cast<std::size_t>(k);
+    }
+
+    // Centre, and divide by the column standard deviation (n - 1) when scale.
+    column_means(X_buf, n, p, out.x_mean);
+    subtract_means(X_buf, n, p, out.x_mean);
+    column_means(Y_buf, n, q, out.y_mean);
+    subtract_means(Y_buf, n, q, out.y_mean);
+    std::vector<double> sx(p, 1.0), sy(q, 1.0);
+    if (scale) {
+        const auto standardise = [&](std::vector<double>& M, std::size_t cols,
+                                     std::vector<double>& sd, const char* message) {
+            for (std::size_t c = 0; c < cols; ++c) {
+                double ss = 0.0;
+                for (std::size_t r = 0; r < n; ++r) ss += M[r * cols + c] * M[r * cols + c];
+                sd[c] = std::sqrt(ss / static_cast<double>(n - 1));
+                if (!(sd[c] > 0.0)) {
+                    ctx.set_error(message);
+                    return false;
+                }
+                for (std::size_t r = 0; r < n; ++r) M[r * cols + c] /= sd[c];
+            }
+            return true;
+        };
+        if (!standardise(X_buf, p, sx, "gPLS: constant X column cannot be scaled") ||
+            !standardise(Y_buf, q, sy, "gPLS: constant Y column cannot be scaled")) {
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+    }
+    const std::vector<double> Ys = Y_buf;
+    out.n_features = static_cast<std::int32_t>(p);
+    out.n_targets = static_cast<std::int32_t>(q);
+    out.n_groups = static_cast<std::int32_t>(G);
+    out.coefficients.assign(p * q, 0.0);
+    if (a == 0) {
+        ctx.clear_error();
+        return N4M_OK;
+    }
+
+    const double sqrt_eps = std::sqrt(std::numeric_limits<double>::epsilon());
+    std::vector<double> A(p * a, 0.0), C(p * a, 0.0), T(n * a, 0.0);
+    std::vector<double> Z(p * q), Zw(p * q), U(p * std::min(p, q)), sv(std::min(p, q)),
+        Vt(std::min(p, q) * q);
+    for (std::size_t h = 0; h < a; ++h) {
+        // Z = X_h' Y_h and its leading singular pair.
+        std::fill(Z.begin(), Z.end(), 0.0);
+        for (std::size_t r = 0; r < n; ++r) {
+            for (std::size_t f = 0; f < p; ++f) {
+                const double x = X_buf[r * p + f];
+                for (std::size_t l = 0; l < q; ++l) Z[f * q + l] += x * Y_buf[r * q + l];
+            }
+        }
+        Zw = Z;
+        status = n4m_svd_compact(Zw.data(), static_cast<std::int64_t>(p),
+                                 static_cast<std::int64_t>(q), U.data(), sv.data(), Vt.data());
+        if (status != N4M_OK) {
+            ctx.set_error("gPLS: SVD of X'Y failed");
+            return status;
+        }
+        const std::size_t kz = std::min(p, q);
+        std::vector<double> u_old(p), v_old(q), u_new(p, 0.0), v_new(q, 0.0), zv(p), zu(q);
+        for (std::size_t f = 0; f < p; ++f) u_old[f] = U[f * kz];
+        for (std::size_t l = 0; l < q; ++l) v_old[l] = Vt[l];
+        std::vector<double> u_prev(p, 0.0);
+        std::vector<double> norms(G);
+        std::int32_t iter = 0;
+        const auto distance = [&](const std::vector<double>& x, const std::vector<double>& y) {
+            double s = 0.0;
+            for (std::size_t i = 0; i < x.size(); ++i) s += (x[i] - y[i]) * (x[i] - y[i]);
+            return std::sqrt(s);
+        };
+        // sgPLS step1.group.spls.sparsity: the convergence test is on the X
+        // weight only, against the previous iterate.
+        while (distance(u_old, u_prev) > tol && iter < max_iter) {
+            for (std::size_t f = 0; f < p; ++f) {
+                double s = 0.0;
+                for (std::size_t l = 0; l < q; ++l) s += Z[f * q + l] * v_old[l];
+                zv[f] = s;
+            }
+            for (std::size_t g = 0; g < G; ++g) {
+                double s = 0.0;
+                for (std::size_t f : members[g]) s += zv[f] * zv[f];
+                norms[g] = std::sqrt(s);
+            }
+            const double lambda = gpls_lambda(norms, sizes, keep[h]);
+            double unorm = 0.0;
+            for (std::size_t g = 0; g < G; ++g) {
+                // soft.thresholding.group: y < sqrt(eps) drops the group.
+                double y = norms[g] > 0.0
+                               ? 1.0 - 0.5 * lambda * std::sqrt(static_cast<double>(sizes[g])) /
+                                           norms[g]
+                               : 0.0;
+                if (y < sqrt_eps) y = 0.0;
+                for (std::size_t f : members[g]) {
+                    u_new[f] = y * zv[f];
+                    unorm += u_new[f] * u_new[f];
+                }
+            }
+            unorm = std::sqrt(unorm);
+            if (!(unorm > 0.0)) {
+                ctx.set_error("gPLS: every group was thresholded (ties at the threshold)");
+                return N4M_ERR_NUMERICAL_FAILURE;
+            }
+            for (double& x : u_new) x /= unorm;
+            double vnorm = 0.0;
+            for (std::size_t l = 0; l < q; ++l) {
+                double s = 0.0;
+                for (std::size_t f = 0; f < p; ++f) s += Z[f * q + l] * u_new[f];
+                v_new[l] = s;
+                vnorm += s * s;
+            }
+            vnorm = std::sqrt(vnorm);
+            if (!(vnorm > 0.0)) {
+                ctx.set_error("gPLS: X'Y vanishes on the selected groups");
+                return N4M_ERR_NUMERICAL_FAILURE;
+            }
+            for (double& x : v_new) x /= vnorm;
+            u_prev = u_old;
+            u_old = u_new;
+            v_old = v_new;
+            ++iter;
+        }
+        out.iterations.push_back(iter);
+        // step2.spls: scores and deflation (u and v have unit norm).
+        std::vector<double> t(n, 0.0), w(n, 0.0);
+        double tt = 0.0, ww = 0.0;
+        for (std::size_t r = 0; r < n; ++r) {
+            double s = 0.0;
+            for (std::size_t f = 0; f < p; ++f) s += X_buf[r * p + f] * u_new[f];
+            t[r] = s;
+            tt += s * s;
+            double s2 = 0.0;
+            for (std::size_t l = 0; l < q; ++l) s2 += Y_buf[r * q + l] * v_new[l];
+            w[r] = s2;
+            ww += s2 * s2;
+        }
+        if (!(tt > 0.0) || (canonical && !(ww > 0.0))) {
+            ctx.set_error("gPLS: zero latent score");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        std::vector<double> c(p, 0.0), d(q, 0.0);
+        for (std::size_t r = 0; r < n; ++r) {
+            for (std::size_t f = 0; f < p; ++f) c[f] += X_buf[r * p + f] * t[r];
+        }
+        for (double& x : c) x /= tt;
+        const std::vector<double>& s_y = canonical ? w : t;
+        const double ss_y = canonical ? ww : tt;
+        for (std::size_t r = 0; r < n; ++r) {
+            for (std::size_t l = 0; l < q; ++l) d[l] += Y_buf[r * q + l] * s_y[r];
+        }
+        for (double& x : d) x /= ss_y;
+        for (std::size_t r = 0; r < n; ++r) {
+            for (std::size_t f = 0; f < p; ++f) X_buf[r * p + f] -= t[r] * c[f];
+            for (std::size_t l = 0; l < q; ++l) Y_buf[r * q + l] -= s_y[r] * d[l];
+        }
+        for (std::size_t f = 0; f < p; ++f) {
+            A[f * a + h] = u_new[f];
+            C[f * a + h] = c[f];
+        }
+        for (std::size_t r = 0; r < n; ++r) T[r * a + h] = t[r];
+    }
+
+    // predict.gPLS: betay = lm(Ys ~ T) without the intercept row (T and Ys
+    // are centred), W = A (C'A)^-1, B = W betay in the standardised space.
+    std::vector<double> K(a * q, 0.0);
+    for (std::size_t l = 0; l < q; ++l) {
+        std::vector<double> design = T, y(n), beta;
+        for (std::size_t r = 0; r < n; ++r) y[r] = Ys[r * q + l];
+        if (!least_squares(design, n, a, y, beta)) {
+            ctx.set_error("gPLS: rank-deficient latent scores");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        // K = (C'A)^-1 betay.
+        std::vector<double> M(a * a, 0.0), x;
+        for (std::size_t i = 0; i < a; ++i) {
+            for (std::size_t j = 0; j < a; ++j) {
+                double s = 0.0;
+                for (std::size_t f = 0; f < p; ++f) s += C[f * a + i] * A[f * a + j];
+                M[i * a + j] = s;
+            }
+        }
+        if (!solve_square(M, beta, a, x)) {
+            ctx.set_error("gPLS: singular C'A");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        for (std::size_t i = 0; i < a; ++i) K[i * q + l] = x[i];
+    }
+    for (std::size_t f = 0; f < p; ++f) {
+        for (std::size_t l = 0; l < q; ++l) {
+            double s = 0.0;
+            for (std::size_t i = 0; i < a; ++i) s += A[f * a + i] * K[i * q + l];
+            out.coefficients[f * q + l] = s * sy[l] / sx[f];
+        }
+    }
+    out.n_components = static_cast<std::int32_t>(a);
+    ctx.clear_error();
+    return N4M_OK;
+}
+
 }  // namespace n4m::core

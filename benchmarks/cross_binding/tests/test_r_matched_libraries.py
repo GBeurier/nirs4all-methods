@@ -93,11 +93,11 @@ def test_lwpls_uses_the_archived_bandwidth_without_limiting_calibration_rows():
 
 
 def test_sgpls_comparison_preserves_contiguous_group_boundaries():
-    params = {"n_components": 2, "group_lambda": 0.1, "feature_groups": [0, 0, 1, 1, 1, 2]}
+    params = {"n_components": 2, "keep_groups": [0, 2], "feature_groups": [0, 0, 1, 1, 1, 2]}
     oracle = reference("r_reference.GroupSparsePLS", params)
     native = reference("n4m.roles.GroupSparsePLS", params)
     assert r_learner(GROUP_SPARSE_METHOD, oracle, 1, SGPLS, native) == (
-        "sgPLS::gPLS", {"ncomp": 2, "ind.block.x": [2, 5], "keepX": [2, 2], "mode": "regression", "scale": True})
+        "sgPLS::gPLS", {"ncomp": 2, "ind.block.x": [2, 5], "keepX": [3, 2], "mode": "regression", "scale": True})
     disjoint = {**params, "feature_groups": [0, 0, 1, 1, 0, 2]}
     with pytest.raises(ValueError, match="contiguous"):
         r_learner(GROUP_SPARSE_METHOD, reference("r_reference.GroupSparsePLS", disjoint), 1,

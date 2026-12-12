@@ -1252,8 +1252,8 @@ n4m_fused_sparse_pls <- function(n_components = 2L, l1_lambda = 0.05, fusion_lam
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_group_sparse_pls <- function(n_components = 2L, group_lambda = 0.05) {
-  .n4m_estimator("models.sparse.group_sparse_pls", c("regressor"), list(n_components = n_components, group_lambda = group_lambda))
+n4m_group_sparse_pls <- function(n_components = 2L, keep_groups = c(0L), mode = "regression", scale = TRUE, max_iter = 500L, tol = 1e-06) {
+  .n4m_estimator("models.sparse.group_sparse_pls", c("regressor"), list(n_components = n_components, keep_groups = keep_groups, mode = mode, scale = scale, max_iter = max_iter, tol = tol))
 }
 
 #' @rdname n4m_estimator_role_constructors

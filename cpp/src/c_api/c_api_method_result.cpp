@@ -2246,6 +2246,64 @@ N4M_API n4m_status_t n4m_estimators_group_sparse_pls_fit(
     }
 }
 
+N4M_API n4m_status_t n4m_estimators_group_sparse_pls_fit_v2(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const int32_t* group_assignment,
+    int64_t group_assignment_size,
+    const int32_t* keep_groups,
+    int64_t keep_groups_size,
+    int32_t mode,
+    int32_t scale,
+    int32_t max_iter,
+    double tol,
+    n4m_method_result_t** out_result) {
+    if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
+    *out_result = nullptr;
+    if (ctx == nullptr || cfg == nullptr || X == nullptr || Y == nullptr ||
+        group_assignment == nullptr || keep_groups == nullptr) {
+        set_error(ctx, "null pointer in n4m_estimators_group_sparse_pls_fit_v2");
+        return N4M_ERR_NULL_POINTER;
+    }
+    if (group_assignment_size != X->cols) {
+        set_error(ctx, "group_assignment_size must equal X.cols");
+        return N4M_ERR_SHAPE_MISMATCH;
+    }
+    if (keep_groups_size < 1 || (mode != 0 && mode != 1)) {
+        set_error(ctx, "gPLS: keep_groups needs at least one value and mode is 0 or 1");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    try {
+        std::vector<std::int32_t> groups(
+            group_assignment,
+            group_assignment + static_cast<std::size_t>(group_assignment_size));
+        std::vector<std::int32_t> keep(
+            keep_groups, keep_groups + static_cast<std::size_t>(keep_groups_size));
+        ::n4m::core::GroupSparsePlsResult res;
+        const n4m_status_t status = ::n4m::core::fit_gpls(
+            *as_core(ctx), *as_core(cfg), *X, *Y, groups, keep, mode == 1,
+            scale != 0, max_iter, tol, res);
+        if (status != N4M_OK) return status;
+
+        auto handle = std::make_unique<n4m_method_result_s>();
+        pack_group_sparse_result(*handle, res, *X, *Y);
+        std::vector<double> iterations(res.iterations.begin(), res.iterations.end());
+        const auto n_iter = static_cast<std::int64_t>(iterations.size());
+        handle->set_double_matrix("iterations", std::move(iterations), 1, n_iter);
+
+        *out_result = handle.release();
+        return N4M_OK;
+    } catch (const std::bad_alloc&) {
+        set_error(ctx, "out of memory in n4m_estimators_group_sparse_pls_fit_v2");
+        return N4M_ERR_OUT_OF_MEMORY;
+    } catch (...) {
+        set_error(ctx, "internal error in n4m_estimators_group_sparse_pls_fit_v2");
+        return N4M_ERR_INTERNAL;
+    }
+}
+
 N4M_API n4m_status_t n4m_estimators_fused_sparse_pls_fit(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,

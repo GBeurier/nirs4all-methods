@@ -238,6 +238,37 @@ N4M_API n4m_status_t n4m_estimators_group_sparse_pls_fit(
     double group_lambda,
     n4m_method_result_t** out_result);
 
+/* Group PLS (gPLS) of Liquet et al. (2016), as R sgPLS::gPLS (ABI 2.29).
+ * `group_assignment` is a length-n_features buffer of 0-based group IDs
+ * (any order; a group need not be contiguous). Component h keeps
+ * keep_groups[h] X groups (keep_groups_size 1 applies one value to every
+ * component; 0 keeps every group): the X weight is the group
+ * soft-thresholded power iteration on X_h'Y_h, the lambda of each step being
+ * set by the number of groups to keep, until the weight changes by at most
+ * `tol` (at most `max_iter` steps). `mode` 0 deflates Y by the X score
+ * (regression), 1 by its own score (canonical). X and Y are centred and,
+ * when `scale` != 0, divided by their column standard deviation (n - 1).
+ * n_components comes from cfg. Coefficients follow predict.gPLS on the raw
+ * scale. Result: coefficients, predictions, x_mean, y_mean, rmse,
+ * `iterations` (1 x n_components) and scalar `n_groups`. The ABI 1.0
+ * n4m_estimators_group_sparse_pls_fit is a different method (SIMPLS
+ * followed by group shrinkage of the coefficients).
+ */
+N4M_API n4m_status_t n4m_estimators_group_sparse_pls_fit_v2(
+    n4m_context_t* ctx,
+    const n4m_config_t* cfg,
+    const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y,
+    const int32_t* group_assignment,
+    int64_t group_assignment_size,
+    const int32_t* keep_groups,
+    int64_t keep_groups_size,
+    int32_t mode,
+    int32_t scale,
+    int32_t max_iter,
+    double tol,
+    n4m_method_result_t** out_result);
+
 /* Fused sparse PLS (§7). Combines L1 sparsity with fusion of
  * consecutive feature pairs. Result identical to group_sparse_pls_fit
  * plus scalars `l1_lambda` and `fusion_lambda`.

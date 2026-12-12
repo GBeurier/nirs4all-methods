@@ -57,7 +57,7 @@ from benchmarks.parity_timing.registry import (
     _CpplsRReference,
     _DiPlsLibReference,
     _EcrLibPlsReference,
-    _GroupShrinkPlsRReference,
+    _GroupSparseSgplsReference,
     _KernelPlsKernlabReference,
     _OplsRoplsReference,
     _PdsBaseReference,
@@ -77,6 +77,7 @@ R_PINS = {
     "mixomics": "6.26.0",
     "multiblock": "0.8.10",
     "chemometrics": "1.4.4",
+    "sgpls": "1.8.1",
 }
 # Campaign budget of the extended model parity scenarios, elementwise:
 # |native - reference| <= BUDGET_ATOL + BUDGET_RTOL * |reference|.
@@ -616,21 +617,21 @@ def transfer_and_specialized_cases():
         groups = np.arange(p, dtype=np.int64) // (p // 4)
 
         def group_sparse(x=x, y=y, query=query, groups=groups):
-            oracle = _GroupShrinkPlsRReference(2, 0.1)
+            oracle = _GroupSparseSgplsReference(2, keep_groups=2)
             oracle.fit(x, y, group_assignment=groups)
             return oracle.predict(query)
 
         yield Case(
             "models.sparse.group_sparse_pls",
-            f"group_shrinkage_holdout_v1/{n}x{p}",
+            f"group_pls_holdout_v1/{n}x{p}",
             seed,
-            {"n_components": 2, "group_lambda": 0.1},
+            {"n_components": 2, "keep_groups": [2]},
             x,
             query,
             y,
             group_sparse,
-            "pls::simpls.fit and group coefficient shrinkage",
-            "pls",
+            "sgPLS::gPLS and predict.gPLS",
+            "sgPLS",
             1e-8,
             feature_groups=groups,
         )
@@ -1351,6 +1352,7 @@ def main() -> int:
         "mixOmics": {"mixOmics": r_packages["mixomics"], "R": r_version},
         "multiblock": {"multiblock": r_packages["multiblock"], "R": r_version},
         "chemometrics": {"chemometrics": r_packages["chemometrics"], "R": r_version},
+        "sgPLS": {"sgPLS": r_packages["sgpls"], "R": r_version},
         "numpy_splsda": {
             "numpy": versions["numpy"],
             "adapter": "chun_keles_splsda 1.0",

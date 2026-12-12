@@ -21,7 +21,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/methods_bibliography.py` — SHA-256 `9b39fe123d072fa871cb446b98caec599d678cd1c3dec7f660aa198243fe20ae`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff`
-- `docs/_extras/scientific_legacy.py` — SHA-256 `574acbcf6a1d4ed1b8a632c7511b29c463719138393b1efd2ae67e246e49e73d`
+- `docs/_extras/scientific_legacy.py` — SHA-256 `c3d5c9d623c6a4058dc413ee1f85ef0c322b0f5d5428dbf915d87016abc396da`
 - `docs/_extras/scientific_remaining.py` — SHA-256 `718d0eb1a55be8de47710ffcac3ee45272d7553c5fa1a38969a3a6242de3173f`
 
 ## References by documentation page
@@ -704,15 +704,11 @@ Bishop, C. M. (2006). *Pattern Recognition and Machine Learning*, §6.4 (Gaussia
 
 **Provenance:** Current implementation: [cpp/src/core/gpr_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/gpr_pls.cpp).
 
-### [`group_sparse_pls`](group_sparse_pls.md) — Group-sparse PLS (post-fit group shrinkage)
+### [`group_sparse_pls`](group_sparse_pls.md) — Group PLS (gPLS, Liquet et al. 2016)
 
-This estimator combines SIMPLS with the proximal map of the group-lasso penalty; no single publication defines the combination. Components:
+Liquet, B., Lafaye de Micheaux, P., Hejblum, B. P. & Thiébaut, R. (2016). *Group and sparse group partial least square approaches applied in genomics context*. Bioinformatics 32(1), 35--42. DOI [10.1093/bioinformatics/btv535](https://doi.org/10.1093/bioinformatics/btv535). It defines gPLS (group selection) and sgPLS (group and within-group selection) by a group-lasso penalty on the PLS weight vectors; this method is gPLS. The record was checked against Crossref.
 
-de Jong, S. (1993). *SIMPLS: an alternative approach to partial least squares regression*. Chemometrics and Intelligent Laboratory Systems 18(3), 251--263. DOI [10.1016/0169-7439(93)85002-X](https://doi.org/10.1016/0169-7439(93)85002-X).
-
-Yuan, M. & Lin, Y. (2006). *Model selection and estimation in regression with grouped variables*. Journal of the Royal Statistical Society: Series B 68(1), 49--67. DOI [10.1111/j.1467-9868.2005.00532.x](https://doi.org/10.1111/j.1467-9868.2005.00532.x).
-
-Related method, not implemented here: Liquet, B., Lafaye de Micheaux, P., Hejblum, B. P. & Thiébaut, R. (2016). *Group and sparse group partial least square approaches applied in genomics context*. Bioinformatics 32(1), 35--42. DOI [10.1093/bioinformatics/btv535](https://doi.org/10.1093/bioinformatics/btv535). Their gPLS and sgPLS penalize groups inside the latent loading vectors, which this estimator does not do.
+Group-lasso penalty: Yuan, M. & Lin, Y. (2006). *Model selection and estimation in regression with grouped variables*. Journal of the Royal Statistical Society: Series B 68(1), 49--67. DOI [10.1111/j.1467-9868.2005.00532.x](https://doi.org/10.1111/j.1467-9868.2005.00532.x).
 
 **Provenance:** Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 

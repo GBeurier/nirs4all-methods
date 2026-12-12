@@ -20,13 +20,22 @@ if (p$kind == "lwpls") {
                package_versions("lwpls"))
 } else if (p$kind == "gpls") {
   suppressMessages(library(sgPLS))
-  y <- matrix(as.numeric(job$arrays$y), ncol = 1L)
+  Y <- as.matrix(job$arrays$Y)
+  ncomp <- as.integer(p$ncomp)
   boundaries <- as.integer(unlist(p$ind_block_x))
-  fit <- sgPLS::gPLS(X, y, ncomp = as.integer(p$ncomp), mode = "regression",
-                     keepX = as.integer(unlist(p$keepX)), ind.block.x = boundaries, scale = isTRUE(p$scale))
-  prediction <- predict(fit, Xt)$predict
-  write_result(job$dir, list(predictions = as.numeric(prediction[, 1L, as.integer(p$ncomp)]),
-                             selected = as.numeric(unlist(lapply(seq_len(as.integer(p$ncomp)), function(k) as.numeric(fit$loadings$X[, k] != 0))))),
+  fit <- sgPLS::gPLS(X, Y, ncomp = ncomp, mode = p$mode, keepX = as.integer(unlist(p$keepX)),
+                     ind.block.x = boundaries, scale = isTRUE(p$scale))
+  if (isTRUE(p$scale)) {
+    prediction <- predict(fit, Xt)$predict[, , ncomp]
+  } else {
+    # predict.gPLS requires scale = TRUE; its formula with unit scales on the package fit.
+    A <- fit$loadings$X; C <- fit$mat.c; Tm <- fit$variates$X
+    Ys <- scale(Y, center = TRUE, scale = FALSE)
+    betay <- as.matrix(coef(lm(Ys ~ Tm)))[-1L, , drop = FALSE]
+    B <- A %*% solve(t(C) %*% A) %*% betay
+    prediction <- sweep(scale(Xt, center = colMeans(X), scale = FALSE) %*% B, 2L, colMeans(Y), "+")
+  }
+  write_result(job$dir, list(predictions = as.numeric(t(as.matrix(prediction)))),
                package_versions("sgPLS"))
 } else if (p$kind == "splsda") {
   suppressMessages(library(spls))

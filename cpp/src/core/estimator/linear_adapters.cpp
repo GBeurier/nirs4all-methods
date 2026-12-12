@@ -463,13 +463,18 @@ std::unique_ptr<Adapter> make_affine_fused_sparse_pls(const MethodSpec&) {
     });
 }
 
+// gPLS of Liquet et al. (2016), as sgPLS::gPLS.
 std::unique_ptr<Adapter> make_affine_group_sparse_pls(const MethodSpec&) {
     return affine([](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
         std::vector<std::int32_t> groups(static_cast<std::size_t>(in.n_feature_groups));
         for (std::size_t i = 0; i < groups.size(); ++i) groups[i] = narrow(in.feature_groups[i]);
-        return n4m_estimators_group_sparse_pls_fit(ctx, cfg, in.X, in.Y, groups.data(),
-                                                   in.n_feature_groups,
-                                                   p.get_double("group_lambda"), out);
+        std::vector<std::int32_t> keep;
+        for (std::int64_t k : p.get_ints("keep_groups")) keep.push_back(narrow(k));
+        return n4m_estimators_group_sparse_pls_fit_v2(
+            ctx, cfg, in.X, in.Y, groups.data(), in.n_feature_groups, keep.data(),
+            static_cast<std::int64_t>(keep.size()), narrow(p.get_int("mode")),
+            p.get_bool("scale") ? 1 : 0, narrow(p.get_int("max_iter")), p.get_double("tol"),
+            out);
     });
 }
 

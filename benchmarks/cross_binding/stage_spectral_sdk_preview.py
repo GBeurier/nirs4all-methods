@@ -900,7 +900,7 @@ R_PREDICTIONS = {
     "BaggingPLS": ("pls", "simpls.fit"), "RandomSubspacePLS": ("pls", "simpls.fit"),
     "BoostingPLS": ("pls", "simpls.fit"), "StandardizedMBPLS": ("multiblock", "mbpls"),
     "MIRPLS": ("pls", "simpls.fit"), "PLSGLM": ("plsRglm", "plsRglm"),
-    "FusedSparsePLS": ("pls", "simpls.fit"), "GroupSparsePLS": ("pls", "simpls.fit"),
+    "FusedSparsePLS": ("pls", "simpls.fit"), "GroupSparsePLS": ("sgPLS", "gPLS"),
     "RobustPLS": ("chemometrics", "prm"), "MeanFilledSIMPLS": ("pls", "plsr"),
 }
 

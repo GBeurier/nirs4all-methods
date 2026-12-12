@@ -112,8 +112,9 @@ CANDIDATES = {
 SCOPES = {
     GROUP_SPARSE: LatentScope(
         GROUP_SPARSE, "r_reference.GroupSparsePLS",
-        "The R package supplies pls::simpls.fit. The qualification program then applies block soft thresholding to its "
-        "regression coefficients. The stock sgPLS::gPLS selects groups in each component loading instead."),
+        "Since Methods 1.7.0 the role is the gPLS of Liquet et al. (2016) and this policy calls sgPLS::gPLS with "
+        "predict.gPLS (keepX from keep_groups). Earlier scopes measured pls::simpls.fit followed by block soft "
+        "thresholding of its coefficients, which remains the ABI 1.0 group_sparse_pls_fit."),
     "models.multiblock.mir_pls": LatentScope(
         "models.multiblock.mir_pls", "r_reference.MIRPLS",
         "pls::simpls.fit is the fit primitive inside the Methods qualification policy r_reference.MIRPLS: it fits X on Y, "

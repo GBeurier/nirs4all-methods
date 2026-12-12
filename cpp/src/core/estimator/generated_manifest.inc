@@ -1386,10 +1386,19 @@ const ParamSpec kParams_models_sparse_fused_sparse_pls[] = {
     {"fusion_lambda", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_sparse_fused_sparse_pls_fusion_lambda, 1, 0.0, kNaN, nullptr, 0, false, false},
 };
 const std::int64_t kDefault_models_sparse_group_sparse_pls_n_components[] = {2};
-const double kDefault_models_sparse_group_sparse_pls_group_lambda[] = {0.05};
+const std::int64_t kDefault_models_sparse_group_sparse_pls_keep_groups[] = {0};
+const std::int64_t kDefault_models_sparse_group_sparse_pls_mode[] = {0};
+const char* const kChoices_models_sparse_group_sparse_pls_mode[] = {"regression", "canonical"};
+const std::int64_t kDefault_models_sparse_group_sparse_pls_scale[] = {1};
+const std::int64_t kDefault_models_sparse_group_sparse_pls_max_iter[] = {500};
+const double kDefault_models_sparse_group_sparse_pls_tol[] = {1e-06};
 const ParamSpec kParams_models_sparse_group_sparse_pls[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_sparse_group_sparse_pls_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
-    {"group_lambda", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_sparse_group_sparse_pls_group_lambda, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"keep_groups", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_models_sparse_group_sparse_pls_keep_groups, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_models_sparse_group_sparse_pls_mode, nullptr, 1, kNaN, kNaN, kChoices_models_sparse_group_sparse_pls_mode, 2, false, false},
+    {"scale", N4M_METHOD_PARAM_BOOL, true, kDefault_models_sparse_group_sparse_pls_scale, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"max_iter", N4M_METHOD_PARAM_INT, true, kDefault_models_sparse_group_sparse_pls_max_iter, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"tol", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_sparse_group_sparse_pls_tol, 1, 0.0, kNaN, nullptr, 0, false, false},
 };
 const std::int64_t kDefault_models_sparse_sparse_pls_da_n_components[] = {2};
 const double kDefault_models_sparse_sparse_pls_da_sparsity_lambda[] = {0.05};
@@ -2536,7 +2545,7 @@ const MethodSpec kMethods[] = {
     {"models.regularized.robust_pls", "n4m.estimators.regression.robust.robust_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_robust_pls, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_robust_pls, nullptr},
     {"models.regularized.weighted_pls", "n4m.estimators.regression.robust.weighted_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_weighted_pls, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_weighted_pls, nullptr},
     {"models.sparse.fused_sparse_pls", "n4m.estimators.regression.sparse.fused_sparse_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_sparse_fused_sparse_pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_fused_sparse_pls, nullptr},
-    {"models.sparse.group_sparse_pls", "n4m.estimators.regression.sparse.group_sparse_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_sparse_group_sparse_pls, 2, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_group_sparse_pls, nullptr},
+    {"models.sparse.group_sparse_pls", "n4m.estimators.regression.sparse.group_sparse_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_sparse_group_sparse_pls, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_group_sparse_pls, nullptr},
     {"models.sparse.sparse_pls_da", "n4m.estimators.classification.sparse_pls_da", N4M_METHOD_ESTIMATOR, N4M_ROLE_CLASSIFIER, kParams_models_sparse_sparse_pls_da, 2, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "classifier", &make_cls_sparse_pls_da, nullptr},
     {"models.sparse.sparse_simpls", "n4m.estimators.regression.sparse.sparse_simpls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_sparse_sparse_simpls, 2, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_sparse_simpls, nullptr},
     {"models.specialized.ecr", "n4m.estimators.regression.latent.ecr", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_specialized_ecr, 2, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_ecr, nullptr},

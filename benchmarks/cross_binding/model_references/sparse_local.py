@@ -15,88 +15,88 @@ from benchmarks.cross_binding.model_references.common import Case, run_r, spectr
 GROUPS = [4, 4, 4]
 
 
-def sparse_data(seed: int, rows: int = 40, test: int = 15, widths=GROUPS):
-    """Standardized fixtures (ddof=1): the group penalty has the units of the scaled problem.
-
-    sgPLS::gPLS standardizes internally (scale=TRUE; predict.gPLS fails with scale=FALSE),
-    the native centres only, so the caller standardizes upstream and both see the same
-    matrix: gPLS's own standardization is then the identity.
-    """
-    X, y, _ = spectra(seed, rows + test, sum(widths), k=4)
-    x_mean, x_sd = X[:rows].mean(axis=0), X[:rows].std(axis=0, ddof=1)
-    y_mean, y_sd = y[:rows].mean(), y[:rows].std(ddof=1)
-    X = (X - x_mean) / x_sd
-    y = (y - y_mean) / y_sd
-    return X[:rows], y[:rows], X[rows:]
+def sparse_data(seed: int, responses: int = 1, rows: int = 40, test: int = 15, widths=GROUPS):
+    """Raw NIR-like spectra (offset 2, unit-free): gPLS standardizes X and Y itself (scale=TRUE)."""
+    X, y, scores = spectra(seed, rows + test, sum(widths), k=4, noise=0.1)
+    Y = y[:, None]
+    if responses > 1:
+        rng = np.random.default_rng(seed + 1000)
+        extra = scores @ rng.normal(size=(scores.shape[1], responses - 1))
+        Y = np.column_stack([Y, extra + 0.05 * rng.normal(size=extra.shape)])
+    return X[:rows], Y[:rows], X[rows:]
 
 
 def group_labels(widths=GROUPS):
     return [i for i, width in enumerate(widths) for _ in range(width)]
 
 
-def r_gpls(X, y, Xt, ncomp, keep, widths=GROUPS):
+def r_gpls(X, Y, Xt, ncomp, keep, widths=GROUPS, mode="regression", scale=True):
     boundaries = list(np.cumsum(widths)[:-1])
     return run_r(
         "sparse_local_refs.R",
-        {"X": X, "y": y, "Xt": Xt},
+        {"X": X, "Y": Y, "Xt": Xt},
         {
             "kind": "gpls",
             "ncomp": ncomp,
-            "keepX": [keep] * ncomp,
+            "keepX": list(keep),
             "ind_block_x": [int(b) for b in boundaries],
-            "scale": True,
+            "mode": mode,
+            "scale": scale,
         },
     )
 
 
-def native_group_sparse(X, y, Xt, ncomp, group_lambda):
+def native_group_sparse(X, Y, Xt, ncomp, keep, widths=GROUPS, mode="regression", scale=True):
     from n4m import roles
 
-    model = roles.GroupSparsePLS(n_components=ncomp, group_lambda=group_lambda).fit(
-        X, y, feature_groups=group_labels()
-    )
+    model = roles.GroupSparsePLS(
+        n_components=ncomp, keep_groups=list(keep), mode=mode, scale=scale
+    ).fit(X, Y if Y.shape[1] > 1 else Y.ravel(), feature_groups=group_labels(widths))
     return {"predictions": np.asarray(model.predict(Xt), dtype=float).ravel()}
 
 
 def group_sparse_cases():
+    """Group PLS against sgPLS::gPLS 1.8.1 and predict.gPLS (Liquet et al. 2016)."""
     method = "models.sparse.group_sparse_pls"
+    unequal = [2, 5, 2, 3]
+    grid = (
+        # (label, responses, ncomp, keepX per component, widths, mode, scale)
+        ("all-groups-k1", 1, 1, (3,), GROUPS, "regression", True),
+        ("all-groups-k3-q2", 2, 3, (3, 3, 3), GROUPS, "regression", True),
+        ("keep21", 1, 2, (2, 1), GROUPS, "regression", True),
+        ("keep21-q2", 2, 2, (2, 1), GROUPS, "regression", True),
+        ("keep321-unequal", 1, 3, (3, 2, 1), unequal, "regression", True),
+        ("keep321-unequal-q3", 3, 3, (3, 2, 1), unequal, "regression", True),
+        ("keep12-canonical-q2", 2, 2, (1, 2), GROUPS, "canonical", True),
+        ("keep22-centred", 1, 2, (2, 2), GROUPS, "regression", False),
+        ("keep21-centred-q2", 2, 2, (2, 1), GROUPS, "regression", False),
+    )
     for seed in (101, 102):
-        X, y, Xt = sparse_data(seed)
-        for ncomp in (1, 2, 3):
-            # Unpenalised endpoint: every group kept and no shrinkage, both are PLS regression.
-            yield Case(
-                method,
-                "r-sgpls",
-                "secondary",
-                "R sgPLS::gPLS (keepX = all groups)",
-                f"3x4-seed{seed}-k{ncomp}-all-groups",
-                lambda X=X, y=y, Xt=Xt, k=ncomp: r_gpls(X, y, Xt, k, keep=len(GROUPS)),
-                lambda X=X, y=y, Xt=Xt, k=ncomp: native_group_sparse(X, y, Xt, k, 0.0),
-                {"predictions": "predictions"},
-                {"n_components": ncomp, "group_lambda": 0.0},
-                "n_components=ncomp=gPLS ncomp; group_lambda=0 against keepX=number of groups "
-                "(no group removed); mode='regression'; scale=TRUE on inputs the caller already "
-                "standardized (identity), the native fits the same standardized matrix",
+        for label, responses, ncomp, keep, widths, mode, scale in grid:
+            X, Y, Xt = sparse_data(seed, responses, widths=widths)
+            native_keep = [0 if k == len(widths) else k for k in keep]
+            centred_note = (
+                "; scale=FALSE: gPLS fits the centred data and the harness applies the "
+                "predict.gPLS formula with unit scales (predict.gPLS itself requires scale=TRUE)"
+                if not scale
+                else ""
             )
-        for ncomp, keep, lam in ((2, 2, 0.05), (2, 1, 0.2), (3, 2, 0.1)):
             yield Case(
                 method,
                 "r-sgpls",
-                "secondary",
-                f"R sgPLS::gPLS (keepX = {keep} groups per component)",
-                f"3x4-seed{seed}-k{ncomp}-keep{keep}-lambda{lam}",
-                lambda X=X, y=y, Xt=Xt, k=ncomp, m=keep: r_gpls(X, y, Xt, k, keep=m),
-                lambda X=X, y=y, Xt=Xt, k=ncomp, g=lam: native_group_sparse(
-                    X, y, Xt, k, g
+                "primary",
+                f"R sgPLS::gPLS (keepX = {list(keep)}, mode = {mode}, scale = {scale})",
+                f"{sum(widths)}x{len(widths)}g-seed{seed}-{label}",
+                lambda X=X, Y=Y, Xt=Xt, k=ncomp, m=keep, w=widths, md=mode, sc=scale: r_gpls(
+                    X, Y, Xt, k, m, w, md, sc
+                ),
+                lambda X=X, Y=Y, Xt=Xt, k=ncomp, m=native_keep, w=widths, md=mode, sc=scale: (
+                    native_group_sparse(X, Y, Xt, k, m, w, md, sc)
                 ),
                 {"predictions": "predictions"},
-                {"n_components": ncomp, "group_lambda": lam},
-                "n_components=ncomp; keepX=number of retained groups per component has no "
-                "counterpart in the native group_lambda (a proximal threshold on the final "
-                "coefficients)",
-                domain_note="gPLS selects groups inside every latent loading, the native shrinks "
-                "the coefficient groups of a finished SIMPLS fit (docs/methods/group_sparse_pls.md): "
-                "the sparse regime is outside the common domain",
+                {"n_components": ncomp, "keep_groups": native_keep, "mode": mode, "scale": scale},
+                "n_components=ncomp; keep_groups=keepX (0 = every group); feature_groups = "
+                "ind.block.x runs; mode, scale, max_iter=500 and tol=1e-6 as gPLS" + centred_note,
             )
 
 

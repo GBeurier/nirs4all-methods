@@ -376,7 +376,7 @@ n4m_ridge_pls(n_components = 2L, ridge_lambda = 0.1, center_x = TRUE, scale_x = 
 n4m_robust_pls(n_components = 2L, huber_k = 1.345, max_irls_iter = 5L, center_x = TRUE, scale_x = FALSE, center_y = TRUE, scale_y = FALSE)
 n4m_weighted_pls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
 n4m_fused_sparse_pls(n_components = 2L, l1_lambda = 0.05, fusion_lambda = 0.05)
-n4m_group_sparse_pls(n_components = 2L, group_lambda = 0.05)
+n4m_group_sparse_pls(n_components = 2L, keep_groups = c(0L), mode = "regression", scale = TRUE, max_iter = 500L, tol = 1e-06)
 n4m_sparse_pls_da(n_components = 2L, sparsity_lambda = 0.05)
 n4m_sparse_simpls(n_components = 2L, sparsity_lambda = 0.05)
 n4m_ecr(n_components = 2L, alpha = 0.5)
@@ -630,7 +630,6 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{gap}{Native parameter (int); defaults come from the n4m manifest.}
 \item{gap_penalty}{Native parameter (double); defaults come from the n4m manifest.}
 \item{gating_mode}{Native parameter (enum); defaults come from the n4m manifest.}
-\item{group_lambda}{Native parameter (double); defaults come from the n4m manifest.}
 \item{half_window}{Native parameter (int); defaults come from the n4m manifest.}
 \item{head}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{head_hidden}{Native parameter (int); defaults come from the n4m manifest.}
@@ -653,6 +652,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL)
 \item{k_neighbors}{Native parameter (int); defaults come from the n4m manifest.}
 \item{keep_identity}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{kernel}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{keep_groups}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{kernel_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{kernel_width}{Native parameter (int); defaults come from the n4m manifest.}
 \item{kind}{Native parameter (enum); defaults come from the n4m manifest.}

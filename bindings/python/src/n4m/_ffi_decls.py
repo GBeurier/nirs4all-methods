@@ -305,6 +305,7 @@ SYMBOLS = (
     ("n4m_estimators_fused_sparse_pls_fit", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_double, c_double, POINTER(c_void_p)), c_int),
     ("n4m_estimators_gpr_pls_fit", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_double, c_double, c_uint64, POINTER(c_void_p)), c_int),
     ("n4m_estimators_group_sparse_pls_fit", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), POINTER(c_int32), c_int64, c_double, POINTER(c_void_p)), c_int),
+    ("n4m_estimators_group_sparse_pls_fit_v2", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), POINTER(c_int32), c_int64, POINTER(c_int32), c_int64, c_int32, c_int32, c_int32, c_double, POINTER(c_void_p)), c_int),
     ("n4m_estimators_kernel_pls_fit", (c_void_p, c_void_p, c_int32, c_double, c_double, c_int32, POINTER(MatrixView), POINTER(MatrixView), POINTER(c_void_p)), c_int),
     ("n4m_estimators_lw_pls_fit", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), c_int32, POINTER(c_void_p)), c_int),
     ("n4m_estimators_mb_pls_fit", (c_void_p, c_void_p, POINTER(MatrixView), POINTER(MatrixView), POINTER(c_int64), c_int64, POINTER(c_void_p)), c_int),

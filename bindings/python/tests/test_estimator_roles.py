@@ -274,6 +274,24 @@ def test_continuum_regression_spans_ols_pls_and_pcr(data):
         roles.ContinuumRegression(alpha=1.0).fit(X, y)
 
 
+def test_group_pls_groups_need_not_be_contiguous(data):
+    """gPLS depends on group membership only: interleaved ids give the contiguous fit."""
+    X, y, X_test, _, _ = data
+    p = X.shape[1]
+    groups = np.arange(p) % 3
+    order = np.argsort(groups, kind="stable")
+    params = {"n_components": 2, "keep_groups": [2, 1]}
+    interleaved = roles.GroupSparsePLS(**params).fit(X, y, feature_groups=groups)
+    contiguous = roles.GroupSparsePLS(**params).fit(X[:, order], y, feature_groups=groups[order])
+    np.testing.assert_allclose(
+        interleaved.predict(X_test), contiguous.predict(X_test[:, order]), rtol=1e-12, atol=1e-12
+    )
+    with pytest.raises(N4MError):
+        roles.GroupSparsePLS(n_components=3, keep_groups=[2, 1]).fit(X, y, feature_groups=groups)
+    with pytest.raises(N4MError):
+        roles.GroupSparsePLS(keep_groups=[4]).fit(X, y, feature_groups=groups)
+
+
 def test_pcr_matches_n4m_reference(data):
     X, y, X_test, _, _ = data
     est = roles.PCR(n_components=3).fit(X, y)

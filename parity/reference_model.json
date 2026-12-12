@@ -1874,26 +1874,14 @@
   "models.sparse.group_sparse_pls": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-simpls-fit-and-group-coefficient-shrinkage",
+    "id": "r-sgpls",
     "language": "R",
-    "implementation": "pls::simpls.fit and group coefficient shrinkage",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "sgPLS::gPLS",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "provenance": "R sgPLS 1.8.1 gPLS with predict.gPLS (Liquet et al. 2016), called by benchmarks/cross_binding/model_references/sparse_local.py: 18 cells (two seeds, 40 x 12 raw spectra, 3 or 4 contiguous groups of unequal sizes, 1 to 3 responses, 1 to 3 components, keepX from one group to all groups per component, regression and canonical modes, scale TRUE and FALSE) all within atol 1e-12 + rtol 1e-10, max abs 1.2e-14. For scale = FALSE, where predict.gPLS fails, the harness applies the predict.gPLS formula with unit scales to the package fit. Before Methods 1.7.0 the role fitted SIMPLS and shrank the coefficient groups once (group_lambda), 0.35 to 0.74 from gPLS with penalties; that estimator remains the ABI 1.0 group_sparse_pls_fit."
    },
-   "secondaries": [
-    {
-     "id": "r-sgpls",
-     "language": "R",
-     "implementation": "sgPLS::gPLS",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "domain": "No group penalty: group_lambda = 0 against keepX equal to the number of groups, on inputs the caller standardizes (gPLS standardizes internally; max abs difference 7e-15).",
-     "divergence": "gPLS selects groups inside every latent loading, the native shrinks the coefficient groups of a finished SIMPLS fit: with penalties the held-out predictions differ by 0.35 to 0.74 and no mapping between keepX and group_lambda exists.",
-     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
-    }
-   ]
+   "secondaries": []
   },
   "models.sparse.sparse_pls_da": {
    "stochastic": false,

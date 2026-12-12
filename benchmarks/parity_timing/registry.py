@@ -6960,9 +6960,14 @@ class _GroupSparseSgplsReference(RAdapter):
     notes = ("R `sgPLS::gPLS` selects feature groups while fitting the latent loadings. "
              "The separate n4m group-sparse comparison applies shrinkage to coefficients after SIMPLS.")
 
-    def __init__(self, n_components: int) -> None:
+    def __init__(self, n_components: int, keep_groups=None) -> None:
         super().__init__()
         self._k = int(n_components)
+        # keepX for every component: None keeps all groups but one (registry
+        # convention); 0 keeps every group, as the n4m role's keep_groups.
+        if isinstance(keep_groups, (list, tuple)):
+            (keep_groups,) = keep_groups
+        self._keep = keep_groups
 
     def fit(self, X, Y, *, group_assignment, **_kwargs):
         self._X = np.asarray(X, dtype=np.float64)
@@ -6989,8 +6994,9 @@ X <- as.matrix(read.csv('{x_path}', header=FALSE))
 Y <- as.matrix(read.csv('{y_path}', header=FALSE))
 Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
 bnd <- as.integer(scan('{groups_path}', quiet=TRUE))
+keep <- {"length(bnd)" if self._keep is None else ("length(bnd) + 1L" if int(self._keep) == 0 else int(self._keep))}
 fit <- gPLS(X, Y, ncomp={self._k}, mode='regression',
-            ind.block.x=bnd, keepX=rep(length(bnd), {self._k}))
+            ind.block.x=bnd, keepX=rep(keep, {self._k}))
 preds <- predict(fit, newdata=Xn)$predict[, , {self._k}]
 if (is.null(dim(preds))) preds <- matrix(preds, ncol=1)
 write.table(preds, file='{pred_path}', sep=',',

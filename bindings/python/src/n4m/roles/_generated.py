@@ -3698,17 +3698,35 @@ class GroupSparsePLS(NativeRegressor):
     _method_id = "models.sparse.group_sparse_pls"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
-        "group_lambda": "double",
+        "keep_groups": "int_array",
+        "mode": "enum",
+        "scale": "bool",
+        "max_iter": "int",
+        "tol": "double",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "mode": (
+            "regression",
+            "canonical",
+        ),
     }
 
     def __init__(
         self,
         *,
         n_components=2,
-        group_lambda=0.05,
+        keep_groups=(0,),
+        mode="regression",
+        scale=True,
+        max_iter=500,
+        tol=1e-06,
     ) -> None:
         self.n_components = n_components
-        self.group_lambda = group_lambda
+        self.keep_groups = keep_groups
+        self.mode = mode
+        self.scale = scale
+        self.max_iter = max_iter
+        self.tol = tol
 
 
 class SparsePLSDA(NativeClassifier):

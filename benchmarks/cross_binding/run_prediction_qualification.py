@@ -114,7 +114,7 @@ from benchmarks.parity_timing.registry import (
     _DiPlsLibReference,
     _EcrLibPlsReference,
     _FusedPlsRReference,
-    _GroupShrinkPlsRReference,
+    _GroupSparseSgplsReference,
     _KernelPlsKernlabReference,
     _MirPlsRReference,
     _NplsTensorlyReference,
@@ -313,8 +313,8 @@ ADDITIONAL_MODELS = {
         "id": "models.sparse.group_sparse_pls",
         "binding": "GroupSparsePLS",
         "reference": "r_reference.GroupSparsePLS",
-        "reference_label": "pls::simpls.fit and group coefficient shrinkage",
-        "settings": ({"group_lambda": 0.05}, {"group_lambda": 0.1}),
+        "reference_label": "sgPLS::gPLS and predict.gPLS",
+        "settings": ({"keep_groups": [0]}, {"keep_groups": [2]}),
     },
 }
 
@@ -378,7 +378,7 @@ R_LATENT_PACKAGES = {
     "r_reference.MIRPLS": "pls",
     "r_reference.PLSGLM": "plsRglm",
     "r_reference.FusedSparsePLS": "pls",
-    "r_reference.GroupSparsePLS": "pls",
+    "r_reference.GroupSparsePLS": "sgPLS",
     "r_reference.RobustPLS": "chemometrics",
     "r_reference.MeanFilledSIMPLS": "pls",
 }
@@ -752,7 +752,7 @@ class LatentReference(RegressorMixin, BaseEstimator):
                 "diplslib.DIPLS": _DiPlsLibReference,
                 "sklearn_reference.WeightedPLS": WeightedPlsSklearnReference,
                 "r_reference.FusedSparsePLS": _FusedPlsRReference,
-                "r_reference.GroupSparsePLS": _GroupShrinkPlsRReference,
+                "r_reference.GroupSparsePLS": _GroupSparseSgplsReference,
                 "sklearn_reference.RidgePLS": RidgePlsSklearnReference,
                 "sklearn_reference.WeightedLocalPLS": LwPlsSklearnReference,
                 "sklearn_reference.GaussianProcessPLS": GprPlsSklearnReference,

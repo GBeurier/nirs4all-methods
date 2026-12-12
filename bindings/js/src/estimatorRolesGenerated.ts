@@ -4377,8 +4377,16 @@ NativeMethod.register("models.sparse.fused_sparse_pls", FusedSparsePLS);
 export interface GroupSparsePLSParams {
     /** Default 2. */
     n_components?: number;
-    /** Default 0.05. */
-    group_lambda?: number;
+    /** Default [0]. */
+    keep_groups?: number[];
+    /** Default "regression". */
+    mode?: "regression" | "canonical";
+    /** Default true. */
+    scale?: boolean;
+    /** Default 500. */
+    max_iter?: number;
+    /** Default 1e-06. */
+    tol?: number;
 }
 
 /** Native `models.sparse.group_sparse_pls` (regressor). Required fit inputs: feature_groups. */
@@ -4386,7 +4394,11 @@ export class GroupSparsePLS extends NativeEstimator implements Regressor {
     readonly methodId = "models.sparse.group_sparse_pls";
     readonly paramTypes = {
         n_components: "int",
-        group_lambda: "double",
+        keep_groups: "int_array",
+        mode: "enum",
+        scale: "bool",
+        max_iter: "int",
+        tol: "double",
     } as const;
 
     constructor(params: GroupSparsePLSParams = {}) {
