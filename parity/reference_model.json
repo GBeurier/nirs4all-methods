@@ -1784,26 +1784,38 @@
   "models.multiblock.so_pls": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-sopls-holdout",
-    "language": "Python",
-    "implementation": "numpy.sopls_holdout",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-multiblock-sopls",
+    "language": "R",
+    "implementation": "multiblock::sopls",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "domain": "Calibration fitted values, one or two responses, unscaled centered blocks and fixed component allocations.",
+    "provenance": "multiblock 0.8.10 sopls$fitted qualifies the calibration domain. See benchmarks/cross_binding/model_references/multiblock.py."
    },
    "secondaries": [
     {
-     "id": "r-multiblock-sopls",
+     "id": "r-rchemo-soplsr",
      "language": "R",
-     "implementation": "multiblock::sopls",
-     "match": [
-      "multiblock::predict.sopls",
-      "multiblock::sopls"
-     ],
+     "implementation": "rchemo::soplsr",
+     "match": [],
      "evidence": "campaign",
      "status": "equivalent-on-domain",
-     "domain": "Calibration fit (in-sample fitted values) with one or two responses: max abs difference 3.1e-14 for allocations (1,1,1), (2,1,1), (1,2,0) and (2,2,2).",
-     "divergence": "Stock predict.sopls does not reproduce the fitted values of its own model (up to 1.0 apart on the calibration rows), so held-out predictions are outside the domain. Before Methods 1.7.0 the native inner NIPALS PLS2 loop stopped at a squared score change of 1e-12 (3e-10 to 6e-8 from multiblock with two responses); the weight is now the exact dominant singular vector, as multiblock computes it.",
-     "draws": "deterministic"
+     "draws": "deterministic",
+     "domain": "Held-out prediction, one or two responses, unweighted, mean-centered blocks and fixed component allocations.",
+     "note": "rchemo 0.1.4 predict.Soplsr: 8 cells within the budget, maximum absolute difference 7.33e-15."
+    },
+    {
+     "id": "r-multiblock-predict-sopls",
+     "language": "R",
+     "implementation": "R multiblock::predict.sopls (held-out rows)",
+     "match": [
+      "multiblock::predict.sopls",
+      "R multiblock::predict.sopls (calibration replay)"
+     ],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "multiblock 0.8.10 predict.sopls fails to reproduce its fitted model on the calibration rows. See sopls-multiblock-predict-calibration in parity/discrepancy_register.json."
     }
    ]
   },

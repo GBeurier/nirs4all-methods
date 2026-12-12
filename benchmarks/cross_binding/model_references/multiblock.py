@@ -227,11 +227,7 @@ def rosa_cases():
 
 
 def sopls_cases():
-    """SO-PLS: the model's fitted values and the stock held-out prediction.
-
-    multiblock::sopls is a candidate primary (decision pending, see the lane report);
-    its predict method does not reproduce its own fitted values on the calibration rows.
-    """
+    """SO-PLS calibration fit and two external prediction implementations."""
     method = "models.multiblock.so_pls"
     for responses in (1, 2):
         X, Y, Xt = block_data(60 + responses, responses)
@@ -246,11 +242,11 @@ def sopls_cases():
             yield Case(
                 method,
                 "r-multiblock-sopls",
-                "candidate",
+                "primary",
                 "R multiblock::sopls (calibration fit)",
                 scenario + "-calibration",
                 lambda X=X, Y=Y, Xt=Xt, j=job: _sopls_view(
-                    r_multiblock(X, Y, Xt, **j), "calibration"
+                    r_multiblock(X, Y, Xt, **j, calibration_only=True), "calibration"
                 ),
                 native,
                 {"predictions": "calibration"},
@@ -260,7 +256,7 @@ def sopls_cases():
             )
             yield Case(
                 method,
-                "r-multiblock-sopls",
+                "r-multiblock-predict-sopls",
                 "secondary",
                 "R multiblock::predict.sopls (held-out rows)",
                 scenario + "-heldout",
@@ -275,6 +271,42 @@ def sopls_cases():
                 "(max difference 1.0 on a 40 x 24 fixture), so held-out rows are outside the "
                 "domain of the stock implementation",
             )
+
+            yield Case(
+                method,
+                "r-rchemo-soplsr",
+                "secondary",
+                "rchemo::soplsr",
+                scenario + "-heldout",
+                lambda X=X, Y=Y, Xt=Xt, j=job: r_multiblock(
+                    X, Y, Xt, **{**j, "kind": "rchemo"}
+                ),
+                native,
+                {"predictions": "predictions"},
+                params,
+                "Unweighted, Xscaling='none', Yscaling='none', nlv=n_components_per_block; "
+                "predict on the same held-out blocks.",
+            )
+        # Give predict.sopls the exact calibration rows to detect discrepancies
+        # independently of any extrapolation or distribution shift.
+        job = {"kind": "sopls", "ncomp": 1, "ncomp_blocks": [1, 2, 0], "blocks": BLOCKS}
+        yield Case(
+            method,
+            "r-multiblock-predict-sopls",
+            "secondary",
+            "R multiblock::predict.sopls (calibration replay)",
+            f"3x8-q{responses}-comps=1-2-0-calibration-replay",
+            lambda X=X, Y=Y, j=job: _sopls_view(
+                r_multiblock(X, Y, X, **j), "predictions"
+            ),
+            lambda X=X, Y=Y, Xt=Xt: native_predict(
+                "SOPLS", {"n_components_per_block": [1, 2, 0]}, X, Y, Xt
+            ),
+            {"predictions": "calibration"},
+            {"n_components_per_block": [1, 2, 0]},
+            "Call stock predict.sopls with the original calibration rows.",
+            domain_note="The package's predict method should reproduce its calibration fit.",
+        )
 
 
 def _sopls_view(result, key):

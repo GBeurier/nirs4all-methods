@@ -64,10 +64,20 @@ if (p$kind == "mbpls") {
   label <- paste(as.integer(unlist(p$ncomp_blocks)), collapse = ",")
   index <- which(dimnames(fit$fitted)[[3L]] == label)
   calibration <- matrix(fit$fitted[, , index], nrow = nrow(X))
+  if (isTRUE(p$calibration_only)) {
+    write_result(job$dir, list(calibration = calibration), versions)
+    quit(save = "no")
+  }
   heldout <- stats::predict(fit, newdata = query, ncomp = as.integer(unlist(p$ncomp_blocks)))
   heldout <- matrix(heldout[, , which(dimnames(heldout)[[3L]] == label)], nrow = nrow(Xt))
   write_result(job$dir, list(predictions = heldout, calibration = calibration), versions)
   quit(save = "no")
+} else if (p$kind == "rchemo") {
+  suppressPackageStartupMessages(library(rchemo))
+  versions <- package_versions("rchemo")
+  fit <- rchemo::soplsr(split_blocks(X), Y, Xscaling = "none", Yscaling = "none",
+                         nlv = as.integer(unlist(p$ncomp_blocks)))
+  prediction <- stats::predict(fit, split_blocks(Xt))
 } else if (p$kind == "o2m") {
   suppressMessages(library(OmicsPLS))
   versions <- package_versions("OmicsPLS")

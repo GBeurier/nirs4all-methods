@@ -356,6 +356,25 @@
    "native_compatibility": null,
    "magnitude": "The adapter transposes its recorded K-by-h file into the h-by-K layout accepted by DetMCD.",
    "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py"
+  },
+  {
+   "id": "sopls-multiblock-predict-calibration",
+   "method_id": "models.multiblock.so_pls",
+   "implementation": {
+    "package": "multiblock (R)",
+    "version": "0.8.10",
+    "function": "predict.sopls"
+   },
+   "cited_paper": "https://doi.org/10.1002/cem.1357",
+   "aspect": "prediction on the calibration rows",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "Checked multiblock 0.8.10 help(sopls) and the prediction usage in the SO-PLS vignette; neither documents a disagreement between fitted values and predict.",
+   "paper_rule": "The fixed sequential regression defines a single calibration prediction for each row under a fixed component allocation.",
+   "implemented_rule": "Calling predict.sopls with the original calibration blocks and allocation produces values that differ from sopls$fitted.",
+   "native_compatibility": null,
+   "magnitude": "0.791 max absolute difference in calibration replay (one response; 40 x 24, allocation 1,2,0), and 0.875 on held-out rows. Native calibration fit and rchemo held-out prediction are within the budget.",
+   "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::sopls_cases, 3x8-q1-comps=1-2-0-calibration-replay"
   }
  ]
 }
