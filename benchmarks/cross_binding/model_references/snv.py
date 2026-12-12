@@ -21,14 +21,18 @@ def scipy_snv(x: np.ndarray) -> dict:
 
 
 def snv_case(width: int, ddof: int, constant: bool = False) -> Case:
-    from n4m import roles
-
     rng = np.random.default_rng(width)
     x = rng.normal(size=(8, width)) * np.arange(1, 9)[:, None] + np.arange(8)[:, None]
     if constant:
         x = np.full((1, width), 3.25)
     params = {"ddof": ddof}
     stock = ddof == 0
+
+    def native():
+        from n4m import roles
+
+        return {"spectra": roles.SNV(**params).fit(x).transform(x)}
+
     return Case(
         "preprocessing.scatter.snv",
         "python-scipy-stats-zscore" if stock else "r-prospectr-standardnormalvariate",
@@ -36,7 +40,7 @@ def snv_case(width: int, ddof: int, constant: bool = False) -> Case:
         "scipy.stats.zscore" if stock else "prospectr::standardNormalVariate",
         f"p{width}-ddof{ddof}-{'constant' if constant else 'varying'}",
         (lambda: scipy_snv(x)) if stock else (lambda: run_r("snv.R", {"X": x})),
-        lambda: {"spectra": roles.SNV(**params).fit(x).transform(x)},
+        native,
         {"spectra": "spectra"},
         params,
         "Mean-centering and scaling by row. scipy zscore(axis=1, ddof=0); "
