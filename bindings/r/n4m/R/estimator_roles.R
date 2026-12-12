@@ -221,7 +221,21 @@ NULL
 
 #' @rdname n4m_estimator_roles
 #' @export
-n4m_estimator_fit <- function(object, X, y = NULL, ...) UseMethod("n4m_estimator_fit")
+n4m_estimator_fit <- function(object, X, y = NULL, ...) {
+  # Check names before S3 dispatch would partially match a fit input.
+  # The native declaration determines which inputs the selected method uses.
+  fit <- if (inherits(object, "n4m_estimator")) {
+    n4m_estimator_fit.n4m_estimator
+  } else if (inherits(object, "n4m_role_pipeline")) {
+    n4m_estimator_fit.n4m_role_pipeline
+  }
+  if (!is.null(fit)) {
+    given <- names(match.call(expand.dots = FALSE)$...)
+    unknown <- setdiff(given[nzchar(given)], names(formals(fit)))
+    if (length(unknown)) stop("unknown fit input '", unknown[[1L]], "'", call. = FALSE)
+  }
+  UseMethod("n4m_estimator_fit")
+}
 
 #' @rdname n4m_estimator_roles
 #' @export
@@ -229,6 +243,7 @@ n4m_estimator_fit.n4m_estimator <- function(object, X, y = NULL, sample_weight =
                                   feature_groups = NULL, blocks = NULL, axis = NULL,
                                   X_target = NULL, fold_ids = NULL,
                                   external_parameter = NULL, ...) {
+  if (...length()) stop("unexpected fit input", call. = FALSE)
   X <- .n4m_as_matrix(X)
   levels <- NULL
   labels <- NULL

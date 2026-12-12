@@ -229,6 +229,7 @@ n4m_estimator_fit.n4m_role_pipeline <- function(object, X, y = NULL, sample_weig
                                                 blocks = NULL, axis = NULL, X_target = NULL,
                                                 fold_ids = NULL, external_parameter = NULL,
                                                 ...) {
+  if (...length()) stop("unexpected fit input", call. = FALSE)
   x <- .n4m_role_x(X)
   n <- nrow(x$X)
   labels <- NULL

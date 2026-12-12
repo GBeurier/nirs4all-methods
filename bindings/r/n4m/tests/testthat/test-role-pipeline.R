@@ -307,6 +307,20 @@ testthat::test_that("the training keep mask composes the sample filters of the f
   testthat::expect_identical(n4m_role_pipeline_fit_keep_mask(readRDS(path)), expected)
 })
 
+testthat::test_that("fit entry points reject unknown and partially matched input names", {
+  X <- cbind(seq_len(12), sin(seq_len(12)))
+  y <- X[, 1] + X[, 2]
+  weights <- rep(1, nrow(X))
+  for (object in list(n4m_weighted_pls(), n4m_role_pipeline("models.regularized.weighted_pls"))) {
+    testthat::expect_error(n4m_estimator_fit(object, X, y, sample_weigth = weights),
+                           "unknown fit input 'sample_weigth'")
+    testthat::expect_error(n4m_estimator_fit(object, X, y, sample_weig = NULL),
+                           "unknown fit input 'sample_weig'")
+    testthat::expect_length(predict(n4m_estimator_fit(object, X, y, sample_weight = weights), X),
+                            nrow(X))
+  }
+})
+
 testthat::test_that("external_parameter reaches EPO at fit and transform (ABI 2.28)", {
   d <- toy()
   n <- nrow(d$X)
