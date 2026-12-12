@@ -488,6 +488,9 @@ class SparsePlsDaClassifier final : public ClassifierAdapter {
         if (st == N4M_OK) st = n4m_config_set_solver(raw_cfg, N4M_SOLVER_SIMPLS);
         if (st == N4M_OK) st = n4m_config_set_scale_x(raw_cfg, 0);
         if (st == N4M_OK) st = n4m_config_set_scale_y(raw_cfg, 0);
+        // `spls::spls` direction-vector defaults: eps = 1e-4, maxstep = 100.
+        if (st == N4M_OK) st = n4m_config_set_tol(raw_cfg, 1e-4);
+        if (st == N4M_OK) st = n4m_config_set_max_iter(raw_cfg, 100);
         if (st != N4M_OK) return st;
         // The kernel reads the soft-threshold from the core config, which has
         // no public setter.

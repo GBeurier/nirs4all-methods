@@ -26,8 +26,9 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+publications:
+  - "https://doi.org/10.1111/j.1467-9868.2009.00723.x"
+notes: "Sparse PLS discriminant analysis: Chun and Keles (2010) sparse PLS with the spls::spls defaults (select='pls2', fit='simpls', kappa=0.5, scale.x=TRUE, scale.y=FALSE, eps=1e-4, maxstep=100) on dummy-coded classes; sparsity_lambda is eta. Decision scores are the regression predictions and the class is their argmax (spls::splsda instead fits an LDA or logistic head)."
 c_surface:
   - "n4m_estimators_sparse_pls_da_fit"
 estimator:

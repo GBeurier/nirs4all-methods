@@ -863,15 +863,12 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
         return N4M_OK;
     }
 
-    // Default path: Chun & Keles 2010 sparse PLS on dummy-coded Y with
-    // NIPALS as the inner active-set regression — mirrors
-    // `SparsePlsDaPythonReference` (which wraps
-    // `SparseSimplsPythonReference` whose inner is sklearn NIPALS).
-    //
-    // The R `spls::spls` package uses SIMPLS as its inner; for q == 1
-    // NIPALS and SIMPLS coincide, but for q > 1 the choice of inner
-    // changes the regression coefficients. We follow the Python
-    // reference so the parity gate can run hermetically without R.
+    // Default path: Chun & Keles 2010 sparse PLS on dummy-coded Y, the
+    // `spls::spls` defaults (select = "pls2", fit = "simpls", kappa = 0.5,
+    // scale.x = TRUE, scale.y = FALSE): the inner active-set regression is
+    // SIMPLS, as `pls::plsr(method = "simpls")` in `spls`. cfg.tol and
+    // cfg.max_iter are the direction-vector `eps` and `maxstep` (the role
+    // sets the `spls` defaults 1e-4 and 100).
     std::vector<double> X_buf;
     n4m_status_t status = copy_matrix(ctx, X, "X", X_buf);
     if (status != N4M_OK) return status;
@@ -965,7 +962,7 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
             }
         }
 
-        // Inner: NIPALS PLS regression on (xA, yc) with min(k, m) comps.
+        // Inner: SIMPLS regression on (xA, yc) with min(k, m) comps.
         const std::int32_t ncomp = static_cast<std::int32_t>(
             std::min(k, m));
         n4m_matrix_view_t xa_view{
@@ -988,13 +985,11 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
 
         Config inner = cfg;
         inner.algorithm = N4M_ALGO_PLS_REGRESSION;
-        inner.solver = N4M_SOLVER_NIPALS;
+        inner.solver = N4M_SOLVER_SIMPLS;
         inner.deflation = N4M_DEFLATION_REGRESSION;
         inner.n_components = ncomp;
-        // xA/yc are already centered+scaled appropriately for the outer;
-        // sklearn's `PLSRegression(scale=False)` only centers and that's
-        // what we replicate by re-centering inside the inner (idempotent
-        // since inputs are already centered).
+        // xA/yc are already centered and scaled for the outer loop;
+        // `pls::plsr(scale = FALSE)` centers again, which is idempotent.
         inner.center_x = 1;
         inner.scale_x = 0;
         inner.center_y = 1;
@@ -1005,7 +1000,7 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
         inner.sparse_simpls_legacy = 0;
 
         std::unique_ptr<Model> inner_model;
-        status = fit_pls_regression_nipals(
+        status = fit_pls_regression_simpls(
             ctx, inner, xa_view, yc_view, inner_model);
         if (status != N4M_OK) return status;
 

@@ -610,9 +610,16 @@ class SparseSimplsPythonReference(ReferenceAdapter):
              "default `pls2` / `simpls` configuration of R `spls::spls`). "
              "Verified against the R 2.3.2 package on the parity cells.")
 
-    def __init__(self, n_components: int, sparsity_lambda: float) -> None:
+    def __init__(self, n_components: int, sparsity_lambda: float,
+                 inner: str = "nipals") -> None:
+        """``inner`` is the active-set regression: ``"simpls"`` is the R
+        `spls` default (`fit = "simpls"`); ``"nipals"`` is scikit-learn
+        PLSRegression."""
+        if inner not in ("nipals", "simpls"):
+            raise ValueError(f"unknown sparse PLS inner solver {inner!r}")
         self._k = int(n_components)
         self._eta = float(sparsity_lambda)
+        self._inner = inner
         self._betahat: np.ndarray | None = None  # (p, q) in scaled-X space
         self._meanx: np.ndarray | None = None
         self._normx: np.ndarray | None = None
@@ -692,9 +699,13 @@ class SparseSimplsPythonReference(ReferenceAdapter):
                 continue
             xA = Xs[:, A]
             ncomp = int(min(k, A.size))
-            inner = PLSRegression(n_components=ncomp, scale=False)
-            inner.fit(xA, Yc)
-            beta_a = inner.coef_.T  # (|A|, q)
+            if self._inner == "simpls":
+                path, _x_means, _y_means = _simpls_per_component(xA, Yc, ncomp)
+                beta_a = path[:, :, ncomp - 1]
+            else:
+                inner = PLSRegression(n_components=ncomp, scale=False)
+                inner.fit(xA, Yc)
+                beta_a = inner.coef_.T  # (|A|, q)
             betahat = np.zeros((p, q))
             betahat[A, :] = beta_a
             y1 = Yc - Xs @ betahat
@@ -1007,10 +1018,10 @@ class SparsePlsDaPythonReference(ReferenceAdapter):
     library_name = "chun_keles_splsda"
     library_version = "1.0"
     language = "python"
-    notes = ("Sparse SIMPLS (Chun & Keles 2010) on dummy-coded class "
-             "labels, followed by argmax over decision scores. Mirrors "
-             "pls4all's `n4m_sparse_pls_da_fit` (default, "
-             "cfg.sparse_simpls_legacy = 0) bit-for-bit.")
+    notes = ("Sparse PLS (Chun & Keles 2010) with the R `spls` defaults "
+             "(SIMPLS inner regression, eta threshold, kappa 0.5) on "
+             "dummy-coded class labels, followed by argmax over decision "
+             "scores (`n4m_sparse_pls_da_fit`, cfg.sparse_simpls_legacy = 0).")
 
     def __init__(self, n_components: int, sparsity_lambda: float,
                  n_classes: int) -> None:
@@ -1026,7 +1037,7 @@ class SparsePlsDaPythonReference(ReferenceAdapter):
         for i in range(n):
             Y_dummy[i, int(labels[i])] = 1.0
         self._inner = SparseSimplsPythonReference(
-            n_components=self._k, sparsity_lambda=self._eta)
+            n_components=self._k, sparsity_lambda=self._eta, inner="simpls")
         self._inner.fit(X, Y_dummy)
 
     def predict(self, X):
