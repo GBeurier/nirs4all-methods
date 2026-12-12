@@ -15,6 +15,7 @@ from unittest.mock import patch
 import numpy as np
 from n4m import roles
 
+from benchmarks.cross_binding import reference_model
 from benchmarks.cross_binding.cpp_pipeline_spectral import (
     RESAMPLER_OPERATOR,
     CppProbeResampler,
@@ -375,6 +376,19 @@ def native_runs(scope, inputs, recipe, profile, build):
         "timing_scope": f"{SDK_NODE_TIMING}, {CPP_IN_PROCESS}",
         "sdk_execution": execution,
     }
+    if run_kind == "native" and reference_model.declaration(scope["method"]).get(
+        "conditioning"
+    ):
+        params = recipe["pipeline"][0]["params"]
+        query = inputs["evaluate"]
+        cli["conditioning_inputs"] = {
+            "params": params,
+            "input_max_abs": float(np.max(np.abs(matrix(query)))),
+        }
+        sdk["conditioning_inputs"] = {"params": params}
+        # The SDK runner checks that typed fixtures keep these values and dtype.
+        if "x_dtype" in query:
+            sdk["conditioning_inputs"] = cli["conditioning_inputs"]
     return cli, sdk
 
 

@@ -5,6 +5,8 @@ import math
 
 import numpy as np
 
+from benchmarks.cross_binding import reference_model
+from benchmarks.cross_binding.conditioning_budget import QUALIFIER, conditioning_budget
 from benchmarks.parity_timing._comparator import rms
 
 POLICY = "nirs4all-methods.output-budgets.v1"
@@ -189,6 +191,15 @@ def qualified_edge(edge, left, right, *, method=None):
         return {**edge, "validation": {"rule": "measurement-only"}}
     metric = edge.get("metric", "Maximum absolute error")
     name = metric.split(" · ", 1)[0]
+    primary = (
+        right.get("role") == "reference"
+        and right.get("reference_role", "primary") == "primary"
+    )
+    conditioning = (
+        reference_model.declaration(method).get("conditioning")
+        if primary and left.get("role") == "native" else None
+    )
+    reviewed_warning = status == "warning" and method in REFERENCE_DEFECTS and primary
     if (name in DISCRETE_METRICS or name == "degrees_and_label_counts") and edge.get(
         "atol"
     ) == 0:
@@ -205,24 +216,28 @@ def qualified_edge(edge, left, right, *, method=None):
         try:
             if method == "model_selection.mixed_effects" and right["role"] == "reference":
                 result = mixed_effects_budget(left, right, name)
-            elif status == "fail":
+            elif status == "fail" and conditioning is None:
                 result = declared_budget(edge)
             else:
-                result = score_output(edge, left, right, metric)
+                result = score_output(
+                    edge, left, right, metric, method=method, conditioning=conditioning
+                )
         except ValueError as error:
             result = {**exact_budget(False, "output-contract"), "reason": str(error)}
-    if result["within_budget"]:
+    if reviewed_warning and (conditioning is not None or not result["within_budget"]):
+        verdict = "warning"
+    elif result["within_budget"]:
         verdict = "pass"
     elif (
-        status == "warning"
-        and method in REFERENCE_DEFECTS
-        and right.get("role") == "reference"
-        and right.get("reference_role", "primary") == "primary"
+        result.get("tol_cond") is not None
+        and result.get("max_abs_diff") is not None
+        and result["max_abs_diff"] <= result["tol_cond"]
     ):
-        verdict = "warning"
+        verdict = "pass"
+        result["qualifier"] = QUALIFIER
     else:
         verdict = "fail"
-    reason = edge.get("reason")
+    reason = None if result.get("qualifier") == QUALIFIER else edge.get("reason")
     if verdict == "fail":
         reason = (
             result.get("reason")
@@ -285,7 +300,7 @@ def mixed_effects_budget(left, right, field):
     )
 
 
-def score_output(edge, left, right, metric):
+def score_output(edge, left, right, metric, *, method=None, conditioning=None):
     actual, expected = left["output"], right["output"]
     if metric == "Maximum fold relative RMSE":
         folds = [output.get("folds", ()) for output in (actual, expected)]
@@ -345,13 +360,17 @@ def score_output(edge, left, right, metric):
         or "prediction" in metric.casefold()
         or "Linear risk score" in metric
     )
-    return budget(
+    result = budget(
         a["values"],
         b["values"],
         exact=exact,
         single_precision=single,
         prediction=prediction,
+        tolerances=reference_model.equivalence_budget() if conditioning else None,
     )
+    if conditioning and result["rule"] == "absolute-relative":
+        result.update(conditioning_budget(method, conditioning, left, a, b))
+    return result
 
 
 def library_digest(run):

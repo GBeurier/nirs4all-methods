@@ -2168,16 +2168,47 @@
   "preprocessing.baselines.airpls": {
    "stochastic": false,
    "primary": {
-    "id": "python-pybaselines-baseline-airpls",
-    "language": "Python",
-    "implementation": "pybaselines.Baseline.airpls",
-    "basis": "established-package",
+    "id": "octave-authors-airpls-m",
+    "language": "GNU Octave",
+    "implementation": "authors' airPLS.m (Zhang, Chen and Liang)",
+    "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "Python pybaselines 1.2.1 (D. Erb), Baseline.airpls with normalize_weights=False (the original weight rule of Zhang, Chen and Liang 2010; the authors' released code adds endpoint weights that neither the paper nor pybaselines nor the native uses); lam and max_iter map one-to-one, tol 1e-3, diff_order 2. Measured at lam 4000, 50 iterations: max abs difference 2.6e-10, 2.6e-12 and 3.8e-11 on the three campaign scenarios (budget ratios 35, 2.4 and 3.6); lam 1000 gives ratios 6, 0.56 and 0.52; at small penalties on noisy rows the iteration path flips and the baselines differ by 0.1 to 0.6. The authors' MATLAB and R code do not agree with the native either (see the airPLS Warning); R baseline has no airPLS."
+    "provenance": "airPLS.m (zhimin zhang, 2011-03-30, github.com/zmzhang/airPLS) under GNU Octave 10.3.0: order 2, itermax = max_iter + 1, wep = edge_fraction, p = edge_weight, tol 0.001 fixed. Warning (justified, ill-conditioned reweighting): lam 4000, 50 iterations; on rows converging in 2 to 11 solves the native and the authors' code are each 1e-12 to 6e-11 from a 50-digit mpmath replay of the same algorithm (reflectance-wide max abs 6.3e-12, ratio 2.3 with the default edge weights; 4.3e-12, ratio 2.4 without; heavy-square converging rows 3e-11); on rows that do not converge in 51 solves (normal-tall 8 of 25, heavy-square 1 of 6) LAPACK LU, LAPACK dense and banded Cholesky, the native banded LDL^T and the authors' sparse Cholesky each end on a different baseline (differences 0.01 to 3.5), the path being chaotic (weights up to e^51). Without edge weights the native refuses every singular system (one positive weight); the authors' chol refuses 5 of the 10 such normal-tall rows and returns a rounding-determined result for the others. Before Methods 1.7.0 the native followed the pybaselines rule (max abs 3.49 from the authors' default)."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-pybaselines-baseline-airpls",
+     "language": "Python",
+     "implementation": "pybaselines.Baseline.airpls",
+     "match": [
+      "pybaselines.Baseline.airpls"
+     ],
+     "evidence": "campaign",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "native edge_fraction = edge_weight = 0 (Eq. 9 of the paper), rows whose systems stay non-singular",
+     "note": "pybaselines 1.2.1 airpls, normalize_weights=False, diff_order 2: within 1e-10 on smooth spectra (lam 4000). pybaselines caps the weight exponent at 50 and returns the current baseline when fewer than two residuals are negative, where the native refuses the singular next system."
+    },
+    {
+     "id": "r-authors-airpls-r",
+     "language": "R",
+     "implementation": "authors' airPLS.R (airPLS 3.0.0)",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "note": "airPLS 3.0.0, github.com/zmzhang/airPLS_R commit 9f91b923, differences 2, itermax = max_iter + 1.",
+     "divergence": "The authors' R code has no edge-weight arguments and always sets w[1] = w[m] = exp(i max(d-) / |sum(d-)|), a rule neither airPLS.m nor the paper uses (max abs difference 0.01 on the smooth campaign scenario)."
+    }
+   ]
   },
   "preprocessing.baselines.arpls": {
+   "conditioning": {
+    "system": "whittaker",
+    "difference_order": 2,
+    "lambda_param": "lam",
+    "weights": "final"
+   },
    "stochastic": false,
    "primary": {
     "id": "python-pybaselines-baseline-arpls",
@@ -2190,6 +2221,12 @@
    "secondaries": []
   },
   "preprocessing.baselines.asls": {
+   "conditioning": {
+    "system": "whittaker",
+    "difference_order": 2,
+    "lambda_param": "lam",
+    "weights": "final"
+   },
    "stochastic": false,
    "primary": {
     "id": "python-pybaselines-baseline-asls",
@@ -2261,6 +2298,12 @@
    ]
   },
   "preprocessing.baselines.iasls": {
+   "conditioning": {
+    "system": "whittaker",
+    "difference_order": 2,
+    "lambda_param": "lam",
+    "weights": "final"
+   },
    "stochastic": false,
    "primary": {
     "id": "python-pybaselines-baseline-iasls",

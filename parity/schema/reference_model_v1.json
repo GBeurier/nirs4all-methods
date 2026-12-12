@@ -29,10 +29,22 @@
         "stochastic": {"type": "boolean"},
         "primary": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/primary"}]},
         "no_reference": {"type": "string", "minLength": 1},
-        "secondaries": {"type": "array", "items": {"$ref": "#/$defs/secondary"}}
+        "secondaries": {"type": "array", "items": {"$ref": "#/$defs/secondary"}},
+        "conditioning": {"$ref": "#/$defs/conditioning"}
       },
       "if": {"properties": {"primary": {"type": "null"}}},
       "then": {"required": ["no_reference"]}
+    },
+    "conditioning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["system", "difference_order", "lambda_param", "weights"],
+      "properties": {
+        "system": {"const": "whittaker"},
+        "difference_order": {"type": "integer", "minimum": 1},
+        "lambda_param": {"type": "string", "minLength": 1},
+        "weights": {"const": "final"}
+      }
     },
     "primary": {
       "type": "object",
