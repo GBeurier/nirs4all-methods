@@ -24,7 +24,7 @@ Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S
 
 ### Mathematical principle
 
-|-
+Score every complete contiguous window of `interval_width` columns at the specified `interval_step`. Return the first window with the lowest pooled held-out RMSE. The native role fits a fixed number of centred, unscaled SIMPLS components within each calibration fold.
 
 ### Appropriate uses
 
@@ -33,6 +33,8 @@ Selecting contiguous spectral intervals when bands are expected to carry joint c
 ### Limits and validation
 
 The answer depends on interval partition and width; coarse boundaries can split or dilute informative peaks.
+
+The current primary is R `pls` 2.8-5 (`_FixedWindowPlsReference`, 8/8 archived exact masks). R `mdatools::ipls(method = 'forward')` 0.15.0 remains a known-divergence secondary. Explicit window limits, matched contiguous folds and one forward iteration gave **PRIMARY FAIL** because the package can select fewer components per window. The catalog also retains the independent exhaustive window profile. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 

@@ -25,7 +25,7 @@ Araújo, M. C. U., Saldanha, T. C. B., Galvão, R. K. H., Yoneyama, T., Chame, H
 
 ### Mathematical principle
 
-|-
+Fit centred, unscaled SIMPLS and retain columns with VIP strictly above `vip_threshold`, falling back to the highest VIP if the mask is empty. Seed the projection chain with the largest VIP, then add the masked raw X column with the greatest residual norm until `top_k` or the eligible count is reached.
 
 ### Appropriate uses
 
@@ -34,6 +34,8 @@ Seeding a low-collinearity SPA wavelength sequence from a response-aware VIP ran
 ### Limits and validation
 
 The hybrid is heuristic with no single canonical estimator; VIP and SPA tuning must be repeated within validation folds.
+
+The current primary is R `pls` 2.8-5 (`_VipSpaPlsReference`, 8/8 archived exact masks). Python `auswahl::VIP_SPA` 0.9.0 with scikit-learn 1.4.2 remains a known-divergence secondary. At a cutoff of 0.3 its VIP scores and mask match, but its SPA starts chains at multiple columns and chooses by PLS CV. Support returned **PRIMARY FAIL**. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 

@@ -21,7 +21,7 @@ Araújo, M. C. U., Saldanha, T. C. B., Galvão, R. K. H., Yoneyama, T., Chame, H
 
 ### Mathematical principle
 
-|-
+Seed Successive Projections with the variable with the largest absolute PLS coefficient, then add the column with the largest residual norm after projection away from the selected columns. Projection uses centred, sample-standardized X. The coefficient fit uses centred, unscaled SIMPLS. The run stops at `top_k`.
 
 ### Appropriate uses
 
@@ -30,6 +30,8 @@ Selecting minimally collinear wavelengths for compact spectrometer or interpreta
 ### Limits and validation
 
 SPA's projection criterion is only indirectly response-aware and the starting variable/target subset size can change the result.
+
+The current primary is R `pls` 2.8-5 (`_SpaPathPlsReference`, 8/8 archived exact masks). R `plsVarSel::spa_pls` 0.10.0 remains a known-divergence secondary. It implements sub-window permutation analysis (SwPA-PLS), which starts with random calibration and feature subsets. Its final support returned **PRIMARY FAIL** against the native deterministic projection chain. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 

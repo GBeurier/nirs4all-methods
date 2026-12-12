@@ -23,7 +23,7 @@ Leardi, R. & Nørgaard, L. (2004). *Sequential application of backward interval 
 
 ### Mathematical principle
 
-|-
+Partition columns into disjoint intervals of `interval_width`, with a shorter final band when needed. Starting from the full model, remove the interval whose exclusion yields the lowest pooled CV RMSE at each step. Evaluate the path down to `min_intervals`, then return the best subset, including the full model if it wins. Each fit uses a fixed number of centred, unscaled SIMPLS components.
 
 ### Appropriate uses
 
@@ -32,6 +32,8 @@ Backward elimination of predefined spectral intervals using PLS validation error
 ### Limits and validation
 
 Greedy deletion cannot recover removed intervals and repeated CV comparison can produce optimistic subset estimates.
+
+The current primary is R `pls` 2.8-5 (`_BackwardPlsReference`, 8/8 archived exact masks). R `mdatools::ipls(method = 'backward')` 0.15.0 remains a known-divergence secondary. The candidate comparison returned **PRIMARY FAIL** with matched contiguous folds and interval limits. The package can choose fewer components at a candidate fit and excludes the full model from the final path minimum. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 

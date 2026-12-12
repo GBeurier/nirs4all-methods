@@ -22,7 +22,7 @@ Mehmood, T. (2016). *Hotelling T² based variable selection in partial least squ
 
 ### Mathematical principle
 
-|-
+Fit centred, unscaled PLS with a fixed component count on the full calibration matrix. Compute rounded Hotelling T² scores across variables in the resolved loading-weight space. For each alpha, retain variables above the rounded beta limit, fill any minimum-count shortfall by T² rank, and score the subset by pooled held-out RMSE. Report the lowest-error and smallest subsets, with lower CV RMSE breaking a smallest-set tie.
 
 ### Appropriate uses
 
@@ -31,6 +31,8 @@ Screening variables by their contribution to leverage in the implemented PLS wei
 ### Limits and validation
 
 The cutoff uses a Beta quantile with an implementation-specific weight-based statistic, not the archived F-limit/top-k algorithm; min_selected may add variables.
+
+The current primary is R `pls` 2.8-5 (`_T2WeightPlsReference`, 8/8 archived exact masks). R `plsVarSel::T2_pls` 0.10.0 remains a known-divergence secondary. The candidate comparison returned **PRIMARY FAIL**. The first chart uses CV-selected loading weights fitted on the reference calibration split. Its subset choice uses external-test RMSE, whereas native ranks subsets by pooled CV RMSE. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 

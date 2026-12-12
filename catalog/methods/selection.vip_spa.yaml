@@ -29,7 +29,7 @@ bindings: {}
 publications:
   - "Wold, S., Sjöström, M. & Eriksson, L. (2001). *PLS-regression: a basic tool of chemometrics*. Chemometrics and Intelligent Laboratory Systems 58(2), 109–130. DOI [10.1016/s0169-7439(01)00155-1](https://doi.org/10.1016/s0169-7439(01)00155-1)."
   - "Araújo, M. C. U., Saldanha, T. C. B., Galvão, R. K. H., Yoneyama, T., Chame, H. C. & Visani, V. (2001). *The successive projections algorithm for variable selection in spectroscopic multicomponent analysis*. Chemometrics and Intelligent Laboratory Systems 57(2), 65–73. DOI [10.1016/S0169-7439(01)00119-8](https://doi.org/10.1016/S0169-7439(01)00119-8)."
-notes: |-
+notes: |
   Fit centred, unscaled SIMPLS and retain columns with VIP strictly above `vip_threshold`, falling back to the highest VIP if the mask is empty. Seed the projection chain with the largest VIP, then add the masked raw X column with the greatest residual norm until `top_k` or the eligible count is reached.
 
   The current primary is R `pls` 2.8-5 (`_VipSpaPlsReference`, 8/8 archived exact masks). Python `auswahl::VIP_SPA` 0.9.0 with scikit-learn 1.4.2 remains a known-divergence secondary. At a cutoff of 0.3 its VIP scores and mask match, but its SPA starts chains at multiple columns and chooses by PLS CV. Support returned **PRIMARY FAIL**. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).

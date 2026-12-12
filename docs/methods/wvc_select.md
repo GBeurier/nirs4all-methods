@@ -25,7 +25,7 @@ Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selectio
 
 ### Mathematical principle
 
-|-
+Centre and sample-standardize X. For the single response, normalize each residual cross-covariance vector into the next PLS weight and deflate X and y. Pool squared weights with the WVC2 component energy factors and optionally divide each component's score column by its maximum. Rank variables using the final component's cumulative WVC2 scores. No singular-value decomposition or cross-validation occurs in this selector.
 
 ### Appropriate uses
 
@@ -34,6 +34,8 @@ Ranking wavelengths by the shipped weighted variable-contribution score across s
 ### Limits and validation
 
 The implementation uses PLS weights, score energy, and residual energy; it performs no SVD and should not be interpreted as a singular-value criterion.
+
+The primary is R `plsVarSel::WVC_pls` 0.10.0 with threshold unset. All 62 cases matched exact support, the final scores, the exposed cumulative score entries, and sign-aligned W, P and Q at atol 1e-12 + rtol 1e-10 (maximum absolute 6.67e-15, relative 7.25e-12). The current ABI exposes the first p entries of the row-major p-by-A cumulative score buffer. The former `pls` 2.8-5 `_WvcScoresPlsReference` remains an equivalent-on-domain secondary for the selected mask. The older plsVarSel-based registry comparison that sums the score columns has known divergence. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 

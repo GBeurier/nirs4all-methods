@@ -136,6 +136,8 @@ def _selector_science(record: dict, cat: dict) -> dict:
     if not cat.get("publications"):
         return record
     principle, _, evidence = cat["notes"].partition("\n\n")
+    if not principle.strip() or not evidence.strip():
+        raise ValueError(f"{cat['method_id']}: expected algorithm and evidence in the catalog note")
     return {
         **record,
         "paper": "\n\n".join(cat["publications"]),

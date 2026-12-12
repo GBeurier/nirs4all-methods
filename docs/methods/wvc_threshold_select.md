@@ -26,7 +26,7 @@ Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selectio
 
 ### Mathematical principle
 
-|-
+Fit ordinary WVC2 on sample-standardized X. Apply one cutoff to the final score vector, using the larger of `score_threshold` and `threshold_factor` times the mean score. Fill any `min_selected` shortfall by rank.
 
 ### Appropriate uses
 
@@ -35,6 +35,8 @@ Applying an explicit cutoff to WVC scores for a compact selected set.
 ### Limits and validation
 
 One cutoff max(score_threshold, threshold_factor*mean_score) is used, with a min_selected fallback; no competing-rule CV selection is performed.
+
+The current primary is R `pls` 2.8-5 (`_WvcScoresPlsReference`, 8/8 archived exact masks). R `plsVarSel::WVC_pls` 0.10.0 with `threshold` returned **PRIMARY FAIL**. It zeros weights and recomputes each component before deflation, changing the second component onward. The historical registry secondary applies a median cutoff to summed component scores. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 

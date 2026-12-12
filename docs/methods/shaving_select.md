@@ -26,7 +26,7 @@ Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selectio
 
 ### Mathematical principle
 
-|-
+Fit centred, unscaled PLS at each step and rank the active variables by absolute regression coefficient magnitude (largest across responses). Remove at least one feature using the ceiling of `shave_fraction` times the active count, bounded by `min_features`. Return the lowest pooled CV RMSE subset on the fixed `n_steps` path.
 
 ### Appropriate uses
 
@@ -35,6 +35,8 @@ Backward elimination of low-importance wavelengths to trace a nested sequence of
 ### Limits and validation
 
 Removed variables cannot re-enter and correlated importance rankings are unstable; subset choice can overfit CV.
+
+The current primary is R `pls` 2.8-5 (`_ShavingPlsReference`, 8/8 archived exact masks). R `plsVarSel::shaving` 0.10.0 remains a known-divergence secondary. The candidate comparison returned **PRIMARY FAIL** with matched SIMPLS, regression coefficients and consecutive folds. The package rounds the removal count to nearest and sizes its own path from `min.left`. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 

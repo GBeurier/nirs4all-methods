@@ -27,7 +27,7 @@ Rajalahti, T., Arneberg, R., Berven, F. S., Myhr, K. M., Ulvik, R. J. & Kvalheim
 
 ### Mathematical principle
 
-|-
+Fit centred, unscaled SIMPLS and select the top-ranked variables. Coefficient ranking uses the largest absolute regression coefficient across responses. Selectivity ratio ranks each variable by explained over residual energy after target projection onto the normalized coefficient direction. VIP combines squared normalized loading weights with explained response energy across components.
 
 ### Appropriate uses
 
@@ -36,6 +36,8 @@ Ranking variables by selectivity ratio to favour explained target-related varian
 ### Limits and validation
 
 Scores depend on the fitted latent model and preprocessing; collinearity can distribute signal over neighbouring bands.
+
+The primary on the measured single-response domain is R `plsVarSel::RC`, `SR` and `VIP` 0.10.0 with `pls` 2.8-5. All 186 cases matched the exact support and every score at atol 1e-12 + rtol 1e-10 (maximum absolute 3.18e-13, relative 4.10e-11). The former R `pls` 2.8-5 campaign harness remains an equivalent-on-domain secondary for the selected mask. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 
 ### Implementation
 

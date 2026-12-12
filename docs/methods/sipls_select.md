@@ -26,7 +26,7 @@ Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S
 
 ### Mathematical principle
 
-|-
+Partition the feature axis into disjoint width-limited intervals, including a shorter tail when needed. Enumerate every combination of exactly `combination_size` intervals and select the combination with the lowest pooled held-out RMSE from fixed-component PLS fits.
 
 ### Appropriate uses
 
@@ -35,6 +35,8 @@ Evaluating combinations of a small number of spectral intervals for interpretabl
 ### Limits and validation
 
 Combination count grows rapidly and results depend on the initial interval grid and validation split.
+
+No published implementation found in R `mdatools` 0.15.0. Its `ipls` exports forward and backward greedy search. R `pls` 2.8-5 (`_SynergyPlsReference`, 8/8 archived exact masks) remains the primary witness alongside the exhaustive catalog profiles. MATLAB iToolbox publishes siPLS outside the requested mdatools comparison.
 
 ### Implementation
 
