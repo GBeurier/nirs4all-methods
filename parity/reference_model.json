@@ -1618,8 +1618,8 @@
      ],
      "evidence": "campaign",
      "status": "equivalent-on-domain",
-     "domain": "Calibration fit (in-sample fitted values).",
-     "divergence": "Stock predict.sopls uses a different held-out projection rule, so held-out predictions are outside the domain.",
+     "domain": "Calibration fit (in-sample fitted values) with one response: max abs difference 1.3e-14 for one to two components per block.",
+     "divergence": "Stock predict.sopls does not reproduce the fitted values of its own model (up to 1.0 apart on the calibration rows), so held-out predictions are outside the domain; with two responses the fitted values differ by 3e-10 to 6e-8 because the native dominant direction is a power iteration stopped at a squared change of 1e-12 while multiblock uses an exact singular value decomposition.",
      "draws": "deterministic"
     }
    ]
