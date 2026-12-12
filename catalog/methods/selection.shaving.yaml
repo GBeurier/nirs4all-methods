@@ -26,8 +26,13 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Mehmood, T., Liland, K. H., Snipen, L. & Sæbø, S. (2012). *A review of variable selection methods in Partial Least Squares Regression*. Chemometrics and Intelligent Laboratory Systems 118, 62–69. DOI [10.1016/j.chemolab.2012.07.010](https://doi.org/10.1016/j.chemolab.2012.07.010)."
+  - "Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selection methods in partial least squares regression*. Journal of Chemometrics 34(6), e3226. DOI [10.1002/cem.3226](https://doi.org/10.1002/cem.3226)."
+notes: |-
+  Fit centred, unscaled PLS at each step and rank the active variables by absolute regression coefficient magnitude (largest across responses). Remove at least one feature using the ceiling of `shave_fraction` times the active count, bounded by `min_features`. Return the lowest pooled CV RMSE subset on the fixed `n_steps` path.
+
+  The current primary is R `pls` 2.8-5 (`_ShavingPlsReference`, 8/8 archived exact masks). R `plsVarSel::shaving` 0.10.0 remains a known-divergence secondary. The candidate comparison returned **PRIMARY FAIL** with matched SIMPLS, regression coefficients and consecutive folds. The package rounds the removal count to nearest and sizes its own path from `min.left`. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 c_surface:
   - "n4m_feature_selection_shaving_select"
 estimator:

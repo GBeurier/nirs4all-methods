@@ -20,13 +20,13 @@ Shaving iterative variable trimming
 
 ### Bibliographic source
 
-Mehmood, T., Liland, K. H., Snipen, L. & Sæbø, S. (2012). *A review of variable selection methods in partial least squares regression*. Chemometrics and Intelligent Laboratory Systems 118, 62–69 (§3.2 Shaving). Verified primary link: [https://doi.org/10.1016/j.chemolab.2012.07.010](https://doi.org/10.1016/j.chemolab.2012.07.010).
+Mehmood, T., Liland, K. H., Snipen, L. & Sæbø, S. (2012). *A review of variable selection methods in Partial Least Squares Regression*. Chemometrics and Intelligent Laboratory Systems 118, 62–69. DOI [10.1016/j.chemolab.2012.07.010](https://doi.org/10.1016/j.chemolab.2012.07.010).
+
+Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selection methods in partial least squares regression*. Journal of Chemometrics 34(6), e3226. DOI [10.1002/cem.3226](https://doi.org/10.1002/cem.3226).
 
 ### Mathematical principle
 
-Shaving recursively eliminates a fraction $\rho \in (0, 1)$ of the lowest-scoring features at each step, refits PLS, and tracks the CV-RMSE of the shrinking subset. The subset with the lowest recorded CV-RMSE across the whole shaving trajectory is returned.
-
-Compared to backward variable elimination (BVE — see next), shaving removes a **batch** of features per step instead of one, which is faster ($O(\log p)$ steps vs $O(p)$) but more aggressive — a single bad shave removes many useful features irrecoverably. Recommended $\rho \le 0.2$ to keep shave granularity reasonable.
+|-
 
 ### Appropriate uses
 
@@ -38,7 +38,7 @@ Removed variables cannot re-enter and correlated importance rankings are unstabl
 
 ### Implementation
 
-`n4m_feature_selection_shaving_select`.
+The native implementation is in `cpp/src/core/shaving_selection.cpp`.
 
 ### Sources and provenance
 

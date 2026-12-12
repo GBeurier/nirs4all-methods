@@ -18,11 +18,11 @@ T²-PLS loading-weight selection
 
 ### Bibliographic source
 
-Mehmood, T. (2016). *Hotelling T² based variable selection in partial least squares regression*. Chemometrics and Intelligent Laboratory Systems 154, 23–28. https://doi.org/10.1016/j.chemolab.2016.03.020 — proposes T²-PLS, the loading-weights-level Hotelling T² selector. See also Wold, Sjöström & Eriksson (2001), Chemometrics and Intelligent Laboratory Systems 58(2), 109–130 §6.2 for the original T²-vs-VIP discussion in PLS.
+Mehmood, T. (2016). *Hotelling T² based variable selection in partial least squares regression*. Chemometrics and Intelligent Laboratory Systems 154, 23–28. DOI [10.1016/j.chemolab.2016.03.001](https://doi.org/10.1016/j.chemolab.2016.03.001).
 
 ### Mathematical principle
 
-The routine derives a variable statistic from PLS weight contributions and compares it with a cutoff based on a Beta quantile $B_{1-\alpha}(a/2,(p-a-1)/2)$ and factor $(p-1)^2/p$. Variables above the cutoff are selected; the highest statistics fill any `min_selected` shortfall. It repeats this process for each supplied alpha, evaluates a PLS cross-validation fit for every resulting subset, and reports both `selected_indices_best_error` (smallest CV RMSE) and `selected_indices_min_set` (fewest variables, then CV-RMSE tie-break).
+|-
 
 ### Appropriate uses
 
@@ -34,7 +34,7 @@ The cutoff uses a Beta quantile with an implementation-specific weight-based sta
 
 ### Implementation
 
-This is not the F control-limit plus top-k procedure formerly documented. Beta-quantile parameter validity and the fallback selected count depend on p and a; alpha selection and its CV must be performed inside an outer validation loop to avoid selection leakage.
+The native implementation is in `cpp/src/core/t2_selection.cpp`.
 
 ### Sources and provenance
 

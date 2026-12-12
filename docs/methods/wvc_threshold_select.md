@@ -20,11 +20,13 @@ WVC threshold-based selection
 
 ### Bibliographic source
 
-Andries, J. P. M. & Vander Heyden, Y. (2011). *Improved variable reduction in partial least squares modelling based on predictive-property-ranked variables and adaptation of partial least squares complexity*. Analytica Chimica Acta 705(1–2), 292–305. https://doi.org/10.1016/j.aca.2011.06.037 — same paper as `wvc_select`; introduces both the top-$k$ ranking and the threshold / factor-of-mean rules used here.
+Lin, W., Hang, H., Zhuang, Y. & Zhang, S. (2018). *Variable selection in partial least squares with the weighted variable contribution to the first singular value of the covariance matrix*. Chemometrics and Intelligent Laboratory Systems 183, 113–121. DOI [10.1016/j.chemolab.2018.11.003](https://doi.org/10.1016/j.chemolab.2018.11.003).
+
+Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selection methods in partial least squares regression*. Journal of Chemometrics 34(6), e3226. DOI [10.1002/cem.3226](https://doi.org/10.1002/cem.3226).
 
 ### Mathematical principle
 
-After WVC scores are computed, the implementation uses one cutoff: the larger of `score_threshold` and `threshold_factor` times the mean score. Variables meeting it are retained, with the largest scores added if fewer than `min_selected` survive.
+|-
 
 ### Appropriate uses
 
@@ -36,7 +38,7 @@ One cutoff max(score_threshold, threshold_factor*mean_score) is used, with a min
 
 ### Implementation
 
-The routine does not compare two thresholding rules by cross-validation. Any predictive validation of the chosen cutoff must be performed by the caller.
+The native implementation is in `cpp/src/core/wvc_selection.cpp`.
 
 ### Sources and provenance
 

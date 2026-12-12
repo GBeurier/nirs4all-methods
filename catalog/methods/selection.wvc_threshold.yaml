@@ -26,8 +26,13 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Lin, W., Hang, H., Zhuang, Y. & Zhang, S. (2018). *Variable selection in partial least squares with the weighted variable contribution to the first singular value of the covariance matrix*. Chemometrics and Intelligent Laboratory Systems 183, 113–121. DOI [10.1016/j.chemolab.2018.11.003](https://doi.org/10.1016/j.chemolab.2018.11.003)."
+  - "Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selection methods in partial least squares regression*. Journal of Chemometrics 34(6), e3226. DOI [10.1002/cem.3226](https://doi.org/10.1002/cem.3226)."
+notes: |-
+  Fit ordinary WVC2 on sample-standardized X. Apply one cutoff to the final score vector, using the larger of `score_threshold` and `threshold_factor` times the mean score. Fill any `min_selected` shortfall by rank.
+
+  The current primary is R `pls` 2.8-5 (`_WvcScoresPlsReference`, 8/8 archived exact masks). R `plsVarSel::WVC_pls` 0.10.0 with `threshold` returned **PRIMARY FAIL**. It zeros weights and recomputes each component before deflation, changing the second component onward. The historical registry secondary applies a median cutoff to summed component scores. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
 c_surface:
   - "n4m_feature_selection_wvc_threshold_select"
 estimator:
