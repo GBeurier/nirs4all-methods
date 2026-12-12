@@ -2146,7 +2146,7 @@
       "solver": "simpls"
      },
      "domain": "Calibration-centered predictions with scale=FALSE and stock blockScale=none or ssq. The native profile matches held-out predictions from fitted coefficients.",
-     "note": "Both archived seed and shape pairs pass with both weighting options, max absolute 1.78e-14."
+     "note": "Both archived seed and shape pairs pass with both weighting options, max absolute 1.16e-14 and relative 4.44e-14."
     },
     {
      "id": "python-mbpls",

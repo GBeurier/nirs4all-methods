@@ -203,8 +203,9 @@ def mb_pls_block_weight_cases():
     ):
         scenario = f"mb_pls_equal-{shape}-{distribution}-seed{seed}-components{ncomp}-libraries-v1"
         data = generate(Scenario(scenario, "mb_pls", rows, features, 1, ncomp, distribution, seed))
-        x, y, query = (data[key].astype(np.float32).astype(np.float64)
-                       for key in ("x_train", "y_train", "x_eval"))
+        # Replay the archived SDK input storage for spectra and targets.
+        x, query = (data[key].astype(np.float32).astype(np.float64) for key in ("x_train", "x_eval"))
+        y = data["y_train"]
         width, tail = divmod(features, nblocks)
         sizes = [width] * (nblocks - 1) + [width + tail]
         for weight, stock in (("none", "none"), ("sum_squares", "ssq")):

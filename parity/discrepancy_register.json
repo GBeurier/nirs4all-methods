@@ -1530,7 +1530,7 @@
     "block_weighting": "none",
     "solver": "simpls"
    },
-   "magnitude": "The two historical seed/shape fixtures pass. Four total cells including the stock ssq option pass with maximum absolute 1.78e-14 and relative 5.01e-13.",
+   "magnitude": "Both archived seed/shape fixtures pass. Four total cells including the stock ssq option pass with maximum absolute 1.16e-14 and relative 4.44e-14.",
    "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::mb_pls_block_weight_cases",
    "reference_id": "r-multiblock-mbpls-covariance",
    "compatibility_status": "reproducible"
