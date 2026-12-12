@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Write the stochastic selectors' published-reference evidence as anchored-campaign cases.
+"""Write published selector evidence as anchored-campaign cases.
 
     python -m benchmarks.cross_binding.selector_published_campaign \
         <dir>/selector-published-reference-v1.json --out <campaign-dir>
@@ -16,7 +16,8 @@ scope is one method, data set and native parameter set. Its runs, all in CLI mod
 Every clock is the median of N in-process calls after one discarded warm-up, each
 side on its own random stream: the native fit through the C ABI without draws, the
 references without recording. Parity comes from the draw-replay outputs; timing
-needs none. A secondary on its own stream (``uses_draws`` false) is measured against
+needs none. Deterministic cases compare direct fits. A stochastic secondary on
+its own stream (``uses_draws`` false) is measured against
 the native output of its scope and never changes the verdict.
 
 Pass ``<campaign-dir>`` to ``report_anchored_campaign.py`` as one more campaign
@@ -45,10 +46,12 @@ SECONDARIES = {
 }
 
 
-def timing_scope(repeats: int) -> str:
+def timing_scope(repeats: int, deterministic: bool = False) -> str:
+    call = "In-process selector call"
+    if not deterministic:
+        call += " on its own random stream"
     return (
-        "In-process selector call on its own random stream, "
-        f"median of {repeats} calls after one discarded warm-up"
+        f"{call}, median of {repeats} calls after one discarded warm-up"
     )
 
 
@@ -137,7 +140,19 @@ def comparisons(native: dict, reference: dict, atol: float, rtol: float, diverge
 def scopes(artifact: dict):
     """Group the measured cells by method, data set and native parameters."""
     groups: dict[tuple, list[dict]] = {}
+    failed_candidates = {
+        cell["method"] for cell in artifact["cells"]
+        if cell.get("deterministic") and cell["status"] != "pass"
+    }
     for cell in artifact["cells"]:
+        if cell.get("deterministic"):
+            primary = reference_model.declaration(cell["method"])["primary"]
+            if (
+                cell["method"] in failed_candidates
+                or not primary
+                or primary["id"] != cell["reference_id"]
+            ):
+                continue
         if cell["status"] not in ("pass", "fail", "measured"):
             continue
         if not cell.get("timing"):
@@ -154,13 +169,12 @@ def scopes(artifact: dict):
 
 def case(key, cells, artifact) -> dict:
     method, seed, shape, parameters = key
-    anchor = next((c for c in cells if c["uses_draws"]), None)
-    if anchor is None:
-        raise ValueError(f"{method} {seed} {shape}: no cell with recorded draws for the native output")
-    if sum(c["uses_draws"] for c in cells) > 1:
-        raise ValueError(f"{method} {seed} {shape}: several draw-replay anchors")
+    anchors = [c for c in cells if c["uses_draws"] or c.get("deterministic")]
+    if len(anchors) != 1:
+        raise ValueError(f"{method} {seed} {shape}: expected one native output, got {len(anchors)}")
+    [anchor] = anchors
     repeats = artifact["time_repeats"]
-    scope = timing_scope(repeats)
+    scope = timing_scope(repeats, bool(anchor.get("deterministic")))
     native = {
         "id": NATIVE_ID,
         "role": "native",

@@ -1,4 +1,4 @@
-"""Qualify the stochastic selectors against their published implementations.
+"""Qualify selectors against their published implementations.
 
 Each selector follows the algorithm of the paper its method page cites. Its
 primary reference is the authors' code, or the most established package when
@@ -26,6 +26,9 @@ $N4M_SELECTOR_REFERENCES (default ~/.cache/n4m-selector-references):
            https://sourceforge.net/projects/multivariate-analysis/files/VISSA/
            (Deng et al. 2014, the version the paper links)
 Their SHA-256 are pinned below; a cell whose sources are missing is skipped.
+
+Use --deterministic for the stock-package candidate comparisons on the same
+seeded band designs. These fits do not use draw injection.
 """
 
 from __future__ import annotations
@@ -660,21 +663,26 @@ def run_uve_paper(X, y, params: dict, seed: int, ensembles: int = 0) -> dict:
 # --------------------------------------------------------------------------
 
 
-def native_fit(role: str, params: dict, X, y, records):
+def fit_selector(role: str, params: dict, X, y, **fit_params):
     from n4m import roles
 
-    model = getattr(roles, role)(**params).fit(X, y, draws=records)
+    options = dict(params)
+    if "fold_ids" in options:
+        fit_params["fold_ids"] = options.pop("fold_ids")
+    return getattr(roles, role)(**options).fit(X, y, **fit_params)
+
+
+def native_fit(role: str, params: dict, X, y, records):
+    model = fit_selector(role, params, X, y, draws=records)
     return np.asarray(model.get_support(indices=True)), model.fit_result_ or {}
 
 
 def native_timing(role: str, params: dict, X, y) -> list[float]:
     """Milliseconds of TIME_REPEATS native fits with the role's own seeded stream."""
-    from n4m import roles
-
     elapsed = []
     for repeat in range(TIME_REPEATS + 1):
         started = time.perf_counter()
-        getattr(roles, role)(**params).fit(X, y)
+        fit_selector(role, params, X, y)
         if repeat:  # the first fit warms the library up
             elapsed.append(1000 * (time.perf_counter() - started))
     return elapsed
@@ -709,6 +717,8 @@ class Case:
     # False: a secondary run on its own stream, measured against the native
     # output of the primary cell with the same data and native parameters.
     uses_draws: bool = True
+    deterministic: bool = False
+    reference_id: str | None = None
 
     @property
     def id(self) -> str:
@@ -1232,6 +1242,27 @@ def _values(value) -> list:
     return np.asarray(value, float).reshape(-1).tolist()
 
 
+def numeric_check(ref, nat) -> dict:
+    expected, actual = np.asarray(ref, float).ravel(), np.asarray(nat, float).ravel()
+    if expected.shape != actual.shape:
+        return {
+            "within_tolerance": False,
+            "reference_size": expected.size,
+            "native_size": actual.size,
+            "max_abs_diff": None,
+            "max_rel_diff": None,
+        }
+    difference = np.abs(actual - expected)
+    nonzero = expected != 0
+    relative = difference[nonzero] / np.abs(expected[nonzero])
+    return {
+        "within_tolerance": bool(np.all(difference <= ATOL + RTOL * np.abs(expected))),
+        "max_abs_diff": float(difference.max(initial=0)),
+        "max_rel_diff": float(relative.max(initial=0)),
+        "nonzero_diff_at_reference_zero": bool(np.any(difference[~nonzero] != 0)),
+    }
+
+
 def run_case(case: Case) -> dict:
     X, y = band_data(case.data_seed, *case.shape)
     cell = {
@@ -1244,10 +1275,12 @@ def run_case(case: Case) -> dict:
         "reference_parameters": case.reference_params,
         "uses_draws": case.uses_draws,
     }
+    if case.deterministic:
+        cell.update(deterministic=True, reference_id=case.reference_id)
     try:
         ref = case.runner(X, y, case.reference_params, case.data_seed)
-        if case.uses_draws:
-            sel, fit = native_fit(case.role, case.params, X, y, ref["records"])
+        if case.uses_draws or case.deterministic:
+            sel, fit = native_fit(case.role, case.params, X, y, ref.get("records"))
         reference_ms = list(ref.get("elapsed_ms") or [])
         if TIME_REPEATS and not reference_ms:
             # In-process Python references: time the call itself (the recorded
@@ -1277,7 +1310,7 @@ def run_case(case: Case) -> dict:
         if TIME_REPEATS
         else {}
     )
-    if not case.uses_draws:
+    if not (case.uses_draws or case.deterministic):
         return {
             **cell,
             "status": "measured",
@@ -1293,18 +1326,22 @@ def run_case(case: Case) -> dict:
         checks["selected"] = {"equal": same, "n_selected": len(sel)}
         ok &= same
     for ref_key, nat_key in case.traces:
-        good, worst = compare(ref["result"][ref_key], fit.get(nat_key, []))
-        checks[nat_key] = {"within_tolerance": good, "max_abs_diff": worst}
+        native_value = fit.get(nat_key, [])
+        if case.deterministic:
+            checks[nat_key] = numeric_check(ref["result"][ref_key], native_value)
+        else:
+            good, worst = compare(ref["result"][ref_key], native_value)
+            checks[nat_key] = {"within_tolerance": good, "max_abs_diff": worst}
         outputs["reference"][nat_key] = _values(ref["result"][ref_key])
-        outputs["native"][nat_key] = _values(fit.get(nat_key, []))
-        ok &= good
+        outputs["native"][nat_key] = _values(native_value)
+        ok &= checks[nat_key]["within_tolerance"]
     scalars = {
         k: float(np.asarray(fit[k]).reshape(-1)[0]) for k in ("n_repairs",) if k in fit
     }
     return {
         **cell,
         "status": "pass" if ok else "fail",
-        "n_draw_records": len(ref["records"]),
+        "n_draw_records": len(ref.get("records", ())),
         "reference_versions": ref.get("versions", {}),
         "checks": checks,
         "native_scalars": scalars,
@@ -1317,6 +1354,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--library", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--deterministic", action="store_true")
     parser.add_argument("--only", default="", help="comma-separated method ids")
     parser.add_argument(
         "--time-repeats",
@@ -1330,10 +1368,16 @@ def main() -> int:
     os.environ["N4M_LIB_PATH"] = str(args.library.resolve())
     sys.path.insert(0, str(REPO / "bindings" / "python" / "src"))
     only = {m for m in args.only.split(",") if m}
-    cells = [run_case(c) for c in all_cases() if not only or c.method in only]
+    if args.deterministic:
+        from benchmarks.cross_binding.selector_references.deterministic import cases
+
+        selected_cases = cases(sys.modules[__name__])
+    else:
+        selected_cases = all_cases()
+    cells = [run_case(c) for c in selected_cases if not only or c.method in only]
     for cell in cells:
         worst = max(
-            (v.get("max_abs_diff", 0.0) for v in cell.get("checks", {}).values()),
+            (v.get("max_abs_diff") or 0.0 for v in cell.get("checks", {}).values()),
             default=0.0,
         )
         print(
