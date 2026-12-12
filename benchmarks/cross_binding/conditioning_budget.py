@@ -36,7 +36,7 @@ def whittaker_condition(
 def conditioning_budget(
     method: str, declaration: dict, native: dict, actual: dict, reference: dict
 ) -> dict:
-    """Measure the delta and the conditioning of the native final solve."""
+    """Measure the delta and condition the declared system using available weights."""
     a, b = (
         np.asarray(field["values"], dtype=np.float64) for field in (actual, reference)
     )
@@ -54,6 +54,7 @@ def conditioning_budget(
         "max_rel_diff": max_rel if math.isfinite(max_rel) else None,
         "kappa": None,
         "kappa_method": None,
+        "kappa_source": None,
         "weights_source": "unavailable",
         "achievable_accuracy": None,
         "tol_cond": None,
@@ -76,8 +77,9 @@ def conditioning_budget(
     ):
         return result
 
-    if "final_weights" in actual:
-        weights = np.asarray(actual["final_weights"], dtype=np.float64)
+    weight_field = actual if "final_weights" in actual else reference
+    if "final_weights" in weight_field:
+        weights = np.asarray(weight_field["final_weights"], dtype=np.float64)
         if (
             weights.shape != a.shape
             or not np.isfinite(weights).all()
@@ -86,9 +88,21 @@ def conditioning_budget(
             return result
         exact = a.shape[-1] <= EXACT_CHANNEL_LIMIT
         kappa = whittaker_condition(weights, lam, order, exact=exact)
-        result.update(
-            kappa_method="exact" if exact else "bound", weights_source="final"
+        source = (
+            "native_final_weights"
+            if weight_field is actual
+            else "reference_final_weights"
         )
+        result.update(
+            kappa_method="exact" if exact else "bound",
+            kappa_source=source if exact else "analytic_bound",
+            weights_source="final" if weight_field is actual else "reference-final",
+        )
+        if exact and (not math.isfinite(kappa) or kappa > 1 / UNIT_ROUNDOFF):
+            result.update(
+                kappa=kappa if math.isfinite(kappa) else None, kappa_source="singular"
+            )
+            return result
     else:
         # AsLS uses p or 1 - p after its initial unit weights. In IAsLS
         # the effective diagonal weights are their squares. arPLS and
@@ -101,6 +115,7 @@ def conditioning_budget(
             lower = 0.0
         result.update(
             kappa_method="bound",
+            kappa_source="analytic_bound",
             weights_source="parameter-floor" if lower > 0 else "unavailable",
         )
         kappa = (1 + lam * 4**order) / lower if lower > 0 else math.inf

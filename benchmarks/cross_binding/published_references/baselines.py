@@ -16,6 +16,7 @@ AIRPLS_AUTHORS_R = "R authors' airPLS.R (airPLS 3.0.0)"
 PYBASELINES = "Python pybaselines.Baseline"
 ASLS_BASELINE = "R baseline::baseline(method = 'als')"
 MODPOLY_BASELINE = "R baseline::baseline(method = 'modpolyfit')"
+WHITTAKER_METHODS = frozenset({"asls", "iasls", "arpls", "airpls"})
 
 # Native max_iter counts the iterations after the first solve (max_iter + 1 solves); the authors' itermax counts solves.
 AIRPLS_MAPPING = {
@@ -170,8 +171,6 @@ def pybaselines_baseline(
     ``extra`` passes pybaselines options that have no native counterpart (``use_original=True`` clips every ModPoly
     iteration against the original spectrum, the rule of R ``baseline::modpolyfit``).
     """
-    from pybaselines import Baseline
-
     mapping = PYBASELINES_MAPPING[method]
     if method == "iasls" and native_options.pop("polyorder", 2) != 2:
         raise ValueError("pybaselines.iasls fixes the initial polynomial order at 2")
@@ -180,5 +179,25 @@ def pybaselines_baseline(
         | mapping["fixed"]
         | (extra or {})
     )
+    corrected, _ = pybaselines_transform(method, evaluate, kwargs)
+    return corrected
+
+
+def pybaselines_transform(
+    method: str, evaluate: np.ndarray, params: dict, *, final_weights: bool = False
+) -> tuple[np.ndarray, np.ndarray | None]:
+    """Run pybaselines with its own keywords and optionally return the system diagonal."""
+    from pybaselines import Baseline
+
     fit = getattr(Baseline(), method)
-    return np.array([row - fit(row, **kwargs)[0] for row in evaluate])
+    corrected, weights = [], []
+    for row in evaluate:
+        baseline, fitted = fit(row, **params)
+        corrected.append(row - baseline)
+        if final_weights:
+            weights.append(fitted["weights"])
+    diagonal = np.asarray(weights) if final_weights else None
+    if diagonal is not None and method == "iasls":
+        # IAsLS uses the square of the returned asymmetry weights in the system.
+        diagonal = diagonal**2
+    return np.asarray(corrected), diagonal

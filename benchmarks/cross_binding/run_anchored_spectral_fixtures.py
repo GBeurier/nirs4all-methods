@@ -33,6 +33,10 @@ from benchmarks.cross_binding.pipeline_qualification import (
     CPP_AUGMENTATION_OPERATOR,
     write_json,
 )
+from benchmarks.cross_binding.published_references.baselines import (
+    WHITTAKER_METHODS,
+    pybaselines_transform,
+)
 from benchmarks.cross_binding.qualification_fixture_inventory import read_record
 from benchmarks.cross_binding.qualify_compute_variants import CUDA
 from benchmarks.cross_binding.qualify_spectral_variants import identify_build
@@ -447,6 +451,7 @@ def evaluate(scope, root, direct, builds, runtime, octave=None):
             "The fixture requires a different native operator adapter"
         )
     original = octave or measure(scope, root, runtime, direct)
+    record_reference_weights(scope, inputs["evaluate"], arms.get("reference"), original)
     runs = {}
     edges = []
     gaps = []
@@ -500,6 +505,38 @@ def evaluate(scope, root, direct, builds, runtime, octave=None):
             if other is not native:
                 edges.append(match_mode(scope, mode, native, other, warning))
     return {"runs": runs, "comparisons": edges, "gaps": gaps}
+
+
+def record_reference_weights(
+    scope: dict, query: dict, recipe: dict | None, result: dict
+) -> None:
+    """Replay the matched pybaselines fit outside the measured transform time."""
+    method = scope["method"].rsplit(".", 1)[-1]
+    symbol = f"pybaselines.Baseline.{method}"
+    if (
+        recipe is None
+        or method not in WHITTAKER_METHODS
+        or recipe["pipeline"][0]["operator"] != symbol
+        or not reference_model.declaration(scope["method"]).get("conditioning")
+    ):
+        return
+    corrected, weights = pybaselines_transform(
+        method, matrix(query), recipe["pipeline"][0]["params"], final_weights=True
+    )
+    assert weights is not None
+    final_weights = weights.tolist()
+    for row in result["runs"]:
+        if (
+            row["role"] != "reference"
+            or row["recipe"]["pipeline"][0] != recipe["pipeline"][0]
+            or (row["mode"] == "in-n4a" and "x_dtype" not in query)
+        ):
+            continue
+        output = row["outputs"][0]
+        if output["sample_ids"] == query["sample_ids"] and np.array_equal(
+            output["values"], corrected.astype(output["dtype"], copy=False)
+        ):
+            output["final_weights"] = final_weights
 
 
 def main():

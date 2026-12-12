@@ -32,7 +32,7 @@ $$
 \qquad u=2^{-53}.
 $$
 
-The campaign uses the largest condition number across the fixture's native spectra for the declared Whittaker system $W+\lambda D_d^\top D_d$. With final weights and up to 4096 channels it computes the 2-norm condition number on the dense system. For wider systems it uses $(\max(w)+\lambda4^d)/\min(w)$. When only a positive parameter floor for the weights is available, the numerator uses $1+\lambda4^d$. An unavailable or unbounded estimate gives no additional allowance. Run details display the estimate, the scale of achievable relative accuracy $\kappa u$, the absolute conditioning budget and the measured difference. The standard budgets also govern bindings, build variants and reference equivalence.
+The campaign uses the largest condition number across the fixture's spectra for the declared Whittaker system $W+\lambda D_d^\top D_d$. It uses the native final weights when available and falls back to the matched reference's final weights. With up to 4096 channels it computes the 2-norm condition number on the dense system. For wider systems it uses $(\max(w)+\lambda4^d)/\min(w)$. When only a positive parameter floor for the weights is available, the numerator uses $1+\lambda4^d$. A dense condition number that is infinite or greater than $1/u$ marks the cell singular. Singular cells and cells with an unavailable or unbounded estimate use the standard budget. Run details display the estimate, the scale of achievable relative accuracy $\kappa u$, the absolute conditioning budget and the measured difference. The standard budgets also govern bindings, build variants and reference equivalence.
 
 ### Shared fixtures
 

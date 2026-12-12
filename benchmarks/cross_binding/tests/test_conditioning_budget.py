@@ -10,6 +10,9 @@ from benchmarks.cross_binding.conditioning_budget import (
     UNIT_ROUNDOFF,
     whittaker_condition,
 )
+from benchmarks.cross_binding.published_references.baselines import (
+    pybaselines_transform,
+)
 from benchmarks.cross_binding.qualification_validation import qualified_edge
 from benchmarks.cross_binding.report_anchored_campaign import project_scope
 
@@ -70,6 +73,7 @@ def test_three_verdict_regimes(delta, upstream, status, qualifier):
     assert check["max_abs_diff"] == pytest.approx(delta, abs=1e-15)
     assert check["max_rel_diff"] == check["max_abs_diff"]
     assert check["kappa_method"] == "exact"
+    assert check["kappa_source"] == "native_final_weights"
     assert check["weights_source"] == "final"
     assert check["achievable_accuracy"] == check["kappa"] * UNIT_ROUNDOFF
     assert check["tol_cond"] == 4 * check["achievable_accuracy"] * 2
@@ -86,6 +90,7 @@ def test_large_system_uses_bound(monkeypatch):
         "validation"
     ]
     assert check["kappa_method"] == "bound"
+    assert check["kappa_source"] == "analytic_bound"
     assert check["weights_source"] == "final"
     assert check["kappa"] == pytest.approx((0.02 + 50_000 * 16) / 0.02)
 
@@ -97,18 +102,87 @@ def test_missing_weights_use_the_parameter_floor(method, floor):
     )
     check = edge["validation"]
     assert check["kappa_method"] == "bound"
+    assert check["kappa_source"] == "analytic_bound"
     assert check["weights_source"] == "parameter-floor"
     assert check["kappa"] == pytest.approx((1 + 50_000 * 16) / floor)
 
 
-def test_zero_weight_bound_cannot_pass_and_warning_takes_precedence():
+def test_missing_weights_cannot_pass_without_a_finite_bound():
     native, reference = operands(1e-9, weights=False)
     edge = qualified_edge({"status": "pass"}, native, reference, method=ARPLS)
     assert edge["status"] == "fail"
     assert edge["validation"]["kappa"] is None
     assert edge["validation"]["tol_cond"] is None
 
-    native, reference = operands(1e-9)
+
+def test_pybaselines_reference_zero_weights_allow_an_exact_condition_number():
+    pybaselines = pytest.importorskip("pybaselines")
+    pytest.importorskip("nirs4all")
+    pytest.importorskip("n4m")
+    from benchmarks.cross_binding.run_anchored_spectral_fixtures import (
+        record_reference_weights,
+    )
+
+    x = np.arange(30, dtype=np.float64)
+    spectrum = 0.1 * np.sin(x) + np.exp(-0.2 * (x - 15) ** 2)
+    params = {"lam": 100.0}
+    corrected, weights = pybaselines_transform(
+        "airpls", spectrum[None, :], params, final_weights=True
+    )
+    baseline, fitted = pybaselines.Baseline(x).airpls(spectrum, **params)
+    np.testing.assert_array_equal(corrected[0], spectrum - baseline)
+    np.testing.assert_array_equal(weights[0], fitted["weights"])
+    assert (weights == 0).any()
+    native, reference = operands(1e-9, channels=len(x), weights=False)
+    native["conditioning_inputs"]["params"] = params
+    actual = corrected.copy()
+    actual[0, np.argmin(np.abs(corrected[0]))] += 2e-12
+    native["output"]["values"] = actual.tolist()
+    reference["output"].update(values=corrected.tolist(), sample_ids=["test"])
+    recipe = {
+        "pipeline": [{"operator": "pybaselines.Baseline.airpls", "params": params}]
+    }
+    query = {"x": [spectrum.tolist()], "sample_ids": ["test"]}
+    run = {
+        **reference,
+        "recipe": recipe,
+        "mode": "out-n4a",
+        "outputs": [reference["output"]],
+    }
+    record_reference_weights({"method": AIRPLS}, query, recipe, {"runs": [run]})
+    np.testing.assert_array_equal(reference["output"]["final_weights"], weights)
+    differences = np.diff(np.eye(len(x)), n=2, axis=0)
+    expected = np.linalg.cond(
+        np.diag(weights[0]) + params["lam"] * (differences.T @ differences)
+    )
+    edge = qualified_edge({"status": "fail"}, native, reference, method=AIRPLS)
+    check = edge["validation"]
+    assert edge["status"] == "pass"
+    assert check["qualifier"] == QUALIFIER
+    assert check["kappa_source"] == "reference_final_weights"
+    assert check["kappa_method"] == "exact"
+    assert check["kappa"] == pytest.approx(expected)
+    assert check["tol_cond"] == pytest.approx(4 * expected * UNIT_ROUNDOFF * 2)
+
+
+@pytest.mark.parametrize("smallest", [0.0, 1e-20])
+@pytest.mark.parametrize(("delta", "status"), [(1e-9, "fail"), (1e-12, "pass")])
+def test_singular_reference_system_uses_strict_budget(smallest, delta, status):
+    native, reference = operands(delta, weights=False)
+    native["conditioning_inputs"]["params"]["lam"] = 0.0
+    reference["output"]["final_weights"] = [[smallest, 1.0, 1.0, 1.0, 1.0]]
+    edge = qualified_edge({"status": "pass"}, native, reference, method=ARPLS)
+    check = edge["validation"]
+    assert edge["status"] == status
+    assert check["kappa_source"] == "singular"
+    assert check["kappa"] == (1 / smallest if smallest else None)
+    assert check["tol_cond"] is None
+    assert check["qualifier"] is None
+
+
+def test_reviewed_warning_takes_precedence_over_the_reference_conditioning_budget():
+    native, reference = operands(1e-9, weights=False)
+    reference["output"]["final_weights"] = [[0.02, 0.0, 0.02, 0.0, 0.02]]
     edge = qualified_edge(
         {"status": "warning", "reason": "Path flip"}, native, reference, method=AIRPLS
     )
@@ -133,6 +207,7 @@ def test_non_declared_methods_and_secondary_references_use_the_standard_budget()
 
 def test_campaign_records_conditioning_in_the_projected_cell():
     native, reference = operands(1e-9, weights=False)
+    reference["output"]["final_weights"] = [[0.02] * 5]
     for arm, name in [(native, "native"), (reference, "pybaselines.Baseline.asls")]:
         arm.update(
             id=arm["role"],
@@ -165,6 +240,7 @@ def test_campaign_records_conditioning_in_the_projected_cell():
     [edge] = scope["comparisons"]
     assert edge["status"] == "pass"
     assert edge["validation"]["qualifier"] == QUALIFIER
+    assert edge["validation"]["kappa_source"] == "reference_final_weights"
     assert all(
         "conditioning_inputs" not in run and "output" not in run
         for run in scope["runs"]
