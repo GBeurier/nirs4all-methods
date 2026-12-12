@@ -440,8 +440,9 @@ std::unique_ptr<Adapter> make_affine_ridge_pls(const MethodSpec&) {
 // Stone-Brooks continuum regression with continuum parameter alpha.
 std::unique_ptr<Adapter> make_affine_continuum_regression(const MethodSpec&) {
     return affine([](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
-        return n4m_estimators_continuum_regression_fit_v2(ctx, cfg, in.X, in.Y,
-                                                          p.get_double("alpha"), out);
+        return core::continuum_regression_result(
+            ctx, cfg, in.X, in.Y, p.get_double("alpha"),
+            static_cast<core::ContinuumRootStop>(p.get_int("root_stop")), out);
     });
 }
 

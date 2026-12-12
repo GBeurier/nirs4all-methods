@@ -2136,7 +2136,8 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
                                                     const n4m_matrix_view_t& X,
                                                     const n4m_matrix_view_t& Y,
                                                     double alpha,
-                                                    WeightedPlsResult& out) {
+                                                    WeightedPlsResult& out,
+                                                    ContinuumRootStop root_stop) {
     if (!(alpha >= 0.0 && alpha < 1.0)) {
         ctx.set_error("continuum regression: alpha must be in [0, 1)");
         return N4M_ERR_INVALID_ARGUMENT;
@@ -2183,6 +2184,7 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
     std::vector<double> e(m);
     for (std::size_t i = 0; i < m; ++i) e[i] = sv[i] * sv[i];
     const double gam = alpha / (1.0 - alpha);
+    const bool jico = root_stop == ContinuumRootStop::jico_0_1;
     const std::size_t a = std::min(requested, m);
     std::size_t fitted = 0;
     for (std::size_t target = 0; target < q; ++target) {
@@ -2203,22 +2205,28 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
             bool converged = false;
             for (int iter = 0; iter < 150; ++iter) {
                 const double f = stone_brooks_residual(e, d, Z, k, gam, rho);
-                if (f == 0.0) {
+                if (f == 0.0 || (jico && std::fabs(f) <= 1e-8)) {
                     converged = true;
                     break;
                 }
-                const double h = 1e-7 * std::max(std::fabs(rho), 1.0);
+                const double perturbation = jico
+                    ? std::sqrt(std::numeric_limits<double>::epsilon()) * (1.0 + std::fabs(rho))
+                    : 1e-7 * std::max(std::fabs(rho), 1.0);
+                const double next = rho + perturbation;
+                const double h = jico ? next - rho : perturbation;
                 const double slope =
-                    (stone_brooks_residual(e, d, Z, k, gam, rho + h) - f) / h;
+                    (stone_brooks_residual(e, d, Z, k, gam, next) - f) / h;
                 if (!(slope != 0.0) || !std::isfinite(slope)) break;
                 const double step = f / slope;
+                const double previous = rho;
                 rho -= step;
-                if (std::fabs(step) <= 1e-14 * std::fabs(rho)) {
+                if (jico ? std::fabs(rho - previous) <= 1e-8 * std::max(std::fabs(rho), 1.0)
+                         : std::fabs(step) <= 1e-14 * std::fabs(rho)) {
                     converged = true;
                     break;
                 }
             }
-            if (!converged || !std::isfinite(rho)) {
+            if ((!converged && !jico) || !std::isfinite(rho)) {
                 ctx.set_errorf("continuum regression: the Stone-Brooks root of component "
                                "%zu did not converge",
                                k + 1);

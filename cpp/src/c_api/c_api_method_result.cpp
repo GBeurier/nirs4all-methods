@@ -1790,12 +1790,15 @@ N4M_API n4m_status_t n4m_estimators_continuum_regression_fit(
     return N4M_ERR_UNSUPPORTED;
 }
 
-N4M_API n4m_status_t n4m_estimators_continuum_regression_fit_v2(
+}  // extern "C"
+
+n4m_status_t n4m::core::continuum_regression_result(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,
     const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y,
     double alpha,
+    ContinuumRootStop root_stop,
     n4m_method_result_t** out_result) {
     if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
     *out_result = nullptr;
@@ -1806,7 +1809,7 @@ N4M_API n4m_status_t n4m_estimators_continuum_regression_fit_v2(
     try {
         ::n4m::core::WeightedPlsResult res;
         const n4m_status_t status = ::n4m::core::fit_continuum_regression_stone_brooks(
-            *as_core(ctx), *as_core(cfg), *X, *Y, alpha, res);
+            *as_core(ctx), *as_core(cfg), *X, *Y, alpha, res, root_stop);
         if (status != N4M_OK) return status;
 
         auto handle = std::make_unique<n4m_method_result_s>();
@@ -1823,6 +1826,15 @@ N4M_API n4m_status_t n4m_estimators_continuum_regression_fit_v2(
         set_error(ctx, "internal error in n4m_estimators_continuum_regression_fit_v2");
         return N4M_ERR_INTERNAL;
     }
+}
+
+extern "C" {
+
+N4M_API n4m_status_t n4m_estimators_continuum_regression_fit_v2(
+    n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y, double alpha, n4m_method_result_t** out_result) {
+    return n4m::core::continuum_regression_result(
+        ctx, cfg, X, Y, alpha, n4m::core::ContinuumRootStop::roundoff, out_result);
 }
 
 N4M_API n4m_status_t n4m_estimators_ridge_fit(

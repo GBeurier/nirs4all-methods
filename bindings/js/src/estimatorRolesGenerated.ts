@@ -4274,6 +4274,8 @@ export interface ContinuumRegressionParams {
     n_components?: number;
     /** Default 0.5. */
     alpha?: number;
+    /** Default "roundoff". */
+    root_stop?: "roundoff" | "jico_0_1";
 }
 
 /** Native `models.regularized.continuum_regression` (regressor). */
@@ -4282,6 +4284,7 @@ export class ContinuumRegression extends NativeEstimator implements Regressor {
     readonly paramTypes = {
         n_components: "int",
         alpha: "double",
+        root_stop: "enum",
     } as const;
 
     constructor(params: ContinuumRegressionParams = {}) {

@@ -153,13 +153,21 @@ struct WeightedPlsResult {
 // gamma = alpha / (1 - alpha), over unit w with X w orthogonal to the earlier
 // scores, solved as JICO::continuum (lambda = 0) does in the eigenbasis of
 // X'X; coefficients are the least-squares fit of y on the scores.
+enum class ContinuumRootStop { roundoff, jico_0_1 };
+
 [[nodiscard]] n4m_status_t fit_continuum_regression_stone_brooks(
     Context& ctx,
     const Config& cfg,
     const n4m_matrix_view_t& X,
     const n4m_matrix_view_t& Y,
     double alpha,
-    WeightedPlsResult& out);
+    WeightedPlsResult& out,
+    ContinuumRootStop root_stop = ContinuumRootStop::roundoff);
+
+[[nodiscard]] n4m_status_t continuum_regression_result(
+    n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y, double alpha, ContinuumRootStop root_stop,
+    n4m_method_result_t** out);
 
 // ---- §13 classifier / GLM heads ----------------------------------------
 

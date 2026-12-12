@@ -192,7 +192,9 @@ def _two_class_column(result, classes):
 def native_continuum(X, y, Xt, ncomp, alpha):
     from n4m import roles
 
-    model = roles.ContinuumRegression(n_components=ncomp, alpha=alpha).fit(X, y)
+    model = roles.ContinuumRegression(
+        n_components=ncomp, alpha=alpha, root_stop="jico_0_1"
+    ).fit(X, y)
     return {"predictions": np.asarray(model.predict(Xt), dtype=float).ravel()}
 
 
@@ -220,7 +222,7 @@ def continuum_cases():
                         X, y, Xt, k, a
                     ),
                     {"predictions": "predictions"},
-                    {"n_components": ncomp, "alpha": alpha},
+                    {"n_components": ncomp, "alpha": alpha, "root_stop": "jico_0_1"},
                     "n_components=om; gam=alpha/(1-alpha); lambda=0; X and y centred by the "
                     "caller, coefficients from JICO's C2beta on the weights C",
                 )

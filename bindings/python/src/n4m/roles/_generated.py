@@ -3716,6 +3716,13 @@ class ContinuumRegression(NativeRegressor):
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
         "alpha": "double",
+        "root_stop": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "root_stop": (
+            "roundoff",
+            "jico_0_1",
+        ),
     }
 
     def __init__(
@@ -3723,9 +3730,11 @@ class ContinuumRegression(NativeRegressor):
         *,
         n_components=2,
         alpha=0.5,
+        root_stop="roundoff",
     ) -> None:
         self.n_components = n_components
         self.alpha = alpha
+        self.root_stop = root_stop
 
 
 class Ridge(NativeRegressor):

@@ -2125,11 +2125,13 @@
    "announcement": "JICO continuum help, Usage and Arguments, and continuum source calling nleqslv without a control override. https://search.r-project.org/CRAN/refmans/JICO/html/continuum.html",
    "paper_rule": "For the Stone–Brooks criterion the converged stationary weight determines the component.",
    "implemented_rule": "The package accepts the root returned by nleqslv at its default 1e-8 stopping tolerance.",
-   "native_compatibility": null,
-   "magnitude": "S10 replay: 93/96 within. Three warnings reproduce with maximum absolute 3.382208e-10 and maximum relative 4.129132e-9.",
+   "native_compatibility": {
+    "root_stop": "jico_0_1"
+   },
+   "magnitude": "95/96 strict cells with root_stop=jico_0_1, including all three S10 warnings. One new strict failure at 45x8-seed122-alpha0.6-k4, maximum absolute 3.87459e-11 and relative 1.47747e-9.",
    "reproduction": "native-fixes-lane-a.md; benchmarks/cross_binding/model_references/sparse_local.py::continuum_cases",
-   "compatibility_requirement": "Replay the package root solver's numerical derivative, globalization and stopping policy, then qualify the three outside-budget cells.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "The compatibility option follows nleqslv forward differences, undamped Newton, ftol=xtol=1e-8 and iteration limit 150. Finite-difference rounding perturbs the fourth root path near a pole on the seed-122 cell; this cell remains outside the strict budget.",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "rolling-ball-r-baseline-window-recurrence",

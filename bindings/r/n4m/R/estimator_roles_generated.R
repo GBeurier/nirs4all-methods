@@ -1224,8 +1224,8 @@ n4m_pls_regression <- function(n_components = 2L, solver = "nipals", center_x = 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_continuum_regression <- function(n_components = 2L, alpha = 0.5) {
-  .n4m_estimator("models.regularized.continuum_regression", c("regressor"), list(n_components = n_components, alpha = alpha))
+n4m_continuum_regression <- function(n_components = 2L, alpha = 0.5, root_stop = "roundoff") {
+  .n4m_estimator("models.regularized.continuum_regression", c("regressor"), list(n_components = n_components, alpha = alpha, root_stop = root_stop))
 }
 
 #' @rdname n4m_estimator_role_constructors
