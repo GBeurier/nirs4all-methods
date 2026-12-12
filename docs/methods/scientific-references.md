@@ -8,16 +8,16 @@ This generated index covers the scientific records rendered in the method pages.
 
 ## Source inputs
 
-- `catalog/methods/selection.bipls.yaml` — SHA-256 `440af8361a13b65908282a43ef53aaf6c60356ddf34c78e17ba88fe5a48af15f`
-- `catalog/methods/selection.interval_select.yaml` — SHA-256 `f21aa20cc1e6be973abac4b6fed74806fb3549d27e006041b4652395c9ccf804`
-- `catalog/methods/selection.shaving.yaml` — SHA-256 `f2ec2256decce27ce40797e935cac8456601a608ebbd22091c1dae20d822bab6`
-- `catalog/methods/selection.sipls.yaml` — SHA-256 `a799979dd2b50a302c3bba1be8ed000652f1bb03f792977697c0dea0779ac3c3`
-- `catalog/methods/selection.spa.yaml` — SHA-256 `9c7745f57d7a8c770548e6d1cfdfb0fe50519ac5bf59d85ae45fb6921893c722`
-- `catalog/methods/selection.t2.yaml` — SHA-256 `6e1190b9cc6efba4efc18f353e572ae8bb1eaa1e321b73042a7ac4457c33d676`
-- `catalog/methods/selection.variable_select.yaml` — SHA-256 `99fb038112d670a5cba1581df0cb97b62efc0862c8afa7aaee37a7de985ad73a`
-- `catalog/methods/selection.vip_spa.yaml` — SHA-256 `5fd44f69a0a955fe5728e1ac38dac84c3e8afd457b28bf4781a89e6ac0b5ccc7`
-- `catalog/methods/selection.wvc.yaml` — SHA-256 `6547a415f43d1dfa8deffd57318f907b4503a239a2cde078e18c5ecc4a76430b`
-- `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `831258ad0edc3f71416b21e7013b8f82d2b9424e529d4d940c780bdeb5eb978f`
+- `catalog/methods/selection.bipls.yaml` — SHA-256 `9f173e527dc06958ab9500d8835d937e9911013b63920c637dc98fe478ffd4e2`
+- `catalog/methods/selection.interval_select.yaml` — SHA-256 `7208f4a6a491b1f11158b3ae4c634a05226980f444023c6a2d742471c62afed2`
+- `catalog/methods/selection.shaving.yaml` — SHA-256 `4ac10b8e8874bfedd892790ffdf84558690dae5506a31acc88442b42706431c6`
+- `catalog/methods/selection.sipls.yaml` — SHA-256 `c5b8007a69b628b3aee4e0bdb0c920654ce3596cd784451196593bd1e1cbb940`
+- `catalog/methods/selection.spa.yaml` — SHA-256 `61fa62cfc6b2e5b8b144dc4aee0ac795d878014ef70823764e5319316921b1eb`
+- `catalog/methods/selection.t2.yaml` — SHA-256 `1db38791c05a26c8d976087e4a8b6bfeee1d7d14da438f408a82decef22f15f9`
+- `catalog/methods/selection.variable_select.yaml` — SHA-256 `47d5a5d0b84a06a0118c6917efc58285fcb32d0caed270c22208c08765415ab1`
+- `catalog/methods/selection.vip_spa.yaml` — SHA-256 `bdd252981f109e9c1ac15b031e9e684b5a500bac391165c27be59ec3db4c2c28`
+- `catalog/methods/selection.wvc.yaml` — SHA-256 `9887870ba6caf356dff5f5af8dcbabae00810482787d37777ad1b085dbdb1758`
+- `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `741af583b083175a6cc321d502598c13e6583fb6c58a581e047d774e281b6e01`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `9b39fe123d072fa871cb446b98caec599d678cd1c3dec7f660aa198243fe20ae`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `8c2ce9253e62dfc5968dc961dd2bc3fc9fd532ace3c9333d3c7032a2c3029dff`
