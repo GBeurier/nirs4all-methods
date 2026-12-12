@@ -32,7 +32,7 @@ def _campaign_icoshift(features):
 @pytest.mark.skipif(not runtime.octave_available(), reason="GNU Octave is absent")
 @pytest.mark.skipif(
     not sources.available("icoshift/icoshift3.zip"),
-    reason="N4M_PUBLISHED_SOURCES does not hold icoshift 3.0",
+    reason="icoshift 3.0 is not in the published sources directory",
 )
 @pytest.mark.xfail(
     strict=True,
@@ -51,7 +51,7 @@ def test_icoshift_matches_the_authors_code():
 @pytest.mark.skipif(not runtime.octave_available(), reason="GNU Octave is absent")
 @pytest.mark.skipif(
     not sources.available("warping/WarpingTB.zip"),
-    reason="N4M_PUBLISHED_SOURCES does not hold WarpingTB",
+    reason="WarpingTB is not in the published sources directory",
 )
 @pytest.mark.xfail(
     strict=True,

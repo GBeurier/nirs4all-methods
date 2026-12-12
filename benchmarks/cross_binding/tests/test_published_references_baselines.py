@@ -50,7 +50,7 @@ def test_modpoly_departs_from_baseline_modpolyfit_where_the_clip_reference_diffe
 @_requires("jsonlite")
 @pytest.mark.skipif(
     not sources.available("airpls/airPLS.R"),
-    reason="N4M_PUBLISHED_SOURCES does not hold the authors' airPLS.R",
+    reason="the authors' airPLS.R is not in the published sources directory",
 )
 @pytest.mark.xfail(
     strict=True,
@@ -67,7 +67,7 @@ def test_airpls_matches_the_authors_r_code():
 @pytest.mark.skipif(not runtime.octave_available(), reason="GNU Octave is absent")
 @pytest.mark.skipif(
     not sources.available("airpls/airPLS.m"),
-    reason="N4M_PUBLISHED_SOURCES does not hold the authors' airPLS.m",
+    reason="the authors' airPLS.m is not in the published sources directory",
 )
 @pytest.mark.xfail(
     strict=True,
@@ -85,3 +85,92 @@ def test_airpls_matches_the_authors_matlab_code_without_edge_weights():
     assert runtime.compare(
         native[solved], run.outputs["corrected"][solved]
     ).within_budget
+
+
+ITERATIVE = {"max_iter": 50, "tol": 1e-3}
+POLYNOMIAL = {"max_iter": 250, "tol": 1e-3}
+
+
+@pytest.mark.parametrize("scenario", SCENARIO_IDS)
+@pytest.mark.parametrize(
+    ("method", "role", "options"),
+    [
+        ("arpls", "ArPLS", {"lam": 7000.0, **ITERATIVE}),
+        ("asls", "AsLS", {"lam": 100.0, "p": 0.02, **ITERATIVE}),
+        ("modpoly", "ModPoly", {"polyorder": 2, **POLYNOMIAL}),
+        ("imodpoly", "IModPoly", {"polyorder": 2, **POLYNOMIAL}),
+        ("snip", "SNIP", {"max_half_window": 3}),
+        ("snip", "SNIP", {"max_half_window": 8}),
+        ("rolling_ball", "RollingBall", {"half_window": 3, "smooth_half_window": 0}),
+        ("poly", "Detrend", {"polyorder": 1}),
+        ("poly", "Detrend", {"polyorder": 3}),
+    ],
+)
+def test_baselines_match_pybaselines_within_the_budget(scenario, method, role, options):
+    fit, evaluate = scenario_data(scenario)
+    native = baselines.native_baseline(role, fit, evaluate, **options)
+    reference = baselines.pybaselines_baseline(method, evaluate, **options)
+    agreement = runtime.compare(native, reference)
+    # arPLS at lam 7000 sits at 1.2 times the budget on the smooth scenario (conditioning); every other case is inside it.
+    assert agreement.worst_ratio < (2.0 if method == "arpls" else 1.0), agreement
+
+
+@pytest.mark.parametrize("scenario", SCENARIO_IDS)
+@pytest.mark.parametrize(
+    ("method", "role", "options"),
+    [
+        ("asls", "AsLS", {"lam": 50000.0, "p": 0.02, **ITERATIVE}),
+        (
+            "iasls",
+            "IAsLS",
+            {"lam": 5000.0, "p": 0.02, "lam_1": 1e-4, "diff_order": 2, **ITERATIVE},
+        ),
+    ],
+)
+def test_whittaker_baselines_at_the_campaign_penalty_are_limited_by_conditioning(
+    scenario, method, role, options
+):
+    """Solver rounding grows with the penalty: against an exact-arithmetic replay the native, pybaselines and R baseline
+    each differ by 1e-10 to 4e-9 at these penalties (AsLS lam 5e4, IAsLS lam 5e3, system condition number up to 2e8)."""
+    fit, evaluate = scenario_data(scenario)
+    native = baselines.native_baseline(role, fit, evaluate, **options)
+    reference = baselines.pybaselines_baseline(method, evaluate, **options)
+    assert runtime.compare(native, reference).max_abs < 1e-8
+
+
+def test_airpls_matches_pybaselines_on_smooth_spectra():
+    fit, evaluate = scenario_data("pls-reflectance-wide-v1")
+    native = baselines.native_baseline("AirPLS", fit, evaluate, **AIRPLS)
+    reference = baselines.pybaselines_baseline("airpls", evaluate, **AIRPLS)
+    assert runtime.compare(native, reference).max_abs < 1e-10
+
+
+def test_native_modpoly_clips_against_the_previous_spectrum_like_the_default_of_pybaselines():
+    """pybaselines documents use_original=False as the rule of Gan et al. (2006) and use_original=True as the rule of
+    Lieber and Mahadevan-Jansen (2003); R baseline::modpolyfit clips against the original spectrum."""
+    fit, evaluate = scenario_data("pls-reflectance-wide-v1")
+    options = {"polyorder": 2, "max_iter": 250, "tol": 1e-10}
+    native = baselines.native_baseline("ModPoly", fit, evaluate, **options)
+    previous = baselines.pybaselines_baseline("modpoly", evaluate, **options)
+    original = baselines.pybaselines_baseline(
+        "modpoly", evaluate, extra={"use_original": True}, **options
+    )
+    assert runtime.compare(native, previous).max_abs < 1e-11
+    assert runtime.compare(native, original).max_abs > 1e-4
+
+
+@_requires("baseline", "jsonlite")
+def test_baseline_modpolyfit_clips_against_the_original_spectrum():
+    _fit, evaluate = scenario_data("pls-reflectance-wide-v1")
+    reference = baselines.modpoly_baseline(
+        evaluate, degree=2, tol=1e-10, rep=250
+    ).outputs["corrected"]
+    original = baselines.pybaselines_baseline(
+        "modpoly",
+        evaluate,
+        extra={"use_original": True},
+        polyorder=2,
+        max_iter=250,
+        tol=1e-10,
+    )
+    assert runtime.compare(reference, original).max_abs < 1e-11

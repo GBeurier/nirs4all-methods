@@ -13,6 +13,7 @@ from benchmarks.cross_binding.published_references import runtime, sources
 
 AIRPLS_AUTHORS_MATLAB = "Octave authors' airPLS.m (Zhang, Chen & Liang 2010)"
 AIRPLS_AUTHORS_R = "R authors' airPLS.R (airPLS 3.0.0)"
+PYBASELINES = "Python pybaselines.Baseline"
 ASLS_BASELINE = "R baseline::baseline(method = 'als')"
 MODPOLY_BASELINE = "R baseline::baseline(method = 'modpolyfit')"
 
@@ -27,6 +28,63 @@ AIRPLS_MAPPING = {
 }
 ASLS_MAPPING = {"lam": "lambda = log10(lam)", "p": "p", "max_iter": "maxit = max_iter"}
 MODPOLY_MAPPING = {"polyorder": "degree", "tol": "tol", "max_iter": "rep"}
+
+
+# pybaselines keyword arguments of each native baseline role (the campaign's matched settings,
+# run_transform_qualification.collect_baselines). Native parameter names are on the left.
+PYBASELINES_MAPPING = {
+    "asls": {
+        "lam": "lam",
+        "p": "p",
+        "max_iter": "max_iter",
+        "tol": "tol",
+        "fixed": {"diff_order": 2},
+    },
+    "arpls": {
+        "lam": "lam",
+        "max_iter": "max_iter",
+        "tol": "tol",
+        "fixed": {"diff_order": 2},
+    },
+    "airpls": {
+        "lam": "lam",
+        "max_iter": "max_iter",
+        "tol": "tol",
+        "fixed": {"diff_order": 2, "normalize_weights": False},
+    },
+    # pybaselines fits the initial weights with a second-order polynomial (no parameter): native polyorder must be 2.
+    "iasls": {
+        "lam": "lam",
+        "p": "p",
+        "lam_1": "lam_1",
+        "diff_order": "diff_order",
+        "max_iter": "max_iter",
+        "tol": "tol",
+        "fixed": {},
+    },
+    "modpoly": {
+        "polyorder": "poly_order",
+        "max_iter": "max_iter",
+        "tol": "tol",
+        "fixed": {"mask_initial_peaks": False},
+    },
+    "imodpoly": {
+        "polyorder": "poly_order",
+        "max_iter": "max_iter",
+        "tol": "tol",
+        "fixed": {"mask_initial_peaks": False, "num_std": 1.0},
+    },
+    "snip": {
+        "max_half_window": "max_half_window",
+        "fixed": {"decreasing": False, "smooth_half_window": None, "filter_order": 2},
+    },
+    "rolling_ball": {
+        "half_window": "half_window",
+        "smooth_half_window": "smooth_half_window",
+        "fixed": {},
+    },
+    "poly": {"polyorder": "poly_order", "fixed": {}},
+}
 
 
 def native_baseline(
@@ -96,3 +154,26 @@ def modpoly_baseline(
 def rows_solved(run: runtime.Run) -> np.ndarray:
     """Rows on which the published code returned a result (it refuses ill-conditioned systems instead of solving them)."""
     return np.isfinite(run.outputs["corrected"]).all(axis=1)
+
+
+def pybaselines_baseline(
+    method: str, evaluate: np.ndarray, *, extra: dict | None = None, **native_options
+) -> np.ndarray:
+    """``row - pybaselines.Baseline().<method>(row, ...)`` for every row, parameters mapped from the native names.
+
+    The published function runs once per row on the regular grid ``x = arange(n)``; its own baseline is subtracted.
+    ``extra`` passes pybaselines options that have no native counterpart (``use_original=True`` clips every ModPoly
+    iteration against the original spectrum, the rule of R ``baseline::modpolyfit``).
+    """
+    from pybaselines import Baseline
+
+    mapping = PYBASELINES_MAPPING[method]
+    if method == "iasls" and native_options.pop("polyorder", 2) != 2:
+        raise ValueError("pybaselines.iasls fixes the initial polynomial order at 2")
+    kwargs = (
+        {mapping[name]: value for name, value in native_options.items()}
+        | mapping["fixed"]
+        | (extra or {})
+    )
+    fit = getattr(Baseline(), method)
+    return np.array([row - fit(row, **kwargs)[0] for row in evaluate])

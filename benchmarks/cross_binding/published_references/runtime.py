@@ -27,6 +27,20 @@ DRIVERS = (
     / "qualification_drivers"
     / "published_references"
 )
+REPO = Path(__file__).resolve().parents[3]
+
+
+def qualification_root() -> Path:
+    """The durable directory of the published-reference environments and authors' sources, outside any repository.
+
+    ``N4M_QUALIFICATION_ENVS`` names it; the default is ``.qualification-envs`` beside the checkouts of the workspace.
+    It holds ``published-sources/`` (the SHA-256 pinned authors' code, see ``sources.py``) and ``pycaltransfer/`` (a
+    Python environment, see ``transfer.py``).
+    """
+    return Path(
+        os.environ.get("N4M_QUALIFICATION_ENVS") or REPO.parent / ".qualification-envs"
+    )
+
 
 # The equivalence budget of the reference model (parity/reference_model.json).
 ATOL = 1e-12

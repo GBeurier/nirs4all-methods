@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Authors' code that has no package index: pinned by SHA-256, never committed, fetched on demand.
 
-Set ``N4M_PUBLISHED_SOURCES`` to a directory (or run ``python -m benchmarks.cross_binding.published_references.sources
-DIRECTORY``) holding the files below at their relative paths. A file with other bytes is refused before an interpreter
-starts, so a result always names the exact published code that produced it.
+The files live in ``published-sources/`` of the qualification directory (``runtime.qualification_root()``, by default
+``.qualification-envs`` beside the checkouts; ``N4M_PUBLISHED_SOURCES`` overrides this one directory). Populate it with
+``python -m benchmarks.cross_binding.published_references.sources`` (an optional argument names another directory).
+A file with other bytes is refused before an interpreter starts, so a result always names the exact published code
+that produced it.
 """
 
 from __future__ import annotations
@@ -14,6 +16,8 @@ import sys
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+
+from benchmarks.cross_binding.published_references import runtime
 
 
 @dataclass(frozen=True)
@@ -59,17 +63,22 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def directory() -> Path:
+    """``N4M_PUBLISHED_SOURCES`` or ``published-sources`` of the qualification directory."""
+    return Path(
+        os.environ.get("N4M_PUBLISHED_SOURCES")
+        or runtime.qualification_root() / "published-sources"
+    )
+
+
 def locate(path: str) -> Path:
-    """The pinned file ``path`` under ``N4M_PUBLISHED_SOURCES``; absent or altered bytes are refused."""
-    root = os.environ.get("N4M_PUBLISHED_SOURCES")
-    if not root:
-        raise ValueError(
-            f"Set N4M_PUBLISHED_SOURCES to a directory holding {path} ({SOURCES[path].provenance})"
-        )
-    file = Path(root) / path
+    """The pinned file ``path`` under :func:`directory`; absent or altered bytes are refused."""
+    root = directory()
+    file = root / path
     if not file.is_file():
         raise ValueError(
-            f"{file} is missing; run python -m benchmarks.cross_binding.published_references.sources {root}"
+            f"{file} is missing ({SOURCES[path].provenance}); run python -m "
+            f"benchmarks.cross_binding.published_references.sources {root}"
         )
     if _sha256(file.read_bytes()) != SOURCES[path].sha256:
         raise ValueError(
@@ -99,4 +108,4 @@ def fetch(directory: Path) -> None:
 
 
 if __name__ == "__main__":
-    fetch(Path(sys.argv[1]))
+    fetch(Path(sys.argv[1]) if len(sys.argv) > 1 else directory())
