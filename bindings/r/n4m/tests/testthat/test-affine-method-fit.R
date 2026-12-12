@@ -47,8 +47,9 @@ test_that("other marked affine methods predict held-out; non-affine methods refu
   Y <- 1.3 + 0.7 * X[, 2L] - 0.4 * X[, 6L]
   held <- X[c(2L, 8L, 17L), , drop = FALSE] + 0.031
   fitted <- n4m_affine_fit("fused_sparse_pls", X, Y, 2L)
-  expected <- c(1.3373539467794611, 1.9377148952044152,
-                0.7544322586932715)
+  # Native Methods 1.7.0 applies simultaneous fused-coefficient updates.
+  expected <- c(1.3369905146534617, 1.937675399275657,
+                0.7538427622119368)
   expect_equal(predict(fitted, held), expected, tolerance = 1e-10)
   expect_equal(as.numeric(n4m_predict(n4m_model_import(
     n4m_affine_model_export(fitted)), held)), expected, tolerance = 1e-10)

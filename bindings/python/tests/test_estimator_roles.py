@@ -374,6 +374,7 @@ def test_cross_language_fixture_states_replay():
         "filters.composite",
         "preprocessing.feature_selection.spectral_encoding",
         "selection.interval_select",
+        "models.pls.kernel_rosipal_trejo",
     }
     assert legacy_methods.isdisjoint(new_methods)
     # Preserve every old fixture packet, except the 20 selectors rewritten to
@@ -400,6 +401,8 @@ def test_cross_language_fixture_states_replay():
     # cpp/tests/test_interval_select_role.cpp and the Python
     # test_selection_interval_select_role.py prove it equals the legacy
     # Selector's kernel call, N4ME replay included.
+    # Rosipal–Trejo kernel PLS has a separate native prediction and replay
+    # qualification in cpp/tests/test_estimator.cpp.
     assert legacy_methods | new_methods == {
         m for m, c in _REGISTRY.items() if issubclass(c, roles.NativeEstimator)
     }
@@ -522,6 +525,8 @@ def reference_selector(cls, est):
             continue
         if name == "rank_method":
             value = ("vip", "coefficient", "selectivity_ratio").index(value)
+        if name == "threshold_mode":
+            value = est._enum_choices[name].index(value)
         if name in {
             "min_features",
             "min_size",

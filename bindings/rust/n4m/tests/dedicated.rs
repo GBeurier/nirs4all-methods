@@ -466,10 +466,10 @@ fn regression_scores() {
         [scaled.r2_significand, f64::from(scaled.r2_exponent)],
         list("scaled_r2").as_slice()
     );
-    assert!(regression_scores(&ctx, &[1.0, 1.0], &[2.0, 2.0])
-        .unwrap()
-        .r2_significand
-        .is_nan());
+    let imperfect = regression_scores(&ctx, &[1.0, 1.0], &[2.0, 2.0]).unwrap();
+    assert_eq!((imperfect.r2_significand, imperfect.r2_exponent), (0.0, 0));
+    let perfect = regression_scores(&ctx, &[1.0, 1.0], &[1.0, 1.0]).unwrap();
+    assert_eq!((perfect.r2_significand, perfect.r2_exponent), (1.0, 0));
     println!("N4M_DIAGNOSTIC_DELTA diagnostics.regression_scores {error:.17e}");
 }
 

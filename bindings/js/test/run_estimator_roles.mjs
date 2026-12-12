@@ -77,7 +77,9 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
     // test_role_pipeline.cpp::test_spectral_encoder_role proves it equals the encoder handle.
     "preprocessing.feature_selection.spectral_encoding",
     // The fixed-window selector role (ABI 2.28) uses the existing interval scan.
-    "selection.interval_select"];
+    "selection.interval_select",
+    // The Rosipal–Trejo role has its own native prediction and replay tests.
+    "models.pls.kernel_rosipal_trejo"];
 const newProcedures = ["aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", "utilities.finite_column_quantiles", "utilities.ragged_summary",
     "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
     "diagnostics.spectral_population_events_qc",
@@ -146,11 +148,11 @@ for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fi
         } else {
             assert.equal(typeof est.predict, "undefined", `${c.method_id} must not predict`);
         }
-        if (fresh.selected_indices) assert.deepEqual(est.selectedIndices(), fresh.selected_indices);
+        if (c.selected_indices) assert.deepEqual(est.selectedIndices(), c.selected_indices);
         if (c.classes) checkClassifier(est, c, REPLAY_TOL, c.method_id);
         checkMask(est, c, c.method_id);
-        if (fresh.transform) {
-            close(est.transform(xTest).data, fresh.transform.flat(), REPLAY_TOL, `${c.method_id} transform`);
+        if (c.transform) {
+            close(est.transform(xTest).data, c.transform.flat(), REPLAY_TOL, `${c.method_id} transform`);
         } else {
             assert.equal(typeof est.transform, "undefined", `${c.method_id} must not transform`);
         }
@@ -191,10 +193,10 @@ for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fi
             expectedPredict = n4m.predictModel(reference, xTest).data;
         }
         if (c.predict) close(fitted.predict(fitEval).data, expectedPredict, 1e-9, `${c.method_id} JS fit`);
-        if (c.selected_indices) {
-            assert.deepEqual(fitted.selectedIndices(), c.selected_indices, `${c.method_id} JS fit`);
+        if (fresh.selected_indices) {
+            assert.deepEqual(fitted.selectedIndices(), fresh.selected_indices, `${c.method_id} JS fit`);
         }
-        if (c.transform) close(fitted.transform(xTest).data, c.transform.flat(), 1e-9, `${c.method_id} JS fit`);
+        if (fresh.transform) close(fitted.transform(fitEval).data, fresh.transform.flat(), 1e-9, `${c.method_id} JS fit`);
     } finally {
         fitted.dispose();
     }

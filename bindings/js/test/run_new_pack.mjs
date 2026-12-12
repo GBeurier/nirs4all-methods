@@ -64,8 +64,8 @@ const o2Pred = n4m.predictModel(o2, X)
 const o2FirstTarget = Array.from({ length: n }, (_, i) => o2Pred.data[q * i])
 ok(finite(o2Pred.data) && corr(o2FirstTarget) > 0.1, `O2PLS predictions are nondegenerate (r=${corr(o2FirstTarget).toFixed(3)})`)
 
-// MB-PLS must preserve the declared block partition. This fixture is the
-// independent R/Python n4m held-out oracle, not an in-sample fit check.
+// MB-PLS must preserve the declared block partition. The held-out oracle is
+// the native C ABI fit with the Methods 1.7.0 Westerhuis block weighting.
 const mbN = 21, mbP = 12
 const mbXData = new Float64Array(mbN * mbP)
 const mbYData = new Float64Array(mbN)
@@ -84,9 +84,9 @@ for (const [row, source] of [1, 7, 16].entries()) {
 }
 const mb = n4m.fitModel('MBPLS', mbX, mbY, 2, [4, 4, 4])
 const mbPred = n4m.predictModel(mb, { data: mbHeldData, rows: 3, cols: mbP }).data
-const mbOracle = [1.3614391588922699, 2.033212108151359, 0.7661914180346159]
+const mbOracle = [1.3180900068662502, 2.032086015882265, 0.7167127107358867]
 ok(mb.intercept !== null && mbPred.every((value, i) => Math.abs(value - mbOracle[i]) < 1e-10),
-   'MBPLS block-aware held-out predictions match R/Python n4m')
+   'MBPLS block-aware held-out predictions match native n4m')
 for (const blocks of [[], [12], [4, 4, 5]]) {
   let rejected = false
   try { n4m.fitModel('MBPLS', mbX, mbY, 2, blocks) } catch { rejected = true }

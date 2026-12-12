@@ -155,7 +155,9 @@ if (childIndex < 0 && !process.argv.includes("--parity")) {
             ok(m._n4m_estimator_predict(ctx, robust, X.view, predictions.view), "valid robust PLS predict");
             assert(Array.from(m.HEAPF64.subarray(predictions.data / 8, predictions.data / 8 + 6)).every(Number.isFinite));
             valid.push({ id: "review-robust-pls-5", bytes: bytes(predictions) });
-            const selector = estimator("selection.vip_spa", { top_k: 2, n_components: 2 });
+            const selector = estimator("selection.vip_spa", {
+                m_min: 2, m_max: 2, n_components: 2, elimination: false,
+            });
             ok(fit(selector, inputs(X, Y)), "valid vip_spa fit");
             const columns = allocate(8);
             ok(m._n4m_estimator_transform_cols(selector, columns), "valid selector width");
@@ -184,7 +186,7 @@ if (childIndex < 0 && !process.argv.includes("--parity")) {
         }
         else if (["snv", "selector", "linear"].includes(name)) {
             const routes = { snv: ["preprocessing.scatter.snv", "ddof"],
-                selector: ["selection.vip_spa", "top_k"],
+                selector: ["selection.vip_spa", "m_min"],
                 linear: ["models.regularized.robust_pls", "max_irls_iter"] };
             const [id, parameter] = routes[name];
             for (const v of overflows) {

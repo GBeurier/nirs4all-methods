@@ -505,9 +505,11 @@ def test_true_lof_reuses_native_kernel_and_matches_independent_sklearn(
         numeric=[("local outlier factors", values(out, "lof"), expected, 1e-9, 1e-9)],
     )
     assert out["effective_neighbors"] == 7
-    degenerate = run("local_density", np.ones((5, 3)))
-    assert "lof_values" not in degenerate
-    assert_array_equal(degenerate["lof_status"], [4] * 5)
+    duplicates = np.ones((5, 3))
+    duplicate_reference = LocalOutlierFactor(n_neighbors=4).fit(duplicates)
+    repeated = run("local_density", duplicates)
+    assert_array_equal(values(repeated, "lof"), -duplicate_reference.negative_outlier_factor_)
+    assert_array_equal(repeated["lof_status"], [0] * 5)
 
 
 def test_frozen_pca_reference_exports_no_truncated_full_moments(measure):

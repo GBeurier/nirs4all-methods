@@ -262,6 +262,10 @@ def test_the_window_generator_and_the_selector_keep_distinct_parameters():
         "interval_width",
         "interval_step",
         "cv",
+        "profile",
+        "component_selection",
+        "max_steps",
+        "full_path",
     }
     x, _ = design(51, 36, 16)
     # The generator reads no response: it concatenates every window, the last truncated.

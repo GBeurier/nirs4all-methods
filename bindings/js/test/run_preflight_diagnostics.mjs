@@ -107,7 +107,8 @@ console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.adjusted_rand_index ${Math.max(...
     const large = 2 ** fixture.scaled_forecast_exponent;
     const scaled = score([0, 2 ** fixture.scaled_y_exponent], [large, large]);
     assert.deepEqual([scaled.r2, scaled.r2Exponent], fixture.scaled_r2);
-    assert.ok(Number.isNaN(score([1, 1], [2, 2]).r2));
+    assert.equal(score([1, 1], [2, 2]).r2, 0);
+    assert.equal(score([1, 1], [1, 1]).r2, 1);
     console.log(`N4M_DIAGNOSTIC_DELTA diagnostics.regression_scores ${maxError}`);
 }
 {
@@ -1519,7 +1520,7 @@ for (const k of [-200, 0, 200]) {
 const shiftedScores = statsRegressionScores(new Float64Array([1, 2, 3, 4].map((v) => v + 2 ** 52)),
     new Float64Array([1, 3, 3, 2].map((v) => v + 2 ** 52)));
 assert.equal(shiftedScores.r2, 0);
-assert.ok(Number.isNaN(statsRegressionScores(new Float64Array([2, 2]), new Float64Array([1, 3])).r2));
+assert.equal(statsRegressionScores(new Float64Array([2, 2]), new Float64Array([1, 3])).r2, 0);
 // R^2 beyond the double range inside the domain (same oracle as the C++ test):
 // SSE/SST = 2^1024 exactly, published as -0.5 * 2^1025, never -Infinity.
 const huge2 = statsRegressionScores(new Float64Array([2 ** -255, 2 ** -254]),

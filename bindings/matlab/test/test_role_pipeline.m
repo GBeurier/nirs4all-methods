@@ -261,8 +261,8 @@ fprintf('MATLAB/Octave native RolePipeline lifecycle, operations and N4ME OK\n')
 end
 
 function external_parameter_and_encoder()
-% ABI 2.28: EPO fitted on the measured d of each row and applied with the d
-% of new rows; the spectral encoding role scores like n4m.LVSE / n4m.GCU.
+% EPO fits the projection from the measured d of each calibration row.
+% The spectral encoding role scores like n4m.LVSE / n4m.GCU.
 rng(31);
 X = randn(30, 6); y = randn(30, 1); Xn = randn(5, 6);
 d = 0.1 * y + 0.05 * mod((0:29)', 7); dn = 0.3 - 0.11 * (0:4)';
@@ -273,7 +273,10 @@ explicit = n4m.RolePipeline(steps); explicit.fit(X, y, struct('external_paramete
 assert(isequal(explicit.exportStates(), derived.exportStates()));
 measured = n4m.RolePipeline(steps); measured.fit(X, y, struct('external_parameter', d));
 withD = measured.transformWithInputs(Xn, struct('external_parameter', dn));
-assert(isequal(size(withD), size(Xn)) && ~isequal(withD, measured.transform(Xn)));
+assert(isequal(size(withD), size(Xn)) && isequal(withD, measured.transform(Xn)));
+direction = (d - mean(d))' * (X - mean(X, 1));
+direction = direction / norm(direction);
+assert_close(withD, Xn - ((Xn - mean(X, 1)) * direction') * direction);
 assert(isequal(measured.transformWithInputs(Xn, struct()), measured.transform(Xn)));
 expect_refusal(@() measured.transformWithInputs(Xn, struct('external_parameter', dn(2:end))), ...
     'external_parameter');
@@ -418,7 +421,8 @@ end
 function selected_columns()
 X = [1 0 2; 0 1 -1; -1 0 1; 0 -1 1; 1 1 1; -1 -1 -2];
 Y = [2; 3; -2; -3; 5; -5];
-selector = step('selection.spa', struct('top_k', 2, 'n_components', 1));
+selector = step('selection.variable_select', ...
+    struct('top_k', 2, 'n_components', 1, 'rank_method', 'coefficient'));
 steps = {selector, step('models.regularized.ridge', struct('alpha', 0.1))};
 model = n4m.RolePipeline(steps);
 model.fit(X, Y);

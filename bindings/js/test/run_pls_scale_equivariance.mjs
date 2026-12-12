@@ -4,12 +4,14 @@
 // Fitting X 2^k, Y 2^m must predict exactly 2^m times the base predictions,
 // which match independent references fitted on the base data and rescaled
 // analytically: scikit-learn 1.7.2 PLSRegression(n_components=3, scale=False)
-// (one target: every solver; two targets: NIPALS), PCA(n_components=3,
+// (one target: every solver), PCA(n_components=3,
 // svd_solver="full") + LinearRegression (PCR), and NumPy 2.2.6 analytic
 // two-target references (exact-singular-vector regression deflation, de Jong
-// SIMPLS). scikit-learn's own absolute epsilons collapse its fit at Y 2^-60,
+// SIMPLS). The Methods 1.7.0 native NIPALS fit uses converged leading
+// directions and agrees with the exact two-target reference. scikit-learn's
+// own absolute epsilons collapse its fit at Y 2^-60,
 // so only its base-scale fit is a valid oracle. The roles expose no solver
-// tolerance, so the iterative two-target solvers stop at their default
+// tolerance, so some iterative two-target solvers stop at their default
 // convergence tolerance short of the analytic limit (the C++ sweep in
 // cpp/tests/test_models_pls.cpp checks that limit at tight tolerance).
 
@@ -35,10 +37,11 @@ const Y2 = [
 // scikit-learn coefficients, p x q row-major.
 const PLS_Y1 = [0.4957614061724583, -1.381677405563282, 0.514726893875039,
     2.580185279507641, -1.2169935455968648, 2.4340614676208925];
-const PLS_Y2 = [
-    0.4974189994656632, 2.5053049800839355, -1.280755699988794, 0.38069069715328074,
-    0.38849543933311187, -0.6375453772329983, 2.6515591799941225, -0.5923586761548153,
-    -1.2747648115664545, -0.13006086448726156, 2.4360684738591836, 0.3755339509000017];
+// Native Methods 1.7.0 NIPALS coefficients, p x q row-major.
+const NIPALS_Y2 = [
+    0.49739339478109756, 2.505295583249074, -1.2807422950667675, 0.38070661558248853,
+    0.3885082082101657, -0.6375563871303571, 2.6515308894066, -0.5923601186786199,
+    -1.2747727137298934, -0.1300636165886846, 2.4360764274911917, 0.3755312787663399];
 const PCR_Y1 = [-1.2920592892405545, -0.8219629954140479, 1.0849870020018448,
     1.2297408628741708, -1.3908828952499102, 1.37521377329476];
 const PCR_Y2 = [
@@ -93,7 +96,7 @@ const exponents = [0, 30, -30, 60, -60, 200, -200];
 const cases = [
     ["pcr y1", n4m.PCR, {}, Y1, 1, PCR_Y1, 1e-10],
     ["pcr y2", n4m.PCR, {}, Y2, 2, PCR_Y2, 1e-10],
-    ["nipals y2", n4m.PLSRegression, { solver: "nipals" }, Y2, 2, PLS_Y2, 1e-10],
+    ["nipals y2", n4m.PLSRegression, { solver: "nipals" }, Y2, 2, NIPALS_Y2, 1e-10],
     ["simpls y2", n4m.PLSRegression, { solver: "simpls" }, Y2, 2, SIMPLS_Y2, 1e-10],
     ["svd y2", n4m.PLSRegression, { solver: "svd" }, Y2, 2, EXACT_Y2, 1e-10],
     // Default convergence tolerance (see header): observed 1.2e-10, 5.1e-6,
@@ -104,6 +107,7 @@ const cases = [
     ["power y2", n4m.PLSRegression, { solver: "power" }, Y2, 2, EXACT_Y2, 1e-6],
     ["randomized_svd y2", n4m.PLSRegression, { solver: "randomized_svd" }, Y2, 2, EXACT_Y2, 1e-5],
 ];
+NIPALS_Y2.forEach((value, i) => assert.ok(Math.abs(value - EXACT_Y2[i]) <= 1e-10));
 for (const solver of ["nipals", "simpls", "orthogonal_scores", "kernel_algorithm", "wide_kernel",
                       "svd", "power", "randomized_svd"]) {
     cases.push([`${solver} y1`, n4m.PLSRegression, { solver }, Y1, 1, PLS_Y1, 1e-10]);
