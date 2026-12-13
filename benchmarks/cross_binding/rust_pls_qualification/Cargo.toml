@@ -20,6 +20,6 @@ required-features = ["split-pipeline"]
 nirs4all = { version = ">=0.7, <0.8", default-features = false }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
-n4m = { version = ">=0.6, <0.7", default-features = false }
+n4m = { version = ">=0.7, <0.8", default-features = false }
 
 [workspace]

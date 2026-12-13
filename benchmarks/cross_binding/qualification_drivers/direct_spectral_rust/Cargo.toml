@@ -14,7 +14,7 @@ methods-dynamic = ["n4m/dynamic"]
 methods-linked = ["n4m/linked"]
 
 [dependencies]
-n4m = { version = ">=0.6, <0.7", default-features = false }
+n4m = { version = ">=0.7, <0.8", default-features = false }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [workspace]

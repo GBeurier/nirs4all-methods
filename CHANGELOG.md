@@ -23,7 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 Methods 1.7.0 changes numerical results for the profiles below. The release
 uses ABI 2.29.0 with the additive EPO and conditional-input symbols, the
 `draws` fit input and the `_v2` entry points of the stochastic PLS selectors
-documented in the [ABI changes log](docs/abi/changes_log.md).
+documented in the [ABI changes log](docs/abi/changes_log.md). The Rust crate
+advances to `n4m` 0.7.0 for ABI 2.29, including the updated `MethodInfo` and
+`FitInputs` types.
 
 ### Added
 

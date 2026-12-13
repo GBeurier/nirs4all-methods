@@ -12,7 +12,7 @@ methods-linked = ["nirs4all/methods-linked", "n4m/linked"]
 
 [dependencies]
 dag-ml-core = ">=0.8, <0.9"
-n4m = { version = ">=0.6, <0.7", default-features = false }
+n4m = { version = ">=0.7, <0.8", default-features = false }
 nirs4all = { version = ">=0.7, <0.8", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
