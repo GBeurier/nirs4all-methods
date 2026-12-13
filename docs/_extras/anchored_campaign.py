@@ -808,6 +808,7 @@ SECONDARY_STATUS = {
 PRIMARY_BASIS = {
     "authors-code": "Authors' implementation of the cited method",
     "established-package": "Established published implementation",
+    "published-source": "Published source implementation",
     "composed-primitives": "Reviewed composition of published primitives",
     "analytic-witness": "Analytic witness of an original n4m method",
 }
