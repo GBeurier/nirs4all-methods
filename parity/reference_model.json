@@ -4098,7 +4098,7 @@
      "draws": "injection-required",
      "modes": [
       "cli",
-      "n4a"
+      "in-n4a"
      ],
      "divergence": "nirapi fits the sampled wavelengths against each other, scores a fixed predictor, votes only for sampled variables and uses a different weighted center and scale.",
      "note": "MIT, pinned at 19dab21d87528fd3e9da4fed2c2294d882289737. With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
