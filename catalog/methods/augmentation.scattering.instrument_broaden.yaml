@@ -20,17 +20,21 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "SciPy"
+      version: "1.17.1"
+      function: "scipy.ndimage.gaussian_filter1d"
+      doi_or_url: "https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.gaussian_filter1d.html"
   tolerances: []
   profiles:
-    - id: "fixed_gaussian_impulse_v1"
+    - id: "published_stochastic_v1"
       operation: "augment"
-      kind: "analytic_witness"
-      reference: "scipy.ndimage.gaussian_filter1d with standard FWHM-to-sigma conversion and four-sigma truncation."
-      scenario: "Two isolated impulses away from boundaries on a 1 nm regular axis; fixed 4 nm FWHM."
-      output: "Entire broadened responses and conservation of each impulse amplitude integral."
-      metric: "Absolute tolerance 2e-15."
-      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_fixed_instrument_broadening_matches_scipy_gaussian_impulse"
+      kind: "independent_reference"
+      reference: "scipy.ndimage.gaussian_filter1d 1.17.1."
+      scenario: "Fixed FWHM on a regular unit or 1.5-unit grid. Sigma is FWHM / (spacing * 2 * sqrt(2*log(2))). Use reflect padding and four-sigma truncation."
+      output: "Transformed spectra."
+      metric: "3 cases, maximum absolute 4.44e-16 and relative 1.87e-13."
+      test: "benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_instrument_broaden"
 bench:
   bench_id: "augmentation.scattering.instrument_broaden"
   registry_entry: null
@@ -38,7 +42,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "No published implementation verified. The nirs4all 1.7.0 `InstrumentalBroadeningAugmenter` operator is a secondary (unqualified). Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "Fixed FWHM on a regular unit or 1.5-unit grid. Sigma is FWHM / (spacing * 2 * sqrt(2*log(2))). Use reflect padding and four-sigma truncation. 3 cases, maximum absolute 4.44e-16 and relative 1.87e-13."
 c_surface:
   - "n4m_augmentation_instrument_broaden_apply"
   - "n4m_augmentation_instrument_broaden_create"

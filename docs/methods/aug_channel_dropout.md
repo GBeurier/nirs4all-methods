@@ -59,12 +59,15 @@ The ABI-2 implementation is the `n4m_augmentation_channel_dropout_*` lifecycle i
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/spectral/channel_dropout.h
 
-
 ## Qualification
 
-No published implementation verified.
+Primary reference: albumentations.PixelDropout 2.0.8.
+Zero replacement on two-dimensional uint8 image values mapped losslessly to float64, p=1, drop_value=0, shared PCG64 seed. Native linear interpolation has no matching PixelDropout mode.
 
 - Secondary: nirs4all.operators.augmentation.spectral.ChannelDropout 1.7.0 (`unqualified`).
+
+3 cases, exact spectra and masks.
+`benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_channel_dropout`
 
 
 ---

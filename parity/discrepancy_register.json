@@ -4519,6 +4519,204 @@
    "compatibility_requirement": "Compare RI, coefficient moments and the signed rank. The native absolute-RI support is a separate analytic policy.",
    "magnitude": "Signed rank exact in two replays. Maximum absolute RI difference 2.84217e-14.",
    "reproduction": "benchmarks/cross_binding/tests/test_qualify_selector_published.py::test_stability_libpls_mcuvepls"
+  },
+  {
+   "id": "linear-drift-symmetric-linear-coefficients",
+   "method_id": "augmentation.drift.linear_drift",
+   "implementation": {
+    "package": "chemotools",
+    "version": "0.0.0+c7a53094c3",
+    "function": "chemotools.augmentation.ScatterShift",
+    "language": "Python"
+   },
+   "reference_id": "python-chemotools-scattershift-linear",
+   "cited_paper": null,
+   "aspect": "symmetric linear coefficients",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The pinned class documents the order and symmetric coefficient scale. https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/augmentation/_scatter_shift.py",
+   "paper_rule": "Offset and index slope have independent configurable bounds.",
+   "implemented_rule": "A common symmetric bound sets the offset and normalized-axis slope.",
+   "native_compatibility": {
+    "mapping": "Set offset to the recorded constant and slope to the recorded linear coefficient times 2/(p−1)."
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "2 cases, maximum absolute 4.44e-16 and relative 6.74e-15.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_scatter_shift",
+   "implementation_kind": "third-party"
+  },
+  {
+   "id": "poly-drift-symmetric-polynomial-coefficients",
+   "method_id": "augmentation.drift.poly_drift",
+   "implementation": {
+    "package": "chemotools",
+    "version": "0.0.0+c7a53094c3",
+    "function": "chemotools.augmentation.ScatterShift",
+    "language": "Python"
+   },
+   "reference_id": "python-chemotools-scattershift-polynomial",
+   "cited_paper": null,
+   "aspect": "symmetric polynomial coefficients",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The pinned class documents a common additive scale for random polynomial coefficients. https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/augmentation/_scatter_shift.py",
+   "paper_rule": "Each coefficient can have unequal and asymmetric limits.",
+   "implemented_rule": "One common symmetric scale is used for every coefficient.",
+   "native_compatibility": {
+    "mapping": "Use common symmetric bounds and set both limits to the recorded coefficients during replay."
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "2 cases, maximum absolute 2.22e-16 and relative 4.80e-16.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_scatter_shift",
+   "implementation_kind": "third-party"
+  },
+  {
+   "id": "scatter-sim-msc-symmetric-affine-scatter",
+   "method_id": "augmentation.scattering.scatter_sim_msc",
+   "implementation": {
+    "package": "chemotools",
+    "version": "0.0.0+c7a53094c3",
+    "function": "chemotools.augmentation.ScatterShift",
+    "language": "Python"
+   },
+   "reference_id": "python-chemotools-scattershift-affine",
+   "cited_paper": null,
+   "aspect": "symmetric affine scatter",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The pinned class documents uniform additive and multiplicative bounds. https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/augmentation/_scatter_shift.py",
+   "paper_rule": "Native allows independent asymmetric gain and offset bounds.",
+   "implemented_rule": "The respective intervals are symmetric about one and zero.",
+   "native_compatibility": {
+    "mapping": "Set equal lower and upper bounds to the recorded gain and offset for each row."
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "2 cases, exact spectra.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_scatter_shift",
+   "implementation_kind": "third-party"
+  },
+  {
+   "id": "instrument-broaden-fixed-gaussian-width",
+   "method_id": "augmentation.scattering.instrument_broaden",
+   "implementation": {
+    "package": "SciPy",
+    "version": "1.17.1",
+    "function": "scipy.ndimage.gaussian_filter1d",
+    "language": "Python"
+   },
+   "reference_id": "python-scipy-gaussian-filter1d-broadening",
+   "cited_paper": null,
+   "aspect": "fixed gaussian width",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The SciPy API describes sigma, reflect padding and truncate. https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.gaussian_filter1d.html",
+   "paper_rule": "Native can apply one fixed FWHM or sample a range.",
+   "implemented_rule": "The filter accepts a fixed standard deviation in index units.",
+   "native_compatibility": {
+    "mapping": "use_fwhm_range=false and supply a regular axis."
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "3 cases, maximum absolute 4.44e-16 and relative 1.87e-13.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_instrument_broaden",
+   "implementation_kind": "third-party"
+  },
+  {
+   "id": "unsharp-mask-fixed-unsharp-amount",
+   "method_id": "augmentation.spectral.unsharp_mask",
+   "implementation": {
+    "package": "scikit-image",
+    "version": "0.25.2",
+    "function": "skimage.filters.unsharp_mask",
+    "language": "Python"
+   },
+   "reference_id": "python-skimage-unsharp-mask",
+   "cited_paper": null,
+   "aspect": "fixed unsharp amount",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The scikit-image API documents radius, fixed amount and preserve_range. https://scikit-image.org/docs/0.25.x/api/skimage.filters.html#skimage.filters.unsharp_mask",
+   "paper_rule": "Native supports per-spectrum random amounts and explicit kernel width.",
+   "implemented_rule": "A fixed amount and an internally truncated Gaussian define the stock filter.",
+   "native_compatibility": {
+    "mapping": "Set amount_lo=amount_hi and select the matching odd kernel_width."
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "3 cases, maximum absolute 8.88e-16 and relative 1.20e-14.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_unsharp_mask",
+   "implementation_kind": "third-party"
+  },
+  {
+   "id": "gauss-jitter-torchvision-sigma-scope",
+   "method_id": "augmentation.spectral.gauss_jitter",
+   "implementation": {
+    "package": "torchvision",
+    "version": "0.25.0+cpu",
+    "function": "torchvision.transforms.v2.GaussianBlur",
+    "language": "Python"
+   },
+   "reference_id": "python-torchvision-gaussian-blur",
+   "cited_paper": null,
+   "aspect": "torchvision sigma scope",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The Torchvision API documents uniform sigma per transform call and reflection padding. https://docs.pytorch.org/vision/0.25/generated/torchvision.transforms.v2.GaussianBlur.html",
+   "paper_rule": "Native draws one sigma per spectrum using PCG64.",
+   "implemented_rule": "The transform samples one sigma for its entire call using Torch RNG.",
+   "native_compatibility": {
+    "mapping": "Use one reference call per row and set sigma_lo=sigma_hi to that recorded sigma."
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "2 cases, maximum absolute 3.33e-16 and relative 7.27e-15.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_gauss_jitter",
+   "implementation_kind": "third-party"
+  },
+  {
+   "id": "channel-dropout-zero-only-pixel-dropout",
+   "method_id": "augmentation.spectral.channel_dropout",
+   "implementation": {
+    "package": "Albumentations",
+    "version": "2.0.8",
+    "function": "albumentations.PixelDropout",
+    "language": "Python"
+   },
+   "reference_id": "python-albumentations-pixel-dropout",
+   "cited_paper": null,
+   "aspect": "zero only pixel dropout",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "PixelDropout documents dropout probability and replacement values. https://albumentations.ai/docs/api-reference/albumentations/augmentations/dropout/transforms/",
+   "paper_rule": "Native supports zero and linear interpolation fill.",
+   "implemented_rule": "PixelDropout replaces entries with a configured value or random values.",
+   "native_compatibility": {
+    "mapping": "mode=zero, drop_value=0, p=1, seed with the same PCG64 stream."
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "3 cases, exact spectra and masks.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_channel_dropout",
+   "implementation_kind": "third-party"
+  },
+  {
+   "id": "random-x-op-imgaug-addition-precision",
+   "method_id": "augmentation.random.random_x_op",
+   "implementation": {
+    "package": "imgaug",
+    "version": "0.4.0",
+    "function": "imgaug.augmenters.AddElementwise",
+    "language": "Python"
+   },
+   "reference_id": "python-imgaug-add-elementwise",
+   "cited_paper": null,
+   "aspect": "imgaug addition precision",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The API documents supported dtypes but does not state the resulting size of binary32 rounding differences. https://imgaug.readthedocs.io/en/latest/source/api_augmenters_arithmetic.html#imgaug.augmenters.arithmetic.AddElementwise",
+   "paper_rule": "Native adds realized operands in binary64.",
+   "implemented_rule": "The float32 image path rounds its result to binary32; imgaug does not offer a matching float64 image path.",
+   "native_compatibility": null,
+   "compatibility_status": "not-reproducible-yet",
+   "magnitude": "FAIL in both cases at the common budget. Max absolute 8.94e-8, max relative 5.84e-8. Casting final native results to float32 matches imgaug exactly.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_random_x_op",
+   "implementation_kind": "third-party"
   }
  ]
 }

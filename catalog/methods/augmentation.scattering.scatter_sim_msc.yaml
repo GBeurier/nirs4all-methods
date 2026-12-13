@@ -20,9 +20,21 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "chemotools"
+      version: "0.0.0+c7a53094c3"
+      function: "chemotools.augmentation.ScatterShift"
+      doi_or_url: "https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/augmentation/_scatter_shift.py"
   tolerances: []
   profiles:
+    - id: "published_stochastic_v1"
+      operation: "augment"
+      kind: "independent_reference"
+      reference: "chemotools.augmentation.ScatterShift 0.0.0+c7a53094c3."
+      scenario: "Order 0, additive bounds symmetric about zero, gains symmetric about one. Replay using a_low=a_high and b_low=b_high set to each row's original draws."
+      output: "Transformed spectra."
+      metric: "2 cases, exact spectra."
+      test: "benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_scatter_shift"
     - id: "seeded_numerical_reference_v1"
       operation: "augment"
       kind: "analytic_witness"
@@ -38,7 +50,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "No published implementation verified. The nirs4all 1.7.0 `ScatterSimulationMSC` operator is a secondary (unqualified). Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "Order 0, additive bounds symmetric about zero, gains symmetric about one. Replay using a_low=a_high and b_low=b_high set to each row's original draws. 2 cases, exact spectra."
 c_surface:
   - "n4m_augmentation_scatter_sim_msc_apply"
   - "n4m_augmentation_scatter_sim_msc_create"

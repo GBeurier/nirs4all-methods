@@ -61,12 +61,15 @@ The ABI-2 implementation is the `n4m_augmentation_scatter_sim_msc_*` lifecycle i
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/scattering/scatter_sim_msc.h; https://doi.org/10.1366/0003702854248656
 
-
 ## Qualification
 
-No published implementation verified.
+Primary reference: chemotools.augmentation.ScatterShift 0.0.0+c7a53094c3.
+Order 0, additive bounds symmetric about zero, gains symmetric about one. Replay using a_low=a_high and b_low=b_high set to each row's original draws.
 
 - Secondary: nirs4all.operators.augmentation.spectral.ScatterSimulationMSC 1.7.0 (`unqualified`).
+
+2 cases, exact spectra.
+`benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_scatter_shift`
 
 
 ---

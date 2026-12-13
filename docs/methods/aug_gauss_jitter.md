@@ -60,12 +60,15 @@ The ABI-2 implementation is the `n4m_augmentation_gauss_jitter_*` lifecycle in l
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/spectral/gauss_jitter.h
 
-
 ## Qualification
 
-No published implementation verified.
+Primary reference: torchvision.transforms.v2.GaussianBlur 0.25.0+cpu.
+One float64 spectrum per invocation with a horizontal odd-width kernel, reflection without repeating endpoints, and Torch's recorded sigma. Native replay uses sigma_lo=sigma_hi for each row.
 
 - Secondary: nirs4all.operators.augmentation.spectral.GaussianSmoothingJitter 1.7.0 (`unqualified`).
+
+2 cases, maximum absolute 3.33e-16 and relative 7.27e-15.
+`benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_gauss_jitter`
 
 
 ---

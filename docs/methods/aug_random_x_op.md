@@ -60,12 +60,15 @@ The ABI-2 implementation is the `n4m_augmentation_random_x_op_*` lifecycle in li
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/random/random_x_op.h
 
-
 ## Qualification
 
-No published implementation verified.
+Primary reference: imgaug.augmenters.AddElementwise 0.4.0.
+AddElementwise with a continuous Uniform parameter on float32 images in a NumPy 1.26.4 environment. Native float64 operands are exact promotions of the image and captured samples. Multiplication and subtraction are outside this primary's profile.
 
 - Secondary: nirs4all.operators.augmentation.random.Random_X_Operation 1.7.0 (`unqualified`).
+
+FAIL in both cases at the common budget. Max absolute 8.94e-8, max relative 5.84e-8. Casting final native results to float32 matches imgaug exactly.
+`benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_random_x_op`
 
 
 ---

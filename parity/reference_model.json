@@ -152,7 +152,16 @@
   },
   "augmentation.drift.linear_drift": {
    "stochastic": true,
-   "primary": null,
+   "primary": {
+    "id": "python-chemotools-scattershift-linear",
+    "language": "Python",
+    "implementation": "chemotools.augmentation.ScatterShift",
+    "version": "0.0.0+c7a53094c3",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "domain": "Order 1, gain one, symmetric polynomial coefficients with common scale s, at least two channels. Replay each row's offset and slope using equal lower and upper bounds. Convert the normalized slope by 2/(p-1).",
+    "provenance": "2 cases, maximum absolute 4.44e-16 and relative 6.74e-15."
+   },
    "secondaries": [
     {
      "id": "python-nirs4all-linearbaselinedrift",
@@ -166,8 +175,7 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
-   ],
-   "no_reference": "No published implementation verified."
+   ]
   },
   "augmentation.drift.path_length": {
    "stochastic": true,
@@ -190,7 +198,16 @@
   },
   "augmentation.drift.poly_drift": {
    "stochastic": true,
-   "primary": null,
+   "primary": {
+    "id": "python-chemotools-scattershift-polynomial",
+    "language": "Python",
+    "implementation": "chemotools.augmentation.ScatterShift",
+    "version": "0.0.0+c7a53094c3",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "domain": "Order 3, gain one, all coefficients in one symmetric interval. Replay each row with coeff_min and coeff_max set to its recorded coefficients in increasing-power order.",
+    "provenance": "2 cases, maximum absolute 2.22e-16 and relative 4.80e-16."
+   },
    "secondaries": [
     {
      "id": "python-nirs4all-polynomialbaselinedrift",
@@ -204,8 +221,7 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
-   ],
-   "no_reference": "No published implementation verified."
+   ]
   },
   "augmentation.edge_artifacts.detector_rolloff": {
    "stochastic": true,
@@ -477,7 +493,16 @@
   },
   "augmentation.random.random_x_op": {
    "stochastic": true,
-   "primary": null,
+   "primary": {
+    "id": "python-imgaug-add-elementwise",
+    "language": "Python",
+    "implementation": "imgaug.augmenters.AddElementwise",
+    "version": "0.4.0",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "domain": "AddElementwise with a continuous Uniform parameter on float32 images in a NumPy 1.26.4 environment. Native float64 operands are exact promotions of the image and captured samples. Multiplication and subtraction are outside this primary's profile.",
+    "provenance": "FAIL in both cases at the common budget. Max absolute 8.94e-8, max relative 5.84e-8. Casting final native results to float32 matches imgaug exactly."
+   },
    "secondaries": [
     {
      "id": "python-nirs4all-random-x-operation",
@@ -491,8 +516,7 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
-   ],
-   "no_reference": "No published implementation verified."
+   ]
   },
   "augmentation.random.rotate_translate": {
    "stochastic": true,
@@ -572,7 +596,16 @@
   },
   "augmentation.scattering.instrument_broaden": {
    "stochastic": true,
-   "primary": null,
+   "primary": {
+    "id": "python-scipy-gaussian-filter1d-broadening",
+    "language": "Python",
+    "implementation": "scipy.ndimage.gaussian_filter1d",
+    "version": "1.17.1",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Fixed FWHM on a regular unit or 1.5-unit grid. Sigma is FWHM / (spacing * 2 * sqrt(2*log(2))). Use reflect padding and four-sigma truncation.",
+    "provenance": "3 cases, maximum absolute 4.44e-16 and relative 1.87e-13."
+   },
    "secondaries": [
     {
      "id": "python-nirs4all-instrumentalbroadeningaugmenter",
@@ -586,8 +619,7 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
-   ],
-   "no_reference": "No published implementation verified."
+   ]
   },
   "augmentation.scattering.particle_size": {
    "stochastic": true,
@@ -610,7 +642,16 @@
   },
   "augmentation.scattering.scatter_sim_msc": {
    "stochastic": true,
-   "primary": null,
+   "primary": {
+    "id": "python-chemotools-scattershift-affine",
+    "language": "Python",
+    "implementation": "chemotools.augmentation.ScatterShift",
+    "version": "0.0.0+c7a53094c3",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "domain": "Order 0, additive bounds symmetric about zero, gains symmetric about one. Replay using a_low=a_high and b_low=b_high set to each row's original draws.",
+    "provenance": "2 cases, exact spectra."
+   },
    "secondaries": [
     {
      "id": "python-nirs4all-scattersimulationmsc",
@@ -624,8 +665,7 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
-   ],
-   "no_reference": "No published implementation verified."
+   ]
   },
   "augmentation.spectral.band_mask": {
    "stochastic": true,
@@ -675,7 +715,16 @@
   },
   "augmentation.spectral.channel_dropout": {
    "stochastic": true,
-   "primary": null,
+   "primary": {
+    "id": "python-albumentations-pixel-dropout",
+    "language": "Python",
+    "implementation": "albumentations.PixelDropout",
+    "version": "2.0.8",
+    "basis": "established-package",
+    "draws": "shared-draws",
+    "domain": "Zero replacement on two-dimensional uint8 image values mapped losslessly to float64, p=1, drop_value=0, shared PCG64 seed. Native linear interpolation has no matching PixelDropout mode.",
+    "provenance": "3 cases, exact spectra and masks."
+   },
    "secondaries": [
     {
      "id": "python-nirs4all-channeldropout",
@@ -689,12 +738,20 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
-   ],
-   "no_reference": "No published implementation verified."
+   ]
   },
   "augmentation.spectral.gauss_jitter": {
    "stochastic": true,
-   "primary": null,
+   "primary": {
+    "id": "python-torchvision-gaussian-blur",
+    "language": "Python",
+    "implementation": "torchvision.transforms.v2.GaussianBlur",
+    "version": "0.25.0+cpu",
+    "basis": "established-package",
+    "draws": "injection-required",
+    "domain": "One float64 spectrum per invocation with a horizontal odd-width kernel, reflection without repeating endpoints, and Torch's recorded sigma. Native replay uses sigma_lo=sigma_hi for each row.",
+    "provenance": "2 cases, maximum absolute 3.33e-16 and relative 7.27e-15."
+   },
    "secondaries": [
     {
      "id": "python-nirs4all-gaussiansmoothingjitter",
@@ -708,8 +765,7 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
-   ],
-   "no_reference": "No published implementation verified."
+   ]
   },
   "augmentation.spectral.local_clip": {
    "stochastic": true,
@@ -759,7 +815,16 @@
   },
   "augmentation.spectral.unsharp_mask": {
    "stochastic": true,
-   "primary": null,
+   "primary": {
+    "id": "python-skimage-unsharp-mask",
+    "language": "Python",
+    "implementation": "skimage.filters.unsharp_mask",
+    "version": "0.25.2",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Float64 spectra processed row by row with fixed amount and preserve_range=True. Map native sigma to radius and set kernel_width to 2*round(4*sigma)+1 for the tested integer radii.",
+    "provenance": "3 cases, maximum absolute 8.88e-16 and relative 1.20e-14."
+   },
    "secondaries": [
     {
      "id": "python-nirs4all-unsharpspectralmask",
@@ -773,8 +838,7 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
-   ],
-   "no_reference": "No published implementation verified."
+   ]
   },
   "augmentation.splines.spline_curve_simplification": {
    "stochastic": true,
