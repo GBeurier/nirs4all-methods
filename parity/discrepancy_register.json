@@ -5792,7 +5792,6 @@
     "function": "RobScale",
     "language": "R"
    },
-   "reference_id": null,
    "cited_paper": null,
    "aspect": "zero median absolute deviation",
    "nature": "defect",
