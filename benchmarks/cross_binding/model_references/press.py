@@ -22,7 +22,7 @@ def press_case(
     return Case(
         "diagnostics.approximate_press",
         "r-pls-simpls-loo",
-        "secondary",
+        "probe",
         "pls::plsr(validation='LOO', method='simpls')",
         f"n{rows}-p{columns}-r{rank}-q1-k{components}",
         lambda: run_r("press.R", {"X": x, "Y": y}, {"n_components": components}),

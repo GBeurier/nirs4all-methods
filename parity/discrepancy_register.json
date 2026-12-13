@@ -4665,7 +4665,8 @@
    "compatibility_status": "not-reproducible-yet",
    "magnitude": "FAIL in both cases at the common budget. Max absolute 8.94e-8, max relative 5.84e-8. Casting final native results to float32 matches imgaug exactly.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_random_x_op",
-   "implementation_kind": "third-party"
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "The package image path is float32. An explicit native binary32 arithmetic profile has not been verified."
   },
   {
    "id": "dtw-dtaidistance-default-cost",

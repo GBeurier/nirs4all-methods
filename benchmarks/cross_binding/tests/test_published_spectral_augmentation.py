@@ -67,10 +67,12 @@ def test_scatter_shift(seed, columns, name, order, gain):
     method = f"augmentation.{name}"
     role = method_class(method)
     actual = []
-    for row, gain, coefficients_row in zip(x, gains, coefficients, strict=True):
+    for row, row_gain, coefficients_row in zip(x, gains, coefficients, strict=True):
         if order == 0:
             [offset] = coefficients_row
-            operation = role(a_low=offset, a_high=offset, b_low=gain, b_high=gain)
+            operation = role(
+                a_low=offset, a_high=offset, b_low=row_gain, b_high=row_gain
+            )
         elif order == 1:
             offset, slope = coefficients_row
             slope *= 2 / (columns - 1)
