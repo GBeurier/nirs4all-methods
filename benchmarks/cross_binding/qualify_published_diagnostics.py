@@ -14,6 +14,7 @@ from benchmarks.cross_binding.published_references.diagnostics_s17b import (
     REFERENCES,
     energy_permutations,
     evaluate,
+    reference_domain_reason,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,12 +24,6 @@ HDBSCAN = "diagnostics.hdbscan"
 REGRESSION_METRICS = "diagnostics.regression_metrics"
 REGRESSION_SCORES = "diagnostics.regression_scores"
 Y_OUTLIER = "filters.y_outlier"
-HIERARCHY_DIVERGENCES = {
-    "pure_noise",
-    "pure_noise_single_cluster",
-    "continuum",
-    "duplicates_ties",
-}
 
 
 def cases():
@@ -39,7 +34,37 @@ def cases():
 
     for (method, label), item in profiles().items():
         if method in REFERENCES:
-            yield method, label, item.inputs, item.parameters, item
+            params = item.parameters
+            if method == "utilities.sweep":
+                params = {
+                    **params,
+                    "center_x": True,
+                    "center_y": True,
+                    "scale_x": True,
+                    "scale_y": False,
+                }
+            yield method, label, item.inputs, params, item
+    # OTclust compares observed partitions. Keep the archived noise and
+    # empty-slot fixtures as analytic witnesses and add complete partitions.
+    method = "diagnostics.cluster_jaccard_matrix"
+    for label, a, b in (
+        ("complete-2-by-3", [0, 0, 1, 1, 0, 1], [0, 1, 1, 2, 1, 2]),
+        ("complete-3-by-2", [0, 0, 1, 1, 2, 2], [1, 0, 1, 1, 0, 0]),
+        ("complete-3-by-3", [2, 1, 2, 0, 1, 0], [1, 0, 1, 0, 2, 2]),
+    ):
+        params = {
+            "labels_a": a,
+            "labels_b": b,
+            "clusters_a": len(set(a)),
+            "clusters_b": len(set(b)),
+        }
+        yield (
+            method,
+            label,
+            {"X": np.arange(len(a), dtype=float)[:, None]},
+            params,
+            None,
+        )
     for (method, label), item in supplements().items():
         if method == HDBSCAN:
             yield method, label, item.inputs, item.parameters, item
@@ -92,6 +117,21 @@ def native(method: str, inputs: dict, params: dict, profile, library: Path) -> d
         from benchmarks.cross_binding.sdk_diagnostic_supplements import hdbscan_outputs
 
         return hdbscan_outputs(profile, inputs["X"], False)
+    if method in {"diagnostics.cluster_jaccard_matrix", "utilities.sweep"}:
+        from n4m.roles import method_class
+
+        x = inputs["X"]
+        options = dict(params)
+        if method == "diagnostics.cluster_jaccard_matrix":
+            result = method_class(method)(
+                n_clusters_a=params["clusters_a"], n_clusters_b=params["clusters_b"]
+            ).run(x, labels=params["labels_a"], groups=params["labels_b"])
+            return {"jaccard_scores": result["jaccard"]}
+        folds = options.pop("fold_ids")
+        result = method_class(method)(**options).run(
+            x, inputs["target"], fold_ids=folds
+        )
+        return {"ridge_heldout_rmse": result["candidate_scores"][:, 3]}
     if method == REGRESSION_METRICS:
         from n4m.roles import method_class
 
@@ -182,7 +222,9 @@ def compare(actual, expected) -> dict:
     }
 
 
-def measure(method, label, inputs, params, profile, library, rscript) -> dict:
+def measure(
+    method, label, inputs, params, profile, library, rscript, *, reference_options=None
+) -> dict:
     row = {"method": method, "fixture": label}
     if method == Y_OUTLIER and label.startswith("percentile-"):
         return {
@@ -190,16 +232,27 @@ def measure(method, label, inputs, params, profile, library, rscript) -> dict:
             "status": "outside-domain",
             "reason": "Asymmetric quantile tails",
         }
-    expected = evaluate(method, inputs, params, rscript=rscript)
+    if reason := reference_domain_reason(method, params):
+        return {**row, "status": "outside-domain", "reason": reason}
+    expected = evaluate(
+        method,
+        inputs,
+        {**params, **(reference_options or {})},
+        rscript=rscript,
+        include_weighted_energy=method == "diagnostics.energy_distance",
+    )
     actual = native(method, inputs, params, profile, library)
     if method == HDBSCAN:
         align_clusters(actual, expected)
+    derived = {}
     if method == "diagnostics.energy_distance":
         from n4m.metrics.diagnostics import energy_distance
 
         sizes = np.bincount(params["codes"])
         scale = np.add.outer(sizes, sizes) / np.multiply.outer(sizes, sizes)
-        expected["energy"] = expected.pop("weighted_distances") * scale
+        derived["unweighted_pairwise_energy"] = compare(
+            actual["energy"], expected.pop("weighted_distances") * scale
+        )
         actual["permutation_statistics"] = [
             energy_distance(
                 inputs["X"], labels, params["n_groups"], permutations=0
@@ -207,17 +260,11 @@ def measure(method, label, inputs, params, profile, library, rscript) -> dict:
             for labels in energy_permutations(params)
         ]
     fields = {key: compare(actual[key], value) for key, value in expected.items()}
-    if method == HDBSCAN and label in HIERARCHY_DIVERGENCES:
-        return {
-            **row,
-            "status": "outside-domain",
-            "reason": "Tied hierarchy fixture",
-            "fields": fields,
-        }
     return {
         **row,
         "status": "pass" if all(f["pass"] for f in fields.values()) else "fail",
         "fields": fields,
+        **({"derived_fields": derived} if derived else {}),
     }
 
 

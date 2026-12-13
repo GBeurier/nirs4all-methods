@@ -62,14 +62,14 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/m
 
 ## Qualification
 
-Primary reference: sklearn.model_selection.GridSearchCV 1.9.1.
-Use single-target uncentered, unscaled Ridge, Ridge(fit_intercept=False, solver=svd), PredefinedSplit with the campaign fold IDs, neg_mean_squared_error and refit=False. Equal-size folds make mean fold MSE equal pooled held-out MSE.
+Primary reference: plsdof::ridge.cv 0.5-0.
+Single-target Ridge with intercept, training-fold predictor population scaling and an explicit, equal-size fold partition. Native center_x=true, scale_x=true, center_y=true, scale_y=false. Use multiple positive penalties. Convert the package mean fold MSE to RMSE.
 
-[Package source or manual](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.GridSearchCV.html)
+[Package source or manual](https://search.r-project.org/CRAN/refmans/plsdof/html/ridge.cv.html)
 
-Candidate held-out RMSE for the score-only and full sweep profiles.
+Five cross-validated RMSE values. The native singleton and other sweep profiles have analytic controls.
 
-2 CLI fixtures passed (maximum absolute difference 1.277e-15, maximum relative difference 8.236e-15 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+1/1 role comparison passed across all five penalties. Maximum absolute 1.24900e-15 and relative 8.08807e-15. Elementwise atol 1e-12 + rtol 1e-10.
 `benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
 
 

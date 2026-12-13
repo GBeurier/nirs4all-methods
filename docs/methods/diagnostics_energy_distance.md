@@ -57,11 +57,11 @@ https://doi.org/10.1002/wics.1375; https://doi.org/10.1016/j.jspi.2013.03.018; h
 ## Qualification
 
 Primary reference: energy::eqdist.e 1.7-12.
-Use the original Euclidean K-sample statistic and the cluster-form pairwise E-distances, converted to unweighted E-distances. PCG64 index permutations are shared. The tail probability and rounding-bound outputs follow the native policy.
+Compare the direct omnibus statistic and the recomputed original statistic on each shared recorded PCG64 permutation. The package pairwise values are size-weighted and the unweighted conversion is a derived check. Tail p-values and rounding estimates are outside direct qualification.
 
 [Package source or manual](https://github.com/cran/energy/blob/1.7-12/R/Eeqdist.R)
 
-Observed and permuted omnibus statistics and the pairwise energy matrix.
+Direct omnibus and permutation statistics. Dividing the package pairwise E-distances by their sample-size multiplier gives a separately reported derived check.
 
 3 CLI fixtures passed (maximum absolute difference 3.73e-14, maximum relative difference 1.425e-14 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
 `benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`

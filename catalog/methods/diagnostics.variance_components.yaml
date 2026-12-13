@@ -26,10 +26,15 @@ parity:
   references:
     - library: "VCA"
       version: "1.5.2"
+      function: "VCA::remlVCA"
+      doi_or_url: "https://rdrr.io/cran/VCA/man/remlVCA.html"
+      publication_ref: "https://doi.org/10.1093/biomet/58.3.545"
+    - library: "VCA (ANOVA secondary)"
+      version: "1.5.2"
       function: "VCA::anovaVCA and VCAinference"
-      doi_or_url: "https://github.com/cran/VCA/blob/1.5.2/R/anova.R"
+      doi_or_url: "https://rdrr.io/cran/VCA/man/anovaVCA.html"
       publication_ref: null
-    - library: "R lme4"
+    - library: "lme4 (optimizer control)"
       version: "2.0.1"
       function: "lmer(x ~ 1 + (1 | group), REML = TRUE), bobyqa"
       doi_or_url: "https://doi.org/10.18637/jss.v067.i01"
@@ -38,10 +43,10 @@ parity:
     - id: "published_diagnostic_v1"
       operation: "qualify"
       kind: "independent_reference"
-      reference: "VCA 1.5.2 VCA::anovaVCA and VCAinference."
-      scenario: "Use one-way balanced groups with a positive between-group estimate. Match 95% two-sided residual SD intervals. Compare the ANOVA estimates on the balanced interior REML domain."
-      output: "Between- and within-group variance, ICC and the lower and upper within-group SD limits."
-      metric: "3 CLI fixtures passed (maximum absolute difference 4.948e-13, maximum relative difference 6.467e-12 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|."
+      reference: "VCA::remlVCA 1.5.2."
+      scenario: "One-way random groups, residual SD interval from the same package at 95%. Three measured balanced interior designs with 6, 8 and 13 groups."
+      output: "Between- and within-group variance, ICC and residual SD limits. The published BOBYQA fit differs from native REML."
+      metric: "0/3 strict passes. Maximum absolute 3.12516e-5 and relative 4.86364e-7 across the measured fields. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic"
   fixtures: []
   divergence_id: null
@@ -65,7 +70,7 @@ notes: |
   A nonnegative derivative at zero makes zero a boundary candidate. An interior ratio may
   still yield a higher restricted likelihood.
   Return chi-square within-group standard deviation intervals, balanced exact F ICC intervals and
-  cluster-bootstrap percentile intervals where requested. VCA qualifies the balanced interior profile. lme4 2.0.1 BOBYQA is
+  cluster-bootstrap percentile intervals where requested. VCA REML exceeds the strict budget on the balanced fixtures. VCA ANOVA agrees on balanced interior groups. lme4 2.0.1 BOBYQA is
   equivalent at the optimum on two REML fixtures under the declared 3.42e-9 absolute warning,
   gated by score and likelihood checks.
 c_surface:

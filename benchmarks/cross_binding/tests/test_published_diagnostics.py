@@ -52,8 +52,67 @@ def test_published_diagnostic(method, campaign_cases):
         for case in campaign_cases
         if case[0] == method
     ]
-    assert any(row["status"] == "pass" for row in results), results
-    assert all(row["status"] in {"pass", "outside-domain"} for row in results), results
+    if method == "diagnostics.hdbscan":
+        failures = {
+            "pure_noise": 1.0,
+            "pure_noise_single_cluster": 1.0,
+            "continuum": 0.216,
+            "duplicates_ties": 0.0,
+        }
+        for row in results:
+            if row["fixture"] in failures:
+                assert row["status"] == "fail", row
+                assert (
+                    row["fields"]["membership"]["max_abs"] <= failures[row["fixture"]]
+                ), row
+            else:
+                assert row["status"] == "pass", row
+    elif method == "diagnostics.variance_components":
+        for row in results:
+            assert row["status"] == "fail", row
+            assert row["fields"]["between_variance"]["max_abs"] <= 3.2e-5, row
+            assert row["fields"]["between_variance"]["max_rel"] <= 5.0e-7, row
+            assert row["fields"]["within_variance"]["max_abs"] <= 1.8e-9, row
+            assert row["fields"]["within_sd_upper"]["max_abs"] <= 1.1e-8, row
+    else:
+        assert any(row["status"] == "pass" for row in results), results
+        assert all(row["status"] in {"pass", "outside-domain"} for row in results), (
+            results
+        )
+
+
+def test_anova_balanced_secondary(campaign_cases):
+    from n4m._ffi import lib
+
+    rscript = shutil.which(os.getenv("RSCRIPT", "Rscript"))
+    if rscript is None:
+        pytest.skip("Rscript is absent")
+    check = subprocess.run(
+        [
+            rscript,
+            "--vanilla",
+            "-e",
+            "quit(status=if (nzchar(system.file(package='VCA'))) 0L else 2L)",
+        ],
+        check=False,
+        capture_output=True,
+        timeout=30,
+    )
+    if check.returncode == 2:
+        pytest.skip("VCA is absent")
+    check.check_returncode()
+    rows = [
+        measure(
+            *case,
+            Path(lib._name).resolve(),
+            rscript,
+            reference_options={"anova_secondary": True},
+        )
+        for case in campaign_cases
+        if case[0] == "diagnostics.variance_components"
+    ]
+    assert len(rows) == 3
+    assert all(row["status"] == "pass" for row in rows), rows
 
 
 @pytest.mark.parametrize(

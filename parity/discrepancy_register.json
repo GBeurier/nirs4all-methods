@@ -4085,33 +4085,7 @@
    "compatibility_status": "not-reproducible-yet",
    "magnitude": "447 matched permutation statistics agree to 3.74e-14 absolute or less. Tail counts can differ on ties.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.energy_distance]",
-   "compatibility_requirement": "A strict exceedance profile and stock R draw injection are needed for direct p-value parity."
-  },
-  {
-   "id": "jaccard-empty-union",
-   "method_id": "diagnostics.cluster_jaccard_matrix",
-   "implementation_kind": "third-party",
-   "implementation": {
-    "package": "scikit-learn",
-    "version": "1.9.1",
-    "language": "Python",
-    "function": "sklearn.metrics.jaccard_score"
-   },
-   "reference_id": "python-sklearn-metrics-jaccard-score",
-   "cited_paper": "https://doi.org/10.5169/seals-266440",
-   "aspect": "Empty union",
-   "nature": "default",
-   "announced": true,
-   "announcement": "The zero_division option and the default score on an undefined ratio are documented. https://scikit-learn.org/stable/modules/generated/sklearn.metrics.jaccard_score.html",
-   "paper_rule": "A ratio with denominator zero is undefined; Methods exposes NaN.",
-   "implemented_rule": "The package exposes a configurable zero or one and warns with default settings.",
-   "native_compatibility": {
-    "undefined_score": "NaN",
-    "domain": "nonempty membership union"
-   },
-   "compatibility_status": "reproducible-on-domain",
-   "magnitude": "One empty pair in the 3-by-3 fixture has undefined native score; all defined pairs agree exactly.",
-   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.cluster_jaccard_matrix]"
+   "compatibility_requirement": "Compare the direct omnibus statistic and the recomputed original statistic on each shared recorded PCG64 permutation. The package pairwise values are size-weighted and the unweighted conversion is a derived check. Tail p-values and rounding estimates are outside direct qualification."
   },
   {
    "id": "hdbscan-core-neighbor-count",
@@ -4159,7 +4133,7 @@
    "implemented_rule": "The generic implementation orders linkage edges using the default NumPy argsort and may select a different tie hierarchy.",
    "native_compatibility": null,
    "compatibility_status": "not-reproducible-yet",
-   "magnitude": "Pure-noise EOM gives zero selected clusters in Methods and two in hdbscan. The continuum membership differs by up to 0.2151.",
+   "magnitude": "Two pure-noise fixtures differ by up to 1.0 in membership and 0.118896 in GLOSH. Continuum membership differs by 0.215092. The duplicate-row fixture differs in partition labels.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.hdbscan]",
    "compatibility_requirement": "An explicit compatible MST and tie-order profile is needed for the tied hierarchy cases."
   },
@@ -4291,38 +4265,6 @@
    "compatibility_requirement": "An opt-in zero-spread refusal is needed for matching package error behavior."
   },
   {
-   "id": "sklearn-gridsearch-fold-average",
-   "method_id": "utilities.sweep",
-   "implementation_kind": "third-party",
-   "implementation": {
-    "package": "scikit-learn",
-    "version": "1.9.1",
-    "language": "Python",
-    "function": "sklearn.model_selection.GridSearchCV"
-   },
-   "reference_id": "python-sklearn-model-selection-gridsearchcv",
-   "cited_paper": "https://doi.org/10.1080/00401706.1970.10488634",
-   "aspect": "Held-out loss aggregation",
-   "nature": "algorithmic-choice",
-   "announced": true,
-   "announcement": "The cross-validation result fields distinguish the mean test score across splits from split-level scores. https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.GridSearchCV.html",
-   "paper_rule": "Methods pools the held-out squared errors across observations before computing RMSE.",
-   "implemented_rule": "GridSearchCV averages fold MSE independently of fold sizes in this scoring profile.",
-   "native_compatibility": {
-    "heads": [
-     "ridge"
-    ],
-    "center_x": false,
-    "center_y": false,
-    "scale_x": false,
-    "scale_y": false,
-    "domain": "equal-size folds"
-   },
-   "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Maximum absolute RMSE difference 1.28e-15 across the two campaign profiles.",
-   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[utilities.sweep]"
-  },
-  {
    "id": "modelskill-regression-error-conventions",
    "method_id": "diagnostics.regression_metrics",
    "implementation_kind": "third-party",
@@ -4424,6 +4366,106 @@
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0).",
    "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.signal_conversion.reflectance_from_references --output report.jsonl"
+  },
+  {
+   "id": "jaccard-otclust-observed-partitions",
+   "method_id": "diagnostics.cluster_jaccard_matrix",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "OTclust",
+    "version": "1.0.6",
+    "function": "OTclust::jaccard",
+    "language": "R"
+   },
+   "reference_id": "r-otclust-jaccard",
+   "cited_paper": null,
+   "aspect": "partition domain and outputs",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The manual takes two observed label vectors and returns the similarity matrix. https://search.r-project.org/CRAN/refmans/OTclust/html/jaccard.html",
+   "paper_rule": "The native procedure exposes explicit cluster counts and treats negative labels as unassigned.",
+   "implemented_rule": "The stock function uses observed, one-based partition labels and returns similarities only.",
+   "native_compatibility": null,
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "3/3 role comparisons passed exactly on the complete 2×3, 3×2 and 3×3 cluster matrices (maximum absolute and relative differences 0).",
+   "reproduction": "python -m benchmarks.cross_binding.qualify_published_diagnostics --method diagnostics.cluster_jaccard_matrix --out report.json",
+   "compatibility_requirement": "Two ordinary populated partitions with consecutive cluster labels and no noise. Map native zero-based labels to R one-based labels. The package returns the Jaccard matrix only."
+  },
+  {
+   "id": "sweep-plsdof-fold-means-and-singleton",
+   "method_id": "utilities.sweep",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "plsdof",
+    "version": "0.5-0",
+    "function": "plsdof::ridge.cv",
+    "language": "R"
+   },
+   "reference_id": "r-plsdof-ridge-cv",
+   "cited_paper": null,
+   "aspect": "fold aggregation, scaling and singleton grid",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The manual describes group assignment and scaling. The unweighted fold mean and single-penalty drop behavior are visible in source. https://search.r-project.org/CRAN/refmans/plsdof/html/ridge.cv.html",
+   "paper_rule": "Methods pools squared errors over held-out rows and accepts singleton grids and configurable centering and scaling.",
+   "implemented_rule": "ridge.cv averages fold MSEs, uses MASS population scaling and expects a dimensioned multi-penalty coefficient matrix.",
+   "native_compatibility": {
+    "center_x": true,
+    "scale_x": true,
+    "center_y": true,
+    "scale_y": false
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "1/1 role comparison passed across all five penalties. Maximum absolute 1.24900e-15 and relative 8.08807e-15.",
+   "reproduction": "python -m benchmarks.cross_binding.qualify_published_diagnostics --method utilities.sweep --out report.json"
+  },
+  {
+   "id": "variance-components-vca-reml-optimizer",
+   "method_id": "diagnostics.variance_components",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "VCA",
+    "version": "1.5.2",
+    "function": "VCA::remlVCA",
+    "language": "R"
+   },
+   "reference_id": "r-vca-remlvca",
+   "cited_paper": "https://doi.org/10.1093/biomet/58.3.545",
+   "aspect": "optimizer stopping",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The manual identifies lmer REML. Source selects BOBYQA with default control values. https://rdrr.io/cran/VCA/man/remlVCA.html",
+   "paper_rule": "Balanced one-way REML has a closed-form optimum.",
+   "implemented_rule": "remlVCA fits the model through lmer with the default BOBYQA stopping settings.",
+   "native_compatibility": null,
+   "compatibility_status": "not-reproducible-yet",
+   "magnitude": "0/3 strict passes. Maximum absolute 3.12516e-5 and relative 4.86364e-7 across the measured fields.",
+   "reproduction": "python -m benchmarks.cross_binding.qualify_published_diagnostics --method diagnostics.variance_components --out report.json",
+   "compatibility_requirement": "One-way random groups, residual SD interval from the same package at 95%. Three measured balanced interior designs with 6, 8 and 13 groups."
+  },
+  {
+   "id": "variance-components-vca-anova-estimator",
+   "method_id": "diagnostics.variance_components",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "VCA",
+    "version": "1.5.2",
+    "function": "VCA::anovaVCA and VCAinference",
+    "language": "R"
+   },
+   "reference_id": "r-vca-anovavca-and-vcainference",
+   "cited_paper": null,
+   "aspect": "estimation procedure",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "VCA documents separate ANOVA and REML estimation procedures. https://rdrr.io/cran/VCA/man/fitVCA.html",
+   "paper_rule": "Methods fits one-way REML on balanced and unbalanced designs.",
+   "implemented_rule": "anovaVCA estimates variance from mean squares. On the balanced interior domain its point estimates equal REML.",
+   "native_compatibility": null,
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "3/3 fixtures pass. Maximum absolute 4.948e-13 and relative 6.467e-12.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_anova_balanced_secondary",
+   "compatibility_requirement": "Use one-way balanced groups with a positive between-group estimate. Match 95% two-sided residual SD intervals. Compare the ANOVA estimates on the balanced interior REML domain."
   }
  ]
 }

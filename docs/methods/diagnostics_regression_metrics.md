@@ -50,23 +50,23 @@ https://doi.org/10.1255/jnirs.3; https://doi.org/10.1016/j.trac.2010.05.006; htt
 ## Qualification
 
 Primary reference: modelskill::model_metrics 0.1.1.
-Use model_metrics(extended=TRUE) on finite unweighted pairs with a nonconstant positive-mean target. Select native conventions=extended and read rpd_rmse and rpiq_rmse. Convert the published bias to prediction minus observation and relative RMSE from percent to a fraction.
+Use model_metrics(extended=TRUE) on finite unweighted pairs with a nonconstant positive-mean target. Select native conventions=extended and read rpd_rmse and rpiq_rmse. Convert the published bias to prediction minus observation and relative RMSE from percent to a fraction. The bundle qualifies the RMSE-denominator extended convention. The default SEP-denominator RPD is outside its scope.
 
 [Package source or manual](https://github.com/cran/modelskill/blob/0.1.1/R/model_metrics.R)
 
-- Secondary: yardstick::rpd_vec 1.5.0 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator.
+- Secondary: yardstick::rpd_vec 1.5.0 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.
 
-- Secondary: chillR::RPD 0.77 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator.
+- Secondary: chillR::RPD 0.77 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.
 
-- Secondary: rchemo::rpd 0.1.4 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator.
+- Secondary: rchemo::rpd 0.1.4 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.
 
-- Secondary: mdatools::regres 0.15.0 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator.
+- Secondary: mdatools::regres 0.15.0 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.
 
-- Secondary: caret::postResample 6.0-94 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator.
+- Secondary: caret::postResample 6.0-94 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators. The R² comparison uses squared correlation.
 
-- Secondary: valmetrics::rpd 1.0.0 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator.
+- Secondary: valmetrics::rpd 1.0.0 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.
 
-- Secondary: modelskill::rpd 0.1.1 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator.
+- Secondary: modelskill::rpd 0.1.1 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.
 
 RMSE, MAE, bias, sample SEP, RPD using RMSE, RPIQ, residual R², and relative RMSE, including infinite RPD/RPIQ on perfect nonconstant fits.
 

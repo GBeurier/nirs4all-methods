@@ -8,7 +8,6 @@ import os
 import subprocess
 from dataclasses import dataclass
 from importlib.metadata import version
-from itertools import product
 from pathlib import Path
 
 import numpy as np
@@ -24,7 +23,7 @@ class Reference:
 
 REFERENCES = {
     "diagnostics.cluster_jaccard_matrix": Reference(
-        "scikit-learn", "1.9.1", "sklearn.metrics.jaccard_score"
+        "OTclust", "1.0.6", "OTclust::jaccard", "R"
     ),
     "diagnostics.energy_distance": Reference(
         "energy", "1.7-12", "energy::eqdist.e", "R"
@@ -41,9 +40,7 @@ REFERENCES = {
     "diagnostics.regression_scores": Reference(
         "modelskill", "0.1.1", "modelskill::model_metrics", "R"
     ),
-    "diagnostics.variance_components": Reference(
-        "VCA", "1.5.2", "VCA::anovaVCA and VCAinference", "R"
-    ),
+    "diagnostics.variance_components": Reference("VCA", "1.5.2", "VCA::remlVCA", "R"),
     "filters.y_outlier": Reference(
         "feature-engine", "1.9.4", "feature_engine OutlierTrimmer"
     ),
@@ -56,29 +53,8 @@ REFERENCES = {
     "utilities.q_residuals": Reference(
         "specProc", "0.9.0", "specProc::q_residuals", "R"
     ),
-    "utilities.sweep": Reference(
-        "scikit-learn", "1.9.1", "sklearn.model_selection.GridSearchCV"
-    ),
+    "utilities.sweep": Reference("plsdof", "0.5-0", "plsdof::ridge.cv", "R"),
 }
-
-
-def jaccard(params: dict) -> dict:
-    from sklearn.metrics import confusion_matrix, jaccard_score
-
-    left = np.asarray(params["labels_a"]) == np.arange(params["clusters_a"])[:, None]
-    right = np.asarray(params["labels_b"]) == np.arange(params["clusters_b"])[:, None]
-    shape = (len(left), len(right))
-    scores, counts = np.empty(shape), np.empty(shape, dtype=np.int64)
-    for (i, a), (j, b) in product(enumerate(left), enumerate(right)):
-        score = jaccard_score(a, b, zero_division=0)
-        scores[i, j] = score if (a | b).any() else np.nan
-        counts[i, j] = confusion_matrix(a, b, labels=[False, True])[1, 1]
-    return {
-        "jaccard_scores": scores,
-        "intersection_counts": counts,
-        "cluster_sizes_a": left.sum(axis=1),
-        "cluster_sizes_b": right.sum(axis=1),
-    }
 
 
 def group_means(x: np.ndarray, params: dict) -> dict:
@@ -139,21 +115,6 @@ def outlier_trimmer(target: np.ndarray, params: dict) -> dict:
     return {"keep_mask": frame.index.isin(returned.index)}
 
 
-def grid_search(x: np.ndarray, target: np.ndarray, params: dict) -> dict:
-    from sklearn.linear_model import Ridge
-    from sklearn.model_selection import GridSearchCV, PredefinedSplit
-
-    fit = GridSearchCV(
-        Ridge(fit_intercept=False, solver="svd"),
-        {"alpha": params["ridge_lambdas"]},
-        cv=PredefinedSplit(params["fold_ids"]),
-        scoring="neg_mean_squared_error",
-        refit=False,
-        error_score="raise",
-    ).fit(x, target)
-    return {"ridge_heldout_rmse": np.sqrt(-fit.cv_results_["mean_test_score"])}
-
-
 def energy_permutations(params: dict) -> list[np.ndarray]:
     codes = np.asarray(params["codes"])
     rng = np.random.default_rng(params["seed"])
@@ -198,26 +159,47 @@ def r_reference(method: str, inputs: dict, params: dict, *, rscript: str) -> dic
     }
 
 
+def reference_domain_reason(method: str, params: dict) -> str | None:
+    if method == "diagnostics.cluster_jaccard_matrix" and any(
+        set(params[f"labels_{side}"]) != set(range(params[f"clusters_{side}"]))
+        for side in ("a", "b")
+    ):
+        return "Noise or a declared empty cluster"
+    if method == "utilities.sweep":
+        fold_sizes = np.unique(params["fold_ids"], return_counts=True)[1]
+        if len(set(fold_sizes)) != 1:
+            return "Unequal fold sizes"
+        if len(params["ridge_lambdas"]) < 2:
+            return "ridge.cv requires a multi-penalty path"
+    return None
+
+
 def evaluate(
-    method: str, inputs: dict, params: dict, *, rscript: str | None = None
+    method: str,
+    inputs: dict,
+    params: dict,
+    *,
+    rscript: str | None = None,
+    include_weighted_energy: bool = False,
 ) -> dict:
     """Call the pinned package; return only package results and output bookkeeping."""
+    if reason := reference_domain_reason(method, params):
+        raise ValueError(reason)
     ref = REFERENCES[method]
     if ref.language == "R":
-        return r_reference(
+        output = r_reference(
             method, inputs, params, rscript=rscript or os.getenv("RSCRIPT", "Rscript")
         )
+        if method == "diagnostics.energy_distance" and not include_weighted_energy:
+            output.pop("weighted_distances")
+        return output
     actual = version(ref.package)
     if actual != ref.version:
         raise RuntimeError(f"{ref.package}: expected {ref.version}, found {actual}")
-    if method == "diagnostics.cluster_jaccard_matrix":
-        return jaccard(params)
     if method == "diagnostics.group_means":
         return group_means(inputs["X"], params)
     if method == "diagnostics.hdbscan":
         return hdbscan(inputs["X"], params)
     if method == "filters.y_outlier":
         return outlier_trimmer(inputs["target"], params)
-    if method == "utilities.sweep":
-        return grid_search(inputs["X"], inputs["target"], params)
     raise ValueError(method)

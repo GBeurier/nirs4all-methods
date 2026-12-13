@@ -7,6 +7,15 @@ chillr_source <- Sys.getenv("N4M_CHILLR_METRICS_SOURCE")
 if (!installed && !(package == "chillR" && file.exists(chillr_source))) {
   quit(save = "no", status = 77L)
 }
+if (operation == "metrics") {
+  pins <- c(yardstick = "1.5.0", chillR = "0.77", rchemo = "0.1-4",
+            mdatools = "0.15.0", valmetrics = "1.0.0", modelskill = "0.1.1",
+            caret = "6.0-94")
+  if (installed && package %in% names(pins) &&
+      utils::packageDescription(package, fields = "Version") != pins[[package]]) {
+    stop("Metric comparison package version differs from the declared pin")
+  }
+}
 data <- jsonlite::fromJSON(paste(readLines(file("stdin")), collapse = "\n"))
 
 if (operation == "kernel") {
@@ -42,6 +51,10 @@ if (operation == "kernel") {
                      r2 = yardstick::rsq_vec(y, p)),
     chillR = {
       api <- if (installed) asNamespace("chillR") else {
+        expected <- "c052aeb684e8e6eefbcab66ea7ba045a8606ca9e076166d4e6921e3a6cd14fc0"
+        if (digest::digest(file = chillr_source, algo = "sha256") != expected) {
+          stop("chillR 0.77 RMSEP_RPD.R SHA-256 differs from the declared pin")
+        }
         env <- new.env()
         sys.source(chillr_source, envir = env)
         env

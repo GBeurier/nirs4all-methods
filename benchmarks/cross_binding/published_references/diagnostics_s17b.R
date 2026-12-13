@@ -9,6 +9,16 @@ X <- request$x
 p <- request$params
 
 result <- switch(request$method,
+    "diagnostics.cluster_jaccard_matrix" = {
+        list(jaccard_scores = unname(OTclust::jaccard(p$labels_a + 1L, p$labels_b + 1L)))
+    },
+    "utilities.sweep" = {
+        # Both solvers standardize training predictors by population SD.
+        fit <- plsdof::ridge.cv(X, as.numeric(request$target), lambda = p$ridge_lambdas,
+                               groups = p$fold_ids, k = length(unique(p$fold_ids)),
+                               compute.jackknife = FALSE)
+        list(ridge_heldout_rmse = as.list(unname(sqrt(fit$cv.error))))
+    },
     "diagnostics.energy_distance" = {
         x <- X[order(p$codes), , drop = FALSE]
         sizes <- tabulate(p$codes + 1L, p$n_groups)
@@ -37,7 +47,8 @@ result <- switch(request$method,
     "diagnostics.variance_components" = {
         group <- factor(p$groups)
         bands <- apply(X, 2L, function(y) {
-            fit <- VCA::anovaVCA(y ~ group, data.frame(y, group))
+            fit <- if (isTRUE(p$anova_secondary)) VCA::anovaVCA(y ~ group, data.frame(y, group))
+                   else VCA::remlVCA(y ~ group, data.frame(y, group))
             intervals <- VCA::VCAinference(fit)
             c(fit$aov.tab[c("group", "error"), "VC"],
               fit$aov.tab["group", "%Total"] / 100,

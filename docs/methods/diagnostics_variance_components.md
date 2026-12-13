@@ -76,15 +76,7 @@ API also accepts cluster IDs, an interval confidence level, a bootstrap count an
 returns the number of valid replicates. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_variance_components.cpp).
 
-VCA qualifies the balanced interior REML profile using a one-way ANOVA estimate.
-Supply balanced groups with all observations eligible and set `within_sd_confidence=0.95`
-for the two-sided within-group SD interval.
-
-To compare with R lme4 2.0.1 `lmer(x ~ 1 + (1 | group), REML=TRUE)`, use the same eligible
-values and group labels in the ordinary one-way n4m REML calculation. Set `rhobeg=0.2`,
-`rhoend=1e-12` and `maxfun=1e7` in lme4's BOBYQA controls. The native procedure exposes no
-optimizer compatibility switch. The lme4 profile qualifies point estimates on the tested
-balanced and unbalanced designs.
+VCA 1.5.2 remlVCA fits the one-way random-effects model with lme4 BOBYQA and VCAinference supplies residual SD intervals. The ANOVA secondary agrees for balanced interior designs, where its estimates equal exact REML. The separately tuned lme4 optimizer control retains its documented equivalent-at-optimum warning.
 
 ### Sources and provenance
 
@@ -92,16 +84,18 @@ https://doi.org/10.1093/biomet/58.3.545; https://doi.org/10.1080/01621459.1977.1
 
 ## Qualification
 
-Primary reference: VCA::anovaVCA and VCAinference 1.5.2.
-Use one-way balanced groups with a positive between-group estimate. Match 95% two-sided residual SD intervals. Compare the ANOVA estimates on the balanced interior REML domain.
+Primary reference: VCA::remlVCA 1.5.2.
+One-way random groups, residual SD interval from the same package at 95%. Three measured balanced interior designs with 6, 8 and 13 groups.
 
-[Package source or manual](https://github.com/cran/VCA/blob/1.5.2/R/anova.R)
+[Package source or manual](https://rdrr.io/cran/VCA/man/remlVCA.html)
 
 - Secondary: lme4::lmer  (`known-divergence`). lmer optimizes the profiled REML objective numerically with the selected bobyqa settings.
 
-Between- and within-group variance, ICC and the lower and upper within-group SD limits.
+- Secondary: VCA::anovaVCA and VCAinference 1.5.2 (`equivalent-on-domain`). Balanced interior one-way groups, where the ANOVA and REML estimators coincide analytically.
 
-3 CLI fixtures passed (maximum absolute difference 4.948e-13, maximum relative difference 6.467e-12 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+Between- and within-group variance, ICC and residual SD limits. The published BOBYQA fit differs from native REML.
+
+0/3 strict passes. Maximum absolute 3.12516e-5 and relative 4.86364e-7 across the measured fields. Elementwise atol 1e-12 + rtol 1e-10.
 `benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
 
 
@@ -111,7 +105,7 @@ Fit one-way random-effects REML per feature, with explicit boundary and converge
 A nonnegative derivative at zero makes zero a boundary candidate. An interior ratio may
 still yield a higher restricted likelihood.
 Return chi-square within-group standard deviation intervals, balanced exact F ICC intervals and
-cluster-bootstrap percentile intervals where requested. VCA qualifies the balanced interior profile. lme4 2.0.1 BOBYQA is
+cluster-bootstrap percentile intervals where requested. VCA REML exceeds the strict budget on the balanced fixtures. VCA ANOVA agrees on balanced interior groups. lme4 2.0.1 BOBYQA is
 equivalent at the optimum on two REML fixtures under the declared 3.42e-9 absolute warning,
 gated by score and likelihood checks.
 

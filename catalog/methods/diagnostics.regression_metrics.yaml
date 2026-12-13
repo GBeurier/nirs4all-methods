@@ -70,7 +70,7 @@ parity:
       operation: "qualify"
       kind: "independent_reference"
       reference: "modelskill 0.1.1 modelskill::model_metrics."
-      scenario: "Use model_metrics(extended=TRUE) on finite unweighted pairs with a nonconstant positive-mean target. Select native conventions=extended and read rpd_rmse and rpiq_rmse. Convert the published bias to prediction minus observation and relative RMSE from percent to a fraction."
+      scenario: "Use model_metrics(extended=TRUE) on finite unweighted pairs with a nonconstant positive-mean target. Select native conventions=extended and read rpd_rmse and rpiq_rmse. Convert the published bias to prediction minus observation and relative RMSE from percent to a fraction. The bundle qualifies the RMSE-denominator extended convention. The default SEP-denominator RPD is outside its scope."
       output: "RMSE, MAE, bias, sample SEP, RPD using RMSE, RPIQ, residual R², and relative RMSE, including infinite RPD/RPIQ on perfect nonconstant fits."
       metric: "3 CLI fixtures passed (maximum absolute difference 8.882e-16, maximum relative difference 2.25e-16 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|."
       test: "benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic"

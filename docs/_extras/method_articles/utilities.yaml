@@ -162,6 +162,10 @@ utilities.sweep:
     score_only: Retain comparison scores without fitting a final selected calibration.
     cv: Number of validation folds used to compare calibration candidates.
     pls_components: Grid of latent component counts evaluated for PLS.
+  reference_notes: >-
+    plsdof 0.5-0 ridge.cv qualifies the explicitly centered, predictor-scaled Ridge path with equal-size folds and multiple penalties. The native sweep can also score a single penalty, pool uneven folds and evaluate PLS candidates.
+  validation: >-
+    1/1 role comparison passed across all five penalties. Maximum absolute 1.24900e-15 and relative 8.08807e-15. The package singleton call fails when indexing its coefficient vector.
 
 utilities.transfer_metrics:
   purpose: >-

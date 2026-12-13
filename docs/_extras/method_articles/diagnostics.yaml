@@ -108,7 +108,10 @@ diagnostics.cluster_jaccard_matrix:
   parameters:
     n_clusters_a: Declared number of clusters in the first partition.
     n_clusters_b: Declared number of clusters in the second partition.
-  reference_notes: Matching and thresholds are the caller's protocol (see `n4m_linear_sum_assignment`).
+  reference_notes: >-
+    OTclust 1.0.6 compares the similarity matrices of complete populated partitions. Native noise labels, empty cluster slots and count outputs have an analytic witness.
+  validation: >-
+    3/3 role comparisons passed exactly on the complete 2×3, 3×2 and 3×3 cluster matrices (maximum absolute and relative differences 0).
 
 diagnostics.correlation_test:
   purpose: Assess linear or monotone association between a covariate and a response by permutations.
@@ -166,10 +169,8 @@ diagnostics.energy_distance:
   parameters:
     n_permutations: Number of random group membership permutations under the equal-distribution null.
     seed: Seed that makes random draws reproducible.
-  reference_notes: |-
-    The K-sample statistic is $T=\sum_{a<b}\frac{n_an_b}{n_a+n_b}E_{ab}$, as R `energy::eqdist.etest`.
-
-    Supported domain: finite values, nonzero $|x|$ in $[2^{-256}, 2^{256}]$ and a spread of at most $2^{32}$; other inputs return `N4M_ERR_UNSUPPORTED`.
+  reference_notes: >-
+    Compare the direct omnibus statistic and the recomputed original statistic on each shared recorded PCG64 permutation. The package pairwise values are size-weighted and the unweighted conversion is a derived check. Tail p-values and rounding estimates are outside direct qualification.
 
 diagnostics.explain.linear_shap:
   purpose: Attribute a linear prediction to wavelengths relative to their calibration background means.
@@ -342,8 +343,8 @@ diagnostics.hdbscan:
     Equal-weight MST edges keep Prim insertion order, which scikit-learn leaves unspecified, so designs with tied mutual-reachability weights have a hierarchy that depends on row order.
 
     The published reference uses the generic path of `hdbscan.HDBSCAN` 0.8.44. The native count includes the row itself, so the package receives a count one lower.
-  validation: |-
-    Four campaign cases agree in partition, membership, GLOSH scores and persistence. Pure noise, the continuum and duplicate rows exercise hierarchies sensitive to MST edge order. The frozen stable-tree fixtures check the native condensed-tree structure and ABI behavior.
+  validation: >-
+    4/8 strict passes (maximum absolute 5.720e-14 and relative 1.323e-12 among passing cases). Two pure-noise cases, a continuum and duplicate rows retain their measured divergences. Pure-noise membership differs by 1.0 and GLOSH by up to 0.118896. The continuum membership differs by up to 0.215092. The duplicate-row case differs in partition labels.
 
 diagnostics.holm_adjust:
   purpose: Control the probability of any false rejection across a family of tests.
@@ -741,6 +742,8 @@ diagnostics.regression_metrics:
   parameters:
     conventions: >-
       Include only the standard error outputs, or add alternative dispersion and normalization conventions.
+  validation: >-
+    The modelskill 0.1.1 eight-output bundle qualifies the extended RMSE-denominator convention on three campaign cases. Seven component checks each used one five-observation fixture. The modelskill rpd component shares its implementation family with the primary.
 
 diagnostics.regression_scores:
   purpose: Quantify held-out predictive error and explained target variance on a common observation set.
@@ -889,16 +892,8 @@ diagnostics.variance_components:
     within_sd_confidence: >-
       Confidence level for the interval around the within-specimen standard deviation, or zero to omit
       it.
-  reference_notes: |-
-    VCA qualifies the balanced interior REML profile using a one-way ANOVA estimate.
-    Supply balanced groups with all observations eligible and set `within_sd_confidence=0.95`
-    for the two-sided within-group SD interval.
-
-    To compare with R lme4 2.0.1 `lmer(x ~ 1 + (1 | group), REML=TRUE)`, use the same eligible
-    values and group labels in the ordinary one-way n4m REML calculation. Set `rhobeg=0.2`,
-    `rhoend=1e-12` and `maxfun=1e7` in lme4's BOBYQA controls. The native procedure exposes no
-    optimizer compatibility switch. The lme4 profile qualifies point estimates on the tested
-    balanced and unbalanced designs.
+  reference_notes: >-
+    VCA 1.5.2 remlVCA fits the one-way random-effects model with lme4 BOBYQA and VCAinference supplies residual SD intervals. The ANOVA secondary agrees for balanced interior designs, where its estimates equal exact REML. The separately tuned lme4 optimizer control retains its documented equivalent-at-optimum warning.
   validation: |-
     The two lme4 fixtures are
     equivalent at the optimum within a 3.42e-9 absolute warning. Both dense variance-score

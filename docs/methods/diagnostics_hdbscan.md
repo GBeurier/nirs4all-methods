@@ -61,13 +61,13 @@ https://doi.org/10.1007/978-3-642-37456-2_14; https://doi.org/10.1145/2733381; h
 ## Qualification
 
 Primary reference: hdbscan.HDBSCAN.fit 0.8.44.
-Use the generic Euclidean path with min_samples equal to native min_samples minus one, and match the minimum cluster size, EOM or leaf extraction, and single-cluster permission. Qualified fixtures are separated blobs and varying-density EOM/leaf, including the minimum-samples-above-minimum-cluster-size leaf case. Tied hierarchies can diverge.
+Generic Euclidean HDBSCAN, with min_samples equal to native min_samples minus one. Equivalence is observed for density hierarchies insensitive to order among equal-weight mutual-reachability edges. Broad noise, continuous density gradients and repeated rows can yield order-dependent condensation or extraction.
 
 [Package source or manual](https://github.com/scikit-learn-contrib/hdbscan/tree/release-0.8.44)
 
 Partition and noise, membership, GLOSH and cluster persistence. Cluster labels are aligned by member identity.
 
-4 CLI fixtures passed (maximum absolute difference 5.72e-14, maximum relative difference 1.323e-12 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+4/8 strict passes (maximum absolute 5.720e-14 and relative 1.323e-12 among passing cases). Two pure-noise cases, a continuum and duplicate rows retain their measured divergences. Elementwise atol 1e-12 + rtol 1e-10.
 `benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
 
 

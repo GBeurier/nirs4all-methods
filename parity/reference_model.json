@@ -993,18 +993,19 @@
   "diagnostics.cluster_jaccard_matrix": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-metrics-jaccard-score",
-    "implementation": "sklearn.metrics.jaccard_score",
-    "language": "Python",
+    "id": "r-otclust-jaccard",
+    "language": "R",
+    "implementation": "OTclust::jaccard",
+    "version": "1.0.6",
     "basis": "established-package",
-    "version": "1.9.1",
     "draws": "deterministic",
-    "domain": "Finite integer partitions with explicit cluster counts. Compare each pair of Boolean membership columns and publish undefined scores as NaN when the union is empty.",
-    "provenance": "2 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). [Package source or manual](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.jaccard_score.html)."
+    "domain": "Two ordinary populated partitions with consecutive cluster labels and no noise. Map native zero-based labels to R one-based labels. The package returns the Jaccard matrix only.",
+    "provenance": "3/3 role comparisons passed exactly on the complete 2×3, 3×2 and 3×3 cluster matrices (maximum absolute and relative differences 0)."
    },
    "secondaries": [],
    "retired_composed_references": [
-    "Python set intersections and unions, with -1 for undefined scores"
+    "Python set intersections and unions, with -1 for undefined scores",
+    "sklearn.metrics.jaccard_score"
    ]
   },
   "diagnostics.correlation_test": {
@@ -1025,7 +1026,7 @@
     "basis": "authors-code",
     "version": "1.7-12",
     "draws": "shared-draws",
-    "domain": "Use the original Euclidean K-sample statistic and the cluster-form pairwise E-distances, converted to unweighted E-distances. PCG64 index permutations are shared. The tail probability and rounding-bound outputs follow the native policy.",
+    "domain": "Compare the direct omnibus statistic and the recomputed original statistic on each shared recorded PCG64 permutation. The package pairwise values are size-weighted and the unweighted conversion is a derived check. Tail p-values and rounding estimates are outside direct qualification.",
     "provenance": "3 CLI fixtures passed (maximum absolute difference 3.73e-14, maximum relative difference 1.425e-14 for nonzero reference terms). [Package source or manual](https://github.com/cran/energy/blob/1.7-12/R/Eeqdist.R)."
    },
    "secondaries": [],
@@ -1120,8 +1121,8 @@
     "basis": "authors-code",
     "version": "0.8.44",
     "draws": "deterministic",
-    "domain": "Use the generic Euclidean path with min_samples equal to native min_samples minus one, and match the minimum cluster size, EOM or leaf extraction, and single-cluster permission. Qualified fixtures are separated blobs and varying-density EOM/leaf, including the minimum-samples-above-minimum-cluster-size leaf case. Tied hierarchies can diverge.",
-    "provenance": "4 CLI fixtures passed (maximum absolute difference 5.72e-14, maximum relative difference 1.323e-12 for nonzero reference terms). [Package source or manual](https://github.com/scikit-learn-contrib/hdbscan/tree/release-0.8.44)."
+    "domain": "Generic Euclidean HDBSCAN, with min_samples equal to native min_samples minus one. Equivalence is observed for density hierarchies insensitive to order among equal-weight mutual-reachability edges. Broad noise, continuous density gradients and repeated rows can yield order-dependent condensation or extraction.",
+    "provenance": "4/8 strict passes (maximum absolute 5.720e-14 and relative 1.323e-12 among passing cases). Two pure-noise cases, a continuum and duplicate rows retain their measured divergences."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -1348,8 +1349,8 @@
     "basis": "established-package",
     "version": "0.1.1",
     "draws": "deterministic",
-    "domain": "Use model_metrics(extended=TRUE) on finite unweighted pairs with a nonconstant positive-mean target. Select native conventions=extended and read rpd_rmse and rpiq_rmse. Convert the published bias to prediction minus observation and relative RMSE from percent to a fraction.",
-    "provenance": "3 CLI fixtures passed (maximum absolute difference 8.882e-16, maximum relative difference 2.25e-16 for nonzero reference terms). [Package source or manual](https://github.com/cran/modelskill/blob/0.1.1/R/model_metrics.R)."
+    "domain": "Use model_metrics(extended=TRUE) on finite unweighted pairs with a nonconstant positive-mean target. Select native conventions=extended and read rpd_rmse and rpiq_rmse. Convert the published bias to prediction minus observation and relative RMSE from percent to a fraction. The bundle qualifies the RMSE-denominator extended convention. The default SEP-denominator RPD is outside its scope.",
+    "provenance": "modelskill was selected for its single-call eight-output bundle. Three fixtures passed (maximum absolute 8.882e-16 and relative 2.25e-16)."
    },
    "secondaries": [
     {
@@ -1368,7 +1369,7 @@
       "output": "rpd_rmse"
      },
      "note": "yardstick matches the named extended output at the equivalence budget.",
-     "domain": "Finite, unweighted pairs with a defined denominator.",
+     "domain": "Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.",
      "register_ids": [
       "rpd-yardstick-rmse"
      ]
@@ -1388,8 +1389,8 @@
       "conventions": "extended",
       "output": "rpd_rmse"
      },
-     "note": "chillR matches the named extended output at the equivalence budget.",
-     "domain": "Finite, unweighted pairs with a defined denominator.",
+     "note": "Installed 0.77 or the unmodified SHA-256-verified CRAN 0.77 source file.",
+     "domain": "Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.",
      "register_ids": [
       "rpd-chillr-rmsep"
      ]
@@ -1410,7 +1411,7 @@
       "output": "rpd_rmse_population"
      },
      "note": "rchemo matches the named extended output at the equivalence budget.",
-     "domain": "Finite, unweighted pairs with a defined denominator.",
+     "domain": "Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.",
      "register_ids": [
       "rpd-rchemo-population"
      ]
@@ -1431,7 +1432,7 @@
       "output": "rpd_sep_population"
      },
      "note": "mdatools matches the named extended output at the equivalence budget.",
-     "domain": "Finite, unweighted pairs with a defined denominator.",
+     "domain": "Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.",
      "register_ids": [
       "rpd-mdatools-population-sep"
      ]
@@ -1452,7 +1453,7 @@
       "output": "r2_correlation"
      },
      "note": "caret matches the named extended output at the equivalence budget.",
-     "domain": "Finite, unweighted pairs with a defined denominator.",
+     "domain": "Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators. The R² comparison uses squared correlation.",
      "register_ids": [
       "r2-caret-postresample"
      ]
@@ -1473,7 +1474,7 @@
       "conventions": "extended",
       "output": "rpd_rmse"
      },
-     "domain": "Finite, unweighted pairs with a defined denominator.",
+     "domain": "Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.",
      "register_ids": [
       "rpd-valmetrics-rmse"
      ]
@@ -1489,12 +1490,12 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "note": "modelskill matches the named extended output at the equivalence budget.",
+     "note": "Component check within the primary implementation family.",
      "native_compatibility": {
       "conventions": "extended",
       "output": "rpd_rmse"
      },
-     "domain": "Finite, unweighted pairs with a defined denominator.",
+     "domain": "Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.",
      "register_ids": [
       "rpd-modelskill-rmse"
      ]
@@ -1561,14 +1562,14 @@
   "diagnostics.variance_components": {
    "stochastic": false,
    "primary": {
-    "id": "r-vca-anovavca-and-vcainference",
-    "implementation": "VCA::anovaVCA and VCAinference",
+    "id": "r-vca-remlvca",
     "language": "R",
-    "basis": "established-package",
+    "implementation": "VCA::remlVCA",
     "version": "1.5.2",
+    "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Use one-way balanced groups with a positive between-group estimate. Match 95% two-sided residual SD intervals. Compare the ANOVA estimates on the balanced interior REML domain.",
-    "provenance": "3 CLI fixtures passed (maximum absolute difference 4.948e-13, maximum relative difference 6.467e-12 for nonzero reference terms). [Package source or manual](https://github.com/cran/VCA/blob/1.5.2/R/anova.R)."
+    "domain": "One-way random groups, residual SD interval from the same package at 95%. Three measured balanced interior designs with 6, 8 and 13 groups.",
+    "provenance": "The published function performs REML through lme4 BOBYQA. The three strict failures remain visible. 0/3 strict passes. Maximum absolute 3.12516e-5 and relative 4.86364e-7 across the measured fields."
    },
    "secondaries": [
     {
@@ -1583,6 +1584,21 @@
      "note": "Equivalent at the optimum on the two one-way REML fixtures, with a justified variance/ICC warning, max absolute 3.416e-9. BOBYQA rhobeg=0.2, rhoend=1e-12, maxfun=1e7. Both dense variance score norms <= 1.7e-9; log-likelihood difference <= 1.5e-14.",
      "register_ids": [
       "variance-components-lme4-optimizer"
+     ]
+    },
+    {
+     "id": "r-vca-anovavca-and-vcainference",
+     "language": "R",
+     "implementation": "VCA::anovaVCA and VCAinference",
+     "version": "1.5.2",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Balanced interior one-way groups, where the ANOVA and REML estimators coincide analytically.",
+     "note": "Three fixtures pass. Maximum absolute 4.948e-13 and relative 6.467e-12. ANOVA secondary.",
+     "register_ids": [
+      "variance-components-vca-anova-estimator"
      ]
     }
    ],
@@ -5369,18 +5385,19 @@
   "utilities.sweep": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-model-selection-gridsearchcv",
-    "implementation": "sklearn.model_selection.GridSearchCV",
-    "language": "Python",
+    "id": "r-plsdof-ridge-cv",
+    "language": "R",
+    "implementation": "plsdof::ridge.cv",
+    "version": "0.5-0",
     "basis": "established-package",
-    "version": "1.9.1",
     "draws": "deterministic",
-    "domain": "Use single-target uncentered, unscaled Ridge, Ridge(fit_intercept=False, solver=svd), PredefinedSplit with the campaign fold IDs, neg_mean_squared_error and refit=False. Equal-size folds make mean fold MSE equal pooled held-out MSE.",
-    "provenance": "2 CLI fixtures passed (maximum absolute difference 1.277e-15, maximum relative difference 8.236e-15 for nonzero reference terms). [Package source or manual](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.GridSearchCV.html)."
+    "domain": "Single-target Ridge with intercept, training-fold predictor population scaling and an explicit, equal-size fold partition. Native center_x=true, scale_x=true, center_y=true, scale_y=false. Use multiple positive penalties. Convert the package mean fold MSE to RMSE.",
+    "provenance": "Calls the stock Ridge CV function with groups=fold_ids, lambda=ridge_lambdas and compute.jackknife=FALSE. Uses MASS::lm.ridge with its population predictor scaling. 1/1 role comparison passed across all five penalties. Maximum absolute 1.24900e-15 and relative 8.08807e-15."
    },
    "secondaries": [],
    "retired_composed_references": [
-    "NumPy fold-local ridge systems and pooled held-out squared errors"
+    "NumPy fold-local ridge systems and pooled held-out squared errors",
+    "sklearn.model_selection.GridSearchCV"
    ]
   },
   "utilities.transfer_metrics": {

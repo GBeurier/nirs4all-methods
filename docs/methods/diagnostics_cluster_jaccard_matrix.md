@@ -55,20 +55,20 @@ https://doi.org/10.1111/j.1469-8137.1912.tb05611.x; https://doi.org/10.1016/j.cs
 
 ## Qualification
 
-Primary reference: sklearn.metrics.jaccard_score 1.9.1.
-Finite integer partitions with explicit cluster counts. Compare each pair of Boolean membership columns and publish undefined scores as NaN when the union is empty.
+Primary reference: OTclust::jaccard 1.0.6.
+Two ordinary populated partitions with consecutive cluster labels and no noise. Map native zero-based labels to R one-based labels. The package returns the Jaccard matrix only.
 
-[Package source or manual](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.jaccard_score.html)
+[Package source or manual](https://search.r-project.org/CRAN/refmans/OTclust/html/jaccard.html)
 
-Pairwise scores, intersection counts and marginal counts.
+Jaccard similarity matrix. The analytic witness covers intersection and marginal counts, noise and declared empty clusters.
 
-2 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+3/3 role comparisons passed exactly on the complete 2×3, 3×2 and 3×3 cluster matrices (maximum absolute and relative differences 0). Elementwise atol 1e-12 + rtol 1e-10.
 `benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
 
 
 ## Catalog note
 
-Cluster overlap between two partitions of the same elements: intersection counts, cluster sizes and Jaccard indices |A_i ∩ B_j| / |A_i ∪ B_j|, with negative labels unassigned. Reference gate: parity/generators/cluster_matching_null_v1.py (scikit-learn 1.9.1 contingency_matrix) -> parity/fixtures/cluster_matching_null_v1.json, cpp/tests/test_cluster_matching_null.cpp.
+Cluster overlap between two partitions of the same elements: intersection counts, cluster sizes and Jaccard indices |A_i ∩ B_j| / |A_i ∪ B_j|, with negative labels unassigned. Analytic regression control: parity/generators/cluster_matching_null_v1.py -> parity/fixtures/cluster_matching_null_v1.json, cpp/tests/test_cluster_matching_null.cpp.
 
 
 _See also_: [methods index](index.md).

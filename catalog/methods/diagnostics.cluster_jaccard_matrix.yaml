@@ -19,19 +19,19 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   references:
-    - library: "scikit-learn"
-      version: "1.9.1"
-      function: "sklearn.metrics.jaccard_score"
-      doi_or_url: "https://scikit-learn.org/stable/modules/generated/sklearn.metrics.jaccard_score.html"
+    - library: "OTclust"
+      version: "1.0.6"
+      function: "OTclust::jaccard"
+      doi_or_url: "https://search.r-project.org/CRAN/refmans/OTclust/html/jaccard.html"
       publication_ref: "https://doi.org/10.5169/seals-266440"
   profiles:
     - id: "published_diagnostic_v1"
       operation: "qualify"
       kind: "independent_reference"
-      reference: "scikit-learn 1.9.1 sklearn.metrics.jaccard_score."
-      scenario: "Finite integer partitions with explicit cluster counts. Compare each pair of Boolean membership columns and publish undefined scores as NaN when the union is empty."
-      output: "Pairwise scores, intersection counts and marginal counts."
-      metric: "2 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|."
+      reference: "OTclust::jaccard 1.0.6."
+      scenario: "Two ordinary populated partitions with consecutive cluster labels and no noise. Map native zero-based labels to R one-based labels. The package returns the Jaccard matrix only."
+      output: "Jaccard similarity matrix. The analytic witness covers intersection and marginal counts, noise and declared empty clusters."
+      metric: "3/3 role comparisons passed exactly on the complete 2×3, 3×2 and 3×3 cluster matrices (maximum absolute and relative differences 0). Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic"
     - id: "direct_set_overlap_v1"
       operation: "compare_partitions"
@@ -53,7 +53,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Jaccard, P. (1901). Distribution de la flore alpine dans le Bassin des Dranses et dans quelques régions voisines. Bulletin de la Société Vaudoise des Sciences Naturelles 37(140), 241–272. https://doi.org/10.5169/seals-266440"
-notes: "Cluster overlap between two partitions of the same elements: intersection counts, cluster sizes and Jaccard indices |A_i \u2229 B_j| / |A_i \u222a B_j|, with negative labels unassigned. Reference gate: parity/generators/cluster_matching_null_v1.py (scikit-learn 1.9.1 contingency_matrix) -> parity/fixtures/cluster_matching_null_v1.json, cpp/tests/test_cluster_matching_null.cpp."
+notes: "Cluster overlap between two partitions of the same elements: intersection counts, cluster sizes and Jaccard indices |A_i \u2229 B_j| / |A_i \u222a B_j|, with negative labels unassigned. Analytic regression control: parity/generators/cluster_matching_null_v1.py -> parity/fixtures/cluster_matching_null_v1.json, cpp/tests/test_cluster_matching_null.cpp."
 c_surface:
   - "n4m_cluster_jaccard_matrix"
 estimator:
