@@ -8,7 +8,7 @@ _Namespace_: **`n4m.transform.scatter`** · _Fully-qualified_: `n4m.transform.sc
 
 **Python (verified public re-export):** `from n4m.transform.scatter import CorrelationWeightedSNV`
 
-**Signature:** [`CorrelationWeightedSNV(*, eps = 1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5120)
+**Signature:** [`CorrelationWeightedSNV(*, eps = 1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5240)
 
 ### Parameters
 
@@ -57,11 +57,15 @@ SNV model. An export uses the current ID.
 
 The analytic reference evaluates NumPy `corrcoef` and `average` on two training shapes, including
 a constant column, with separate held-out rows. The closed-form test fits `[4, 4, 1]/9` and
-checks the entire held-out row. This method has no secondary reference.
+checks the entire held-out row. No published implementation verified for these fitted weights.
 
 ### Sources and provenance
 
 https://doi.org/10.1002/cem.3164; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+
+## Qualification
+
+No published implementation verified. This is the original Methods absolute-correlation weighting variant. Closed-form and NumPy witnesses cover the native contract.
 
 ## Catalog note
 

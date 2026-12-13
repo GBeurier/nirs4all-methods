@@ -199,7 +199,7 @@ def test_legacy_n4me_migrates_to_correlation_weighted_snv():
     assert type(model) is roles.CorrelationWeightedSNV
 
 
-def test_historical_campaign_qualifies_the_correlation_profile():
+def test_historical_correlation_witness_has_no_published_verdict():
     campaign = (
         Path(__file__).resolve().parents[3]
         / "docs/benchmarks/anchored-campaign.json.gz"
@@ -209,6 +209,8 @@ def test_historical_campaign_qualifies_the_correlation_profile():
     scope = next(row for row in scopes if row["method"] == "preprocessing.scatter.vsn")
     migrated = upgrade_scope(scope)
     assert migrated["method"] == "preprocessing.scatter.correlation_weighted_snv"
-    assert [row["id"] for row in migrated["references"]] == [
-        "python-numpy-correlation-weighted-snv"
-    ]
+    assert migrated["references"] == []
+    assert not any(
+        edge["relation"] in {"primary", "secondary"} for edge in migrated["comparisons"]
+    )
+    assert any(run["role"] == "native" for run in migrated["runs"])

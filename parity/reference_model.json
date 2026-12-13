@@ -3700,18 +3700,13 @@
   },
   "preprocessing.scatter.correlation_weighted_snv": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-correlation-weighted-snv",
-    "language": "Python",
-    "implementation": "numpy.corrcoef+numpy.average (correlation-weighted SNV)",
-    "basis": "analytic-witness",
-    "draws": "deterministic",
-    "provenance": "Original n4m correlation-weighted SNV. Historical campaign and N4ME states used the VSN method ID.",
-    "match": [
-     "numpy.corrcoef+numpy.average (VSN)"
-    ]
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. This is the original Methods absolute-correlation weighting variant. Closed-form and NumPy witnesses cover the native contract.",
+   "retired_composed_references": [
+    "numpy.corrcoef+numpy.average (correlation-weighted SNV)",
+    "numpy.corrcoef+numpy.average (VSN)"
+   ]
   },
   "preprocessing.scatter.emsc": {
    "stochastic": false,

@@ -1336,7 +1336,7 @@ preprocessing.scatter.correlation_weighted_snv:
   reference_notes: |-
     The analytic reference evaluates NumPy `corrcoef` and `average` on two training shapes, including
     a constant column, with separate held-out rows. The closed-form test fits `[4, 4, 1]/9` and
-    checks the entire held-out row. This method has no secondary reference.
+    checks the entire held-out row. No published implementation verified for these fitted weights.
   validation: |-
     The analytic fixture uses absolute and relative tolerances of 1e-14. The independent NumPy
     comparison uses absolute tolerance 2e-12 and relative tolerance 2e-11. The archived VSN
