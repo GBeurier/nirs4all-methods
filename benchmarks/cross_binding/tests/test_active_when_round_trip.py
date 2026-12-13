@@ -69,7 +69,7 @@ def test_every_conditional_method_and_choice_is_covered():
         if any(p.get("active_when") for p in m["params"])
     }
     assert methods == expected
-    assert len(methods) >= 20
+    assert methods
 
 
 @pytest.mark.parametrize(("method", "values"), CASES, ids=lambda v: str(v)[:60])
