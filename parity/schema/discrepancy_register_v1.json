@@ -38,7 +38,7 @@
         },
         "reference_id": {"$ref": "#/$defs/identifier"},
         "affected_comparisons": {
-          "description": "Measured cells on which this defect mechanism was demonstrated.",
+          "description": "Failed reference cells this entry explains, keyed exactly. They stay failures; see reference_discrepancy.",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
@@ -69,10 +69,82 @@
         "compatibility_status": {"enum": ["reproducible", "reproducible-on-domain", "not-reproducible-yet", "documentation-only", "package-defect-not-reproduced", "distinct-method", "equivalent-at-optimum", "equivalent-within-warning-bound", "unqualified-internal", "measurement-gap"]},
         "compatibility_requirement": {"$ref": "#/$defs/text"},
         "magnitude": {"$ref": "#/$defs/text"},
-        "reproduction": {"$ref": "#/$defs/text"}
+        "reproduction": {"$ref": "#/$defs/text"},
+        "reference_discrepancy": {"$ref": "#/$defs/reference_discrepancy"}
       },
-      "if": {"properties": {"native_compatibility": {"type": "null"}}},
-      "then": {"required": ["compatibility_requirement"]}
+      "allOf": [
+        {
+          "if": {"properties": {"native_compatibility": {"type": "null"}}},
+          "then": {"required": ["compatibility_requirement"]}
+        },
+        {
+          "if": {"required": ["affected_comparisons"]},
+          "then": {"required": ["reference_discrepancy", "reference_id"]}
+        }
+      ]
+    },
+    "reference_discrepancy": {
+      "description": "Why failed reference cells are attributed to the reference. A method passes with documented reference discrepancies only when every failed primary cell is explained by an entry with a mechanism and a valid witness.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mechanism", "probe_fixtures"],
+      "properties": {
+        "mechanism": {
+          "description": "Source-level demonstration in the stock reference.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source", "statement"],
+          "properties": {"source": {"$ref": "#/$defs/text"}, "statement": {"$ref": "#/$defs/text"}}
+        },
+        "witness": {
+          "description": "Independent evidence that n4m is right on the cells: another published implementation, or a control of at least 50 significant digits, within the budget.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "comparison", "max_abs_diff", "within_budget", "evidence"],
+          "properties": {
+            "kind": {"enum": ["second-published-implementation", "high-precision-control"]},
+            "implementation": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["package", "version", "function", "language"],
+              "properties": {
+                "package": {"$ref": "#/$defs/text"},
+                "version": {"$ref": "#/$defs/text"},
+                "function": {"$ref": "#/$defs/text"},
+                "language": {"$ref": "#/$defs/text"}
+              }
+            },
+            "digits": {"type": "integer", "minimum": 50},
+            "fixtures": {
+              "description": "Digests of the affected cells the witness covers; omitted when it covers every affected cell. Uncovered cells stay unwitnessed.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+            },
+            "comparison": {"$ref": "#/$defs/text"},
+            "max_abs_diff": {"type": "number", "minimum": 0},
+            "within_budget": {"const": true},
+            "evidence": {"$ref": "#/$defs/text"}
+          },
+          "allOf": [
+            {
+              "if": {"properties": {"kind": {"const": "second-published-implementation"}}},
+              "then": {"required": ["implementation"]}
+            },
+            {
+              "if": {"properties": {"kind": {"const": "high-precision-control"}}},
+              "then": {"required": ["digits"]}
+            }
+          ]
+        },
+        "probe_fixtures": {
+          "description": "Digests of fixtures built to exhibit the discrepancy. They never count toward a method's fixture minimum.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        }
+      }
     }
   }
 }

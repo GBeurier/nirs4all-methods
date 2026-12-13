@@ -8,7 +8,7 @@ import math
 from collections import defaultdict
 from pathlib import Path
 
-from benchmarks.cross_binding import reference_model
+from benchmarks.cross_binding import fixture_domain, reference_model
 from benchmarks.cross_binding.qualification_validation import (
     POLICY,
     qualified_edge,
@@ -1313,6 +1313,11 @@ def project_scope(case, *, validate_outputs=False, preserve_retired_controls=Fal
         key: case[key]
         for key in ("method", "scenario", "fixture_sha256", "revision", "host", "gaps")
     }
+    # Declared by the case builder (fixture_domain.classify); absent means not realistic NIRS.
+    if "fixture_domain" in case:
+        if case["fixture_domain"] not in {fixture_domain.NIRS, fixture_domain.OTHER}:
+            raise ValueError(f"{case['method']}/{case['scenario']}: invalid fixture_domain")
+        scope["fixture_domain"] = case["fixture_domain"]
     runs = {}
     for mode, observations in case["runs"].items():
         for observation in observations:

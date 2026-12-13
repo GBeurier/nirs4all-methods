@@ -57,6 +57,13 @@
               {% if entry.compatibility_requirement %}<p>{{ entry.compatibility_requirement|e }}</p>{% endif %}
             </dd>
             <dt>Reproduction</dt><dd><code>{{ entry.reproduction|e }}</code></dd>
+            {% set discrepancy = entry.reference_discrepancy %}
+            {% if discrepancy %}
+            <dt>Reference mechanism</dt><dd>{{ discrepancy.mechanism.statement|e }} <code>{{ discrepancy.mechanism.source|e }}</code></dd>
+            <dt>Independent witness</dt>
+            <dd>{% if discrepancy.witness %}{% set witness = discrepancy.witness %}{% if witness.kind == 'high-precision-control' %}{{ witness.digits }}-digit control{% else %}{{ witness.implementation.package|e }} {{ witness.implementation.version|e }} <code>{{ witness.implementation.function|e }}</code>{% endif %}: {{ witness.comparison|e }} (maximum absolute difference {{ witness.max_abs_diff }}{% if witness.fixtures %}; covers {{ witness.fixtures|length }} of {{ entry.affected_comparisons|map(attribute='fixture_sha256')|unique|list|length }} affected fixtures, the others stay unexplained{% endif %}).{% else %}None. The failed cells stay unexplained.{% endif %}</dd>
+            <dt>Affected cells</dt><dd>{{ entry.affected_comparisons|length }} failed reference cells stay failures{% if discrepancy.probe_fixtures %}; {{ discrepancy.probe_fixtures|length }} probe fixtures do not count toward the fixture minimum{% endif %}.</dd>
+            {% endif %}
           </dl>
         </div>
       </details>

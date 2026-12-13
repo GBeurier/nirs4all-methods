@@ -19,6 +19,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   R `dbscan::lof` becomes the primary reference (training mode);
   scikit-learn is the secondary reference of `fixed_k`.
 
+- Parity verdicts. A failed cell against the primary reference stays a
+  failure, including when the reference is at fault: the
+  `reference-defect` cell status is gone. A method reads "Pass with
+  documented reference discrepancies" only when every failed primary cell
+  is explained by a discrepancy-register entry with a source-level
+  mechanism and an independent witness (a second published implementation,
+  or a control of at least 50 significant digits, within the budget);
+  register field `reference_discrepancy`, checked by the register schema.
+  "Pass" needs at least two scored clean primary fixtures, one of them a
+  realistic NIRS-domain fixture (`benchmarks/cross_binding/fixture_domain.py`);
+  below that the method reports "Insufficient evidence" with its fixture
+  counts. Probe fixtures never count. The verdict engine names no method:
+  typed comparators, upstream rescoring and optimizer evidence are declared
+  per method in `parity/reference_model.json`.
+
 - Bagging PLS fits and centers each member on its own bootstrap sample. The
   ensemble averages the fitted member predictions, including their intercepts.
   Newly fitted models can produce different predictions for the same seed.

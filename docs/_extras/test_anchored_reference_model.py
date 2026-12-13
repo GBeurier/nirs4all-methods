@@ -18,7 +18,7 @@ from anchored_campaign import (
 from comparison_site import presentation
 from jinja2 import Environment, FileSystemLoader
 
-from benchmarks.cross_binding import reference_model
+from benchmarks.cross_binding import fixture_domain, method_verdict, reference_model
 from benchmarks.cross_binding.conditioning_budget import QUALIFIER
 from benchmarks.cross_binding.report_anchored_campaign import VERSION
 
@@ -132,8 +132,18 @@ def test_scaled_tolerance_has_a_plain_pass_and_reaches_run_details(
     campaign = tmp_path / "campaign.json"
     campaign.write_text(json.dumps({"schema": VERSION, "scopes": scopes}))
     monkeypatch.setenv("N4M_ANCHORED_CAMPAIGN", str(campaign))
+    # Without a declared realistic NIRS fixture the method cannot pass.
+    cards, _ = build_catalog(DOCS, methods, {})
+    card = next(card for card in cards if card["id"] == identifier)
+    assert card["status"] == method_verdict.INSUFFICIENT
+    assert card["evidence"]["realistic_fixtures"] == 0
+    assert "Insufficient evidence" in campaign_summary(card)
+    for scope in scopes:
+        scope["fixture_domain"] = fixture_domain.NIRS
+    campaign.write_text(json.dumps({"schema": VERSION, "scopes": scopes}))
     cards, details = build_catalog(DOCS, methods, {})
     card = next(card for card in cards if card["id"] == identifier)
+    assert card["evidence"]["scored_fixtures"] >= method_verdict.MIN_FIXTURES
     assert card["status"] == "pass"
     assert "verdict_summary" not in card
     plain_pass = '<span aria-hidden="true">✓</span> Pass</span>'

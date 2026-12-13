@@ -36,11 +36,13 @@ def test_discrepancy_register_covers_every_declared_divergence():
                 ), entry_id
 
 
-def test_documented_reference_defects_are_specific_to_the_reproduced_cell():
+def test_documented_reference_discrepancies_annotate_only_the_reproduced_cell():
     path = reference_model.PATH.with_name("discrepancy_register.json")
     entries = json.loads(path.read_bytes())["entries"]
     for entry in entries:
         for claim in entry.get("affected_comparisons", ()):
+            witnessed = reference_model.valid_witness(entry, claim["fixture_sha256"])
+            key = "reference_discrepancy_ids" if witnessed else "unwitnessed_discrepancy_ids"
             edge = {
                 "relation": reference_model.PRIMARY,
                 "mode": claim["mode"],
@@ -62,33 +64,56 @@ def test_documented_reference_defects_are_specific_to_the_reproduced_cell():
                 "fixture_sha256": claim["fixture_sha256"],
                 "comparisons": [edge],
             }
-            reference_model.document_reference_defects(scope)
-            assert edge["status"] == reference_model.REFERENCE_DEFECT
-            assert entry["id"] in edge["reference_defect_ids"]
+            reference_model.document_reference_discrepancies(scope)
+            # The cell stays a failure with its delta; only the annotation explains it.
+            assert edge["status"] == "fail"
+            assert entry["id"] in edge[key]
             assert edge["delta"] == 0.125
-            for key, changed in (("scenario", "different-fixture"), ("fixture_sha256", "0" * 64)):
-                reference_model.document_reference_defects({**scope, key: changed})
-                assert edge["status"] == "fail"
-                assert "reference_defect_ids" not in edge
+            for field, changed in (("scenario", "different-fixture"), ("fixture_sha256", "0" * 64)):
+                reference_model.document_reference_discrepancies({**scope, field: changed})
+                assert key not in edge
             edge["status"] = "pass"
-            reference_model.document_reference_defects(scope)
-            assert edge["status"] == "pass"
+            reference_model.document_reference_discrepancies(scope)
+            assert key not in edge
 
 
-def test_register_match_with_wrong_mechanism_is_not_classified(monkeypatch):
+def test_witness_rule_requires_an_independent_implementation_or_precision():
+    entry = {
+        "implementation": {"package": "ref", "version": "1", "function": "f", "language": "R"},
+        "reference_discrepancy": {"mechanism": {"source": "s", "statement": "t"}, "probe_fixtures": []},
+    }
+    assert not reference_model.valid_witness(entry)
+    second = {
+        "kind": "second-published-implementation", "comparison": "c", "max_abs_diff": 0.0,
+        "within_budget": True, "evidence": "e",
+        "implementation": {"package": "other", "version": "1", "function": "g", "language": "Python"},
+    }
+    precise = {
+        "kind": "high-precision-control", "comparison": "c", "max_abs_diff": 1e-12,
+        "within_budget": True, "evidence": "e", "digits": 80,
+    }
+    def with_witness(witness):
+        return {**entry, "reference_discrepancy": {**entry["reference_discrepancy"], "witness": witness}}
+
+    assert reference_model.valid_witness(with_witness(second))
+    assert reference_model.valid_witness(with_witness(precise))
+    same_package = {**second, "implementation": {**second["implementation"], "package": "ref"}}
+    assert not reference_model.valid_witness(with_witness(same_package))
+    assert not reference_model.valid_witness(with_witness({**precise, "digits": 30}))
+    assert not reference_model.valid_witness(with_witness({**precise, "within_budget": False}))
+    partial = with_witness({**second, "fixtures": ["a" * 64]})
+    assert reference_model.valid_witness(partial, "a" * 64)
+    assert not reference_model.valid_witness(partial, "b" * 64)
+
+
+def test_register_match_without_mechanism_is_not_attributed(monkeypatch):
     original = json.loads(reference_model.PATH.with_name("discrepancy_register.json").read_bytes())
     entry = next(item for item in original["entries"] if item.get("affected_comparisons"))
-    for override in (
-        {"nature": "algorithmic-choice"},
-        {"compatibility_status": "reproducible-on-domain"},
-        {"implemented_rule": ""},
-        {"reproduction": ""},
-    ):
-        def read_bytes(_path):
-            return json.dumps({"entries": [{**entry, **override}]}).encode()
-
-        with monkeypatch.context() as patch:
-            patch.setattr(type(reference_model.PATH), "read_bytes", read_bytes)
-            reference_model._defect_attributions.cache_clear()
-            assert not reference_model._defect_attributions()
-    reference_model._defect_attributions.cache_clear()
+    stripped = {key: value for key, value in entry.items() if key != "reference_discrepancy"}
+    monkeypatch.setattr(reference_model, "_register_entries", lambda: [stripped])
+    reference_model._discrepancy_attributions.cache_clear()
+    try:
+        assert not reference_model._discrepancy_attributions()
+    finally:
+        monkeypatch.undo()
+        reference_model._discrepancy_attributions.cache_clear()

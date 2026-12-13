@@ -1,6 +1,6 @@
-{% set labels = {'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'reference-defect': 'Reference defect (documented)', 'measured': 'Outside parity scope', 'executed': 'Portable C++ run recorded', 'unmeasured': 'Not measured', 'pending': 'Pending, no verdict', 'pending-requalification': 'Pending requalification'} %}
-{% set styles = {'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'gap': 'na', 'reference-defect': 'caveat', 'measured': 'scope', 'executed': 'anchor', 'unmeasured': 'na', 'pending': 'na', 'pending-requalification': 'na'} %}
-{% set marks = {'pass': '✓', 'warning': '!', 'fail': '×', 'gap': '–', 'reference-defect': '!', 'measured': '◇', 'executed': '●', 'unmeasured': '·', 'pending': '…', 'pending-requalification': '…'} %}
+{% set labels = {'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'measured': 'Outside parity scope', 'executed': 'Portable C++ run recorded', 'unmeasured': 'Not measured', 'pending': 'Pending, no verdict', 'pending-requalification': 'Pending requalification'} %}
+{% set styles = {'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'gap': 'na', 'measured': 'scope', 'executed': 'anchor', 'unmeasured': 'na', 'pending': 'na', 'pending-requalification': 'na'} %}
+{% set marks = {'pass': '✓', 'warning': '!', 'fail': '×', 'gap': '–', 'measured': '◇', 'executed': '●', 'unmeasured': '·', 'pending': '…', 'pending-requalification': '…'} %}
 {% set width = anchored_columns | sum(attribute='columns', start=[]) | length %}
 <section class="n4c-hero" aria-labelledby="matrix-title">
   <div>

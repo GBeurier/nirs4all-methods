@@ -14,8 +14,8 @@ from urllib.parse import urlencode
 
 from comparison_inventory import BINDING_VALIDATION_ROUTES
 
+from benchmarks.cross_binding import fixture_domain, method_verdict, reference_model
 from benchmarks.cross_binding.campaign_binding_matrix import MATRIX_SCHEMA
-from benchmarks.cross_binding import reference_model
 from benchmarks.cross_binding.category_timing_receipts import (
     cli_spread as reviewed_cli_spread,
 )
@@ -46,14 +46,6 @@ DIVERGENCE_SECTIONS = {
 }
 VERDICT_SUMMARIES = {
     "models.pls.kernel": STOCK_SIGMOID_WARNING,
-    "preprocessing.baselines.airpls": (
-        "In pybaselines, rounding moved two residuals just below zero. The reference ran an extra "
-        "iteration and produced a slightly different baseline. n4m agreed with the high-precision check."
-    ),
-    "preprocessing.baselines.beads": (
-        "On uniform spectra, the authors’ MATLAB code run in GNU Octave amplified rounding during "
-        "baseline estimation. n4m agreed with the high-precision check."
-    ),
 }
 
 WARNING_EXPLANATIONS = {
@@ -85,7 +77,6 @@ STATUS = {
     "warning": "Warning",
     "fail": "Fail",
     "measured": "Outside parity scope",
-    reference_model.REFERENCE_DEFECT: "Reference defect (documented)",
     reference_model.PENDING: "Pending requalification",
 }
 NATIVE_CELL = (
@@ -359,7 +350,7 @@ def _reference(run, method):
 
 def _stats(records, identifier, paired, operators=()):
     """Mean differences of portable C++ from the primary reference, and the paired clocks."""
-    records = [row for row in records if row["status"] not in {"measured", reference_model.REFERENCE_DEFECT}]
+    records = [row for row in records if row["status"] != "measured"]
     deltas_by_metric = defaultdict(list)
     for row in records:
         if row["delta"] is not None:
@@ -1002,7 +993,7 @@ def _matrix_cells(rows, cases):
     for key, records in cells.items():
         status = next(
             state
-            for state in ("fail", reference_model.PENDING, "warning", reference_model.REFERENCE_DEFECT, "pass", "measured")
+            for state in ("fail", reference_model.PENDING, "warning", "pass", "measured")
             if any(row["status"] == state for row in records)
         )
         checked = len({(row["fixture_sha256"], row["fixture"]) for row in records})
@@ -1173,9 +1164,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
                 if edge["relation"] == reference_model.PAIR:
                     pairs.append(row)
                     continue
-                if edge["status"] == reference_model.REFERENCE_DEFECT:
-                    row["verdict"] = STATUS[reference_model.REFERENCE_DEFECT]
-                elif edge.get("validation", {}).get("rule") == "output-contract":
+                if edge.get("validation", {}).get("rule") == "output-contract":
                     row["verdict"] = STATUS["fail"]
                 elif edge["status"] == reference_model.PENDING:
                     row["verdict"] = STATUS[reference_model.PENDING]
@@ -1253,15 +1242,17 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
         # Only the primary reference, the bindings and the builds decide the verdict.
         verdict_rows = [row for row in rows if row["relation"] in reference_model.VERDICT_RELATIONS]
         requalification = any(set(case.get("requalification_modes", ())) - pending.keys() for case in cases)
-        status = next(
-            (
-                state
-                for state in ("fail", "warning")
-                if any(row["status"] == state for row in verdict_rows)
-            ),
-            "pass" if cases and not coverage_gaps else "gap",
+        status, evidence = method_verdict.method_status(
+            verdict_rows,
+            has_primary=bool(declared_primary := reference_model.declaration(identifier)["primary"]),
+            realistic={
+                case["fixture_sha256"] for case in cases
+                if case.get("fixture_domain") == fixture_domain.NIRS
+            },
+            probes=reference_model.probe_fixtures(identifier),
+            complete=bool(cases) and not coverage_gaps,
         )
-        if requalification and not any(row["status"] == "fail" for row in verdict_rows):
+        if requalification and status != "fail":
             status = reference_model.PENDING
         for mode, reason in pending.items():
             modes[mode] = {**modes[mode], "pending": PENDING_LABEL.format(reason=reason)}
@@ -1288,6 +1279,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
             "study": None,
             "reference": canonical,
             "status": status,
+            "evidence": evidence if declared_primary else None,
             "original": original,
             "original_reason": original_reason,
             "scores": modes,
@@ -1311,26 +1303,22 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
                 if coverage_gaps and not card["notes"]
                 else "A recorded comparison has a numerical discrepancy. Open the run details to see the affected outputs."
             )
-        defect_fixtures = {
-            (row["mode"], row["fixture_sha256"], row["fixture"])
-            for row in rows if row["status"] == reference_model.REFERENCE_DEFECT
-        }
-        if defect_fixtures:
-            card["reference_defect_fixtures"] = len(defect_fixtures)
-            card["reference_defect_ids"] = sorted({
-                entry for row in rows for entry in row.get("reference_defect_ids", ())
-            })
-            if status == "pass":
-                primary_states = defaultdict(set)
-                for row in verdict_rows:
-                    if row["relation"] == reference_model.PRIMARY and row["status"] in {
-                        "pass", "warning", "fail",
-                    }:
-                        primary_states[row["mode"], row["fixture_sha256"], row["fixture"]].add(row["status"])
-                passed = sum(states == {"pass"} for states in primary_states.values())
+        elif status == method_verdict.INSUFFICIENT:
+            card["verdict_summary"] = (
+                f"{evidence['scored_fixtures']} scored clean primary fixtures, "
+                f"{evidence['realistic_fixtures']} realistic NIRS; a pass needs "
+                f"{method_verdict.MIN_FIXTURES}, including {method_verdict.MIN_REALISTIC} realistic."
+            )
+        discrepancy_ids = sorted({
+            entry for row in rows for entry in row.get("reference_discrepancy_ids", ())
+        })
+        if discrepancy_ids:
+            card["reference_discrepancy_ids"] = discrepancy_ids
+            if status == method_verdict.PASS_DOCUMENTED:
                 card["verdict_summary"] = (
-                    f"Pass on {passed}/{len(primary_states)} fixtures, "
-                    f"{len(defect_fixtures)} reference-defect fixtures documented"
+                    f"Pass on {evidence['scored_fixtures']} clean fixtures; "
+                    f"{evidence['documented_fixtures']} fixtures fail against the primary with a "
+                    "documented reference discrepancy and an independent witness"
                 )
         catalog.append(card)
         if len(counts) > 1 and canonical is None:
@@ -1428,6 +1416,8 @@ def publish_details(out, details):
 
 STATUS_BADGES = {
     "pass": ("✓", "Pass"),
+    method_verdict.PASS_DOCUMENTED: ("✓", "Pass with documented reference discrepancies"),
+    method_verdict.INSUFFICIENT: ("–", "Insufficient evidence"),
     "warning": ("!", "Warning"),
     "fail": ("×", "Fail"),
     "gap": ("–", "Coverage gap"),

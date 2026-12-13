@@ -1371,16 +1371,92 @@
   {
    "id": "sopls-multiblock-predict-calibration",
    "affected_comparisons": [
-    {"mode": "cli", "scenario": "NumPy-holdout-2-blocks-v1", "fixture_sha256": "2ca0ec74f86111acb15b30b86886f06f6119096c4cd9656a91e898d2605c5980", "metric": "heldout_response_values", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "NumPy-holdout-3-blocks-v1", "fixture_sha256": "294fe32bcb31f0aad5d7f6f68ff8312ef2d802c3d497b64f3e4b4325c8f378a6", "metric": "heldout_response_values", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q1-comps=1-1-1-heldout", "fixture_sha256": "75c73d72d462ff9cba0b678909463f84f2404ef691669c7d12a0cb296d474bd3", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q1-comps=1-2-0-heldout", "fixture_sha256": "64515ee889bc511f02c817b9732c0025c654abbe7de94df82b7406986c2d4658", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q1-comps=2-1-1-heldout", "fixture_sha256": "84821b108d3b9aa494ff9dcc68cbb5d906c93a541752e6bf0ec23dabc804bd3a", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q1-comps=2-2-2-heldout", "fixture_sha256": "d6899b8c76a4bbc5ecb9848e77da78b0b3507af39f0bae59346fbdc1e41b0faa", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q2-comps=1-1-1-heldout", "fixture_sha256": "32db2c138a1797d5f1865604076d7ed6021934b9fabb2721766461a0e5cbe371", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q2-comps=1-2-0-heldout", "fixture_sha256": "6b0ab2fc55aa8607e16a680b3111f28b49c8c94d309f8c49d6113fbb1d00e424", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q2-comps=2-1-1-heldout", "fixture_sha256": "70a36028b8c7e66a67c8472b820560e8ca732161fe690612aadc5435acc27d60", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q2-comps=2-2-2-heldout", "fixture_sha256": "34407809b25603da0657cb7436ae553f256913c3a11afffe2ffa629501b90365", "metric": "predictions", "rule": "absolute-relative"}
+    {
+     "mode": "cli",
+     "scenario": "NumPy-holdout-2-blocks-v1",
+     "fixture_sha256": "2ca0ec74f86111acb15b30b86886f06f6119096c4cd9656a91e898d2605c5980",
+     "metric": "heldout_response_values",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "NumPy-holdout-3-blocks-v1",
+     "fixture_sha256": "294fe32bcb31f0aad5d7f6f68ff8312ef2d802c3d497b64f3e4b4325c8f378a6",
+     "metric": "heldout_response_values",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-predict-sopls-3x8-q1-comps=1-1-1-heldout",
+     "fixture_sha256": "75c73d72d462ff9cba0b678909463f84f2404ef691669c7d12a0cb296d474bd3",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-predict-sopls-3x8-q1-comps=1-2-0-heldout",
+     "fixture_sha256": "64515ee889bc511f02c817b9732c0025c654abbe7de94df82b7406986c2d4658",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-predict-sopls-3x8-q1-comps=2-1-1-heldout",
+     "fixture_sha256": "84821b108d3b9aa494ff9dcc68cbb5d906c93a541752e6bf0ec23dabc804bd3a",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-predict-sopls-3x8-q1-comps=2-2-2-heldout",
+     "fixture_sha256": "d6899b8c76a4bbc5ecb9848e77da78b0b3507af39f0bae59346fbdc1e41b0faa",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-predict-sopls-3x8-q2-comps=1-1-1-heldout",
+     "fixture_sha256": "32db2c138a1797d5f1865604076d7ed6021934b9fabb2721766461a0e5cbe371",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-predict-sopls-3x8-q2-comps=1-2-0-heldout",
+     "fixture_sha256": "6b0ab2fc55aa8607e16a680b3111f28b49c8c94d309f8c49d6113fbb1d00e424",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-predict-sopls-3x8-q2-comps=2-1-1-heldout",
+     "fixture_sha256": "70a36028b8c7e66a67c8472b820560e8ca732161fe690612aadc5435acc27d60",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-predict-sopls-3x8-q2-comps=2-2-2-heldout",
+     "fixture_sha256": "34407809b25603da0657cb7436ae553f256913c3a11afffe2ffa629501b90365",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-predict-sopls-3x8-q1-comps=1-2-0-calibration-replay",
+     "fixture_sha256": "381805f8156adf8b625d4c606e3f9fcd1940b49cc9e0144c64fa4368002eb46c",
+     "metric": "predictions",
+     "rule": "absolute-relative",
+     "reason": "Probe: the calibration rows are supplied as the query to expose the mismatch with sopls$fitted."
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-predict-sopls-3x8-q2-comps=1-2-0-calibration-replay",
+     "fixture_sha256": "2c14837f99a12d2c4b511976392fb9487104b680a9fb2febb4f93f55936d215b",
+     "metric": "predictions",
+     "rule": "absolute-relative",
+     "reason": "Probe: the calibration rows are supplied as the query to expose the mismatch with sopls$fitted."
+    }
    ],
    "method_id": "models.multiblock.so_pls",
    "implementation": {
@@ -1402,13 +1478,60 @@
    "reference_id": "r-multiblock-predict-sopls",
    "implementation_kind": "third-party",
    "compatibility_requirement": "Use the package calibration fitted values for the paired calibration check and rchemo for held-out prediction.",
-   "compatibility_status": "package-defect-not-reproduced"
+   "compatibility_status": "package-defect-not-reproduced",
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "multiblock 0.8.10 predict.sopls -> internal sopls_prediction (deparsed lines 13-30 and 41)",
+     "statement": "sopls_prediction centres each query block with the calibration means, then forms Cr = sum_i X_i X_i' Ry and Crval = sum_i Xval_i X_i' Ry over every block with a nonzero allocation, using the same Ry columns for all selected components, and predicts through Crval solve(T' Cr) Q' + colMeans(Y). sopls$fitted (decomp$Ypred) comes from the sequential block-by-block decomposition. The kernel sum mixes blocks across components, so the two coincide only when a single block carries components. Probe (agent-c sopls-mechanism/probe.R, random 40 x 3 x 8 data): predict(calibration) - fitted is 0 and 1.33e-15 for allocations (1,0,0) and (2,0,0), and 0.419, 0.969, 0.906 and 0.947 for (1,1,0), (1,2,0), (2,1,1) and (1,1,1). All measured cells use two or more blocks."
+    },
+    "witness": {
+     "kind": "second-published-implementation",
+     "implementation": {
+      "package": "rchemo",
+      "version": "0.1.4",
+      "function": "soplsr + predict",
+      "language": "R"
+     },
+     "comparison": "Covers 10 of the 12 cells. For the eight held-out compat cells, the compat-r-rchemo-soplsr-3x8-q{1,2}-comps=*-heldout scopes use identical fit and query inputs, and n4m returns bitwise-identical predictions; rchemo agrees with n4m within 7.33e-15. For the two calibration-replay probe cells, rchemo::soplsr was run as-is with the calibration rows as the query. It agrees with the stored n4m calibration output within 2.66e-15 (q1) and 4.44e-15 (q2). No witness was run on NumPy-holdout-2-blocks-v1 or NumPy-holdout-3-blocks-v1: their only other reference is the unqualified own numpy.sopls_holdout.",
+     "max_abs_diff": 7.327471962526033e-15,
+     "within_budget": true,
+     "evidence": "campaign-v2 receipts: m2/agent-c/witness-pairs/pairs.log (python3 pairs.py models.multiblock.so_pls compat-r-multiblock-predict-sopls- compat-r-rchemo-soplsr-); campaign-v2 receipts: m2/agent-c/sopls-rchemo/calib_replay.json",
+     "fixtures": [
+      "2c14837f99a12d2c4b511976392fb9487104b680a9fb2febb4f93f55936d215b",
+      "32db2c138a1797d5f1865604076d7ed6021934b9fabb2721766461a0e5cbe371",
+      "34407809b25603da0657cb7436ae553f256913c3a11afffe2ffa629501b90365",
+      "381805f8156adf8b625d4c606e3f9fcd1940b49cc9e0144c64fa4368002eb46c",
+      "64515ee889bc511f02c817b9732c0025c654abbe7de94df82b7406986c2d4658",
+      "6b0ab2fc55aa8607e16a680b3111f28b49c8c94d309f8c49d6113fbb1d00e424",
+      "70a36028b8c7e66a67c8472b820560e8ca732161fe690612aadc5435acc27d60",
+      "75c73d72d462ff9cba0b678909463f84f2404ef691669c7d12a0cb296d474bd3",
+      "84821b108d3b9aa494ff9dcc68cbb5d906c93a541752e6bf0ec23dabc804bd3a",
+      "d6899b8c76a4bbc5ecb9848e77da78b0b3507af39f0bae59346fbdc1e41b0faa"
+     ]
+    },
+    "probe_fixtures": [
+     "381805f8156adf8b625d4c606e3f9fcd1940b49cc9e0144c64fa4368002eb46c",
+     "2c14837f99a12d2c4b511976392fb9487104b680a9fb2febb4f93f55936d215b"
+    ]
+   }
   },
   {
    "id": "rosa-multiblock-response-mean-recycling",
    "affected_comparisons": [
-    {"mode": "cli", "scenario": "compat-r-multiblock-rosa-cycled-means-3x8-q2-k3-distinct-means-stock", "fixture_sha256": "a897915f8d66278957a2d6c9739668d660384fe302350e4a75ac2c39075baecc", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-rosa-cycled-means-3x8-q3-k3-distinct-means-stock", "fixture_sha256": "31b8f74102f5b9b09d5f2ca1adc216777cc74cd4a6cf98bbc667caefd4e2dc74", "metric": "predictions", "rule": "absolute-relative"}
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-rosa-cycled-means-3x8-q2-k3-distinct-means-stock",
+     "fixture_sha256": "a897915f8d66278957a2d6c9739668d660384fe302350e4a75ac2c39075baecc",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-rosa-cycled-means-3x8-q3-k3-distinct-means-stock",
+     "fixture_sha256": "31b8f74102f5b9b09d5f2ca1adc216777cc74cd4a6cf98bbc667caefd4e2dc74",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    }
    ],
    "method_id": "models.multiblock.rosa",
    "implementation": {
@@ -1433,7 +1556,14 @@
    "reference_id": "r-multiblock-rosa-cycled-means",
    "implementation_kind": "third-party",
    "compatibility_requirement": "Center responses by column before the package fit and restore those means to replay its corrected profile.",
-   "compatibility_status": "package-defect-not-reproduced"
+   "compatibility_status": "package-defect-not-reproduced",
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "multiblock 0.8.10 rosa.fit (deparsed lines 39, 41 and 290)",
+     "statement": "rosa.fit computes Ymeans <- colMeans(y) and centres with y - rep(Ymeans, nobj), which recycles the mean vector down the column-major matrix. With q responses and distinct means, each column receives a mixture of the means. Fitted values and predictions add back rep(Ymeans, each = nobj), which is column-wise, so the two operations do not cancel. The two measured cells use response means 5, 10 (q2) and 5, 10, 15 (q3) and differ by 3.148 and 0.758 at most."
+    },
+    "probe_fixtures": []
+   }
   },
   {
    "id": "snv-scipy-constant-row",
@@ -2747,7 +2877,14 @@
      "metric": "rows_solved",
      "rule": "exact"
     }
-   ]
+   ],
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "airPLS.m (zmzhang/airPLS, 2011-03-30, airPLS 3.0.0) lines 55-57 and 63-65, under GNU Octave 10.3.0",
+     "statement": "With wep = 0 and p = 0, lines 63-65 give zero weight to every nonnegative residual. When one negative residual remains, W + lambda D'D with second differences has a one-dimensional null space, but line 56 chol(W + DD) can still return a factor after rounding, and line 57 returns a baseline that is set by rounding. The 80-digit control (agent-c airpls-mp/mp_singular.py) reaches a solve with one positive weight on rows 0, 1, 3, 8, 11, 13, 20, 21 and 22. Octave returns a baseline on rows 3, 8, 21 and 22."
+    },
+    "probe_fixtures": []
+   }
   },
   {
    "id": "airpls-authors-r-endpoint-weights",
@@ -3353,7 +3490,14 @@
   {
    "id": "ga-plsvarsel-reports-largest-chromosome",
    "affected_comparisons": [
-    {"mode": "cli", "scenario": "s16a-ga-1", "fixture_sha256": "289a5a24a477c7974ec7aa7f9be622dbb540c008615fd1a255bb07da047029bc", "metric": "selected_indices", "rule": "output-contract", "reason": "Different declared output dimensions for selected_indices"}
+    {
+     "mode": "cli",
+     "scenario": "s16a-ga-1",
+     "fixture_sha256": "289a5a24a477c7974ec7aa7f9be622dbb540c008615fd1a255bb07da047029bc",
+     "metric": "selected_indices",
+     "rule": "output-contract",
+     "reason": "Different declared output dimensions for selected_indices"
+    }
    ],
    "method_id": "selection.ga",
    "reference_id": "r-plsvarsel-ga",
@@ -3375,7 +3519,14 @@
    "compatibility_status": "package-defect-not-reproduced",
    "compatibility_requirement": "The installed implementation returns which.max(rowSums(population)), which ranks chromosome width instead of held-out fitness.",
    "magnitude": "Seed 1 returned [0,1,4,6] in stock ga_pls and [0,1,4] for the first minimum-terminal-fitness support, using zero-based indices.",
-   "reproduction": "benchmarks/cross_binding/tests/test_ga_plsvarsel_reference.py::test_ga_plsvarsel_live_reference"
+   "reproduction": "benchmarks/cross_binding/tests/test_ga_plsvarsel_reference.py::test_ga_plsvarsel_live_reference",
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "plsVarSel 0.10.0 ga_pls (deparse(plsVarSel::ga_pls) line 15; R/GA.R return expression)",
+     "statement": "bestChro <- which(gapls.results$population[which.max(rowSums(gapls.results$population))[1], ]) returns the first widest chromosome of the final population. Seed 1 then returns [0,1,4,6]; n4m returns [0,1,4], the support with minimum terminal fitness under the same replayed population and fitness trajectories, which pass. Seeds 70, 271 and 955 pass because the widest chromosome is also the fittest."
+    },
+    "probe_fixtures": []
+   }
   },
   {
    "id": "vsn-matlab-regression-direction",
@@ -3987,7 +4138,13 @@
   {
    "id": "vsn-nirapi-weight-sum",
    "affected_comparisons": [
-    {"mode": "cli", "scenario": "vsn-nirapi-affine-secondary", "fixture_sha256": "731d849388d3c46a39430a0462b5a9718ebd57182499fa5c4987e90d5a3941a3", "metric": "raw_weights", "rule": "absolute-relative"}
+    {
+     "mode": "cli",
+     "scenario": "vsn-nirapi-affine-secondary",
+     "fixture_sha256": "731d849388d3c46a39430a0462b5a9718ebd57182499fa5c4987e90d5a3941a3",
+     "metric": "raw_weights",
+     "rule": "absolute-relative"
+    }
    ],
    "method_id": "preprocessing.scatter.vsn",
    "implementation_kind": "third-party",
@@ -4002,20 +4159,52 @@
    "aspect": "weight sum",
    "nature": "defect",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN voting and normalization, lines 276\u2013286. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN voting and normalization, lines 276–286. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Weights sum to the average cardinality of the winning consensus.",
    "implemented_rule": "Any completed multispectrum fit has total weight two, including twice-voted fallback indices.",
    "native_compatibility": null,
    "compatibility_status": "package-defect-not-reproduced",
    "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
    "magnitude": "With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
-   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary",
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "nirapi 1.0.0 nirapi/preprocessing.py VSN lines 284-286",
+     "statement": "Every winning pair in Sz adds one vote to each of its two channels, then weighed_martix is divided by len(Sz). Total weight is always 2, including twice-voted fallback indices. The paper rule gives weights that sum to the average consensus cardinality, 12 on this fixture. raw_weights differ by 1.0."
+    },
+    "witness": {
+     "kind": "second-published-implementation",
+     "implementation": {
+      "package": "MBA-GUI (Mishra) vsn.m",
+      "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff (vsn.m SHA-256 2b9a2dbfd656e6757a6548522186c1d560764937baa5cad154a94cde4d328644)",
+      "function": "vsn",
+      "language": "MATLAB (GNU Octave 10.3.0)"
+     },
+     "comparison": "Fixture 731d8493 is also the vsn-mba-affine-held_out fixture. n4m calibration and held-out outputs in the nirapi scope are bitwise equal to those in the vsn-mba-affine scopes. Stock vsn.m agrees with n4m with max abs 0.0 on calibration, 1.78e-15 on held_out and 0.0 on raw weights. The n4m raw weights are 0/1 and sum to 12; nirapi's sum to 2.",
+     "max_abs_diff": 1.7763568394002505e-15,
+     "within_budget": true,
+     "evidence": "campaign-v2 receipts: cli-1.7.0-final/raw/vsn-mba.json (cases vsn-mba-affine-*, vsn-nirapi-affine-secondary; controls vsn-mba-affine); campaign-v2 receipts: m2/agent-c/witness-pairs/vsn.json"
+    },
+    "probe_fixtures": []
+   }
   },
   {
    "id": "vsn-nirapi-weighted-center",
    "affected_comparisons": [
-    {"mode": "cli", "scenario": "vsn-nirapi-affine-secondary", "fixture_sha256": "731d849388d3c46a39430a0462b5a9718ebd57182499fa5c4987e90d5a3941a3", "metric": "calibration", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "vsn-nirapi-affine-secondary", "fixture_sha256": "731d849388d3c46a39430a0462b5a9718ebd57182499fa5c4987e90d5a3941a3", "metric": "held_out", "rule": "absolute-relative"}
+    {
+     "mode": "cli",
+     "scenario": "vsn-nirapi-affine-secondary",
+     "fixture_sha256": "731d849388d3c46a39430a0462b5a9718ebd57182499fa5c4987e90d5a3941a3",
+     "metric": "calibration",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "vsn-nirapi-affine-secondary",
+     "fixture_sha256": "731d849388d3c46a39430a0462b5a9718ebd57182499fa5c4987e90d5a3941a3",
+     "metric": "held_out",
+     "rule": "absolute-relative"
+    }
    ],
    "method_id": "preprocessing.scatter.vsn",
    "implementation_kind": "third-party",
@@ -4030,14 +4219,34 @@
    "aspect": "weighted center",
    "nature": "defect",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN weighted normalization body, lines 299\u2013305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN weighted normalization body, lines 299–305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "The reference divides the weighted sum by the total weight.",
    "implemented_rule": "Uses the arithmetic mean of the elementwise products, so divides by the channel count.",
    "native_compatibility": null,
    "compatibility_status": "package-defect-not-reproduced",
    "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
    "magnitude": "With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
-   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary",
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "nirapi 1.0.0 nirapi/preprocessing.py VSN lines 301-302 (with the weights of lines 284-286)",
+     "statement": "Xc = X[i] - np.mean(X[i]*weighed_martix) and X_VSN[i] = (X[i] - np.mean(X[i]*weighed_martix)) / np.std(Xc*weighed_martix) divide by the channel count, not the total weight, and use the weight-sum-2 vector of lines 284-286. The calibration and held-out cells differ by 9.79 and 9.62."
+    },
+    "witness": {
+     "kind": "second-published-implementation",
+     "implementation": {
+      "package": "MBA-GUI (Mishra) vsn.m",
+      "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff (vsn.m SHA-256 2b9a2dbfd656e6757a6548522186c1d560764937baa5cad154a94cde4d328644)",
+      "function": "vsn",
+      "language": "MATLAB (GNU Octave 10.3.0)"
+     },
+     "comparison": "Fixture 731d8493 is also the vsn-mba-affine-held_out fixture. n4m calibration and held-out outputs in the nirapi scope are bitwise equal to those in the vsn-mba-affine scopes. Stock vsn.m agrees with n4m with max abs 0.0 on calibration, 1.78e-15 on held_out and 0.0 on raw weights. The n4m raw weights are 0/1 and sum to 12; nirapi's sum to 2.",
+     "max_abs_diff": 1.7763568394002505e-15,
+     "within_budget": true,
+     "evidence": "campaign-v2 receipts: cli-1.7.0-final/raw/vsn-mba.json (cases vsn-mba-affine-*, vsn-nirapi-affine-secondary; controls vsn-mba-affine); campaign-v2 receipts: m2/agent-c/witness-pairs/vsn.json"
+    },
+    "probe_fixtures": []
+   }
   },
   {
    "id": "vsn-nirapi-population-scale",
@@ -4967,7 +5176,37 @@
    "compatibility_status": "reproducible-on-domain",
    "compatibility_requirement": "Stock Octave is a valid primary execution only where every row and interval has a signed winner that also maximizes magnitude, or where Octave narrows the inverse FFT to a real array. The runtime artifact is not reproduced. The unmodified authors' code under MATLAB has not been measured.",
    "magnitude": "Translated Gaussian peaks: exact, real inverse FFT, no magnitude/signed disagreement. Laplace campaign inputs of 115 and 17 channels (7-channel windows, max_shift 2) and random walks of 96 channels (12-channel windows, max_shift 4), CLI scenarios current-icoshift-defect-campaign-220, -campaign-24 and -random-walk-96-interval-12-shift-4 (fixture SHA-256 eea303f444cd542f2ccabec22f2826a8b8dbcc215cb3d75a52a7c8e2b2577c88, 0d084365897629c9539a38c3c837aca21ecd1ebb3ddb4586f92c29a38d565472 and c66a1fb10d8b9eaff4247b8790dba240b0e00774003a6e1cf13f0802137665ce): native vs stock Octave max absolute 7.0602623, 3.7053278 and 6.1843920. The stock output differs from the native on exactly the row-intervals whose magnitude winner is not the signed winner (35 of 68, 4 of 12 and 16 of 24). Stock pyicoshift 0.0.3 equals the native lag choice on every non-final interval of all four fixtures and is bitwise equal to tail_mode=keep_last. These cells remain measured differences against the primary.",
-   "reproduction": "benchmarks/cross_binding/tests/test_published_references_alignment.py::test_octave_orders_the_icoshift_correlation_by_magnitude (diagnostic of the scoring lines, not a verdict), ::test_icoshift_matches_the_authors_code and ::test_icoshift_pyicoshift_intervals"
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_alignment.py::test_octave_orders_the_icoshift_correlation_by_magnitude (diagnostic of the scoring lines, not a verdict), ::test_icoshift_matches_the_authors_code and ::test_icoshift_pyicoshift_intervals",
+   "affected_comparisons": [
+    {
+     "mode": "cli",
+     "scenario": "current-icoshift-defect-campaign-220",
+     "fixture_sha256": "eea303f444cd542f2ccabec22f2826a8b8dbcc215cb3d75a52a7c8e2b2577c88",
+     "metric": "values",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "current-icoshift-defect-campaign-24",
+     "fixture_sha256": "0d084365897629c9539a38c3c837aca21ecd1ebb3ddb4586f92c29a38d565472",
+     "metric": "values",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "current-icoshift-defect-random-walk-96-interval-12-shift-4",
+     "fixture_sha256": "c66a1fb10d8b9eaff4247b8790dba240b0e00774003a6e1cf13f0802137665ce",
+     "metric": "values",
+     "rule": "absolute-relative"
+    }
+   ],
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "University of Copenhagen icoshift 3.0 private/coshifta.m lines 255-262, under GNU Octave 10.3.0",
+     "statement": "cc = ifft(bsxfun(@times, X_fft, conj(T_fft)), len_fft, TimeDim) (line 258) is exactly conjugate-symmetric for real input. GNU Octave 10.3.0 returns it as a complex array with imaginary roundoff up to 8e-17. [~, pos] = max(cc, [], 2) (line 262) then orders by magnitude, so an anticorrelation can win. The stock output differs from n4m exactly on the row-intervals whose magnitude winner is not the signed winner: 35 of 68 (campaign-220), 4 of 12 (campaign-24) and 16 of 24 (random-walk-96). MATLAB returns a real array here; the code was not run under MATLAB."
+    },
+    "probe_fixtures": []
+   }
   },
   {
    "id": "beads-pybaselines-sparse-rounding",
@@ -4987,10 +5226,41 @@
    "announcement": "The public BEADS documentation describes the smoothing constants and fit configuration. It does not disclose normal-equation loss of forward accuracy. https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.beads.html",
    "paper_rule": "Table 3 defines reweighted least-squares updates. Methods solves the stacked least-squares operator with banded QR.",
    "implemented_rule": "pybaselines 1.2.1 forms the weighted normal equations. With Numba it uses SciPy banded pivoted LU, otherwise sparse LU. Squaring the condition number amplifies binary64 rounding in each reweighting update.",
-   "native_compatibility": {"system": "beads-reference-normal", "fixtures": ["gaussian", "laplace", "uniform"]},
+   "native_compatibility": {
+    "system": "beads-reference-normal",
+    "fixtures": [
+     "gaussian",
+     "laplace",
+     "uniform"
+    ]
+   },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "Laplace passes at 1.09e-15 max absolute. Gaussian differs by 3.62e-7 and passes the conditioning budget from the observed reference normal matrices (capped tolerance 1.63e-6). Uniform differs by 1.32e-3 with peak reference kappa_2 6.12e13; its 4 kappa u allowance (2.7% of the signal) exceeds the 1e-6 relative cap, so the cell fails against the capped tolerance 2.72e-5. Native meets the strict budget against the agreeing 50- and 80-digit controls on all three cases (max absolute 7.47e-12); that control is a diagnostic witness, not a reference.",
-   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_beads_baseline"
+   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_beads_baseline",
+   "affected_comparisons": [
+    {
+     "mode": "cli",
+     "scenario": "current-uniform",
+     "fixture_sha256": "9be6a177024e1f58e37bd6e0fd3ef301a6fbc1e4f5c66adf59989e2603e2a8d3",
+     "metric": "values",
+     "rule": "absolute-relative"
+    }
+   ],
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "pybaselines 1.2.1 pybaselines/misc.py: beads dispatch lines 265-274; _banded_beads (line 977) normal matrix lines 1111-1116 and scipy.linalg.solve_banded at line 1122 (with Numba, as measured); _sparse_beads spsolve at lines 949-950 otherwise",
+     "statement": "Each of the 30 reweighting updates assembles the normal matrix BᵀB + Aᵀ M A and solves it with banded pivoted LU. This squares the condition number of the stacked least-squares operator. On the uniform fixture the peak per-solve κ₂ of the reference normal matrix is 6.12e13. Binary64 forward error of order κ u is fed into the next majorization weights. The corrected spectra differ from n4m by 1.32e-3, above the capped conditioning tolerance of 2.72e-5. The authors' BEADS toolbox (2014-10-29, Octave sparse backslash on the same normal equations) shows the same sensitivity: 1.31e-3 from n4m and 1.31e-3 from the high-precision control."
+    },
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Banded-Cholesky replay of the published 30-update BEADS recurrence in mpmath 1.3.0 at 50 and 80 significant digits (identical after rounding to binary64), against n4m on current-uniform (15 x 96, 1,440 values). The same control also passes Gaussian (1.27e-13) and Laplace (1.33e-15).",
+     "max_abs_diff": 7.474465490986404e-12,
+     "within_budget": true,
+     "evidence": "python -m parity.scripts.beads_precision_diagnostic <live-spectral receipt> (nirs4all-methods); output campaign-v2 receipts: integration-s23/beads-precision.log; docs/parity/beads_solver_sensitivity.md"
+    },
+    "probe_fixtures": []
+   }
   },
   {
    "id": "flexible-svd-sklearn-sign",
@@ -5309,14 +5579,62 @@
   {
    "id": "mb-pls-stock-query-centering",
    "affected_comparisons": [
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q1-k2", "fixture_sha256": "8f438d7e2f3140e1ca2e58e1f422340f3cf9366050d51e31047eaf7b6e28b31e", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q1-k3", "fixture_sha256": "82f7b3a59adced5c79e86798e3314c797142a7d510d141e4a1edd4198b6a7f2d", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q2-k2", "fixture_sha256": "8c1b47a7affd10def0b29f97b35090a1027d189f3e096a0f636cc9f242aabb65", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q2-k3", "fixture_sha256": "58fcd3d2454a1f24cf1369b1d9ad7d6bedeec93cd9557ed9f3d4e414995403ea", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q1-k2", "fixture_sha256": "3d4d5be1db4c5c70798cb96e3b420050c55288370faed5f9d9257a9894095484", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q1-k3", "fixture_sha256": "e528124099e6fb6341f2536d3d938744a7ce5ecd7430b5c90ec35329dfa6ad7c", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q2-k2", "fixture_sha256": "eb49500b084305851578c26d8e96c6ecfd1fa5e361820edfd53c1d70800ab202", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q2-k3", "fixture_sha256": "9461e4f8d32e91cdb0fba4aa35d3adc62b31b3a9cba0cce2e9ee5ff3dab4cf0b", "metric": "predictions", "rule": "absolute-relative"}
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q1-k2",
+     "fixture_sha256": "8f438d7e2f3140e1ca2e58e1f422340f3cf9366050d51e31047eaf7b6e28b31e",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q1-k3",
+     "fixture_sha256": "82f7b3a59adced5c79e86798e3314c797142a7d510d141e4a1edd4198b6a7f2d",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q2-k2",
+     "fixture_sha256": "8c1b47a7affd10def0b29f97b35090a1027d189f3e096a0f636cc9f242aabb65",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q2-k3",
+     "fixture_sha256": "58fcd3d2454a1f24cf1369b1d9ad7d6bedeec93cd9557ed9f3d4e414995403ea",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q1-k2",
+     "fixture_sha256": "3d4d5be1db4c5c70798cb96e3b420050c55288370faed5f9d9257a9894095484",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q1-k3",
+     "fixture_sha256": "e528124099e6fb6341f2536d3d938744a7ce5ecd7430b5c90ec35329dfa6ad7c",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q2-k2",
+     "fixture_sha256": "eb49500b084305851578c26d8e96c6ecfd1fa5e361820edfd53c1d70800ab202",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q2-k3",
+     "fixture_sha256": "9461e4f8d32e91cdb0fba4aa35d3adc62b31b3a9cba0cce2e9ee5ff3dab4cf0b",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    }
    ],
    "method_id": "models.multiblock.mb_pls",
    "implementation_kind": "third-party",
@@ -5338,19 +5656,93 @@
    "compatibility_status": "package-defect-not-reproduced",
    "magnitude": "All eight stock held-out cells fail, maximum 1.02829 absolute and 53.0232 relative.",
    "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.multiblock.mb_pls",
-   "compatibility_requirement": "A package prediction path using fitted calibration preprocessing is required."
+   "compatibility_requirement": "A package prediction path using fitted calibration preprocessing is required.",
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "multiblock 0.8.10 predict.mbpls (deparsed lines 14-16)",
+     "statement": "predict.mbpls applies Xo <- lapply(Xo, function(x) scale(x, scale = scale)) to the supplied query blocks. This recentres (and, for scale=TRUE, rescales) each query block with its own column statistics instead of the calibration means and scales stored in the fit."
+    },
+    "witness": {
+     "kind": "second-published-implementation",
+     "implementation": {
+      "package": "MBAnalysis",
+      "version": "2.1.1",
+      "function": "MBPLS",
+      "language": "R"
+     },
+     "comparison": "Covers 4 of the 8 cells, the equal-width cells 8-8-8 q1/q2 k2/k3. The compat-r-mbanalysis-8-8-8-* scopes use identical inputs and give bitwise-identical n4m predictions; MBAnalysis agrees with n4m within 3.55e-15. There is no witness for the four 5-8-11 cells: MBAnalysis under the default block weighting differs from those n4m predictions by 0.119-0.643, which matches the declared unequal-width primary probes. rchemo 0.1.4 mbplsr is installed but was not run, because its block-scaling convention has not been matched.",
+     "max_abs_diff": 3.552713678800501e-15,
+     "within_budget": true,
+     "evidence": "campaign-v2 receipts: m2/agent-c/witness-pairs/pairs.log (python3 pairs.py models.multiblock.mb_pls compat-r-multiblock-mbpls-stock- compat-r-mbanalysis-) over campaign-v2 receipts: cli-1.7.0-final/raw/compat-models.json",
+     "fixtures": [
+      "3d4d5be1db4c5c70798cb96e3b420050c55288370faed5f9d9257a9894095484",
+      "9461e4f8d32e91cdb0fba4aa35d3adc62b31b3a9cba0cce2e9ee5ff3dab4cf0b",
+      "e528124099e6fb6341f2536d3d938744a7ce5ecd7430b5c90ec35329dfa6ad7c",
+      "eb49500b084305851578c26d8e96c6ecfd1fa5e361820edfd53c1d70800ab202"
+     ]
+    },
+    "probe_fixtures": []
+   }
   },
   {
    "id": "mb-pls-standardized-simpls-stock-query-centering",
    "affected_comparisons": [
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q1-k2", "fixture_sha256": "8e5f73535efe0cdb744e419a2b4d81a23cfc83963c3f9cf3a4cf7a802f2c741d", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q1-k3", "fixture_sha256": "e4b94a7cc133ff2fa105aa421be1ded4f43acad74ef05ebdf89e7ee6820a8431", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q2-k2", "fixture_sha256": "2808370bf69f33da18bcbf64a8cf916e21b19947bd2ca30a1007d2d0fd18430e", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q2-k3", "fixture_sha256": "6ab67e0d7ee8fa87a2dd871c1e9742d1aa9601ca89f650a1f06afd7503762aa1", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q1-k2", "fixture_sha256": "6b1710940280fb78311d47a58dc9dcecb2f51f25b26cef86fe90146d28a12d2f", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q1-k3", "fixture_sha256": "a373977c65d351954be0adc4c12d78793ca2941d78f4e281a11c9e3f23f0fe48", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q2-k2", "fixture_sha256": "aafb78bb1f67bb018591e6e5af43adca241e3b56e272ad38877ea74c64c41acf", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q2-k3", "fixture_sha256": "bc3d47a9b239999266f0fabbdad7875c8ff61b118f8fb1a4defbaa52db78defe", "metric": "predictions", "rule": "absolute-relative"}
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q1-k2",
+     "fixture_sha256": "8e5f73535efe0cdb744e419a2b4d81a23cfc83963c3f9cf3a4cf7a802f2c741d",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q1-k3",
+     "fixture_sha256": "e4b94a7cc133ff2fa105aa421be1ded4f43acad74ef05ebdf89e7ee6820a8431",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q2-k2",
+     "fixture_sha256": "2808370bf69f33da18bcbf64a8cf916e21b19947bd2ca30a1007d2d0fd18430e",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q2-k3",
+     "fixture_sha256": "6ab67e0d7ee8fa87a2dd871c1e9742d1aa9601ca89f650a1f06afd7503762aa1",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q1-k2",
+     "fixture_sha256": "6b1710940280fb78311d47a58dc9dcecb2f51f25b26cef86fe90146d28a12d2f",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q1-k3",
+     "fixture_sha256": "a373977c65d351954be0adc4c12d78793ca2941d78f4e281a11c9e3f23f0fe48",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q2-k2",
+     "fixture_sha256": "aafb78bb1f67bb018591e6e5af43adca241e3b56e272ad38877ea74c64c41acf",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q2-k3",
+     "fixture_sha256": "bc3d47a9b239999266f0fabbdad7875c8ff61b118f8fb1a4defbaa52db78defe",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    }
    ],
    "method_id": "models.multiblock.mb_pls_standardized_simpls",
    "implementation_kind": "third-party",
@@ -5372,7 +5764,33 @@
    "compatibility_status": "package-defect-not-reproduced",
    "magnitude": "All eight stock held-out cells fail, maximum 1.65752 absolute and 7.41732 relative.",
    "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.multiblock.mb_pls_standardized_simpls",
-   "compatibility_requirement": "A package prediction path using fitted calibration preprocessing is required."
+   "compatibility_requirement": "A package prediction path using fitted calibration preprocessing is required.",
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "multiblock 0.8.10 predict.mbpls (deparsed lines 14-16)",
+     "statement": "predict.mbpls applies Xo <- lapply(Xo, function(x) scale(x, scale = scale)) to the supplied query blocks. This recentres (and, for scale=TRUE, rescales) each query block with its own column statistics instead of the calibration means and scales stored in the fit."
+    },
+    "witness": {
+     "kind": "second-published-implementation",
+     "implementation": {
+      "package": "MBAnalysis",
+      "version": "2.1.1",
+      "function": "MBPLS (scale=TRUE, scale.block=TRUE, scale.Y=FALSE)",
+      "language": "R"
+     },
+     "comparison": "Covers 4 of the 8 cells, the PLS1 cells 5-8-11 and 8-8-8 q1 k2/k3. The scopes use identical inputs and give bitwise-identical n4m predictions; MBAnalysis agrees within 2.22e-15. There is no witness for the four q2 cells: MBAnalysis differs from n4m by 0.020-0.060, which matches the declared PLS2 primary probes.",
+     "max_abs_diff": 2.220446049250313e-15,
+     "within_budget": true,
+     "evidence": "campaign-v2 receipts: m2/agent-c/witness-pairs/pairs.log (python3 pairs.py models.multiblock.mb_pls_standardized_simpls compat-r-multiblock-mbpls-stock- compat-r-mbanalysis-)",
+     "fixtures": [
+      "6b1710940280fb78311d47a58dc9dcecb2f51f25b26cef86fe90146d28a12d2f",
+      "8e5f73535efe0cdb744e419a2b4d81a23cfc83963c3f9cf3a4cf7a802f2c741d",
+      "a373977c65d351954be0adc4c12d78793ca2941d78f4e281a11c9e3f23f0fe48",
+      "e4b94a7cc133ff2fa105aa421be1ded4f43acad74ef05ebdf89e7ee6820a8431"
+     ]
+    },
+    "probe_fixtures": []
+   }
   },
   {
    "id": "pls-plsr-predictor-scaling",
@@ -5584,8 +6002,20 @@
   {
    "id": "diplslib-stock-deflation",
    "affected_comparisons": [
-    {"mode": "cli", "scenario": "compat-python-diplslib-dipls-stock-20x8-seed344-k3-lambda1", "fixture_sha256": "5104516df6c568f5db835391667bb129dff5084294655ebb39632e966e195913", "metric": "predictions", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "compat-python-diplslib-dipls-stock-40x12-seed342-k3-lambda1", "fixture_sha256": "5a1f4970917b7d23e5e6e0f260596db581c9a856270a2e9dfd7b5edfc79bf8fe", "metric": "predictions", "rule": "absolute-relative"}
+    {
+     "mode": "cli",
+     "scenario": "compat-python-diplslib-dipls-stock-20x8-seed344-k3-lambda1",
+     "fixture_sha256": "5104516df6c568f5db835391667bb129dff5084294655ebb39632e966e195913",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-python-diplslib-dipls-stock-40x12-seed342-k3-lambda1",
+     "fixture_sha256": "5a1f4970917b7d23e5e6e0f260596db581c9a856270a2e9dfd7b5edfc79bf8fe",
+     "metric": "predictions",
+     "rule": "absolute-relative"
+    }
    ],
    "method_id": "models.transfer.di_pls",
    "implementation_kind": "third-party",
@@ -5607,7 +6037,16 @@
    "compatibility_status": "package-defect-not-reproduced",
    "magnitude": "The package skips deflation before a later component at step 2 for seed 342 and steps 1 and 2 for seed 344. Maximum absolute/relative prediction errors are 1.63105e-3/7.02183e-3 and 3.43562e-2/1.44352e-2. Eligible seeds 341 and 343 pass with maximum absolute 4.45e-15 and relative 5.62e-14 after correcting the native eigensolver tolerance.",
    "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.transfer.di_pls",
-   "compatibility_requirement": "Reproducing the stock guard would require a dedicated compatibility profile. The mathematical default deflates nonzero target matrices."
+   "compatibility_requirement": "Reproducing the stock guard would require a dedicated compatibility profile. The mathematical default deflates nonzero target matrices.",
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "diPLSlib 2.5.0 diPLSlib/functions.py:567 (function dipals, line 290)",
+     "statement": "For an array target, xt is deflated only if np.sum(xt) != 0. xt is column-centred and each deflation subtracts tt@pt with tt = xt w, so its total sum is exactly zero in exact arithmetic at every step. Whether the target is deflated therefore depends on binary64 rounding. On seed 342 the rounded sum is exactly 0.0 before component 3, which skips that deflation (max abs 1.63e-3). On seed 344 the mirrored integer target concatenate((half, -half)) makes the sum exactly zero before components 2 and 3 (max abs 3.44e-2)."
+    },
+    "probe_fixtures": [
+     "5104516df6c568f5db835391667bb129dff5084294655ebb39632e966e195913"
+    ]
+   }
   },
   {
    "id": "libpls-iriv-small-round",

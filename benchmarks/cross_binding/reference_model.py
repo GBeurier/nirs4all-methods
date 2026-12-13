@@ -29,6 +29,8 @@ SECONDARY = "secondary"
 UNQUALIFIED = "unqualified"
 PENDING = "pending-requalification"
 PAIR = "reference-pair"
+# Status of documented reference-defect cells in receipts before the witness rule.
+# It is read as a failure and never written.
 REFERENCE_DEFECT = "reference-defect"
 # Relations whose comparisons decide a method verdict.
 VERDICT_RELATIONS = frozenset({PRIMARY, "binding", "variant"})
@@ -221,33 +223,71 @@ def annotate_comparison(edge, left, right, declared):
     return edge
 
 
+WITNESS_DIGITS = 50
+
+
+def valid_witness(entry, fixture=None):
+    """Whether a register entry carries an independent witness that n4m is right.
+
+    A witness is a second published implementation (another package than the
+    reference of the entry) or a high-precision control of at least
+    ``WITNESS_DIGITS`` significant digits, within the budget on the cells. With
+    ``fixture``, the witness must also cover that cell's fixture.
+    """
+    witness = entry.get("reference_discrepancy", {}).get("witness")
+    if not witness or witness.get("within_budget") is not True:
+        return False
+    if fixture is not None and fixture not in witness.get("fixtures", (fixture,)):
+        return False
+    if witness["kind"] == "second-published-implementation":
+        return witness["implementation"]["package"] != entry["implementation"]["package"]
+    return witness["kind"] == "high-precision-control" and witness.get("digits", 0) >= WITNESS_DIGITS
+
+
 @functools.cache
-def _defect_attributions():
-    register = json.loads(PATH.with_name("discrepancy_register.json").read_bytes())
+def _register_entries():
+    return json.loads(PATH.with_name("discrepancy_register.json").read_bytes())["entries"]
+
+
+@functools.cache
+def _discrepancy_attributions():
+    """Failed cells keyed exactly, mapped to the register entries that explain them."""
     indexed = {}
-    for entry in register["entries"]:
-        if (
-            entry["nature"] != "defect"
-            or entry["compatibility_status"] != "package-defect-not-reproduced"
-            or not all(entry.get(key, "").strip() for key in ("implemented_rule", "reproduction"))
-        ):
+    for entry in _register_entries():
+        if not entry.get("reference_discrepancy", {}).get("mechanism"):
             continue
         for claim in entry.get("affected_comparisons", ()):
             key = (
                 entry["method_id"], entry["reference_id"], claim["mode"], claim["scenario"],
-                claim["fixture_sha256"], claim["metric"], claim["rule"], claim.get("reason"),
+                claim["fixture_sha256"], claim["metric"], claim["rule"],
+                claim.get("reason") if claim["rule"] == "output-contract" else None,
             )
-            indexed.setdefault(key, []).append(entry["id"])
+            indexed.setdefault(key, []).append(entry)
     return indexed
 
 
-def document_reference_defects(scope):
-    """Classify failed cells whose exact measurements reproduce a registered defect."""
+def probe_fixtures(method):
+    """Digests of fixtures built to exhibit a registered defect of ``method``."""
+    return {
+        digest
+        for entry in _register_entries() if entry["method_id"] == method
+        for digest in entry.get("reference_discrepancy", {}).get("probe_fixtures", ())
+    }
+
+
+def document_reference_discrepancies(scope):
+    """Annotate failed reference cells whose exact measurement a register entry explains.
+
+    The cell keeps its failure and its deltas. ``reference_discrepancy_ids`` lists
+    the entries with a demonstrated mechanism and a valid witness;
+    ``unwitnessed_discrepancy_ids`` those whose mechanism lacks a witness.
+    """
     by_id = {run["id"]: run for run in scope["runs"]}
     for row in scope["comparisons"]:
         if row["status"] == REFERENCE_DEFECT:
             row["status"] = "fail"
-            row.pop("reference_defect_ids", None)
+        for key in ("reference_defect_ids", "reference_discrepancy_ids", "unwitnessed_discrepancy_ids"):
+            row.pop(key, None)
         if row["status"] != "fail" or row["relation"] not in {PRIMARY, SECONDARY}:
             continue
         reference = by_id[row["right"] if row["relation"] == PRIMARY else row["left"]]
@@ -260,9 +300,14 @@ def document_reference_defects(scope):
             scope["method"], reference.get("reference_id"), row["mode"], scope.get("scenario"),
             scope.get("fixture_sha256"), row.get("metric"), rule, reason,
         )
-        if defects := _defect_attributions().get(key):
-            row["status"] = REFERENCE_DEFECT
-            row["reference_defect_ids"] = sorted(defects)
+        entries = _discrepancy_attributions().get(key, ())
+        fixture = scope.get("fixture_sha256")
+        if witnessed := sorted(entry["id"] for entry in entries if valid_witness(entry, fixture)):
+            row["reference_discrepancy_ids"] = witnessed
+        if unwitnessed := sorted(
+            entry["id"] for entry in entries if not valid_witness(entry, fixture)
+        ):
+            row["unwitnessed_discrepancy_ids"] = unwitnessed
     return scope
 
 
@@ -328,7 +373,6 @@ def qualify_scope_identities(scope, *, legacy=False, preserve_retired_controls=F
     for edge in scope["comparisons"]:
         if edge["status"] == REFERENCE_DEFECT:
             edge["status"] = "fail"
-            edge.pop("reference_defect_ids", None)
         left, right = by_id[edge["left"]], by_id[edge["right"]]
         kind = relation(left, right)
         if (left["role"] == "native" and kind in {SECONDARY, UNQUALIFIED}) or (
@@ -360,7 +404,7 @@ def qualify_scope_identities(scope, *, legacy=False, preserve_retired_controls=F
         scope["requalification_modes"] = sorted(pending_modes)
     else:
         scope.pop("requalification_modes", None)
-    return document_reference_defects(scope)
+    return document_reference_discrepancies(scope)
 
 
 def upgrade_scope(scope):
