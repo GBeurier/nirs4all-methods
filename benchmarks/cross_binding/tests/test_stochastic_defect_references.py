@@ -22,20 +22,29 @@ from benchmarks.cross_binding.stochastic_defect_references import (
     score_bracket,
     sklearn_mcd,
     transfer_cases,
-    transfer_reference,
 )
 
 
-def test_transfer_published():
+@pytest.mark.parametrize("metric", ["trustworthiness", "cka_similarity"])
+def test_transfer_published(metric):
     pytest.importorskip("sklearn")
     from n4m.domain_adaptation.metrics import transfer_metrics
+    from sklearn.manifold import trustworthiness
 
-    notebook = os.environ.get("N4M_CKA_NOTEBOOK")
-    linear_cka, _ = authors_linear_cka(Path(notebook) if notebook else None)
-    for _, source, target in transfer_cases():
-        expected = transfer_reference(source, target, linear_cka)
-        values = transfer_metrics(source, target, 2, 2, paired=True)
-        actual = np.array([values["trustworthiness"], values["cka_similarity"]])
+    if metric == "cka_similarity":
+        notebook = os.environ.get("N4M_CKA_NOTEBOOK")
+        reference, _ = authors_linear_cka(Path(notebook) if notebook else None)
+    else:
+
+        def reference(source, target):
+            return trustworthiness(source, target, n_neighbors=2)
+
+    for seed, source, target in transfer_cases():
+        expected = reference(source, target)
+        actual = transfer_metrics(source, target, 2, 2, paired=True)[metric]
+        print(
+            metric, seed, abs(actual - expected), abs(actual - expected) / abs(expected)
+        )
         np.testing.assert_allclose(actual, expected, atol=ATOL, rtol=RTOL)
 
 
