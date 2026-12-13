@@ -7,8 +7,6 @@ currently shipped by nirs4all-methods.
 
 from __future__ import annotations
 
-from scientific_legacy import SCIENTIFIC_CONTENT as LEGACY_SCIENCE
-
 _REPO = "https://github.com/GBeurier/nirs4all-methods/blob/main/"
 
 
