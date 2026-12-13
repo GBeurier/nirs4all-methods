@@ -23,7 +23,7 @@ Whole-spectrum integer shift chosen by maximum correlation.
 from n4m.transform.alignment import CrossCorrelationAlignment
 ```
 
-Source signature: [`CrossCorrelationAlignment(reference = None, max_shift: int = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L403).
+Source signature: [`CrossCorrelationAlignment(reference = None, max_shift: int = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L406).
 
 **R:** no current source-verified entry point was found for this catalog method.
 
@@ -56,6 +56,16 @@ The ABI-2 implementation is the `n4m_transform_xcorr_align_*` lifecycle in libn4
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L798-L900
+
+## Qualification
+
+No published implementation verified. The centered bounded lag search and edge-replicated shift form a method-specific contract.
+
+One-bin translation with a unique correlation maximum.
+Exact aligned reference spectrum.
+
+Exact comparison or explicit floating-point tolerance in the witness.
+`bindings/python/tests/test_catalog_linear_profiles.py:test_xcorr_realigns_unique_one_bin_shift`
 
 
 ---

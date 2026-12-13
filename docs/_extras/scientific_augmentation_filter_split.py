@@ -1318,11 +1318,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     },
     "split_kbins_stratified": {
         "title": "Continuous-target binned stratified split",
-        "paper": (
-            "No single paper defines this composition of discretization and stratified shuffle split. The parity target is "
-            "the scikit-learn `KBinsDiscretizer` plus `StratifiedShuffleSplit` behavior documented at "
-            "https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.StratifiedShuffleSplit.html."
-        ),
+        "paper": "No single paper defines this composition of discretization and stratified shuffle split.",
         "principle": (
             "Discretize y into `n_bins` by equal-width (`uniform`) or linearly interpolated equal-frequency (`quantile`) edges. "
             "Allocate class-wise train/test counts with sklearn's approximate-mode rule, shuffle members and final outputs "

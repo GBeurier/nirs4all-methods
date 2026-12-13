@@ -8,7 +8,7 @@ _Namespace_: **`n4m.transform.scaling`** · _Fully-qualified_: `n4m.transform.sc
 
 **Python (verified public re-export):** `from n4m.roles import BlockRms`
 
-**Signature:** [`BlockRms()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4669)
+**Signature:** [`BlockRms()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5121)
 
 **R (source-verified):** [`n4m_block_rms()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 
@@ -44,6 +44,16 @@ The native preprocessing.scaling.block_rms transformer uses cpp/src/core/estimat
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/block_rms_adapter.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/preprocessing.scaling.block_rms.yaml; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h
+
+## Qualification
+
+No published implementation verified. The uncentered training-fitted row RMS and zero-block fallback form the Methods block scaler.
+
+Planted training RMS, held-out rows and zero training block.
+Scaled held-out values and exact fitted-state replay.
+
+Exact comparison or explicit floating-point tolerance in the witness.
+`bindings/python/tests/test_estimator_roles.py:test_block_rms_uses_training_scalar_and_replays`
 
 ## Catalog note
 

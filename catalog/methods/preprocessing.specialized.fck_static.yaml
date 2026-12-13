@@ -27,7 +27,7 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "spatial_fractional_kernel_bank_v1"
+    - id: "analytic_preprocessing_v1"
       operation: "transform"
       kind: "analytic_original"
       reference: "Independent NumPy evaluation of symmetric Gaussian and antisymmetric fractional kernel weights with a fixed Gaussian width of 3, followed by SciPy nearest-edge convolution."

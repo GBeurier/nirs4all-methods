@@ -35,7 +35,7 @@ Source signature: [`KBinsStratified(test_size: float = 0.25, seed: int = 0, n_bi
 
 ### Bibliographic source
 
-No single paper defines this composition of discretization and stratified shuffle split. The parity target is the scikit-learn `KBinsDiscretizer` plus `StratifiedShuffleSplit` behavior documented at https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.StratifiedShuffleSplit.html.
+No single paper defines this composition of discretization and stratified shuffle split.
 
 ### Mathematical principle
 
@@ -59,14 +59,15 @@ The ABI-2 implementation is the `n4m_model_selection_kbins_stratified_*` lifecyc
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kbins_stratified.h; https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.StratifiedShuffleSplit.html
 
-
 ## Qualification
 
-Primary reference: sklearn KBinsDiscretizer and StratifiedShuffleSplit 1.9.1.
-One finite response column. Uniform bins or quantile bins with quantile_method=linear and subsample=None.
+No published implementation verified. The native continuous-target operation composes binning with stratified shuffle allocation.
 
-atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly.
-`benchmarks/cross_binding/tests/test_stochastic_splitter_references.py:test_sklearn_kbins_draws`
+Two balanced occupied strata, exact half holdout, both binning strategies.
+Disjoint exhaustive train and test splits with two rows from each stratum in both subsets.
+
+Exact comparison or explicit floating-point tolerance in the witness.
+`bindings/python/tests/test_s20b_analytic_witnesses.py:test_kbins_allocates_each_of_two_balanced_strata`
 
 
 ---

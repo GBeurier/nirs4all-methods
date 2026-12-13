@@ -3029,14 +3029,12 @@
   },
   "preprocessing.alignment.xcorr_align": {
    "stochastic": false,
-   "primary": {
-    "id": "python-scipy-signal-correlate",
-    "language": "Python",
-    "implementation": "scipy.signal.correlate",
-    "basis": "established-package",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "no_reference": "No published implementation verified. The centered bounded lag search and edge-replicated shift form a method-specific contract.",
+   "secondaries": [],
+   "retired_composed_references": [
+    "scipy.signal.correlate"
+   ]
   },
   "preprocessing.baselines.airpls": {
    "conditioning": {
@@ -3333,14 +3331,12 @@
   },
   "preprocessing.baselines.saps": {
    "stochastic": false,
-   "primary": {
-    "id": "python-sklearn-linear-model-paired-transfer",
-    "language": "Python",
-    "implementation": "sklearn.linear_model (paired transfer)",
-    "basis": "analytic-witness",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "no_reference": "No published implementation verified. No single callable was verified for the score-augmented paired calibration and its intercept penalty.",
+   "secondaries": [],
+   "retired_composed_references": [
+    "sklearn.linear_model (paired transfer)"
+   ]
   },
   "preprocessing.baselines.snip": {
    "stochastic": false,
@@ -3620,14 +3616,12 @@
   },
   "preprocessing.scaling.block_rms": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-linalg-norm-block-rms",
-    "language": "Python",
-    "implementation": "numpy.linalg.norm (block RMS)",
-    "basis": "analytic-witness",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "no_reference": "No published implementation verified. The uncentered training-fitted row RMS and zero-block fallback form the Methods block scaler.",
+   "secondaries": [],
+   "retired_composed_references": [
+    "numpy.linalg.norm (block RMS)"
+   ]
   },
   "preprocessing.scaling.log_transform": {
    "stochastic": false,
@@ -4161,14 +4155,12 @@
   },
   "preprocessing.specialized.fck_static": {
    "stochastic": false,
-   "primary": {
-    "id": "python-scipy-ndimage-convolve1d-fractional-filter-bank",
-    "language": "Python",
-    "implementation": "scipy.ndimage.convolve1d (fractional filter bank)",
-    "basis": "analytic-witness",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "no_reference": "No published implementation verified. The chosen fractional kernel formula, cutoff and filter bank ordering are specific to this operator.",
+   "secondaries": [],
+   "retired_composed_references": [
+    "scipy.ndimage.convolve1d (fractional filter bank)"
+   ]
   },
   "preprocessing.transfer.direct_standardization": {
    "stochastic": false,
@@ -5130,16 +5122,12 @@
   },
   "splitters.kbins_stratified": {
    "stochastic": true,
-   "primary": {
-    "id": "python-sklearn-kbinsdiscretizer-and-stratifiedshufflesplit",
-    "language": "Python",
-    "implementation": "sklearn KBinsDiscretizer and StratifiedShuffleSplit",
-    "version": "1.9.1",
-    "basis": "established-package",
-    "draws": "injection-required",
-    "domain": "One finite response column. Uniform bins or quantile bins with quantile_method=linear and subsample=None."
-   },
-   "secondaries": []
+   "primary": null,
+   "no_reference": "No published implementation verified. The native continuous-target operation composes binning with stratified shuffle allocation.",
+   "secondaries": [],
+   "retired_composed_references": [
+    "sklearn KBinsDiscretizer and StratifiedShuffleSplit"
+   ]
   },
   "splitters.kennard_stone": {
    "stochastic": false,

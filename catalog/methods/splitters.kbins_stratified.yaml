@@ -23,14 +23,14 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "published_stochastic_v1"
+    - id: "analytic_preprocessing_v1"
       operation: "split"
-      kind: "independent_reference"
-      reference: "sklearn KBinsDiscretizer and StratifiedShuffleSplit 1.9.1."
-      scenario: "One finite response column. Uniform bins or quantile bins with quantile_method=linear and subsample=None."
-      output: "All outputs compared in the named parity test."
-      metric: "atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly."
-      test: "benchmarks/cross_binding/tests/test_stochastic_splitter_references.py:test_sklearn_kbins_draws"
+      kind: "analytic_witness"
+      reference: "Analytic witness of the native contract."
+      scenario: "Two balanced occupied strata, exact half holdout, both binning strategies."
+      output: "Disjoint exhaustive train and test splits with two rows from each stratum in both subsets."
+      metric: "Exact comparison or explicit floating-point tolerance in the witness."
+      test: "bindings/python/tests/test_s20b_analytic_witnesses.py:test_kbins_allocates_each_of_two_balanced_strata"
 bench:
   bench_id: "splitters.kbins_stratified"
   registry_entry: null

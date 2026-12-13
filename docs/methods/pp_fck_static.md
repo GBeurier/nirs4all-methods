@@ -24,7 +24,7 @@ Static fractional convolutional kernel bank transformer.
 from n4m.transform.specialized import FCKStaticTransformer
 ```
 
-Source signature: [`FCKStaticTransformer(kernel_size: int, alphas: Sequence[float] | None = None, sigmas: Sequence[float] | None = None, *, filter_orders: Sequence[float] | None = None, filter_scales: Sequence[float] | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/feature_extraction.py#L209).
+Source signature: [`FCKStaticTransformer(kernel_size: int, alphas: Sequence[float] | None = None, sigmas: Sequence[float] | None = None, *, filter_orders: Sequence[float] | None = None, filter_scales: Sequence[float] | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/feature_extraction.py#L217).
 
 **R:** no current source-verified entry point was found for this catalog method.
 
@@ -57,6 +57,16 @@ The ABI-2 implementation is the `n4m_transform_fck_static_*` lifecycle in libn4m
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/specialized/fck_static.c; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/common/fck_kernel.h
+
+## Qualification
+
+No published implementation verified. The chosen fractional kernel formula, cutoff and filter bank ordering are specific to this operator.
+
+Three binary64 input shapes, including single-channel spectra and spectra shorter than the kernel, with constants, ramps, an edge impulse and seeded random rows. Three kernel sizes and varied scales cover orders on both sides of the 0.1 switch and at the switch.
+Complete transformed spectra with bands flattened in fractional-order-major, scale-minor order.
+
+Absolute tolerance 2e-12 and relative tolerance 2e-11.
+`bindings/python/tests/test_catalog_preprocessing_references.py:test_fck_static_spatial_kernel_bank`
 
 
 ---
