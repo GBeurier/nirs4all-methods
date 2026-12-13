@@ -58,12 +58,14 @@ def cases():
     from benchmarks.cross_binding.run_filter_qualification import filter_cases
 
     for label, x, y, params in filter_cases(Y_OUTLIER):
-        yield Y_OUTLIER, label, {"X": x, "target": y}, params, None
+        # The filter campaign archives its calibration operands in float32.
+        inputs = {"X": x.astype(np.float32), "target": y.astype(np.float32)}
+        yield Y_OUTLIER, label, inputs, params, None
         if params["method"] == "percentile":
             yield (
                 Y_OUTLIER,
                 f"symmetric-{label}",
-                {"X": x, "target": y},
+                inputs,
                 {**params, "upper_percentile": 90},
                 None,
             )
