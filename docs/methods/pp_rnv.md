@@ -63,6 +63,21 @@ The ABI-2 implementation is the `n4m_transform_robust_snv_*` lifecycle in libn4m
 
 https://doi.org/10.1016/S0003-2670(98)00737-5; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/robust_snv.c
 
+## Qualification
+
+Primary reference: DescTools::RobScale 0.99.60.
+Row median and Gaussian-consistent MAD. Uncentered cases have positive MAD; centered cases include a constant row with matching NaN positions.
+
+[Package source or manual](https://github.com/cran/DescTools/blob/0.99.60/R/DescTools.r#L988)
+
+profile=desctools; pass matching center and scale on transposed spectra; k is fixed to 1.4826. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 4.44089e-16 and relative 2.44331e-16.
+
+Three query widths with a planted spectral outlier, with and without centering.
+Full held-out standardized spectra and matched centered constant-row NaNs.
+
+6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 4.44089e-16 and relative 2.44331e-16.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ---
 

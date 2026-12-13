@@ -57,6 +57,21 @@ The ABI-2 implementation is the `n4m_transform_derivative_*` lifecycle in libn4m
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/derivatives/derivate.c
 
+## Qualification
+
+Primary reference: numpy.diff 1.26.4.
+Orders one, two and four on three spectral widths.
+
+[Package source or manual](https://numpy.org/doc/1.26/reference/generated/numpy.diff.html)
+
+n=order; axis=1; divide by delta**order for physical units. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+
+Orders one, two and four on three spectral widths.
+Entire output matrix.
+
+9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ---
 

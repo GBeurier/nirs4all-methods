@@ -57,6 +57,21 @@ The ABI-2 implementation is the `n4m_transform_crop_*` lifecycle in libn4m.
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/resampling/crop.c
 
+## Qualification
+
+Primary reference: numpy.ndarray.__getitem__ 1.26.4.
+Three starts and endpoints, including oversized and omitted endpoints, on three widths.
+
+[Package source or manual](https://numpy.org/doc/1.26/user/basics.indexing.html)
+
+Half-open column slice; end=-1 maps to an omitted endpoint. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+
+Three starts and endpoints, including oversized and omitted endpoints, on three widths.
+Entire output matrix.
+
+9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ---
 

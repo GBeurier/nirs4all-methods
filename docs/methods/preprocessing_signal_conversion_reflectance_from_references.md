@@ -53,6 +53,21 @@ The native `preprocessing.signal_conversion.reflectance_from_references` transfo
 
 https://doi.org/10.1016/j.rse.2007.08.001; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/reference_conversions.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/spectral_conversions/vendor_check.py
 
+## Qualification
+
+Primary reference: sklearn.preprocessing.MinMaxScaler 1.4.2.
+Finite white reference strictly above the corresponding dark reference.
+
+[Package source or manual](https://scikit-learn.org/1.4/modules/generated/sklearn.preprocessing.MinMaxScaler.html)
+
+Fit on the supplied dark and white standards only; set feature_range=(0, 1) or (0, 100) and clip=False. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 3.69482e-13 and relative 8.13302e-14.
+
+Three spectral classes and both reflectance output units.
+Full transformed spectra.
+
+6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 3.69482e-13 and relative 8.13302e-14.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 ## Catalog note
 
 Reflectance or transmittance from raw references through the shared n4m_estimator_* role API, available since project 1.5.2 with ABI 2.24.0 unchanged: R = scale (X - D) / (W - D) per column, with W the white (or reference radiance) spectrum and D the optional dark spectrum, both parameters of the input width. as_percent sets scale = 100. Columns whose W - D is not finite and positive give NaN. Width-only WTD1 state; N4ME replays the references.

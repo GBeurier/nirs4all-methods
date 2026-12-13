@@ -17,6 +17,7 @@
 #include "core/common/matrix_view.hpp"
 #include "core/common/svd.h"
 #include "core/model.hpp"
+#include "core/ridge.hpp"
 
 namespace n4m::core {
 
@@ -117,32 +118,39 @@ void subtract_means(std::vector<double>& mat, std::size_t rows,
 void center_scale_columns(std::vector<double>& values, std::size_t rows,
                           std::size_t cols, const double* weights, bool center,
                           bool scale, std::vector<double>& mean,
-                          std::vector<double>& spread) {
+                          std::vector<double>& spread, double ikpls_correction = 0.0) {
     mean.assign(cols, 0.0);
     spread.assign(cols, 1.0);
     double total = 0.0;
     for (std::size_t r = 0; r < rows; ++r) total += weights != nullptr ? weights[r] : 1.0;
-    if (center) {
+    const bool ikpls = ikpls_correction > 0.0;
+    if (center || (ikpls && scale)) {
         for (std::size_t r = 0; r < rows; ++r) {
             const double w = weights != nullptr ? weights[r] : 1.0;
             for (std::size_t c = 0; c < cols; ++c) mean[c] += w * values[r * cols + c];
         }
         for (double& m : mean) m /= total;
+    }
+    if (center) {
         for (std::size_t r = 0; r < rows; ++r) {
             for (std::size_t c = 0; c < cols; ++c) values[r * cols + c] -= mean[c];
         }
     }
-    if (!scale || rows < 2) return;
-    const double correction = static_cast<double>(rows) / static_cast<double>(rows - 1U);
+    if (!scale || (!ikpls && rows < 2)) return;
+    const double correction = ikpls ? ikpls_correction
+        : static_cast<double>(rows) / static_cast<double>(rows - 1U);
     for (std::size_t c = 0; c < cols; ++c) {
         double ss = 0.0;
         for (std::size_t r = 0; r < rows; ++r) {
-            const double v = values[r * cols + c];
+            const double v = values[r * cols + c] - (ikpls && !center ? mean[c] : 0.0);
             ss += (weights != nullptr ? weights[r] : 1.0) * v * v;
         }
-        spread[c] = detail::guarded_scale(std::sqrt(ss / total * correction));
+        const double sd = std::sqrt(ss / total * correction);
+        spread[c] = ikpls ? (sd <= std::numeric_limits<double>::epsilon() ? 1.0 : sd)
+                          : detail::guarded_scale(sd);
         for (std::size_t r = 0; r < rows; ++r) values[r * cols + c] /= spread[c];
     }
+    if (!center) std::fill(mean.begin(), mean.end(), 0.0);
 }
 
 // Coefficients fitted on scaled columns, returned to the original units:
@@ -1499,17 +1507,26 @@ n4m_status_t fit_weighted_pls(Context& ctx,
                                const n4m_matrix_view_t& X,
                                const n4m_matrix_view_t& Y,
                                const std::vector<double>& sample_weights,
-                               WeightedPlsResult& out) {
+                               WeightedPlsResult& out,
+                               std::int64_t ikpls_ddof) {
     out = WeightedPlsResult{};
     if (sample_weights.size() != static_cast<std::size_t>(X.rows)) {
         ctx.set_error("sample_weights length must equal X.rows");
         return N4M_ERR_SHAPE_MISMATCH;
     }
+    std::int64_t nonzero = 0;
+    const bool ikpls = ikpls_ddof >= 0;
     for (double w : sample_weights) {
-        if (!(w > 0.0) || !std::isfinite(w)) {
+        if (w < 0.0 || (!ikpls && w == 0.0) || !std::isfinite(w)) {
             ctx.set_error("sample weights must be positive and finite");
             return N4M_ERR_INVALID_ARGUMENT;
         }
+        nonzero += w > 0.0 ? 1 : 0;
+    }
+    const bool scale = cfg.scale_x != 0 || cfg.scale_y != 0;
+    if (ikpls && (nonzero == 0 || (scale && nonzero <= ikpls_ddof))) {
+        ctx.set_error("too few positive sample weights for the IKPLS profile");
+        return N4M_ERR_INVALID_ARGUMENT;
     }
     std::vector<double> X_buf, Y_buf;
     n4m_status_t status = copy_matrix(ctx, X, "X", X_buf);
@@ -1526,10 +1543,12 @@ n4m_status_t fit_weighted_pls(Context& ctx,
     // Predictions are y_mean + (x - x_mean) B. At full rank this is weighted
     // least squares, and unit weights give the PLS regression model.
     std::vector<double> x_scale, y_scale;
+    const double correction = ikpls ? (scale ? static_cast<double>(nonzero) /
+        static_cast<double>(nonzero - ikpls_ddof) : 1.0) : 0.0;
     center_scale_columns(X_buf, n, p, sample_weights.data(), cfg.center_x != 0,
-                         cfg.scale_x != 0, out.x_mean, x_scale);
+                         cfg.scale_x != 0, out.x_mean, x_scale, correction);
     center_scale_columns(Y_buf, n, q, sample_weights.data(), cfg.center_y != 0,
-                         cfg.scale_y != 0, out.y_mean, y_scale);
+                         cfg.scale_y != 0, out.y_mean, y_scale, correction);
     for (std::size_t r = 0; r < n; ++r) {
         const double sw = std::sqrt(sample_weights[r]);
         for (std::size_t f = 0; f < p; ++f) X_buf[r * p + f] *= sw;
@@ -2760,7 +2779,8 @@ n4m_status_t fit_pls_qda(Context& ctx,
     if (a > 0) {
         Config pls_cfg;
         pls_cfg.algorithm = N4M_ALGO_PLS_DA;
-        pls_cfg.solver = N4M_SOLVER_SIMPLS;
+        pls_cfg.solver = cfg.solver == N4M_SOLVER_SVD ? N4M_SOLVER_SVD : N4M_SOLVER_SIMPLS;
+        pls_cfg.tol = cfg.tol;
         pls_cfg.deflation = N4M_DEFLATION_REGRESSION;
         pls_cfg.n_components = static_cast<std::int32_t>(a);
         pls_cfg.center_x = 1;
@@ -3182,8 +3202,10 @@ n4m_status_t fit_pds(Context& ctx,
                       const n4m_matrix_view_t& X_source,
                       const n4m_matrix_view_t& X_target,
                       std::int32_t window_half_width,
-                      PdsResult& out) {
+                      PdsResult& out,
+                      PdsOptions options) {
     out = PdsResult{};
+    out.options = options;
     if (X_source.rows != X_target.rows) {
         ctx.set_error("source and target rows must match");
         return N4M_ERR_SHAPE_MISMATCH;
@@ -3201,15 +3223,57 @@ n4m_status_t fit_pds(Context& ctx,
     const std::size_t ps = static_cast<std::size_t>(X_source.cols);
     const std::size_t pt = static_cast<std::size_t>(X_target.cols);
     const std::size_t w = static_cast<std::size_t>(window_half_width);
+    const bool chemotools = options.profile == PdsProfile::Chemotools;
+    const bool specproc = options.profile == PdsProfile::SpecProc;
+    const bool local_pls = chemotools || specproc;
+    if ((chemotools && (w == 0 || options.n_components > X_source.rows ||
+                       static_cast<std::size_t>(options.n_components) > w + 1U)) ||
+        (specproc && n < 3)) {
+        ctx.set_error("invalid sample count or window for local PLS");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
     out.window_half_width = window_half_width;
     out.transformation.assign(pt * ps, 0.0);
+    if (local_pls) out.bias.assign(pt, 0.0);
     // For each target column j: select source columns in [j-w, j+w] within
     // bounds, solve least squares X_s_window * b = X_t_j.
     for (std::size_t j = 0; j < pt; ++j) {
         const std::size_t left =
             (j >= w) ? (j - w) : 0;
         const std::size_t right = std::min(ps - 1, j + w);
+        if (left > right) continue;
         const std::size_t window = right - left + 1;
+        if (options.profile != PdsProfile::Native) {
+            n4m_matrix_view_t design{Xs.data() + left, X_source.rows,
+                                     static_cast<std::int64_t>(window), X_source.cols, 1,
+                                     N4M_DTYPE_F64, 0};
+            n4m_matrix_view_t target{Xt.data() + j, X_target.rows, 1, X_target.cols, 1,
+                                     N4M_DTYPE_F64, 0};
+            auto row = out.transformation.begin() + static_cast<std::ptrdiff_t>(j * ps + left);
+            Config config;
+            if (options.profile == PdsProfile::SpectralPredict) {
+                config.scale_x = false;
+                RidgeResult local;
+                status = fit_ridge(ctx, config, design, target, 0.0, RidgeSolver::kAuto, false, local);
+                if (status != N4M_OK) return status;
+                std::copy(local.coefficients.begin(), local.coefficients.end(), row);
+            } else if (options.blend < 1.0) {
+                config.scale_x = config.scale_y = chemotools && options.scale;
+                config.solver = N4M_SOLVER_SVD;
+                config.n_components = static_cast<std::int32_t>(std::min(
+                    static_cast<std::size_t>(options.n_components), std::min(n - 1, window)));
+                std::unique_ptr<Model> local;
+                status = fit_model(ctx, config, design, target, local);
+                if (status != N4M_OK) return status;
+                const double share = 1.0 - options.blend;
+                out.bias[j] = share * local->y_mean[0];
+                for (std::size_t k = 0; k < window; ++k) {
+                    row[static_cast<std::ptrdiff_t>(k)] = share * local->coefficients[k];
+                    out.bias[j] -= row[static_cast<std::ptrdiff_t>(k)] * local->x_mean[k];
+                }
+            }
+            continue;
+        }
         // Build the window design matrix (n × window).
         std::vector<double> X_win(n * window, 0.0);
         for (std::size_t r = 0; r < n; ++r) {
@@ -3285,6 +3349,25 @@ n4m_status_t fit_pds(Context& ctx,
                 aug[a_col * (window + 1) + window];
         }
     }
+    if (specproc && options.blend > 0.0) {
+        Config config;
+        config.scale_x = config.scale_y = 0;
+        config.solver = N4M_SOLVER_SIMPLS;
+        config.n_components = static_cast<std::int32_t>(std::min(
+            static_cast<std::size_t>(options.n_components), std::min(n - 1, ps)));
+        std::unique_ptr<Model> global;
+        status = fit_model(ctx, config, X_source, X_target, global);
+        if (status != N4M_OK) return status;
+        for (std::size_t j = 0; j < pt; ++j) {
+            double intercept = global->y_mean[j];
+            for (std::size_t k = 0; k < ps; ++k) {
+                const double coefficient = global->coefficients[k * pt + j];
+                out.transformation[j * ps + k] += options.blend * coefficient;
+                intercept -= global->x_mean[k] * coefficient;
+            }
+            out.bias[j] += options.blend * intercept;
+        }
+    }
     ctx.clear_error();
     return N4M_OK;
 }
@@ -3302,7 +3385,7 @@ n4m_status_t apply_pds(const PdsResult& model,
     out.assign(n * pt, 0.0);
     for (std::size_t i = 0; i < n; ++i) {
         for (std::size_t j = 0; j < pt; ++j) {
-            double s = 0.0;
+            double s = model.bias.empty() ? 0.0 : model.bias[j];
             for (std::size_t k = 0; k < ps; ++k) {
                 s += xs[i * rs + k * cs] * model.transformation[j * ps + k];
             }
@@ -3434,6 +3517,58 @@ n4m_status_t apply_ds(const DsResult& model,
             out[i * pt + j] = s;
         }
     }
+    return N4M_OK;
+}
+
+n4m_status_t fit_ds_svd(Context& ctx, const n4m_matrix_view_t& X_source,
+                         const n4m_matrix_view_t& X_target, bool center,
+                         std::int32_t n_components, double tolerance, DsResult& out) {
+    if (X_source.rows != X_target.rows) return N4M_ERR_SHAPE_MISMATCH;
+    std::vector<double> source, target;
+    n4m_status_t status = copy_matrix(ctx, X_source, "X_source", source);
+    if (status != N4M_OK) return status;
+    status = copy_matrix(ctx, X_target, "X_target", target);
+    if (status != N4M_OK) return status;
+    const auto n = static_cast<std::size_t>(X_source.rows);
+    const auto p = static_cast<std::size_t>(X_source.cols);
+    const auto q = static_cast<std::size_t>(X_target.cols);
+    const auto rank = std::min(n, p);
+    std::vector<double> source_mean(p), target_mean(q), u(n * rank), s(rank), vt(rank * p);
+    if (center) {
+        column_means(source, n, p, source_mean);
+        column_means(target, n, q, target_mean);
+        subtract_means(source, n, p, source_mean);
+        subtract_means(target, n, q, target_mean);
+    } else {
+        tolerance = static_cast<double>(std::max(n, p)) * std::numeric_limits<double>::epsilon();
+    }
+    status = n4m_svd_compact(source.data(), X_source.rows, X_source.cols, u.data(), s.data(), vt.data());
+    if (status != N4M_OK) return status;
+    if (center && !(s[0] > tolerance * s[0])) {
+        ctx.set_error("the secondary spectra have no resolved variation");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    out.transformation.assign(p * q, 0.0);
+    const auto limit = n_components == 0 ? rank : std::min(rank, static_cast<std::size_t>(n_components));
+    for (std::size_t h = 0; h < limit && s[h] > tolerance * s[0]; ++h) {
+        for (std::size_t j = 0; j < q; ++j) {
+            double projection = 0.0;
+            for (std::size_t row = 0; row < n; ++row) {
+                projection += u[row * rank + h] * target[row * q + j];
+            }
+            projection /= s[h];
+            for (std::size_t k = 0; k < p; ++k) {
+                out.transformation[k * q + j] += vt[h * p + k] * projection;
+            }
+        }
+    }
+    out.bias = std::move(target_mean);
+    for (std::size_t j = 0; j < q; ++j) {
+        for (std::size_t k = 0; k < p; ++k) {
+            out.bias[j] -= source_mean[k] * out.transformation[k * q + j];
+        }
+    }
+    ctx.clear_error();
     return N4M_OK;
 }
 

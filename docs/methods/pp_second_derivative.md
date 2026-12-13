@@ -57,6 +57,16 @@ The ABI-2 implementation is the `n4m_transform_second_derivative_*` lifecycle in
 
 https://numpy.org/doc/stable/reference/generated/numpy.gradient.html; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/derivatives/second_derivative.c
 
+## Qualification
+
+No published implementation verified. Searched NumPy gradient, SciPy Laplace and finite-difference operators. The native contract applies the same first-gradient rule twice, including the selected boundary scheme at each pass.
+
+For a quadratic with order-two edges and uniform spacing, every second derivative equals twice the quadratic coefficient.
+The complete analytic invariant of the fixture.
+
+Compare to the stated analytic result within the tolerance asserted by the witness.
+`bindings/python/tests/test_s17a_analytic_witnesses.py:test_second_derivative_is_exact_for_a_quadratic_with_order_two_edges`
+
 
 ---
 

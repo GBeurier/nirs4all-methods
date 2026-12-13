@@ -53,12 +53,10 @@
     },
     {
       "name": "boosting_pls",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "mboost"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 1e-10,
       "prediction_key": "predictions"
     },
@@ -272,12 +270,10 @@
     },
     {
       "name": "n_pls",
-      "paper_only": false,
-      "has_python_reference": true,
+      "paper_only": true,
+      "has_python_reference": false,
       "has_r_reference": false,
-      "extra_reference_roles": [
-        "tensorly"
-      ],
+      "extra_reference_roles": [],
       "rmse_rel_tol": 1e-06,
       "prediction_key": "predictions"
     },

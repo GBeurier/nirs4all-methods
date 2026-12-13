@@ -61,6 +61,21 @@ The ABI-2 implementation is the `n4m_transform_area_normalization_*` lifecycle i
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/area_normalization.c
 
+## Qualification
+
+Primary reference: mdatools::prep.norm 0.16.0.
+Signed-sum and absolute-sum profiles with finite nonzero denominators above the native area floor.
+
+[Package source or manual](https://github.com/cran/mdatools/blob/0.16.0/R/prep.R)
+
+method=sum maps to type=sum; method=abs_sum maps to type=area. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.08167e-17 and relative 5.95377e-16.
+
+Three designs and both sum modes on the nondegenerate campaign query rows.
+Entire normalized spectra.
+
+6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.08167e-17 and relative 5.95377e-16.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ---
 

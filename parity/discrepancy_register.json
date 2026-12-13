@@ -3,6 +3,649 @@
  "description": "Differences between published implementations, their cited procedures, and native profiles, with internal SDK entries identified separately. Announced records whether the specific behavior is disclosed at the checked documentation location. Compatibility records the tested native options or domain; a compatibility requirement describes any remaining gaps.",
  "entries": [
   {
+   "id": "pls-lda-rchemo-pls2-and-prior",
+   "method_id": "models.classification.pls_lda",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "rchemo",
+    "version": "0.1-4",
+    "function": "rchemo::plslda",
+    "language": "R"
+   },
+   "reference_id": "r-rchemo-plslda",
+   "cited_paper": null,
+   "aspect": "latent extraction and class priors",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The help specifies PLS2 and the uniform/proportional prior choices. https://rdrr.io/cran/rchemo/man/plsda.html",
+   "paper_rule": "The historical calibrated classifier uses centered SIMPLS scores and calibration-frequency class priors.",
+   "implemented_rule": "The package fits kernel PLS2 to the class-indicator response and defaults to equal class priors.",
+   "native_compatibility": {
+    "profile": "rchemo",
+    "prior": "prop",
+    "Xscaling": "none",
+    "Yscaling": "none"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.classification.pls_lda --implementation rchemo::plslda --output report.jsonl"
+  },
+  {
+   "id": "pls-qda-rchemo-pls2-and-prior",
+   "method_id": "models.classification.pls_qda",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "rchemo",
+    "version": "0.1-4",
+    "function": "rchemo::plsqda",
+    "language": "R"
+   },
+   "reference_id": "r-rchemo-plsqda",
+   "cited_paper": null,
+   "aspect": "latent extraction and class priors",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The help specifies PLS2 and the uniform/proportional prior choices. https://rdrr.io/cran/rchemo/man/plsda.html",
+   "paper_rule": "The historical calibrated classifier uses centered SIMPLS scores and calibration-frequency class priors.",
+   "implemented_rule": "The package fits kernel PLS2 to the class-indicator response and defaults to equal class priors.",
+   "native_compatibility": {
+    "profile": "rchemo",
+    "prior": "prop",
+    "Xscaling": "none",
+    "Yscaling": "none"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.94289e-15 and relative 4.42812e-14.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.classification.pls_qda --implementation rchemo::plsqda --output report.jsonl"
+  },
+  {
+   "id": "kernel-pls-rchemo-gram-centering",
+   "method_id": "models.pls.kernel",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "rchemo",
+    "version": "0.1-4",
+    "function": "rchemo::dkplsr",
+    "language": "R"
+   },
+   "reference_id": "r-rchemo-dkplsr",
+   "cited_paper": null,
+   "aspect": "Gram centering and PLS extraction",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The dkplsr help describes PLS on the kernel Gram matrix. It gives the fit and prediction kernel arguments without explaining column-only centering. https://rdrr.io/cran/rchemo/man/dkplsr.html",
+   "paper_rule": "The published native profile fits SIMPLS on a doubly centered Gram matrix.",
+   "implemented_rule": "rchemo fits PLS2 on the Gram columns, which are centered from calibration as ordinary predictors.",
+   "native_compatibility": {
+    "profile": "rchemo"
+   },
+   "compatibility_status": "not-reproducible-yet",
+   "magnitude": "22 of 24 pass. Seed 91 sigmoid at two components reaches 2.21099e-12 absolute and 2.06507e-10 relative. At three components it reaches 1.17241e-11 absolute and 1.77249e-10 relative.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.pls.kernel --implementation rchemo::dkplsr --output report.jsonl",
+   "compatibility_requirement": "RBF, linear and polynomial cells pass. Two sigmoid cells remain above the equivalence budget for the saturated Gram design."
+  },
+  {
+   "id": "weighted-pls-ikpls-scaling-and-zero-weights",
+   "method_id": "models.regularized.weighted_pls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "IKPLS",
+    "version": "6.3.0",
+    "function": "ikpls.sklearn.PLS",
+    "language": "Python"
+   },
+   "reference_id": "python-ikpls-sklearn-pls",
+   "cited_paper": "https://doi.org/10.1002/(SICI)1099-128X(199701)11:1%3C73::AID-CEM435%3E3.0.CO;2-%23",
+   "aspect": "zero weights and the weighted variance denominator",
+   "nature": "default",
+   "announced": true,
+   "announcement": "The IKPLS API describes omission by zero weighting and the standard deviation degrees of freedom. https://ikpls.readthedocs.io/en/latest/source/sklearn.html",
+   "paper_rule": "Historical weighted PLS requires strictly positive weights and uses the sample spread when scaled.",
+   "implemented_rule": "IKPLS accepts zero weights and uses the number of positive weights for its configurable degrees-of-freedom correction. Scaling uses deviations from the weighted mean even if centering is disabled.",
+   "native_compatibility": {
+    "profile": "ikpls",
+    "ddof": 0
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.regularized.weighted_pls --implementation ikpls.sklearn.PLS --output report.jsonl"
+  },
+  {
+   "id": "boosting-pls-mboost-weak-learner",
+   "method_id": "models.ensembles.componentwise_boosting",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "mboost",
+    "version": "2.9-11",
+    "function": "mboost::glmboost",
+    "language": "R"
+   },
+   "reference_id": "r-mboost-glmboost",
+   "cited_paper": "https://doi.org/10.1198/016214503000125",
+   "aspect": "method and weak learner attribution",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "glmboost help explicitly defines a component-wise linear weak learner. https://github.com/cran/mboost/blob/2.9-11/man/glmboost.Rd",
+   "paper_rule": "Bühlmann and Yu componentwise L2 boosting selects one univariate least-squares learner at each stage. The separate Zhang, Xu and Massart method uses a shrunken PLS model.",
+   "implemented_rule": "Gaussian glmboost selects one predictor per update. It serves as the primary for componentwise boosting.",
+   "native_compatibility": {
+    "profile": "mboost",
+    "center": true,
+    "nu": 0.1,
+    "mstop": 30,
+    "offset": []
+   },
+   "compatibility_status": "reproducible",
+   "magnitude": "8/8 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 8.49237e-14.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.ensembles.componentwise_boosting --implementation mboost::glmboost --output report.jsonl"
+  },
+  {
+   "id": "componentwise-mboost-explicit-intercept",
+   "method_id": "models.ensembles.componentwise_boosting",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "mboost",
+    "version": "2.9-11",
+    "function": "mboost::glmboost",
+    "language": "R"
+   },
+   "reference_id": "r-mboost-glmboost",
+   "cited_paper": "https://doi.org/10.1198/016214503000125",
+   "aspect": "constant column and initial offset",
+   "nature": "default",
+   "announced": false,
+   "announcement": "The glmboost help documents centering and user-supplied offsets. Its matrix intercept detection and epsilon floor are specified in source. https://github.com/cran/mboost/blob/2.9-11/R/mboost.R#L794",
+   "paper_rule": "The paper profile centers all predictors and initializes with the calibration response mean.",
+   "implemented_rule": "The matrix API preserves a single nonzero constant feature as an intercept learner; Gaussian initializes at the response mean unless given an offset. Squared norms below machine epsilon are replaced by one.",
+   "native_compatibility": {
+    "profile": "mboost",
+    "center": true,
+    "offset": [
+     0.5
+    ]
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "8/8 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 8.49237e-14.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.ensembles.componentwise_boosting --implementation mboost::glmboost --output report.jsonl"
+  },
+  {
+   "id": "ds-chemotools-uncentered-pseudoinverse",
+   "method_id": "models.transfer.ds",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "chemotools",
+    "version": "c7a53094c3b4ec789e3e4985c5bea95870426298",
+    "function": "chemotools.adaptation.DirectStandardization",
+    "language": "Python"
+   },
+   "reference_id": "python-chemotools-adaptation-directstandardization",
+   "cited_paper": "https://doi.org/10.1021/ac00023a016",
+   "aspect": "centering and rank cutoff",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The chemotools calibration-transfer guide specifies the global pseudoinverse. https://chemotools.org/explore/calibration_transfer.html",
+   "paper_rule": "The native DS profile fits centered paired standards with a fixed ridge penalty and stores an intercept.",
+   "implemented_rule": "Chemotools uses the uncentered truncated pseudoinverse times the paired primary standards.",
+   "native_compatibility": {
+    "profile": "chemotools"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.transfer.ds --implementation chemotools.adaptation.DirectStandardization --output report.jsonl"
+  },
+  {
+   "id": "ds-specproc-truncated-svd",
+   "method_id": "models.transfer.ds",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "specProc",
+    "version": "0.9.0",
+    "function": "specProc::ds",
+    "language": "R"
+   },
+   "reference_id": "r-specproc-ds",
+   "cited_paper": "https://doi.org/10.1021/ac00023a016",
+   "aspect": "centered rank-truncated transfer",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The specProc help gives its centered truncated-SVD model. https://rdrr.io/cran/specProc/man/ds.html",
+   "paper_rule": "The native DS profile applies a centered ridge map.",
+   "implemented_rule": "specProc computes a centered rank-truncated pseudoinverse, with a default relative cutoff of 1e-8.",
+   "native_compatibility": {
+    "profile": "specproc",
+    "n_components": 3,
+    "tol": 1e-08
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.42109e-14 and relative 1.00836e-14.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.transfer.ds --implementation specProc::ds --output report.jsonl"
+  },
+  {
+   "id": "pds-spectral-predict-minimum-norm",
+   "method_id": "models.transfer.pds",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "Spectral Predict",
+    "version": "929dea86755921b5668d6f6179037465eb22e324",
+    "function": "spectral_predict.calibration_transfer.estimate_pds/apply_pds",
+    "language": "Python"
+   },
+   "reference_id": "python-spectral-predict-calibration-transfer-estimate-pds-apply-pds",
+   "cited_paper": "https://doi.org/10.1021/ac00023a016",
+   "aspect": "local penalty",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The estimate_pds module documents an uncentered local window and shows its minimum-norm least-squares call. https://github.com/makapania/dasp/blob/929dea86755921b5668d6f6179037465eb22e324/src/spectral_predict/calibration_transfer.py",
+   "paper_rule": "The native profile solves each clipped window with a fixed ridge penalty for stability.",
+   "implemented_rule": "Spectral Predict uses unregularized through-origin least squares on each clipped window.",
+   "native_compatibility": {
+    "profile": "spectral_predict",
+    "window_half_width": 1
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.66454e-15 and relative 4.96388e-15.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.transfer.pds --implementation spectral_predict.calibration_transfer.estimate_pds/apply_pds --output report.jsonl"
+  },
+  {
+   "id": "pds-chemotools-local-pls",
+   "method_id": "models.transfer.pds",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "chemotools",
+    "version": "c7a53094c3b4ec789e3e4985c5bea95870426298",
+    "function": "chemotools.adaptation.PiecewiseDirectStandardization",
+    "language": "Python"
+   },
+   "reference_id": "python-chemotools-adaptation-piecewisedirectstandardization",
+   "cited_paper": "https://doi.org/10.1021/ac00023a016",
+   "aspect": "local latent fit with an intercept",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The calibration transfer guide documents the local PLS configuration. https://chemotools.org/explore/calibration_transfer.html",
+   "paper_rule": "The historical native profile fits through-origin ridge on local windows.",
+   "implemented_rule": "Chemotools centers each local PLS1 model, scales by default and stores a per-channel intercept.",
+   "native_compatibility": {
+    "profile": "chemotools",
+    "window_half_width": 1,
+    "n_components": 2,
+    "scale": true
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 5.50278e-15.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.transfer.pds --implementation chemotools.adaptation.PiecewiseDirectStandardization --output report.jsonl"
+  },
+  {
+   "id": "pds-specproc-global-blend",
+   "method_id": "models.transfer.pds",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "specProc",
+    "version": "0.9.0",
+    "function": "specProc::pds",
+    "language": "R"
+   },
+   "reference_id": "r-specproc-pds",
+   "cited_paper": "https://doi.org/10.1021/ac00023a016",
+   "aspect": "local PLS and global model blending",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The specProc help documents both local PLS and the optional alpha mixture. https://rdrr.io/cran/specProc/man/pds.html",
+   "paper_rule": "The historical native profile fits through-origin ridge on local windows.",
+   "implemented_rule": "specProc centers the spectra and fits local PLS1, with the option to blend a global SIMPLS regression.",
+   "native_compatibility": {
+    "profile": "specproc",
+    "window_half_width": 1,
+    "n_components": 2,
+    "blend": 0.3
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.0057e-12 and relative 5.45435e-11.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.transfer.pds --implementation specProc::pds --output report.jsonl"
+  },
+  {
+   "id": "norris-williams-chemotools-fused-derivative",
+   "method_id": "preprocessing.derivatives.norris_williams",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "chemotools",
+    "version": "c7a53094c3b4ec789e3e4985c5bea95870426298",
+    "function": "chemotools.derivative.NorrisWilliams",
+    "language": "Python"
+   },
+   "reference_id": "python-chemotools-derivative-norriswilliams",
+   "cited_paper": "https://doi.org/10.1016/j.trac.2009.07.007",
+   "aspect": "gap units and boundary convolution",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The class documentation lists window_length, gap_size, deriv and edge modes. The source defines the denominator and fused second-order stencil. https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/derivative/_norris_william.py",
+   "paper_rule": "The native profile applies a moving average and a centered gap difference per derivative order.",
+   "implemented_rule": "Chemotools fuses the moving average with a one-pass first- or second-order stencil and divides by gap_size.",
+   "native_compatibility": {
+    "profile": "chemotools"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 1.04551e-11.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.derivatives.norris_williams --implementation chemotools.derivative.NorrisWilliams --output report.jsonl"
+  },
+  {
+   "id": "norris-williams-prospectr-trimmed-segments",
+   "method_id": "preprocessing.derivatives.norris_williams",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "prospectr",
+    "version": "0.2.8",
+    "function": "prospectr::gapDer",
+    "language": "R"
+   },
+   "reference_id": "r-prospectr-gapder",
+   "cited_paper": null,
+   "aspect": "convolution geometry and output width",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The gapDer help describes separated averaging segments and its output corresponds to valid convolution. https://rdrr.io/cran/prospectr/man/gapDer.html",
+   "paper_rule": "The native profile preserves wavelength count using nearest-edge extension.",
+   "implemented_rule": "prospectr uses separated smoothing segments with finite-difference weights, returning only positions with complete support.",
+   "native_compatibility": {
+    "profile": "prospectr"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 2.39061e-12.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.derivatives.norris_williams --implementation prospectr::gapDer --output report.jsonl"
+  },
+  {
+   "id": "local-snv-psnv-truncated-sample-windows",
+   "method_id": "preprocessing.scatter.local_snv",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "PSNV",
+    "version": "0.1.0",
+    "function": "PSNV::psnv",
+    "language": "R"
+   },
+   "reference_id": "r-psnv-psnv",
+   "cited_paper": "https://doi.org/10.1002/cem.70113",
+   "aspect": "edges and variance divisor",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The psnv manual defines the truncated index range and describes its window standard deviations. https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/R/man/psnv.Rd",
+   "paper_rule": "The native default pads the spectrum and uses the population standard deviation.",
+   "implemented_rule": "The simple PSNV variant uses truncated windows and R sample standard deviation.",
+   "native_compatibility": {
+    "profile": "psnv",
+    "window": 7,
+    "method": "simple"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.0103e-14 and relative 3.41171e-13.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.scatter.local_snv --implementation PSNV::psnv --output report.jsonl"
+  },
+  {
+   "id": "piecewise-snv-psnv-balanced-segments",
+   "method_id": "preprocessing.scatter.piecewise_snv",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "PSNV",
+    "version": "0.1.0",
+    "function": "PSNV::lsnv",
+    "language": "R"
+   },
+   "reference_id": "r-psnv-lsnv",
+   "cited_paper": "https://doi.org/10.1002/cem.70113",
+   "aspect": "calibration-band layout",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The function help describes k disjoint contiguous segments; the implementation assigns quotient and remainder channels to the first bands. https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/R/R/lsnv.R",
+   "paper_rule": "The native default starts a block after each requested width and shortens the final block.",
+   "implemented_rule": "The authors choose a segment count and distribute any remainder across the leading bands.",
+   "native_compatibility": {
+    "segments": 4
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.33227e-15 and relative 9.68686e-14.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.scatter.piecewise_snv --implementation PSNV::lsnv --output report.jsonl"
+  },
+  {
+   "id": "piecewise-msc-psnv-balanced-segments",
+   "method_id": "preprocessing.scatter.piecewise_msc",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "PSNV",
+    "version": "0.1.0",
+    "function": "PSNV::lmsc",
+    "language": "R"
+   },
+   "reference_id": "r-psnv-lmsc",
+   "cited_paper": "https://doi.org/10.1002/cem.70113",
+   "aspect": "calibration-band layout",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The function help describes k disjoint contiguous segments; the implementation assigns quotient and remainder channels to the first bands. https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/R/R/lmsc.R",
+   "paper_rule": "The native default starts a block after each requested width and shortens the final block.",
+   "implemented_rule": "The authors choose a segment count and distribute any remainder across the leading bands.",
+   "native_compatibility": {
+    "segments": 4
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.86517e-13 and relative 6.45096e-13.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.scatter.piecewise_msc --implementation PSNV::lmsc --output report.jsonl"
+  },
+  {
+   "id": "localized-msc-psnv-degenerate-slope",
+   "method_id": "preprocessing.scatter.localized_msc",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "PSNV",
+    "version": "fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc",
+    "function": "PSNV pmsc",
+    "language": "GNU Octave"
+   },
+   "reference_id": "gnu-octave-psnv-pmsc",
+   "cited_paper": "https://doi.org/10.1002/cem.70113",
+   "aspect": "zero and nonfinite inverse slopes",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The pmsc comment describes the moving Helland formulation. The fallback is specified by the source assignment. https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/Matlab/pmsc.m",
+   "paper_rule": "The native default guards its denominator and imposes a minimum absolute slope.",
+   "implemented_rule": "The authors replace nonfinite inverse slopes with zero, producing the local reference mean at these positions.",
+   "native_compatibility": {
+    "profile": "psnv",
+    "window_size": 5
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.3376e-12 and relative 5.53063e-12.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.scatter.localized_msc --implementation 'PSNV pmsc' --output report.jsonl"
+  },
+  {
+   "id": "robust-snv-desctools-mad-zero",
+   "method_id": "preprocessing.scatter.robust_snv",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "DescTools",
+    "version": "0.99.60",
+    "function": "DescTools::RobScale",
+    "language": "R"
+   },
+   "reference_id": "r-desctools-robscale",
+   "cited_paper": null,
+   "aspect": "MAD center and zero spread",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The help describes the median and MAD. It omits behavior at zero MAD and the center of the uncentered scaling case. https://rdrr.io/cran/DescTools/man/RobScale.html",
+   "paper_rule": "The default preserves centered values when MAD is zero and uses median magnitude when centering is disabled.",
+   "implemented_rule": "DescTools always computes MAD around the median and divides by zero when MAD is zero.",
+   "native_compatibility": {
+    "profile": "desctools"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 4.44089e-16 and relative 2.44331e-16.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.scatter.robust_snv --implementation DescTools::RobScale --output report.jsonl"
+  },
+  {
+   "id": "weighted-snv-sklearn-population-variance",
+   "method_id": "preprocessing.scatter.weighted_snv",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "scikit-learn",
+    "version": "1.4.2",
+    "function": "sklearn.preprocessing.StandardScaler",
+    "language": "Python"
+   },
+   "reference_id": "python-sklearn-preprocessing-standardscaler",
+   "cited_paper": null,
+   "aspect": "variance divisor and scale guard",
+   "nature": "default",
+   "announced": true,
+   "announcement": "StandardScaler documents weighted fitting, ddof=0 and the unit-scale convention for constant features. https://scikit-learn.org/1.4/modules/generated/sklearn.preprocessing.StandardScaler.html",
+   "paper_rule": "Weighted SNV exposes the variance degrees of freedom and a small-variance floor.",
+   "implemented_rule": "StandardScaler uses the population variance and applies a unit-scale guard to constant columns.",
+   "native_compatibility": {
+    "ddof": 0
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 5.0435e-12.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.scatter.weighted_snv --implementation sklearn.preprocessing.StandardScaler --output report.jsonl",
+   "compatibility_requirement": "Use wavelength observations with positive total weight and a nondegenerate weighted wavelength variance."
+  },
+  {
+   "id": "area-normalization-mdatools-divisor",
+   "method_id": "preprocessing.scatter.area_normalization",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "mdatools",
+    "version": "0.16.0",
+    "function": "mdatools::prep.norm",
+    "language": "R"
+   },
+   "reference_id": "r-mdatools-prep-norm",
+   "cited_paper": null,
+   "aspect": "normalization denominator",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The help enumerates sum and area. Its area profile uses the sum of absolute values. https://rdrr.io/cran/mdatools/man/prep.norm.html",
+   "paper_rule": "The native method also supports trapezoidal area and guards very small sums.",
+   "implemented_rule": "The matching package modes divide by the signed or absolute sum without the native cancellation guard.",
+   "native_compatibility": {
+    "method": {
+     "one_of": [
+      "sum",
+      "abs_sum"
+     ]
+    }
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.08167e-17 and relative 5.95377e-16.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.scatter.area_normalization --implementation mdatools::prep.norm --output report.jsonl"
+  },
+  {
+   "id": "kubelka-munk-mdatools-input-domain",
+   "method_id": "preprocessing.signal_conversion.kubelka_munk",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "mdatools",
+    "version": "0.16.0",
+    "function": "mdatools::prep.ref2km",
+    "language": "R"
+   },
+   "reference_id": "r-mdatools-prep-ref2km",
+   "cited_paper": null,
+   "aspect": "reflectance units and clipping",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The help describes the input as fractional reflectance and the source requires strictly positive values. https://rdrr.io/cran/mdatools/man/prep.ref2km.html",
+   "paper_rule": "The native transform accepts both conventions for reflectance units and clamps near-zero inputs to epsilon.",
+   "implemented_rule": "mdatools expects positive fractional input directly without clipping at the native epsilon.",
+   "native_compatibility": {
+    "is_percent": false
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.13687e-13 and relative 6.38649e-16.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.signal_conversion.kubelka_munk --implementation mdatools::prep.ref2km --output report.jsonl",
+   "compatibility_requirement": "Use positive reflectance above epsilon or convert units in the call marshalling."
+  },
+  {
+   "id": "inverse-kubelka-munk-color-matching-root",
+   "method_id": "preprocessing.signal_conversion.from_kubelka_munk",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "color-matching-ml",
+    "version": "7a89d494e58b84ac31f31e2ffb4c326f060aabec",
+    "function": "color_metrics.KS_to_reflectance",
+    "language": "Python"
+   },
+   "reference_id": "python-color-metrics-ks-to-reflectance",
+   "cited_paper": null,
+   "aspect": "stable inverse and negative inputs",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The source docstring states the subtracted radical and the following assignment clamps K/S before applying it. https://github.com/Nshakib30/color-matching-ml/blob/7a89d494e58b84ac31f31e2ffb4c326f060aabec/src/physics/color_metrics.py",
+   "paper_rule": "The native default computes the equivalent reciprocal root and returns NaN for negative K/S.",
+   "implemented_rule": "The third-party function clamps negatives and subtracts the radical directly, which loses significant digits on large K/S.",
+   "native_compatibility": {
+    "profile": "color_matching_ml"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.signal_conversion.from_kubelka_munk --implementation color_metrics.KS_to_reflectance --output report.jsonl"
+  },
+  {
+   "id": "reflectance-minmax-calibration-domain",
+   "method_id": "preprocessing.signal_conversion.reflectance_from_references",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "scikit-learn",
+    "version": "1.4.2",
+    "function": "sklearn.preprocessing.MinMaxScaler",
+    "language": "Python"
+   },
+   "reference_id": "python-sklearn-preprocessing-minmaxscaler",
+   "cited_paper": null,
+   "aspect": "instrument references and constant-feature policy",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The sklearn manual defines the feature-wise min/max map, clipping switch and output range. https://scikit-learn.org/1.4/modules/generated/sklearn.preprocessing.MinMaxScaler.html",
+   "paper_rule": "The native method uses fixed dark and white standards, refusing each nonpositive span by setting that channel to NaN.",
+   "implemented_rule": "MinMaxScaler fits two observations as its calibration extrema, and a constant column uses a unit-scale fallback.",
+   "native_compatibility": {
+    "as_percent": {
+     "one_of": [
+      false,
+      true
+     ]
+    }
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 3.69482e-13 and relative 8.13302e-14.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.signal_conversion.reflectance_from_references --implementation sklearn.preprocessing.MinMaxScaler --output report.jsonl",
+   "compatibility_requirement": "Fit only the dark and white standards, with strictly increasing nondegenerate pairs."
+  },
+  {
+   "id": "wavelet-denoise-skimage-sigma",
+   "method_id": "preprocessing.wavelets.wavelet_denoise",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "scikit-image",
+    "version": "0.25.2",
+    "function": "skimage.restoration.denoise_wavelet",
+    "language": "Python"
+   },
+   "reference_id": "python-skimage-restoration-denoise-wavelet",
+   "cited_paper": "https://doi.org/10.1093/biomet/81.3.425",
+   "aspect": "noise estimator and boundary extension",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The API documents VisuShrink, the wavelet and threshold modes. Exclusion of exact zero finest coefficients and the quantile constant are in the pinned source. https://github.com/scikit-image/scikit-image/blob/v0.25.2/skimage/restoration/_denoise.py#L622",
+   "paper_rule": "The native default uses its declared boundary mode and divides the median absolute finest coefficients by 0.6745.",
+   "implemented_rule": "scikit-image uses symmetric extension, excludes zero coefficients and divides by the exact normal upper quartile before applying the universal threshold.",
+   "native_compatibility": {
+    "profile": "skimage",
+    "level": 2,
+    "threshold_mode": "soft"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "12/12 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 7.10543e-15 and relative 5.44398e-16.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.wavelets.wavelet_denoise --implementation skimage.restoration.denoise_wavelet --output report.jsonl"
+  },
+  {
    "id": "swpa-plsvarsel-permutation-loss",
    "method_id": "selection.swpa_pls",
    "implementation_kind": "third-party",
@@ -1894,30 +2537,6 @@
    "compatibility_status": "equivalent-at-optimum"
   },
   {
-   "id": "boosting-pls-mboost-weak-learner",
-   "method_id": "models.ensembles.boosting_pls",
-   "implementation_kind": "third-party",
-   "implementation": {
-    "package": "mboost",
-    "version": "2.9-11",
-    "function": "glmboost",
-    "language": "R"
-   },
-   "cited_paper": "https://doi.org/10.1021/ac048561m",
-   "aspect": "weak learner",
-   "nature": "algorithmic-choice",
-   "announced": true,
-   "announcement": "mboost glmboost help, Description and Details (component-wise boosting). https://search.r-project.org/CRAN/refmans/mboost/html/glmboost.html",
-   "paper_rule": "Fit a PLS regression of the current residuals at each boosting iteration.",
-   "implemented_rule": "Gaussian glmboost selects one predictor per step and updates that predictor's contribution.",
-   "native_compatibility": null,
-   "magnitude": "S10 replay: 4/4 outside; maxima 0.725620 absolute and 35.971267 relative on held-out predictions.",
-   "reproduction": "reference-lane-a.md; model_references.ensembles",
-   "reference_id": "r-mboost",
-   "compatibility_requirement": "Out of scope. Component-wise gradient boosting fits one linear base learner per variable and updates the best variable; Boosting PLS fits a PLS model of the residuals.",
-   "compatibility_status": "distinct-method"
-  },
-  {
    "id": "spls-sparse-da-pls2",
    "method_id": "models.sparse.sparse_pls_da",
    "implementation_kind": "third-party",
@@ -1969,30 +2588,6 @@
    "reference_id": "r-pls-plsr",
    "compatibility_requirement": "Full-window held-out scores reproduce batch plsr. The chronological procedure and shorter retained windows use different calibration histories.",
    "compatibility_status": "reproducible-on-domain"
-  },
-  {
-   "id": "npls-tensorly-unsupervised-factors",
-   "method_id": "models.specialized.tensor_pls",
-   "implementation_kind": "third-party",
-   "implementation": {
-    "package": "TensorLy",
-    "version": "0.10.0",
-    "function": "decomposition.parafac followed by least squares",
-    "language": "Python"
-   },
-   "cited_paper": "https://doi.org/10.1002/(SICI)1099-128X(199601)10:1<47::AID-CEM400>3.0.CO;2-C",
-   "aspect": "response supervision",
-   "nature": "algorithmic-choice",
-   "announced": true,
-   "announcement": "TensorLy parafac API, Description and Parameters (tensor-only input). https://tensorly.org/stable/modules/generated/tensorly.decomposition.parafac.html",
-   "paper_rule": "N-PLS extracts tensor factors using predictor-response covariance at each component.",
-   "implemented_rule": "TensorLy PARAFAC decomposes the predictor tensor without targets. The comparison then fits least squares on its sample factors.",
-   "native_compatibility": null,
-   "magnitude": "S10 replay: 6/6 outside; maxima 2.795446 absolute and 52.823308 relative on 40 x 6 x 5 tensors.",
-   "reproduction": "reference-lane-a.md; model_references.tensor.tensor_pls_cases",
-   "reference_id": "python-tensorly",
-   "compatibility_requirement": "Out of scope. PARAFAC factors the predictor tensor without the response, then OLS fits the sample factors. Supervised TensorLy CP_PLSR is a separate secondary.",
-   "compatibility_status": "distinct-method"
   },
   {
    "id": "icoshift-pyicoshift-tail-and-shifts",

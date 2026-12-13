@@ -1,6 +1,7 @@
 # `kernel_pls_rbf` — Centered-Gram SIMPLS kernel regression
 
 _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-08`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -48,6 +49,24 @@ The fit is the SIMPLS recursion of `pls::plsr(method = "simpls")` applied to the
 
 Current implementation: [cpp/src/core/kernel_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/kernel_pls.cpp).
 
+## Qualification
+
+Primary reference: rchemo::dkplsr 0.1-4.
+Column-centered Gram design with resolved PLS2 components. Linear, polynomial, RBF and sigmoid kernels were tested. Two saturated sigmoid cases fail the declared budget.
+
+[Package source or manual](https://github.com/cran/rchemo/blob/0.1-4/R/dkplsr.R)
+
+profile=rchemo; nlv=n_components; krbf, kpol or ktanh; match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10.
+
+- Secondary: fastpls.PLS(method='kernelpls') 0.1.0 (`unqualified`).
+  The PyPI source uses SIMPLS on the centered Gram design for nonlinear kernels. The linear branch fits SIMPLS directly on predictors. The Python 0.1.0 source build failed while compiling ambiguous reference_gemm overloads; no numerical comparison was executed.
+
+Two 50 × 14 designs, one to three components, four kernel families and one or two responses.
+Held-out predictions. Retain all measured failures.
+
+22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ### API and bindings
 
@@ -68,7 +87,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_kernlab_pls`** (R · r) — `kernlab+pls` 0.9.33+2.8.5 · strict (rmse_rel ≤ 1e-08) — R `kernlab::kernelMatrix` (RBF/poly/sigmoid) + `pls::plsr(method='simpls')` on the centered kernel matrix. A saturated identity Gram matrix has a single response Krylov direction for scalar Y.
+- Qualification is declared in the method's qualification section.
 
 :::
 

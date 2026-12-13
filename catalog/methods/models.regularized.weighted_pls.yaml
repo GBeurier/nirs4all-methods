@@ -18,8 +18,23 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "IKPLS"
+      version: "6.3.0"
+      function: "ikpls.sklearn.PLS"
+      doi_or_url: "https://pypi.org/project/ikpls/6.3.0/"
+      publication_ref: "IKPLS"
   tolerances: []
+  profiles:
+    - id: "s17a_published_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "ikpls.sklearn.PLS 6.3.0 (Python)."
+      scenario: "Two 50 × 14 designs with unequal weights, one to three components and scaled profiles with zero-weight rows."
+      output: "Held-out predictions for centered and uncentered regressions."
+      metric: "18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12."
+      test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
+
 bench:
   bench_id: "models.regularized.weighted_pls"
   registry_entry: "benchmarks/cross_binding/bench_direct_moment_heads_timing.py"
@@ -30,7 +45,8 @@ bindings:
     module: "n4m.estimators.regression.robust"
     class: "weighted_pls"
     legacy_aliases: []
-publications: []
+publications:
+  - "Dayal, B. S. & MacGregor, J. F. (1997). Improved PLS algorithms. Journal of Chemometrics 11(1), 73–85. https://doi.org/10.1002/(SICI)1099-128X(199701)11:1%3C73::AID-CEM435%3E3.0.CO;2-%23"
 notes: "Sample-weighted PLS. X and Y are centred with weighted means and, as the center_* / scale_* flags declare, scaled by weighted standard deviations; the rows are multiplied by sqrt(w) and PLS is fitted on that design (NIPALS by default, SIMPLS on request) without centring it again. Several responses use the exact dominant directions."
 c_surface:
   - "n4m_estimators_weighted_pls_fit"
@@ -59,6 +75,16 @@ estimator:
     - name: "scale_y"
       type: "bool"
       default: true
+    - name: "profile"
+      type: "enum"
+      choices: "[native, ikpls]"
+      default: "native"
+      elided: true
+    - name: "ddof"
+      type: "int"
+      default: 0
+      min: 0
+      elided: true
 fq_name: "n4m.estimators.regression.robust.weighted_pls"
 leaf: "weighted_pls"
 legacy_ids:

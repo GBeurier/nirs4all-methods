@@ -789,6 +789,12 @@
     "name": "Boosting PLS"
   },
   {
+    "id": "models.ensembles.componentwise_boosting",
+    "family": "models",
+    "page": "models_ensembles_componentwise_boosting",
+    "name": "Componentwise L2 boosting"
+  },
+  {
     "id": "models.ensembles.moment_stack",
     "family": "models",
     "page": "models_ensembles_moment_stack",

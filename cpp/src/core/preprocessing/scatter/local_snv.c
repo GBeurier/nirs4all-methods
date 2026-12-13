@@ -9,6 +9,7 @@ struct n4m_pp_lsnv_state_t {
     int32_t                 window;
     n4m_pp_lsnv_pad_mode_t  pad_mode;
     double                  constant_value;
+    int                     truncate;
 };
 
 n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new(int32_t window,
@@ -29,7 +30,14 @@ n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new(int32_t window,
     s->window         = window;
     s->pad_mode       = pad_mode;
     s->constant_value = constant_value;
+    s->truncate       = 0;
     return s;
+}
+
+n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new_psnv(int32_t window) {
+    n4m_pp_lsnv_state_t* state = n4m_pp_lsnv_state_new(window, N4M_PP_LSNV_PAD_EDGE, 0.0);
+    if (state != NULL) state->truncate = 1;
+    return state;
 }
 
 void n4m_pp_lsnv_state_free(n4m_pp_lsnv_state_t* state) {
@@ -86,6 +94,7 @@ n4m_status_t n4m_pp_lsnv_apply(const n4m_pp_lsnv_state_t* state,
     }
     const int64_t w     = (int64_t)state->window;
     const int64_t half  = w / 2;
+    if (state->truncate && w / 2 >= cols) return N4M_ERR_INVALID_ARGUMENT;
     const int64_t padded = cols + 2 * half;
     double* pad_row = (double*)malloc((size_t)padded * sizeof(*pad_row));
     if (pad_row == NULL) {
@@ -125,8 +134,11 @@ n4m_status_t n4m_pp_lsnv_apply(const n4m_pp_lsnv_state_t* state,
         for (int64_t j = 0; j < cols; ++j) {
             const double* window = pad_row + j;
             const double center = window[half];
+            const int64_t first = state->truncate && j < half ? half - j : 0;
+            const int64_t last = state->truncate && j + half >= cols ? cols + half - j : w;
+            const int64_t count = last - first;
             double scale = 0.0;
-            for (int64_t k = 0; k < w; ++k) {
+            for (int64_t k = first; k < last; ++k) {
                 scale = fmax(scale, fabs(window[k] - center));
             }
 
@@ -141,17 +153,17 @@ n4m_status_t n4m_pp_lsnv_apply(const n4m_pp_lsnv_state_t* state,
             }
             const double origin = shrink * center;
             double sum = 0.0;
-            for (int64_t k = 0; k < w; ++k) {
+            for (int64_t k = first; k < last; ++k) {
                 sum += (shrink * window[k] - origin) / scale;
             }
-            const double mean = sum / (double)w;
+            const double mean = sum / (double)count;
             double centered_sum_sq = 0.0;
-            for (int64_t k = 0; k < w; ++k) {
+            for (int64_t k = first; k < last; ++k) {
                 const double centered = (shrink * window[k] - origin) / scale - mean;
                 centered_sum_sq += centered * centered;
             }
-            const double std = sqrt(centered_sum_sq / (double)w);
-            row_out[j] = std == 0.0 ? 0.0 : -mean / std;
+            const double std = sqrt(centered_sum_sq / (double)(count - state->truncate));
+            row_out[j] = std == 0.0 && !state->truncate ? 0.0 : -mean / std;
         }
     }
 

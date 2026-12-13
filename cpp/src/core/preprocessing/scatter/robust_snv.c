@@ -23,6 +23,7 @@ struct n4m_pp_rnv_state_t {
     int    with_center;
     int    with_scale;
     double k;
+    int    desctools;
 };
 
 n4m_pp_rnv_state_t* n4m_pp_rnv_state_new(int with_center, int with_scale, double k) {
@@ -33,7 +34,14 @@ n4m_pp_rnv_state_t* n4m_pp_rnv_state_new(int with_center, int with_scale, double
     s->with_center = with_center ? 1 : 0;
     s->with_scale  = with_scale  ? 1 : 0;
     s->k           = k;
+    s->desctools   = 0;
     return s;
+}
+
+n4m_pp_rnv_state_t* n4m_pp_rnv_state_new_desctools(int with_center, int with_scale) {
+    n4m_pp_rnv_state_t* state = n4m_pp_rnv_state_new(with_center, with_scale, 1.4826);
+    if (state != NULL) state->desctools = 1;
+    return state;
 }
 
 void n4m_pp_rnv_state_free(n4m_pp_rnv_state_t* state) {
@@ -147,14 +155,14 @@ n4m_status_t n4m_pp_rnv_apply(const n4m_pp_rnv_state_t* state,
          * first; scaling then takes the MAD of the (possibly-centered) data.
          * When `with_center=False`, MAD is computed on raw |X|. */
         double med = 0.0;
-        if (state->with_center) {
+        if (state->with_center || (state->desctools && state->with_scale)) {
             memcpy(scratch, row_in, (size_t)cols * sizeof(double));
             med = median_destructive(scratch, cols);
         }
 
         double scale = 1.0;
         if (state->with_scale) {
-            if (state->with_center) {
+            if (state->with_center || state->desctools) {
                 for (int64_t j = 0; j < cols; ++j) {
                     scratch[j] = fabs(row_in[j] - med);
                 }
@@ -165,7 +173,7 @@ n4m_status_t n4m_pp_rnv_apply(const n4m_pp_rnv_state_t* state,
             }
             const double mad = median_destructive(scratch, cols);
             const double s   = state->k * mad;
-            if (s != 0.0) {
+            if (s != 0.0 || state->desctools) {
                 scale = s;
             }
         }

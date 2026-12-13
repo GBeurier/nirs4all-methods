@@ -58,6 +58,21 @@ The ABI-2 implementation is the `n4m_transform_localized_msc_*` lifecycle in lib
 
 https://doi.org/10.1366/0003702854248656; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
+## Qualification
+
+Primary reference: PSNV pmsc fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc.
+Centered overlapping windows truncated at the edges, with a supplied frozen calibration reference.
+
+[Package source or manual](https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/Matlab/pmsc.m)
+
+profile=psnv and window_size=5. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.3376e-12 and relative 5.53063e-12.
+
+Three campaign spectral widths, including uneven segments for the nonoverlapping operations.
+All transformed held-out channels, including edge windows.
+
+3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.3376e-12 and relative 5.53063e-12.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ---
 

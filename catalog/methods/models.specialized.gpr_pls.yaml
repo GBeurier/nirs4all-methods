@@ -20,6 +20,16 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "s17a_analytic_v1"
+      operation: "fit_predict"
+      kind: "analytic_witness"
+      reference: "Closed-form result for the declared native contract."
+      scenario: "Antisymmetric centered targets on symmetric rank-one predictors give the target mean at the origin."
+      output: "The complete analytic invariant of the fixture."
+      metric: "Compare to the stated analytic result within the tolerance asserted by the witness."
+      test: "bindings/python/tests/test_s17a_analytic_witnesses.py:test_gpr_pls_origin_predicts_the_response_mean_for_odd_targets"
+
 bench:
   bench_id: "models.specialized.gpr_pls"
   registry_entry: null

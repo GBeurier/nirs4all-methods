@@ -103,6 +103,7 @@
   "models.classification.pls_qda" = c("classifier"),
   "models.ensembles.bagging_pls" = c("regressor"),
   "models.ensembles.boosting_pls" = c("regressor"),
+  "models.ensembles.componentwise_boosting" = c("regressor"),
   "models.ensembles.random_subspace_pls" = c("regressor"),
   "models.heads.pls_cox" = c("regressor"),
   "models.heads.pls_glm" = c("regressor"),
@@ -359,6 +360,7 @@
   "models.classification.pls_qda" = "n4m_pls_qda",
   "models.ensembles.bagging_pls" = "n4m_bagging_pls",
   "models.ensembles.boosting_pls" = "n4m_boosting_pls",
+  "models.ensembles.componentwise_boosting" = "n4m_componentwise_boosting",
   "models.ensembles.random_subspace_pls" = "n4m_random_subspace_pls",
   "models.heads.pls_cox" = "n4m_pls_cox",
   "models.heads.pls_glm" = "n4m_pls_glm",
@@ -1086,8 +1088,8 @@ n4m_relative_gain <- function() {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_pls_lda <- function(n_components = 2L) {
-  .n4m_estimator("models.classification.pls_lda", c("classifier"), list(n_components = n_components))
+n4m_pls_lda <- function(n_components = 2L, profile = "native") {
+  .n4m_estimator("models.classification.pls_lda", c("classifier"), list(n_components = n_components, profile = profile))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1098,8 +1100,8 @@ n4m_pls_logistic <- function(n_components = 2L, max_iter = 500L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_pls_qda <- function(n_components = 2L) {
-  .n4m_estimator("models.classification.pls_qda", c("classifier"), list(n_components = n_components))
+n4m_pls_qda <- function(n_components = 2L, profile = "native") {
+  .n4m_estimator("models.classification.pls_qda", c("classifier"), list(n_components = n_components, profile = profile))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1112,6 +1114,12 @@ n4m_bagging_pls <- function(n_components = 2L, n_estimators = 50L, seed = NULL) 
 #' @export
 n4m_boosting_pls <- function(n_components = 2L, n_estimators = 50L, learning_rate = 0.1) {
   .n4m_estimator("models.ensembles.boosting_pls", c("regressor"), list(n_components = n_components, n_estimators = n_estimators, learning_rate = learning_rate))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_componentwise_boosting <- function(profile = "paper", center = TRUE, nu = 0.1, mstop = 100L, offset = c()) {
+  .n4m_estimator("models.ensembles.componentwise_boosting", c("regressor"), list(profile = profile, center = center, nu = nu, mstop = mstop, offset = offset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1194,8 +1202,8 @@ n4m_cppls <- function(n_components = 2L, gamma = 0.5) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_kernel <- function(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L) {
-  .n4m_estimator("models.pls.kernel", c("regressor"), list(n_components = n_components, kernel = kernel, gamma = gamma, coef0 = coef0, degree = degree))
+n4m_kernel <- function(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, profile = "native") {
+  .n4m_estimator("models.pls.kernel", c("regressor"), list(n_components = n_components, kernel = kernel, gamma = gamma, coef0 = coef0, degree = degree, profile = profile))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1254,8 +1262,8 @@ n4m_robust_pls <- function(n_components = 2L, huber_k = 1.345, max_irls_iter = 5
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_weighted_pls <- function(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE) {
-  .n4m_estimator("models.regularized.weighted_pls", c("regressor"), list(n_components = n_components, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y))
+n4m_weighted_pls <- function(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, profile = "native", ddof = 0L) {
+  .n4m_estimator("models.regularized.weighted_pls", c("regressor"), list(n_components = n_components, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, profile = profile, ddof = ddof))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1320,14 +1328,14 @@ n4m_di_pls <- function(n_components = 2L, di_lambda = 1.0) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_ds <- function() {
-  .n4m_estimator("models.transfer.ds", c("transformer"), list())
+n4m_ds <- function(profile = "native", n_components = 0L, tol = 1e-08) {
+  .n4m_estimator("models.transfer.ds", c("transformer"), list(profile = profile, n_components = n_components, tol = tol))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_pds <- function(window_half_width = 2L) {
-  .n4m_estimator("models.transfer.pds", c("transformer"), list(window_half_width = window_half_width))
+n4m_pds <- function(window_half_width = 2L, profile = "native", n_components = 2L, scale = TRUE, blend = 0.0) {
+  .n4m_estimator("models.transfer.pds", c("transformer"), list(window_half_width = window_half_width, profile = profile, n_components = n_components, scale = scale, blend = blend))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1434,8 +1442,8 @@ n4m_first_derivative <- function(delta = 1.0, edge_order = 2L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_norris_williams <- function(segment = 5L, gap = 5L, derivative_order = 1L, delta = 1.0) {
-  .n4m_estimator("preprocessing.derivatives.norris_williams", c("transformer"), list(segment = segment, gap = gap, derivative_order = derivative_order, delta = delta))
+n4m_norris_williams <- function(segment = 5L, gap = 5L, derivative_order = 1L, delta = 1.0, profile = "native") {
+  .n4m_estimator("preprocessing.derivatives.norris_williams", c("transformer"), list(segment = segment, gap = gap, derivative_order = derivative_order, delta = delta, profile = profile))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1584,14 +1592,14 @@ n4m_local_centering <- function() {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_local_snv <- function(window = 11L, pad_mode = "reflect", constant_value = 0.0) {
-  .n4m_estimator("preprocessing.scatter.local_snv", c("transformer"), list(window = window, pad_mode = pad_mode, constant_value = constant_value))
+n4m_local_snv <- function(window = 11L, pad_mode = "reflect", constant_value = 0.0, profile = "native") {
+  .n4m_estimator("preprocessing.scatter.local_snv", c("transformer"), list(window = window, pad_mode = pad_mode, constant_value = constant_value, profile = profile))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_localized_msc <- function(window_size = 32L, reference = c(), eps = 1e-12) {
-  .n4m_estimator("preprocessing.scatter.localized_msc", c("transformer"), list(window_size = window_size, reference = reference, eps = eps))
+n4m_localized_msc <- function(window_size = 32L, reference = c(), eps = 1e-12, profile = "native") {
+  .n4m_estimator("preprocessing.scatter.localized_msc", c("transformer"), list(window_size = window_size, reference = reference, eps = eps, profile = profile))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1602,20 +1610,20 @@ n4m_msc <- function() {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_piecewise_msc <- function(window_size = 32L, reference = c(), eps = 1e-12) {
-  .n4m_estimator("preprocessing.scatter.piecewise_msc", c("transformer"), list(window_size = window_size, reference = reference, eps = eps))
+n4m_piecewise_msc <- function(window_size = 32L, reference = c(), eps = 1e-12, segments = 0L) {
+  .n4m_estimator("preprocessing.scatter.piecewise_msc", c("transformer"), list(window_size = window_size, reference = reference, eps = eps, segments = segments))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_piecewise_snv <- function(window_size = 32L, ddof = 0L, eps = 1e-12) {
-  .n4m_estimator("preprocessing.scatter.piecewise_snv", c("transformer"), list(window_size = window_size, ddof = ddof, eps = eps))
+n4m_piecewise_snv <- function(window_size = 32L, ddof = 0L, eps = 1e-12, segments = 0L) {
+  .n4m_estimator("preprocessing.scatter.piecewise_snv", c("transformer"), list(window_size = window_size, ddof = ddof, eps = eps, segments = segments))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_robust_snv <- function(with_center = TRUE, with_scale = TRUE, k = 1.4826) {
-  .n4m_estimator("preprocessing.scatter.robust_snv", c("transformer"), list(with_center = with_center, with_scale = with_scale, k = k))
+n4m_robust_snv <- function(with_center = TRUE, with_scale = TRUE, k = 1.4826, profile = "native") {
+  .n4m_estimator("preprocessing.scatter.robust_snv", c("transformer"), list(with_center = with_center, with_scale = with_scale, k = k, profile = profile))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1650,8 +1658,8 @@ n4m_from_absorbance <- function(is_percent = FALSE) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_from_kubelka_munk <- function(is_percent = FALSE) {
-  .n4m_estimator("preprocessing.signal_conversion.from_kubelka_munk", c("transformer"), list(is_percent = is_percent))
+n4m_from_kubelka_munk <- function(is_percent = FALSE, profile = "native") {
+  .n4m_estimator("preprocessing.signal_conversion.from_kubelka_munk", c("transformer"), list(is_percent = is_percent, profile = profile))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1734,8 +1742,8 @@ n4m_wavelet <- function(family = "haar", mode = "periodization") {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_wavelet_denoise <- function(family = "db4", mode = "periodization", level = 3L, threshold_mode = "soft", noise_estimator = "median") {
-  .n4m_estimator("preprocessing.wavelets.wavelet_denoise", c("transformer"), list(family = family, mode = mode, level = level, threshold_mode = threshold_mode, noise_estimator = noise_estimator))
+n4m_wavelet_denoise <- function(family = "db4", mode = "periodization", level = 3L, threshold_mode = "soft", noise_estimator = "median", profile = "native") {
+  .n4m_estimator("preprocessing.wavelets.wavelet_denoise", c("transformer"), list(family = family, mode = mode, level = level, threshold_mode = threshold_mode, noise_estimator = noise_estimator, profile = profile))
 }
 
 #' @rdname n4m_estimator_role_constructors

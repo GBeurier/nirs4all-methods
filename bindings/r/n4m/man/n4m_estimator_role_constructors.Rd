@@ -101,6 +101,7 @@
 \alias{n4m_pls_logistic}
 \alias{n4m_pls_qda}
 \alias{n4m_bagging_pls}
+\alias{n4m_componentwise_boosting}
 \alias{n4m_boosting_pls}
 \alias{n4m_random_subspace_pls}
 \alias{n4m_pls_cox}
@@ -352,10 +353,11 @@ n4m_y_outlier(method = "iqr", threshold = 1.5, lower_percentile = 1.0, upper_per
 n4m_normalize_loss()
 n4m_ranking(method = "average_rank", higher_is_better = FALSE, tie_tolerance = 0.0, initial_mean = 25.0, k_factor = 32.0, elo_scale = 400.0, prior_sigma = 8.333333333333334, beta = 4.166666666666667, dynamics = 0.0, draw_margin = 0.740466587452148, regularization = 1.0, convergence_tolerance = 1e-08, max_iterations = 10000L)
 n4m_relative_gain()
-n4m_pls_lda(n_components = 2L)
+n4m_pls_lda(n_components = 2L, profile = "native")
 n4m_pls_logistic(n_components = 2L, max_iter = 500L)
-n4m_pls_qda(n_components = 2L)
+n4m_pls_qda(n_components = 2L, profile = "native")
 n4m_bagging_pls(n_components = 2L, n_estimators = 50L, seed = NULL)
+n4m_componentwise_boosting(profile = "paper", center = TRUE, nu = 0.1, mstop = 100L, offset = c())
 n4m_boosting_pls(n_components = 2L, n_estimators = 50L, learning_rate = 0.1)
 n4m_random_subspace_pls(n_components = 2L, n_estimators = 50L, features_per_subspace = 10L, seed = NULL)
 n4m_pls_cox(n_components = 2L, max_iter = 50L, tol = 1e-10)
@@ -370,7 +372,7 @@ n4m_rosa(n_components = 2L, weight_rule = "canonical")
 n4m_so_pls(n_components_per_block = NULL)
 n4m_multibranch_regressor(branch_kinds = c(), branch_shapes = c(), filters = 4L, kernel_size = 5L, pool_size = 2L, embedding_dim = 8L, head_hidden = 8L, epochs = 100L, batch_size = 16L, learning_rate = 0.01, weight_decay = 0.0001, seed = NULL)
 n4m_cppls(n_components = 2L, gamma = 0.5)
-n4m_kernel(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L)
+n4m_kernel(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, profile = "native")
 n4m_kernel_rosipal_trejo(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, deflation = "bilateral")
 n4m_opls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
 n4m_pcr(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = FALSE)
@@ -380,7 +382,7 @@ n4m_continuum_regression(n_components = 2L, alpha = 0.5, root_stop = "roundoff")
 n4m_ridge(alpha = 1.0, center_x = TRUE, scale_x = TRUE, center_y = TRUE)
 n4m_ridge_pls(n_components = 2L, ridge_lambda = 0.1, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
 n4m_robust_pls(n_components = 2L, huber_k = 1.345, max_irls_iter = 5L, center_x = TRUE, scale_x = FALSE, center_y = TRUE, scale_y = FALSE)
-n4m_weighted_pls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
+n4m_weighted_pls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, profile = "native", ddof = 0L)
 n4m_fused_sparse_pls(n_components = 2L, l1_lambda = 0.05, fusion_lambda = 0.05)
 n4m_group_sparse_pls(n_components = 2L, keep_groups = c(0L), mode = "regression", scale = TRUE, max_iter = 500L, tol = 1e-06)
 n4m_sparse_pls_da(n_components = 2L, sparsity_lambda = 0.05, select = "simpls")
@@ -391,8 +393,8 @@ n4m_missing_aware_nipals(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_e
 n4m_recursive(n_components = 2L, window_size = NULL, scale_x = TRUE, scale_y = TRUE)
 n4m_tensor_pls(n_components = 2L, mode_j = NULL, mode_k = NULL)
 n4m_di_pls(n_components = 2L, di_lambda = 1.0)
-n4m_ds()
-n4m_pds(window_half_width = 2L)
+n4m_ds(profile = "native", n_components = 0L, tol = 1e-08)
+n4m_pds(window_half_width = 2L, profile = "native", n_components = 2L, scale = TRUE, blend = 0.0)
 n4m_cow_align(reference = c(), interval_size = 32L, max_shift = 5L)
 n4m_dtw_align(reference = c())
 n4m_icoshift_align(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual")
@@ -410,7 +412,7 @@ n4m_saps(n_components = 5L, score_weight = 1.0, fit_intercept = TRUE, ridge = 0.
 n4m_snip(max_half_window = 20L)
 n4m_derivate(order = 1L, delta = 1.0)
 n4m_first_derivative(delta = 1.0, edge_order = 2L)
-n4m_norris_williams(segment = 5L, gap = 5L, derivative_order = 1L, delta = 1.0)
+n4m_norris_williams(segment = 5L, gap = 5L, derivative_order = 1L, delta = 1.0, profile = "native")
 n4m_savitzky_golay(window_length = 5L, polyorder = 2L, deriv = 0L, delta = 1.0, mode = "mirror", cval = 0.0)
 n4m_second_derivative(delta = 1.0, edge_order = 2L)
 n4m_flexible_pca(n_components = 5.0)
@@ -435,18 +437,18 @@ n4m_area_normalization(method = "sum")
 n4m_correlation_weighted_snv(eps = 1e-12)
 n4m_emsc(degree = 2L)
 n4m_local_centering()
-n4m_local_snv(window = 11L, pad_mode = "reflect", constant_value = 0.0)
-n4m_localized_msc(window_size = 32L, reference = c(), eps = 1e-12)
+n4m_local_snv(window = 11L, pad_mode = "reflect", constant_value = 0.0, profile = "native")
+n4m_localized_msc(window_size = 32L, reference = c(), eps = 1e-12, profile = "native")
 n4m_msc()
-n4m_piecewise_msc(window_size = 32L, reference = c(), eps = 1e-12)
-n4m_piecewise_snv(window_size = 32L, ddof = 0L, eps = 1e-12)
-n4m_robust_snv(with_center = TRUE, with_scale = TRUE, k = 1.4826)
+n4m_piecewise_msc(window_size = 32L, reference = c(), eps = 1e-12, segments = 0L)
+n4m_piecewise_snv(window_size = 32L, ddof = 0L, eps = 1e-12, segments = 0L)
+n4m_robust_snv(with_center = TRUE, with_scale = TRUE, k = 1.4826, profile = "native")
 n4m_snv(with_mean = TRUE, with_std = TRUE, ddof = 0L, zero_spread = "unscaled")
 n4m_vsn(n_parameters = 2L, n_pairs = 0L, n_iterations = 0L, tolerance = 0.0, weight_power = 1.0, correction = "auto", compat = "paper", seed = 0L, reference = c())
 n4m_weighted_snv(weights = c(), ddof = 0L, eps = 1e-12)
 n4m_fraction_to_percent()
 n4m_from_absorbance(is_percent = FALSE)
-n4m_from_kubelka_munk(is_percent = FALSE)
+n4m_from_kubelka_munk(is_percent = FALSE, profile = "native")
 n4m_kubelka_munk(is_percent = FALSE, epsilon = 1e-10)
 n4m_percent_to_fraction()
 n4m_reflectance_from_references(white_reference = NULL, dark_reference = c(), as_percent = FALSE)
@@ -460,7 +462,7 @@ n4m_robust_direct_standardization(fit_intercept = TRUE, ridge = 0.0, trim_quanti
 n4m_slope_bias()
 n4m_haar()
 n4m_wavelet(family = "haar", mode = "periodization")
-n4m_wavelet_denoise(family = "db4", mode = "periodization", level = 3L, threshold_mode = "soft", noise_estimator = "median")
+n4m_wavelet_denoise(family = "db4", mode = "periodization", level = 3L, threshold_mode = "soft", noise_estimator = "median", profile = "native")
 n4m_wavelet_features(family = "haar", mode = "periodization", max_level = 3L, entropy = "energy")
 n4m_wavelet_pca(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0)
 n4m_wavelet_svd(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0)
@@ -546,6 +548,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{base}{Native parameter (double); defaults come from the n4m manifest.}
 \item{base_intercepts}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{batch_size}{Native parameter (int); defaults come from the n4m manifest.}
+\item{blend}{Native parameter (double); defaults come from the n4m manifest.}
 \item{beta}{Native parameter (double); defaults come from the n4m manifest.}
 \item{block_scaling}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{block_weighting}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -755,6 +758,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{n_folds}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_intervals}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_intervals_to_select}{Native parameter (int); defaults come from the n4m manifest.}
+\item{mstop}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_iterations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_joint}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_loops}{Native parameter (int); defaults come from the n4m manifest.}
@@ -787,7 +791,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{noise_std}{Native parameter (double); defaults come from the n4m manifest.}
 \item{normalize}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{num_samples}{Native parameter (int); defaults come from the n4m manifest.}
-\item{offset}{Native parameter (double); defaults come from the n4m manifest.}
+\item{offset}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{offset_hi}{Native parameter (double); defaults come from the n4m manifest.}
 \item{offset_lo}{Native parameter (double); defaults come from the n4m manifest.}
 \item{offset_max}{Native parameter (double); defaults come from the n4m manifest.}
@@ -808,6 +812,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{p_range}{Native parameter (double); defaults come from the n4m manifest.}
 \item{pad_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{param}{Native parameter (double); defaults come from the n4m manifest.}
+\item{nu}{Native parameter (double); defaults come from the n4m manifest.}
 \item{param_offsets}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{path_length_sensitivity}{Native parameter (double); defaults come from the n4m manifest.}
 \item{path_length_std}{Native parameter (double); defaults come from the n4m manifest.}
@@ -895,6 +900,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{sparsity_lambda}{Native parameter (double); defaults come from the n4m manifest.}
 \item{spectral_density}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{splices}{Native parameter (double_array); defaults come from the n4m manifest.}
+\item{segments}{Native parameter (int); defaults come from the n4m manifest.}
 \item{spline_degree}{Native parameter (int); defaults come from the n4m manifest.}
 \item{spline_points}{Native parameter (int); defaults come from the n4m manifest.}
 \item{stability_threshold}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1107,6 +1113,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_group_sparse_pls}: \code{models.sparse.group_sparse_pls} (regressor)
 \item \code{n4m_sparse_pls_da}: \code{models.sparse.sparse_pls_da} (classifier)
 \item \code{n4m_sparse_simpls}: \code{models.sparse.sparse_simpls} (regressor)
+\item \code{n4m_componentwise_boosting}: \code{models.ensembles.componentwise_boosting} (regressor)
 \item \code{n4m_ecr}: \code{models.specialized.ecr} (regressor)
 \item \code{n4m_gpr_pls}: \code{models.specialized.gpr_pls} (regressor)
 \item \code{n4m_missing_aware_nipals}: \code{models.specialized.missing_aware_nipals} (regressor)

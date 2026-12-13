@@ -25,14 +25,15 @@ parity:
   references: []
   tolerances: []
   profiles:
-    - id: "fitted_log_numpy_v1"
+    - id: "s17a_analytic_v1"
       operation: "transform"
-      kind: "independent_reference"
-      reference: "NumPy elementwise logarithm/base conversion and a shift derived independently from the calibration minimum."
-      scenario: "Natural, base-10 and decreasing base-0.5 logarithms, explicit and fitted offsets, with held-out values below the training minimum."
-      output: "All transformed values including the configured replacements for nonpositive shifted inputs."
-      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
-      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_log_transform_numpy"
+      kind: "analytic_witness"
+      reference: "Closed-form result for the declared native contract."
+      scenario: "Calibration minimum −2 and floor 0.5 yield shift 2.5 before transforming held-out entries."
+      output: "The complete analytic invariant of the fixture."
+      metric: "Compare to the stated analytic result within the tolerance asserted by the witness."
+      test: "bindings/python/tests/test_s17a_analytic_witnesses.py:test_log_transform_learns_one_offset_and_guards_held_out_values"
+
 bench:
   bench_id: "preprocessing.scaling.log_transform"
   registry_entry: null

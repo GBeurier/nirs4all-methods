@@ -1,6 +1,7 @@
 # `recursive_pls` — Recursive (moving-window) PLS
 
 _Group_: **Core PLS** · _Registry tolerance_: `1e-08`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -43,6 +44,16 @@ The chronological procedure refits SIMPLS on the preceding fixed-size window for
 
 Current implementation: [cpp/src/core/recursive_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/recursive_pls.cpp).
 
+## Qualification
+
+No published implementation verified. Searched scikit-learn PLSRegression, R pls::plsr and the literature on Qin’s recursive PLS. Batch calls compare the fit on a presliced final window without exercising the ordered update schedule.
+
+The final window recovers a known affine calibration independently of the dropped prefix.
+The complete analytic invariant of the fixture.
+
+Compare to the stated analytic result within the tolerance asserted by the witness.
+`bindings/python/tests/test_s17a_analytic_witnesses.py:test_recursive_pls_uses_only_the_final_window`
+
 
 ### API and bindings
 
@@ -63,9 +74,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-08) — Moving-window refit using sklearn PLSRegression (NIPALS).
-
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-08) — Moving-window refit using R `pls::plsr` (SIMPLS by default).
+- Qualification is declared in the method's qualification section.
 
 :::
 

@@ -43,7 +43,7 @@ No single canonical paper defines this sliding-window variant. It locally applie
 
 ### Mathematical principle
 
-For each wavelength, LSNV computes the mean and standard deviation in a centered window of the same spectrum and standardizes the center sample. Reflect, edge, or constant padding defines incomplete boundary windows.
+For each wavelength, LSNV computes the mean and standard deviation in a centered window of the same spectrum and standardizes the center sample. The population variance is evaluated with centered differences. A constant window produces zero. Reflect, edge, or constant padding supplies the boundary values.
 
 ### Appropriate uses
 
@@ -62,6 +62,24 @@ The ABI-2 implementation is the `n4m_transform_local_snv_*` lifecycle in libn4m.
 ### Sources and provenance
 
 https://doi.org/10.1366/0003702894202201; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/local_snv.c
+
+## Qualification
+
+Primary reference: PSNV::psnv 0.1.0.
+Odd moving windows with truncated edges and sample standard deviation.
+
+[Package source or manual](https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/R/R/psnv.R)
+
+profile=psnv and method=simple. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.0103e-14 and relative 3.41171e-13.
+
+- Secondary: PSNV psnv fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc (`equivalent-on-domain`). The authors’ MATLAB routine executes in GNU Octave 10.3.0 with the same window or segment count.
+  9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.07969e-14 and relative 1.39493e-12.
+
+Three campaign spectral widths, including uneven segments for the nonoverlapping operations.
+All transformed held-out channels, including edge windows.
+
+9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.0103e-14 and relative 3.41171e-13.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
 
 
 ---

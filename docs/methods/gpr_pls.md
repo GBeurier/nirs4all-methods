@@ -1,6 +1,7 @@
 # `gpr_pls` — Gaussian Process on PLS scores
 
 _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-08`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -43,6 +44,16 @@ No marginal-likelihood search or L-BFGS hyperparameter optimization is run. The 
 
 Current implementation: [cpp/src/core/gpr_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/gpr_pls.cpp).
 
+## Qualification
+
+No published implementation verified. Searched scikit-learn GaussianProcessRegressor and KF-PLS. A fit of centered SIMPLS before a fixed RBF Gaussian process with white noise is required.
+
+Antisymmetric centered targets on symmetric rank-one predictors give the target mean at the origin.
+The complete analytic invariant of the fixture.
+
+Compare to the stated analytic result within the tolerance asserted by the witness.
+`bindings/python/tests/test_s17a_analytic_witnesses.py:test_gpr_pls_origin_predicts_the_response_mean_for_odd_targets`
+
 
 ### API and bindings
 
@@ -63,7 +74,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-08) — Independent sklearn PLS1 + GP; the train score columns have unit L2 norm.
+- Qualification is declared in the method's qualification section.
 
 :::
 

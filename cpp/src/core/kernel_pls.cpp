@@ -14,6 +14,7 @@
 #include "core/common/linalg.h"
 #include "core/common/linalg.hpp"
 #include "core/common/matrix_view.hpp"
+#include "core/model.hpp"
 
 namespace n4m::core {
 
@@ -108,6 +109,7 @@ void compute_gram(KernelType kernel, double gamma, double coef0,
                   const std::vector<double>& X1, std::size_t n1,
                   const std::vector<double>& X2, std::size_t n2,
                   std::size_t p, bool per_row_level,
+                  bool raw_sigmoid,
                   std::vector<double>& K) {
     K.assign(n1 * n2, 0.0);
     if (kernel != KernelType::SIGMOID) {
@@ -134,7 +136,7 @@ void compute_gram(KernelType kernel, double gamma, double coef0,
     const std::size_t width = per_row_level ? n2 : n1 * n2;
     for (std::size_t block = 0; block < blocks; ++block) {
         double* z = K.data() + block * width;
-        const int level = sigmoid_level(z, width);
+        const int level = raw_sigmoid ? 0 : sigmoid_level(z, width);
         for (std::size_t i = 0; i < width; ++i) z[i] = sigmoid_entry(z[i], level);
     }
 }
@@ -597,6 +599,7 @@ n4m_status_t fit_kernel_pls(Context& ctx,
     out.coef0 = coef0;
     out.degree = degree;
     out.x_train = X_buf;
+    out.column_centered_only = fit == KernelPlsFit::ColumnCenteredPls2;
 
     // Center Y.
     out.y_mean.assign(q, 0.0);
@@ -617,7 +620,25 @@ n4m_status_t fit_kernel_pls(Context& ctx,
 
     // Build Gram K_train.
     std::vector<double> K;
-    compute_gram(kernel, gamma, coef0, degree, X_buf, n, X_buf, n, p, false, K);
+    compute_gram(kernel, gamma, coef0, degree, X_buf, n, X_buf, n, p, false,
+                 out.column_centered_only, K);
+    if (out.column_centered_only) {
+        // Treat each Gram column as an ordinary PLS2 predictor.
+        n4m_matrix_view_t gram{}, target{};
+        n4m_matrix_view_init_rowmajor(&gram, K.data(), X.rows, X.rows, N4M_DTYPE_F64);
+        n4m_matrix_view_init_rowmajor(&target, Y_buf.data(), Y.rows, Y.cols, N4M_DTYPE_F64);
+        Config pls;
+        pls.n_components = cfg.n_components;
+        pls.solver = N4M_SOLVER_SVD;
+        pls.tol = 1e-14;
+        pls.scale_x = pls.scale_y = pls.center_y = 0;
+        std::unique_ptr<Model> fitted;
+        status = fit_model(ctx, pls, gram, target, fitted);
+        if (status != N4M_OK) return status;
+        out.alpha = std::move(fitted->coefficients);
+        out.K_train_row_means = std::move(fitted->x_mean);
+        return N4M_OK;
+    }
     // Centering of K: K_c = K - 1_n K - K 1_n + 1_n K 1_n  (== H K H with
     // H = I - 11'/n). Row & column means of K_c are zero by construction, and
     // K_c does not depend on a constant (the sigmoid saturation level) added
@@ -679,7 +700,8 @@ n4m_status_t predict_kernel_pls(Context& ctx,
 
     std::vector<double> K_test;
     compute_gram(model.kernel_type, model.gamma, model.coef0, model.degree,
-                 X_buf, n_test, model.x_train, n_train, p, true, K_test);
+                 X_buf, n_test, model.x_train, n_train, p, true,
+                 model.column_centered_only, K_test);
     // Center K_test using training means:
     //   K_c[i,j] = K_test[i,j] - row_mean_test[i] - col_mean_train[j] +
     //              global_mean_train
@@ -691,7 +713,7 @@ n4m_status_t predict_kernel_pls(Context& ctx,
     for (std::size_t i = 0; i < n_test; ++i) {
         double s = 0.0;
         for (std::size_t j = 0; j < n_train; ++j) s += K_test[i * n_train + j];
-        row_mean_test[i] = s / static_cast<double>(n_train);
+        row_mean_test[i] = model.column_centered_only ? 0.0 : s / static_cast<double>(n_train);
     }
     for (std::size_t i = 0; i < n_test; ++i) {
         for (std::size_t j = 0; j < n_train; ++j) {

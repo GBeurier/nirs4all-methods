@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "c_api/ensemble_draws.hpp"
+#include "core/componentwise_boosting.hpp"
 #include "core/estimator/fit_draws.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/spec.hpp"
@@ -485,7 +486,7 @@ std::unique_ptr<Adapter> make_affine_group_sparse_pls(const MethodSpec&) {
 
 // Unit weights when the caller gives none, as the n4m reference does.
 std::unique_ptr<Adapter> make_affine_weighted_pls(const MethodSpec&) {
-    return affine([](auto ctx, auto cfg, const Params&, const FitInputs& in, auto out) {
+    return affine([](auto ctx, auto cfg, const Params& params, const FitInputs& in, auto out) {
         std::vector<double> ones;
         const double* w = in.sample_weight;
         std::int64_t n = in.n_sample_weight;
@@ -494,7 +495,9 @@ std::unique_ptr<Adapter> make_affine_weighted_pls(const MethodSpec&) {
             w = ones.data();
             n = in.X->rows;
         }
-        return n4m_estimators_weighted_pls_fit(ctx, cfg, in.X, in.Y, w, n, out);
+        return params.get_int("profile") == 1
+            ? core::ikpls_weighted_result(ctx, cfg, in.X, in.Y, w, n, params.get_int("ddof"), out)
+            : n4m_estimators_weighted_pls_fit(ctx, cfg, in.X, in.Y, w, n, out);
     });
 }
 
@@ -615,6 +618,39 @@ std::unique_ptr<Adapter> make_affine_boosting_pls(const MethodSpec&) {
                                              narrow(p.get_int("n_estimators")),
                                              p.get_double("learning_rate"), out);
     });
+}
+
+std::unique_ptr<Adapter> make_affine_componentwise_boosting(const MethodSpec&) {
+    class ComponentwiseBoosting final : public ModelAdapter {
+      public:
+        ComponentwiseBoosting()
+            : ModelAdapter(N4M_CAP_PREDICT | N4M_CAP_AFFINE | N4M_CAP_SERIALIZABLE) {}
+
+        n4m_status_t fit(n4m_context_t* ctx, const Params& params, const FitInputs& in) override {
+            reset();
+            if (in.X->cols > std::numeric_limits<std::int32_t>::max()) {
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            std::vector<double> coefficients;
+            double intercept = 0.0;
+            const n4m_status_t status = core::fit_componentwise_boosting(
+                *in.X, *in.Y, params.get_int("mstop"), params.get_double("nu"),
+                params.get_bool("center"), params.get_int("profile") == 1,
+                params.get_doubles("offset"), coefficients, intercept);
+            if (status != N4M_OK) return status;
+            n4m_linear_predictor_spec_t spec{};
+            spec.source_training_samples = in.X->rows;
+            spec.n_features = static_cast<std::int32_t>(in.X->cols);
+            spec.n_targets = 1;
+            spec.coefficients = coefficients.data();
+            spec.intercept = &intercept;
+            n4m_model_t* model = nullptr;
+            const auto imported = n4m_model_import_linear_predictor(ctx, &spec, &model);
+            model_.reset(model);
+            return imported;
+        }
+    };
+    return std::make_unique<ComponentwiseBoosting>();
 }
 
 std::unique_ptr<Adapter> make_affine_random_subspace_pls(const MethodSpec&) {

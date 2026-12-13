@@ -13,6 +13,70 @@
 
 #include "core/common/padding.h"
 
+n4m_status_t n4m_pp_norris_williams_prospectr(
+    int32_t segment, int32_t gap, int32_t order, double delta,
+    const double* X, int64_t rows, int64_t cols, double* out) {
+    const int64_t spacing = (int64_t)segment + gap;
+    const int64_t width = cols - order * spacing - segment + 1;
+    const double unit = (double)spacing * delta;
+    const double divisor = segment * (order == 2 ? unit * unit : unit);
+    if (width <= 0) return N4M_ERR_SHAPE_MISMATCH;
+    for (int64_t i = 0; i < rows; ++i) {
+        const double* row = X + (size_t)i * (size_t)cols;
+        double* result = out + (size_t)i * (size_t)width;
+        for (int64_t j = 0; j < width; ++j) {
+            double value = 0.0;
+            for (int32_t k = 0; k < segment; ++k) {
+                if (order == 1) {
+                    value += row[j + spacing + k] - row[j + k];
+                } else {
+                    value += row[j + 2 * spacing + k] - 2.0 * row[j + spacing + k] + row[j + k];
+                }
+            }
+            result[j] = value / divisor;
+        }
+    }
+    return N4M_OK;
+}
+
+n4m_status_t n4m_pp_norris_williams_chemotools(
+    int32_t segment, int32_t gap, int32_t order, double delta,
+    const double* X, int64_t rows, int64_t cols, double* out) {
+    const int64_t length = (int64_t)segment + gap - 1;
+    double* stencil = (double*)calloc((size_t)length, sizeof(double));
+    if (stencil == NULL) return N4M_ERR_OUT_OF_MEMORY;
+    const double base = (1.0 / (double)segment) / (double)gap;
+    for (int32_t k = 0; k < segment; ++k) {
+        if (order == 1 && gap > 1) {
+            stencil[k] += base;
+            stencil[(int64_t)k + gap - 1] -= base;
+        } else if (gap > 1) {
+            stencil[k] += base;
+            stencil[(int64_t)k + gap - 1] += base;
+            stencil[(int64_t)k + gap / 2] -= 2.0 * base;
+        } else {
+            stencil[k] = order == 1 ? -base : -2.0 * base;
+        }
+    }
+    const double unit = order == 2 ? delta * delta : delta;
+    for (int64_t i = 0; i < rows; ++i) {
+        const double* row = X + (size_t)i * (size_t)cols;
+        double* result = out + (size_t)i * (size_t)cols;
+        for (int64_t j = 0; j < cols; ++j) {
+            double value = 0.0;
+            for (int64_t k = 0; k < length; ++k) {
+                if (stencil[k] == 0.0) continue;
+                const int64_t at = j + length / 2 - k;
+                const int64_t index = at < 0 ? 0 : (at < cols ? at : cols - 1);
+                value += stencil[k] * row[index];
+            }
+            result[j] = value / unit;
+        }
+    }
+    free(stencil);
+    return N4M_OK;
+}
+
 struct n4m_pp_norris_williams_state_t {
     int32_t segment;
     int32_t gap;

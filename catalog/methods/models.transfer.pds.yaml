@@ -18,18 +18,45 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "Spectral Predict"
+      version: "929dea86755921b5668d6f6179037465eb22e324"
+      function: "spectral_predict.calibration_transfer.estimate_pds/apply_pds"
+      doi_or_url: "https://github.com/makapania/dasp/blob/929dea86755921b5668d6f6179037465eb22e324/src/spectral_predict/calibration_transfer.py"
+      publication_ref: "Spectral Predict"
+    - library: "chemotools"
+      version: "c7a53094c3b4ec789e3e4985c5bea95870426298"
+      function: "chemotools.adaptation.PiecewiseDirectStandardization"
+      doi_or_url: "https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/adaptation/_piecewise_direct_standardization.py"
+      publication_ref: "chemotools"
+    - library: "specProc"
+      version: "0.9.0"
+      function: "specProc::pds"
+      doi_or_url: "https://github.com/cran/specProc/blob/0.9.0/R/pds.R"
+      publication_ref: "specProc"
   tolerances: []
+  profiles:
+    - id: "s17a_published_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "spectral_predict.calibration_transfer.estimate_pds/apply_pds 929dea86755921b5668d6f6179037465eb22e324 (Python)."
+      scenario: "Campaign paired banded transfer at widths 4 and 9 with a three-channel interior window."
+      output: "Full held-out spectra, including shortened edge windows."
+      metric: "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.66454e-15 and relative 4.96388e-15."
+      test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
+
 bench:
   bench_id: "models.transfer.pds"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). Multivariate instrument standardization. Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016"
 notes: >-
-  Piecewise direct standardization fits a local through-origin ridge regression for each target
-  channel, using paired standard spectra and a source window clipped at each edge.
+  Piecewise direct standardization fits a clipped window per target channel. The native profile
+  uses a fixed ridge penalty. Spectral Predict uses a through-origin pseudoinverse. Chemotools
+  and specProc fit local centered PLS models; specProc can blend with a global fit.
 c_surface:
   - "n4m_domain_adaptation_pds_fit"
 estimator:
@@ -45,6 +72,26 @@ estimator:
       type: "int"
       default: 2
       min: 0
+    - name: "profile"
+      type: "enum"
+      choices: "[native, spectral_predict, chemotools, specproc]"
+      default: "native"
+      elided: true
+    - name: "n_components"
+      type: "int"
+      default: 2
+      min: 1
+      elided: true
+    - name: "scale"
+      type: "bool"
+      default: true
+      elided: true
+    - name: "blend"
+      type: "double"
+      default: 0.0
+      min: 0.0
+      max: 1.0
+      elided: true
 fq_name: "n4m.domain_adaptation.standardization.pds"
 leaf: "pds"
 legacy_ids:

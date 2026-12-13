@@ -1,10 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Survival and boosting heads against their published implementations.
-
-PLS-Cox: R plsRcox::coxplsDR (Bastien 2008), the deviance-residual PLS-Cox of the
-native method. Boosting PLS: R mboost::glmboost, a secondary whose weak learner
-is a single predictor, not a PLS regression.
-"""
+"""Published PLS-Cox reference using the deviance-residual method of Bastien."""
 
 from __future__ import annotations
 
@@ -74,45 +69,5 @@ def pls_cox_cases():
             )
 
 
-def boosting_cases():
-    method = "models.ensembles.boosting_pls"
-    for seed in (91, 92):
-        X, y, _ = spectra(seed, 65, 14, k=3)
-        X, Xt, y = X[:50], X[50:], y[:50]
-        for n_estimators, rate in ((10, 0.3), (30, 0.1)):
-            params = {
-                "n_components": 2,
-                "n_estimators": n_estimators,
-                "learning_rate": rate,
-            }
-
-            def native(p=params, X=X, y=y, Xt=Xt):
-                from n4m import roles
-
-                model = roles.BoostingPLS(**p).fit(X, y)
-                return {
-                    "predictions": np.asarray(model.predict(Xt), dtype=float).ravel()
-                }
-
-            yield Case(
-                method,
-                "r-mboost",
-                "secondary",
-                "R mboost::glmboost (Gaussian, center=TRUE)",
-                f"50x14-seed{seed}-m{n_estimators}-nu{rate}",
-                lambda X=X, y=y, Xt=Xt, m=n_estimators, nu=rate: run_r(
-                    "heads_refs.R",
-                    {"X": X, "y": y, "Xt": Xt},
-                    {"kind": "glmboost", "mstop": m, "nu": nu},
-                ),
-                native,
-                {"predictions": "predictions"},
-                params,
-                "mstop=n_estimators; nu=learning_rate; n_components has no mboost counterpart "
-                "(the weak learner is one predictor)",
-            )
-
-
 def cases():
     yield from pls_cox_cases()
-    yield from boosting_cases()

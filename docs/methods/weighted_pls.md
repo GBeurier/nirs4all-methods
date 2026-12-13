@@ -1,6 +1,7 @@
 # `weighted_pls` — Sample-weighted PLS
 
 _Group_: **Robust / weighted** · _Registry tolerance_: `1e-08`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -47,6 +48,21 @@ The centring and scaling flags control weighted preprocessing of X and Y. The fi
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
+## Qualification
+
+Primary reference: ikpls.sklearn.PLS 6.3.0.
+Resolved one- and two-response weighted calibrations. Nonnegative weights with positive total and enough positive rows for the scaling degrees of freedom.
+
+[Package source or manual](https://pypi.org/project/ikpls/6.3.0/)
+
+profile=ikpls; algorithm=1; matched n_components, center_x, center_y, scale_x, scale_y and ddof. 18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12.
+
+Two 50 × 14 designs with unequal weights, one to three components and scaled profiles with zero-weight rows.
+Held-out predictions for centered and uncentered regressions.
+
+18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ### API and bindings
 
@@ -74,7 +90,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-08) — Weighted PLS computed via sklearn PLSRegression on the sqrt(w)-prescaled weighted-centred (X, Y), mirrored so that sklearn does not re-centre the weighted design. sklearn is the external PLS engine.
+- Qualification is declared in the method's qualification section.
 
 :::
 

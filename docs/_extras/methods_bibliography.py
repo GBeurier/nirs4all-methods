@@ -455,8 +455,7 @@ BIBLIOGRAPHY: dict[str, dict] = {
             "than a single PLS."
         ),
         "implementation": (
-            "`n4m_boosting_pls_fit`. Reference: CRAN `mboost::glmboost` "
-            "with a PLS base learner (`mboost 2.9.11`)."
+            "`n4m_boosting_pls_fit` fits successive shrunken PLS regressions to residuals."
         ),
     },
 

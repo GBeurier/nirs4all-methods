@@ -22,17 +22,23 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "NumPy"
+      version: "1.26.4"
+      function: "numpy.diff"
+      doi_or_url: "https://numpy.org/doc/1.26/reference/generated/numpy.diff.html"
+      publication_ref: "NumPy"
   tolerances: []
   profiles:
-    - id: "numpy_finite_difference_v1"
+    - id: "s17a_published_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "NumPy 1.26.4 diff divided by delta raised to the order."
-      scenario: "Orders 1, 2 and 4 with unit and nonunit wavelength steps. Two input shapes with cubic, edge-impulse and seeded random spectra."
-      output: "Full width-reduced finite differences."
-      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
-      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_derivate_numpy"
+      reference: "numpy.diff 1.26.4 (Python)."
+      scenario: "Orders one, two and four on three spectral widths."
+      output: "Entire output matrix."
+      metric: "9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0."
+      test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
+
 bench:
   bench_id: "preprocessing.derivatives.derivate"
   registry_entry: null

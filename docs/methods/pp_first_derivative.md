@@ -57,6 +57,21 @@ The ABI-2 implementation is the `n4m_transform_first_derivative_*` lifecycle in 
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/derivatives/first_derivative.c; https://numpy.org/doc/stable/reference/generated/numpy.gradient.html
 
+## Qualification
+
+Primary reference: numpy.gradient 1.26.4.
+Both boundary orders on cubic and impulse spectra at three widths.
+
+[Package source or manual](https://numpy.org/doc/1.26/reference/generated/numpy.gradient.html)
+
+Pass delta, axis=1 and matching edge_order. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.60902e-15 and relative 6.42248e-14.
+
+Both boundary orders on cubic and impulse spectra at three widths.
+Entire output matrix.
+
+6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.60902e-15 and relative 6.42248e-14.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ---
 

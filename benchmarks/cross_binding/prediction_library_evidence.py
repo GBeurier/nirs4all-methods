@@ -58,10 +58,6 @@ PROFILES = {
         SUBSPACE_SKLEARN, "scikit-learn", "1.9.1", "sklearn.ensemble.BaggingRegressor",
         "With a matched seed, scikit-learn generates its own feature subsets. The reference uses recorded n4m subsets.",
     ),
-    "models.ensembles.boosting_pls": (
-        BOOSTING_MBOOST, "mboost", "2.9.11", "mboost::glmboost (Gaussian)",
-        "mboost fits componentwise univariate linear weak learners. The reference fits multivariate PLS weak learners.",
-    ),
     "models.multiblock.o2pls": (
         O2PLS_OMICS, "OmicsPLS", "2.1.0", "OmicsPLS::o2m",
         ("OmicsPLS forms the residual block by explicit subtraction. The full-basis reference retains orthogonal "
@@ -77,11 +73,6 @@ PROFILES = {
         CONTINUUM_JICO, "JICO", "0.1", "JICO::continuum",
         ("JICO's gamma parameterizes a different continuum. The nominal tau is passed as gamma and the "
          "response is regressed on JICO's latent scores, so this measures a published alternative profile."),
-    ),
-    "models.specialized.tensor_pls": (
-        TENSORLY_HOLDOUT, "tensorly", "0.9.0", "tensorly.decomposition.parafac",
-        ("PARAFAC fits an unsupervised tensor decomposition. Its fixed calibration factors project the "
-         "held-out samples by least squares, while supervised N-PLS chooses directions using the response."),
     ),
 }
 

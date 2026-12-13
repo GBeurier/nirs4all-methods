@@ -129,11 +129,8 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         r"The summed coefficient matrices define one linear predictor; the estimator cannot recover nonlinear X--Y relations. "
         r"`n_estimators`, `learning_rate` and `n_components` must be tuned on validation data inside the training folds, since the number of stages and the learning rate regularize the fit. "
         r"Every stage reuses all training rows (there is no resampling), and X and Y are centred but not scaled." "\n\n"
-        r"Reference implementations and parity. Primary reference: R `pls::simpls.fit` 2.8.5 (Liland, Mevik and Wehrens) applied by the adapter to the centred successive residuals with the same shrinkage update; this is composed from a published SIMPLS primitive and no published boosting-PLS package was used. "
-        r"The anchored campaign compared it with the SDK results in 8 scopes, all within the budget $|a-b|\le10^{-12}+10^{-10}|b|$, with a largest difference of 9.1e-16. "
-        r"Out of scope for equivalence: R `mboost::glmboost` 2.9-11 implements component-wise gradient boosting with one linear base learner per variable. Boosting PLS fits a PLS regression of the residuals at every step. Earlier different-algorithm controls found held-out prediction differences up to 0.73 across four designs. "
-        r"It is therefore a related method, not a reference for this estimator. No open decision. "
-        r"Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.ensembles.boosting_pls`.",
+        r"The rank-one analytic witness gives a geometric residual reduction at each shrunken stage. "
+        r"The componentwise boosting page documents the separate single-channel calibration method.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "random_subspace_pls": (

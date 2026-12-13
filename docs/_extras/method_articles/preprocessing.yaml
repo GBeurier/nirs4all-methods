@@ -506,6 +506,12 @@ preprocessing.derivatives.derivate:
   parameters:
     delta: Spacing between adjacent spectral channels in axis units.
     order: Number of times the finite difference operation is applied.
+  reference_notes: >-
+    numpy.diff 1.26.4 is the primary reference. Orders one, two and four on three spectral
+    widths.
+  validation: >-
+    Orders one, two and four on three spectral widths. 9/9 portable CLI cells within atol 1e-12
+    + rtol 1e-10. Maximum absolute 0 and relative 0.
 
 preprocessing.derivatives.first_derivative:
   purpose: Estimate the spectral slope while preserving the original wavelength grid.
@@ -524,8 +530,11 @@ preprocessing.derivatives.first_derivative:
     delta: Spacing between adjacent spectral channels in axis units.
     edge_order: Accuracy order for the one-sided differences at the spectral endpoints.
   reference_notes: >-
-    The operator reproduces a first `numpy.gradient` pass along each row: centered differences inside
-    and one-sided formulas of edge order one or two at boundaries, all divided by `delta`.
+    numpy.gradient 1.26.4 is the primary reference. Both boundary orders on cubic and impulse
+    spectra at three widths.
+  validation: >-
+    Both boundary orders on cubic and impulse spectra at three widths. 6/6 portable CLI cells
+    within atol 1e-12 + rtol 1e-10. Maximum absolute 2.60902e-15 and relative 6.42248e-14.
 
 preprocessing.derivatives.norris_williams:
   purpose: Estimate spectral derivatives after suppressing high-frequency noise with a moving average.
@@ -541,10 +550,24 @@ preprocessing.derivatives.norris_williams:
     $j$ is $(m_{j+g}-m_{j-g})/(2g\delta)$, with the index clipped at each endpoint.
   quantitative: true
   parameters:
+    profile: Choose the native derivative, chemotools repeated nearest-edge derivatives or the
+      trimmed prospectr differences.
     delta: Spacing between adjacent spectral channels in axis units.
     derivative_order: Number of smoothing and differentiation passes.
     segment: Number of channels spanned by the moving average before differentiation.
     gap: Distance in channels from the centre to either smoothed sample in a symmetric difference.
+  reference_notes: >-
+    chemotools.derivative.NorrisWilliams c7a53094c3b4ec789e3e4985c5bea95870426298 is the primary
+    reference. Nearest edges, odd window lengths and matching first or second derivative
+    stencils.
+  validation: >-
+    Campaign cubic, boundary impulse and spectra at three widths. First and second derivatives.
+    6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and
+    relative 1.04551e-11. The declared secondary profiles record their own measured domains.
+  references: >-
+    Rinnan, Å., van den Berg, F. & Engelsen, S. B. (2009). Review of the most common pre-
+    processing techniques for near-infrared spectra. TrAC Trends in Analytical Chemistry 28(10),
+    1201–1222. https://doi.org/10.1016/j.trac.2009.07.007
 
 preprocessing.derivatives.savitzky_golay:
   purpose: Smooth spectral noise or estimate derivatives by locally fitting polynomials.
@@ -590,6 +613,13 @@ preprocessing.derivatives.second_derivative:
   parameters:
     delta: Spacing between adjacent spectral channels in axis units.
     edge_order: Accuracy order for the one-sided differences at the spectral endpoints.
+  reference_notes: >-
+    No published implementation verified. Searched NumPy gradient, SciPy Laplace and finite-
+    difference operators. The native contract applies the same first-gradient rule twice,
+    including the selected boundary scheme at each pass.
+  validation: >-
+    For a quadratic with order-two edges and uniform spacing, every second derivative equals
+    twice the quadratic coefficient.
 
 preprocessing.feature_selection.flexible_pca:
   purpose: >-
@@ -656,8 +686,12 @@ preprocessing.feature_selection.spectral_encoding:
     width: Nominal number of wavelengths in each local window.
     kind: Choose local SVD features (LVSE) or global nonnegative matrix factorization (GCU).
   validation: >-
-    Exact SVD on all supplied rows does not promise bitwise parity with stochastic or subsampled research
-    prototypes.
+    The rank-one standardized LVSE sample Gram matrix is preserved. The GCU rank-one scores
+    preserve the nonnegative training ratios.
+  reference_notes: >-
+    No published implementation verified. Searched NumPy SVD, scikit-learn NMF and published NIR
+    encoding descriptions. Training-dependent wavelength windows, preprocessing and the LVSE/GCU
+    feature mapping require the full encoding algorithm.
 
 preprocessing.orthogonalization.epo:
   purpose: Remove spectral directions associated with a measured nuisance factor before calibration.
@@ -749,6 +783,12 @@ preprocessing.resampling.crop:
   parameters:
     end: Upper channel boundary of the retained grid interval.
     start: Initial channel boundary of the retained wavelength interval.
+  reference_notes: >-
+    numpy.ndarray.__getitem__ 1.26.4 is the primary reference. Three starts and endpoints,
+    including oversized and omitted endpoints, on three widths.
+  validation: >-
+    Three starts and endpoints, including oversized and omitted endpoints, on three widths. 9/9
+    portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
 
 preprocessing.resampling.kbins_discretizer:
   purpose: Summarize continuous values using bins learned separately for each wavelength or covariate.
@@ -785,6 +825,12 @@ preprocessing.resampling.range_discretizer:
   quantitative: true
   parameters:
     edges: Ordered interior boundaries used to assign a value to an interval.
+  reference_notes: >-
+    numpy.digitize 1.26.4 is the primary reference. Exact edges and adjacent representable
+    values on three fixture widths.
+  validation: >-
+    Exact edges and adjacent representable values on three fixture widths. 9/9 portable CLI
+    cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
 
 preprocessing.resampling.resample_transformer:
   purpose: Resize spectra to a fixed column count.
@@ -893,6 +939,12 @@ preprocessing.scaling.log_transform:
     auto_offset: If the minimum after the supplied offset is nonpositive, increase the offset so the shifted calibration minimum is `min_value`.
     base: Logarithm base, with zero selecting the natural logarithm.
     offset: Constant added to all intensities before taking the logarithm.
+  reference_notes: >-
+    No published implementation verified. Searched NumPy log and Feature-engine
+    LogCpTransformer. The n4m fit uses one global calibration shift and a held-out floor.
+    Feature-engine derives per-column shifts.
+  validation: >-
+    Calibration minimum −2 and floor 0.5 yield shift 2.5 before transforming held-out entries.
 
 preprocessing.scaling.normalize:
   purpose: Scale calibration columns to comparable lengths or map intensities to a declared range.
@@ -997,6 +1049,15 @@ preprocessing.scatter.area_normalization:
   quantitative: true
   parameters:
     method: Define spectral area by a signed sum, absolute intensities or trapezoidal integration.
+  reference_notes: >-
+    mdatools::prep.norm 0.16.0 is the primary reference. Signed-sum and absolute-sum profiles
+    with finite nonzero denominators above the native area floor.
+  validation: >-
+    Three designs and both sum modes on the nondegenerate campaign query rows. 6/6 portable CLI
+    cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.08167e-17 and relative 5.95377e-16.
+  references: >-
+    Kucheryavskiy, S. (2020). mdatools – R package for chemometrics. Chemometrics and
+    Intelligent Laboratory Systems 198, 103937. https://doi.org/10.1016/j.chemolab.2020.103937
 
 preprocessing.scatter.emsc:
   purpose: Correct multiplicative scatter while modelling wavelength-dependent additive backgrounds.
@@ -1036,6 +1097,11 @@ preprocessing.scatter.local_centering:
     structure unchanged.
   quantitative: true
   parameters: {}
+  reference_notes: >-
+    No published implementation verified. Searched NumPy mean, scikit-learn StandardScaler and
+    calibration transfer packages. The paired fit learns the differences of two column means.
+  validation: >-
+    A known paired mean translation is added to held-out spectra.
 
 preprocessing.scatter.local_snv:
   purpose: Remove shift and amplitude variation that changes gradually along a spectrum.
@@ -1051,15 +1117,23 @@ preprocessing.scatter.local_snv:
     window yields zero.
   quantitative: true
   parameters:
+    profile: Select the native padded windows, PSNV package windows or the published MATLAB
+      sliding-window convention.
     constant_value: Intensity used outside the axis with constant padding.
     pad_mode: Boundary extension rule for windows reaching beyond the measured axis.
     window: Width of the padded moving window used to estimate local mean and dispersion.
   references: >-
     No single canonical paper defines this sliding-window variant. It locally applies the SNV concept
     of Barnes, Dhanoa & Lister (1989), https://doi.org/10.1366/0003702894202201.
+
+    Giglio, C., Roger, J.-M. & Andries, E. (2026). Demystifying piecewise and localized scatter correction methods. Journal of Chemometrics 40(3), e70113. https://doi.org/10.1002/cem.70113
   reference_notes: >-
-    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/preprocessing.scatter.local_snv.yaml)
-    · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
+    PSNV::psnv 0.1.0 is the primary reference. Odd moving windows with truncated edges and
+    sample standard deviation.
+  validation: >-
+    Three campaign spectral widths, including uneven segments for the nonoverlapping operations.
+    9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.0103e-14 and
+    relative 3.41171e-13. The declared secondary profiles record their own measured domains.
 
 preprocessing.scatter.localized_msc:
   purpose: Make scatter correction adapt to local wavelength-dependent baseline and gain variation.
@@ -1077,11 +1151,23 @@ preprocessing.scatter.localized_msc:
     of 32 uses 33 interior channels.
   quantitative: true
   parameters:
+    profile: Choose the native sliding windows or the published MATLAB window and edge
+      convention.
     window_size: >-
       Sets the radius of the moving regression to the integer half-width. The two endpoints and the centre
       are included when available.
     reference: Spectrum against which the local additive and multiplicative scatter are estimated.
     eps: Small positive floor guarding correction in near-degenerate spectra or windows.
+  reference_notes: >-
+    PSNV pmsc fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc is the primary reference. Centered
+    overlapping windows truncated at the edges, with a supplied frozen calibration reference.
+  validation: >-
+    Three campaign spectral widths, including uneven segments for the nonoverlapping operations.
+    3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.3376e-12 and
+    relative 5.53063e-12.
+  references: >-
+    Giglio, C., Roger, J.-M. & Andries, E. (2026). Demystifying piecewise and localized scatter
+    correction methods. Journal of Chemometrics 40(3), e70113. https://doi.org/10.1002/cem.70113
 
 preprocessing.scatter.msc:
   purpose: Correct each spectrum for additive baseline and multiplicative scatter relative to a reference.
@@ -1119,9 +1205,21 @@ preprocessing.scatter.piecewise_msc:
     The last block can be shorter.
   quantitative: true
   parameters:
+    segments: Number of package-style intervals with at most one channel of difference
+      in their lengths. Zero uses the native window size.
     window_size: Number of channels in each disjoint regression block.
     reference: Spectrum against which the local additive and multiplicative scatter are estimated.
     eps: Small positive floor guarding correction in near-degenerate spectra or windows.
+  reference_notes: >-
+    PSNV::lmsc 0.1.0 is the primary reference. Balanced nonoverlapping segments with a supplied
+    calibration reference and nonsingular local scatter fits.
+  validation: >-
+    Three campaign spectral widths, including uneven segments for the nonoverlapping operations.
+    3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.86517e-13 and
+    relative 6.45096e-13. The declared secondary profiles record their own measured domains.
+  references: >-
+    Giglio, C., Roger, J.-M. & Andries, E. (2026). Demystifying piecewise and localized scatter
+    correction methods. Journal of Chemometrics 40(3), e70113. https://doi.org/10.1002/cem.70113
 
 preprocessing.scatter.piecewise_snv:
   purpose: Standardize distinct spectral regions to account for wavelength-dependent scatter.
@@ -1138,9 +1236,21 @@ preprocessing.scatter.piecewise_snv:
     computed with divisor $L-\mathrm{ddof}$ where applicable.
   quantitative: true
   parameters:
+    segments: Number of package-style intervals with at most one channel of difference
+      in their lengths. Zero uses the native window size.
     window_size: Number of consecutive channels per disjoint segment. The last segment may be shorter.
     ddof: Adjustment to the variance divisor within each segment.
     eps: Small positive floor guarding correction in near-degenerate spectra or windows.
+  reference_notes: >-
+    PSNV::lsnv 0.1.0 is the primary reference. Nonoverlapping balanced segments with sample
+    standard deviation.
+  validation: >-
+    Three campaign spectral widths, including uneven segments for the nonoverlapping operations.
+    3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.33227e-15 and
+    relative 9.68686e-14. The declared secondary profiles record their own measured domains.
+  references: >-
+    Giglio, C., Roger, J.-M. & Andries, E. (2026). Demystifying piecewise and localized scatter
+    correction methods. Journal of Chemometrics 40(3), e70113. https://doi.org/10.1002/cem.70113
 
 preprocessing.scatter.robust_snv:
   purpose: Scale individual spectra using a robust estimate of amplitude variation.
@@ -1157,9 +1267,19 @@ preprocessing.scatter.robust_snv:
     using unit scale if dispersion is zero. When scaling is disabled take $s=1$. Return $(x-c)/s$.
   quantitative: true
   parameters:
+    profile: Choose standardized median deviations or the DescTools MAD conventions for the
+      chosen location and zero spread.
     k: Multiplier on median absolute dispersion used to estimate robust scale.
     with_center: Subtract the row median before robust normalization.
     with_scale: Divide by the scaled median absolute difference or absolute intensity.
+  reference_notes: >-
+    DescTools::RobScale 0.99.60 is the primary reference. Row median and Gaussian-consistent
+    MAD. Uncentered cases have positive MAD; centered cases include a constant row with matching
+    NaN positions.
+  validation: >-
+    Three query widths with a planted spectral outlier, with and without centering. 6/6 portable
+    CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 4.44089e-16 and relative
+    2.44331e-16.
 
 preprocessing.scatter.snv:
   purpose: Remove each spectrum's overall offset and amplitude by standardizing its channel intensities.
@@ -1362,6 +1482,13 @@ preprocessing.scatter.weighted_snv:
     eps: Small positive floor guarding correction in near-degenerate spectra or windows.
     weights: Nonnegative wavelength weights for estimating the spectral mean and variance.
     ddof: Degrees of freedom adjustment applied to the within-spectrum variance.
+  reference_notes: >-
+    sklearn.preprocessing.StandardScaler 1.4.2 is the primary reference. Unequal nonnegative
+    wavelength weights, population variance and finite rows above the spread floor.
+  validation: >-
+    Three campaign designs with quadratically varying wavelength weights, including zero. 3/3
+    portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative
+    5.0435e-12.
 
 preprocessing.signal_conversion.fraction_to_percent:
   purpose: Convert fractional reflectance/transmittance to percent.
@@ -1405,8 +1532,16 @@ preprocessing.signal_conversion.from_kubelka_munk:
     Forward reflectance clipping limits what can be recovered.
   quantitative: true
   parameters:
+    profile: Choose the stable reciprocal expression or the published color matching convention
+      that clips the direct inverse to the reflectance interval.
     is_percent: >-
       Interpret the supplied or returned reflectance according to the percentage convention for this conversion.
+  reference_notes: >-
+    color_metrics.KS_to_reflectance 7a89d494e58b84ac31f31e2ffb4c326f060aabec is the primary
+    reference. Finite K/S across three spectral shapes and both reflectance output units.
+  validation: >-
+    Three campaign spectral widths in fractional and percentage output modes. 6/6 portable CLI
+    cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
 
 preprocessing.signal_conversion.kubelka_munk:
   purpose: Express diffuse reflectance as the Kubelka–Munk absorption-to-scattering function.
@@ -1425,6 +1560,16 @@ preprocessing.signal_conversion.kubelka_munk:
     epsilon: Positive fractional reflectance offset used for clipping near the physical bounds.
     is_percent: >-
       Interpret the supplied or returned reflectance according to the percentage convention for this conversion.
+  reference_notes: >-
+    mdatools::prep.ref2km 0.16.0 is the primary reference. Strictly positive fractional
+    reflectance above the native clip level.
+  validation: >-
+    Three archived scales with fractional and percentage presentations of the same spectra. 6/6
+    portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.13687e-13 and relative
+    6.38649e-16.
+  references: >-
+    Kucheryavskiy, S. (2020). mdatools – R package for chemometrics. Chemometrics and
+    Intelligent Laboratory Systems 198, 103937. https://doi.org/10.1016/j.chemolab.2020.103937
 
 preprocessing.signal_conversion.percent_to_fraction:
   purpose: Convert percent reflectance/transmittance to fraction.
@@ -1455,6 +1600,12 @@ preprocessing.signal_conversion.reflectance_from_references:
     white_reference: Detector signal for the white standard at the measured wavelengths.
     as_percent: Return reflectance on a 0 to 100 scale instead of as a fraction.
     dark_reference: Detector signal at the measured wavelengths in the absence of incident light.
+  reference_notes: >-
+    sklearn.preprocessing.MinMaxScaler 1.4.2 is the primary reference. Finite white reference
+    strictly above the corresponding dark reference.
+  validation: >-
+    Three spectral classes and both reflectance output units. 6/6 portable CLI cells within atol
+    1e-12 + rtol 1e-10. Maximum absolute 3.69482e-13 and relative 8.13302e-14.
 
 preprocessing.signal_conversion.splice_correction:
   purpose: Reduce discontinuities between wavelength regions acquired by different detector segments.
@@ -1612,6 +1763,12 @@ preprocessing.transfer.robust_direct_standardization:
     trim_quantile: Quantile of calibration residual norms defining eligible paired standards at each iteration.
     fit_intercept: Fit an additive shift between the paired source and target spectra.
     ridge: Nonnegative squared-coefficient penalty stabilizing the transfer regression.
+  reference_notes: >-
+    No published implementation verified. Searched specProc, pycaltransfer and chemotools direct
+    standardization. Iterated residual-norm trimming of paired standards requires a different
+    fit.
+  validation: >-
+    An exact planted affine map is recovered from full-rank paired standards.
 
 preprocessing.transfer.slope_bias:
   purpose: Align the predictions of transferred calibrations with paired reference measurements.
@@ -1677,12 +1834,25 @@ preprocessing.wavelets.wavelet_denoise:
     in the default profile. Threshold the detail coefficients before inverse reconstruction.
   quantitative: true
   parameters:
+    profile: Choose the native extension and noise estimate or the scikit-image convention using
+      symmetric extension and nonzero finest-level coefficients.
     noise_estimator: >-
       Estimate noise from the finest details using an absolute-magnitude or standard-deviation statistic.
     mode: Boundary extension applied before filtering and downsampling.
     level: Number of decomposition stages, subject to the available input width and filter length.
     threshold_mode: Softly shrink detail coefficients toward zero or apply a hard cutoff.
     family: Wavelet filter family used in the multiresolution decomposition.
+  reference_notes: >-
+    skimage.restoration.denoise_wavelet 0.25.2 is the primary reference. One-dimensional
+    VisuShrink with symmetric extension, an explicit feasible level and a finite noise estimate.
+  validation: >-
+    Three spectral widths, Haar, db4, sym4 and coif1, two decomposition levels and soft
+    thresholding. 12/12 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute
+    7.10543e-15 and relative 5.44398e-16. The declared secondary profiles record their own
+    measured domains.
+  references: >-
+    Donoho, D. L. & Johnstone, I. M. (1994). Ideal spatial adaptation by wavelet shrinkage.
+    Biometrika 81(3), 425–455. https://doi.org/10.1093/biomet/81.3.425
 
 preprocessing.wavelets.wavelet_features:
   purpose: Describe each spectrum by compact statistics of its features at several scales.
@@ -1701,6 +1871,12 @@ preprocessing.wavelets.wavelet_features:
     entropy: Entropy is emitted for every band. Choose normalized-energy entropy or ten-bin histogram entropy.
     mode: Boundary extension applied before filtering and downsampling.
     max_level: Maximum number of wavelet decomposition stages to retain, subject to filter and data width.
+  reference_notes: >-
+    No published implementation verified. Searched PyWavelets, wavFeatExt and specProc
+    wavelet_features. None exposed the declared four per-band statistics in one call.
+  validation: >-
+    One-level Haar on [1, 0, 1, 0] gives two identical bands with mean 1/√2, spread zero, energy
+    one and entropy log(2).
 
 preprocessing.wavelets.wavelet_pca:
   purpose: >-
@@ -1720,6 +1896,13 @@ preprocessing.wavelets.wavelet_pca:
     family: Wavelet filter family used in the multiresolution decomposition.
     mode: Boundary extension applied before filtering and downsampling.
     max_level: Maximum number of wavelet decomposition stages to retain, subject to filter and data width.
+  reference_notes: >-
+    No published implementation verified. Searched PyWavelets, scikit-learn PCA, wavFeatExt and
+    MATLAB wmspca. MATLAB uses per-band multiscale denoising with reconstructed spectra. The
+    native method fits PCA on one concatenated DWT coefficient vector.
+  validation: >-
+    An orthonormal nonredundant transform preserves the centered sample Gram matrix and singular
+    values.
 
 preprocessing.wavelets.wavelet_svd:
   purpose: Reduce multiscale spectral features to a small set of singular-vector coordinates.
@@ -1738,3 +1921,10 @@ preprocessing.wavelets.wavelet_svd:
     family: Wavelet filter family used in the multiresolution decomposition.
     mode: Boundary extension applied before filtering and downsampling.
     max_level: Maximum number of wavelet decomposition stages to retain, subject to filter and data width.
+  reference_notes: >-
+    No published implementation verified. Searched PyWavelets, scikit-learn TruncatedSVD,
+    wavFeatExt and MATLAB wmulden. The declared fit is an uncentered SVD of the concatenated
+    coefficient bank.
+  validation: >-
+    An orthonormal nonredundant transform preserves the uncentered sample Gram matrix and
+    singular values.

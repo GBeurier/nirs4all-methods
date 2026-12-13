@@ -57,6 +57,21 @@ The ABI-2 implementation is the `n4m_transform_kubelka_munk_*` lifecycle in libn
 
 https://doi.org/10.1002/col.5080010404; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/kubelka_munk.c
 
+## Qualification
+
+Primary reference: mdatools::prep.ref2km 0.16.0.
+Strictly positive fractional reflectance above the native clip level.
+
+[Package source or manual](https://github.com/cran/mdatools/blob/0.16.0/R/prep.R)
+
+Input units declare is_percent; send fractional reflectance to prep.ref2km. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.13687e-13 and relative 6.38649e-16.
+
+Three archived scales with fractional and percentage presentations of the same spectra.
+Every transformed K/S ratio.
+
+6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.13687e-13 and relative 6.38649e-16.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ---
 

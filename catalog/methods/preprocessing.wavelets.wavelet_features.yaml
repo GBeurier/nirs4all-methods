@@ -24,6 +24,16 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "s17a_analytic_v1"
+      operation: "transform"
+      kind: "analytic_witness"
+      reference: "Closed-form result for the declared native contract."
+      scenario: "One-level Haar on [1, 0, 1, 0] gives two identical bands with mean 1/√2, spread zero, energy one and entropy log(2)."
+      output: "The complete analytic invariant of the fixture."
+      metric: "Compare to the stated analytic result within the tolerance asserted by the witness."
+      test: "bindings/python/tests/test_s17a_analytic_witnesses.py:test_haar_wavelet_features_for_two_equal_coefficient_bands"
+
 bench:
   bench_id: "preprocessing.wavelets.wavelet_features"
   registry_entry: null

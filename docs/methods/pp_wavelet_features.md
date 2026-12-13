@@ -59,6 +59,16 @@ The ABI-2 implementation is the `n4m_transform_wavelet_features_*` lifecycle in 
 
 https://doi.org/10.1109/34.192463; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/wavelets/wavelet_features.c
 
+## Qualification
+
+No published implementation verified. Searched PyWavelets, wavFeatExt and specProc wavelet_features. None exposed the declared four per-band statistics in one call.
+
+One-level Haar on [1, 0, 1, 0] gives two identical bands with mean 1/√2, spread zero, energy one and entropy log(2).
+The complete analytic invariant of the fixture.
+
+Compare to the stated analytic result within the tolerance asserted by the witness.
+`bindings/python/tests/test_s17a_analytic_witnesses.py:test_haar_wavelet_features_for_two_equal_coefficient_bands`
+
 
 ---
 

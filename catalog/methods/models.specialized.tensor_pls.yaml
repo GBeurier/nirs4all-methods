@@ -24,16 +24,6 @@ parity:
       function: "npls and npred"
       doi_or_url: "https://doi.org/10.1002/(SICI)1099-128X(199601)10:1<47::AID-CEM400>3.0.CO;2-C"
       publication_ref: "Bro 1996"
-    - library: "numpy_reference.NPLS"
-      version: "in-repository"
-      function: "NPLS (analytical control, same two-SVD construction)"
-      doi_or_url: "https://doi.org/10.1016/S0169-7439(00)00071-X"
-      publication_ref: "Andersson and Bro 2000"
-    - library: "tensorly"
-      version: "0.10.0"
-      function: "parafac followed by least squares on the sample factors (known divergence: the factors ignore the response)"
-      doi_or_url: "https://jmlr.org/papers/v20/18-277.html"
-      publication_ref: "Kossaifi et al. 2019"
     - library: "tensorly"
       version: "0.10.0"
       function: "regression.CP_PLSR (equivalent for the measured single-response cells)"
@@ -63,8 +53,7 @@ notes: >-
   Supervised trilinear PLS for predictor arrays flattened by their last two axes. It centres X
   and Y and extracts separable mode weights from their cross-covariance. With one response and
   matched dimensions and component count, it reproduces the primary N-way Toolbox 3.5 and
-  secondary TensorLy 0.10.0 CP_PLSR on the tested domain. TensorLy PARAFAC followed by OLS uses
-  response-independent factors.
+  secondary TensorLy 0.10.0 CP_PLSR on the tested domain.
 c_surface:
   - "n4m_estimators_n_pls_fit"
 estimator:

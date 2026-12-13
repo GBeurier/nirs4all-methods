@@ -18,19 +18,45 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "chemotools"
+      version: "c7a53094c3b4ec789e3e4985c5bea95870426298"
+      function: "chemotools.adaptation.DirectStandardization"
+      doi_or_url: "https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/adaptation/_direct_standardization.py"
+      publication_ref: "chemotools"
+    - library: "scikit-learn"
+      version: "1.4.2"
+      function: "sklearn.linear_model.Ridge"
+      doi_or_url: "https://scikit-learn.org/1.4/modules/generated/sklearn.linear_model.Ridge.html"
+      publication_ref: "scikit-learn"
+    - library: "specProc"
+      version: "0.9.0"
+      function: "specProc::ds"
+      doi_or_url: "https://github.com/cran/specProc/blob/0.9.0/R/transfer.R"
+      publication_ref: "specProc"
   tolerances: []
+  profiles:
+    - id: "s17a_published_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "chemotools.adaptation.DirectStandardization c7a53094c3b4ec789e3e4985c5bea95870426298 (Python)."
+      scenario: "Campaign paired affine calibration with 32 standards at widths 4 and 9."
+      output: "Full held-out spectra transferred to the primary instrument."
+      metric: "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14."
+      test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
+
 bench:
   bench_id: "models.transfer.ds"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). Multivariate instrument standardization. Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016"
 notes: >-
-  Affine direct standardization learns a fixed-ridge multivariate map from centred source
-  standards to centred paired target standards. Apply the stored source mean, coefficients and
-  target mean to transform later spectra.
+  Paired calibration standards define a global transfer map. The native profile fits centered
+  ridge, the chemotools profile uses the uncentered minimum-norm solution, and specProc uses
+  a centered SVD with selectable truncation.
 c_surface:
   - "n4m_domain_adaptation_ds_fit"
 estimator:
@@ -41,6 +67,22 @@ estimator:
   inputs:
     y: "optional"
     target_domain: "required"
+  params:
+    - name: "profile"
+      type: "enum"
+      choices: "[native, chemotools, specproc]"
+      default: "native"
+      elided: true
+    - name: "n_components"
+      type: "int"
+      default: 0
+      min: 0
+      elided: true
+    - name: "tol"
+      type: "double"
+      default: 1e-8
+      min: 0.0
+      elided: true
 fq_name: "n4m.domain_adaptation.standardization.ds"
 leaf: "ds"
 legacy_ids:

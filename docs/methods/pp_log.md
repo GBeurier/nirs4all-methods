@@ -59,6 +59,16 @@ The ABI-2 implementation is the `n4m_transform_log_transform_*` lifecycle in lib
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scaling/log_transform.c
 
+## Qualification
+
+No published implementation verified. Searched NumPy log and Feature-engine LogCpTransformer. The n4m fit uses one global calibration shift and a held-out floor. Feature-engine derives per-column shifts.
+
+Calibration minimum −2 and floor 0.5 yield shift 2.5 before transforming held-out entries.
+The complete analytic invariant of the fixture.
+
+Compare to the stated analytic result within the tolerance asserted by the witness.
+`bindings/python/tests/test_s17a_analytic_witnesses.py:test_log_transform_learns_one_offset_and_guards_held_out_values`
+
 
 ---
 

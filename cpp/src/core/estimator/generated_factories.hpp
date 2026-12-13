@@ -13,6 +13,7 @@ namespace n4m::estimator {
 n4m_status_t run_adjusted_rand_index(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_affine_bagging_pls(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_affine_boosting_pls(const MethodSpec& spec);
+std::unique_ptr<Adapter> make_affine_componentwise_boosting(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_affine_continuum_regression(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_affine_cppls(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_affine_di_pls(const MethodSpec& spec);

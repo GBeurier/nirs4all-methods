@@ -939,7 +939,8 @@ def catalog_qualification(cat: dict | None) -> list[str]:
         profile for profile in cat.get("parity", {}).get("profiles", [])
         if profile["id"] in {"published_stochastic_v1", "draws_published_reference_v1",
                              "plsvarsel_compatibility_v1", "emcuve_plsvarsel_loo_v1",
-                             "published_diagnostic_v1", "analytic_diagnostic_v1"}
+                             "published_diagnostic_v1", "analytic_diagnostic_v1",
+                             "s17a_published_v1", "s17a_analytic_v1"}
     ]
     reason = entry.get("no_reference", "")
     if not profiles and not reason.startswith("No published implementation verified"):
@@ -950,9 +951,12 @@ def catalog_qualification(cat: dict | None) -> list[str]:
         lines.append(f"Primary reference: {primary['implementation']} {primary.get('version', '')}.")
         if primary.get("domain"):
             lines.append(primary["domain"])
-        if any(profile["id"] == "published_diagnostic_v1" for profile in profiles):
+        if any(profile["id"] in {"published_diagnostic_v1", "s17a_published_v1"}
+               for profile in profiles):
             reference = cat["parity"]["references"][0]
             lines.extend(["", f"[Package source or manual]({reference['doi_or_url']})"])
+        if any(profile["id"] == "s17a_published_v1" for profile in profiles):
+            lines.extend(["", primary["provenance"]])
     else:
         lines.append(reason)
     for secondary in entry.get("secondaries", []):
@@ -960,11 +964,15 @@ def catalog_qualification(cat: dict | None) -> list[str]:
         version = secondary.get("version", "")
         lines.extend(["", f"- Secondary: {secondary['implementation']} {version} "
                           f"(`{secondary['status']}`). {detail}".rstrip()])
+        if any(profile["id"] == "s17a_published_v1" for profile in profiles) and secondary.get("note"):
+            lines.append(f"  {secondary['note']}")
     for profile in profiles:
         if profile["id"] == "published_diagnostic_v1":
             lines.extend(["", profile["output"]])
         if profile["id"] == "analytic_diagnostic_v1":
             lines.extend(["", profile["scenario"]])
+        if profile["id"] in {"s17a_published_v1", "s17a_analytic_v1"}:
+            lines.extend(["", profile["scenario"], profile["output"]])
         lines.extend(["", profile["metric"], f"`{profile['test']}`"])
     return [*lines, ""]
 
@@ -1585,6 +1593,20 @@ def render_catalog_stub_page(method: dict, science: dict[str, str],
                              public_api: Any, r_public_api: Any,
                              matlab_public_api: Any) -> str:
     """Render a full catalog page when no legacy registry page exists."""
+    if method["method_id"] == "models.ensembles.componentwise_boosting":
+        authored = article(method["method_id"])
+        return "\n\n".join((
+            "# `componentwise_boosting` — Componentwise L2 boosting",
+            "## Purpose", authored["purpose"],
+            "## When to use", authored["when_to_use"],
+            "## Principle", authored["principle"],
+            "## Mathematics", authored["mathematics"],
+            "## Parameters", parameter_table(method, authored["parameters"]),
+            "## Bibliographic source", authored["references"],
+            "\n".join(catalog_qualification(method)),
+            "## API and bindings", authored["interface_notes"],
+            "_See also_: [methods index](index.md).",
+        )) + "\n"
     leaf = method["leaf"]
     fq = method["fq_name"]
     ns = method["namespace"]

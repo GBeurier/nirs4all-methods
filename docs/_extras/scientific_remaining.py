@@ -33,6 +33,20 @@ def _entry(
 
 
 SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
+    "models_ensembles_componentwise_boosting": _entry(
+        "Componentwise L2 boosting",
+        "Bühlmann, P. & Yu, B. (2003). Boosting with the L2 loss: regression and "
+        "classification. Journal of the American Statistical Association 98(462), 324–339. "
+        "[DOI](https://doi.org/10.1198/016214503000125).",
+        "Choose the single linear base learner that reduces the squared training residual most. "
+        "Add a shrunken coefficient and continue on the updated residual.",
+        "Fitting an interpretable linear calibration that uses a small fraction of a spectral grid.",
+        "Early stopping and shrinkage govern complexity. Correlated wavelengths can exchange ranks "
+        "between training splits, even when held-out predictions are stable.",
+        "The generic regressor retains a fitted affine predictor. The mboost profile follows "
+        "the Gaussian matrix API's single-constant-column handling and its norm floor.",
+        _REPO + "cpp/src/core/componentwise_boosting.cpp",
+    ),
     "selection_enpls_fs": _entry(
         "Ensemble PLS feature importance",
         "Cao, D.-S., Liang, Y.-Z., Xu, Q.-S., Yun, Y.-F. & Li, H.-D. (2011). "
@@ -1129,13 +1143,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "$[\\epsilon,1-\\epsilon]$ is not undone.",
         "The native `preprocessing.signal_conversion.from_kubelka_munk` transformer is exposed "
         "as FromKubelkaMunk through the generated Python and JS roles and as "
-        "n4m_from_kubelka_munk in R, with width-only WTD1 state and no dedicated C symbols "
-        "(project 1.5.2, ABI 2.24.0 unchanged). External-reference parity: a bracketing "
-        "`stats::uniroot` solve over `mdatools::prep.ref2km` agrees within 4e-16 relative "
-        "(parity/spectral_conversions, replayed by "
-        "bindings/python/tests/test_spectral_conversions.py). The qualification repeats "
-        "that solve through the R SDK, one `uniroot` call per value, on each scope's "
-        "exact dataset, and through a standalone stock R call in the CLI mode.",
+        "n4m_from_kubelka_munk in R, with width-only WTD1 state. The color-matching-ml "
+        "profile clamps negative K/S to zero and evaluates the direct subtracted radical. "
+        "The historical bracketing solve is a development check of the reciprocal formula.",
         "https://doi.org/10.1002/col.5080010404; "
         + _REPO
         + "cpp/src/core/preprocessing/signal_conversion/reference_conversions.cpp; "

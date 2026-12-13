@@ -172,7 +172,9 @@ class KernelPlsRegressor final : public CoreRegressor {
                                         ? (params.get_int("deflation") == 0
                                                ? core::KernelPlsFit::Bilateral
                                                : core::KernelPlsFit::ResponseOnly)
-                                        : core::KernelPlsFit::GramSimpls);
+                                        : (params.get_int("profile") == 1
+                                               ? core::KernelPlsFit::ColumnCenteredPls2
+                                               : core::KernelPlsFit::GramSimpls));
     }
     n4m_status_t predict_kernel(core::Context& ctx, const n4m_matrix_view_t& X,
                                 std::vector<double>& out) const override {
@@ -204,6 +206,7 @@ class KernelPlsRegressor final : public CoreRegressor {
         model_.kernel_type = static_cast<core::KernelType>(params.get_int("kernel"));
         model_.coef0 = params.get_double("coef0");
         model_.degree = to_i32(params.get_int("degree"));
+        model_.column_centered_only = !rosipal_trejo_ && params.get_int("profile") == 1;
         return n >= 2 && read_f64s(r, n * p, model_.x_train) && read_f64s(r, n * q, model_.alpha) &&
                read_f64s(r, q, model_.y_mean) && read_f64s(r, n, model_.K_train_row_means) &&
                n4m_state_read_f64(r, &model_.K_train_global_mean);
@@ -656,9 +659,29 @@ std::unique_ptr<Adapter> make_tr_on_pls(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_tr_ds(const MethodSpec&) {
-    using T = core::DsResult;
-    FittedKernel<T> kernel = transfer_map<T>(core::apply_ds);
+    struct T : core::DsResult {
+        std::int64_t profile{0};
+        std::int32_t n_components{0};
+        double tolerance{1e-8};
+    };
+    FittedKernel<T> kernel = transfer_map<T>(
+        [](const T& state, const n4m_matrix_view_t& X, std::vector<double>& out) {
+            return core::apply_ds(state, X, out);
+        });
+    kernel.create = [](T** h, const Params& p) {
+        const auto count = to_i32(p.get_int("n_components"));
+        *h = new T();
+        (*h)->profile = p.get_int("profile");
+        (*h)->n_components = count;
+        (*h)->tolerance = p.get_double("tol");
+        return N4M_OK;
+    };
     kernel.fit = [](n4m_context_t* ctx, T* h, const FitInputs& in) {
+        if (h->profile != 0) {
+            const bool specproc = h->profile == 2;
+            return core::fit_ds_svd(*ctx, *in.X, *in.X_target, specproc,
+                                   specproc ? h->n_components : 0, h->tolerance, *h);
+        }
         return core::fit_ds(*ctx, *in.X, *in.X_target, *h);
     };
     kernel.save = [](const T* h, n4m_state_writer_t* w) {
@@ -679,21 +702,34 @@ std::unique_ptr<Adapter> make_tr_pds(const MethodSpec&) {
     FittedKernel<T> kernel = transfer_map<T>(core::apply_pds);
     // The half-width is kept on the result, which fit_pds resets and refills.
     kernel.create = [](T** h, const Params& p) {
+        const auto half_width = to_i32(p.get_int("window_half_width"));
+        const auto components = to_i32(p.get_int("n_components"));
         *h = new T();
-        (*h)->window_half_width = to_i32(p.get_int("window_half_width"));
+        (*h)->window_half_width = half_width;
+        (*h)->options.profile = static_cast<core::PdsProfile>(p.get_int("profile"));
+        (*h)->options.n_components = components;
+        (*h)->options.scale = p.get_bool("scale");
+        (*h)->options.blend = (*h)->options.profile == core::PdsProfile::SpecProc
+            ? p.get_double("blend") : 0.0;
         return N4M_OK;
     };
     kernel.fit = [](n4m_context_t* ctx, T* h, const FitInputs& in) {
-        return core::fit_pds(*ctx, *in.X, *in.X_target, h->window_half_width, *h);
+        return core::fit_pds(*ctx, *in.X, *in.X_target, h->window_half_width, *h, h->options);
     };
     kernel.save = [](const T* h, n4m_state_writer_t* w) {
         write_f64s(w, h->transformation);
+        if (!h->bias.empty()) write_f64s(w, h->bias);
         return N4M_OK;
     };
     // The map is banded: entries farther than window_half_width from the
     // diagonal are never fitted and stay zero.
     kernel.load = [](T* h, n4m_state_reader_t* r, std::int64_t p) {
         if (!read_f64s(r, p * p, h->transformation)) return N4M_ERR_CORRUPT_BUFFER;
+        if (h->options.profile == core::PdsProfile::Chemotools ||
+            h->options.profile == core::PdsProfile::SpecProc) {
+            if (!read_f64s(r, p, h->bias)) return N4M_ERR_CORRUPT_BUFFER;
+        }
+        if (h->options.blend > 0.0) return N4M_OK;
         for (std::int64_t j = 0; j < p; ++j) {
             for (std::int64_t k = 0; k < p; ++k) {
                 if ((j - k > h->window_half_width || k - j > h->window_half_width) &&

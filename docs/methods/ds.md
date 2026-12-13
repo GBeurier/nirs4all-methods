@@ -1,6 +1,7 @@
 # `ds` — Direct Standardisation
 
 _Group_: **Calibration transfer** · _Registry tolerance_: `1e-08`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -40,6 +41,27 @@ Requires representative paired transfer samples and a stable linear relation bet
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
+## Qualification
+
+Primary reference: chemotools.adaptation.DirectStandardization c7a53094c3b4ec789e3e4985c5bea95870426298.
+Paired finite standards with an uncentered minimum-norm transfer map and the NumPy SVD rank cutoff.
+
+[Package source or manual](https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/adaptation/_direct_standardization.py)
+
+profile=chemotools; secondary-instrument fit rows are X; primary references are X_source. 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14.
+
+- Secondary: sklearn.linear_model.Ridge 1.4.2 (`equivalent-on-domain`). Affine paired calibration with the fixed native ridge penalty.
+  2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.68754e-14 and relative 2.61272e-14.
+
+- Secondary: specProc::ds 0.9.0 (`equivalent-on-domain`). Centered paired standards with a resolved truncated singular subspace.
+  2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.42109e-14 and relative 1.00836e-14.
+
+Campaign paired affine calibration with 32 standards at widths 4 and 9.
+Full held-out spectra transferred to the primary instrument.
+
+2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ### API and bindings
 
@@ -66,7 +88,7 @@ result = n4m.ds(X_source, X_target);
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_base`** (R · r) — `base` R 4.3.3 · strict (rmse_rel ≤ 1e-08) — Base R QR solves the same fixed ridge penalty (1e-6) as this fit route. DS centers all bands and restores the target means, while PDS uses a local band window through the origin.
+- Qualification is declared in the method's qualification section.
 
 :::
 

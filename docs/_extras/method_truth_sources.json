@@ -59,29 +59,7 @@
       }
     },
     "bipls_select": {},
-    "boosting_pls": {
-      "ref.r_mboost": {
-        "comparison": "diagnostic",
-        "id": "r_mboost",
-        "language": "R",
-        "library": "mboost",
-        "notes": "R `mboost::glmboost(family=Gaussian())` uses univariate linear weak learners. Methods fits PLS weak learners.",
-        "quality": "strict",
-        "role": "mboost",
-        "tolerance": 1e-10,
-        "version": "2.9-11"
-      },
-      "ref.r_pls": {
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit fits each centered residual before the shrinkage update.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-10,
-        "version": "2.8.5"
-      }
-    },
+    "boosting_pls": {},
     "bve_select": {},
     "cars_select": {},
     "continuum_regression": {
@@ -347,29 +325,7 @@
         "version": "2.8.5"
       }
     },
-    "n_pls": {
-      "ref.python_numpy": {
-        "id": "python_numpy",
-        "language": "python",
-        "library": "numpy",
-        "notes": "An independent NumPy reconstruction using two singular decompositions per supervised component and direct sequential score deflation.",
-        "quality": "strict",
-        "role": "python",
-        "tolerance": 1e-06,
-        "version": "1.26.4"
-      },
-      "ref.python_tensorly": {
-        "comparison": "diagnostic",
-        "id": "python_tensorly",
-        "language": "python",
-        "library": "tensorly",
-        "notes": "Related Python tensorly PARAFAC + OLS on sample loadings. The native N-PLS projection is supervised.",
-        "quality": "strict",
-        "role": "tensorly",
-        "tolerance": 1e-06,
-        "version": "0.9.0"
-      }
-    },
+    "n_pls": {},
     "o2pls": {
       "ref.python_numpy": {
         "id": "python_numpy",
@@ -958,6 +914,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "e3a614c0c272ab1f459c7469e6a3f238be971af0c5681ff1ebd5ecaf1513bdba"
+    "sha256": "ad559b44d68b60cb992a5caac0134f76a97eba54a8835a84f34ce7b3141d6d61"
   }
 }

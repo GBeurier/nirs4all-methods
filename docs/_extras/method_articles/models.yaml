@@ -14,7 +14,16 @@ models.classification.pls_lda:
     class maximizing $t^\top\Sigma^{-1}\mu_c-\tfrac12\mu_c^\top\Sigma^{-1}\mu_c+\log\pi_c$.
   quantitative: true
   parameters:
+    profile: Choose the historical latent score fit or the rchemo SVD PLS2 score fit with
+      proportional class priors.
     n_components: Number of latent components extracted (k).
+  reference_notes: >-
+    rchemo::plslda 0.1-4 is the primary reference. Resolved one-hot PLS2 scores, proportional
+    priors, no X or Y scaling and nonsingular class covariance estimates.
+  validation: >-
+    Two 50 × 14 calibration designs, three ordered classes with unequal counts and one to three
+    components. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and
+    relative 0.
 
 models.classification.pls_logistic:
   purpose: Estimate class probabilities from a supervised low-dimensional representation of the spectra.
@@ -38,6 +47,12 @@ models.classification.pls_logistic:
   parameters:
     n_components: Number of latent components extracted (k).
     max_iter: Maximum iterations for iterative solvers.
+  reference_notes: >-
+    No published implementation verified. Searched plsRglm and Bioconductor gpls. Both implement
+    PLS–GLM fitting procedures rather than multinomial logistic regression on a fixed SIMPLS
+    score matrix with a free intercept and slope penalty.
+  validation: >-
+    Baseline logit equals zero and posterior probabilities sum to one.
 
 models.classification.pls_qda:
   purpose: Classify spectra when the classes have different covariance structures in PLS score space.
@@ -59,7 +74,16 @@ models.classification.pls_qda:
     Each class needs enough independent calibration observations to estimate covariance at the chosen score rank.
   quantitative: true
   parameters:
+    profile: Choose the historical latent score fit or the rchemo SVD PLS2 score fit with class-
+      specific covariance and proportional class priors.
     n_components: Number of latent components extracted (k).
+  reference_notes: >-
+    rchemo::plsqda 0.1-4 is the primary reference. Resolved one-hot PLS2 scores, proportional
+    priors, no X or Y scaling and nonsingular class covariance estimates.
+  validation: >-
+    Two 50 × 14 calibration designs, three ordered classes with unequal counts and one to three
+    components. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute
+    1.94289e-15 and relative 4.42812e-14.
 
 models.ensembles.bagging_pls:
   purpose: Reduce calibration variance by averaging PLS predictions from bootstrap resamples.
@@ -111,16 +135,73 @@ models.ensembles.boosting_pls:
     n_components: PLS component count of each SIMPLS residual fit.
     n_estimators: Number of successive residual-fitting stages.
     learning_rate: Fraction of each stage's residual-fit coefficient update added to the calibration.
-  reference_notes: |-
-    Primary reference: R `pls::simpls.fit` 2.8.5 (Liland, Mevik and Wehrens) applied by the adapter to the centred successive residuals with the same shrinkage update; this is composed from a published SIMPLS primitive and no published boosting-PLS package was used.
+  reference_notes: >-
+    The paper specifies one latent component per residual fit. The separate
+    [componentwise L2 boosting](models_ensembles_componentwise_boosting.md) method has its own Gaussian mboost reference.
+  validation: >-
+    On rank-one data with an exact response, each stage multiplies the remaining slope by
+    $1-\nu$. The analytic witness checks the resulting affine predictions after three stages.
 
-    Out of scope for equivalence: mboost 2.9-11 glmboost fits component-wise linear base learners. Boosting PLS fits a PLS regression of the residuals at every step. Earlier different-algorithm controls found differences up to 0.73 across four designs.
-  validation: |-
-    Reference implementations and parity.
+models.ensembles.componentwise_boosting:
+  title: Componentwise L2 boosting
+  purpose: >-
+    Build a quantitative spectral calibration by incrementally adjusting the contribution
+    of individual wavelength channels to a continuous response.
+  when_to_use: >-
+    Use this regression when an early-stopped linear calibration is appropriate and
+    a few wavelengths should enter first. Tune stopping and shrinkage inside
+    calibration folds. Nearby correlated bands can enter in different orders across
+    splits, even when they produce similar predictions.
+  principle: >-
+    Begin with the training target mean or a scalar offset. At each step, fit a
+    univariate least-squares model of the current residual for every wavelength.
+    Select the wavelength with the smallest residual sum of squares and add a
+    fraction of its fitted coefficient. Retain the accumulated coefficients and intercept.
+  mathematics: |-
+    Let $z_j$ denote calibration column $j$ after optional mean centering and let
+    $r^{(0)}=y-o$ for scalar offset $o$. At step $m$ choose the first channel attaining
 
-    The anchored campaign compared it with the SDK results in 8 scopes, all within the budget $|a-b|\le10^{-12}+10^{-10}|b|$, with a largest difference of 9.1e-16.
+    $$
+    j_m=\arg\max_j\frac{\lvert z_j^\top r^{(m-1)}\rvert}{\lVert z_j\rVert_2}.
+    $$
 
-    Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.ensembles.boosting_pls`.
+    Update its coefficient by $\nu z_{j_m}^\top r^{(m-1)}/\lVert z_{j_m}\rVert_2^2$
+    and subtract that fitted increment from the residual. With row vector $z$ on the
+    fitted wavelength grid, the final prediction is $o+z\beta^{(M)}$.
+  parameters:
+    profile: The paper profile uses ordinary univariate fits. The mboost profile preserves a unique nonzero constant column as an intercept learner and applies its small-norm rule.
+    center: Subtract calibration wavelength means before fitting the learners, subject to the selected profile.
+    nu: Fraction of the selected least-squares update added at each stage. The valid interval is (0, 1].
+    mstop: Number of boosting steps. Zero retains the initial constant prediction.
+    offset: A single starting prediction. An empty array uses the calibration response mean.
+  references: |-
+    Bühlmann, P. & Yu, B. (2003). Boosting with the L2 loss: regression and classification.
+    Journal of the American Statistical Association 98(462), 324–339.
+    [DOI](https://doi.org/10.1198/016214503000125).
+
+    Hothorn, T., Bühlmann, P., Kneib, T., Schmid, M. & Hofner, B. (2010).
+    Model-based Boosting 2.0. Journal of Machine Learning Research 11(71), 2109–2113.
+    [Journal article](https://jmlr.org/papers/v11/hothorn10a.html).
+  reference_notes: >-
+    The primary implementation is R mboost 2.9-11 glmboost with Gaussian loss,
+    equal sample weights, matching center, nu, mstop and scalar offset.
+  validation: >-
+    Two spectral designs exercise centered and uncentered predictors, a unique
+    constant column, and explicit offsets. Calibration and held-out predictions
+    are compared at the same elementwise budget.
+  interface_notes: |-
+    Python uses the generic regressor.
+
+    ```python
+    from n4m.roles import ComponentwiseBoosting
+
+    model = ComponentwiseBoosting(mstop=30, nu=0.1).fit(X_train, y_train)
+    y_hat = model.predict(X_test)
+    ```
+
+    In R, pass `n4m_componentwise_boosting()` to `n4m_estimator_fit()` and call `predict()`.
+    C callers use the generic estimator API with method ID
+    `models.ensembles.componentwise_boosting`. Fitted state supports N4ME export and import.
 
 models.ensembles.moment_stack:
   purpose: >-
@@ -685,6 +766,8 @@ models.pls.kernel:
     respectively. Here $c_0$ is the kernel offset and $d$ the polynomial degree.
   quantitative: true
   parameters:
+    profile: Use the native double-centered Gram matrix or the rchemo column-centered Gram
+      matrix with an SVD PLS2 score fit.
     n_components: Number of latent components extracted (k).
     gamma: >-
       Kernel coefficient used by the nonlinear kernels. A zero value uses the reciprocal predictor count.
@@ -694,22 +777,14 @@ models.pls.kernel:
   references: >-
     Sijmen de Jong (1993). *SIMPLS: An alternative approach to partial least squares regression*. Chemometrics
     and Intelligent Laboratory Systems 18(3), 251–263. https://doi.org/10.1016/0169-7439(93)85002-X.
-  reference_notes: |-
-    This is the estimator that R `kernlab::kernelMatrix` followed by `pls::plsr(method = "simpls")` on the centred Gram matrix computes.
-
-    Results from it (for example `bigPLSR::pls_fit(algorithm = "rkhs")` 0.7.2) differ from the centered-Gram SIMPLS results.
-
-    Scoped observation from the SDK comparison table: on the four archived kernel scopes (72 × 12 and 48 × 64 calibration rows; RBF with 1 component, polynomial with 2 components) the predictions of the portable C++ operation and of `bigPLSR` differ by a relative RMSE of 0.136, 0.230, 2.2e-7 and 0.402.
-
-    A NumPy transcription of the Rosipal & Trejo algorithm reproduces `bigPLSR` to 3e-15, and one of ordinary PLS on the centred Gram design reproduces the C++ operation to 1.2e-15.
-
-    These are standalone witnesses on fixed archived inputs, not SDK archives, and an agreement or a difference on those scenarios is not an algorithm-level claim.
-
-    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/models.pls.kernel.yaml) · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
-  validation: |-
-    The benchmark controls show different predictions with a linear kernel too.
-
-    The scope, versions and controls are in [parity/SCIENTIFIC_QUALIFICATION.md](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md) (*MIR-PLS, fused sparse PLS and kernel PLS references*) and `benchmarks/cross_binding/kernel_pls_controls.py`.
+  reference_notes: >-
+    rchemo::dkplsr 0.1-4 is the primary reference. Column-centered Gram design with resolved
+    PLS2 components. Linear, polynomial, RBF and sigmoid kernels were tested. Two saturated
+    sigmoid cases fail the declared budget.
+  validation: >-
+    Two 50 × 14 designs, one to three components, four kernel families and one or two responses.
+    22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and
+    relative 2.06507e-10.
 
 models.pls.kernel_rosipal_trejo:
   purpose: Calibrate possibly nonlinear spectral responses using iterated latent scores in kernel space.
@@ -1007,6 +1082,12 @@ models.regularized.ridge_pls:
     scale_x: Standardize X columns to unit variance before fitting.
     center_y: Subtract the column mean of y before fitting.
     scale_y: Standardize y columns to unit variance before fitting.
+  reference_notes: >-
+    No published implementation verified. Searched scikit-learn PLSRegression, plsgenomics rpls
+    and dual.spls. The augmented design, zero-augmented target and rank-truncated SIMPLS fit
+    form this method.
+  validation: >-
+    A centered rank-one design yields slope xᵀy/(xᵀx + λ).
 
 models.regularized.robust_pls:
   purpose: Limit the influence of anomalous calibration spectra and reference values on a PLS fit.
@@ -1046,11 +1127,27 @@ models.regularized.weighted_pls:
     and fit without recentering.
   quantitative: true
   parameters:
+    profile: Select the historical positive-weight fit or the IKPLS conventions for zero weights
+      and weighted scaling.
+    ddof: In the IKPLS profile, reduce the number of positive-weight observations by this many
+      degrees of freedom when estimating the weighted standard deviation.
     n_components: Number of latent components extracted (k).
     center_x: Subtract the column mean of X before fitting.
     scale_x: Standardize X columns to unit variance before fitting.
     center_y: Subtract the column mean of y before fitting.
     scale_y: Standardize y columns to unit variance before fitting.
+  reference_notes: >-
+    ikpls.sklearn.PLS 6.3.0 is the primary reference. Resolved one- and two-response weighted
+    calibrations. Nonnegative weights with positive total and enough positive rows for the
+    scaling degrees of freedom.
+  validation: >-
+    Two 50 × 14 designs with unequal weights, one to three components and scaled profiles with
+    zero-weight rows. 18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute
+    8.79297e-14 and relative 9.32231e-12.
+  references: >-
+    Dayal, B. S. & MacGregor, J. F. (1997). Improved PLS algorithms. Journal of Chemometrics
+    11(1), 73–85. https://doi.org/10.1002/(SICI)1099-128X(199701)11:1%3C73::AID-
+    CEM435%3E3.0.CO;2-%23
 
 models.sparse.fused_sparse_pls:
   purpose: Shrink a PLS calibration and smooth its coefficient profiles across neighbouring wavelengths.
@@ -1231,6 +1328,13 @@ models.specialized.gpr_pls:
     n_components: Number of latent components extracted (k).
     noise_level: Positive amount added to the kernel diagonal.
     length_scale: Distance in PLS score space governing how rapidly the Gaussian kernel decays.
+  reference_notes: >-
+    No published implementation verified. Searched scikit-learn GaussianProcessRegressor and KF-
+    PLS. A fit of centered SIMPLS before a fixed RBF Gaussian process with white noise is
+    required.
+  validation: >-
+    Antisymmetric centered targets on symmetric rank-one predictors give the target mean at the
+    origin.
 
 models.specialized.missing_aware_nipals:
   purpose: Fit a latent calibration when some wavelength intensities are missing.
@@ -1293,9 +1397,11 @@ models.specialized.recursive:
     scale_x: Divide each centered predictor by its calibration sample standard deviation.
     scale_y: Divide each centered response by its calibration sample standard deviation.
   validation: >-
-    For R `pls::plsr(method='simpls', scale=FALSE)` 2.8-5, use the whole calibration set as `window_size`
-    and disable `scale_x` and `scale_y`. Both held-out score comparisons pass, with maximum absolute difference
-    5.33e-13. Shorter windows can differ because their fits use fewer calibration observations.
+    The final window recovers a known affine calibration independently of the dropped prefix.
+  reference_notes: >-
+    No published implementation verified. Searched scikit-learn PLSRegression, R pls::plsr and
+    the literature on Qin’s recursive PLS. Batch calls compare the fit on a presliced final
+    window without exercising the ordered update schedule.
 
 models.specialized.tensor_pls:
   purpose: Predict responses from multiway spectra while retaining their experimental mode structure.
@@ -1327,15 +1433,12 @@ models.specialized.tensor_pls:
     [authors'
     N-way Toolbox page](https://ucphchemometrics.com/n-way-toolbox/).
 
-    The same n4m settings reproduce supervised TensorLy 0.10.0 `regression.CP_PLSR` on the
-    single-response domain. TensorLy `decomposition.parafac` followed by OLS is out of scope for
-    equivalence because it first fits response-independent tensor factors.
-    The in-tree NumPy NPLS control uses the same two-SVD construction.
+    The same n4m settings reproduce supervised TensorLy 0.10.0 `regression.CP_PLSR`
+    on the single-response domain.
   validation: |-
     On two 40 × 6 × 5 tensors with one response, one to three components and 12 held-out rows,
     all six comparisons passed with the N-way Toolbox (maximum absolute 1.8e-15) and TensorLy
-    CP-PLSR (2.67e-15 absolute, 2.97e-14 relative). PARAFAC followed by OLS passed zero of those
-    six cells, with maximum absolute error 2.80. <a href="../divergence-register.html#npls-tensorly-unsupervised-factors">TensorLy unsupervised factor divergence</a>.
+    CP-PLSR (2.67e-15 absolute, 2.97e-14 relative).
   references: |-
     Bro, R. (1996). Multiway calibration. Multilinear PLS. Journal of Chemometrics 10(1), 47-61.
     [DOI](https://doi.org/10.1002/(SICI)1099-128X(199601)10:1%3C47::AID-CEM400%3E3.0.CO;2-C).
@@ -1386,13 +1489,31 @@ models.transfer.ds:
     Use paired measurements of standards covering the expected chemistry and instrument variation. Inspect
     coverage and conditioning because collinear or unrepresentative standards can produce unstable predictions.
   principle: >-
-    Fit a ridge-regularized map on centred source and target standards, then restore the target mean in
-    prediction.
+    Fit a global linear map from paired secondary-instrument spectra to the primary grid. The
+    native default centers both sets and adds a small ridge penalty. The chemotools and specProc
+    profiles use uncentered and centered singular-value solutions, respectively.
   mathematics: >-
     For centred paired standard matrices $X_c,Y_c$, fit $B=(X_c^\top X_c+10^{-6}I)^{-1}X_c^\top Y_c$.
     With calibration means $\bar x,\bar y$, map a source row to $(x-\bar x)B+\bar y$.
   quantitative: true
-  parameters: {}
+  parameters:
+    profile: Fit centered ridge, the chemotools uncentered pseudoinverse or the specProc
+      centered truncated pseudoinverse.
+    n_components: In the specProc profile, limit the number of singular directions retained.
+      Zero retains all directions that pass the rank threshold.
+    tol: In SVD profiles, discard singular values below this fraction of the largest singular
+      value.
+  reference_notes: >-
+    chemotools.adaptation.DirectStandardization c7a53094c3b4ec789e3e4985c5bea95870426298 is the
+    primary reference. Paired finite standards with an uncentered minimum-norm transfer map and
+    the NumPy SVD rank cutoff.
+  validation: >-
+    Campaign paired affine calibration with 32 standards at widths 4 and 9. 2/2 portable CLI
+    cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14.
+    The declared secondary profiles record their own measured domains.
+  references: >-
+    Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). Multivariate instrument standardization.
+    Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016
 
 models.transfer.pds:
   purpose: >-
@@ -1401,12 +1522,31 @@ models.transfer.pds:
     Use paired standards when the mismatch is local on the wavelength grid. Choose the neighbourhood on
     held-out standards. A linear map cannot correct a nonlinear detector response.
   principle: >-
-    Fit one through-origin ridge regression per target wavelength on the clipped local source window.
-    A full window still has a through-origin fit, whereas the affine direct-standardization profile includes
-    an intercept.
+    For each target wavelength, fit a regression using a clipped source window on paired
+    standards. The native default uses ridge and Spectral Predict uses a through-origin
+    pseudoinverse. Chemotools and specProc fit local centered PLS models; specProc can blend in
+    a global PLS fit.
   mathematics: >-
     Let $J_j$ be the source channel neighbourhood of target channel $j$. For standards $X,Y$, fit $b_j=(X_{:J_j}^\top
     X_{:J_j}+10^{-6}I)^{-1}X_{:J_j}^\top Y_{:j}$ and predict $x_{J_j}b_j$.
   quantitative: true
   parameters:
+    profile: Choose local ridge, the Spectral Predict through-origin pseudoinverse or the local
+      PLS convention from chemotools or specProc.
+    n_components: Set the number of latent components for each local PLS fit. The fit is bounded
+      by the local window width.
+    scale: In the chemotools profile, scale the predictors and target before the local PLS fit.
+    blend: In the specProc profile, assign this fraction of the fitted map to an additional
+      global PLS regression.
     window_half_width: Half-width (in channels) of the PDS local regression window.
+  reference_notes: >-
+    spectral_predict.calibration_transfer.estimate_pds/apply_pds
+    929dea86755921b5668d6f6179037465eb22e324 is the primary reference. Local minimum-norm
+    through-origin regressions using the same paired wavelength grid and clipped edge windows.
+  validation: >-
+    Campaign paired banded transfer at widths 4 and 9 with a three-channel interior window. 2/2
+    portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.66454e-15 and relative
+    4.96388e-15. The declared secondary profiles record their own measured domains.
+  references: >-
+    Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). Multivariate instrument standardization.
+    Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016

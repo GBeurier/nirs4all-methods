@@ -103,12 +103,20 @@ std::unique_ptr<Adapter> msc(n4m_status_t (*create)(H**, const double*, int64_t,
                                                        n4m_matrix_view_t),
                              void (*destroy)(H*),
                              n4m_status_t (*save)(const H*, n4m_state_writer_t*),
-                             n4m_status_t (*load)(H*, n4m_state_reader_t*, int64_t)) {
+                             n4m_status_t (*load)(H*, n4m_state_reader_t*, int64_t),
+                             n4m_status_t (*configure)(H*, const Params&)) {
     return fitted<H>(
-        {[create](H** h, const Params& p) {
+        {[create, configure, destroy](H** h, const Params& p) {
              const std::vector<double> reference = p.get_doubles("reference");
-             return create(h, reference.data(), static_cast<int64_t>(reference.size()),
-                           to_i32(p.get_int("window_size")), p.get_double("eps"));
+             const auto status = create(h, reference.data(), static_cast<int64_t>(reference.size()),
+                                        to_i32(p.get_int("window_size")), p.get_double("eps"));
+             if (status != N4M_OK) return status;
+             const auto configured = configure(*h, p);
+             if (configured != N4M_OK) {
+                 destroy(*h);
+                 *h = nullptr;
+             }
+             return configured;
          },
          [fit](n4m_context_t*, H* h, const FitInputs& in) { return fit_x(fit, h, in); },
          transform, destroy, {}, save, load});
@@ -237,23 +245,36 @@ std::unique_ptr<Adapter> make_tr_piecewise_msc(const MethodSpec&) {
     return with_traits(msc<n4m_pp_piecewise_msc_handle_t>(
         n4m_transform_piecewise_msc_create, n4m_transform_piecewise_msc_fit,
         n4m_transform_piecewise_msc_transform, n4m_transform_piecewise_msc_destroy,
-        piecewise_msc_state_save, piecewise_msc_state_load), kAligned);
+        piecewise_msc_state_save, piecewise_msc_state_load,
+        [](auto* h, const Params& p) {
+            configure_psnv(h, to_i32(p.get_int("segments")));
+            return N4M_OK;
+        }), kAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_localized_msc(const MethodSpec&) {
     return with_traits(msc<n4m_pp_localized_msc_handle_t>(
         n4m_transform_localized_msc_create, n4m_transform_localized_msc_fit,
         n4m_transform_localized_msc_transform, n4m_transform_localized_msc_destroy,
-        localized_msc_state_save, localized_msc_state_load), kAligned);
+        localized_msc_state_save, localized_msc_state_load,
+        [](auto* h, const Params& p) {
+            if (p.get_int("profile") == 0) return N4M_OK;
+            const auto width = p.get_int("window_size");
+            if (width < 3 || width % 2 == 0) return N4M_ERR_INVALID_ARGUMENT;
+            configure_psnv(h);
+            return N4M_OK;
+        }), kAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_piecewise_snv(const MethodSpec&) {
     using H = n4m_pp_piecewise_snv_handle_t;
     return with_traits(fitted<H>(
         {[](H** h, const Params& p) {
-             return n4m_transform_piecewise_snv_create(h, to_i32(p.get_int("window_size")),
-                                                       to_i32(p.get_int("ddof")),
-                                                       p.get_double("eps"));
+             const auto segments = to_i32(p.get_int("segments"));
+             const auto status = n4m_transform_piecewise_snv_create(
+                 h, to_i32(p.get_int("window_size")), to_i32(p.get_int("ddof")), p.get_double("eps"));
+             if (status == N4M_OK) configure_psnv(*h, segments);
+             return status;
          },
          [](n4m_context_t*, H* h, const FitInputs& in) {
              return fit_x(n4m_transform_piecewise_snv_fit, h, in);

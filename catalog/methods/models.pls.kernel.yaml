@@ -18,8 +18,23 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "rchemo"
+      version: "0.1-4"
+      function: "rchemo::dkplsr"
+      doi_or_url: "https://github.com/cran/rchemo/blob/0.1-4/R/dkplsr.R"
+      publication_ref: "rchemo"
   tolerances: []
+  profiles:
+    - id: "s17a_published_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "rchemo::dkplsr 0.1-4 (R)."
+      scenario: "Two 50 × 14 designs, one to three components, four kernel families and one or two responses."
+      output: "Held-out predictions. Retain all measured failures."
+      metric: "22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10."
+      test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
+
 bench:
   bench_id: "models.pls.kernel"
   registry_entry: null
@@ -63,6 +78,11 @@ estimator:
       type: "int"
       default: 3
       min: 1
+    - name: "profile"
+      type: "enum"
+      choices: "[native, rchemo]"
+      default: "native"
+      elided: true
 fq_name: "n4m.estimators.regression.kernel.kernel_pls"
 leaf: "kernel_pls"
 legacy_ids:

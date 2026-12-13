@@ -8,6 +8,7 @@
 // the original views.
 
 #include <cstring>
+#include <cmath>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -19,9 +20,13 @@
 #include "core/estimator/state_io.hpp"
 #include "core/preprocessing/baselines/airpls.h"
 #include "core/preprocessing/baselines/rolling_ball.h"
+#include "core/preprocessing/derivatives/norris_williams.h"
+#include "core/preprocessing/scatter/local_snv.h"
+#include "core/preprocessing/scatter/robust_snv.h"
 #include "core/preprocessing/scatter/snv.h"
 #include "core/preprocessing/scaling/row_l2_normalize.hpp"
 #include "core/preprocessing/signal_conversion/reference_conversions.hpp"
+#include "core/preprocessing/wavelets/wavelet_denoise.h"
 
 namespace n4m::estimator {
 
@@ -189,6 +194,7 @@ class StatelessTransformAdapter final : public Adapter {
         }
         n_features_ = width;
         out_cols_ = cols;
+        if (cols != width) set_transform_traits(transform_traits() & ~kAligned);
         return N4M_OK;
     }
 
@@ -370,13 +376,51 @@ std::unique_ptr<Adapter> make_tr_second_derivative(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_tr_norris_williams(const MethodSpec&) {
-    return with_traits(stateless<n4m_pp_norris_williams_handle_t>(
-        {[](auto** h, const Params& p) {
-             return n4m_transform_norris_williams_create(
-                 h, i32(p.get_int("segment")), i32(p.get_int("gap")),
-                 i32(p.get_int("derivative_order")), p.get_double("delta"));
+    struct NorrisWilliams {
+        n4m_pp_norris_williams_handle_t* native = nullptr;
+        std::int32_t segment, gap, order;
+        double delta;
+        std::int64_t profile;
+        ~NorrisWilliams() {
+            n4m_transform_norris_williams_destroy(native);
+        }
+    };
+    return with_traits(stateless<NorrisWilliams>(
+        {[](NorrisWilliams** h, const Params& p) {
+             const auto segment = i32(p.get_int("segment"));
+             const auto gap = i32(p.get_int("gap"));
+             const auto order = i32(p.get_int("derivative_order"));
+             const double delta = p.get_double("delta");
+             const auto profile = p.get_int("profile");
+             auto owned = std::unique_ptr<NorrisWilliams>(
+                 new NorrisWilliams{nullptr, segment, gap, order, delta, profile});
+             if (profile != 0) {
+                 if ((profile == 1 && segment < 3) || segment % 2 == 0 || gap % 2 == 0 || order < 1 ||
+                     !(std::isfinite(delta) && delta != 0.0)) {
+                     return N4M_ERR_INVALID_ARGUMENT;
+                 }
+                 *h = owned.release();
+                 return N4M_OK;
+             }
+             const auto status = n4m_transform_norris_williams_create(
+                 &owned->native, segment, gap, order, delta);
+             if (status == N4M_OK) *h = owned.release();
+             return status;
          },
-         n4m_transform_norris_williams_transform, n4m_transform_norris_williams_destroy, {}}), kAffineAligned);
+         [](const NorrisWilliams* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
+             if (h->native) return n4m_transform_norris_williams_transform(h->native, x, out);
+             const auto apply = h->profile == 2 ? n4m_pp_norris_williams_prospectr
+                                               : n4m_pp_norris_williams_chemotools;
+             return apply(
+                 h->segment, h->gap, h->order, h->delta,
+                 static_cast<const double*>(x.data), x.rows, x.cols, static_cast<double*>(out.data));
+         },
+         [](NorrisWilliams* h) { delete h; },
+         [](const NorrisWilliams* h, std::int64_t width, std::int64_t* out) {
+             const auto segment = static_cast<std::int64_t>(h->segment);
+             *out = h->profile == 2 ? width - h->order * (segment + h->gap) - segment + 1 : width;
+             return *out > 0 ? N4M_OK : N4M_ERR_SHAPE_MISMATCH;
+         }}), kAffineAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_savitzky_golay(const MethodSpec&) {
@@ -438,23 +482,41 @@ std::unique_ptr<Adapter> make_tr_area_normalization(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_tr_local_snv(const MethodSpec&) {
-    return with_traits(stateless<n4m_pp_lsnv_handle_t>(
-        {[](auto** h, const Params& p) {
-             return n4m_transform_local_snv_create(h, i32(p.get_int("window")),
-                                                   i32(p.get_int("pad_mode")),
-                                                   p.get_double("constant_value"));
+    return with_traits(stateless<n4m_pp_lsnv_state_t>(
+        {[](n4m_pp_lsnv_state_t** h, const Params& p) {
+             const auto window = i32(p.get_int("window"));
+             if (window < 3 || window % 2 == 0) return N4M_ERR_INVALID_ARGUMENT;
+             if (p.get_int("profile") == 1) {
+                 *h = n4m_pp_lsnv_state_new_psnv(window);
+             } else {
+                 *h = n4m_pp_lsnv_state_new(
+                     window, static_cast<n4m_pp_lsnv_pad_mode_t>(p.get_int("pad_mode")),
+                     p.get_double("constant_value"));
+             }
+             return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
-         n4m_transform_local_snv_transform, n4m_transform_local_snv_destroy, {}}), kAligned);
+         [](const n4m_pp_lsnv_state_t* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
+             return n4m_pp_lsnv_apply(h, static_cast<const double*>(x.data), x.rows, x.cols,
+                                     static_cast<double*>(out.data));
+         },
+         n4m_pp_lsnv_state_free, {}}), kAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_robust_snv(const MethodSpec&) {
-    return with_traits(stateless<n4m_pp_rnv_handle_t>(
-        {[](auto** h, const Params& p) {
-             return n4m_transform_robust_snv_create(h, p.get_bool("with_center") ? 1 : 0,
-                                                    p.get_bool("with_scale") ? 1 : 0,
-                                                    p.get_double("k"));
+    return with_traits(stateless<n4m_pp_rnv_state_t>(
+        {[](n4m_pp_rnv_state_t** h, const Params& p) {
+             const bool center = p.get_bool("with_center");
+             const bool scale = p.get_bool("with_scale");
+             *h = p.get_int("profile") == 1
+                 ? n4m_pp_rnv_state_new_desctools(center, scale)
+                 : n4m_pp_rnv_state_new(center, scale, p.get_double("k"));
+             return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
-         n4m_transform_robust_snv_transform, n4m_transform_robust_snv_destroy, {}}), kAligned);
+         [](const n4m_pp_rnv_state_t* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
+             return n4m_pp_rnv_apply(h, static_cast<const double*>(x.data), x.rows, x.cols,
+                                    static_cast<double*>(out.data));
+         },
+         n4m_pp_rnv_state_free, {}}), kAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_snv(const MethodSpec&) {
@@ -573,14 +635,15 @@ std::unique_ptr<Adapter> make_tr_reflectance_from_references(const MethodSpec&) 
 std::unique_ptr<Adapter> make_tr_from_kubelka_munk(const MethodSpec&) {
     struct Scale {
         double factor;
+        bool clipped_direct_root;
     };
     return with_traits(stateless<Scale>(
         {[](Scale** h, const Params& p) {
-             *h = new Scale{p.get_bool("is_percent") ? 100.0 : 1.0};
+             *h = new Scale{p.get_bool("is_percent") ? 100.0 : 1.0, p.get_int("profile") == 1};
              return N4M_OK;
          },
          [](const Scale* h, n4m_matrix_view_t X, n4m_matrix_view_t out) {
-             return n4m::core::from_kubelka_munk(X, h->factor, out);
+             return n4m::core::from_kubelka_munk(X, h->factor, out, h->clipped_direct_root);
          },
          [](Scale* h) { delete h; },
          {},
@@ -610,16 +673,27 @@ std::unique_ptr<Adapter> make_tr_wavelet(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_tr_wavelet_denoise(const MethodSpec&) {
-    return with_traits(stateless<n4m_pp_wavelet_denoise_handle_t>(
-        {[](auto** h, const Params& p) {
-             return n4m_transform_wavelet_denoise_create(
-                 h, static_cast<n4m_pp_wavelet_family_t>(p.get_int("family")),
-                 static_cast<n4m_pp_wavelet_boundary_t>(p.get_int("mode")),
-                 i32(p.get_int("level")),
-                 static_cast<n4m_pp_wavelet_threshold_t>(p.get_int("threshold_mode")),
-                 static_cast<n4m_pp_wavelet_noise_t>(p.get_int("noise_estimator")));
+    return with_traits(stateless<n4m_pp_wavelet_denoise_state_t>(
+        {[](n4m_pp_wavelet_denoise_state_t** h, const Params& p) {
+             const auto family = static_cast<n4m_wavelet_family_t>(p.get_int("family"));
+             const auto threshold = static_cast<n4m_pp_wavelet_threshold_mode_t>(
+                 p.get_int("threshold_mode"));
+             const auto level = i32(p.get_int("level"));
+             if (p.get_int("profile") == 1) {
+                 if (level < 1) return N4M_ERR_INVALID_ARGUMENT;
+                 *h = n4m_pp_wavelet_denoise_state_new_skimage(family, level, threshold);
+             } else {
+                 *h = n4m_pp_wavelet_denoise_state_new(
+                     family, static_cast<n4m_wavelet_mode_t>(p.get_int("mode")), level, threshold,
+                     static_cast<n4m_pp_wavelet_noise_estimator_t>(p.get_int("noise_estimator")));
+             }
+             return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
-         n4m_transform_wavelet_denoise_transform, n4m_transform_wavelet_denoise_destroy, {}}), kAligned);
+         [](const n4m_pp_wavelet_denoise_state_t* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
+             return n4m_pp_wavelet_denoise_state_apply(
+                 h, static_cast<const double*>(x.data), x.rows, x.cols, static_cast<double*>(out.data));
+         },
+         n4m_pp_wavelet_denoise_state_free, {}}), kAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_wavelet_features(const MethodSpec&) {

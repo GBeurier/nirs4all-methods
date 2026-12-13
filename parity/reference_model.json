@@ -1930,35 +1930,45 @@
   "models.classification.pls_lda": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-simpls-fit-mass-lda",
+    "id": "r-rchemo-plslda",
     "language": "R",
-    "implementation": "pls::simpls.fit + MASS::lda",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "rchemo::plslda",
+    "version": "0.1-4",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Resolved one-hot PLS2 scores, proportional priors, no X or Y scaling and nonsingular class covariance estimates.",
+    "provenance": "profile=rchemo; nlv=n_components; prior=prop; Xscaling=Yscaling=none. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "pls::simpls.fit + MASS::lda"
+   ]
   },
   "models.classification.pls_logistic": {
    "stochastic": false,
-   "primary": {
-    "id": "python-simpls-scipy-optimize-root",
-    "language": "Python",
-    "implementation": "SIMPLS + scipy.optimize.root",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. Searched plsRglm and Bioconductor gpls. Both implement PLS–GLM fitting procedures rather than multinomial logistic regression on a fixed SIMPLS score matrix with a free intercept and slope penalty.",
+   "retired_composed_references": [
+    "SIMPLS + scipy.optimize.root"
+   ]
   },
   "models.classification.pls_qda": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls-simpls-fit-mass-qda",
+    "id": "r-rchemo-plsqda",
     "language": "R",
-    "implementation": "pls::simpls.fit + MASS::qda",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "rchemo::plsqda",
+    "version": "0.1-4",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Resolved one-hot PLS2 scores, proportional priors, no X or Y scaling and nonsingular class covariance estimates.",
+    "provenance": "profile=rchemo; nlv=n_components; prior=prop; Xscaling=Yscaling=none. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.94289e-15 and relative 4.42812e-14."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "pls::simpls.fit + MASS::qda"
+   ]
   },
   "models.ensembles.bagging_pls": {
    "stochastic": true,
@@ -1987,30 +1997,28 @@
   },
   "models.ensembles.boosting_pls": {
    "stochastic": false,
-   "primary": {
-    "id": "r-r-pls-simpls-fit-on-centered-successive-residuals",
-    "language": "R",
-    "implementation": "R pls::simpls.fit on centered successive residuals",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": [
-    {
-     "id": "r-mboost",
-     "language": "R",
-     "implementation": "mboost::glmboost",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "deterministic",
-     "divergence": "Out of scope. Component-wise gradient boosting fits one linear base learner per variable and updates the best variable; Boosting PLS fits a PLS model of the residuals.",
-     "note": "Out of scope. Component-wise gradient boosting fits one linear base learner per variable and updates the best variable; Boosting PLS fits a PLS model of the residuals. Earlier measurements are different-algorithm controls.",
-     "register_ids": [
-      "boosting-pls-mboost-weak-learner"
-     ],
-     "version": "2.9-11"
-    }
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. Searched the Zhang–Xu–Massart paper and its supporting material, libPLS, mdatools and mboost. The latter is verified under the separate componentwise boosting method.",
+   "retired_composed_references": [
+    "R mboost::glmboost (Gaussian, center=TRUE)",
+    "R pls::simpls.fit on centered successive residuals",
+    "mboost::glmboost"
    ]
+  },
+  "models.ensembles.componentwise_boosting": {
+   "stochastic": false,
+   "secondaries": [],
+   "primary": {
+    "id": "r-mboost-glmboost",
+    "language": "R",
+    "implementation": "mboost::glmboost",
+    "version": "2.9-11",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "domain": "Gaussian loss with equal sample weights and a scalar offset.",
+    "provenance": "profile=mboost; Gaussian; matching center, nu, mstop and scalar offset; [] means the calibration mean. 8/8 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 8.49237e-14."
+   }
   },
   "models.ensembles.moment_stack": {
    "stochastic": false,
@@ -2352,12 +2360,14 @@
   "models.pls.kernel": {
    "stochastic": false,
    "primary": {
-    "id": "r-kernlab-kernelmatrix-and-pls-plsr-on-the-centered-gram-des",
+    "id": "r-rchemo-dkplsr",
     "language": "R",
-    "implementation": "kernlab kernelMatrix and pls::plsr on the centered Gram design",
-    "basis": "composed-primitives",
+    "implementation": "rchemo::dkplsr",
+    "version": "0.1-4",
+    "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "Centered-Gram SIMPLS, retaining the historical catalog ID. R kernlab 0.9-33 kernelMatrix and pls 2.8-5 plsr(method=\"simpls\")."
+    "domain": "Column-centered Gram design with resolved PLS2 components. Linear, polynomial, RBF and sigmoid kernels were tested. Two saturated sigmoid cases fail the declared budget.",
+    "provenance": "profile=rchemo; nlv=n_components; krbf, kpol or ktanh; match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10."
    },
    "secondaries": [
     {
@@ -2374,20 +2384,8 @@
      "note": "The PyPI source uses SIMPLS on the centered Gram design for nonlinear kernels. The linear branch fits SIMPLS directly on predictors. The Python 0.1.0 source build failed while compiling ambiguous reference_gemm overloads; no numerical comparison was executed."
     }
    ],
-   "justified_warnings": [
-    {
-     "id": "kernlab-sigmoid-centering-rounding",
-     "reference_id": "r-kernlab-kernelmatrix-and-pls-plsr-on-the-centered-gram-des",
-     "profiles": [
-      "kernel_pls-wide-sigmoid-v1",
-      "kernel_pls-wide-sigmoid-v1-matched-routes"
-     ],
-     "metrics": [
-      "Maximum fold relative RMSE"
-     ],
-     "max_abs_diff": 1.1e-09,
-     "evidence": "docs/parity/campaign_divergences.md#kernel-pls"
-    }
+   "retired_composed_references": [
+    "kernlab kernelMatrix and pls::plsr on the centered Gram design"
    ]
   },
   "models.pls.kernel_rosipal_trejo": {
@@ -2607,14 +2605,12 @@
   },
   "models.regularized.ridge_pls": {
    "stochastic": false,
-   "primary": {
-    "id": "python-sklearn-reference-ridgepls",
-    "language": "Python",
-    "implementation": "sklearn_reference.RidgePLS",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. Searched scikit-learn PLSRegression, plsgenomics rpls and dual.spls. The augmented design, zero-augmented target and rank-truncated SIMPLS fit form this method.",
+   "retired_composed_references": [
+    "sklearn_reference.RidgePLS"
+   ]
   },
   "models.regularized.robust_pls": {
    "stochastic": false,
@@ -2631,13 +2627,19 @@
   "models.regularized.weighted_pls": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-reference-weightedpls",
+    "id": "python-ikpls-sklearn-pls",
     "language": "Python",
-    "implementation": "sklearn_reference.WeightedPLS",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "ikpls.sklearn.PLS",
+    "version": "6.3.0",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Resolved one- and two-response weighted calibrations. Nonnegative weights with positive total and enough positive rows for the scaling degrees of freedom.",
+    "provenance": "profile=ikpls; algorithm=1; matched n_components, center_x, center_y, scale_x, scale_y and ddof. 18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "sklearn_reference.WeightedPLS"
+   ]
   },
   "models.sparse.fused_sparse_pls": {
    "stochastic": false,
@@ -2718,14 +2720,12 @@
   },
   "models.specialized.gpr_pls": {
    "stochastic": false,
-   "primary": {
-    "id": "python-sklearn-reference-gaussianprocesspls",
-    "language": "Python",
-    "implementation": "sklearn_reference.GaussianProcessPLS",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. Searched scikit-learn GaussianProcessRegressor and KF-PLS. A fit of centered SIMPLS before a fixed RBF Gaussian process with white noise is required.",
+   "retired_composed_references": [
+    "sklearn_reference.GaussianProcessPLS"
+   ]
   },
   "models.specialized.missing_aware_nipals": {
    "stochastic": false,
@@ -2742,35 +2742,13 @@
   },
   "models.specialized.recursive": {
    "stochastic": false,
-   "primary": {
-    "id": "python-sklearn-reference-finalwindowpls",
-    "language": "Python",
-    "implementation": "sklearn_reference.FinalWindowPLS",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": [
-    {
-     "id": "r-pls-plsr",
-     "language": "R",
-     "implementation": "pls::plsr",
-     "match": [
-      "pls::plsr"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "register_ids": [
-      "recursive-pls-full-calibration"
-     ],
-     "native_compatibility": {
-      "window_size": "number of calibration rows",
-      "scale_x": false,
-      "scale_y": false
-     },
-     "note": "Matched batch SIMPLS predictions on the full retained window. Shorter windows still differ in their training data.",
-     "domain": "Centered, unscaled batch SIMPLS on the full calibration partition."
-    }
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. Searched scikit-learn PLSRegression, R pls::plsr and the literature on Qin’s recursive PLS. Batch calls compare the fit on a presliced final window without exercising the ordered update schedule.",
+   "retired_composed_references": [
+    "R pls::plsr (method=simpls)",
+    "pls::plsr",
+    "sklearn_reference.FinalWindowPLS"
    ]
   },
   "models.specialized.tensor_pls": {
@@ -2785,21 +2763,6 @@
    },
    "secondaries": [
     {
-     "id": "python-tensorly",
-     "language": "Python",
-     "implementation": "TensorLy PARAFAC + OLS",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "deterministic",
-     "divergence": "Out of scope. PARAFAC factors the predictor tensor without the response, then OLS fits the sample factors. Supervised TensorLy CP_PLSR is a separate secondary.",
-     "note": "Out of scope. PARAFAC factors the predictor tensor without the response, then OLS fits the sample factors. Supervised TensorLy CP_PLSR is a separate secondary. Earlier measurements are different-algorithm controls.",
-     "register_ids": [
-      "npls-tensorly-unsupervised-factors"
-     ],
-     "version": "0.10.0"
-    },
-    {
      "id": "python-tensorly-cp-plsr",
      "language": "Python",
      "version": "0.10.0",
@@ -2811,6 +2774,11 @@
      "domain": "Centered three-way predictors and a single response, one to three components, using stock CP_PLSR defaults on the two recorded tensors.",
      "note": "Six held-out cells, maximum absolute 2.67e-15 and relative 2.97e-14."
     }
+   ],
+   "retired_composed_references": [
+    "Python tensorly.decomposition.parafac + least squares on the sample factors",
+    "TensorLy PARAFAC + OLS",
+    "numpy_reference.NPLS"
    ]
   },
   "models.transfer.di_pls": {
@@ -2828,24 +2796,107 @@
   "models.transfer.ds": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-linear-model-paired-transfer",
+    "id": "python-chemotools-adaptation-directstandardization",
     "language": "Python",
-    "implementation": "sklearn.linear_model (paired transfer)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "chemotools.adaptation.DirectStandardization",
+    "version": "c7a53094c3b4ec789e3e4985c5bea95870426298",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Paired finite standards with an uncentered minimum-norm transfer map and the NumPy SVD rank cutoff.",
+    "provenance": "profile=chemotools; secondary-instrument fit rows are X; primary references are X_source. 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-sklearn-linear-model-ridge",
+     "language": "Python",
+     "implementation": "sklearn.linear_model.Ridge",
+     "version": "1.4.2",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Affine paired calibration with the fixed native ridge penalty.",
+     "native_compatibility": {
+      "profile": "native",
+      "alpha": 1e-06
+     },
+     "note": "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.68754e-14 and relative 2.61272e-14."
+    },
+    {
+     "id": "r-specproc-ds",
+     "language": "R",
+     "implementation": "specProc::ds",
+     "version": "0.9.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Centered paired standards with a resolved truncated singular subspace.",
+     "native_compatibility": {
+      "profile": "specproc",
+      "n_components": 3,
+      "tol": 1e-08
+     },
+     "note": "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.42109e-14 and relative 1.00836e-14."
+    }
+   ],
+   "retired_composed_references": [
+    "sklearn.linear_model (paired transfer)"
+   ]
   },
   "models.transfer.pds": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-linear-model-paired-transfer",
+    "id": "python-spectral-predict-calibration-transfer-estimate-pds-apply-pds",
     "language": "Python",
-    "implementation": "sklearn.linear_model (paired transfer)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "spectral_predict.calibration_transfer.estimate_pds/apply_pds",
+    "version": "929dea86755921b5668d6f6179037465eb22e324",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Local minimum-norm through-origin regressions using the same paired wavelength grid and clipped edge windows.",
+    "provenance": "profile=spectral_predict; window=2*window_half_width+1. 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.66454e-15 and relative 4.96388e-15."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-chemotools-adaptation-piecewisedirectstandardization",
+     "language": "Python",
+     "implementation": "chemotools.adaptation.PiecewiseDirectStandardization",
+     "version": "c7a53094c3b4ec789e3e4985c5bea95870426298",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Centered local PLS1 with matched predictor scaling and compatible window width.",
+     "native_compatibility": {
+      "profile": "chemotools",
+      "window_half_width": 1,
+      "n_components": 2,
+      "scale": true
+     },
+     "note": "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 5.50278e-15."
+    },
+    {
+     "id": "r-specproc-pds",
+     "language": "R",
+     "implementation": "specProc::pds",
+     "version": "0.9.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Centered unscaled local PLS with an optional global SIMPLS term. The measured blend is 0.3.",
+     "native_compatibility": {
+      "profile": "specproc",
+      "window_half_width": 1,
+      "n_components": 2,
+      "blend": 0.3
+     },
+     "note": "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.0057e-12 and relative 5.45435e-11."
+    }
+   ],
+   "retired_composed_references": [
+    "sklearn.linear_model (paired transfer)"
+   ]
   },
   "preprocessing.alignment.cow_align": {
    "stochastic": false,
@@ -3281,8 +3332,11 @@
     "id": "python-numpy-diff",
     "language": "Python",
     "implementation": "numpy.diff",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "version": "1.26.4",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Orders one, two and four on three spectral widths.",
+    "provenance": "n=order; axis=1; divide by delta**order for physical units. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0."
    },
    "secondaries": []
   },
@@ -3292,21 +3346,46 @@
     "id": "python-numpy-gradient",
     "language": "Python",
     "implementation": "numpy.gradient",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "version": "1.26.4",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Both boundary orders on cubic and impulse spectra at three widths.",
+    "provenance": "Pass delta, axis=1 and matching edge_order. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.60902e-15 and relative 6.42248e-14."
    },
    "secondaries": []
   },
   "preprocessing.derivatives.norris_williams": {
    "stochastic": false,
    "primary": {
-    "id": "python-scipy-ndimage-uniform-filter1d-scipy-ndimage-convolve",
+    "id": "python-chemotools-derivative-norriswilliams",
     "language": "Python",
-    "implementation": "scipy.ndimage.uniform_filter1d+scipy.ndimage.convolve1d",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "chemotools.derivative.NorrisWilliams",
+    "version": "c7a53094c3b4ec789e3e4985c5bea95870426298",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Nearest edges, odd window lengths and matching first or second derivative stencils.",
+    "provenance": "profile=chemotools; segment=window_length; gap=gap_size; derivative_order=deriv; delta converts channel differences to physical units. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 1.04551e-11."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "r-prospectr-gapder",
+     "language": "R",
+     "implementation": "prospectr::gapDer",
+     "version": "0.2.8",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Trimmed finite differences of nonoverlapping boxcar averages, with matching odd gap and segment.",
+     "native_compatibility": {
+      "profile": "prospectr"
+     },
+     "note": "9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 2.39061e-12."
+    }
+   ],
+   "retired_composed_references": [
+    "scipy.ndimage.uniform_filter1d+scipy.ndimage.convolve1d"
+   ]
   },
   "preprocessing.derivatives.savitzky_golay": {
    "stochastic": false,
@@ -3321,14 +3400,12 @@
   },
   "preprocessing.derivatives.second_derivative": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-gradient",
-    "language": "Python",
-    "implementation": "numpy.gradient",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. Searched NumPy gradient, SciPy Laplace and finite-difference operators. The native contract applies the same first-gradient rule twice, including the selected boundary scheme at each pass.",
+   "retired_composed_references": [
+    "numpy.gradient"
+   ]
   },
   "preprocessing.feature_selection.flexible_pca": {
    "stochastic": false,
@@ -3354,17 +3431,13 @@
   },
   "preprocessing.feature_selection.spectral_encoding": {
    "stochastic": false,
-   "primary": {
-    "id": "python-spectral-encoding-reference-kind-params",
-    "language": "Python · NumPy / scikit-learn",
-    "implementation": "spectral_encoding_reference(kind, **params)",
-    "basis": "composed-primitives",
-    "draws": "deterministic",
-    "match": [
-     "spectral_encoding_reference"
-    ]
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. Searched NumPy SVD, scikit-learn NMF and published NIR encoding descriptions. Training-dependent wavelength windows, preprocessing and the LVSE/GCU feature mapping require the full encoding algorithm.",
+   "retired_composed_references": [
+    "spectral_encoding_reference",
+    "spectral_encoding_reference(kind, **params)"
+   ]
   },
   "preprocessing.orthogonalization.epo": {
    "stochastic": false,
@@ -3441,13 +3514,19 @@
   "preprocessing.resampling.crop": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-slicing-numpy",
+    "id": "python-numpy-ndarray-getitem",
     "language": "Python",
-    "implementation": "numpy slicing (NumPy)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "numpy.ndarray.__getitem__",
+    "version": "1.26.4",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Three starts and endpoints, including oversized and omitted endpoints, on three widths.",
+    "provenance": "Half-open column slice; end=-1 maps to an omitted endpoint. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "numpy slicing (NumPy)"
+   ]
   },
   "preprocessing.resampling.kbins_discretizer": {
    "stochastic": false,
@@ -3466,8 +3545,11 @@
     "id": "python-numpy-digitize",
     "language": "Python",
     "implementation": "numpy.digitize",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "version": "1.26.4",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Exact edges and adjacent representable values on three fixture widths.",
+    "provenance": "Pass declared increasing edges with right=False. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0."
    },
    "secondaries": []
   },
@@ -3517,14 +3599,12 @@
   },
   "preprocessing.scaling.log_transform": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-log-fitted-offset",
-    "language": "Python",
-    "implementation": "numpy.log (fitted offset)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. Searched NumPy log and Feature-engine LogCpTransformer. The n4m fit uses one global calibration shift and a held-out floor. Feature-engine derives per-column shifts.",
+   "retired_composed_references": [
+    "numpy.log (fitted offset)"
+   ]
   },
   "preprocessing.scaling.normalize": {
    "stochastic": false,
@@ -3586,18 +3666,22 @@
   "preprocessing.scatter.area_normalization": {
    "stochastic": false,
    "primary": {
-    "id": "python-area-normalization-reference-x-method-axis",
-    "language": "Python · NumPy / SciPy",
-    "implementation": "area_normalization_reference(X, *, method, axis)",
-    "basis": "composed-primitives",
+    "id": "r-mdatools-prep-norm",
+    "language": "R",
+    "implementation": "mdatools::prep.norm",
+    "version": "0.16.0",
+    "basis": "established-package",
     "draws": "deterministic",
-    "match": [
-     "numpy.sum",
-     "numpy.abs+numpy.sum",
-     "scipy.integrate.trapezoid"
-    ]
+    "domain": "Signed-sum and absolute-sum profiles with finite nonzero denominators above the native area floor.",
+    "provenance": "method=sum maps to type=sum; method=abs_sum maps to type=area. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.08167e-17 and relative 5.95377e-16."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "area_normalization_reference(X, *, method, axis)",
+    "numpy.abs+numpy.sum",
+    "numpy.sum",
+    "scipy.integrate.trapezoid"
+   ]
   },
   "preprocessing.scatter.correlation_weighted_snv": {
    "stochastic": false,
@@ -3641,36 +3725,62 @@
   },
   "preprocessing.scatter.local_centering": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-mean-paired-local-centering",
-    "language": "Python",
-    "implementation": "numpy.mean (paired local centering)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. Searched NumPy mean, scikit-learn StandardScaler and calibration transfer packages. The paired fit learns the differences of two column means.",
+   "retired_composed_references": [
+    "numpy.mean (paired local centering)"
+   ]
   },
   "preprocessing.scatter.local_snv": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-pad-numpy-lib-stride-tricks-sliding-window-view",
-    "language": "Python",
-    "implementation": "numpy.pad+numpy.lib.stride_tricks.sliding_window_view",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-psnv-psnv",
+    "language": "R",
+    "implementation": "PSNV::psnv",
+    "version": "0.1.0",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "domain": "Odd moving windows with truncated edges and sample standard deviation.",
+    "provenance": "profile=psnv and method=simple. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.0103e-14 and relative 3.41171e-13."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "gnu-octave-psnv-psnv",
+     "language": "GNU Octave",
+     "implementation": "PSNV psnv",
+     "version": "fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "The authors’ MATLAB routine executes in GNU Octave 10.3.0 with the same window or segment count.",
+     "native_compatibility": {
+      "profile": "psnv"
+     },
+     "note": "9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.07969e-14 and relative 1.39493e-12."
+    }
+   ],
+   "retired_composed_references": [
+    "numpy.pad+numpy.lib.stride_tricks.sliding_window_view"
+   ]
   },
   "preprocessing.scatter.localized_msc": {
    "stochastic": false,
    "primary": {
-    "id": "python-scipy-linalg-lstsq-windowed-msc",
-    "language": "Python",
-    "implementation": "scipy.linalg.lstsq (windowed MSC)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "gnu-octave-psnv-pmsc",
+    "language": "GNU Octave",
+    "implementation": "PSNV pmsc",
+    "version": "fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "domain": "Centered overlapping windows truncated at the edges, with a supplied frozen calibration reference.",
+    "provenance": "profile=psnv and window_size=5. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.3376e-12 and relative 5.53063e-12."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "scipy.linalg.lstsq (windowed MSC)"
+   ]
   },
   "preprocessing.scatter.msc": {
    "stochastic": false,
@@ -3710,35 +3820,85 @@
   "preprocessing.scatter.piecewise_msc": {
    "stochastic": false,
    "primary": {
-    "id": "python-scipy-linalg-lstsq-windowed-msc",
-    "language": "Python",
-    "implementation": "scipy.linalg.lstsq (windowed MSC)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-psnv-lmsc",
+    "language": "R",
+    "implementation": "PSNV::lmsc",
+    "version": "0.1.0",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "domain": "Balanced nonoverlapping segments with a supplied calibration reference and nonsingular local scatter fits.",
+    "provenance": "segments=3. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.86517e-13 and relative 6.45096e-13."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "gnu-octave-psnv-lmsc",
+     "language": "GNU Octave",
+     "implementation": "PSNV lmsc",
+     "version": "fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "The authors’ MATLAB routine executes in GNU Octave 10.3.0 with the same window or segment count.",
+     "native_compatibility": {
+      "segments": 3
+     },
+     "note": "3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 9.59233e-14 and relative 1.65548e-12."
+    }
+   ],
+   "retired_composed_references": [
+    "scipy.linalg.lstsq (windowed MSC)"
+   ]
   },
   "preprocessing.scatter.piecewise_snv": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-split-numpy-mean-numpy-std",
-    "language": "Python",
-    "implementation": "numpy.split+numpy.mean+numpy.std",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-psnv-lsnv",
+    "language": "R",
+    "implementation": "PSNV::lsnv",
+    "version": "0.1.0",
+    "basis": "authors-code",
+    "draws": "deterministic",
+    "domain": "Nonoverlapping balanced segments with sample standard deviation.",
+    "provenance": "segments=3. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.33227e-15 and relative 9.68686e-14."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "gnu-octave-psnv-lsnv",
+     "language": "GNU Octave",
+     "implementation": "PSNV lsnv",
+     "version": "fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "The authors’ MATLAB routine executes in GNU Octave 10.3.0 with the same window or segment count.",
+     "native_compatibility": {
+      "segments": 3
+     },
+     "note": "3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0."
+    }
+   ],
+   "retired_composed_references": [
+    "numpy.split+numpy.mean+numpy.std"
+   ]
   },
   "preprocessing.scatter.robust_snv": {
    "stochastic": false,
    "primary": {
-    "id": "python-scipy-stats-median-abs-deviation-numpy-median",
-    "language": "Python",
-    "implementation": "scipy.stats.median_abs_deviation+numpy.median",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-desctools-robscale",
+    "language": "R",
+    "implementation": "DescTools::RobScale",
+    "version": "0.99.60",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Row median and Gaussian-consistent MAD. Uncentered cases have positive MAD; centered cases include a constant row with matching NaN positions.",
+    "provenance": "profile=desctools; pass matching center and scale on transposed spectra; k is fixed to 1.4826. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 4.44089e-16 and relative 2.44331e-16."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "scipy.stats.median_abs_deviation+numpy.median"
+   ]
   },
   "preprocessing.scatter.snv": {
    "stochastic": false,
@@ -3837,13 +3997,19 @@
   "preprocessing.scatter.weighted_snv": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-average-weighted-snv",
+    "id": "python-sklearn-preprocessing-standardscaler",
     "language": "Python",
-    "implementation": "numpy.average (weighted SNV)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "sklearn.preprocessing.StandardScaler",
+    "version": "1.4.2",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Unequal nonnegative wavelength weights, population variance and finite rows above the spread floor.",
+    "provenance": "ddof=0; pass wavelength weights as sample_weight with wavelengths on the observation axis. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 5.0435e-12."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "numpy.average (weighted SNV)"
+   ]
   },
   "preprocessing.signal_conversion.fraction_to_percent": {
    "stochastic": false,
@@ -3870,24 +4036,36 @@
   "preprocessing.signal_conversion.from_kubelka_munk": {
    "stochastic": false,
    "primary": {
-    "id": "python-inverse-kubelka-munk-equation-numpy",
+    "id": "python-color-metrics-ks-to-reflectance",
     "language": "Python",
-    "implementation": "Inverse Kubelka–Munk equation (NumPy)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "color_metrics.KS_to_reflectance",
+    "version": "7a89d494e58b84ac31f31e2ffb4c326f060aabec",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Finite K/S across three spectral shapes and both reflectance output units.",
+    "provenance": "profile=color_matching_ml; is_percent chooses fractional or percent representation. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "Inverse Kubelka–Munk equation (NumPy)"
+   ]
   },
   "preprocessing.signal_conversion.kubelka_munk": {
    "stochastic": false,
    "primary": {
-    "id": "python-kubelka-munk-equation-numpy",
-    "language": "Python",
-    "implementation": "Kubelka–Munk equation (NumPy)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-mdatools-prep-ref2km",
+    "language": "R",
+    "implementation": "mdatools::prep.ref2km",
+    "version": "0.16.0",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Strictly positive fractional reflectance above the native clip level.",
+    "provenance": "Input units declare is_percent; send fractional reflectance to prep.ref2km. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.13687e-13 and relative 6.38649e-16."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "Kubelka–Munk equation (NumPy)"
+   ]
   },
   "preprocessing.signal_conversion.percent_to_fraction": {
    "stochastic": false,
@@ -3903,13 +4081,19 @@
   "preprocessing.signal_conversion.reflectance_from_references": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-preprocessing-minmaxscaler-white-and-dark-ref",
+    "id": "python-sklearn-preprocessing-minmaxscaler",
     "language": "Python",
-    "implementation": "sklearn.preprocessing.MinMaxScaler (white and dark reference rows)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "sklearn.preprocessing.MinMaxScaler",
+    "version": "1.4.2",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Finite white reference strictly above the corresponding dark reference.",
+    "provenance": "Fit on the supplied dark and white standards only; set feature_range=(0, 1) or (0, 100) and clip=False. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 3.69482e-13 and relative 8.13302e-14."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "sklearn.preprocessing.MinMaxScaler (white and dark reference rows)"
+   ]
   },
   "preprocessing.signal_conversion.splice_correction": {
    "stochastic": false,
@@ -4026,14 +4210,12 @@
   },
   "preprocessing.transfer.robust_direct_standardization": {
    "stochastic": false,
-   "primary": {
-    "id": "python-sklearn-linear-model-paired-transfer",
-    "language": "Python",
-    "implementation": "sklearn.linear_model (paired transfer)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. Searched specProc, pycaltransfer and chemotools direct standardization. Iterated residual-norm trimming of paired standards requires a different fit.",
+   "retired_composed_references": [
+    "sklearn.linear_model (paired transfer)"
+   ]
   },
   "preprocessing.transfer.slope_bias": {
    "stochastic": false,
@@ -4071,46 +4253,59 @@
   "preprocessing.wavelets.wavelet_denoise": {
    "stochastic": false,
    "primary": {
-    "id": "python-pywt-wavedec-pywt-threshold-pywt-waverec",
+    "id": "python-skimage-restoration-denoise-wavelet",
     "language": "Python",
-    "implementation": "pywt.wavedec+pywt.threshold+pywt.waverec",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "implementation": "skimage.restoration.denoise_wavelet",
+    "version": "0.25.2",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "One-dimensional VisuShrink with symmetric extension, an explicit feasible level and a finite noise estimate.",
+    "provenance": "profile=skimage; method=VisuShrink; level=wavelet_levels; family=wavelet; matched threshold mode. 12/12 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 7.10543e-15 and relative 5.44398e-16."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "matlab-wden",
+     "language": "MATLAB",
+     "implementation": "wden",
+     "version": "R2026b",
+     "match": [],
+     "evidence": "registry",
+     "status": "unqualified",
+     "draws": "deterministic",
+     "domain": "Universal soft threshold with the finest detail noise estimate. MATLAB Wavelet Toolbox was not available for execution.",
+     "note": "No live numerical comparison recorded."
+    }
+   ],
+   "retired_composed_references": [
+    "pywt.wavedec+pywt.threshold+pywt.waverec"
+   ]
   },
   "preprocessing.wavelets.wavelet_features": {
    "stochastic": false,
-   "primary": {
-    "id": "python-pywt-wavedec-scipy-stats-entropy",
-    "language": "Python",
-    "implementation": "pywt.wavedec+scipy.stats.entropy",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. Searched PyWavelets, wavFeatExt and specProc wavelet_features. None exposed the declared four per-band statistics in one call.",
+   "retired_composed_references": [
+    "pywt.wavedec+scipy.stats.entropy"
+   ]
   },
   "preprocessing.wavelets.wavelet_pca": {
    "stochastic": false,
-   "primary": {
-    "id": "python-pywt-wavedec-sklearn-decomposition",
-    "language": "Python",
-    "implementation": "pywt.wavedec+sklearn.decomposition",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. Searched PyWavelets, scikit-learn PCA, wavFeatExt and MATLAB wmspca. MATLAB uses per-band multiscale denoising with reconstructed spectra. The native method fits PCA on one concatenated DWT coefficient vector.",
+   "retired_composed_references": [
+    "pywt.wavedec+sklearn.decomposition"
+   ]
   },
   "preprocessing.wavelets.wavelet_svd": {
    "stochastic": false,
-   "primary": {
-    "id": "python-pywt-wavedec-sklearn-decomposition",
-    "language": "Python",
-    "implementation": "pywt.wavedec+sklearn.decomposition",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. Searched PyWavelets, scikit-learn TruncatedSVD, wavFeatExt and MATLAB wmulden. The declared fit is an uncentered SVD of the concatenated coefficient bank.",
+   "retired_composed_references": [
+    "pywt.wavedec+sklearn.decomposition"
+   ]
   },
   "selection.bipls": {
    "stochastic": false,

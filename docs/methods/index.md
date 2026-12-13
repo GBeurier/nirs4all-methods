@@ -2,7 +2,7 @@
 
 Every native method in the library, grouped by the `n4m.<role>` namespace (ABI 2.0). Each row links to the method's documentation page and shows its fully-qualified name `n4m.<role>.<sub>...<leaf>`. Parameters, bibliographic sources, mathematical principles, binding signatures, and benchmark rows are on the linked pages. The [current method-science reference index](scientific-references.md) collects every rendered citation and source provenance.
 
-_Total catalogued native methods_: **260**. Additional Python reference
+_Total catalogued native methods_: **261**. Additional Python reference
 surfaces are documented where relevant.
 
 Python facade guides: [AOM calibration contracts](aom_calibration.md), [moment-based fitting and diagnostics](moments.md), [moment sweeps](sweep_run.md), [moment stacks](moment_stack.md), and the [direct Ridge facade](ridge.md).
@@ -153,6 +153,7 @@ model_selection_mixed_effects
 model_selection_normalize_loss
 model_selection_ranking
 model_selection_relative_gain
+models_ensembles_componentwise_boosting
 models_ensembles_moment_stack
 models_neural_multibranch_regressor
 models_pls_pls_regression
@@ -329,9 +330,9 @@ wvc_threshold_select
 | [`snip`](pp_snip.md) | `n4m.transform.baseline.snip` | `n4m.transform.baseline` | C |
 | [`osc`](pp_osc.md) | `n4m.transform.orthogonalization.osc` | `n4m.transform.orthogonalization` | C |
 | [`axis_unit_conversion`](preprocessing_resampling_axis_unit_conversion.md) | `n4m.transform.resampling.axis_unit_conversion` | `n4m.transform.resampling` | Py |
-| [`crop`](pp_crop.md) | `n4m.transform.resampling.crop` | `n4m.transform.resampling` | C |
+| [`crop`](pp_crop.md) | `n4m.transform.resampling.crop` | `n4m.transform.resampling` | C, ref |
 | [`kbins_discretizer`](pp_kbins_disc.md) | `n4m.transform.resampling.kbins_discretizer` | `n4m.transform.resampling` | C |
-| [`range_discretizer`](pp_range_disc.md) | `n4m.transform.resampling.range_discretizer` | `n4m.transform.resampling` | C |
+| [`range_discretizer`](pp_range_disc.md) | `n4m.transform.resampling.range_discretizer` | `n4m.transform.resampling` | C, ref |
 | [`resample_transformer`](pp_resample.md) | `n4m.transform.resampling.resample_transformer` | `n4m.transform.resampling` | C |
 | [`resampler`](pp_resampler.md) | `n4m.transform.resampling.resampler` | `n4m.transform.resampling` | C |
 | [`baseline_center`](pp_baseline.md) | `n4m.transform.scaling.baseline_center` | `n4m.transform.scaling` | C |
@@ -341,38 +342,38 @@ wvc_threshold_select
 | [`row_l2_normalize`](preprocessing_scaling_row_l2_normalize.md) | `n4m.transform.scaling.row_l2_normalize` | `n4m.transform.scaling` | Py |
 | [`simple_scale`](pp_simple_scale.md) | `n4m.transform.scaling.simple_scale` | `n4m.transform.scaling` | C |
 | [`standard_scale`](preprocessing_scaling_standard_scale.md) | `n4m.transform.scaling.standard_scale` | `n4m.transform.scaling` | Py |
-| [`area_normalization`](pp_area.md) | `n4m.transform.scatter.area_normalization` | `n4m.transform.scatter` | C |
+| [`area_normalization`](pp_area.md) | `n4m.transform.scatter.area_normalization` | `n4m.transform.scatter` | C, ref |
 | [`correlation_weighted_snv`](pp_correlation_weighted_snv.md) | `n4m.transform.scatter.correlation_weighted_snv` | `n4m.transform.scatter` | C |
 | [`emsc`](pp_emsc.md) | `n4m.transform.scatter.emsc` | `n4m.transform.scatter` | C |
 | [`local_centering`](pp_local_centering.md) | `n4m.transform.scatter.local_centering` | `n4m.transform.scatter` | C |
-| [`local_snv`](pp_lsnv.md) | `n4m.transform.scatter.local_snv` | `n4m.transform.scatter` | C |
-| [`localized_msc`](pp_localized_msc.md) | `n4m.transform.scatter.localized_msc` | `n4m.transform.scatter` | C |
+| [`local_snv`](pp_lsnv.md) | `n4m.transform.scatter.local_snv` | `n4m.transform.scatter` | C, ref |
+| [`localized_msc`](pp_localized_msc.md) | `n4m.transform.scatter.localized_msc` | `n4m.transform.scatter` | C, ref |
 | [`msc`](pp_msc.md) | `n4m.transform.scatter.msc` | `n4m.transform.scatter` | C |
-| [`piecewise_msc`](pp_piecewise_msc.md) | `n4m.transform.scatter.piecewise_msc` | `n4m.transform.scatter` | C |
-| [`piecewise_snv`](pp_piecewise_snv.md) | `n4m.transform.scatter.piecewise_snv` | `n4m.transform.scatter` | C |
-| [`robust_snv`](pp_rnv.md) | `n4m.transform.scatter.robust_snv` | `n4m.transform.scatter` | C |
+| [`piecewise_msc`](pp_piecewise_msc.md) | `n4m.transform.scatter.piecewise_msc` | `n4m.transform.scatter` | C, ref |
+| [`piecewise_snv`](pp_piecewise_snv.md) | `n4m.transform.scatter.piecewise_snv` | `n4m.transform.scatter` | C, ref |
+| [`robust_snv`](pp_rnv.md) | `n4m.transform.scatter.robust_snv` | `n4m.transform.scatter` | C, ref |
 | [`snv`](pp_snv.md) | `n4m.transform.scatter.snv` | `n4m.transform.scatter` | C |
 | [`vsn`](pp_vsn.md) | `n4m.transform.scatter.vsn` | `n4m.transform.scatter` | C, ref |
-| [`weighted_snv`](pp_weighted_snv.md) | `n4m.transform.scatter.weighted_snv` | `n4m.transform.scatter` | C |
+| [`weighted_snv`](pp_weighted_snv.md) | `n4m.transform.scatter.weighted_snv` | `n4m.transform.scatter` | C, ref |
 | [`fraction_to_percent`](pp_frac_to_pct.md) | `n4m.transform.signal_conversion.fraction_to_percent` | `n4m.transform.signal_conversion` | C |
 | [`from_absorbance`](pp_from_absorbance.md) | `n4m.transform.signal_conversion.from_absorbance` | `n4m.transform.signal_conversion` | C |
-| [`from_kubelka_munk`](preprocessing_signal_conversion_from_kubelka_munk.md) | `n4m.transform.signal_conversion.from_kubelka_munk` | `n4m.transform.signal_conversion` | Py |
-| [`kubelka_munk`](pp_kubelka_munk.md) | `n4m.transform.signal_conversion.kubelka_munk` | `n4m.transform.signal_conversion` | C |
+| [`from_kubelka_munk`](preprocessing_signal_conversion_from_kubelka_munk.md) | `n4m.transform.signal_conversion.from_kubelka_munk` | `n4m.transform.signal_conversion` | Py, ref |
+| [`kubelka_munk`](pp_kubelka_munk.md) | `n4m.transform.signal_conversion.kubelka_munk` | `n4m.transform.signal_conversion` | C, ref |
 | [`percent_to_fraction`](pp_pct_to_frac.md) | `n4m.transform.signal_conversion.percent_to_fraction` | `n4m.transform.signal_conversion` | C |
-| [`reflectance_from_references`](preprocessing_signal_conversion_reflectance_from_references.md) | `n4m.transform.signal_conversion.reflectance_from_references` | `n4m.transform.signal_conversion` | Py |
+| [`reflectance_from_references`](preprocessing_signal_conversion_reflectance_from_references.md) | `n4m.transform.signal_conversion.reflectance_from_references` | `n4m.transform.signal_conversion` | Py, ref |
 | [`signal_type_detector`](utilities_signal_type_detector.md) | `n4m.transform.signal_conversion.signal_type_detector` | `n4m.transform.signal_conversion` | C |
 | [`splice_correction`](preprocessing_signal_conversion_splice_correction.md) | `n4m.transform.signal_conversion.splice_correction` | `n4m.transform.signal_conversion` | Py |
 | [`to_absorbance`](pp_to_absorbance.md) | `n4m.transform.signal_conversion.to_absorbance` | `n4m.transform.signal_conversion` | C |
-| [`derivative`](pp_derivate.md) | `n4m.transform.smoothing.derivative` | `n4m.transform.smoothing` | C |
-| [`first_derivative`](pp_first_derivative.md) | `n4m.transform.smoothing.first_derivative` | `n4m.transform.smoothing` | C |
+| [`derivative`](pp_derivate.md) | `n4m.transform.smoothing.derivative` | `n4m.transform.smoothing` | C, ref |
+| [`first_derivative`](pp_first_derivative.md) | `n4m.transform.smoothing.first_derivative` | `n4m.transform.smoothing` | C, ref |
 | [`gaussian`](pp_gaussian.md) | `n4m.transform.smoothing.gaussian` | `n4m.transform.smoothing` | C |
-| [`norris_williams`](pp_norris_williams.md) | `n4m.transform.smoothing.norris_williams` | `n4m.transform.smoothing` | C |
+| [`norris_williams`](pp_norris_williams.md) | `n4m.transform.smoothing.norris_williams` | `n4m.transform.smoothing` | C, ref |
 | [`savitzky_golay`](pp_savgol.md) | `n4m.transform.smoothing.savitzky_golay` | `n4m.transform.smoothing` | C |
 | [`second_derivative`](pp_second_derivative.md) | `n4m.transform.smoothing.second_derivative` | `n4m.transform.smoothing` | C |
 | [`fck_static`](pp_fck_static.md) | `n4m.transform.specialized.fck_static` | `n4m.transform.specialized` | C |
 | [`haar`](pp_haar.md) | `n4m.transform.wavelet.haar` | `n4m.transform.wavelet` | C |
 | [`wavelet`](pp_wavelet.md) | `n4m.transform.wavelet.wavelet` | `n4m.transform.wavelet` | C |
-| [`wavelet_denoise`](pp_wavelet_denoise.md) | `n4m.transform.wavelet.wavelet_denoise` | `n4m.transform.wavelet` | C |
+| [`wavelet_denoise`](pp_wavelet_denoise.md) | `n4m.transform.wavelet.wavelet_denoise` | `n4m.transform.wavelet` | C, ref |
 | [`wavelet_features`](pp_wavelet_features.md) | `n4m.transform.wavelet.wavelet_features` | `n4m.transform.wavelet` | C |
 | [`wavelet_pca`](pp_wavelet_pca.md) | `n4m.transform.wavelet.wavelet_pca` | `n4m.transform.wavelet` | C |
 | [`wavelet_svd`](pp_wavelet_svd.md) | `n4m.transform.wavelet.wavelet_svd` | `n4m.transform.wavelet` | C |
@@ -425,9 +426,9 @@ wvc_threshold_select
 
 | Method | Fully-qualified name | Namespace | Refs |
 |--------|----------------------|-----------|------|
-| [`pls_lda`](pls_lda.md) | `n4m.estimators.classification.pls_lda` | `n4m.estimators.classification` | C |
+| [`pls_lda`](pls_lda.md) | `n4m.estimators.classification.pls_lda` | `n4m.estimators.classification` | C, ref |
 | [`pls_logistic`](pls_logistic.md) | `n4m.estimators.classification.pls_logistic` | `n4m.estimators.classification` | C |
-| [`pls_qda`](pls_qda.md) | `n4m.estimators.classification.pls_qda` | `n4m.estimators.classification` | C |
+| [`pls_qda`](pls_qda.md) | `n4m.estimators.classification.pls_qda` | `n4m.estimators.classification` | C, ref |
 | [`sparse_pls_da`](sparse_pls_da.md) | `n4m.estimators.classification.sparse_pls_da` | `n4m.estimators.classification` | C, ref |
 | [`mb_pls`](mb_pls.md) | `n4m.estimators.multiblock.mb_pls` | `n4m.estimators.multiblock` | C, Py, ref |
 | [`mb_pls_standardized_simpls`](mb_pls_standardized_simpls.md) | `n4m.estimators.multiblock.mb_pls_standardized_simpls` | `n4m.estimators.multiblock` | Py, ref |
@@ -439,7 +440,7 @@ wvc_threshold_select
 | [`multibranch_regressor`](models_neural_multibranch_regressor.md) | `n4m.estimators.neural.multibranch_regressor` | `n4m.estimators.neural` | Py |
 | [`pls_glm`](pls_glm.md) | `n4m.estimators.regression.glm.pls_glm` | `n4m.estimators.regression.glm` | C |
 | [`gpr_pls`](gpr_pls.md) | `n4m.estimators.regression.kernel.gpr_pls` | `n4m.estimators.regression.kernel` | C |
-| [`kernel_pls`](kernel_pls_rbf.md) | `n4m.estimators.regression.kernel.kernel_pls` | `n4m.estimators.regression.kernel` | C |
+| [`kernel_pls`](kernel_pls_rbf.md) | `n4m.estimators.regression.kernel.kernel_pls` | `n4m.estimators.regression.kernel` | C, ref |
 | [`kernel_pls_rosipal_trejo`](models_pls_kernel_rosipal_trejo.md) | `n4m.estimators.regression.kernel.kernel_pls_rosipal_trejo` | `n4m.estimators.regression.kernel` | ref |
 | [`continuum_regression`](continuum_regression.md) | `n4m.estimators.regression.latent.continuum_regression` | `n4m.estimators.regression.latent` | C, Py, ref |
 | [`cppls`](cppls.md) | `n4m.estimators.regression.latent.cppls` | `n4m.estimators.regression.latent` | C, Py |
@@ -454,7 +455,7 @@ wvc_threshold_select
 | [`ridge`](models_regularized_ridge.md) | `n4m.estimators.regression.regularized.ridge` | `n4m.estimators.regression.regularized` | C, Py |
 | [`ridge_pls`](ridge_pls.md) | `n4m.estimators.regression.regularized.ridge_pls` | `n4m.estimators.regression.regularized` | C, Py |
 | [`robust_pls`](robust_pls.md) | `n4m.estimators.regression.robust.robust_pls` | `n4m.estimators.regression.robust` | C, Py |
-| [`weighted_pls`](weighted_pls.md) | `n4m.estimators.regression.robust.weighted_pls` | `n4m.estimators.regression.robust` | C, Py |
+| [`weighted_pls`](weighted_pls.md) | `n4m.estimators.regression.robust.weighted_pls` | `n4m.estimators.regression.robust` | C, Py, ref |
 | [`fused_sparse_pls`](fused_sparse_pls.md) | `n4m.estimators.regression.sparse.fused_sparse_pls` | `n4m.estimators.regression.sparse` | C |
 | [`group_sparse_pls`](group_sparse_pls.md) | `n4m.estimators.regression.sparse.group_sparse_pls` | `n4m.estimators.regression.sparse` | C, ref |
 | [`sparse_simpls`](sparse_simpls.md) | `n4m.estimators.regression.sparse.sparse_simpls` | `n4m.estimators.regression.sparse` | C |
@@ -533,8 +534,8 @@ wvc_threshold_select
 | [`transfer_metrics`](utilities_transfer_metrics.md) | `n4m.domain_adaptation.metrics.transfer_metrics` | `n4m.domain_adaptation.metrics` | C |
 | [`epo`](pp_epo.md) | `n4m.domain_adaptation.orthogonalization.epo` | `n4m.domain_adaptation.orthogonalization` | C |
 | [`direct_standardization`](pp_direct_standardization.md) | `n4m.domain_adaptation.standardization.direct_standardization` | `n4m.domain_adaptation.standardization` | C |
-| [`ds`](ds.md) | `n4m.domain_adaptation.standardization.ds` | `n4m.domain_adaptation.standardization` | C |
-| [`pds`](pds.md) | `n4m.domain_adaptation.standardization.pds` | `n4m.domain_adaptation.standardization` | C |
+| [`ds`](ds.md) | `n4m.domain_adaptation.standardization.ds` | `n4m.domain_adaptation.standardization` | C, ref |
+| [`pds`](pds.md) | `n4m.domain_adaptation.standardization.pds` | `n4m.domain_adaptation.standardization` | C, ref |
 | [`piecewise_direct_standardization`](pp_piecewise_direct_standardization.md) | `n4m.domain_adaptation.standardization.piecewise_direct_standardization` | `n4m.domain_adaptation.standardization` | C |
 | [`robust_direct_standardization`](pp_robust_direct_standardization.md) | `n4m.domain_adaptation.standardization.robust_direct_standardization` | `n4m.domain_adaptation.standardization` | C |
 | [`slope_bias`](pp_slope_bias.md) | `n4m.domain_adaptation.standardization.slope_bias` | `n4m.domain_adaptation.standardization` | C |
@@ -558,7 +559,8 @@ wvc_threshold_select
 | [`aom_operator_pls_stack`](aom_operator_pls_stack.md) | `n4m.ensemble.aom_operator_pls_stack` | `n4m.ensemble` | C, Py |
 | [`aom_ridge_blender`](aom_ridge_blender.md) | `n4m.ensemble.aom_ridge_blender` | `n4m.ensemble` | C, Py |
 | [`bagging_pls`](bagging_pls.md) | `n4m.ensemble.bagging_pls` | `n4m.ensemble` | C |
-| [`boosting_pls`](boosting_pls.md) | `n4m.ensemble.boosting_pls` | `n4m.ensemble` | C, ref |
+| [`boosting_pls`](boosting_pls.md) | `n4m.ensemble.boosting_pls` | `n4m.ensemble` | C |
+| [`componentwise_boosting`](models_ensembles_componentwise_boosting.md) | `n4m.ensemble.componentwise_boosting` | `n4m.ensemble` | ref |
 | [`linear_ridge_grid`](aom_pop_linear_ridge_grid.md) | `n4m.ensemble.linear_ridge_grid` | `n4m.ensemble` | Py |
 | [`linear_ridge_stack`](aom_pop_linear_ridge_stack.md) | `n4m.ensemble.linear_ridge_stack` | `n4m.ensemble` | Py |
 | [`linear_stack_compress`](aom_pop_linear_stack_compress.md) | `n4m.ensemble.linear_stack_compress` | `n4m.ensemble` | C, Py |

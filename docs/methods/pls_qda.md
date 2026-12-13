@@ -1,6 +1,7 @@
 # `pls_qda` — PLS-QDA
 
 _Group_: **Classification & GLM** · _Registry tolerance_: `1e-06`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -41,6 +42,21 @@ SIMPLS fits centered one-hot targets. The QDA head uses empirical class priors a
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
+## Qualification
+
+Primary reference: rchemo::plsqda 0.1-4.
+Resolved one-hot PLS2 scores, proportional priors, no X or Y scaling and nonsingular class covariance estimates.
+
+[Package source or manual](https://github.com/cran/rchemo/blob/0.1-4/R/plsprobda.R)
+
+profile=rchemo; nlv=n_components; prior=prop; Xscaling=Yscaling=none. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.94289e-15 and relative 4.42812e-14.
+
+Two 50 × 14 calibration designs, three ordered classes with unequal counts and one to three components.
+Held-out posterior matrix in sorted class order.
+
+6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.94289e-15 and relative 4.42812e-14.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ### API and bindings
 
@@ -61,9 +77,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · sklearn) — `scikit-learn` 1.4.2 · diagnostic comparison — sklearn PLSRegression(scale=False) and unregularized QuadraticDiscriminantAnalysis.predict_proba. Scikit-learn uses NIPALS to construct the latent space.
-
-- 📐 **`ref.r_pls_mass`** (R · r) — `pls+MASS` 2.8.5+7.3.60.0.1 · strict (rmse_rel ≤ 1e-06) — R pls::simpls.fit on centered one-hot targets and MASS::qda with empirical priors and moment-based class covariance.
+- Qualification is declared in the method's qualification section.
 
 :::
 

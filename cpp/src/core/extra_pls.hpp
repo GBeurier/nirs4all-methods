@@ -123,7 +123,13 @@ struct WeightedPlsResult {
     const n4m_matrix_view_t& X,
     const n4m_matrix_view_t& Y,
     const std::vector<double>& sample_weights,
-    WeightedPlsResult& out);
+    WeightedPlsResult& out,
+    std::int64_t ikpls_ddof = -1);
+
+[[nodiscard]] n4m_status_t ikpls_weighted_result(
+    n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* Y, const double* weights, std::int64_t weight_count,
+    std::int64_t ddof, n4m_method_result_t** out);
 
 // Robust PLS: partial robust M-regression (chemometrics::prm) on X and y
 // centred with medians and optionally scaled by R-compatible MAD.
@@ -275,9 +281,20 @@ void predict_pls_cox(const PlsCoxResult& model, const n4m_matrix_view_t& X,
 
 // ---- Calibration transfer + MIR-PLS + missing-aware NIPALS -------------
 
+enum class PdsProfile { Native, SpectralPredict, Chemotools, SpecProc };
+
+struct PdsOptions {
+    PdsProfile profile{PdsProfile::Native};
+    std::int32_t n_components{2};
+    bool scale{true};
+    double blend{0.0};
+};
+
 struct PdsResult {
     std::int32_t window_half_width{0};
-    std::vector<double> transformation;     // (window × p_target) × p_source
+    PdsOptions options;
+    std::vector<double> transformation;     // p_target × p_source
+    std::vector<double> bias;
 };
 
 [[nodiscard]] n4m_status_t fit_pds(
@@ -285,7 +302,8 @@ struct PdsResult {
     const n4m_matrix_view_t& X_source,
     const n4m_matrix_view_t& X_target,
     std::int32_t window_half_width,
-    PdsResult& out);
+    PdsResult& out,
+    PdsOptions options = {});
 
 // Maps source rows to the target space: X @ transformation' (n × p_target).
 // N4M_ERR_SHAPE_MISMATCH when X does not have the source width.
@@ -304,6 +322,10 @@ struct DsResult {
     const n4m_matrix_view_t& X_source,
     const n4m_matrix_view_t& X_target,
     DsResult& out);
+
+[[nodiscard]] n4m_status_t fit_ds_svd(
+    Context& ctx, const n4m_matrix_view_t& X_source, const n4m_matrix_view_t& X_target,
+    bool center, std::int32_t n_components, double tolerance, DsResult& out);
 
 // Maps source rows to the target space: X @ transformation + bias.
 // N4M_ERR_SHAPE_MISMATCH when X does not have the source width.

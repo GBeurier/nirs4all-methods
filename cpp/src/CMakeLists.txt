@@ -118,6 +118,7 @@ core/estimator/statistics_procedures.cpp
     core/optimization/pruners.cpp
     core/operator_bank.cpp
     core/gating_strategy.cpp
+    core/componentwise_boosting.cpp
     core/extra_pls.cpp
     core/kernel_pls.cpp
     core/multiblock_extensions.cpp

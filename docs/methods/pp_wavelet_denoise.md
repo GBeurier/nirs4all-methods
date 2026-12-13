@@ -70,6 +70,24 @@ The ABI-2 implementation is the `n4m_transform_wavelet_denoise_*` lifecycle in l
 
 https://doi.org/10.1093/biomet/81.3.425; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/wavelets/wavelet_denoise.c
 
+## Qualification
+
+Primary reference: skimage.restoration.denoise_wavelet 0.25.2.
+One-dimensional VisuShrink with symmetric extension, an explicit feasible level and a finite noise estimate.
+
+[Package source or manual](https://scikit-image.org/docs/0.25.x/api/skimage.restoration.html#skimage.restoration.denoise_wavelet)
+
+profile=skimage; method=VisuShrink; level=wavelet_levels; family=wavelet; matched threshold mode. 12/12 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 7.10543e-15 and relative 5.44398e-16.
+
+- Secondary: wden R2026b (`unqualified`). Universal soft threshold with the finest detail noise estimate. MATLAB Wavelet Toolbox was not available for execution.
+  No live numerical comparison recorded.
+
+Three spectral widths, Haar, db4, sym4 and coif1, two decomposition levels and soft thresholding.
+All denoised samples, including odd widths.
+
+12/12 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 7.10543e-15 and relative 5.44398e-16.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ---
 

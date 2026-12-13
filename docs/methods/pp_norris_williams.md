@@ -59,6 +59,24 @@ The ABI-2 implementation is the `n4m_transform_norris_williams_*` lifecycle in l
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/derivatives/norris_williams.c; https://www.cerealsgrains.org/publications/cc/backissues/1984/Documents/61_158.pdf
 
+## Qualification
+
+Primary reference: chemotools.derivative.NorrisWilliams c7a53094c3b4ec789e3e4985c5bea95870426298.
+Nearest edges, odd window lengths and matching first or second derivative stencils.
+
+[Package source or manual](https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/derivative/_norris_william.py)
+
+profile=chemotools; segment=window_length; gap=gap_size; derivative_order=deriv; delta converts channel differences to physical units. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 1.04551e-11.
+
+- Secondary: prospectr::gapDer 0.2.8 (`equivalent-on-domain`). Trimmed finite differences of nonoverlapping boxcar averages, with matching odd gap and segment.
+  9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 2.39061e-12.
+
+Campaign cubic, boundary impulse and spectra at three widths. First and second derivatives.
+Full row width after nearest-edge convolution.
+
+6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 1.04551e-11.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ---
 

@@ -54,6 +54,16 @@ The ABI-2 implementation is the `n4m_transform_local_centering_*` lifecycle in l
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
+## Qualification
+
+No published implementation verified. Searched NumPy mean, scikit-learn StandardScaler and calibration transfer packages. The paired fit learns the differences of two column means.
+
+A known paired mean translation is added to held-out spectra.
+The complete analytic invariant of the fixture.
+
+Compare to the stated analytic result within the tolerance asserted by the witness.
+`bindings/python/tests/test_catalog_analytic_profiles.py:test_local_centering_uses_paired_training_means`
+
 
 ---
 

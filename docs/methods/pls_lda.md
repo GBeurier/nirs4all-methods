@@ -1,6 +1,7 @@
 # `pls_lda` — PLS-LDA
 
 _Group_: **Classification & GLM** · _Registry tolerance_: `1e-08`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -45,6 +46,21 @@ The public estimator centers X and the one-hot response, extracts unscaled SIMPL
 
 Current implementation: [cpp/src/core/pls_lda.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pls_lda.cpp).
 
+## Qualification
+
+Primary reference: rchemo::plslda 0.1-4.
+Resolved one-hot PLS2 scores, proportional priors, no X or Y scaling and nonsingular class covariance estimates.
+
+[Package source or manual](https://github.com/cran/rchemo/blob/0.1-4/R/plsprobda.R)
+
+profile=rchemo; nlv=n_components; prior=prop; Xscaling=Yscaling=none. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+
+Two 50 × 14 calibration designs, three ordered classes with unequal counts and one to three components.
+Held-out class labels in the sorted label encoding.
+
+6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ### API and bindings
 
@@ -65,9 +81,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · sklearn) — `scikit-learn` 1.4.2 · diagnostic comparison — Scikit-learn PLSRegression uses NIPALS with its default iteration tolerance. The public Methods PLS-LDA profile uses SIMPLS.
-
-- 📐 **`ref.r_pls_mass`** (R · r) — `pls+MASS` 2.8.5+7.3.60.0.1 · strict (rmse_rel ≤ 1e-08) — R pls::simpls.fit fits centered one-hot targets, then MASS::lda estimates the shared within-class covariance and empirical priors.
+- Qualification is declared in the method's qualification section.
 
 :::
 

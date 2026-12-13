@@ -1,6 +1,7 @@
 # `boosting_pls` — Boosting PLS
 
 _Group_: **Ensemble** · _Registry tolerance_: `1e-10`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -36,7 +37,7 @@ Stagewise fitting of linear PLS base learners to residuals when shrinkage across
 
 The summed coefficient matrices define one linear predictor; the estimator cannot recover nonlinear X--Y relations. `n_estimators`, `learning_rate` and `n_components` must be tuned on validation data inside the training folds, since the number of stages and the learning rate regularize the fit. Every stage reuses all training rows (there is no resampling), and X and Y are centred but not scaled.
 
-Reference implementations and parity. Primary reference: R `pls::simpls.fit` 2.8.5 (Liland, Mevik and Wehrens) applied by the adapter to the centred successive residuals with the same shrinkage update; this is composed from a published SIMPLS primitive and no published boosting-PLS package was used. The anchored campaign compared it with the SDK results in 8 scopes, all within the budget $|a-b|\le10^{-12}+10^{-10}|b|$, with a largest difference of 9.1e-16. Out of scope for equivalence: R `mboost::glmboost` 2.9-11 implements component-wise gradient boosting with one linear base learner per variable. Boosting PLS fits a PLS regression of the residuals at every step. Earlier different-algorithm controls found held-out prediction differences up to 0.73 across four designs. It is therefore a related method, not a reference for this estimator. No open decision. Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.ensembles.boosting_pls`.
+The rank-one analytic witness gives a geometric residual reduction at each shrunken stage. The componentwise boosting page documents the separate single-channel calibration method.
 
 ### Implementation
 
@@ -45,6 +46,16 @@ Reference implementations and parity. Primary reference: R `pls::simpls.fit` 2.8
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+
+## Qualification
+
+No published implementation verified. Searched the Zhang–Xu–Massart paper and its supporting material, libPLS, mdatools and mboost. The latter is verified under the separate componentwise boosting method.
+
+On a centered rank-one calibration, the residual slope after M updates is β(1−ν)^M.
+The complete analytic invariant of the fixture.
+
+Compare to the stated analytic result within the tolerance asserted by the witness.
+`bindings/python/tests/test_s17a_analytic_witnesses.py:test_boosting_pls_geometric_shrinkage_on_an_exact_rank_one_design`
 
 
 ### API and bindings
@@ -66,9 +77,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_mboost`** (R · mboost) — `mboost` 2.9-11 · diagnostic comparison — R `mboost::glmboost(family=Gaussian())` uses univariate linear weak learners. Methods fits PLS weak learners.
-
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-10) — R pls::simpls.fit fits each centered residual before the shrinkage update.
+- Qualification is declared in the method's qualification section.
 
 :::
 

@@ -57,6 +57,21 @@ The ABI-2 implementation is the `n4m_transform_range_discretizer_*` lifecycle in
 
 https://numpy.org/doc/stable/reference/generated/numpy.digitize.html; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/resampling/range_discretizer.c
 
+## Qualification
+
+Primary reference: numpy.digitize 1.26.4.
+Exact edges and adjacent representable values on three fixture widths.
+
+[Package source or manual](https://numpy.org/doc/1.26/reference/generated/numpy.digitize.html)
+
+Pass declared increasing edges with right=False. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+
+Exact edges and adjacent representable values on three fixture widths.
+Entire output matrix.
+
+9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ---
 

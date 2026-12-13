@@ -219,6 +219,25 @@ std::vector<std::pair<std::int64_t, std::int64_t>> intervals(std::int64_t cols,
     return out;
 }
 
+bool scatter_bands(std::int64_t cols, std::int32_t width, std::int32_t segments,
+                   std::vector<std::pair<std::int64_t, std::int64_t>>& out) {
+    if (segments == 0) {
+        out = intervals(cols, width, width);
+        return true;
+    }
+    if (segments > cols / 2) return false;
+    out.clear();
+    const std::int64_t base = cols / segments;
+    const std::int64_t extra = cols % segments;
+    std::int64_t start = 0;
+    for (std::int32_t i = 0; i < segments; ++i) {
+        const auto end = start + base + (i < extra ? 1 : 0);
+        out.emplace_back(start, end);
+        start = end;
+    }
+    return true;
+}
+
 double shift_sample(const double* row, std::int64_t cols, std::int64_t j,
                     int shift) {
     const double pos = static_cast<double>(j) - static_cast<double>(shift);
@@ -865,6 +884,7 @@ n4m_status_t weighted_snv_load(VectorWeightsState& s, n4m_state_reader_t*,
 struct PiecewiseSNVState {
     bool fitted = false;
     std::int32_t window = 32;
+    std::int32_t segments = 0;
     std::int32_t ddof = 0;
     double eps = 1e-12;
     std::int64_t features = 0;
@@ -876,7 +896,7 @@ n4m_status_t piecewise_snv_fit(PiecewiseSNVState& s, const n4m_matrix_view_t& x_
     n4m_status_t st = require_f64_rowmajor(x_v, x);
     if (st != N4M_OK) return st;
     s.features = x.cols;
-    s.bands = intervals(x.cols, s.window, s.window);
+    if (!scatter_bands(x.cols, s.window, s.segments, s.bands)) return N4M_ERR_INVALID_ARGUMENT;
     s.fitted = true;
     return N4M_OK;
 }
@@ -889,7 +909,7 @@ n4m_status_t piecewise_snv_save(const PiecewiseSNVState&, n4m_state_writer_t*) {
 n4m_status_t piecewise_snv_load(PiecewiseSNVState& s, n4m_state_reader_t*,
                                 std::int64_t n_features) {
     s.features = n_features;
-    s.bands = intervals(n_features, s.window, s.window);
+    if (!scatter_bands(n_features, s.window, s.segments, s.bands)) return N4M_ERR_CORRUPT_BUFFER;
     s.fitted = true;
     return N4M_OK;
 }
@@ -938,6 +958,8 @@ struct MSCState {
     bool localized = false;
     bool has_reference = false;
     std::int32_t window = 32;
+    std::int32_t segments = 0;
+    bool psnv_localized = false;
     double eps = 1e-12;
     std::int64_t features = 0;
     std::vector<double> initial_reference;
@@ -964,7 +986,8 @@ n4m_status_t msc_fit(MSCState& s, const n4m_matrix_view_t& x_v) {
         }
         for (double& v : s.reference) v /= static_cast<double>(x.rows);
     }
-    s.bands = intervals(x.cols, s.window, s.window);
+    if ((s.psnv_localized && s.window > x.cols) ||
+        !scatter_bands(x.cols, s.window, s.segments, s.bands)) return N4M_ERR_INVALID_ARGUMENT;
     s.fitted = true;
     return N4M_OK;
 }
@@ -993,6 +1016,14 @@ void apply_msc_segment(const MatrixIn& x, MatrixOut& out, const MSCState& s,
         const double rc = s.reference[j] - ref_mean;
         denom += rc * rc;
         numer += (at(x, row_idx, j) - row_mean) * rc;
+    }
+    if (s.psnv_localized) {
+        const double ratio = denom / numer;
+        const double factor = std::isfinite(ratio) ? ratio : 0.0;
+        for (std::size_t j = write_lo_sz; j < write_hi_sz; ++j) {
+            out.data[row_major(row_sz, out_cols, j)] = (at(x, row_idx, j) - row_mean) * factor + ref_mean;
+        }
+        return;
     }
     const double slope = numer / std::max(denom, s.eps);
     const double intercept = row_mean - slope * ref_mean;
@@ -1048,7 +1079,8 @@ n4m_status_t msc_load(MSCState& s, n4m_state_reader_t* r, std::int64_t n_feature
         return N4M_ERR_CORRUPT_BUFFER;
     }
     s.features = n_features;
-    s.bands = intervals(n_features, s.window, s.window);
+    if ((s.psnv_localized && s.window > n_features) ||
+        !scatter_bands(n_features, s.window, s.segments, s.bands)) return N4M_ERR_CORRUPT_BUFFER;
     s.fitted = true;
     return N4M_OK;
 }
@@ -1656,6 +1688,23 @@ DEFINE_STATE_IO(vsn, n4m_pp_vsn_handle_t, vsn)
 DEFINE_STATE_IO(piecewise_snv, n4m_pp_piecewise_snv_handle_t, piecewise_snv)
 DEFINE_STATE_IO(piecewise_msc, n4m_pp_piecewise_msc_handle_t, msc)
 DEFINE_STATE_IO(localized_msc, n4m_pp_localized_msc_handle_t, msc)
+
+void configure_psnv(n4m_pp_piecewise_msc_handle_t* h, int32_t segments) {
+    h->s.segments = segments;
+}
+
+void configure_psnv(n4m_pp_piecewise_snv_handle_t* h, int32_t segments) {
+    h->s.segments = segments;
+    if (segments > 0) {
+        h->s.ddof = 1;
+        h->s.eps = 0.0;
+    }
+}
+
+void configure_psnv(n4m_pp_localized_msc_handle_t* h) {
+    h->s.psnv_localized = true;
+}
+
 DEFINE_STATE_IO(xcorr_align, n4m_pp_xcorr_align_handle_t, align)
 DEFINE_STATE_IO(icoshift_align, n4m_pp_icoshift_align_handle_t, align)
 DEFINE_STATE_IO(dtw_align, n4m_pp_dtw_align_handle_t, align)

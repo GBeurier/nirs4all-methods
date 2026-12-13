@@ -58,6 +58,21 @@ The ABI-2 implementation is the `n4m_transform_weighted_snv_*` lifecycle in libn
 
 https://doi.org/10.1366/0003702894202201; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L526-L635
 
+## Qualification
+
+Primary reference: sklearn.preprocessing.StandardScaler 1.4.2.
+Unequal nonnegative wavelength weights, population variance and finite rows above the spread floor.
+
+[Package source or manual](https://scikit-learn.org/1.4/modules/generated/sklearn.preprocessing.StandardScaler.html)
+
+ddof=0; pass wavelength weights as sample_weight with wavelengths on the observation axis. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 5.0435e-12.
+
+Three campaign designs with quadratically varying wavelength weights, including zero.
+Full standardized held-out spectra.
+
+3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 5.0435e-12.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ---
 

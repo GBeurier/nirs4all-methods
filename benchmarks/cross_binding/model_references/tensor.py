@@ -130,36 +130,16 @@ def native_npls(X, y, Xt, ncomp):
     }
 
 
-def tensorly_parafac(X, y, Xt, ncomp):
-    """PARAFAC of the calibration tensor (without the response) and OLS of y on its sample factors."""
-    import tensorly
-    from tensorly.decomposition import parafac
-
-    mean = X.mean(axis=0)
-    tensorly.set_backend("numpy")
-    weights, factors = parafac(
-        X - mean, rank=ncomp, init="svd", n_iter_max=2000, tol=1e-12, random_state=0
-    )
-    scores = factors[0] * weights
-    design = np.column_stack([np.ones(len(y)), scores])
-    coefficient = np.linalg.lstsq(design, y, rcond=None)[0]
-    # held-out sample factors: least squares projection on the fitted mode loadings
-    loading = np.einsum("jr,kr->jkr", factors[1], factors[2]).reshape(-1, ncomp)
-    new = np.linalg.lstsq(loading, (Xt - mean).reshape(len(Xt), -1).T, rcond=None)[0].T
-    prediction = np.column_stack([np.ones(len(Xt)), new * 1.0]) @ coefficient
-    return {
-        "outputs": {"predictions": prediction},
-        "versions": {"tensorly": py_version("tensorly")},
-    }
-
-
 def tensorly_cp_plsr(X, y, Xt, ncomp):
     """Supervised multilinear PLS through TensorLy's published estimator."""
     version = py_version("tensorly")
     from tensorly.regression import CP_PLSR
 
     prediction = CP_PLSR(ncomp).fit(X, y).predict(Xt)
-    return {"outputs": {"predictions": prediction.ravel()}, "versions": {"tensorly": version}}
+    return {
+        "outputs": {"predictions": prediction.ravel()},
+        "versions": {"tensorly": version},
+    }
 
 
 def tensor_pls_cases():
@@ -180,20 +160,6 @@ def tensor_pls_cases():
                 "n_components=Fac; mode_j, mode_k are the tensor mode sizes of the flattened "
                 "matrix (row-major flattening j * K + k); one response; calibration centring of "
                 "X across samples and of y restored after npred",
-            )
-            yield Case(
-                method,
-                "python-tensorly",
-                "secondary",
-                "Python tensorly.decomposition.parafac + least squares on the sample factors",
-                f"40x6x5-seed{seed}-k{ncomp}",
-                lambda X=X, y=y, Xt=Xt, k=ncomp: tensorly_parafac(X, y, Xt, k),
-                lambda X=X, y=y, Xt=Xt, k=ncomp: native_npls(X, y, Xt, k),
-                {"predictions": "predictions"},
-                {"n_components": ncomp, "mode_j": X.shape[1], "mode_k": X.shape[2]},
-                "rank=n_components; PARAFAC of the centred calibration tensor without the "
-                "response; the response is regressed on the sample factors and held-out rows are "
-                "projected on the fitted mode loadings by least squares",
             )
             yield Case(
                 method,

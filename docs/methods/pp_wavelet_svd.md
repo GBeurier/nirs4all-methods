@@ -59,6 +59,16 @@ The ABI-2 implementation is the `n4m_transform_wavelet_svd_*` lifecycle in libn4
 
 https://doi.org/10.1109/34.192463; https://doi.org/10.1007/BF02288367; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/wavelets/wavelet_svd.c
 
+## Qualification
+
+No published implementation verified. Searched PyWavelets, scikit-learn TruncatedSVD, wavFeatExt and MATLAB wmulden. The declared fit is an uncentered SVD of the concatenated coefficient bank.
+
+An orthonormal nonredundant transform preserves the uncentered sample Gram matrix and singular values.
+The complete analytic invariant of the fixture.
+
+Compare to the stated analytic result within the tolerance asserted by the witness.
+`bindings/python/tests/test_s17a_analytic_witnesses.py:test_orthonormal_wavelet_decomposition_preserves_the_sample_gram`
+
 
 ---
 

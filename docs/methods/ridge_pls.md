@@ -1,6 +1,7 @@
 # `ridge_pls` — Ridge-augmented PLS
 
 _Group_: **Regularised** · _Registry tolerance_: `1e-08`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -47,6 +48,16 @@ The fit honours the requested centring and scaling for X and Y and the selected 
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
+## Qualification
+
+No published implementation verified. Searched scikit-learn PLSRegression, plsgenomics rpls and dual.spls. The augmented design, zero-augmented target and rank-truncated SIMPLS fit form this method.
+
+A centered rank-one design yields slope xᵀy/(xᵀx + λ).
+The complete analytic invariant of the fixture.
+
+Compare to the stated analytic result within the tolerance asserted by the witness.
+`bindings/python/tests/test_s17a_analytic_witnesses.py:test_ridge_pls_rank_one_shrinks_the_slope`
+
 
 ### API and bindings
 
@@ -74,7 +85,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-08) — Ridge-augmented PLS via sklearn PLSRegression on the centred (X aug, Y aug) matrices, mirrored so that sklearn does not re-centre the augmented design.
+- Qualification is declared in the method's qualification section.
 
 :::
 

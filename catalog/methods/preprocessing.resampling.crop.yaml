@@ -21,17 +21,23 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "NumPy"
+      version: "1.26.4"
+      function: "numpy.ndarray.__getitem__"
+      doi_or_url: "https://numpy.org/doc/1.26/user/basics.indexing.html"
+      publication_ref: "NumPy"
   tolerances: []
   profiles:
-    - id: "scoped_numerical_reference_v1"
+    - id: "s17a_published_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "NumPy half-open column indexing with clipping at the input width."
-      scenario: "Three noncontiguous matrices with bounded, open-ended, and overlong column intervals."
-      output: "All cropped columns in their input row and column order."
-      metric: "Exact array equality."
-      test: "bindings/python/tests/test_catalog_resampling_references.py:test_crop_numpy"
+      reference: "numpy.ndarray.__getitem__ 1.26.4 (Python)."
+      scenario: "Three starts and endpoints, including oversized and omitted endpoints, on three widths."
+      output: "Entire output matrix."
+      metric: "9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0."
+      test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
+
 bench:
   bench_id: "preprocessing.resampling.crop"
   registry_entry: null

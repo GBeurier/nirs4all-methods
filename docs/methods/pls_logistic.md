@@ -1,6 +1,7 @@
 # `pls_logistic` — PLS-logistic regression
 
 _Group_: **Classification & GLM** · _Registry tolerance_: `1e-08`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -41,6 +42,16 @@ Probabilities are produced by the multinomial softmax head in `cpp/src/core/pls_
 
 Current implementation: [cpp/src/core/pls_logistic.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pls_logistic.cpp).
 
+## Qualification
+
+No published implementation verified. Searched plsRglm and Bioconductor gpls. Both implement PLS–GLM fitting procedures rather than multinomial logistic regression on a fixed SIMPLS score matrix with a free intercept and slope penalty.
+
+Baseline logit equals zero and posterior probabilities sum to one.
+The complete analytic invariant of the fixture.
+
+Compare to the stated analytic result within the tolerance asserted by the witness.
+`bindings/python/tests/test_s17a_analytic_witnesses.py:test_pls_logistic_baseline_and_posterior_normalization`
+
 
 ### API and bindings
 
@@ -61,9 +72,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_scikit_learn`** (python · sklearn) — `scikit-learn` 1.4.2 · diagnostic comparison — sklearn `PLSRegression -> LogisticRegression` pipeline. Scikit-learn uses NIPALS scores and a class-symmetric penalty. Its decision scores are expressed relative to class zero.
-
-- 📐 **`ref.python_scipy`** (python · python) — `scipy` 1.11.4 · strict (rmse_rel ≤ 1e-08) — Independent SIMPLS rotations followed by scipy.optimize.root on the baseline-class softmax score equations. The slope penalty is 1e-4 and intercepts are free.
+- Qualification is declared in the method's qualification section.
 
 :::
 

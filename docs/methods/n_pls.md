@@ -1,6 +1,7 @@
 # `n_pls` — N-way PLS (trilinear PLS, Bro 1996)
 
 _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-06`
+ · _Parity reference_: **published reference, recorded draws** (N-way Toolbox 3.5 npls + npred)
 
 ## Description
 
@@ -51,8 +52,7 @@ Use for three-way spectra when preserving each measurement mode is important for
 
 On two 40 × 6 × 5 tensors with one response, one to three components and 12 held-out rows,
 all six comparisons passed with the N-way Toolbox (maximum absolute 1.8e-15) and TensorLy
-CP-PLSR (2.67e-15 absolute, 2.97e-14 relative). PARAFAC followed by OLS passed zero of those
-six cells, with maximum absolute error 2.80. <a href="../divergence-register.html#npls-tensorly-unsupervised-factors">TensorLy unsupervised factor divergence</a>.
+CP-PLSR (2.67e-15 absolute, 2.97e-14 relative).
 
 ### Implementation
 
@@ -68,10 +68,8 @@ its predictions. The toolbox archive has SHA-256
 [authors'
 N-way Toolbox page](https://ucphchemometrics.com/n-way-toolbox/).
 
-The same n4m settings reproduce supervised TensorLy 0.10.0 `regression.CP_PLSR` on the
-single-response domain. TensorLy `decomposition.parafac` followed by OLS is out of scope for
-equivalence because it first fits response-independent tensor factors.
-The in-tree NumPy NPLS control uses the same two-SVD construction.
+The same n4m settings reproduce supervised TensorLy 0.10.0 `regression.CP_PLSR`
+on the single-response domain.
 
 ### Sources and provenance
 
@@ -97,9 +95,11 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_numpy`** (python · python) — `numpy` 1.26.4 · strict (rmse_rel ≤ 1e-06) — An independent NumPy reconstruction using two singular decompositions per supervised component and direct sequential score deflation.
+- 📐 **Primary** — N-way Toolbox 3.5 npls + npred (Octave, authors-code): Bro and Andersson, N-way Toolbox 3.5 (University of Copenhagen, GPL), run in GNU Octave 10.3.0; archive fetched from ucphchemometrics.com and pinned by SHA-256. The native and published calls use the same calibration matrix.
 
-- 📐 **`ref.python_tensorly`** (python · tensorly) — `tensorly` 0.9.0 · diagnostic comparison — Related Python tensorly PARAFAC + OLS on sample loadings. The native N-PLS projection is supervised.
+- **Secondary** — TensorLy CP_PLSR (supervised) (Python) · `equivalent-on-domain` · not run: Centered three-way predictors and a single response, one to three components, using stock CP_PLSR defaults on the two recorded tensors.
+
+- **Parity evidence** — Per-element absolute 1e-12 plus relative 1e-10 of the reference. Largest measured difference 1.8e-15 absolute and 3.0e-14 relative; every cell is inside the budget. Several responses are not compared: the toolbox deflates only Y and extracts jointly, the native extracts with two successive SVDs. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

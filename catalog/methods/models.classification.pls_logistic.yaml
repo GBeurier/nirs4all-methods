@@ -20,6 +20,16 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "s17a_analytic_v1"
+      operation: "fit_predict"
+      kind: "analytic_witness"
+      reference: "Closed-form result for the declared native contract."
+      scenario: "Baseline logit equals zero and posterior probabilities sum to one."
+      output: "The complete analytic invariant of the fixture."
+      metric: "Compare to the stated analytic result within the tolerance asserted by the witness."
+      test: "bindings/python/tests/test_s17a_analytic_witnesses.py:test_pls_logistic_baseline_and_posterior_normalization"
+
 bench:
   bench_id: "models.classification.pls_logistic"
   registry_entry: null

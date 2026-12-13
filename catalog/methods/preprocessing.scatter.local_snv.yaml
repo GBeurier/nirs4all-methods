@@ -20,24 +20,36 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "PSNV"
+      version: "0.1.0"
+      function: "PSNV::psnv"
+      doi_or_url: "https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/R/R/psnv.R"
+      publication_ref: "Giglio et al. 2026"
+    - library: "PSNV"
+      version: "fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc"
+      function: "PSNV psnv"
+      doi_or_url: "https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/Matlab/psnv.m"
+      publication_ref: "PSNV"
   tolerances: []
   profiles:
-    - id: "scoped_numerical_reference_v1"
+    - id: "s17a_published_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "NumPy pad and sliding_window_view with standard population variance in each centered window."
-      scenario: "Reflect, edge and constant padding with widths 3, 7 and 5, respectively, on two spectral widths, plus reflect-padded ramps with small increments, large offsets and constant windows."
-      output: "Entire held-out transformed spectra."
-      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
-      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_local_snv_numpy"
+      reference: "PSNV::psnv 0.1.0 (R)."
+      scenario: "Three campaign spectral widths, including uneven segments for the nonoverlapping operations."
+      output: "All transformed held-out channels, including edge windows."
+      metric: "9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.0103e-14 and relative 3.41171e-13."
+      test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
+
 bench:
   bench_id: "preprocessing.scatter.local_snv"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Giglio, C., Roger, J.-M. & Andries, E. (2026). Demystifying piecewise and localized scatter correction methods. Journal of Chemometrics 40(3), e70113. https://doi.org/10.1002/cem.70113"
 notes: "Subtract the local mean and divide by the population standard deviation of each padded window. The variance uses centered differences, and a truly constant window yields zero."
 c_surface:
   - "n4m_transform_local_snv_create"
@@ -62,6 +74,11 @@ estimator:
     - name: "constant_value"
       type: "double"
       default: 0.0
+    - name: "profile"
+      type: "enum"
+      choices: "[native, psnv]"
+      default: "native"
+      elided: true
 fq_name: "n4m.transform.scatter.local_snv"
 leaf: "local_snv"
 legacy_ids:

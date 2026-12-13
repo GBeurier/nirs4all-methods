@@ -25,6 +25,16 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
+  profiles:
+    - id: "s17a_analytic_v1"
+      operation: "transform"
+      kind: "analytic_witness"
+      reference: "Closed-form result for the declared native contract."
+      scenario: "An orthonormal nonredundant transform preserves the centered sample Gram matrix and singular values."
+      output: "The complete analytic invariant of the fixture."
+      metric: "Compare to the stated analytic result within the tolerance asserted by the witness."
+      test: "bindings/python/tests/test_s17a_analytic_witnesses.py:test_orthonormal_wavelet_decomposition_preserves_the_sample_gram"
+
 bench:
   bench_id: "preprocessing.wavelets.wavelet_pca"
   registry_entry: null

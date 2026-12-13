@@ -3476,6 +3476,8 @@ NativeMethod.register("model_selection.relative_gain", RelativeGain);
 export interface PLSLDAParams {
     /** Default 2. */
     n_components?: number;
+    /** Default "native". */
+    profile?: "native" | "rchemo";
 }
 
 /** Native `models.classification.pls_lda` (classifier). Required fit inputs: labels. */
@@ -3483,6 +3485,7 @@ export class PLSLDA extends NativeEstimator implements Classifier {
     readonly methodId = "models.classification.pls_lda";
     readonly paramTypes = {
         n_components: "int",
+        profile: "enum",
     } as const;
     protected readonly labelTarget = true;
 
@@ -3549,6 +3552,8 @@ NativeMethod.register("models.classification.pls_logistic", PLSLogistic);
 export interface PLSQDAParams {
     /** Default 2. */
     n_components?: number;
+    /** Default "native". */
+    profile?: "native" | "rchemo";
 }
 
 /** Native `models.classification.pls_qda` (classifier). Required fit inputs: labels. */
@@ -3556,6 +3561,7 @@ export class PLSQDA extends NativeEstimator implements ProbabilisticClassifier {
     readonly methodId = "models.classification.pls_qda";
     readonly paramTypes = {
         n_components: "int",
+        profile: "enum",
     } as const;
     protected readonly labelTarget = true;
 
@@ -3641,6 +3647,42 @@ export class BoostingPLS extends NativeEstimator implements Regressor {
     }
 }
 NativeMethod.register("models.ensembles.boosting_pls", BoostingPLS);
+
+/** Parameters of ComponentwiseBoosting; unset values take the native defaults. */
+export interface ComponentwiseBoostingParams {
+    /** Default "paper". */
+    profile?: "paper" | "mboost";
+    /** Default true. */
+    center?: boolean;
+    /** Default 0.1. */
+    nu?: number;
+    /** Default 100. */
+    mstop?: number;
+    /** Default []. */
+    offset?: number[];
+}
+
+/** Native `models.ensembles.componentwise_boosting` (regressor). */
+export class ComponentwiseBoosting extends NativeEstimator implements Regressor {
+    readonly methodId = "models.ensembles.componentwise_boosting";
+    readonly paramTypes = {
+        profile: "enum",
+        center: "bool",
+        nu: "double",
+        mstop: "int",
+        offset: "double_array",
+    } as const;
+
+    constructor(params: ComponentwiseBoostingParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    predict(X: Matrix): Matrix {
+        return this.predictMatrix(X);
+    }
+}
+NativeMethod.register("models.ensembles.componentwise_boosting", ComponentwiseBoosting);
 
 /** Parameters of RandomSubspacePLS; unset values take the native defaults. */
 export interface RandomSubspacePLSParams {
@@ -4054,6 +4096,8 @@ export interface KernelPLSParams {
     coef0?: number;
     /** Default 3. */
     degree?: number;
+    /** Default "native". */
+    profile?: "native" | "rchemo";
 }
 
 /** Native `models.pls.kernel` (regressor). */
@@ -4065,6 +4109,7 @@ export class KernelPLS extends NativeEstimator implements Regressor {
         gamma: "double",
         coef0: "double",
         degree: "int",
+        profile: "enum",
     } as const;
 
     constructor(params: KernelPLSParams = {}) {
@@ -4424,6 +4469,10 @@ export interface WeightedPLSParams {
     center_y?: boolean;
     /** Default true. */
     scale_y?: boolean;
+    /** Default "native". */
+    profile?: "native" | "ikpls";
+    /** Default 0. */
+    ddof?: number;
 }
 
 /** Native `models.regularized.weighted_pls` (regressor). */
@@ -4435,6 +4484,8 @@ export class WeightedPLS extends NativeEstimator implements Regressor {
         scale_x: "bool",
         center_y: "bool",
         scale_y: "bool",
+        profile: "enum",
+        ddof: "int",
     } as const;
 
     constructor(params: WeightedPLSParams = {}) {
@@ -4772,12 +4823,21 @@ NativeMethod.register("models.transfer.di_pls", DIPLS);
 
 /** Parameters of DS; unset values take the native defaults. */
 export interface DSParams {
+    /** Default "native". */
+    profile?: "native" | "chemotools" | "specproc";
+    /** Default 0. */
+    n_components?: number;
+    /** Default 1e-08. */
+    tol?: number;
 }
 
 /** Native `models.transfer.ds` (transformer). Required fit inputs: target_domain. */
 export class DS extends NativeEstimator implements Transformer {
     readonly methodId = "models.transfer.ds";
     readonly paramTypes = {
+        profile: "enum",
+        n_components: "int",
+        tol: "double",
     } as const;
 
     constructor(params: DSParams = {}) {
@@ -4795,6 +4855,14 @@ NativeMethod.register("models.transfer.ds", DS);
 export interface PDSParams {
     /** Default 2. */
     window_half_width?: number;
+    /** Default "native". */
+    profile?: "native" | "spectral_predict" | "chemotools" | "specproc";
+    /** Default 2. */
+    n_components?: number;
+    /** Default true. */
+    scale?: boolean;
+    /** Default 0. */
+    blend?: number;
 }
 
 /** Native `models.transfer.pds` (transformer). Required fit inputs: target_domain. */
@@ -4802,6 +4870,10 @@ export class PDS extends NativeEstimator implements Transformer {
     readonly methodId = "models.transfer.pds";
     readonly paramTypes = {
         window_half_width: "int",
+        profile: "enum",
+        n_components: "int",
+        scale: "bool",
+        blend: "double",
     } as const;
 
     constructor(params: PDSParams = {}) {
@@ -5371,6 +5443,8 @@ export interface NorrisWilliamsParams {
     derivative_order?: number;
     /** Default 1. */
     delta?: number;
+    /** Default "native". */
+    profile?: "native" | "chemotools" | "prospectr";
 }
 
 /** Native `preprocessing.derivatives.norris_williams` (transformer). */
@@ -5381,6 +5455,7 @@ export class NorrisWilliams extends NativeEstimator implements Transformer {
         gap: "int",
         derivative_order: "int",
         delta: "double",
+        profile: "enum",
     } as const;
 
     constructor(params: NorrisWilliamsParams = {}) {
@@ -6074,6 +6149,8 @@ export interface LSNVParams {
     pad_mode?: "reflect" | "edge" | "constant";
     /** Default 0. */
     constant_value?: number;
+    /** Default "native". */
+    profile?: "native" | "psnv";
 }
 
 /** Native `preprocessing.scatter.local_snv` (transformer). */
@@ -6083,6 +6160,7 @@ export class LSNV extends NativeEstimator implements Transformer {
         window: "int",
         pad_mode: "enum",
         constant_value: "double",
+        profile: "enum",
     } as const;
 
     constructor(params: LSNVParams = {}) {
@@ -6104,6 +6182,8 @@ export interface LocalizedMSCParams {
     reference?: number[];
     /** Default 1e-12. */
     eps?: number;
+    /** Default "native". */
+    profile?: "native" | "psnv";
 }
 
 /** Native `preprocessing.scatter.localized_msc` (transformer). */
@@ -6113,6 +6193,7 @@ export class LocalizedMSC extends NativeEstimator implements Transformer {
         window_size: "int",
         reference: "double_array",
         eps: "double",
+        profile: "enum",
     } as const;
 
     constructor(params: LocalizedMSCParams = {}) {
@@ -6155,6 +6236,8 @@ export interface PiecewiseMSCParams {
     reference?: number[];
     /** Default 1e-12. */
     eps?: number;
+    /** Default 0. */
+    segments?: number;
 }
 
 /** Native `preprocessing.scatter.piecewise_msc` (transformer). */
@@ -6164,6 +6247,7 @@ export class PiecewiseMSC extends NativeEstimator implements Transformer {
         window_size: "int",
         reference: "double_array",
         eps: "double",
+        segments: "int",
     } as const;
 
     constructor(params: PiecewiseMSCParams = {}) {
@@ -6185,6 +6269,8 @@ export interface PiecewiseSNVParams {
     ddof?: number;
     /** Default 1e-12. */
     eps?: number;
+    /** Default 0. */
+    segments?: number;
 }
 
 /** Native `preprocessing.scatter.piecewise_snv` (transformer). */
@@ -6194,6 +6280,7 @@ export class PiecewiseSNV extends NativeEstimator implements Transformer {
         window_size: "int",
         ddof: "int",
         eps: "double",
+        segments: "int",
     } as const;
 
     constructor(params: PiecewiseSNVParams = {}) {
@@ -6215,6 +6302,8 @@ export interface RNVParams {
     with_scale?: boolean;
     /** Default 1.4826. */
     k?: number;
+    /** Default "native". */
+    profile?: "native" | "desctools";
 }
 
 /** Native `preprocessing.scatter.robust_snv` (transformer). */
@@ -6224,6 +6313,7 @@ export class RNV extends NativeEstimator implements Transformer {
         with_center: "bool",
         with_scale: "bool",
         k: "double",
+        profile: "enum",
     } as const;
 
     constructor(params: RNVParams = {}) {
@@ -6397,6 +6487,8 @@ NativeMethod.register("preprocessing.signal_conversion.from_absorbance", FromAbs
 export interface FromKubelkaMunkParams {
     /** Default false. */
     is_percent?: boolean;
+    /** Default "native". */
+    profile?: "native" | "color_matching_ml";
 }
 
 /** Native `preprocessing.signal_conversion.from_kubelka_munk` (transformer). */
@@ -6404,6 +6496,7 @@ export class FromKubelkaMunk extends NativeEstimator implements Transformer {
     readonly methodId = "preprocessing.signal_conversion.from_kubelka_munk";
     readonly paramTypes = {
         is_percent: "bool",
+        profile: "enum",
     } as const;
 
     constructor(params: FromKubelkaMunkParams = {}) {
@@ -6801,6 +6894,8 @@ export interface WaveletDenoiseParams {
     threshold_mode?: "soft" | "hard";
     /** Default "median". */
     noise_estimator?: "median" | "std";
+    /** Default "native". */
+    profile?: "native" | "skimage";
 }
 
 /** Native `preprocessing.wavelets.wavelet_denoise` (transformer). */
@@ -6812,6 +6907,7 @@ export class WaveletDenoise extends NativeEstimator implements Transformer {
         level: "int",
         threshold_mode: "enum",
         noise_estimator: "enum",
+        profile: "enum",
     } as const;
 
     constructor(params: WaveletDenoiseParams = {}) {

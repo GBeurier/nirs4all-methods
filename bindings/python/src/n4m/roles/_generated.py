@@ -3083,14 +3083,23 @@ class PLSLDA(NativeClassifier):
     _method_id = "models.classification.pls_lda"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
+        "profile": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "native",
+            "rchemo",
+        ),
     }
 
     def __init__(
         self,
         *,
         n_components=2,
+        profile="native",
     ) -> None:
         self.n_components = n_components
+        self.profile = profile
 
 
 class PLSLogistic(NativeClassifier):
@@ -3124,14 +3133,23 @@ class PLSQDA(NativeClassifier):
     _method_id = "models.classification.pls_qda"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
+        "profile": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "native",
+            "rchemo",
+        ),
     }
 
     def __init__(
         self,
         *,
         n_components=2,
+        profile="native",
     ) -> None:
         self.n_components = n_components
+        self.profile = profile
 
 
 class BaggingPLS(NativeRegressor):
@@ -3176,6 +3194,40 @@ class BoostingPLS(NativeRegressor):
         self.n_components = n_components
         self.n_estimators = n_estimators
         self.learning_rate = learning_rate
+
+
+class ComponentwiseBoosting(NativeRegressor):
+    """Native ``models.ensembles.componentwise_boosting`` (regressor)."""
+
+    _method_id = "models.ensembles.componentwise_boosting"
+    _param_types: ClassVar[dict[str, str]] = {
+        "profile": "enum",
+        "center": "bool",
+        "nu": "double",
+        "mstop": "int",
+        "offset": "double_array",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "paper",
+            "mboost",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        profile="paper",
+        center=True,
+        nu=0.1,
+        mstop=100,
+        offset=(),
+    ) -> None:
+        self.profile = profile
+        self.center = center
+        self.nu = nu
+        self.mstop = mstop
+        self.offset = offset
 
 
 class RandomSubspacePLS(NativeRegressor):
@@ -3526,6 +3578,7 @@ class KernelPLS(NativeRegressor):
         "gamma": "double",
         "coef0": "double",
         "degree": "int",
+        "profile": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "kernel": (
@@ -3533,6 +3586,10 @@ class KernelPLS(NativeRegressor):
             "rbf",
             "polynomial",
             "sigmoid",
+        ),
+        "profile": (
+            "native",
+            "rchemo",
         ),
     }
 
@@ -3544,12 +3601,14 @@ class KernelPLS(NativeRegressor):
         gamma=0,
         coef0=1,
         degree=3,
+        profile="native",
     ) -> None:
         self.n_components = n_components
         self.kernel = kernel
         self.gamma = gamma
         self.coef0 = coef0
         self.degree = degree
+        self.profile = profile
 
 
 class KernelRosipalTrejo(NativeRegressor):
@@ -3837,6 +3896,14 @@ class WeightedPLS(NativeRegressor):
         "scale_x": "bool",
         "center_y": "bool",
         "scale_y": "bool",
+        "profile": "enum",
+        "ddof": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "native",
+            "ikpls",
+        ),
     }
 
     def __init__(
@@ -3847,12 +3914,16 @@ class WeightedPLS(NativeRegressor):
         scale_x=True,
         center_y=True,
         scale_y=True,
+        profile="native",
+        ddof=0,
     ) -> None:
         self.n_components = n_components
         self.center_x = center_x
         self.scale_x = scale_x
         self.center_y = center_y
         self.scale_y = scale_y
+        self.profile = profile
+        self.ddof = ddof
 
 
 class FusedSparsePLS(NativeRegressor):
@@ -4122,10 +4193,29 @@ class DS(NativeTransformer):
     """
 
     _method_id = "models.transfer.ds"
-    _param_types: ClassVar[dict[str, str]] = {}
+    _param_types: ClassVar[dict[str, str]] = {
+        "profile": "enum",
+        "n_components": "int",
+        "tol": "double",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "native",
+            "chemotools",
+            "specproc",
+        ),
+    }
 
-    def __init__(self) -> None:
-        pass
+    def __init__(
+        self,
+        *,
+        profile="native",
+        n_components=0,
+        tol=1e-08,
+    ) -> None:
+        self.profile = profile
+        self.n_components = n_components
+        self.tol = tol
 
 
 class PDS(NativeTransformer):
@@ -4137,14 +4227,34 @@ class PDS(NativeTransformer):
     _method_id = "models.transfer.pds"
     _param_types: ClassVar[dict[str, str]] = {
         "window_half_width": "int",
+        "profile": "enum",
+        "n_components": "int",
+        "scale": "bool",
+        "blend": "double",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "native",
+            "spectral_predict",
+            "chemotools",
+            "specproc",
+        ),
     }
 
     def __init__(
         self,
         *,
         window_half_width=2,
+        profile="native",
+        n_components=2,
+        scale=True,
+        blend=0,
     ) -> None:
         self.window_half_width = window_half_width
+        self.profile = profile
+        self.n_components = n_components
+        self.scale = scale
+        self.blend = blend
 
 
 class CorrelationOptimizedWarping(NativeTransformer):
@@ -4613,6 +4723,14 @@ class NorrisWilliams(NativeTransformer):
         "gap": "int",
         "derivative_order": "int",
         "delta": "double",
+        "profile": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "native",
+            "chemotools",
+            "prospectr",
+        ),
     }
 
     def __init__(
@@ -4622,11 +4740,13 @@ class NorrisWilliams(NativeTransformer):
         gap=5,
         derivative_order=1,
         delta=1,
+        profile="native",
     ) -> None:
         self.segment = segment
         self.gap = gap
         self.derivative_order = derivative_order
         self.delta = delta
+        self.profile = profile
 
 
 class SavitzkyGolay(NativeTransformer):
@@ -5170,12 +5290,17 @@ class LSNV(NativeTransformer):
         "window": "int",
         "pad_mode": "enum",
         "constant_value": "double",
+        "profile": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pad_mode": (
             "reflect",
             "edge",
             "constant",
+        ),
+        "profile": (
+            "native",
+            "psnv",
         ),
     }
 
@@ -5185,10 +5310,12 @@ class LSNV(NativeTransformer):
         window=11,
         pad_mode="reflect",
         constant_value=0,
+        profile="native",
     ) -> None:
         self.window = window
         self.pad_mode = pad_mode
         self.constant_value = constant_value
+        self.profile = profile
 
 
 class LocalizedMSC(NativeTransformer):
@@ -5199,6 +5326,13 @@ class LocalizedMSC(NativeTransformer):
         "window_size": "int",
         "reference": "double_array",
         "eps": "double",
+        "profile": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "native",
+            "psnv",
+        ),
     }
 
     def __init__(
@@ -5207,10 +5341,12 @@ class LocalizedMSC(NativeTransformer):
         window_size=32,
         reference=(),
         eps=1e-12,
+        profile="native",
     ) -> None:
         self.window_size = window_size
         self.reference = reference
         self.eps = eps
+        self.profile = profile
 
 
 class MSC(NativeTransformer):
@@ -5231,6 +5367,7 @@ class PiecewiseMSC(NativeTransformer):
         "window_size": "int",
         "reference": "double_array",
         "eps": "double",
+        "segments": "int",
     }
 
     def __init__(
@@ -5239,10 +5376,12 @@ class PiecewiseMSC(NativeTransformer):
         window_size=32,
         reference=(),
         eps=1e-12,
+        segments=0,
     ) -> None:
         self.window_size = window_size
         self.reference = reference
         self.eps = eps
+        self.segments = segments
 
 
 class PiecewiseSNV(NativeTransformer):
@@ -5253,6 +5392,7 @@ class PiecewiseSNV(NativeTransformer):
         "window_size": "int",
         "ddof": "int",
         "eps": "double",
+        "segments": "int",
     }
 
     def __init__(
@@ -5261,10 +5401,12 @@ class PiecewiseSNV(NativeTransformer):
         window_size=32,
         ddof=0,
         eps=1e-12,
+        segments=0,
     ) -> None:
         self.window_size = window_size
         self.ddof = ddof
         self.eps = eps
+        self.segments = segments
 
 
 class RNV(NativeTransformer):
@@ -5275,6 +5417,13 @@ class RNV(NativeTransformer):
         "with_center": "bool",
         "with_scale": "bool",
         "k": "double",
+        "profile": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "native",
+            "desctools",
+        ),
     }
 
     def __init__(
@@ -5283,10 +5432,12 @@ class RNV(NativeTransformer):
         with_center=True,
         with_scale=True,
         k=1.4826,
+        profile="native",
     ) -> None:
         self.with_center = with_center
         self.with_scale = with_scale
         self.k = k
+        self.profile = profile
 
 
 class SNV(NativeTransformer):
@@ -5432,14 +5583,23 @@ class FromKubelkaMunk(NativeTransformer):
     _method_id = "preprocessing.signal_conversion.from_kubelka_munk"
     _param_types: ClassVar[dict[str, str]] = {
         "is_percent": "bool",
+        "profile": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "native",
+            "color_matching_ml",
+        ),
     }
 
     def __init__(
         self,
         *,
         is_percent=False,
+        profile="native",
     ) -> None:
         self.is_percent = is_percent
+        self.profile = profile
 
 
 class KubelkaMunk(NativeTransformer):
@@ -5757,6 +5917,7 @@ class WaveletDenoise(NativeTransformer):
         "level": "int",
         "threshold_mode": "enum",
         "noise_estimator": "enum",
+        "profile": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "family": (
@@ -5778,6 +5939,10 @@ class WaveletDenoise(NativeTransformer):
             "median",
             "std",
         ),
+        "profile": (
+            "native",
+            "skimage",
+        ),
     }
 
     def __init__(
@@ -5788,12 +5953,14 @@ class WaveletDenoise(NativeTransformer):
         level=3,
         threshold_mode="soft",
         noise_estimator="median",
+        profile="native",
     ) -> None:
         self.family = family
         self.mode = mode
         self.level = level
         self.threshold_mode = threshold_mode
         self.noise_estimator = noise_estimator
+        self.profile = profile
 
 
 class WaveletFeatures(NativeTransformer):
@@ -7594,6 +7761,7 @@ __all__ = [
     "BoostingPLS",
     "ChannelDropout",
     "ClusterJaccardMatrix",
+    "ComponentwiseBoosting",
     "Composite",
     "ContinuumRegression",
     "CorrelationFilter",

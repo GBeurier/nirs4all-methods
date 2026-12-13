@@ -6317,16 +6317,10 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_n_pls_pls4all,
         cell_params={"n_samples": 200, "n_features": 48,
                       "n_components": 4, "mode_j": 8, "mode_k": 6},
-        python_reference=lambda **kw: NPlsNumPyReference(
-            n_components=kw["n_components"],
-            mode_j=kw["mode_j"],
-            mode_k=kw["mode_k"]),
+        python_reference=None,
         r_reference=None,
-        extra_references=(("tensorly", lambda **kw: _NplsTensorlyReference(
-            n_components=kw["n_components"], mode_j=kw["mode_j"], mode_k=kw["mode_k"])),),
         rmse_rel_tol=1e-6,
-        notes=("Strict parity uses supervised NumPy rank-one tensor directions. "
-               "The TensorLy PARAFAC + OLS comparison learns unsupervised directions."),
+        paper_only="See the audited catalogue method and its qualification profile.",
     ),
     MethodSpec(
         name="kernel_pls_rbf",
@@ -6588,14 +6582,9 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "n_estimators": 10,
                       "learning_rate": 0.1},
         python_reference=None,
-        r_reference=lambda **kw: _BoostingPlsRReference(
-            n_components=kw["n_components"], n_estimators=kw["n_estimators"],
-            learning_rate=kw["learning_rate"]),
-        extra_references=(("mboost", lambda **kw: _BoostingPlsMboostReference(
-            n_estimators=kw["n_estimators"],
-            learning_rate=kw["learning_rate"])
-            if _R_HAS.get("mboost", False) else None),),
+        r_reference=None,
         rmse_rel_tol=1e-10,
+        paper_only="See the audited catalogue method and its qualification profile.",
     ),
     MethodSpec(
         name="random_subspace_pls",
@@ -7534,10 +7523,6 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         elif method.name == "o2pls" and ref["role"] == "r":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "group_sparse_pls" and ref["role"] != "r":
-            out[cid]["comparison"] = "diagnostic"
-        elif method.name == "boosting_pls" and ref["role"] == "mboost":
-            out[cid]["comparison"] = "diagnostic"
-        elif method.name == "n_pls" and ref["role"] == "tensorly":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "sparse_pls_da" and ref["role"] == "r":
             out[cid]["comparison"] = "diagnostic"

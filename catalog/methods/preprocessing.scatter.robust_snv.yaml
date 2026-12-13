@@ -20,17 +20,23 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "DescTools"
+      version: "0.99.60"
+      function: "DescTools::RobScale"
+      doi_or_url: "https://github.com/cran/DescTools/blob/0.99.60/R/DescTools.r#L988"
+      publication_ref: "DescTools"
   tolerances: []
   profiles:
-    - id: "scoped_numerical_reference_v1"
+    - id: "s17a_published_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "SciPy median_abs_deviation and NumPy medians, with zero-location median absolute deviations when centering is disabled."
-      scenario: "Two spectral widths, four centering and scaling flag combinations, a constant spectrum and a large isolated spike."
-      output: "Entire held-out transformed spectra."
-      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
-      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_robust_snv_scipy"
+      reference: "DescTools::RobScale 0.99.60 (R)."
+      scenario: "Three query widths with a planted spectral outlier, with and without centering."
+      output: "Full held-out standardized spectra and matched centered constant-row NaNs."
+      metric: "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 4.44089e-16 and relative 2.44331e-16."
+      test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
+
 bench:
   bench_id: "preprocessing.scatter.robust_snv"
   registry_entry: null
@@ -61,6 +67,11 @@ estimator:
       type: "double"
       default: 1.4826
       min: 0.0
+    - name: "profile"
+      type: "enum"
+      choices: "[native, desctools]"
+      default: "native"
+      elided: true
 fq_name: "n4m.transform.scatter.robust_snv"
 leaf: "robust_snv"
 legacy_ids:

@@ -60,6 +60,17 @@ The ABI-2 implementation is the `n4m_domain_adaptation_robust_direct_standardiza
 https://doi.org/10.1021/ac00023a016; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
 
+## Qualification
+
+No published implementation verified. Searched specProc, pycaltransfer and chemotools direct standardization. Iterated residual-norm trimming of paired standards requires a different fit.
+
+An exact planted affine map is recovered from full-rank paired standards.
+The complete analytic invariant of the fixture.
+
+Compare to the stated analytic result within the tolerance asserted by the witness.
+`bindings/python/tests/test_catalog_analytic_profiles.py:test_robust_direct_standardization_retains_an_exact_affine_map`
+
+
 ---
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

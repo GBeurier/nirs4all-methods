@@ -51,6 +51,9 @@ n4m_pp_wavelet_denoise_state_t* n4m_pp_wavelet_denoise_state_new(
 
 void n4m_pp_wavelet_denoise_state_free(n4m_pp_wavelet_denoise_state_t* state);
 
+n4m_pp_wavelet_denoise_state_t* n4m_pp_wavelet_denoise_state_new_skimage(
+    n4m_wavelet_family_t family, int32_t level, n4m_pp_wavelet_threshold_mode_t threshold);
+
 n4m_status_t n4m_pp_wavelet_denoise_state_apply(
     const n4m_pp_wavelet_denoise_state_t* state,
     const double* X, int64_t rows, int64_t cols,

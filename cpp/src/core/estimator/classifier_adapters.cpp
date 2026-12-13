@@ -245,7 +245,12 @@ class PlsHeadClassifier : public ClassifierAdapter {
         ConfigPtr cfg(raw_cfg);
         const std::int32_t k = to_i32(params.get_int("n_components"));
         st = n4m_config_set_algorithm(raw_cfg, algorithm_);
-        if (st == N4M_OK) st = n4m_config_set_solver(raw_cfg, N4M_SOLVER_SIMPLS);
+        const bool rchemo = param_index(params.spec(), "profile") >= 0 &&
+                            params.get_int("profile") == 1;
+        if (st == N4M_OK) {
+            st = n4m_config_set_solver(raw_cfg, rchemo ? N4M_SOLVER_SVD : N4M_SOLVER_SIMPLS);
+        }
+        if (st == N4M_OK && rchemo) st = n4m_config_set_tol(raw_cfg, 1e-14);
         if (st == N4M_OK) st = n4m_config_set_deflation(raw_cfg, N4M_DEFLATION_REGRESSION);
         if (st == N4M_OK) st = n4m_config_set_n_components(raw_cfg, k);
         if (st == N4M_OK) st = n4m_config_set_scale_x(raw_cfg, 0);
@@ -409,6 +414,10 @@ class PlsQdaClassifier final : public ClassifierAdapter {
                              const std::vector<std::int32_t>& labels) override {
         core::Config cfg;
         cfg.n_components = to_i32(params.get_int("n_components"));
+        if (params.get_int("profile") == 1) {
+            cfg.solver = N4M_SOLVER_SVD;
+            cfg.tol = 1e-14;
+        }
         return core::fit_pls_qda(*ctx, cfg, *in.X, labels, model_);
     }
 

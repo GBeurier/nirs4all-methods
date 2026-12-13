@@ -24,7 +24,7 @@ enum class KernelType : std::int32_t {
     SIGMOID    = 3,
 };
 
-enum class KernelPlsFit { GramSimpls, Bilateral, ResponseOnly };
+enum class KernelPlsFit { GramSimpls, Bilateral, ResponseOnly, ColumnCenteredPls2 };
 
 struct KernelPlsResult {
     std::int64_t n_train{0};
@@ -36,6 +36,7 @@ struct KernelPlsResult {
     double gamma{0.0};
     double coef0{1.0};
     std::int32_t degree{3};
+    bool column_centered_only{false};
 
     std::vector<double> x_train;          // n_train × n_features row-major
     std::vector<double> y_mean;           // q

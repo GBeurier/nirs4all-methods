@@ -8,9 +8,9 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **Python (verified public re-export):** `from n4m.roles import FromKubelkaMunk`
 
-**Signature:** [`FromKubelkaMunk(*, is_percent = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5030)
+**Signature:** [`FromKubelkaMunk(*, is_percent = False, profile = 'native')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5580)
 
-**R (source-verified):** [`n4m_from_kubelka_munk(is_percent = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+**R (source-verified):** [`n4m_from_kubelka_munk(is_percent = FALSE, profile = "native")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 
 ```r
 library(n4m)
@@ -24,6 +24,7 @@ result <- n4m_from_kubelka_munk()
 | Name | Type | Default |
 |---|---|---|
 | `is_percent` | `—` | `False` |
+| `profile` | `—` | `'native'` |
 
 ## Explanations
 
@@ -45,11 +46,26 @@ Only the infinite-layer two-flux model is inverted; its physical assumptions are
 
 ### Implementation
 
-The native `preprocessing.signal_conversion.from_kubelka_munk` transformer is exposed as FromKubelkaMunk through the generated Python and JS roles and as n4m_from_kubelka_munk in R, with width-only WTD1 state and no dedicated C symbols (project 1.5.2, ABI 2.24.0 unchanged). External-reference parity: a bracketing `stats::uniroot` solve over `mdatools::prep.ref2km` agrees within 4e-16 relative (parity/spectral_conversions, replayed by bindings/python/tests/test_spectral_conversions.py). The qualification repeats that solve through the R SDK, one `uniroot` call per value, on each scope's exact dataset, and through a standalone stock R call in the CLI mode.
+The native `preprocessing.signal_conversion.from_kubelka_munk` transformer is exposed as FromKubelkaMunk through the generated Python and JS roles and as n4m_from_kubelka_munk in R, with width-only WTD1 state. The color-matching-ml profile clamps negative K/S to zero and evaluates the direct subtracted radical. The historical bracketing solve is a development check of the reciprocal formula.
 
 ### Sources and provenance
 
 https://doi.org/10.1002/col.5080010404; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/reference_conversions.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/spectral_conversions/generate.py
+
+## Qualification
+
+Primary reference: color_metrics.KS_to_reflectance 7a89d494e58b84ac31f31e2ffb4c326f060aabec.
+Finite K/S across three spectral shapes and both reflectance output units.
+
+[Package source or manual](https://github.com/Nshakib30/color-matching-ml/blob/7a89d494e58b84ac31f31e2ffb4c326f060aabec/src/physics/color_metrics.py)
+
+profile=color_matching_ml; is_percent chooses fractional or percent representation. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+
+Three campaign spectral widths in fractional and percentage output modes.
+Full reflectance spectra.
+
+6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
 
 ## Catalog note
 

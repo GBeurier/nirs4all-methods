@@ -1,0 +1,74 @@
+catalog_version: 1
+method_id: "models.ensembles.componentwise_boosting"
+family: "models.ensembles"
+category: "models"
+subcategory: "ensembles"
+since_abi: "2.29.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/componentwise_boosting.cpp"
+  - "cpp/src/core/estimator/linear_adapters.cpp"
+headers: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "mboost"
+      version: "2.9-11"
+      function: "mboost::glmboost"
+      doi_or_url: "https://github.com/cran/mboost/blob/2.9-11/man/glmboost.Rd"
+      publication_ref: "Hothorn et al. 2010"
+  tolerances: []
+  profiles:
+    - id: "s17a_published_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "mboost::glmboost 2.9-11 (R)."
+      scenario: "Two 50 × 14 spectral calibrations, including an explicit intercept column, disabled centering and supplied scalar offsets."
+      output: "Calibration and held-out predictions of the final affine predictor."
+      metric: "8/8 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 8.49237e-14."
+      test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_componentwise_boosting"
+
+bench:
+  bench_id: "models.ensembles.componentwise_boosting"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "Bühlmann, P. & Yu, B. (2003). Boosting with the L2 loss: regression and classification. Journal of the American Statistical Association 98(462), 324–339. https://doi.org/10.1198/016214503000125"
+  - "Hothorn, T., Bühlmann, P., Kneib, T., Schmid, M. & Hofner, B. (2010). Model-based Boosting 2.0. Journal of Machine Learning Research 11(71), 2109–2113. https://jmlr.org/papers/v11/hothorn10a.html"
+notes: "Univariate Gaussian regression with forward stagewise fitting of one spectral channel per iteration. The default uses centered predictors and the calibration target mean as the initial prediction."
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "affine_componentwise_boosting"
+  roles: "[regressor]"
+  state: "n4mm"
+  inputs:
+    y: "required"
+  params:
+    - name: "profile"
+      type: "enum"
+      choices: "[paper, mboost]"
+      default: "paper"
+    - name: "center"
+      type: "bool"
+      default: true
+    - name: "nu"
+      type: "double"
+      default: 0.1
+      min: 0.0
+      max: 1.0
+    - name: "mstop"
+      type: "int"
+      default: 100
+      min: 0
+    - name: "offset"
+      type: "double_array"
+      default: []
+fq_name: "n4m.ensemble.componentwise_boosting"
+leaf: "componentwise_boosting"
+legacy_ids:
+  - "models.ensembles.componentwise_boosting"
+namespace: "ensemble"

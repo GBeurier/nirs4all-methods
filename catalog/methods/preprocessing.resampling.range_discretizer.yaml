@@ -20,17 +20,23 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "NumPy"
+      version: "1.26.4"
+      function: "numpy.digitize"
+      doi_or_url: "https://numpy.org/doc/1.26/reference/generated/numpy.digitize.html"
+      publication_ref: "NumPy"
   tolerances: []
   profiles:
-    - id: "scoped_numerical_reference_v1"
+    - id: "s17a_published_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "NumPy digitize with strictly increasing edges and right=False."
-      scenario: "Three matrix shapes with irregular, mixed-sign or single edges. Inputs probe each edge, adjacent floating-point values, and out-of-range values."
-      output: "Left-inclusive ordinal bin indices on the full input matrix."
-      metric: "Exact array equality."
-      test: "bindings/python/tests/test_catalog_resampling_references.py:test_range_discretizer_numpy"
+      reference: "numpy.digitize 1.26.4 (Python)."
+      scenario: "Exact edges and adjacent representable values on three fixture widths."
+      output: "Entire output matrix."
+      metric: "9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0."
+      test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
+
 bench:
   bench_id: "preprocessing.resampling.range_discretizer"
   registry_entry: null

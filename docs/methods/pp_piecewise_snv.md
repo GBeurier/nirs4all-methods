@@ -58,6 +58,24 @@ The ABI-2 implementation is the `n4m_transform_piecewise_snv_*` lifecycle in lib
 
 https://doi.org/10.1366/0003702894202201; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
+## Qualification
+
+Primary reference: PSNV::lsnv 0.1.0.
+Nonoverlapping balanced segments with sample standard deviation.
+
+[Package source or manual](https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/R/R/lsnv.R)
+
+segments=3. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.33227e-15 and relative 9.68686e-14.
+
+- Secondary: PSNV lsnv fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc (`equivalent-on-domain`). The authors’ MATLAB routine executes in GNU Octave 10.3.0 with the same window or segment count.
+  3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+
+Three campaign spectral widths, including uneven segments for the nonoverlapping operations.
+All transformed held-out channels, including edge windows.
+
+3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.33227e-15 and relative 9.68686e-14.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ---
 

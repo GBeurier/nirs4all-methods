@@ -58,6 +58,24 @@ The ABI-2 implementation is the `n4m_transform_piecewise_msc_*` lifecycle in lib
 
 https://doi.org/10.1366/0003702854248656; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
 
+## Qualification
+
+Primary reference: PSNV::lmsc 0.1.0.
+Balanced nonoverlapping segments with a supplied calibration reference and nonsingular local scatter fits.
+
+[Package source or manual](https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/R/R/lmsc.R)
+
+segments=3. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.86517e-13 and relative 6.45096e-13.
+
+- Secondary: PSNV lmsc fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc (`equivalent-on-domain`). The authors’ MATLAB routine executes in GNU Octave 10.3.0 with the same window or segment count.
+  3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 9.59233e-14 and relative 1.65548e-12.
+
+Three campaign spectral widths, including uneven segments for the nonoverlapping operations.
+All transformed held-out channels, including edge windows.
+
+3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.86517e-13 and relative 6.45096e-13.
+`benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
 
 ---
 

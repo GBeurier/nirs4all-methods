@@ -20,15 +20,31 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "mdatools"
+      version: "0.16.0"
+      function: "mdatools::prep.ref2km"
+      doi_or_url: "https://github.com/cran/mdatools/blob/0.16.0/R/prep.R"
+      publication_ref: "mdatools"
   tolerances: []
+  profiles:
+    - id: "s17a_published_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "mdatools::prep.ref2km 0.16.0 (R)."
+      scenario: "Three archived scales with fractional and percentage presentations of the same spectra."
+      output: "Every transformed K/S ratio."
+      metric: "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.13687e-13 and relative 6.38649e-16."
+      test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
+
 bench:
   bench_id: "preprocessing.signal_conversion.kubelka_munk"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Kucheryavskiy, S. (2020). mdatools – R package for chemometrics. Chemometrics and Intelligent Laboratory Systems 198, 103937. https://doi.org/10.1016/j.chemolab.2020.103937"
 notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_transform_kubelka_munk_create"

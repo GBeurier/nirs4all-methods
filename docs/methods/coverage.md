@@ -117,6 +117,7 @@ This generated report records the documentation source used for each catalog ent
 | `models.classification.pls_qda` | [pls_qda](pls_qda.md) | curated |
 | `models.ensembles.bagging_pls` | [bagging_pls](bagging_pls.md) | curated |
 | `models.ensembles.boosting_pls` | [boosting_pls](boosting_pls.md) | curated |
+| `models.ensembles.componentwise_boosting` | [models_ensembles_componentwise_boosting](models_ensembles_componentwise_boosting.md) | curated |
 | `models.ensembles.moment_stack` | [models_ensembles_moment_stack](models_ensembles_moment_stack.md) | curated |
 | `models.ensembles.random_subspace_pls` | [random_subspace_pls](random_subspace_pls.md) | curated |
 | `models.heads.pls_cox` | [pls_cox](pls_cox.md) | curated |

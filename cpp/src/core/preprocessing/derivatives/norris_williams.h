@@ -36,6 +36,14 @@ n4m_pp_norris_williams_state_new(int32_t segment, int32_t gap,
 void n4m_pp_norris_williams_state_free(
     n4m_pp_norris_williams_state_t* state);
 
+n4m_status_t n4m_pp_norris_williams_chemotools(
+    int32_t segment, int32_t gap, int32_t derivative_order, double delta,
+    const double* X, int64_t rows, int64_t cols, double* out);
+
+n4m_status_t n4m_pp_norris_williams_prospectr(
+    int32_t segment, int32_t gap, int32_t derivative_order, double delta,
+    const double* X, int64_t rows, int64_t cols, double* out);
+
 n4m_status_t n4m_pp_norris_williams_state_apply(
     const n4m_pp_norris_williams_state_t* state,
     const double* X, int64_t rows, int64_t cols, double* out);

@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Portable CLI qualification against the pinned published S17a calls."""
+
+import numpy as np
+import pytest
+
+from benchmarks.cross_binding.s17a_published import CLI, cases, measure, model_profiles
+
+pytestmark = pytest.mark.skipif(
+    not CLI.is_file(), reason="build the portable role runner first"
+)
+
+KERNEL_FAILURES = {"seed-91-sigmoid-k2", "seed-91-sigmoid-k3"}
+PROFILES = list(cases())
+
+
+@pytest.mark.parametrize(
+    "case",
+    [case for case in PROFILES if not case.method.endswith("componentwise_boosting")],
+    ids=lambda case: f"{case.method}/{case.fixture}",
+)
+def test_published_profile(case):
+    result = measure(case)
+    if "unavailable" in result:
+        pytest.skip(result["unavailable"])
+    if (
+        case.method == "models.pls.kernel"
+        and case.fixture in KERNEL_FAILURES
+        and not result["within_budget"]
+    ):
+        pytest.xfail(f"Measured rchemo sigmoid disagreement: {result}")
+    assert result["within_budget"], result
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        case
+        for case in model_profiles()
+        if case.method.endswith("componentwise_boosting")
+    ],
+    ids=lambda case: case.fixture,
+)
+def test_componentwise_boosting(case):
+    result = measure(case)
+    if "unavailable" in result:
+        pytest.skip(result["unavailable"])
+    assert result["within_budget"], result
+
+
+def test_componentwise_paper_profile_and_archive():
+    from n4m import roles
+
+    x = np.array([[-1.0, -2.0], [1.0, -2.0], [-1.0, 2.0], [1.0, 2.0]])
+    y = 4 + 3 * x[:, 0] + x[:, 1]
+    # The first update picks column 0 (correlation score 6 rather than 4).
+    # At nu=1/2, column 1 wins the next step (score 4 versus 3).
+    model = roles.ComponentwiseBoosting(mstop=2, nu=0.5).fit(x, y)
+    expected = [4.5, 6.5]
+    query = [[1.0, -2.0], [1.0, 2.0]]
+    np.testing.assert_array_equal(model.predict(query), expected)
+    restored = roles.NativeRegressor.from_n4me(model.to_n4me())
+    np.testing.assert_array_equal(restored.predict(query), expected)
+
+
+@pytest.mark.parametrize(
+    "case",
+    list(
+        {
+            (case.method, case.params.get("profile"), case.params.get("segments")): case
+            for case in PROFILES
+            if any(name in case.params for name in ("profile", "segments"))
+        }.values()
+    ),
+    ids=lambda case: f"{case.method}/{case.fixture}",
+)
+def test_profile_binding_and_archive_agree_with_the_cli(case):
+    from n4m.roles import NativeEstimator
+    from n4m.roles._base import method_class
+
+    from benchmarks.cross_binding.s17a_published import native
+
+    inputs = dict(case.inputs)
+    y = inputs.pop("Y", inputs.pop("labels", None))
+    fitted = method_class(case.method)(**case.params).fit(case.fit, y, **inputs)
+    method = "predict" if case.role == "predict_labels" else case.role
+    archived = NativeEstimator.from_n4me(fitted.to_n4me(allow_training_rows=True))
+    expected = native(case, CLI)
+    for model in (fitted, archived):
+        received = np.asarray(getattr(model, method)(case.query)).reshape(
+            expected.shape
+        )
+        np.testing.assert_array_equal(received, expected)

@@ -22,7 +22,17 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "PSNV"
+      version: "0.1.0"
+      function: "PSNV::lmsc"
+      doi_or_url: "https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/R/R/lmsc.R"
+      publication_ref: "Giglio et al. 2026"
+    - library: "PSNV"
+      version: "fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc"
+      function: "PSNV lmsc"
+      doi_or_url: "https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/Matlab/lmsc.m"
+      publication_ref: "PSNV"
   tolerances: []
   profiles:
     - id: "numerical_witness_v1"
@@ -33,21 +43,23 @@ parity:
       output: "Recovery of the reference spectrum for both bands."
       metric: "Per-element absolute and relative tolerances of 1e-14 for floating-point evaluation."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_piecewise_msc_inverts_distinct_affine_scatter_in_each_band"
-    - id: "scoped_numerical_reference_v1"
+    - id: "s17a_published_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "NumPy least squares independently solves the affine scatter correction in each disjoint band against the fitted training mean reference."
-      scenario: "Held-out nonlinear spectra, disjoint bands of width four and a short final band on two channel grids."
-      output: "Entire held-out transformed spectra."
-      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
-      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_msc_windows_numpy"
+      reference: "PSNV::lmsc 0.1.0 (R)."
+      scenario: "Three campaign spectral widths, including uneven segments for the nonoverlapping operations."
+      output: "All transformed held-out channels, including edge windows."
+      metric: "3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.86517e-13 and relative 6.45096e-13."
+      test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
+
 bench:
   bench_id: "preprocessing.scatter.piecewise_msc"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Giglio, C., Roger, J.-M. & Andries, E. (2026). Demystifying piecewise and localized scatter correction methods. Journal of Chemometrics 40(3), e70113. https://doi.org/10.1002/cem.70113"
 notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
 c_surface:
   - "n4m_transform_piecewise_msc_create"
@@ -74,6 +86,11 @@ estimator:
       type: "double"
       default: 1e-12
       min: 0.0
+    - name: "segments"
+      type: "int"
+      default: 0
+      min: 0
+      elided: true
 fq_name: "n4m.transform.scatter.piecewise_msc"
 leaf: "piecewise_msc"
 legacy_ids:
