@@ -51,7 +51,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "RMSE, MAE and R2 from explicit residuals and deviations around a double-double mean, summed in double-double. Declared numerical domain (nonzero |x| in [2^-256, 2^256], spread <= 2^32), refused outside; R2 is 1 for a perfectly predicted constant target and 0 otherwise. Select ieee for the scikit-learn force_finite=False convention or undefined for the former NaN convention. Exact dyadic, sweep, offset and boundary checks in cpp/tests/test_group_means.cpp."
+notes: "RMSE, MAE and R2 from explicit residuals and deviations around a double-double mean, summed in double-double. Binary-exponent scaling supports extreme finite values outside the ordinary accumulation range; R2 is 1 for a perfectly predicted constant target and 0 otherwise. Select ieee for the scikit-learn force_finite=False convention or undefined for the former NaN convention. Exact dyadic, sweep, offset and extreme-scale checks in cpp/tests/test_group_means.cpp."
 c_surface:
   - "n4m_stats_regression_scores"
 estimator:

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
 #include "nirs_metrics.h"
 
+#include <float.h>
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -24,41 +25,58 @@ static n4m_status_t check_inputs(const double* y_true, const double* y_pred,
     return N4M_OK;
 }
 
-n4m_status_t n4m_metric_rmse_impl(const double* y_true, const double* y_pred,
-                                   int64_t n, double* out) {
-    const n4m_status_t s = check_inputs(y_true, y_pred, n, out);
-    if (s != N4M_OK) return s;
-    double sse = 0.0;
-    for (int64_t i = 0; i < n; ++i) {
-        const double d = y_true[i] - y_pred[i];
-        sse += d * d;
-    }
-    *out = sqrt(sse / (double)n);
-    return N4M_OK;
+/* Normalize differences rather than operands when subtraction is representable.
+ * This keeps small changes around a common offset and scales independently
+ * for each series, including a tiny target paired with a large prediction. */
+static double scaled_difference(double a, double b, int exponent) {
+    const double d = a - b;
+    if (isfinite(d)) return scalbn(d, -exponent);
+    return scalbn(a, -exponent) - scalbn(b, -exponent);
 }
 
-n4m_status_t n4m_metric_mae_impl(const double* y_true, const double* y_pred,
-                                  int64_t n, double* out) {
-    const n4m_status_t s = check_inputs(y_true, y_pred, n, out);
-    if (s != N4M_OK) return s;
-    double sae = 0.0;
+static int difference_exponent(const double* a, const double* b, int64_t n, int shift) {
+    double magnitude = 0.0;
     for (int64_t i = 0; i < n; ++i) {
-        sae += fabs(y_true[i] - y_pred[i]);
+        magnitude = fmax(magnitude, fabs(a[i] - b[shift ? 0 : i]));
     }
-    *out = sae / (double)n;
-    return N4M_OK;
+    int exponent = 0;
+    if (!isfinite(magnitude)) return DBL_MAX_EXP + 1;
+    if (magnitude == 0.0) return DBL_MIN_EXP - DBL_MANT_DIG;
+    frexp(magnitude, &exponent);
+    return exponent;
 }
 
-n4m_status_t n4m_metric_bias_impl(const double* y_true, const double* y_pred,
-                                   int64_t n, double* out) {
-    const n4m_status_t s = check_inputs(y_true, y_pred, n, out);
-    if (s != N4M_OK) return s;
-    double sum_dev = 0.0;
+static int value_exponent(const double* values, int64_t n) {
+    double magnitude = 0.0;
+    for (int64_t i = 0; i < n; ++i) magnitude = fmax(magnitude, fabs(values[i]));
+    int exponent = 0;
+    frexp(magnitude, &exponent);
+    return exponent;
+}
+
+static n4m_regression_sums scaled_sums(const double* y, const double* p, int64_t n) {
+    const int se = difference_exponent(p, y, n, 0);
+    const int te = difference_exponent(y, y, n, 1);
+    const int pe = difference_exponent(p, p, n, 1);
+    const int re = pe > te ? pe : te;
+    n4m_regression_sums sums = {{0.0, 2 * se}, {0.0, 2 * te}, {0.0, 2 * re}, 1};
+    double ys = 0.0, rs = 0.0;
     for (int64_t i = 0; i < n; ++i) {
-        sum_dev += y_pred[i] - y_true[i];
+        const double e = scaled_difference(p[i], y[i], se);
+        const double yd = scaled_difference(y[i], y[0], te);
+        ys += yd;
+        rs += scaled_difference(p[i], p[0], re) - scalbn(yd, te - re);
+        sums.sse.value += e * e;
     }
-    *out = sum_dev / (double)n;
-    return N4M_OK;
+    const double ym = ys / (double)n, rm = rs / (double)n;
+    for (int64_t i = 0; i < n; ++i) {
+        const double yd = scaled_difference(y[i], y[0], te);
+        const double y_shift = yd - ym;
+        const double r_shift = (scaled_difference(p[i], p[0], re) - scalbn(yd, te - re)) - rm;
+        sums.target_ss.value += y_shift * y_shift;
+        sums.residual_ss.value += r_shift * r_shift;
+    }
+    return sums;
 }
 
 n4m_regression_sums n4m_regression_sums_impl(const double* y_true, const double* y_pred,
@@ -67,39 +85,159 @@ n4m_regression_sums n4m_regression_sums_impl(const double* y_true, const double*
     // constant target or residual then has exactly zero dispersion.
     const double y0 = y_true[0];
     const double e0 = y_pred[0] - y0;
-    double y_sum = 0.0;
-    double e_sum = 0.0;
-    n4m_regression_sums sums = {0.0, 0.0, 0.0};
+    double y_sum = 0.0, e_sum = 0.0;
+    int target_varies = 0, residual_varies = 0, imperfect = 0;
+    n4m_regression_sums sums = {{0.0, 0}, {0.0, 0}, {0.0, 0}, 0};
     for (int64_t i = 0; i < n; ++i) {
         const double e = y_pred[i] - y_true[i];
+        target_varies |= y_true[i] != y0;
+        residual_varies |= e != e0;
+        imperfect |= e != 0.0;
         y_sum += y_true[i] - y0;
         e_sum += e - e0;
-        sums.sse += e * e;
+        sums.sse.value += e * e;
     }
     const double mean_y = y_sum / (double)n;
     const double mean_e = e_sum / (double)n;
     for (int64_t i = 0; i < n; ++i) {
         const double y = (y_true[i] - y0) - mean_y;
         const double e = ((y_pred[i] - y_true[i]) - e0) - mean_e;
-        sums.target_ss += y * y;
-        sums.residual_ss += e * e;
+        sums.target_ss.value += y * y;
+        sums.residual_ss.value += e * e;
+    }
+    // Preserve the original accumulation order at ordinary scales.
+    // Retry before forming ratios or RMS values from rounded subnormal sums.
+    const double floor = 16.0 * DBL_MIN * (double)n;
+    if (!isfinite(sums.sse.value) || !isfinite(sums.target_ss.value) ||
+        !isfinite(sums.residual_ss.value) || (imperfect && sums.sse.value < floor) ||
+        (target_varies && sums.target_ss.value < floor) ||
+        (residual_varies && sums.residual_ss.value < floor)) {
+        return scaled_sums(y_true, y_pred, n);
     }
     return sums;
 }
 
-double n4m_metric_sd_from_ss(double centered_ss, int64_t n, int ddof) {
-    return n > ddof ? sqrt(centered_ss / (double)(n - ddof)) : nan("");
+double n4m_metric_sd_from_ss(n4m_squared_sum ss, int64_t n, int ddof) {
+    return n > ddof ? scalbn(sqrt(ss.value / (double)(n - ddof)), ss.exponent / 2) : nan("");
+}
+
+double n4m_metric_sd_ratio(n4m_squared_sum num, int num_ddof, n4m_squared_sum den, int den_ddof,
+                           int64_t n) {
+    const double a = n4m_metric_sd_from_ss((n4m_squared_sum){num.value, 0}, n, num_ddof);
+    const double b = n4m_metric_sd_from_ss((n4m_squared_sum){den.value, 0}, n, den_ddof);
+    return scalbn(a / b, (num.exponent - den.exponent) / 2);
 }
 
 double n4m_metric_rpd_from_sums(n4m_regression_sums sums, int64_t n) {
-    if (sums.residual_ss == 0.0 && (n > 1 || sums.sse == 0.0)) return HUGE_VAL;
-    return n4m_metric_sd_from_ss(sums.target_ss, n, 1)
-        / n4m_metric_sd_from_ss(sums.residual_ss, n, 1);
+    if (sums.residual_ss.value == 0.0 && (n > 1 || sums.sse.value == 0.0)) return HUGE_VAL;
+    return n4m_metric_sd_ratio(sums.target_ss, 1, sums.residual_ss, 1, n);
 }
 
-double n4m_metric_r2_from_sums(double sse, double sst) {
-    if (sst == 0.0) return sse == 0.0 ? 1.0 : 0.0;
-    return 1.0 - sse / sst;
+void n4m_metric_r2_scaled(n4m_squared_sum sse, n4m_squared_sum sst, double* value, double* exp2) {
+    *exp2 = 0.0;
+    if (sst.value == 0.0 || sse.value == 0.0) {
+        *value = sse.value == 0.0 ? 1.0 : 0.0;
+        return;
+    }
+    int es = 0, et = 0;
+    const double ms = frexp(sse.value, &es), mt = frexp(sst.value, &et);
+    const int exponent = es - et + sse.exponent - sst.exponent;
+    if (exponent < 1000) {
+        const double ratio = sse.exponent == sst.exponent ? sse.value / sst.value
+                                                        : scalbn(ms / mt, exponent);
+        *value = 1.0 - ratio;
+    } else {
+        // At this magnitude subtracting from one rounds to the negated ratio.
+        int e = 0;
+        *value = -frexp(ms / mt, &e);
+        *exp2 = (double)(exponent + e);
+    }
+}
+
+double n4m_metric_r2_from_sums(n4m_regression_sums sums) {
+    double value, exp2;
+    n4m_metric_r2_scaled(sums.sse, sums.target_ss, &value, &exp2);
+    return scalbn(value, (int)exp2);
+}
+
+static double residual_mean(const double* y, const double* p, int64_t n, int absolute) {
+    double sum = 0.0;
+    for (int64_t i = 0; i < n; ++i) {
+        const double e = p[i] - y[i];
+        sum += absolute ? fabs(e) : e;
+    }
+    if (isfinite(sum)) return sum / (double)n;
+    const int exponent = difference_exponent(p, y, n, 0);
+    sum = 0.0;
+    for (int64_t i = 0; i < n; ++i) {
+        const double e = scaled_difference(p[i], y[i], exponent);
+        sum += absolute ? fabs(e) : e;
+    }
+    return scalbn(sum / (double)n, exponent);
+}
+
+n4m_status_t n4m_metric_rmse_impl(const double* y_true, const double* y_pred,
+                                  int64_t n, double* out) {
+    const n4m_status_t s = check_inputs(y_true, y_pred, n, out);
+    if (s != N4M_OK) return s;
+    *out = n4m_metric_sd_from_ss(n4m_regression_sums_impl(y_true, y_pred, n).sse, n, 0);
+    return N4M_OK;
+}
+
+n4m_status_t n4m_metric_mae_impl(const double* y_true, const double* y_pred,
+                                 int64_t n, double* out) {
+    const n4m_status_t s = check_inputs(y_true, y_pred, n, out);
+    if (s != N4M_OK) return s;
+    *out = residual_mean(y_true, y_pred, n, 1);
+    return N4M_OK;
+}
+
+n4m_status_t n4m_metric_bias_impl(const double* y_true, const double* y_pred,
+                                  int64_t n, double* out) {
+    const n4m_status_t s = check_inputs(y_true, y_pred, n, out);
+    if (s != N4M_OK) return s;
+    *out = residual_mean(y_true, y_pred, n, 0);
+    return N4M_OK;
+}
+
+static double scaled_mean(const double* y, int64_t n, int exponent) {
+    double sum = 0.0;
+    for (int64_t i = 0; i < n; ++i) sum += scalbn(y[i], -exponent);
+    return sum / (double)n;
+}
+
+static double standardized_covariance(const double* y, const double* p, int64_t n,
+                                      int te, int pe, int correlation) {
+    double ys = 0.0, ps = 0.0;
+    for (int64_t i = 0; i < n; ++i) {
+        ys += scaled_difference(y[i], y[0], te);
+        ps += scaled_difference(p[i], p[0], pe);
+    }
+    const double ym = ys / (double)n, pm = ps / (double)n;
+    double yt = 0.0, pt = 0.0, cov = 0.0;
+    for (int64_t i = 0; i < n; ++i) {
+        const double dy = scaled_difference(y[i], y[0], te) - ym;
+        const double dp = scaled_difference(p[i], p[0], pe) - pm;
+        yt += dy * dy;
+        pt += dp * dp;
+        cov += dy * dp;
+    }
+    if (!correlation) return pt == 0.0 ? 0.0 : cov / pt;
+    if (yt == 0.0 || pt == 0.0) return nan("");
+    const double r = (cov / sqrt(yt)) / sqrt(pt);
+    return fabs(r) > 1.0 ? 1.0 : r * r;
+}
+
+void n4m_metric_calibration_scaled(const double* y, const double* p, int64_t n,
+                                  double* slope, double* intercept) {
+    const int te = difference_exponent(y, y, n, 1), pe = difference_exponent(p, p, n, 1);
+    const double ratio = standardized_covariance(y, p, n, te, pe, 0);
+    *slope = scalbn(ratio, te - pe);
+    const int ym = value_exponent(y, n), pm = value_exponent(p, n);
+    const int sp = ratio == 0.0 ? ym : pm + te - pe;
+    const int ie = ym > sp ? ym : sp;
+    *intercept = scalbn(scalbn(scaled_mean(y, n, ym), ym - ie) -
+                        scalbn(ratio * scaled_mean(p, n, pm), sp - ie), ie);
 }
 
 double n4m_metric_correlation_squared_impl(const double* y_true, const double* y_pred, int64_t n) {
@@ -118,7 +256,11 @@ double n4m_metric_correlation_squared_impl(const double* y_true, const double* y
         ss_pred += yp * yp;
         cov += yt * yp;
     }
-    if (ss_true == 0.0 || ss_pred == 0.0) return nan("");
+    const double floor = 16.0 * DBL_MIN * (double)n;
+    if (ss_true < floor || ss_pred < floor || !isfinite(ss_true) || !isfinite(ss_pred)) {
+        return standardized_covariance(y_true, y_pred, n, difference_exponent(y_true, y_true, n, 1),
+                                       difference_exponent(y_pred, y_pred, n, 1), 1);
+    }
     const double r = (cov / sqrt(ss_true)) / sqrt(ss_pred);
     return fabs(r) > 1.0 ? 1.0 : r * r;
 }
@@ -163,18 +305,18 @@ n4m_status_t n4m_metric_rpiq_impl(const double* y_true, const double* y_pred,
                                    int64_t n, double* out) {
     const n4m_status_t s = check_inputs(y_true, y_pred, n, out);
     if (s != N4M_OK) return s;
-    /* RMSE. */
-    double sse = 0.0;
-    for (int64_t i = 0; i < n; ++i) {
-        const double d = y_true[i] - y_pred[i];
-        sse += d * d;
-    }
-    const double rmse = sqrt(sse / (double)n);
+    const n4m_regression_sums sums = n4m_regression_sums_impl(y_true, y_pred, n);
+    const double rmse = sqrt(sums.sse.value / (double)n);
     /* IQR = q75 - q25 via NumPy linear interpolation. */
     double* sorted = (double*)malloc((size_t)n * sizeof(double));
     if (sorted == NULL) return N4M_ERR_OUT_OF_MEMORY;
     memcpy(sorted, y_true, (size_t)n * sizeof(double));
     qsort(sorted, (size_t)n, sizeof(double), dbl_cmp);
+    int exponent = 0;
+    if (sums.scaled) {
+        exponent = value_exponent(y_true, n);
+        for (int64_t i = 0; i < n; ++i) sorted[i] = scalbn(sorted[i], -exponent);
+    }
     const double q25 = linear_quantile(sorted, n, 0.25);
     const double q75 = linear_quantile(sorted, n, 0.75);
     const double iqr = q75 - q25;
@@ -182,7 +324,7 @@ n4m_status_t n4m_metric_rpiq_impl(const double* y_true, const double* y_pred,
     if (rmse == 0.0) {
         *out = HUGE_VAL;
     } else {
-        *out = iqr / rmse;
+        *out = scalbn(iqr / rmse, exponent - sums.sse.exponent / 2);
     }
     return N4M_OK;
 }
@@ -192,7 +334,7 @@ n4m_status_t n4m_metric_r2_impl(const double* y_true, const double* y_pred,
     const n4m_status_t s = check_inputs(y_true, y_pred, n, out);
     if (s != N4M_OK) return s;
     const n4m_regression_sums sums = n4m_regression_sums_impl(y_true, y_pred, n);
-    *out = n4m_metric_r2_from_sums(sums.sse, sums.target_ss);
+    *out = n4m_metric_r2_from_sums(sums);
     return N4M_OK;
 }
 
@@ -200,19 +342,16 @@ n4m_status_t n4m_metric_nrmse_impl(const double* y_true, const double* y_pred,
                                     int64_t n, double* out) {
     const n4m_status_t s = check_inputs(y_true, y_pred, n, out);
     if (s != N4M_OK) return s;
-    double sse = 0.0;
+    const n4m_regression_sums sums = n4m_regression_sums_impl(y_true, y_pred, n);
     double sum_y = 0.0;
-    for (int64_t i = 0; i < n; ++i) {
-        const double d = y_true[i] - y_pred[i];
-        sse += d * d;
-        sum_y += y_true[i];
+    for (int64_t i = 0; i < n; ++i) sum_y += y_true[i];
+    int exponent = 0;
+    double mean = sum_y / (double)n;
+    if (sums.scaled || !isfinite(sum_y)) {
+        exponent = value_exponent(y_true, n);
+        mean = scaled_mean(y_true, n, exponent);
     }
-    const double rmse   = sqrt(sse / (double)n);
-    const double mean_y = sum_y / (double)n;
-    if (mean_y == 0.0) {
-        *out = HUGE_VAL;
-    } else {
-        *out = rmse / mean_y;
-    }
+    *out = mean == 0.0 ? HUGE_VAL : scalbn(sqrt(sums.sse.value / (double)n) / mean,
+                                          sums.sse.exponent / 2 - exponent);
     return N4M_OK;
 }

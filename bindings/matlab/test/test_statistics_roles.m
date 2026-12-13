@@ -32,9 +32,15 @@ scores = n4m.procedure('diagnostics.regression_scores', pred, struct(), [], y);
 dedicated = n4m.regression_scores(y, pred);
 same_fields(scores, dedicated, {'rmse', 'mae', 'r2_significand', 'r2_exponent'});
 refuses(@() n4m.procedure('diagnostics.regression_scores', pred), 'y');
-far = pred;
-far(3:4) = [1e300; 1e-300];
-refuses(@() n4m.procedure('diagnostics.regression_scores', far, struct(), [], y), 'numerical domain');
+for scale = [1e-200, 3.2e-162, 1e200, 16 * realmin * eps]
+    expected = [0; scale];
+    predicted = [0; 0];
+    scaled = n4m.regression_scores(expected, predicted);
+    assert(scaled.r2_significand == -1 && scaled.r2_exponent == 0);
+    assert(scaled.mae == scale / 2);
+    metrics = n4m.procedure('diagnostics.regression_metrics', predicted, struct(), [], expected);
+    assert(metrics.r2 == -1);
+end
 
 x = grid(14, 1, 1);
 z = grid(14, 1, 9);

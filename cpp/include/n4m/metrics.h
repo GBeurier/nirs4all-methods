@@ -831,14 +831,9 @@ N4M_API n4m_status_t n4m_stats_pca_monitor(
     double* monitored_t2, double* monitored_q, int32_t* effective_components,
     int64_t* out_counts, double* out_thirteen);
 
-/* Declared numerical domain D of the n4m_stats_group_means and
- * n4m_stats_regression_scores kernels: finite values and every nonzero |x|
- * in [2^-256, 2^256]; regression scores, which depend on differences, also
- * require a spread max|x| / min nonzero |x| <= 2^32 inside each input array
- * (rule 15; group means are a summary and are exempt). Outside D they return
- * N4M_ERR_UNSUPPORTED with the context message "input outside the supported
- * numerical domain (...)" before computing; nonfinite values are
- * N4M_ERR_INVALID_ARGUMENT.
+/* Declared numerical domain of n4m_stats_group_means: finite values with
+ * nonzero |x| in [2^-256, 2^256]. The kernel returns N4M_ERR_UNSUPPORTED outside
+ * the magnitude range and N4M_ERR_INVALID_ARGUMENT for nonfinite values.
  *
  * Equal-weight per-group column means of the rows of X (n x k, any positive
  * strides). group_codes has n entries in [0, n_groups); every group needs at
@@ -851,15 +846,13 @@ N4M_API n4m_status_t n4m_stats_group_means(
     n4m_context_t* ctx, const n4m_matrix_view_t* X, const int64_t* group_codes,
     int64_t n_groups, double* out_means, int64_t* out_counts);
 
-/* RMSE, MAE and R^2 of paired vectors (n >= 1), with the domain D above for
- * y_true and y_pred. Residuals and deviations from a double-double mean are
- * explicit and summed in double-double, so no large nearly-equal
- * accumulations are subtracted. RMSE and MAE have relative errors of order
- * n eps; R^2 an absolute error of order n eps (1 + SSE/SST).
+/* RMSE, MAE and R^2 of paired finite vectors (n >= 1). The ordinary-scale
+ * path uses explicit deviations and double-double sums. At extreme scales,
+ * binary exponents carry the squared moments without underflow or overflow.
  * out_four = {RMSE, MAE, R^2 significand, R^2 exponent}: R^2 = 1 - SSE/SST =
  * significand * 2^exponent. The exponent is 0 whenever R^2 is computed as a
- * double; when SSE/SST >= 2^999 (possible inside D, e.g. SSE ~ 2^514 and
- * SST ~ 2^-511) R^2 = -SSE/SST is published scaled, significand in
+ * double. For large SSE/SST (around 2^1000 and above), R^2 is published
+ * scaled, with a significand in
  * (-1, -0.5], never as -Inf. For a constant target, R^2 is 1 when
  * the prediction is exact and 0 otherwise. */
 N4M_API n4m_status_t n4m_stats_regression_scores(

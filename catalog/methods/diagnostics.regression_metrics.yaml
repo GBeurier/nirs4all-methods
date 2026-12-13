@@ -102,7 +102,7 @@ bindings: {}
 publications:
   - "https://doi.org/10.1255/jnirs.3"
   - "https://doi.org/10.1016/j.trac.2010.05.006"
-notes: "Sample target SD and bias-corrected sample SEP use n - 1. RPD divides SD by SEP and is infinite at zero SEP for n >= 2 or on exact prediction. RMSE is uncorrected. The extended output names select explicit published conventions for alternate denominators or divisors."
+notes: "Sample target SD and bias-corrected sample SEP use n - 1. RPD divides SD by SEP and is infinite at zero SEP for n >= 2 or on exact prediction. RMSE is uncorrected. Squared moments use binary-exponent scaling at extreme magnitudes, with exact constant-target detection. The extended output names select explicit published conventions for alternate denominators or divisors."
 c_surface:
   - "n4m_metrics_regression_metrics_bias"
   - "n4m_metrics_regression_metrics_mae"

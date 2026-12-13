@@ -14,6 +14,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "core/utilities/nirs_metrics.h"
 #include "core/common/centring.hpp"
 #include "core/common/context.hpp"
 #include "core/common/double_double.hpp"
@@ -3518,7 +3519,13 @@ N4M_API n4m_status_t n4m_stats_regression_scores(
         }
         if (!truth.finite || !pred.finite)
             return fail(ctx, N4M_ERR_INVALID_ARGUMENT, "nonfinite regression-scores input");
-        if (!truth.inside() || !pred.inside()) return fail(ctx, N4M_ERR_UNSUPPORTED, domain_message);
+        if (!truth.inside() || !pred.inside()) {
+            const auto sums = n4m_regression_sums_impl(y_true, y_pred, n);
+            out_four[0] = n4m_metric_sd_from_ss(sums.sse, n, 0);
+            n4m_metric_mae_impl(y_true, y_pred, n, &out_four[1]);
+            n4m_metric_r2_scaled(sums.sse, sums.target_ss, &out_four[2], &out_four[3]);
+            return N4M_OK;
+        }
         // Residual e_i = y_i - yhat_i: |e| <= 2^257, e^2 <= 2^514, so the
         // double-double sums of e^2 and |e| never overflow inside D.
         DD sse, sae, sum_y;

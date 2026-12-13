@@ -36,9 +36,15 @@ test_that("regression scores and the correlation test keep every kernel output",
   dedicated <- n4m:::regression_scores(y, pred)
   for (key in names(dedicated)) same(scores[[key]], dedicated[[key]])
   expect_error(n4m_run(n4m_regression_scores(), matrix(pred, ncol = 1)), "y")
-  far <- pred
-  far[3:4] <- c(1e300, 1e-300)
-  expect_error(n4m_run(n4m_regression_scores(), matrix(far, ncol = 1), y), "numerical domain")
+  for (scale in c(1e-200, 3.2e-162, 1e200, 16 * .Machine$double.xmin * .Machine$double.eps)) {
+    expected <- c(0, scale)
+    predicted <- matrix(0, nrow = 2)
+    scaled <- n4m_run(n4m_regression_scores(), predicted, expected)
+    same(scaled$r2_significand, -1)
+    same(scaled$r2_exponent, 0)
+    same(scaled$mae, scale / 2)
+    same(n4m_run(n4m_regression_metrics(), predicted, expected)$r2, -1)
+  }
 
   x <- as.vector(grid(14, 1, 1))
   z <- as.vector(grid(14, 1, 9))

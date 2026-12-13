@@ -903,20 +903,19 @@ n4m_status_t run_regression_metrics(n4m_context_t* ctx, const Params& params,
     if (params.get_int("conventions") == 1) {
         const auto sums = n4m_regression_sums_impl(static_cast<const double*>(truth.data),
                                                    static_cast<const double*>(pred.data), pred.rows);
-        const double rmse = std::sqrt(sums.sse / static_cast<double>(pred.rows));
         const double sample_sd = n4m_metric_sd_from_ss(sums.target_ss, pred.rows, 1);
         const double population_sd = n4m_metric_sd_from_ss(sums.target_ss, pred.rows, 0);
         result->set_scalar("sd", sample_sd);
         result->set_scalar("sd_population", population_sd);
         const double population_sep = n4m_metric_sd_from_ss(sums.residual_ss, pred.rows, 0);
         result->set_scalar("sep_population", population_sep);
-        result->set_scalar("rpd_sep_population", sample_sd / population_sep);
-        result->set_scalar("rpd_rmse", sample_sd / rmse);
-        result->set_scalar("rpd_rmse_population", population_sd / rmse);
-        result->set_scalar("rpd_population", population_sep == 0.0
+        result->set_scalar("rpd_sep_population", n4m_metric_sd_ratio(sums.target_ss, 1, sums.residual_ss, 0, pred.rows));
+        result->set_scalar("rpd_rmse", n4m_metric_sd_ratio(sums.target_ss, 1, sums.sse, 0, pred.rows));
+        result->set_scalar("rpd_rmse_population", n4m_metric_sd_ratio(sums.target_ss, 0, sums.sse, 0, pred.rows));
+        result->set_scalar("rpd_population", sums.residual_ss.value == 0.0
                                ? std::numeric_limits<double>::infinity()
-                               : population_sd / population_sep);
-        const double rpiq = sums.target_ss == 0.0 && rmse == 0.0
+                               : n4m_metric_sd_ratio(sums.target_ss, 0, sums.residual_ss, 0, pred.rows));
+        const double rpiq = sums.target_ss.value == 0.0 && sums.sse.value == 0.0
             ? std::numeric_limits<double>::quiet_NaN()
             : result->scalars.at("rpiq");
         result->set_scalar("rpiq_rmse", rpiq);

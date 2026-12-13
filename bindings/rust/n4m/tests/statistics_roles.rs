@@ -76,6 +76,24 @@ fn adjustments_follow_the_dedicated_functions() {
 }
 
 #[test]
+fn regression_scores_preserve_extreme_squared_moments() {
+    let ctx = Context::new().unwrap();
+    let forecast = [0.0; 2];
+    let x = MatrixRef::row_major(&forecast, 2, 1).unwrap();
+    for scale in [1e-200, 3.2e-162, 1e200, f64::from_bits(16)] {
+        let actual = [0.0, scale];
+        let y = MatrixRef::row_major(&actual, 2, 1).unwrap();
+        let scores = diagnostics::regression_scores(&ctx, &actual, &forecast).unwrap();
+        assert_eq!(scores.r2_significand, -1.0);
+        assert_eq!(scores.r2_exponent, 0);
+        assert_eq!(scores.mae, scale / 2.0);
+        let metrics = run(&ctx, "diagnostics.regression_metrics", &[], &FitInputs::new(x).y(y))
+            .unwrap();
+        assert_eq!(metrics.scalar("r2").unwrap(), -1.0);
+    }
+}
+
+#[test]
 fn scores_partitions_and_assignment_follow_the_dedicated_functions() {
     let ctx = Context::new().unwrap();
     let (actual, forecast) = (grid(17, 1, 2), grid(17, 1, 5));

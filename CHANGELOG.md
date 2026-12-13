@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Fixed
 
+- Regression R² and related diagnostics preserve squared moments at extreme
+  finite magnitudes, including subnormal observations.
+
 - Moment-based component cross-validation recomputes training moments when
   held-out rows account for nearly all the energy in a feature or response.
   This preserves the precision of held-out predictions for high-leverage rows.

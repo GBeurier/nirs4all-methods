@@ -73,10 +73,18 @@ def test_regression_scores():
     assert np.isnan(historical["r2_significand"])
     with pytest.raises(N4MError, match="y"):
         roles.RegressionScores().run(column(pred))
-    far = pred.copy()
-    far[3], far[4] = 1e300, 1e-300
-    with pytest.raises(N4MError, match="numerical domain"):
-        roles.RegressionScores().run(column(far), y)
+
+@pytest.mark.parametrize("scale", [1e-200, 3.2e-162, 1e200, 16 * float.fromhex("0x0.0000000000001p-1022")])
+def test_regression_roles_preserve_extreme_squared_moments(scale):
+    actual = np.array([0.0, scale])
+    pred = np.zeros(2)
+    scores = roles.RegressionScores().run(column(pred), actual)
+    assert (scores["r2_significand"], scores["r2_exponent"]) == (-1.0, 0.0)
+    assert scores["mae"] == scale / 2
+    metrics = roles.RegressionMetrics(conventions="extended").run(column(pred), actual)
+    assert metrics["r2"] == -1.0
+    assert metrics["rpd"] == 1.0
+    assert roles.RegressionMetrics().run(column(actual), pred)["r2"] == 0.0
 
 
 def test_correlation_test_and_exact_association():

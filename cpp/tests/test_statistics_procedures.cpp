@@ -380,10 +380,12 @@ void test_regression_scores(n4m_context_t* ctx) {
     const n4m_matrix_view_t Xh = rowmajor(huge, n, 1);
     n4m_fit_inputs_v1_t out_of_domain = in;
     out_of_domain.X = &Xh;
-    const n4m_status_t direct = n4m_stats_regression_scores(ctx, truth.data(), huge.data(), n, four);
-    const std::string message = message_of(ctx);
-    CHECK(direct == N4M_ERR_UNSUPPORTED);
-    same_refusal(run_role(ctx, current_.c_str(), nullptr, out_of_domain), direct, message);
+    CHECK(n4m_stats_regression_scores(ctx, truth.data(), huge.data(), n, four) == N4M_OK);
+    const Outcome scaled = run_role(ctx, current_.c_str(), nullptr, out_of_domain);
+    CHECK(scaled.status == N4M_OK && scalar_is(*scaled.result, "rmse", four[0]) &&
+          scalar_is(*scaled.result, "mae", four[1]) &&
+          scalar_is(*scaled.result, "r2_significand", four[2]) &&
+          scalar_is(*scaled.result, "r2_exponent", four[3]));
     // One column per operand.
     const std::vector<double> wide = table(n, 2, 1);
     const n4m_matrix_view_t Xw = rowmajor(wide, n, 2);

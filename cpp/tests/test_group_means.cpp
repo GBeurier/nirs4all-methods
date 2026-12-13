@@ -149,12 +149,25 @@ void regression_sweep(n4m_context_t* ctx) {
 void regression_domain(n4m_context_t* ctx) {
     double out[4];
     REQUIRE(scores(ctx, {std::ldexp(1.0, 256), std::ldexp(1.0, 255)}, {0.0, std::ldexp(1.0, 255)}, out) == N4M_OK);
-    REQUIRE(scores(ctx, {std::ldexp(1.0, 257), 1.0}, {1.0, 1.0}, out) == N4M_ERR_UNSUPPORTED);
-    REQUIRE(scores(ctx, {1.0, 2.0}, {std::ldexp(1.0, -300), 1.0}, out) == N4M_ERR_UNSUPPORTED);
-    // Spread limit 2^32 (rule 15), both sides.
-    REQUIRE(scores(ctx, {1.0, std::ldexp(1.0, 32)}, {1.0, 1.0}, out) == N4M_OK);
-    REQUIRE(scores(ctx, {1.0, std::ldexp(1.0, 33)}, {1.0, 1.0}, out) == N4M_ERR_UNSUPPORTED);
-    REQUIRE(scores(ctx, {1.0, 2.0}, {1.0, std::ldexp(1.0, 33)}, out) == N4M_ERR_UNSUPPORTED);
+    for (double scale : {1e-200, 3.2e-162, 1e200,
+                         16.0 * std::numeric_limits<double>::denorm_min()}) {
+        const double actual[] = {0.0, scale}, forecast[] = {0.0, 0.0};
+        double scalar = 0.0;
+        REQUIRE(n4m_metrics_regression_metrics_r2(actual, forecast, 2, &scalar) == N4M_OK);
+        REQUIRE(scalar == -1.0);
+        REQUIRE(n4m_stats_regression_scores(ctx, actual, forecast, 2, out) == N4M_OK);
+        REQUIRE(out[0] == scale / std::sqrt(2.0) ||
+                std::abs(out[0] / scale - std::sqrt(0.5)) <= 1.0 / 32.0);
+        REQUIRE(out[1] == scale / 2.0);
+        REQUIRE(out[2] == -1.0 && out[3] == 0.0);
+        REQUIRE(n4m_metrics_regression_metrics_r2(forecast, actual, 2, &scalar) == N4M_OK);
+        REQUIRE(scalar == 0.0);
+        REQUIRE(n4m_metrics_regression_metrics_r2(actual, actual, 2, &scalar) == N4M_OK);
+        REQUIRE(scalar == 1.0);
+    }
+    const double limit = std::numeric_limits<double>::max();
+    REQUIRE(scores(ctx, {-limit, limit}, {0.0, 0.0}, out) == N4M_OK);
+    REQUIRE(out[0] == limit && out[1] == limit && out[2] == 0.0);
     // Inside D, a deviation of one ulp next to 2^65 keeps R^2 exact:
     // y = (2^65, 2^65 + 2^13), prediction (2^65 + 2^13, 2^65): SSE = 2 * 2^26,
     // SST = 2^25, R^2 = -3.

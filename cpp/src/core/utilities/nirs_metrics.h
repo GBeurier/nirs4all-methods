@@ -35,17 +35,28 @@ n4m_status_t n4m_metric_bias_impl(const double* y_true, const double* y_pred,
                                    int64_t n, double* out);
 
 typedef struct {
-    double sse;
-    double target_ss;
-    double residual_ss;
+    double value;
+    int exponent;
+} n4m_squared_sum;
+
+typedef struct {
+    n4m_squared_sum sse;
+    n4m_squared_sum target_ss;
+    n4m_squared_sum residual_ss;
+    int scaled;
 } n4m_regression_sums;
 
 /* Inputs must already have been validated as finite and n must be positive. */
 n4m_regression_sums n4m_regression_sums_impl(const double* y_true, const double* y_pred,
                                            int64_t n);
-double n4m_metric_sd_from_ss(double centered_ss, int64_t n, int ddof);
+double n4m_metric_sd_from_ss(n4m_squared_sum ss, int64_t n, int ddof);
+double n4m_metric_sd_ratio(n4m_squared_sum num, int num_ddof, n4m_squared_sum den, int den_ddof,
+                           int64_t n);
 double n4m_metric_rpd_from_sums(n4m_regression_sums sums, int64_t n);
-double n4m_metric_r2_from_sums(double sse, double sst);
+double n4m_metric_r2_from_sums(n4m_regression_sums sums);
+void n4m_metric_r2_scaled(n4m_squared_sum sse, n4m_squared_sum sst, double* value, double* exp2);
+void n4m_metric_calibration_scaled(const double* y_true, const double* y_pred, int64_t n,
+                                  double* slope, double* intercept);
 double n4m_metric_correlation_squared_impl(const double* y_true, const double* y_pred, int64_t n);
 
 /* SEP = sample SD(y_pred - y_true), undefined for one observation. */

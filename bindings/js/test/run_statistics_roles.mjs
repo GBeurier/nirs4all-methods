@@ -43,9 +43,15 @@ const dedicated = n4m.statsRegressionScores(actual.data, forecast.data);
 same([scores.rmse, scores.mae, scores.r2_significand, scores.r2_exponent],
     [dedicated.rmse, dedicated.mae, dedicated.r2, dedicated.r2Exponent], "regression_scores");
 refuses(() => new n4m.RegressionScores().run(forecast), /y/);
-const far = Float64Array.from(forecast.data);
-far.set([1e300, 1e-300], 3);
-refuses(() => new n4m.RegressionScores().run({data: far, rows: 17, cols: 1}, actual.data), /numerical domain/);
+for (const scale of [1e-200, 3.2e-162, 1e200, 16 * Number.MIN_VALUE]) {
+    const expected = Float64Array.of(0, scale);
+    const predicted = {data: Float64Array.of(0, 0), rows: 2, cols: 1};
+    const scaled = new n4m.RegressionScores().run(predicted, expected);
+    assert.equal(scaled.r2_significand, -1);
+    assert.equal(scaled.r2_exponent, 0);
+    assert.equal(scaled.mae, scale / 2);
+    assert.equal(new n4m.RegressionMetrics().run(predicted, expected).r2, -1);
+}
 
 const x = column(14, 1), z = column(14, 9);
 const test = new n4m.CorrelationTest({method: "spearman", n_permutations: 199, seed: 11}).run(x, z.data);

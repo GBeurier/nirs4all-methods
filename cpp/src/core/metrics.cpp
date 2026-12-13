@@ -152,12 +152,18 @@ n4m_status_t compute_regression_metrics(Context& ctx,
             pred_true_cov += centered_pred * centered_true;
         }
 
-        const double rmse = std::sqrt(sums.sse / static_cast<double>(count));
-        const double mae = sum_abs_error * inv_n;
-        const double bias = sum_error * inv_n;
-        const double r2 = n4m_metric_r2_from_sums(sums.sse, sums.target_ss);
-        const double slope = (pred_ss <= kEps) ? 0.0 : (pred_true_cov / pred_ss);
-        const double intercept = mean_true - slope * mean_pred;
+        const double rmse = n4m_metric_sd_from_ss(sums.sse, count, 0);
+        double mae = sum_abs_error * inv_n;
+        double bias = sum_error * inv_n;
+        const double r2 = n4m_metric_r2_from_sums(sums);
+        double slope = (pred_ss <= kEps) ? 0.0 : (pred_true_cov / pred_ss);
+        double intercept = mean_true - slope * mean_pred;
+        if (sums.scaled || !std::isfinite(pred_ss) || !std::isfinite(intercept)) {
+            n4m_metric_calibration_scaled(y_true.data(), y_pred.data(), count, &slope, &intercept);
+        }
+        // Keep the original reciprocal-multiply rounding on the ordinary path.
+        if (!std::isfinite(mae)) n4m_metric_mae_impl(y_true.data(), y_pred.data(), count, &mae);
+        if (!std::isfinite(bias)) n4m_metric_bias_impl(y_true.data(), y_pred.data(), count, &bias);
         double rpiq = 0.0;
         status = n4m_metric_rpiq_impl(y_true.data(), y_pred.data(), count, &rpiq);
         if (status != N4M_OK) {
