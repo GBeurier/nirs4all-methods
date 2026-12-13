@@ -27,7 +27,7 @@ Nikzad-Langerodi, R., Zellinger, W., Lughofer, E. & Saminger-Platz, S. (2018). *
 
 ### Mathematical principle
 
-Centre source and target predictors separately. Penalize directions that carry unequal covariance across the two domains using the absolute eigenvalues of their covariance difference. Use the target predictor mean when predicting in the target domain.
+Centre source and target predictors separately. Penalize directions that carry unequal covariance across the two domains using the absolute eigenvalues of their covariance difference. After each component, deflate each domain using its own scores and loadings. Use the target predictor mean when predicting in the target domain.
 
 Let $C_s,C_t$ be covariance matrices of the separately centred source and target predictors. For eigendecomposition $C_s-C_t=U\operatorname{diag}(d)U^\top$, penalize a direction $w$ using $w^\top U\operatorname{diag}(|d|)U^\top w$. This penalizes discrepancy in either direction.
 
@@ -39,7 +39,9 @@ Use when source labels are available but the target cohort is unlabeled. Include
 
 ### Limits and validation
 
-One of four cells passes. Three multi-component cells exceed budget, maximum absolute 0.03436 and relative 0.01444.
+Seeds 341 and 343 pass with maximum absolute error 4.45e-15 and relative error 5.62e-14.
+Seeds 342 and 344 trigger the stock zero-sum defect and differ by up to 0.03436 absolute
+and 0.01444 relative. Native uses the eigensolver precision floor for the covariance penalty.
 
 ### Implementation
 
@@ -47,23 +49,27 @@ The n4m fit uses the source response and a separate predictor block `X_target` t
 target-domain centring and the covariance penalty. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp).
 
-diPLSlib.models.DIPLS 2.5.0. Centered, unscaled PLS1 with an unlabeled target domain and rescale='Target'. A=n_components and l=di_lambda. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.
+diPLSlib 2.5.0 uses `centering=True`, `rescale="Target"`, `A=n_components` and
+`l=di_lambda`, with the source predictors also passed as `xs` and one unlabeled target
+array as `xt`. Its target-array branch skips deflation when the residual block sums to zero,
+even with nonzero target scores. With a positive penalty, such fits are outside the qualified
+domain if the skipped update can affect a later component.
 
 ### Sources and provenance
 
-Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+Current implementation: [cpp/src/core/model.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp).
 
 ## Qualification
 
 Primary reference: diPLSlib.models.DIPLS 2.5.0.
-Centered, unscaled PLS1 with an unlabeled target domain and rescale='Target'. A=n_components and l=di_lambda. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.
+Centered, unscaled PLS1 with a single unlabeled target array and rescale='Target'. A=n_components and l=di_lambda. With positive penalty, exclude cases where a zero sum causes stock diPLSlib to skip nonzero target deflation before a later component. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.
 
 [Package source or manual](https://di-pls.readthedocs.io/en/latest/_modules/diPLSlib/models.html)
 
-Centered, unscaled PLS1 with an unlabeled target domain and rescale='Target'. A=n_components and l=di_lambda. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.
+Centered, unscaled PLS1 with one unlabeled target array and rescale='Target'. A=n_components and l=di_lambda. The reference domain excludes fits where the stock zero-sum guard skips target deflation relevant to a later regularized component. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.
 Held-out predictions.
 
-One of four cells passes. Three multi-component cells exceed budget, maximum absolute 0.03436 and relative 0.01444. Elementwise atol 1e-12 + rtol 1e-10.
+Both eligible seeds (341 and 343) pass. Maximum absolute 4.45e-15 and relative 5.62e-14. Seeds 342 and 344 reproduce the package defect and are outside the reference domain. Elementwise atol 1e-12 + rtol 1e-10.
 `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
 
 

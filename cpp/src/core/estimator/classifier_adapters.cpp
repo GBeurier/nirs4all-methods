@@ -506,6 +506,7 @@ class SparsePlsDaClassifier final : public ClassifierAdapter {
         auto* core_config = static_cast<core::Config*>(raw_cfg);
         core_config->sparsity_lambda = params.get_double("sparsity_lambda");
         core_config->sparse_pls_da_pls2 = params.get_int("select") == 1;
+        core_config->sparse_pls_da_lda = params.get_int("classifier") == 1;
         n4m_method_result_t* raw = nullptr;
         const auto k = params.get_int("n_components");
         const auto nfit = in.X->rows;

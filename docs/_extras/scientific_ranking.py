@@ -219,8 +219,11 @@ SCIENTIFIC_CONTENT["model_selection_mixed_effects"] = {
         "merely through identifier encoding. Fixed resource caps are part of the contract.\n\n"
         "The primary runs R 4.3.3 lme4::lmer 2.0.1 with BOBYQA (maxfun = 1e6), "
         "and extracts fixed-effect covariance from vcov and standard errors from summary. "
-        "Fixed effects and log likelihood meet the common budget in all four cases. "
-        "Variances, covariance and standard errors exceed it in all four cases."
+        "Fixed effects and log likelihood meet the strict budget in all four cases. "
+        "Variances, covariance and standard errors receive equivalent-at-optimum warnings "
+        "with an interior variance score infinity norm at most 1e-4 on both fits, "
+        "log-likelihood difference at most 1e-11 and absolute field bounds of 4.02e-7, "
+        "6.67e-8 and 9.39e-8, respectively."
     ),
     "implementation": (
         "Direct binding `n4m.component_analysis.mixed_effects` over `n4m_mixed_effects_fit_v1` "

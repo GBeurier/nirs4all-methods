@@ -1280,8 +1280,8 @@ n4m_group_sparse_pls <- function(n_components = 2L, keep_groups = c(0L), mode = 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_sparse_pls_da <- function(n_components = 2L, sparsity_lambda = 0.05, select = "simpls") {
-  .n4m_estimator("models.sparse.sparse_pls_da", c("classifier"), list(n_components = n_components, sparsity_lambda = sparsity_lambda, select = select))
+n4m_sparse_pls_da <- function(n_components = 2L, sparsity_lambda = 0.05, select = "simpls", classifier = "indicator") {
+  .n4m_estimator("models.sparse.sparse_pls_da", c("classifier"), list(n_components = n_components, sparsity_lambda = sparsity_lambda, select = select, classifier = classifier))
 }
 
 #' @rdname n4m_estimator_role_constructors

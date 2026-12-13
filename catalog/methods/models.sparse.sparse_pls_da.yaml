@@ -29,9 +29,9 @@ parity:
       operation: "fit_predict"
       kind: "independent_reference"
       reference: "spls::splsda + predict.splsda"
-      scenario: "Single set of integer class labels, centered unit-variance calibration predictors, matched K and eta, and the package's LDA head."
-      output: "Selected-variable support and held-out class labels."
-      metric: "Selected variables agree in all nine cells. The six multiclass cells fail the class prediction check, with two to nine of 20 labels differing per cell. All three binary cases agree. Maximum numeric label delta 1 absolute and 1 relative. Elementwise atol 1e-12 + rtol 1e-10."
+      scenario: "classifier=lda and select=simpls. Two to four classes, sample-standardized calibration predictors, full-rank within-class score covariance and matched K and eta."
+      output: "Selected-variable support and held-out class labels, including prediction after N4ME reload."
+      metric: "9/9 strict passes, with exact support and labels (zero maximum absolute and relative differences). Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.sparse.sparse_pls_da"
@@ -46,11 +46,13 @@ publications:
   - "Lê Cao, K.-A., Rossouw, D., Robert-Granié, C. & Besse, P. (2008). A sparse PLS for variable selection when integrating omics data. Statistical Applications in Genetics and Molecular Biology 7(1). https://doi.org/10.2202/1544-6115.1390 (related sparse PLS, not implemented)"
   - "Lê Cao, K.-A., Boitard, S. & Besse, P. (2011). Sparse PLS discriminant analysis: biologically relevant feature selection and graphical displays for multiclass problems. BMC Bioinformatics 12, 253. https://doi.org/10.1186/1471-2105-12-253 (related, not implemented)"
 notes: |
-  Sparse PLS discriminant analysis thresholds the direction at each component and predicts
-  centred class indicators. The default SIMPLS path projects the active predictor matrix off
-  the fitted feature-space rotations and keeps the response fixed. The PLS2 alternative keeps
-  the predictor matrix fixed and uses the response residuals of the regression on the original
-  active columns. Predict the class with the greatest fitted indicator.
+  Sparse PLS thresholds each latent direction and refits SIMPLS on the selected predictors.
+  The default SIMPLS selection projects the active predictors off the fitted rotations.
+  PLS2 selection keeps the predictors fixed and uses response residuals.
+  The historical default classifier=indicator takes the greatest fitted indicator.
+  classifier=lda fits a pooled-covariance discriminant with empirical class priors on the
+  sparse scores, using one binary indicator or a column for each multiclass label.
+  The published spls::splsda qualification covers classifier=lda and select=simpls.
 c_surface:
   - "n4m_estimators_sparse_pls_da_fit"
 estimator:
@@ -73,6 +75,11 @@ estimator:
       type: "enum"
       choices: "[simpls, pls2]"
       default: "simpls"
+      elided: true
+    - name: "classifier"
+      type: "enum"
+      choices: "[indicator, lda]"
+      default: "indicator"
       elided: true
 fq_name: "n4m.estimators.classification.sparse_pls_da"
 leaf: "sparse_pls_da"

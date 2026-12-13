@@ -261,6 +261,7 @@ def test_mixed_effects_live_lme4(kind, likelihood, record_property):
     convergence_evidence = mixed_convergence(
         {"X": x, "Y": y, "group_matrix": groups}, {"reml": reml}, actual, reference
     )
+    assert convergence_evidence is not None
     comparisons = compare(
         "mixed", actual, reference, label=f"{kind}-{likelihood}",
         convergence_evidence=convergence_evidence,
@@ -290,7 +291,13 @@ def test_mixed_effects_live_lme4(kind, likelihood, record_property):
             }
         ),
     )
-    failed_fields = {row["field"] for row in comparisons if row["status"] != "pass"}
-    assert failed_fields <= {"variances", "covariance", "standard_errors"}, comparisons
-    if failed_fields:
-        pytest.xfail(f"Stock lme4 exceeds the common budget: {sorted(failed_fields)}")
+    for row in comparisons:
+        if row["field"] in {"variances", "covariance", "standard_errors"}:
+            assert row["status"] in {"pass", "warning"}, row
+            if row["status"] == "warning":
+                assert row["validation"]["within_budget"] is False
+                assert row["validation"]["justified_warning"]["id"].startswith(
+                    "lme4-two-intercept-"
+                )
+        else:
+            assert row["status"] == "pass", row

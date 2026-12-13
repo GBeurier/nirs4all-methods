@@ -51,13 +51,16 @@ model_selection.mixed_effects:
   reference_notes: |-
     The primary calls R lme4 2.0.1 with the BOBYQA optimizer in R 4.3.3. Supply the same
     fixed design, the same crossed or nested group columns, and match ML or REML. The
-    comparison uses n4m `tolerance=1e-10` and `max_evaluations=3000` with R `maxfun=1e6`.
+    comparison uses n4m `tolerance=1e-10` and `max_evaluations=3000`. R minqa 1.2.8
+    BOBYQA uses `maxfun=1e6`, `npt=4`, `rhobeg=min(0.95, 0.2*max(abs(theta_start)))`
+    and `rhoend=1e-6*rhobeg`.
     The adapter reads the covariance from `vcov` and standard errors from `summary`.
   validation: |-
-    The four direct package comparisons meet the common budget for fixed effects and
-    log likelihood. Variances, covariance and standard errors exceed it in every case.
-    Their maximum absolute differences are 4.01e-7, 6.66e-8 and 9.38e-8. The direct
-    one-intercept measurements are documented separately in the discrepancy register.
+    Fixed effects and log likelihood pass the strict budget on all four fixtures.
+    Variances, covariance and standard errors give bounded equivalent-at-optimum warnings,
+    with maximum absolute differences of 4.01e-7, 6.66e-8 and 9.38e-8. Both optimizers give
+    positive variance estimates. The maximum variance score infinity norms are 9.66e-5
+    for native and 8.99e-5 for lme4. The maximum log-likelihood difference is 9.74e-12.
   references: |-
     Bates, D., Maechler, M., Bolker, B., Walker, S. (2015). Fitting Linear Mixed-Effects Models
     Using lme4. Journal of Statistical Software 67(1), 1-48.

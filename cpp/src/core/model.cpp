@@ -5371,12 +5371,9 @@ static n4m_status_t fit_di_pls_diplslib(Context& ctx,
                                1.0,
                                rot.data(), p);
 
-            // Eigh tol is tightened to 1e-10 — well below the 1e-6
-            // prediction parity budget but loose enough to keep the
-            // implicit-shift QR sweep count near the textbook ~30 per
-            // eigenvalue ceiling.
-            const double eigh_tol = std::min(cfg.tol, 1e-10);
-            status = symmetric_eigh(ctx, rot, p, eigh_tol,
+            // Use the eigensolver's precision floor. A loose split tolerance
+            // perturbs the regularizer and carries into later deflation steps.
+            status = symmetric_eigh(ctx, rot, p, 0.0,
                                      "DI-PLS convex relaxation",
                                      eigvals, eigvecs);
             if (status != N4M_OK) return status;

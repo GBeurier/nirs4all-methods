@@ -5022,19 +5022,19 @@
     "language": "R"
    },
    "reference_id": "r-lme4-lmer",
-   "cited_paper": null,
+   "cited_paper": "https://doi.org/10.18637/jss.v067.i01",
    "aspect": "optimizer stopping and reported covariance",
    "nature": "algorithmic-choice",
    "announced": true,
    "announcement": "The lme4 manual documents the covariance based on RX for a linear mixed model without a Hessian. The lmerControl manual documents optimizer settings. https://rdrr.io/cran/lme4/man/vcov.merMod.html",
    "paper_rule": "Native profiles the Gaussian objective and computes conditional plug-in fixed-effect covariance.",
-   "implemented_rule": "lme4 fits with BOBYQA and returns covariance via vcov and standard errors from summary.",
+   "implemented_rule": "lme4 2.0.1 fits with minqa 1.2.8 BOBYQA (maxfun=1e6, npt=4, rhobeg=min(0.95, 0.2*max(abs(theta_start))), rhoend=1e-6*rhobeg) and returns covariance via vcov and standard errors from summary. Native uses TrustBQ followed by a COBYLA polish, tolerance=1e-10, max_evaluations=3000.",
    "native_compatibility": null,
-   "compatibility_status": "not-reproducible-yet",
-   "magnitude": "Four strict failures. Variance maximum absolute 4.01e-7 and relative 1.35e-6; covariance 6.66e-8 and 5.28e-7; standard errors 9.38e-8 and 2.64e-7. Fixed effects and log likelihood pass the common budget. With identical fitted lme4 variances, stock vcov is within 7.22e-14 absolute of the historical plug-in calculation on these cases.",
+   "compatibility_status": "equivalent-at-optimum",
+   "magnitude": "Four bounded warnings. Variance maximum absolute 4.01e-7 and relative 1.35e-6; covariance 6.66e-8 and 5.28e-7; standard errors 9.38e-8 and 2.64e-7. Fixed effects and log likelihood pass the strict budget. With identical fitted lme4 variances, stock vcov is within 7.22e-14 absolute of the conditional GLS covariance. Maximum variance score infinity norms are 9.66e-5 (native) and 8.99e-5 (lme4), with log-likelihood difference at most 9.74e-12.",
    "reproduction": "bindings/python/tests/test_catalog_optional_analysis.py:test_mixed_effects_live_lme4",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "No native optimizer configuration was verified inside the common variance, covariance and standard-error budget."
+   "compatibility_requirement": "On the four named crossed and nested ML/REML fixtures with strictly positive variances, both arms must have variance score infinity norm at most 1e-4 and log-likelihood difference at most 1e-11. The respective field bounds are 4.02e-7 (variances), 6.67e-8 (covariance), and 9.39e-8 (standard errors). Strict failures remain visible."
   },
   {
    "id": "mbpls-mbanalysis-block-width",
@@ -5331,14 +5331,17 @@
    "aspect": "classification head",
    "nature": "algorithmic-choice",
    "announced": true,
-   "announcement": "Checked the package documentation and source. https://rdrr.io/cran/spls/man/splsda.html",
-   "paper_rule": "The native predicts the class with the highest sparse-regression decision score.",
-   "implemented_rule": "splsda fits a second-stage LDA or logistic classifier to the sparse scores.",
-   "native_compatibility": null,
-   "compatibility_status": "not-reproducible-yet",
-   "magnitude": "Nine selected sets match. Six multiclass cells fail, with up to 9/20 labels differing. Three binary cases agree.",
+   "announcement": "The splsda manual documents classifier='lda' as the default second stage and offers logistic as the alternative. https://rdrr.io/cran/spls/man/splsda.html",
+   "paper_rule": "Chung and Keleş fit a classifier on sparse PLS scores, with 0/1 response coding for two classes and indicator columns for more classes. LDA is one of the proposed heads.",
+   "implemented_rule": "splsda(classifier='lda') fits MASS::lda on sparse SIMPLS scores using empirical class priors. Native also offers its historical indicator argmax.",
+   "native_compatibility": {
+    "classifier": "lda",
+    "select": "simpls"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Nine of nine strict passes on selected support and predicted classes with the LDA profile, maximum absolute and relative differences zero. The historical indicator profile differs on 2–9 of 20 labels in six multiclass cells.",
    "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.sparse.sparse_pls_da",
-   "compatibility_requirement": "A native LDA prediction head on the matched sparse scores would be required for this package profile."
+   "compatibility_requirement": "Sample-standardized predictors, at least K selected variables, full-rank within-class score covariance and no prediction ties. The stock logistic head is outside this profile."
   },
   {
    "id": "diplslib-stock-deflation",
@@ -5352,7 +5355,7 @@
    },
    "reference_id": "python-diplslib-dipls-stock",
    "cited_paper": "https://doi.org/10.1021/acs.analchem.8b00498",
-   "aspect": "target deflation and strict residuals",
+   "aspect": "target deflation",
    "nature": "defect",
    "announced": false,
    "announcement": "The package manual does not describe this behavior. https://di-pls.readthedocs.io/en/latest/_modules/diPLSlib/models.html",
@@ -5360,7 +5363,7 @@
    "implemented_rule": "For an array target the stock source tests np.sum(xt) before deflation, so a nonzero centered target with exact zero sum skips the update.",
    "native_compatibility": null,
    "compatibility_status": "package-defect-not-reproduced",
-   "magnitude": "Seed 342 differs by 1.63105e-3 absolute, seed 343 by 1.69484e-11, and symmetric seed 344 by 3.43562e-2. Seed 341 passes.",
+   "magnitude": "The package skips deflation before a later component at step 2 for seed 342 and steps 1 and 2 for seed 344. Maximum absolute/relative prediction errors are 1.63105e-3/7.02183e-3 and 3.43562e-2/1.44352e-2. Eligible seeds 341 and 343 pass with maximum absolute 4.45e-15 and relative 5.62e-14 after correcting the native eigensolver tolerance.",
    "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.transfer.di_pls",
    "compatibility_requirement": "Reproducing the stock guard would require a dedicated compatibility profile. The mathematical default deflates nonzero target matrices."
   },

@@ -385,7 +385,7 @@ n4m_robust_pls(n_components = 2L, huber_k = 1.345, max_irls_iter = 5L, center_x 
 n4m_weighted_pls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, profile = "native", ddof = 0L)
 n4m_fused_sparse_pls(n_components = 2L, l1_lambda = 0.05, fusion_lambda = 0.05)
 n4m_group_sparse_pls(n_components = 2L, keep_groups = c(0L), mode = "regression", scale = TRUE, max_iter = 500L, tol = 1e-06)
-n4m_sparse_pls_da(n_components = 2L, sparsity_lambda = 0.05, select = "simpls")
+n4m_sparse_pls_da(n_components = 2L, sparsity_lambda = 0.05, select = "simpls", classifier = "indicator")
 n4m_sparse_simpls(n_components = 2L, sparsity_lambda = 0.05)
 n4m_ecr(n_components = 2L, alpha = 0.5)
 n4m_gpr_pls(n_components = 2L, length_scale = 1.0, noise_level = 0.001)
@@ -569,6 +569,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{chain_offsets}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{chain_params}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{check_inf}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{classifier}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{clip_lower}{Native parameter (double); defaults come from the n4m manifest.}
 \item{clip_negative}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{clip_tolerance}{Native parameter (double); defaults come from the n4m manifest.}

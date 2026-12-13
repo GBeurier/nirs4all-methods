@@ -70,6 +70,7 @@ class Config {
     // the R `spls` package.
     std::int32_t sparse_simpls_legacy{0};
     bool sparse_pls_da_pls2{false};
+    bool sparse_pls_da_lda{false};
 
     // RBF / polynomial kernel parameters consumed by the kernel-algorithm
     // PLS solver when kernel_type != N4M_KERNEL_LINEAR.

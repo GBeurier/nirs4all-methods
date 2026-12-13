@@ -61,7 +61,9 @@ absolute observations lie in $[2^{-256},2^{256}]$ with magnitude spread at most 
 ### Limits and validation
 
 The primary records zero strict passes and three equivalent-at-optimum warnings.
-For every band both variance score infinity norms must stay within 1.65e-4 and the
+The published diagnostic verdict retains each strict field result. A warning requires
+positive variance estimates on both fits and the convergence checks on every band.
+Both variance score infinity norms must stay within 1.65e-4 and the
 restricted log-likelihood difference within 4.7e-13. Observed maxima are 8.04e-13 for
 the native score, 1.64101e-4 for the VCA score and 4.63630e-13 for the log-likelihood
 difference. The field-specific absolute bounds are 3.13e-5 for between variance,

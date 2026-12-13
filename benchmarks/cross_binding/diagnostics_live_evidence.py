@@ -572,6 +572,10 @@ def fanova_execution(inputs: dict, params: dict, result: dict) -> dict:
 
 
 def mixed_convergence(inputs, params, actual, expected):
+    # These warnings use the interior variance score. Boundary fits require
+    # a one-sided KKT check and are outside the qualified optimizer profiles.
+    if any(not np.all(np.asarray(fit["variances"]) > 0) for fit in (actual, expected)):
+        return None
     return {
         arm: convergence(inputs["X"], inputs["Y"], inputs["group_matrix"], params["reml"], fit)
         for arm, fit in (("native", actual), ("reference", expected))

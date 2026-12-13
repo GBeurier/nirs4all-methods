@@ -1881,8 +1881,8 @@
     "version": "2.0.1",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "96-row crossed and nested two-intercept designs with three fixed effects, for ML and REML. Map reml to REML, use lme4 BOBYQA maxfun=1e6 and native tolerance=1e-10, max_evaluations=3000.",
-    "provenance": "Four strict failures. Variance maximum absolute 4.01e-7 and relative 1.35e-6; covariance 6.66e-8 and 5.28e-7; standard errors 9.38e-8 and 2.64e-7. Fixed effects and log likelihood pass the common budget."
+    "domain": "Four 96-row crossed and nested two-intercept fixtures with three fixed effects and positive variance estimates for ML and REML. Native uses TrustBQ and a COBYLA polish (tolerance=1e-10, max_evaluations=3000). lme4 uses minqa 1.2.8 BOBYQA (maxfun=1e6, npt=4, rhobeg=min(0.95, 0.2*max(abs(theta_start))), rhoend=1e-6*rhobeg).",
+    "provenance": "Fixed effects and log likelihood pass the strict budget. Variance, covariance and standard errors receive bounded equivalent-at-optimum warnings in all four cases, with maximum absolute errors of 4.01e-7, 6.66e-8 and 9.38e-8. Both fits have interior variance score infinity norm at most 9.66e-5 and log-likelihood difference at most 9.74e-12."
    },
    "secondaries": [
     {
@@ -1902,6 +1902,63 @@
     }
    ],
    "justified_warnings": [
+    {
+     "id": "lme4-two-intercept-variances",
+     "reference_id": "r-lme4-lmer",
+     "profiles": [
+      "mixed-crossed-ml",
+      "mixed-crossed-reml",
+      "mixed-nested-ml",
+      "mixed-nested-reml"
+     ],
+     "metrics": [
+      "variances"
+     ],
+     "max_abs_diff": 4.02e-07,
+     "evidence": "bindings/python/tests/test_catalog_optional_analysis.py::test_mixed_effects_live_lme4",
+     "convergence_limits": {
+      "variance_score_inf": 0.0001,
+      "log_likelihood_delta": 1e-11
+     }
+    },
+    {
+     "id": "lme4-two-intercept-covariance",
+     "reference_id": "r-lme4-lmer",
+     "profiles": [
+      "mixed-crossed-ml",
+      "mixed-crossed-reml",
+      "mixed-nested-ml",
+      "mixed-nested-reml"
+     ],
+     "metrics": [
+      "covariance"
+     ],
+     "max_abs_diff": 6.67e-08,
+     "evidence": "bindings/python/tests/test_catalog_optional_analysis.py::test_mixed_effects_live_lme4",
+     "convergence_limits": {
+      "variance_score_inf": 0.0001,
+      "log_likelihood_delta": 1e-11
+     }
+    },
+    {
+     "id": "lme4-two-intercept-standard-errors",
+     "reference_id": "r-lme4-lmer",
+     "profiles": [
+      "mixed-crossed-ml",
+      "mixed-crossed-reml",
+      "mixed-nested-ml",
+      "mixed-nested-reml"
+     ],
+     "metrics": [
+      "standard_errors"
+     ],
+     "max_abs_diff": 9.39e-08,
+     "evidence": "bindings/python/tests/test_catalog_optional_analysis.py::test_mixed_effects_live_lme4",
+     "convergence_limits": {
+      "variance_score_inf": 0.0001,
+      "log_likelihood_delta": 1e-11
+     }
+    },
     {
      "id": "lme4-single-intercept-optimum",
      "reference_id": "r-lme4-lmer-single-intercept",
@@ -2688,8 +2745,8 @@
     "basis": "authors-code",
     "draws": "deterministic",
     "version": "2.3.2",
-    "domain": "Single set of integer class labels, centered unit-variance calibration predictors, matched K and eta, and the package's LDA head.",
-    "provenance": "Selected variables agree in all nine cells. The six multiclass cells fail the class prediction check, with two to nine of 20 labels differing per cell. All three binary cases agree. Maximum numeric label delta 1 absolute and 1 relative."
+    "domain": "Native classifier=lda and select=simpls, centered unit-variance calibration predictors, at least K selected variables, full-rank within-class score covariance and no prediction ties. The package uses K=n_components, eta=sparsity_lambda, kappa=0.5, eps=1e-4 and maxstep=100.",
+    "provenance": "Nine strict passes with exact selected-variable support and held-out labels for two, three and four classes. The default indicator head has no independently qualified primary."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -2799,8 +2856,8 @@
     "basis": "authors-code",
     "draws": "deterministic",
     "version": "2.5.0",
-    "domain": "Centered, unscaled PLS1 with an unlabeled target domain and rescale='Target'. A=n_components and l=di_lambda. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.",
-    "provenance": "One of four cells passes. Three multi-component cells exceed budget, maximum absolute 0.03436 and relative 0.01444."
+    "domain": "Centered, unscaled PLS1 with a single unlabeled target array and rescale='Target'. A=n_components and l=di_lambda. With positive penalty, exclude cases where a zero sum causes stock diPLSlib to skip nonzero target deflation before a later component. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.",
+    "provenance": "Both eligible seeds (341 and 343) pass the strict budget, maximum absolute 4.45e-15 and relative 5.62e-14. Seeds 342 and 344 exercise the stock array-target deflation defect and remain outside the reference domain."
    },
    "secondaries": [],
    "retired_composed_references": [

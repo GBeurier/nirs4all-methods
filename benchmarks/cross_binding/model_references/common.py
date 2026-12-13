@@ -196,7 +196,8 @@ def run_case(case: Case) -> dict:
             value = sign_align(outputs[ref_key], value)
         checks[ref_key] = {"native_output": nat_key, **compare(outputs[ref_key], value)}
     ok = all(c["within_budget"] for c in checks.values())
-    status = "within" if ok else ("outside-domain" if case.domain_note else "outside")
+    domain_note = reference.get("domain_note") or case.domain_note
+    status = "within" if ok else ("outside-domain" if domain_note else "outside")
     if status == "outside" and case.method == "models.regularized.continuum_regression":
         from benchmarks.cross_binding import reference_model
         from benchmarks.cross_binding.qualification_validation import (
@@ -235,8 +236,8 @@ def run_case(case: Case) -> dict:
     worst_rel = max((c["max_rel_diff"] or 0.0) for c in checks.values())
     if nonfinite:
         cell["nonfinite_difference"] = True
-    if case.domain_note:
-        cell["domain_note"] = case.domain_note
+    if domain_note:
+        cell["domain_note"] = domain_note
     return {
         **cell,
         "status": status,

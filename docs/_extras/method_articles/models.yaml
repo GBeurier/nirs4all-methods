@@ -1164,8 +1164,9 @@ models.sparse.sparse_pls_da:
   principle: >-
     Standardize predictor columns and centre the class indicators. At each component, threshold the current
     direction relative to its largest absolute entry. The default then deflates the active predictor columns
-    by their score-space projection. The alternative deflates the response. Assign the class with the
-    largest predicted indicator response.
+    by the fitted SIMPLS rotations. The alternative deflates the response. The historical indicator
+    head selects the largest fitted indicator. The LDA head fits a pooled-covariance discriminant with
+    empirical priors on the final sparse scores. Its binary fit uses a single 0/1 response.
   mathematics: >-
     For direction $z$ and relative threshold $\eta$, use $z'_j=\operatorname{sgn}(z_j)\max(|z_j|-\eta\max_i|z_i|,0)$.
     For the default next predictor residual, replace the active column block $X_A$ with $X_A-X_AR(R^\top
@@ -1175,10 +1176,16 @@ models.sparse.sparse_pls_da:
     n_components: Number of latent components extracted (k).
     sparsity_lambda: Fraction of the maximum absolute current direction used for relative thresholding.
     select: Choose predictor deflation (simpls) or response deflation (pls2).
+    classifier: Use indicator regression or fit LDA on the sparse PLS scores.
   reference_notes: |-
-    spls::splsda + predict.splsda 2.3.2. Single set of integer class labels, centered unit-variance calibration predictors, matched K and eta, and the package's LDA head.
+    R spls 2.3-2 `splsda(classifier="lda")` and `predict` qualify native
+    `classifier="lda", select="simpls"` on sample-standardized data with full-rank within-class
+    score covariance. Map `n_components` to `K` and `sparsity_lambda` to `eta`,
+    with `kappa=0.5`, `eps=1e-4` and `maxstep=100`.
   validation: |-
-    Selected variables agree in all nine cells. The six multiclass cells fail the class prediction check, with two to nine of 20 labels differing per cell. All three binary cases agree. Maximum numeric label delta 1 absolute and 1 relative.
+    Selected support and all held-out labels agree exactly in nine binary and multiclass cells.
+    This includes prediction after N4ME reload. The indicator profile has no independently
+    qualified primary.
 
 models.sparse.sparse_simpls:
   purpose: Sparse SIMPLS with soft-threshold lambda.
@@ -1370,8 +1377,9 @@ models.transfer.di_pls:
     spectra inside each training fold when estimating the adaptation.
   principle: >-
     Centre source and target predictors separately. Penalize directions that carry unequal covariance
-    across the two domains using the absolute eigenvalues of their covariance difference. Use the target
-    predictor mean when predicting in the target domain.
+    across the two domains using the absolute eigenvalues of their covariance difference. After each
+    component, deflate each domain using its own scores and loadings. Use the target predictor mean
+    when predicting in the target domain.
   mathematics: >-
     Let $C_s,C_t$ be covariance matrices of the separately centred source and target predictors. For eigendecomposition
     $C_s-C_t=U\operatorname{diag}(d)U^\top$, penalize a direction $w$ using $w^\top U\operatorname{diag}(|d|)U^\top
@@ -1389,9 +1397,15 @@ models.transfer.di_pls:
     target-domain centring and the covariance penalty. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp).
   reference_notes: |-
-    diPLSlib.models.DIPLS 2.5.0. Centered, unscaled PLS1 with an unlabeled target domain and rescale='Target'. A=n_components and l=di_lambda. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.
+    diPLSlib 2.5.0 uses `centering=True`, `rescale="Target"`, `A=n_components` and
+    `l=di_lambda`, with the source predictors also passed as `xs` and one unlabeled target
+    array as `xt`. Its target-array branch skips deflation when the residual block sums to zero,
+    even with nonzero target scores. With a positive penalty, such fits are outside the qualified
+    domain if the skipped update can affect a later component.
   validation: |-
-    One of four cells passes. Three multi-component cells exceed budget, maximum absolute 0.03436 and relative 0.01444.
+    Seeds 341 and 343 pass with maximum absolute error 4.45e-15 and relative error 5.62e-14.
+    Seeds 342 and 344 trigger the stock zero-sum defect and differ by up to 0.03436 absolute
+    and 0.01444 relative. Native uses the eigensolver precision floor for the covariance penalty.
 
 models.transfer.ds:
   purpose: Transfer spectra from one instrument to another with a paired, affine wavelength map.

@@ -29,9 +29,9 @@ parity:
       operation: "fit_predict"
       kind: "independent_reference"
       reference: "diPLSlib.models.DIPLS"
-      scenario: "Centered, unscaled PLS1 with an unlabeled target domain and rescale='Target'. A=n_components and l=di_lambda. Tested with scikit-learn 1.7.2 and NumPy 2.4.6."
+      scenario: "Centered, unscaled PLS1 with one unlabeled target array and rescale='Target'. A=n_components and l=di_lambda. The reference domain excludes fits where the stock zero-sum guard skips target deflation relevant to a later regularized component. Tested with scikit-learn 1.7.2 and NumPy 2.4.6."
       output: "Held-out predictions."
-      metric: "One of four cells passes. Three multi-component cells exceed budget, maximum absolute 0.03436 and relative 0.01444. Elementwise atol 1e-12 + rtol 1e-10."
+      metric: "Both eligible seeds (341 and 343) pass. Maximum absolute 4.45e-15 and relative 5.62e-14. Seeds 342 and 344 reproduce the package defect and are outside the reference domain. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.transfer.di_pls"
@@ -44,8 +44,8 @@ publications:
 notes: >-
   Domain-invariant PLS learns from labelled source predictors and unlabelled target predictors.
   Centre the two domains separately and penalize covariance discrepancy with the absolute
-  eigenspectrum of their covariance difference. Predict in the target domain using its
-  calibration predictor mean.
+  eigenspectrum of their covariance difference. Deflate the source and target after each
+  component using their own scores and loadings. Predict using the target calibration mean.
 c_surface:
   - "n4m_domain_adaptation_di_pls_fit"
 estimator:

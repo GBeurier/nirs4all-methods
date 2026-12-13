@@ -4013,11 +4013,16 @@ class SparsePLSDA(NativeClassifier):
         "n_components": "int",
         "sparsity_lambda": "double",
         "select": "enum",
+        "classifier": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "select": (
             "simpls",
             "pls2",
+        ),
+        "classifier": (
+            "indicator",
+            "lda",
         ),
     }
 
@@ -4027,10 +4032,12 @@ class SparsePLSDA(NativeClassifier):
         n_components=2,
         sparsity_lambda=0.05,
         select="simpls",
+        classifier="indicator",
     ) -> None:
         self.n_components = n_components
         self.sparsity_lambda = sparsity_lambda
         self.select = select
+        self.classifier = classifier
 
 
 class SparseSIMPLS(NativeRegressor):

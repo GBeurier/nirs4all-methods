@@ -4582,6 +4582,8 @@ export interface SparsePLSDAParams {
     sparsity_lambda?: number;
     /** Default "simpls". */
     select?: "simpls" | "pls2";
+    /** Default "indicator". */
+    classifier?: "indicator" | "lda";
 }
 
 /** Native `models.sparse.sparse_pls_da` (classifier). Required fit inputs: labels. */
@@ -4591,6 +4593,7 @@ export class SparsePLSDA extends NativeEstimator implements Classifier {
         n_components: "int",
         sparsity_lambda: "double",
         select: "enum",
+        classifier: "enum",
     } as const;
     protected readonly labelTarget = true;
 

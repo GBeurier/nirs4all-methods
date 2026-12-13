@@ -109,14 +109,18 @@ def class_data(
 
 def native_sparse_pls_da(X, labels, Xt, ncomp, eta):
     from n4m import roles
-    model = roles.SparsePLSDA(n_components=ncomp, sparsity_lambda=eta).fit(
-        X, labels.astype(int)
-    )
+
+    model = roles.SparsePLSDA(
+        n_components=ncomp, sparsity_lambda=eta, classifier="lda"
+    ).fit(X, labels.astype(int))
     basis = np.vstack((np.zeros(X.shape[1]), np.eye(X.shape[1])))
     decision = model.decision_function(basis)
     support = np.any(np.abs(decision[1:] - decision[0]) > 1e-12, axis=1)
+    predicted = model.predict(Xt)
+    restored = roles.NativeEstimator.from_n4me(model.to_n4me())
+    np.testing.assert_array_equal(restored.predict(Xt), predicted)
     return {
-        "classes": np.asarray(model.predict(Xt), dtype=float).ravel(),
+        "classes": np.asarray(predicted, dtype=float).ravel(),
         "selected": support,
     }
 
@@ -127,7 +131,11 @@ def sparse_pls_da_cases():
     for seed, classes in ((111, 3), (112, 4), (113, 2)):
         X, labels, Xt = class_data(seed, classes)
         for ncomp, eta in ((2, 0.5), (3, 0.7), (1, 0.3)):
-            params = {"n_components": ncomp, "sparsity_lambda": eta}
+            params = {
+                "n_components": ncomp,
+                "sparsity_lambda": eta,
+                "classifier": "lda",
+            }
             yield Case(
                 method, "r-spls-splsda-stock", "primary", "spls::splsda",
                 f"60x20-c{classes}-seed{seed}-k{ncomp}-eta{eta}",
@@ -140,7 +148,7 @@ def sparse_pls_da_cases():
                 ),
                 {"selected": "selected", "classes": "classes"}, params,
                 "K=n_components, eta=sparsity_lambda, centered unit-variance calibration X; "
-                "package LDA versus native maximum decision score.",
+                "select=simpls and classifier=lda, with empirical class priors.",
             )
 
 

@@ -45,7 +45,13 @@ def first_cells():
             f"benchmarks.cross_binding.model_references.{family}"
         )
         for case in module.cases():
-            seen.setdefault((case.method, case.reference_id, case.role), case)
+            scenario = (
+                case.scenario
+                if case.method
+                in {"models.sparse.sparse_pls_da", "models.transfer.di_pls"}
+                else None
+            )
+            seen.setdefault((case.method, case.reference_id, case.role, scenario), case)
     return list(seen.values())
 
 
@@ -78,8 +84,14 @@ def test_adapter_matches_its_declared_status(case):
     if case.role == "primary":
         assert declaration["primary"]["id"] == case.reference_id
         if case.method == "models.sparse.sparse_pls_da":
-            assert cell["checks"]["selected"]["within_budget"], cell
-            assert cell["checks"]["classes"]["within_budget"] == ("-c2-" in case.scenario), cell
+            assert cell["status"] == "within", cell
+        elif case.method == "models.transfer.di_pls":
+            if "seed344" in case.scenario:
+                assert cell["status"] == "outside-domain", cell
+            elif "seed342" in case.scenario and cell["status"] == "outside-domain":
+                assert "skipped nonzero target deflation" in cell["domain_note"], cell
+            else:
+                assert cell["status"] == "within", cell
         else:
             assert cell["status"] in {"within", "outside-domain", "warning"}, cell
         return

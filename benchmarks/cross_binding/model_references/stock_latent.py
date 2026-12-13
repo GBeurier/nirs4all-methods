@@ -141,9 +141,46 @@ def ecr_cases():
         )
 
 
-def dipls_cases():
-    from benchmarks.parity_timing.registry import _DiPlsLibReference
+def dipls_reference(X, y, Xt, target, n_components, di_lambda):
+    versions = {
+        package: py_version(package)
+        for package in ("diPLSlib", "scikit-learn", "numpy")
+    }
+    if versions["diPLSlib"] != "2.5.0" or versions["scikit-learn"] != "1.7.2":
+        raise RuntimeError(
+            "The reference requires diPLSlib 2.5.0 and scikit-learn 1.7.2"
+        )
+    from diPLSlib.models import DIPLS
 
+    model = DIPLS(A=n_components, l=di_lambda, centering=True, rescale="Target")
+    model.fit(X, y, xs=X, xt=target)
+    result = {
+        "outputs": {"predictions": model.predict(Xt).reshape(-1, 1)},
+        "versions": versions,
+    }
+
+    # Inspect the array-target guard using the fitted package's scores and loadings.
+    # These residuals classify the reference domain. Predictions come from stock predict.
+    residual = model.xt_
+    skipped = []
+    for component in range(n_components):
+        scores = model.Tt_[:, component : component + 1]
+        loadings = model.Pt_[:, component : component + 1]
+        if np.sum(residual) != 0:
+            residual = residual - scores @ loadings.T
+        elif di_lambda > 0 and component + 1 < n_components and np.any(scores):
+            skipped.append(component + 1)
+    if not np.array_equal(residual, model.Et_):
+        raise RuntimeError("Target-deflation audit disagrees with the package residual")
+    if skipped:
+        result["domain_note"] = (
+            f"diPLSlib 2.5.0 skipped nonzero target deflation at components {skipped} "
+            "because the centered target residual summed to zero."
+        )
+    return result
+
+
+def dipls_cases():
     for seed, n, p, k, penalty in (
         (341, 40, 8, 1, 0.1),
         (342, 40, 12, 3, 1.0),
@@ -162,18 +199,7 @@ def dipls_cases():
         params = {"n_components": k, "di_lambda": penalty}
 
         def reference(X=X, y=y, Xt=Xt, target=target, p=params):
-            versions = {
-                package: py_version(package)
-                for package in ("diPLSlib", "scikit-learn", "numpy")
-            }
-            if versions["diPLSlib"] != "2.5.0" or versions["scikit-learn"] != "1.7.2":
-                raise RuntimeError("The reference requires diPLSlib 2.5.0 and scikit-learn 1.7.2")
-            model = _DiPlsLibReference(**p)
-            model.fit(X, y, X_target=target)
-            return {
-                "outputs": {"predictions": model.predict(Xt)},
-                "versions": versions,
-            }
+            return dipls_reference(X, y, Xt, target, **p)
 
         def native(X=X, y=y, Xt=Xt, target=target, p=params):
             from n4m.roles import DIPLS

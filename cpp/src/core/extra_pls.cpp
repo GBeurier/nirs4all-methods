@@ -14,9 +14,11 @@
 
 #include "core/common/column_stats.hpp"
 #include "core/common/linalg.h"
+#include "core/common/linalg.hpp"
 #include "core/common/matrix_view.hpp"
 #include "core/common/svd.h"
 #include "core/model.hpp"
+#include "core/pls_lda.hpp"
 #include "core/ridge.hpp"
 
 namespace n4m::core {
@@ -832,16 +834,23 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
         }
         if (lbl > max_label) max_label = lbl;
     }
-    const std::size_t q = static_cast<std::size_t>(max_label) + 1;
-    if (q < 2) {
+    const std::size_t classes = static_cast<std::size_t>(max_label) + 1;
+    if (classes < 2) {
         ctx.set_error("sparse PLS-DA needs at least two classes");
         return N4M_ERR_INVALID_ARGUMENT;
     }
+    const bool lda = cfg.sparse_pls_da_lda;
+    const bool binary_response = lda && classes == 2;
+    const std::size_t q = binary_response ? 1 : classes;
     std::vector<double> Yv(n * q, 0.0);
-    out.class_priors.assign(q, 0.0);
+    out.class_priors.assign(classes, 0.0);
     for (std::size_t i = 0; i < n; ++i) {
         const std::size_t lbl = static_cast<std::size_t>(y_labels[i]);
-        Yv[i * q + lbl] = 1.0;
+        if (binary_response) {
+            Yv[i] = static_cast<double>(lbl);
+        } else {
+            Yv[i * q + lbl] = 1.0;
+        }
         out.class_priors[lbl] += 1.0;
     }
     for (double& v : out.class_priors)
@@ -872,9 +881,9 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
         return N4M_OK;
     }
 
-    // Default path: the sparse PLS-DA of `spls::splsda` (Chun & Keles 2010
-    // sparse PLS on the dummy-coded classes with select = "simpls",
-    // fit = "simpls", kappa = 0.5, scale.x = TRUE, scale.y = FALSE): the
+    // Sparse PLS on class indicators with kappa = 0.5, scale.x = TRUE,
+    // and scale.y = FALSE. For the splsda LDA profile, use a single
+    // 0/1 response in the binary case, as in the package. The
     // inner active-set regression is SIMPLS, as `pls::plsr(method =
     // "simpls")` in `spls`. cfg.tol and
     // cfg.max_iter are the direction-vector `eps` and `maxstep` (the role
@@ -1017,6 +1026,48 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
             ctx, inner, xa_view, yc_view, inner_model);
         if (status != N4M_OK) return status;
 
+        if (lda && k == K) {
+            if (m < K || n < classes + K ||
+                std::any_of(out.class_priors.begin(), out.class_priors.end(),
+                            [](double prior) { return prior == 0.0; })) {
+                ctx.set_error("sparse PLS-DA LDA requires K active columns and at least K "
+                              "residual degrees of freedom");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            if (std::any_of(inner_model->unresolved_components.begin(),
+                            inner_model->unresolved_components.end(),
+                            [](double unresolved) { return unresolved != 0.0; })) {
+                ctx.set_error("sparse PLS-DA LDA requires K resolved components");
+                return N4M_ERR_NUMERICAL_FAILURE;
+            }
+            const auto& rotations = inner_model->rotations_r;
+            std::vector<double> scores(n * K, 0.0);
+            n4m::linalg::gemm(n4m::linalg::Trans_No, n4m::linalg::Trans_No, n, K, m,
+                              1.0, xA.data(), m, rotations.data(), K, 0.0, scores.data(), K);
+            PlsLdaHead head;
+            status = fit_pls_lda_head(ctx, scores, y_labels, X.rows, ncomp,
+                                      static_cast<std::int32_t>(classes), head);
+            if (status != N4M_OK) return status;
+
+            // Fold the sparse projection and LDA decision into the affine classifier state.
+            out.coefficients.assign(p * classes, 0.0);
+            for (std::size_t r = 0; r < m; ++r) {
+                const std::size_t j = active_indices[r];
+                for (std::size_t cls = 0; cls < classes; ++cls) {
+                    double weight = 0.0;
+                    for (std::size_t a = 0; a < K; ++a) {
+                        weight += rotations[r * K + a] * head.inv_means[cls * K + a];
+                    }
+                    out.coefficients[j * classes + cls] = weight / x_scale[j];
+                }
+            }
+            out.x_mean = std::move(x_mean);
+            out.y_mean = std::move(head.constants);
+            out.n_classes = static_cast<std::int32_t>(classes);
+            ctx.clear_error();
+            return N4M_OK;
+        }
+
         std::fill(betahat.begin(), betahat.end(), 0.0);
         for (std::size_t r = 0; r < m; ++r) {
             const std::size_t j = active_indices[r];
@@ -1093,6 +1144,11 @@ n4m_status_t fit_sparse_pls_da(Context& ctx,
                 x1[i * p + active_indices[r]] -= s;
             }
         }
+    }
+
+    if (lda) {
+        ctx.set_error("sparse PLS-DA LDA selected no active columns");
+        return N4M_ERR_INVALID_ARGUMENT;
     }
 
     // Map standardized-X betahat back to raw-centered-X coefficients:

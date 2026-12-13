@@ -85,9 +85,13 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "sparse_pls_da": (
         "Sparse multiclass discrimination with one-hot responses and an interpretable wavelength subset.",
-        r"The prediction surface emits an argmax class and one-hot output, not calibrated probabilities. The sparsity level $\eta$ and the number of components must be tuned on validation data; the active set grows with the component index and is not tied to one component. "
-        r"The estimator follows the sparse PLS of `spls::splsda` (`select = simpls`) on the dummy-coded classes; the class is the largest decision score, not the LDA or logistic head that `splsda` fits on the sparse scores." "\n\n"
-        "The stock LDA classification and the native argmax classification differ on multiclass observations.",
+        (
+            r"The prediction surface returns the class with the highest score. Tune $\eta$ "
+            r"and the component count on validation data. The active set grows with the component "
+            r"index. `classifier='lda'` fits the discriminant on sparse SIMPLS scores as in "
+            r"`spls::splsda`. The historical `classifier='indicator'` assigns the class "
+            r"with the largest fitted indicator."
+        ),
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "bagging_pls": (
@@ -256,9 +260,14 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         _src("cpp/src/core/multiblock_extensions.cpp"),
     ),
     "di_pls": (
-        "Adapting a linear calibration across labelled source and target domains with different predictor distributions.",
-        "Domain-alignment penalties can remove predictive variation; target information and tuning must remain inside validation folds.",
-        _src("cpp/src/core/extra_pls.cpp"),
+        "Adapting a linear calibration trained on labelled source data to an unlabelled target domain.",
+        (
+            "Domain regularization can remove predictive variation. Choose the target calibration "
+            "cohort and penalty within the validation design. diPLSlib 2.5.0 skips deflation when "
+            "the entries of its target block sum to zero, which can change later components even "
+            "when the target block has nonzero variation."
+        ),
+        _src("cpp/src/core/model.cpp"),
     ),
     "ds": (
         "Transferring spectra from a secondary instrument to a reference instrument using paired standards.",
@@ -1759,13 +1768,18 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                        r"$\kappa=0.5$, `fit = simpls`, `eps` $=10^{-4}$ and "
                        r"`maxstep` $=100$ are fixed by the role. `select='simpls'` is the default, with "
                        r"`select='pls2'` reproducing the stock sparse PLS response deflation. A zero-variance column of X is "
-                       r"refused. The scores are the affine map "
-                       r"$(\mathbf x-\bar{\mathbf x})^\top\mathbf B+\bar{\mathbf y}$ and the "
-                       r"prediction is the arg-max class written as a one-hot vector; no "
-                       r"probabilities and no LDA head. The C function also has a legacy flag "
+                       r"refused. The native role exposes `classifier='lda'` for the two-stage "
+                       r"algorithm and `classifier='indicator'` (default) for the historical "
+                       r"indicator regression. Both heads store an affine score per class and "
+                       r"select its largest value. The dedicated C function uses the indicator "
+                       r"head and has a legacy flag "
                        r"(`sparse_simpls_legacy`), not exposed by the role, that restores an older "
                        r"absolute soft-thresholding recipe so that old bundles can be reproduced."),
                    'paper': (
+                       r"Chung, D. & Keleş, S. (2010). *Sparse Partial Least Squares "
+                       r"Classification for High Dimensional Data*. Statistical Applications "
+                       r"in Genetics and Molecular Biology 9(1), Article 17. DOI "
+                       r"[10.2202/1544-6115.1492](https://doi.org/10.2202/1544-6115.1492)." "\n\n"
                        r"Chun, H. & Keleş, S. (2010). *Sparse partial least squares regression "
                        r"for simultaneous dimension reduction and variable selection*. Journal "
                        r"of the Royal Statistical Society: Series B 72(1), 3--25. DOI "
@@ -1814,12 +1828,13 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                        r"\mathbf R)^{-1}\mathbf R^\top$ (deflation of X, the `simpls` rule of "
                        r"`spls::splsda`; the response is not deflated). The coefficients are mapped "
                        r"back to the input scale. Prediction selects the class with the largest "
-                       r"score; the scores are regression outputs, not probabilities." "\n\n"
-                       r"`spls::splsda` also fits an LDA or logistic classifier on the sparse "
-                       r"scores; the native returns the arg-max of the regression scores instead. "
-                       r"`spls::spls` defaults to `select = pls2` (deflation of the response), "
-                       r"which agrees with one component only."),
-                   'title': 'Sparse PLS-DA (spls::splsda sparse PLS on dummy-coded classes)'},
+                       r"score. With the indicator head, the scores are fitted class indicators." "\n\n"
+                       r"With `classifier='lda'`, binary labels use a single $0/1$ response. "
+                       r"The head fits pooled within-class covariance and empirical priors on the "
+                       r"final latent scores, then folds the discriminant back into the input "
+                       r"features. The published profile uses `select='simpls'` and full-rank "
+                       r"within-class score covariance."),
+                   'title': 'Sparse PLS discriminant analysis'},
  'sparse_simpls': {'implementation': 'The standard branch is implemented in '
                                      '`cpp/src/core/model.cpp`. Setting the legacy compatibility '
                                      'switch selects the older per-component absolute-threshold '
@@ -2103,8 +2118,9 @@ REGISTRY_NOTES = {
         "Its stock moment-based limits and its uncentred T² are other definitions."
     ),
     "sparse_pls_da": (
-        "The native follows the sparse PLS of `spls::splsda` (`select = 'simpls'`) on the dummy-coded classes and takes the class with the largest decision score. "
-        "R `spls::splsda` by default fits an LDA classifier on the sparse scores; `spls::spls` defaults to `select = 'pls2'`. "
+        "With `classifier='lda'` and `select='simpls'`, R spls 2.3-2 agrees exactly on "
+        "selected-variable support and held-out labels in all nine qualified cases. "
+        "The indicator head uses the fitted class indicators directly. "
         "[R spls manual](https://cran.r-project.org/web/packages/spls/refman/spls.html#splsda)"
     ),
 }

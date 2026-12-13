@@ -34,7 +34,8 @@ if (p$kind == "lwpls") {
   fit <- spls::splsda(X, labels, K = as.integer(p$K), eta = p$eta, kappa = 0.5,
                       classifier = "lda", scale.x = TRUE, eps = 1e-4, maxstep = 100)
   write_result(job$dir, list(classes = as.numeric(as.character(predict(fit, Xt))) - 1L,
-                             selected = as.integer(seq_len(ncol(X)) %in% fit$A)), package_versions("spls"))
+                             selected = as.integer(seq_len(ncol(X)) %in% fit$A)),
+               package_versions("spls", "pls", "MASS"))
 } else if (p$kind == "batch_simpls") {
   Y <- as.matrix(job$arrays$Y)
   fit <- pls::plsr(Y ~ X, ncomp = as.integer(p$ncomp), method = "simpls", scale = FALSE)
