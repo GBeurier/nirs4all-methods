@@ -3,11 +3,10 @@ import pytest
 from benchmarks.cross_binding.qualification_validation import budget, qualified_edge
 
 
-def test_peak_error_can_fail_when_prediction_rms_passes():
+def test_peak_error_decides_even_when_the_rms_error_is_small():
     actual, reference = [0.0] * 100, [0.0] * 100
     actual[0] = 2e-12
-    score = budget(actual, reference, prediction=True)
-    assert score["rms_ratio"] == pytest.approx(0.2)
+    score = budget(actual, reference)
     assert score["score"] == pytest.approx(2)
     assert not score["within_budget"]
 

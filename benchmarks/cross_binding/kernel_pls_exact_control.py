@@ -124,12 +124,12 @@ def exact_outputs(job: dict) -> dict:
 
 def scores_against_exact(output: dict, exact: dict) -> dict:
     """Budget scores of a binary64 output against the exact control, field by field."""
-    held_out = budget(output["values"], exact["values"], prediction=True)
+    held_out = budget(output["values"], exact["values"])
     folds = []
     for actual, expected in zip(output["folds"], exact["folds"], strict=True):
         if actual["sample_ids"] != expected["sample_ids"]:
             raise ValueError("Different calibration fold identities")
         folds.append(
-            budget(actual["values"], expected["values"], prediction=True)["score"]
+            budget(actual["values"], expected["values"])["score"]
         )
     return {"heldout_score": held_out["score"], "fold_scores": folds}

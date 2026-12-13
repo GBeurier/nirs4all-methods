@@ -595,7 +595,7 @@ def replay_scope(scope, failed, fixtures, args, probe, runner=None):
                 "validation": result,
                 **{
                     key: result[key]
-                    for key in ("score", "within_budget", "rms_ratio")
+                    for key in ("score", "within_budget")
                     if key in result
                 },
             },

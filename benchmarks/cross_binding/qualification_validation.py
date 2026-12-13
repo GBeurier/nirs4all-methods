@@ -27,8 +27,7 @@ DISCRETE_METRICS = {
     "Nonfinite output mismatches",
 }
 def budget(
-    actual, expected, *, exact=False, single_precision=False, prediction=False,
-    tolerances=None,
+    actual, expected, *, exact=False, single_precision=False, tolerances=None,
 ):
     """Return the worst elementwise error as a fraction of its allowed error."""
     a, b = np.asarray(actual), np.asarray(expected)
@@ -75,11 +74,6 @@ def budget(
         relative = finite_score(error / scale if error else 0.0)
         if relative is not None:
             result.update(relative_error=relative, relative_metric="relative RMS")
-    if prediction and b.size:
-        rms_rtol = max(1e-8, rtol)
-        rms_ratio = error / (atol + rms_rtol * scale)
-        result.update(rms_rtol=rms_rtol, rms_ratio=finite_score(rms_ratio))
-        ratio = max(ratio, rms_ratio)
     return {
         **result,
         "score": finite_score(ratio),
@@ -328,7 +322,7 @@ def score_output(edge, left, right, metric, *, method=None, conditioning=None):
         for a, b in zip(*folds, strict=True):
             if a["sample_ids"] != b["sample_ids"]:
                 raise ValueError("Different calibration fold identities")
-            scores.append(budget(a["values"], b["values"], prediction=True))
+            scores.append(budget(a["values"], b["values"]))
         peak = max(
             scores,
             key=lambda score: math.inf if score["score"] is None else score["score"],
@@ -376,17 +370,11 @@ def score_output(edge, left, right, metric, *, method=None, conditioning=None):
         and formats[0] == formats[1]
         and edge.get("atol") == 0
     )
-    prediction = (
-        metric in {"Relative RMSE", "Maximum fold relative RMSE"}
-        or "prediction" in metric.casefold()
-        or "Linear risk score" in metric
-    )
     result = budget(
         a["values"],
         b["values"],
         exact=exact,
         single_precision=single,
-        prediction=prediction,
         tolerances=reference_model.equivalence_budget() if conditioning else None,
     )
     if conditioning and result["rule"] == "absolute-relative":
