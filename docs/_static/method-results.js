@@ -142,6 +142,21 @@
         renderSettings(card, rows, unpaired, labels);
         renderAgreement(card, data.reference_agreement || {});
         renderGaps([...data.gaps, ...(data.timing_gaps || [])]);
+        const inapplicable = new Map();
+        for (const matrix of data.host_matrix || []) {
+            for (const [cell, reason] of Object.entries(matrix.not_applicable)) {
+                if (!inapplicable.has(reason)) inapplicable.set(reason, new Set());
+                inapplicable.get(reason).add(cell);
+            }
+        }
+        const declarations = root.querySelector("#method-result-host-not-applicable");
+        declarations.hidden = !inapplicable.size;
+        declarations.querySelector("ul").replaceChildren(...Array.from(inapplicable, ([reason, cells]) => {
+            const item = document.createElement("li");
+            item.textContent = reason + " " + [...cells].sort().join(", ");
+            return item;
+        }));
+
 
         const runs = [...rows, ...unpaired];
         for (const item of runs) digests.set(item.fixture, item.fixture_sha256);

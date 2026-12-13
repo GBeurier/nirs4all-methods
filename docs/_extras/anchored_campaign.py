@@ -14,6 +14,7 @@ from urllib.parse import urlencode
 
 from comparison_inventory import BINDING_VALIDATION_ROUTES
 
+from benchmarks.cross_binding.campaign_binding_matrix import MATRIX_SCHEMA
 from benchmarks.cross_binding import reference_model
 from benchmarks.cross_binding.category_timing_receipts import (
     cli_spread as reviewed_cli_spread,
@@ -769,15 +770,17 @@ def _reviewed_sdk_pairs(identifier, cases, canonical, receipts):
 
 def _column(row):
     relation = row["relation"]
-    if relation == "variant":
-        return row["left"].get("build")
-    if relation == "binding":
+    if relation in {"binding", "variant"}:
         left = row["left"]
-        route = left.get("binding_route") or LANGUAGE_COLUMN.get(
-            left["language"].lower()
-        )
+        route = left.get("binding_route")
+        if route:
+            route = route.replace("-", "_")
+        elif relation == "variant":
+            return left.get("build")
+        else:
+            route = LANGUAGE_COLUMN.get(left["language"].lower())
         build = left.get("build")
-        if build and build not in {"dev-release", "analysis-all", "emscripten-analysis"}:
+        if build and build not in {"dev-release", "analysis-all", "emscripten", "emscripten-analysis"}:
             return route, build
         return route
     return relation
@@ -1062,6 +1065,16 @@ def _coverage_gaps(rows, cases, original, method, pending=()):
     for case in cases:
         for mode, label in (("cli", "CLI"), ("sdk", "n4a")):
             if mode in pending:
+                continue
+            matrix = case.get("host_matrix") if mode == "cli" else None
+            if matrix is not None:
+                if matrix["schema"] != MATRIX_SCHEMA:
+                    raise ValueError(f"{case['scenario']}: unsupported host matrix schema")
+                if matrix["missing"]:
+                    yield {
+                        "fixture": case["scenario"], "profile": label,
+                        "reason": "Awaiting comparison for " + ", ".join(matrix["missing"]) + ".",
+                    }
                 continue
             missing = required - coverage[case["scenario"], case["fixture_sha256"], mode]
             if missing:
@@ -1372,6 +1385,10 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
                 {"fixture": record["fixture"], "profile": "CLI timing" if record["mode"] == "cli" else "n4a timing",
                  "reason": record["reason"]}
                 for record in review_gaps.get(identifier, ())
+            ],
+            "host_matrix": [
+                {"fixture": case["scenario"], **case["host_matrix"]}
+                for case in cases if "host_matrix" in case
             ],
             "sdk_timing_pairs": sdk_pairs,
             "cli_timing_pairs": list(cli_pairs.values()),
