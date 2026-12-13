@@ -4572,12 +4572,19 @@
       "auswahl::SPA"
      ],
      "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "auswahl runs fixed-length projections on raw X and scores them by PLS CV without the final elimination.",
+     "status": "equivalent-on-domain",
+     "divergence": "Start a fixed-length chain at each raw column. For a normalized residual direction u, subtract u times its dot product with each remaining column; the first largest residual norm determines the next wavelength. Rank complete chains by mean fold MSE from contiguous K-fold PLS. Keep the first minimum-scoring chain and return the support in input order.",
      "draws": "deterministic",
      "register_ids": [
-      "auswahl-spa-procedure"
-     ]
+      "auswahl-spa-procedure",
+      "auswahl-spa-zero-norm"
+     ],
+     "version": "0.9.0",
+     "native_compatibility": {
+      "profile": "auswahl_0_9"
+     },
+     "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons.",
+     "note": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 3.51e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py."
     }
    ],
    "ranking_field": "elimination_order",

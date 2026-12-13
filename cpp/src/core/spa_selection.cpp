@@ -7,6 +7,8 @@
 
 #include "core/spa_selection.hpp"
 
+#include "core/auswahl_selection.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -515,3 +517,73 @@ n4m_status_t select_by_spa(Context& ctx,
 }
 
 }  // namespace n4m::core
+
+namespace n4m::core::auswahl {
+
+n4m_status_t spa(Context& ctx, const Matrix& X, const Matrix& Y, const Indices& columns,
+                 Index top_k, PlsOptions options, MethodResult& out) {
+    const auto p = columns.size();
+    if (top_k < 1 || size(top_k) >= p) {
+        ctx.set_error("auswahl SPA needs top_k in [1, candidate columns - 1]");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    const auto n = size(X.rows);
+    std::vector<double> raw(n * p);
+    for (std::size_t col = 0; col < p; ++col) {
+        for (Index row = 0; row < X.rows; ++row) {
+            raw[col * n + size(row)] = X.at(row, columns[col]);
+        }
+    }
+
+    Indices best;
+    double best_mse = std::numeric_limits<double>::infinity();
+    std::vector<double> mse_by_start(p, best_mse);
+    for (std::size_t seed = 0; seed < p; ++seed) {
+        auto residual = raw;
+        std::vector<bool> used(p, false);
+        std::size_t current = seed;
+        Indices chain;
+        for (Index step = 0; step < top_k; ++step) {
+            used[current] = true;
+            chain.push_back(columns[current]);
+            if (step + 1 == top_k) break;
+
+            double* direction = residual.data() + current * n;
+            const double norm = nrm2(direction, n);
+            if (!(norm > 0.0) || !std::isfinite(norm)) break;
+            for (std::size_t row = 0; row < n; ++row) direction[row] /= norm;
+            double best_norm = -1.0;
+            for (std::size_t col = 0; col < p; ++col) {
+                if (used[col]) continue;
+                double* remaining = residual.data() + col * n;
+                double dot = 0.0;
+                for (std::size_t row = 0; row < n; ++row) dot += remaining[row] * direction[row];
+                for (std::size_t row = 0; row < n; ++row) remaining[row] -= dot * direction[row];
+                const double distance = nrm2(remaining, n);
+                if (distance > best_norm) {
+                    best_norm = distance;
+                    current = col;
+                }
+            }
+        }
+        if (chain.size() != size(top_k)) continue;
+        double& mse = mse_by_start[seed];
+        const auto status = cross_validate(ctx, selpls::select_columns(X, chain), Y, options, mse);
+        if (status != N4M_OK) return status;
+        if (mse < best_mse) {
+            best_mse = mse;
+            best = std::move(chain);
+        }
+    }
+    if (best.empty()) {
+        ctx.set_error("auswahl SPA found no finite projection chain and CV score");
+        return N4M_ERR_NUMERICAL_FAILURE;
+    }
+    std::sort(best.begin(), best.end());
+    out.set_int64_vector("selected_indices", std::move(best));
+    out.set_double_matrix("cv_mse_by_start", std::move(mse_by_start), 1, static_cast<Index>(p));
+    out.set_scalar("cv_mse", best_mse);
+    return N4M_OK;
+}
+
+}  // namespace n4m::core::auswahl

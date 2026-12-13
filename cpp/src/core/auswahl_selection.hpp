@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+#pragma once
+
+#include <memory>
+
+#include "core/common/draws.hpp"
+#include "core/method_result.hpp"
+#include "core/model.hpp"
+#include "core/selection_pls.hpp"
+
+namespace n4m::core::auswahl {
+
+using Index = std::int64_t;
+using Indices = std::vector<Index>;
+using selpls::Matrix;
+
+struct PlsOptions {
+    Index components;
+    Index folds;
+    bool scale;
+};
+
+n4m_status_t read_data(Context&, const n4m_matrix_view_t&, const n4m_matrix_view_t&, Matrix&,
+                       Matrix&);
+n4m_status_t fit_pls(Context&, const Matrix&, const Matrix&, PlsOptions, std::unique_ptr<Model>&,
+                     bool store_scores = false);
+n4m_status_t cross_validate(Context&, const Matrix&, const Matrix&, PlsOptions, double& mse);
+
+std::size_t size(Index value);
+Indices indices(Index count);
+double absolute_coefficient(const Model& model, std::size_t column);
+Indices ascending_rank(const std::vector<double>& values);
+Indices top(const std::vector<double>& values, Index count);
+Index cardinality(Index requested, Index width);
+
+n4m_status_t spa(Context&, const Matrix&, const Matrix&, const Indices& columns, Index top_k,
+                 PlsOptions, MethodResult&);
+
+}  // namespace n4m::core::auswahl

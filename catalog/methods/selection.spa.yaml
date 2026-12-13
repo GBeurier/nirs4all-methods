@@ -9,6 +9,7 @@ abi_symbols:
   - "n4m_feature_selection_spa_select"
 tu:
   - "cpp/src/core/spa_selection.cpp"
+  - "cpp/src/core/auswahl_selection.cpp"
 headers:
   - "cpp/include/n4m/feature_selection.h"
 carry_along_tu:
@@ -24,6 +25,10 @@ parity:
       version: "gui_spa.zip previous version, SHA-256 pinned"
       function: "spa.m, GNU Octave 10.3 with statistics 1.7.7"
       doi_or_url: "https://www.ele.ita.br/~kawakami/spa/"
+    - library: "auswahl"
+      version: "0.9.0"
+      function: "SPA, secondary equivalent on domain"
+      doi_or_url: "https://auswahl.readthedocs.io/en/latest/point_selection.html"
   tolerances: []
   profiles:
     - id: "authors_spa_m_v1"
@@ -34,6 +39,14 @@ parity:
       output: "Selected variables, projection chains, PRESS by start and length, phase-2 support, elimination PRESS scree and critical PRESS."
       metric: "Selected variables and chains equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
       test: "benchmarks/cross_binding/tests/test_selector_spa_published.py:test_spa_primary"
+    - id: "auswahl_0_9"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "auswahl 0.9.0 SPA run unchanged."
+      scenario: "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons."
+      output: "Ordered support and CV MSE per start."
+      metric: "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 3.51e-16, within atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_selector_package_profiles.py:test_package_selector_profile"
 bench:
   bench_id: "selection.spa"
   registry_entry: null
@@ -47,7 +60,9 @@ publications:
 notes: |
   The authors' spa.m (Araújo et al. 2001, with the variable elimination of Galvão et al. 2008). X is mean-centred, and divided by its sample standard deviation with `autoscaling`. From every start column k, which is first rescaled to twice the largest column norm, the projection chain is the column-pivot order of a QR factorisation (LAPACK dgeqp3/dlaqp2 order, first m_max pivots). Each chain prefix of m_min..m_max columns is scored by the PRESS of an MLR with intercept on raw X: on the validation rows, or by leave-one-out cross-validation without them. The first minimum over the prefix length, then over the start, gives the phase-2 subset. The elimination ranks its columns by |b_j·s_j| of the calibration MLR and keeps the smallest number of most relevant columns, at least m_min, whose PRESS falls below PRESS_min·F_0.75(e, e), with e the number of prediction errors. `m_max = 0` selects min(N − 2, K) with leave-one-out and min(N − 1, K) with a validation set. The authors also allow N − 1 under leave-one-out, which gives underdetermined fits; the native method refuses it. The estimator role takes the validation rows from `fold_ids == validation_fold`, or uses leave-one-out when `validation_fold` is −1.
 
-  Primary: the authors' spa.m with projections_qr.m and validation.m from gui_spa.zip ("previous version" at https://www.ele.ita.br/~kawakami/spa/, zip SHA-256 23d40b7936022824dbdbe40ff07375d263fce3a3334049196a84d5092d16a6e8, spa.m SHA-256 fd33d143035dad5f0a93334b79ea18501321617ee5600fa230f1d0b7e1bdb173), run unchanged in GNU Octave with statistics 1.7.7 (finv). The current GUI ships as p-code and is not runnable. The sources carry no redistribution licence: they are pinned by hash and fetched at run time, never committed. Secondaries, both known-divergence and measured only: R `plsVarSel::spa_pls` 0.10.0, which is sub-window permutation analysis (SwPA-PLS), a different method under the same acronym; Python `auswahl::SPA` 0.9.0, which keeps fixed-length chains on raw X and scores them by PLS cross-validation, without the MLR PRESS over chain length or the elimination. Exact against the primary on the 62 deterministic lane cases, covering the selection, chains, PRESS, phase-2 support, PRESS scree and critical PRESS (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md).
+  profile=auswahl_0_9 follows auswahl 0.9.0 SPA. Start a fixed-length chain at each raw column. For a normalized residual direction u, subtract u times its dot product with each remaining column; the first largest residual norm determines the next wavelength. Rank complete chains by mean fold MSE from contiguous K-fold PLS. Keep the first minimum-scoring chain and return the support in input order. Choose top_k (zero takes half), n_components, cv and scale. Scaling acts on PLS calibration only; m_min, m_max, autoscaling and elimination govern the authors’ profile.
+
+  Primary reference is the authors’ SPA GUI in GNU Octave. R plsVarSel 0.10.0 spa_pls is sub-window permutation analysis, a different method.
 c_surface:
   - "n4m_feature_selection_spa_select_v2"
   - "n4m_feature_selection_spa_select"
@@ -78,6 +93,30 @@ estimator:
     - name: "elimination"
       type: "bool"
       default: true
+    - name: "profile"
+      type: "enum"
+      default: "authors"
+      choices: "[authors, auswahl_0_9]"
+      elided: true
+    - name: "top_k"
+      type: "int"
+      default: 0
+      min: 0
+      elided: true
+    - name: "n_components"
+      type: "int"
+      default: 2
+      min: 1
+      elided: true
+    - name: "cv"
+      type: "int"
+      default: 5
+      min: 2
+      elided: true
+    - name: "scale"
+      type: "bool"
+      default: true
+      elided: true
 fq_name: "n4m.feature_selection.wrapper.spa"
 leaf: "spa"
 legacy_ids:

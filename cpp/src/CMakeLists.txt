@@ -135,6 +135,7 @@ core/estimator/statistics_procedures.cpp
     core/rep_selection.cpp
     core/scars_selection.cpp
     core/shaving_selection.cpp
+    core/auswahl_selection.cpp
     core/spa_selection.cpp
     core/stability_selection.cpp
     core/st_selection.cpp

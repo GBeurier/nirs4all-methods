@@ -846,6 +846,13 @@ def render_cross_binding_surfaces(cross_bindings: dict[str, dict[str, Any]]) -> 
     return "\n".join(parts)
 
 
+def _selector_package_profiles(cat: dict) -> list[dict]:
+    return [
+        profile for profile in (cat.get("parity") or {}).get("profiles", [])
+        if profile["id"] in {"auswahl_0_9", "carsalgo_0_5"}
+    ]
+
+
 def published_reference(spec: dict, cat: dict | None) -> dict | None:
     """Reference-model declaration of a method qualified out of the registry lane.
 
@@ -853,7 +860,9 @@ def published_reference(spec: dict, cat: dict | None) -> dict | None:
     replay and deterministic references with direct fits. The page renders
     the declaration for the qualified route.
     """
-    if not cat or not (spec.get("paper_only") or _stock_selector_profile(cat)):
+    if not cat or not (
+        spec.get("paper_only") or _stock_selector_profile(cat) or _selector_package_profiles(cat)
+    ):
         return None
     entry = _reference_model().get(cat.get("method_id"))
     return entry if entry and entry.get("primary") else None
@@ -886,14 +895,25 @@ def render_published_references(entry: dict, cat: dict) -> list[str]:
             f"{comparison}\n"
         )
     ]
+    live_profiles = {profile["id"] for profile in _selector_package_profiles(cat)}
     for secondary in entry.get("secondaries", []):
         detail = secondary.get("domain") or secondary.get("divergence") or secondary.get("note") or ""
+        profile = (secondary.get("native_compatibility") or {}).get("profile")
+        if profile in live_profiles:
+            lines.append(
+                f"- **Secondary** — {secondary['implementation']} ({secondary['language']}) · "
+                f"`{secondary['status']}` with `profile={profile}`. {detail} "
+                f"{secondary.get('note', '')}\n"
+            )
+            continue
         run = "measured in the campaign" if secondary.get("evidence") == "campaign" else "not run"
         lines.append(
             f"- **Secondary** — {secondary['implementation']} ({secondary['language']}) · "
             f"`{secondary['status']}` · {run}: {detail}\n"
         )
     for profile in (cat.get("parity") or {}).get("profiles") or []:
+        if profile["id"] in live_profiles:
+            continue
         if _stock_selector_profile(cat):
             qualified = profile["id"] == "published_selector_v1"
         else:
@@ -994,6 +1014,15 @@ def usage_section(method: str, spec: dict, cat: dict | None,
 
     parts.append(render_cross_binding_surfaces(cross_bindings))
 
+    if cat and _selector_package_profiles(cat):
+        method_id = cat["method_id"]
+        parts.append(
+            f"**Compatibility profiles** use the generic selector for `{method_id}`. "
+            "In Python, call `n4m.roles.method_class(method_id)(profile=..., ...).fit(X, y)`. "
+            "In R, call `n4m_constructor(method_id)(profile=..., ...)` and pass the result to "
+            "`n4m_estimator_fit`. The stochastic selectors accept `draws` during fit.\n"
+        )
+
     parts.append(f"**Registry parity references** {TRUTH_SOURCE_ICON}\n")
     parts.append(":::{card}\n:class-card: external-refs\n")
     original = ((cat or {}).get("parity", {}).get("qualification") or {}).get("category") == "original"
@@ -1038,6 +1067,11 @@ def parameters_section(method: str, spec: dict, cat: dict | None,
         if n and n not in seen:
             seen.add(n)
             rows.append((n, t, d, note))
+
+    for p in (cat or {}).get("estimator", {}).get("params", []) if _selector_package_profiles(cat or {}) else ():
+        choices = str(p.get("choices", "")).strip("[]")
+        add(p["name"], p["type"], str(p.get("default", "required")),
+            f"Choices: {choices}" if choices else _param_doc_lookup(method, p["name"]))
 
     # 0) Current public n4m callable signature, AST-traced through re-exports.
     if binding:

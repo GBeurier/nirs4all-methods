@@ -6567,6 +6567,17 @@ class SPA(NativeSelector):
         "m_max": "int",
         "autoscaling": "bool",
         "elimination": "bool",
+        "profile": "enum",
+        "top_k": "int",
+        "n_components": "int",
+        "cv": "int",
+        "scale": "bool",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "authors",
+            "auswahl_0_9",
+        ),
     }
 
     def __init__(
@@ -6577,12 +6588,22 @@ class SPA(NativeSelector):
         m_max=0,
         autoscaling=False,
         elimination=True,
+        profile="authors",
+        top_k=0,
+        n_components=2,
+        cv=5,
+        scale=True,
     ) -> None:
         self.validation_fold = validation_fold
         self.m_min = m_min
         self.m_max = m_max
         self.autoscaling = autoscaling
         self.elimination = elimination
+        self.profile = profile
+        self.top_k = top_k
+        self.n_components = n_components
+        self.cv = cv
+        self.scale = scale
 
 
 class ST(NativeSelector):

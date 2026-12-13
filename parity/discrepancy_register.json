@@ -2369,19 +2369,45 @@
     "function": "SPA",
     "language": "Python"
    },
-   "cited_paper": "https://doi.org/10.1016/S0169-7439(01)00119-8).",
-   "aspect": "selector procedure",
+   "cited_paper": "https://doi.org/10.1016/S0169-7439(01)00119-8",
+   "aspect": "Raw fixed-length chains and fold-mean PLS error",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "auswahl 0.9.0 SPA API, Description and Parameters. https://auswahl.readthedocs.io/en/latest/generated/auswahl.SPA.html",
-   "paper_rule": "The authors' SPA uses projection chains followed by MLR PRESS over chain lengths and a final parsimony elimination.",
-   "implemented_rule": "auswahl runs fixed-length projections on raw X and scores them by PLS CV without the final elimination.",
-   "native_compatibility": null,
-   "magnitude": "60 of 62 support comparisons with the current authors' SPA profile differ.",
-   "reproduction": "selector-fixes-lane-c.md, SPA and VIP-SPA",
+   "announcement": "Checked the pinned package source and user/API documentation. The guide covers the broad selection strategy for documented selectors. https://auswahl.readthedocs.io/en/latest/point_selection.html",
+   "paper_rule": "Authors’ SPA uses QR projections, MLR PRESS over all allowed lengths, and optional elimination.",
+   "implemented_rule": "Start a fixed-length chain at each raw column. For a normalized residual direction u, subtract u times its dot product with each remaining column; the first largest residual norm determines the next wavelength. Rank complete chains by mean fold MSE from contiguous K-fold PLS. Keep the first minimum-scoring chain and return the support in input order.",
+   "native_compatibility": {
+    "profile": "auswahl_0_9"
+   },
+   "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 3.51e-16, within atol 1e-12 + rtol 1e-10.",
+   "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (spa)",
    "reference_id": "python-auswahl-spa",
-   "compatibility_requirement": "Add fixed-length raw projection chains and auswahl's PLS CV selection semantics.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons.",
+   "compatibility_status": "reproducible-on-domain"
+  },
+  {
+   "id": "auswahl-spa-zero-norm",
+   "method_id": "selection.spa",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "auswahl",
+    "version": "0.9.0",
+    "function": "SPA",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.1016/S0169-7439(01)00119-8",
+   "aspect": "Zero residual projection norm",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The public API and guide omit this failure or alignment error. https://auswahl.readthedocs.io/en/latest/point_selection.html",
+   "paper_rule": "Skip a chain that cannot continue through a zero or nonfinite direction.",
+   "implemented_rule": "A zero-norm raw direction is divided by zero, and NumPy can advance with NaN projection distances.",
+   "native_compatibility": null,
+   "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 3.51e-16, within atol 1e-12 + rtol 1e-10.",
+   "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (spa)",
+   "reference_id": "python-auswahl-spa",
+   "compatibility_requirement": "Skip a chain that cannot continue through a zero or nonfinite direction.",
+   "compatibility_status": "package-defect-not-reproduced"
   },
   {
    "id": "auswahl-vissa-procedure",

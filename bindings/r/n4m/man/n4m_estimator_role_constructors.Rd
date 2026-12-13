@@ -480,7 +480,7 @@ n4m_rep(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, n_repeats = 3L, s
 n4m_scars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)
 n4m_shaving(n_components = 10L, method = "SR", prop = 0.2, min_left = 2.0, comp_type = "CV", n_segments = 10L, seed = 0L)
 n4m_sipls(n_components = 2L, interval_width = 10L, combination_size = 2L, cv = 3L)
-n4m_spa(validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE)
+n4m_spa(validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, profile = "authors", top_k = 0L, n_components = 2L, cv = 5L, scale = TRUE)
 n4m_st(n_components = 5L, shrink = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_segments = 10L, seed = 0L)
 n4m_stability(top_k = NULL, n_components = 2L, pretreatment = "center", n_runs = 1000L, ratio = 0.75, seed = 0L)
 n4m_swpa_pls(n_components = 2L, n_runs = 1000L, window_size = 0L, ratio = 0.75, alpha = 0.05, profile = "li", legacy_selection = FALSE, seed = 0L)

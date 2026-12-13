@@ -11,11 +11,16 @@ SPA Successive Projections
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `m_min` | `int` | `1` | current public binding signature |
-| `m_max` | `int` | `0` | current public binding signature |
-| `autoscaling` | `bool` | `False` | current public binding signature |
-| `elimination` | `bool` | `True` | current public binding signature |
-| `n_components` | `int` | `4` | registry benchmark cell value |
+| `validation_fold` | `int` | `-1` |  |
+| `m_min` | `int` | `1` |  |
+| `m_max` | `int` | `0` |  |
+| `autoscaling` | `bool` | `False` |  |
+| `elimination` | `bool` | `True` |  |
+| `profile` | `enum` | `authors` | Choices: authors, auswahl_0_9 |
+| `top_k` | `int` | `0` | Number of features to retain. |
+| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `cv` | `int` | `5` |  |
+| `scale` | `bool` | `True` |  |
 
 ## Explanations
 
@@ -39,7 +44,9 @@ Selecting minimally collinear wavelengths for compact spectrometer or interpreta
 
 SPA's projection criterion is only indirectly response-aware and the starting variable/target subset size can change the result.
 
-Primary: the authors' spa.m with projections_qr.m and validation.m from gui_spa.zip ("previous version" at https://www.ele.ita.br/~kawakami/spa/, zip SHA-256 23d40b7936022824dbdbe40ff07375d263fce3a3334049196a84d5092d16a6e8, spa.m SHA-256 fd33d143035dad5f0a93334b79ea18501321617ee5600fa230f1d0b7e1bdb173), run unchanged in GNU Octave with statistics 1.7.7 (finv). The current GUI ships as p-code and is not runnable. The sources carry no redistribution licence: they are pinned by hash and fetched at run time, never committed. Secondaries, both known-divergence and measured only: R `plsVarSel::spa_pls` 0.10.0, which is sub-window permutation analysis (SwPA-PLS), a different method under the same acronym; Python `auswahl::SPA` 0.9.0, which keeps fixed-length chains on raw X and scores them by PLS cross-validation, without the MLR PRESS over chain length or the elimination. Exact against the primary on the 62 deterministic lane cases, covering the selection, chains, PRESS, phase-2 support, PRESS scree and critical PRESS (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md).
+profile=auswahl_0_9 follows auswahl 0.9.0 SPA. Start a fixed-length chain at each raw column. For a normalized residual direction u, subtract u times its dot product with each remaining column; the first largest residual norm determines the next wavelength. Rank complete chains by mean fold MSE from contiguous K-fold PLS. Keep the first minimum-scoring chain and return the support in input order. Choose top_k (zero takes half), n_components, cv and scale. Scaling acts on PLS calibration only; m_min, m_max, autoscaling and elimination govern the authors’ profile.
+
+Primary reference is the authors’ SPA GUI in GNU Octave. R plsVarSel 0.10.0 spa_pls is sub-window permutation analysis, a different method.
 
 ### Implementation
 
@@ -52,7 +59,7 @@ Current implementation: [cpp/src/core/spa_selection.cpp](https://github.com/GBeu
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_spa_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L151) · [`n4m_feature_selection_spa_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L724). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_spa_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L151) · [`n4m_feature_selection_spa_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L736). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -73,6 +80,8 @@ result <- spa_select(X, Y)
 
 The source signature has additional required inputs, so no example call is fabricated.
 
+**Compatibility profiles** use the generic selector for `selection.spa`. In Python, call `n4m.roles.method_class(method_id)(profile=..., ...).fit(X, y)`. In R, call `n4m_constructor(method_id)(profile=..., ...)` and pass the result to `n4m_estimator_fit`. The stochastic selectors accept `draws` during fit.
+
 **Registry parity references** 📐
 
 :::{card}
@@ -80,9 +89,9 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **Primary** — spa.m (gui_spa) (GNU Octave, authors-code): Araújo/Galvão spa.m, projections_qr.m and validation.m from gui_spa.zip (the previous version at https://www.ele.ita.br/~kawakami/spa/, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3 with statistics 1.7.7. The native and published calls use the same calibration matrix.
 
-- **Secondary** — plsVarSel 0.10.0 spa_pls (R) · `known-divergence` · measured in the campaign: plsVarSel spa_pls is sub-window permutation analysis, a different method sharing the acronym, not the successive projections algorithm of Araújo et al. (2001).
+- **Secondary** — plsVarSel 0.10.0 spa_pls (R) · `known-divergence` · measured in the campaign: The package correctly cites Li et al. 2010 and describes sub-window permutation analysis. Its spa_pls identifier shares the acronym used for successive projections but uses Monte Carlo sub-sampling and paired Wilcoxon tests.
 
-- **Secondary** — auswahl 0.9.0 SPA (Python) · `known-divergence` · measured in the campaign: auswahl SPA scores fixed-length projection chains on raw X by PLS cross-validation; it has no MLR PRESS over the chain length and no elimination phase (Galvão et al. 2008).
+- **Secondary** — auswahl 0.9.0 SPA (Python) · `equivalent-on-domain` with `profile=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 3.51e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
 
 - **Parity evidence** — Selected variables and chains equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_selector_spa_published.py:test_spa_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

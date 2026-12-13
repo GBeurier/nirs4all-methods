@@ -2393,12 +2393,23 @@ const std::int64_t kDefault_selection_spa_m_min[] = {1};
 const std::int64_t kDefault_selection_spa_m_max[] = {0};
 const std::int64_t kDefault_selection_spa_autoscaling[] = {0};
 const std::int64_t kDefault_selection_spa_elimination[] = {1};
+const std::int64_t kDefault_selection_spa_profile[] = {0};
+const char* const kChoices_selection_spa_profile[] = {"authors", "auswahl_0_9"};
+const std::int64_t kDefault_selection_spa_top_k[] = {0};
+const std::int64_t kDefault_selection_spa_n_components[] = {2};
+const std::int64_t kDefault_selection_spa_cv[] = {5};
+const std::int64_t kDefault_selection_spa_scale[] = {1};
 const ParamSpec kParams_selection_spa[] = {
     {"validation_fold", N4M_METHOD_PARAM_INT, true, kDefault_selection_spa_validation_fold, nullptr, 1, -1.0, kNaN, nullptr, 0, false, false},
     {"m_min", N4M_METHOD_PARAM_INT, true, kDefault_selection_spa_m_min, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"m_max", N4M_METHOD_PARAM_INT, true, kDefault_selection_spa_m_max, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"autoscaling", N4M_METHOD_PARAM_BOOL, true, kDefault_selection_spa_autoscaling, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"elimination", N4M_METHOD_PARAM_BOOL, true, kDefault_selection_spa_elimination, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"profile", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_spa_profile, nullptr, 1, kNaN, kNaN, kChoices_selection_spa_profile, 2, false, false, true},
+    {"top_k", N4M_METHOD_PARAM_INT, true, kDefault_selection_spa_top_k, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false, true},
+    {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_selection_spa_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true},
+    {"cv", N4M_METHOD_PARAM_INT, true, kDefault_selection_spa_cv, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false, true},
+    {"scale", N4M_METHOD_PARAM_BOOL, true, kDefault_selection_spa_scale, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true},
 };
 const std::int64_t kDefault_selection_st_n_components[] = {5};
 const double kDefault_selection_st_shrink[] = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9};
@@ -2887,7 +2898,7 @@ const MethodSpec kMethods[] = {
     {"selection.scars", "n4m.feature_selection.wrapper.scars", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_scars, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_scars, nullptr},
     {"selection.shaving", "n4m.feature_selection.wrapper.shaving", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_shaving, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_shaving, nullptr},
     {"selection.sipls", "n4m.feature_selection.wrapper.sipls", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_sipls, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_sipls, nullptr},
-    {"selection.spa", "n4m.feature_selection.wrapper.spa", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_spa, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_spa, nullptr},
+    {"selection.spa", "n4m.feature_selection.wrapper.spa", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_spa, 10, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_spa, nullptr},
     {"selection.st", "n4m.feature_selection.wrapper.st", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_st, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_st, nullptr},
     {"selection.stability", "n4m.feature_selection.wrapper.stability", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_stability, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_stability, nullptr},
     {"selection.swpa_pls", "n4m.feature_selection.wrapper.swpa_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_swpa_pls, 8, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_swpa_pls, nullptr},

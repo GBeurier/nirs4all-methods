@@ -1858,8 +1858,8 @@ n4m_sipls <- function(n_components = 2L, interval_width = 10L, combination_size 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_spa <- function(validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE) {
-  .n4m_estimator("selection.spa", c("selector"), list(validation_fold = validation_fold, m_min = m_min, m_max = m_max, autoscaling = autoscaling, elimination = elimination))
+n4m_spa <- function(validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, profile = "authors", top_k = 0L, n_components = 2L, cv = 5L, scale = TRUE) {
+  .n4m_estimator("selection.spa", c("selector"), list(validation_fold = validation_fold, m_min = m_min, m_max = m_max, autoscaling = autoscaling, elimination = elimination, profile = profile, top_k = top_k, n_components = n_components, cv = cv, scale = scale))
 }
 
 #' @rdname n4m_estimator_role_constructors

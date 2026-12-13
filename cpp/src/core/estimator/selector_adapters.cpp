@@ -19,6 +19,7 @@
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/spec.hpp"
 #include "core/estimator/state_io.hpp"
+#include "core/auswahl_selection.hpp"
 #include "core/bve_selection.hpp"
 #include "core/cars_selection.hpp"
 #include "core/common/context.hpp"
@@ -374,25 +375,12 @@ std::int64_t count(const std::vector<std::int64_t>& selected) {
     return static_cast<std::int64_t>(selected.size());
 }
 
-// A size parameter whose 0 means n_components.
-std::int64_t or_n_components(const Params& p, const char* name) {
-    const std::int64_t v = p.get_int(name);
-    return v == 0 ? p.get_int("n_components") : v;
-}
-
 using Selected = std::vector<std::int64_t>;
 
 // The kernel keeps exactly top_k columns.
 SelectionRule exactly_top_k() {
     return {"top_k", [](const Params& p, std::int64_t, const Selected& s) {
                 return count(s) == p.get_int("top_k");
-            }};
-}
-
-// At least the resolved minimum (0 means n_components).
-SelectionRule at_least(const char* name) {
-    return {name, [name](const Params& p, std::int64_t, const Selected& s) {
-                return count(s) >= or_n_components(p, name);
             }};
 }
 
@@ -501,6 +489,10 @@ SelectionRule filter_top_k() {
             }};
 }
 
+core::auswahl::PlsOptions auswahl_pls(const Params& p, const char* folds = "cv") {
+    return {p.get_int("n_components"), p.get_int(folds), p.get_bool("scale")};
+}
+
 // SPA family: validation_fold < 0 is leave-one-out cross-validation over
 // every row; k >= 0 makes the rows whose fold id is k the validation set and
 // the others the calibration set.
@@ -509,11 +501,30 @@ using SpaKernel = std::function<n4m_status_t(core::Context&, const Params&,
                                              const n4m_matrix_view_t*, const n4m_matrix_view_t*,
                                              const core::SpaParams&, core::MethodResult&)>;
 
-std::unique_ptr<Adapter> with_spa_split(SpaKernel kernel) {
+using SpaProfileKernel = n4m_status_t (*)(core::Context&, const core::auswahl::Matrix&,
+                                         const core::auswahl::Matrix&, std::int64_t,
+                                         core::auswahl::PlsOptions, core::MethodResult&);
+
+std::unique_ptr<Adapter> with_spa_split(SpaKernel kernel,
+                                        SpaProfileKernel profile_kernel = nullptr,
+                                        bool vip = false) {
     return std::make_unique<SelectorAdapter>(
-        [kernel](n4m_context_t* ctx, const Params& p, const FitInputs& in,
-                 n4m_method_result_t** out) {
+        [kernel, profile_kernel](n4m_context_t* ctx, const Params& p, const FitInputs& in,
+                                 n4m_method_result_t** out) {
             auto& core_ctx = static_cast<core::Context&>(*ctx);
+            if (profile_kernel != nullptr && p.get_int("profile") == 1) {
+                if (in.fold_ids != nullptr || p.get_int("validation_fold") != -1) {
+                    set_error(ctx, "auswahl SPA uses its own contiguous K-fold validation");
+                    return N4M_ERR_INVALID_ARGUMENT;
+                }
+                core::auswahl::Matrix X, Y;
+                auto st = core::auswahl::read_data(core_ctx, *in.X, *in.Y, X, Y);
+                if (st != N4M_OK) return st;
+                auto result = std::make_unique<n4m_method_result_s>();
+                st = profile_kernel(core_ctx, X, Y, p.get_int("top_k"), auswahl_pls(p), *result);
+                if (st == N4M_OK) *out = result.release();
+                return st;
+            }
             core::SpaParams sp;
             sp.m_min = i32(p.get_int("m_min"));
             sp.m_max = i32(p.get_int("m_max"));
@@ -571,7 +582,16 @@ std::unique_ptr<Adapter> with_spa_split(SpaKernel kernel) {
             *out = result.release();
             return N4M_OK;
         },
-        at_least("m_min"));
+        SelectionRule{
+            "m_min or top_k",
+            [profile_kernel, vip](const Params& p, std::int64_t n, const Selected& selected) {
+                if (profile_kernel == nullptr || p.get_int("profile") == 0) {
+                    return count(selected) >= p.get_int("m_min");
+                }
+                const auto k = p.get_int("top_k");
+                if (vip && k == 0) return count(selected) <= n / 2;
+                return count(selected) == core::auswahl::cardinality(k, n);
+            }});
 }
 
 }  // namespace
@@ -582,6 +602,9 @@ std::unique_ptr<Adapter> make_select_spa(const MethodSpec&) {
                              const n4m_matrix_view_t* Yv, const core::SpaParams& sp,
                              core::MethodResult& out) {
         return core::select_by_spa(ctx, X, Y, Xv, Yv, {}, sp, out);
+    }, [](auto& ctx, const auto& X, const auto& Y, auto k, auto options, auto& out) {
+        return core::auswahl::spa(ctx, X, Y, core::auswahl::indices(X.cols),
+                                  core::auswahl::cardinality(k, X.cols), options, out);
     });
 }
 
