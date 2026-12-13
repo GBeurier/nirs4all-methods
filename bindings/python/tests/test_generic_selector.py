@@ -1,4 +1,4 @@
-"""Portable generic n4m selector dispatch through the native C ABI."""
+"""Portable generic n4m selector dispatch through the native selector roles."""
 
 from __future__ import annotations
 
@@ -118,9 +118,33 @@ def test_every_catalog_selector_routes_all_manifest_parameter_names():
             continue
         method_id = method["method_id"]
         params = dict.fromkeys(param["name"] for param in method["params"])
-        resolved, abi_args, buffers = Selector(method_id, method_params=params)._arguments(10)
-        assert resolved == params
-        assert not abi_args and not buffers
+        resolved = Selector(method_id, method_params=params)._arguments(10)
+        assert resolved == (method_id, params)
+
+
+def test_portable_names_resolve_to_catalog_roles(samples):
+    from n4m import roles
+    from n4m.feature_selection._legacy_generated import LEGACY_SELECTORS
+
+    x, y = samples
+    # Enum arguments accept the historical integer code (choice position).
+    legacy = Selector(
+        "cars_select",
+        n_components=3,
+        method_params={**CASES["cars_select"], "pretreatment": 1},
+    ).fit(x, y)
+    role = roles.method_class("selection.cars")(
+        n_components=3, n_folds=3, n_runs=5, seed=7, pretreatment="autoscaling"
+    ).fit(x, y)
+    np.testing.assert_array_equal(legacy.selected_indices_, role.selected_indices_)
+    # Without n_components a portable name keeps the historical 2; an
+    # internal-CV plan becomes min(3, n // 2) contiguous folds.
+    interval = Selector("interval_select", method_params={"step": 2})
+    assert interval._arguments(5) == (
+        "selection.interval_select",
+        {"interval_step": 2, "n_components": 2, "cv": 2},
+    )
+    assert LEGACY_SELECTORS["iriv_select"][0] == "selection.iriv"
 
 
 
@@ -155,9 +179,10 @@ def test_catalog_spa_requires_active_validation_fold_for_fold_ids(method, sample
     "method,params,pattern",
     [
         ("ridge", {}, "unsupported"),
-        ("spa_select", {"m_min": 0}, "bounded positive integer"),
-        ("ga_select", {"n_runs": 2}, "requires explicit seed"),
-        ("t2_select", {}, "requires explicit seed"),
+        ("spa_select", {"m_min": 0}, "m_min"),
+        ("pso_select", {"n_swarm": 8}, "requires explicit seed"),
+        ("randomization_select", {}, "requires explicit randomization_seed"),
+        ("cars_select", {"seed": 7, "pretreatment": 2}, "integer code"),
         ("wvc_select", {"top_k": 2, "normalize": 1}, "boolean"),
         ("spa_select", {"autoscaling": 1}, "boolean"),
         ("spa_select", {"m_max": 2, "unknown": 1}, "unsupported"),
