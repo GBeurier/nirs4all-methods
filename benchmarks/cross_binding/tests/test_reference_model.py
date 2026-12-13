@@ -125,7 +125,7 @@ def test_unknown_reference_does_not_acquire_the_primary_identity(method, languag
 
 def test_a_declared_version_must_match_the_recorded_version():
     method = "model_selection.mixed_effects"
-    run = {"role": "reference", "language": "R", "implementation": "R lme4 lmer (bobyqa) and NumPy GLS"}
+    run = {"role": "reference", "language": "R", "implementation": "R lme4 lmer (bobyqa), vcov and summary"}
     assert reference_model.classify_reference(method, run)[0] == reference_model.UNQUALIFIED
     assert reference_model.classify_reference(method, {**run, "version": "2.0.0"})[0] == reference_model.UNQUALIFIED
     assert reference_model.classify_reference(method, {**run, "version": "2.0.1"}) == ("primary", "r-lme4-lmer")

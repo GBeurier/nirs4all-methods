@@ -30,6 +30,6 @@ outputs <- list(
   log_likelihood = as.numeric(logLik(fit)),
   beta = as.numeric(fixef(fit)),
   covariance = as.matrix(vcov(fit)),
-  standard_errors = sqrt(diag(as.matrix(vcov(fit))))
+  standard_errors = as.numeric(summary(fit)$coefficients[, "Std. Error"])
 )
 write_result(job$dir, outputs, package_versions("lme4", "Matrix"))

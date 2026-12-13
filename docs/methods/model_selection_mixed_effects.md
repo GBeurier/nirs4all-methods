@@ -49,15 +49,10 @@ Use for pooled comparisons when experiments supply a defensible fixed-effect des
 
 ### Limits and validation
 
-The four crossed and nested primary cases stayed within their optimizer warning, with maximum
-absolute difference 4.006965e-7. The one-intercept ML and REML lme4 secondary was equivalent
-at the optimum under a 2.38e-7 absolute warning, gated by score norms at most 8.3e-7 and
-likelihood difference at most 3e-14. Tightened statsmodels BFGS reached the same optimum
-within the warning on all four crossed and nested designs. Its largest absolute errors were
-3.04e-7 for variance, 5.47e-8 for reconstructed plug-in GLS covariance and 6.51e-8 for its
-standard errors, with likelihood difference at most 9.09e-12. The archived L-BFGS configuration stops further
-from the optimum. See the <a href="../divergence-register.html#model_selection.mixed_effects">mixed-effects optimizer divergences</a> and [optimizer
-comparison](../parity/mixed_effects_optimizer.md).
+The four direct package comparisons meet the common budget for fixed effects and
+log likelihood. Variances, covariance and standard errors exceed it in every case.
+Their maximum absolute differences are 4.01e-7, 6.66e-8 and 9.38e-8. The direct
+one-intercept measurements are documented separately in the discrepancy register.
 
 ### Implementation
 
@@ -74,33 +69,32 @@ exposes five fit controls.
 - `rank_tolerance` sets the relative singular-value cutoff for the fixed design (default `1e-10`).
 - `boundary_tolerance` sets the random-to-residual variance ratio cutoff (default `1e-8`).
 
-The primary is R `lme4::lmer` 2.0.1 in R 4.3.3, using BOBYQA. In n4m, supply the same fixed
-design and crossed or nested random-intercept group columns and match ML or REML. The primary
-comparison uses n4m `tolerance=1e-10` and `max_evaluations=3000` with R `maxfun=1e6`. The
-reference computes conditional plug-in fixed-effect covariance by independent generalized
-least squares.
-
-For the one-intercept lme4 secondary, use the same fixed design and one group column, match
-ML or REML, and use n4m `tolerance=1e-15` and `max_evaluations=100000`. The lme4 BOBYQA
-settings are `rhobeg=0.2`, `rhoend=1e-12` and `maxfun=1e7`. For secondary statsmodels 0.15.0
-`MixedLM` with `VCSpec`, match the primary n4m settings and use BFGS with `gtol=2e-9` and
-`maxiter=3000` in statsmodels. The reference reconstructs plug-in GLS covariance
-$(X^\top V^{-1}X)^{-1}$ from the fitted residual and random-intercept variances.
-Native fits require a library built with the optional mixeff-rs backend.
+The primary calls R lme4 2.0.1 with the BOBYQA optimizer in R 4.3.3. Supply the same
+fixed design, the same crossed or nested group columns, and match ML or REML. The
+comparison uses n4m `tolerance=1e-10` and `max_evaluations=3000` with R `maxfun=1e6`.
+The adapter reads the covariance from `vcov` and standard errors from `summary`.
 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/backends/mixeff/src/lib.rs; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/backends/mixeff/Cargo.lock; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_mixed_effects.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_mixed_effects.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/fixtures/mixed_effects_reference_v1.json; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/generate_mixed_effects_reference.py; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/MIXED_EFFECTS.md
 
+## Qualification
+
+Primary reference: R lme4 lmer (bobyqa), vcov and summary 2.0.1.
+96-row crossed and nested two-intercept designs with three fixed effects, for ML and REML. Map reml to REML, use lme4 BOBYQA maxfun=1e6 and native tolerance=1e-10, max_evaluations=3000.
+
+[Package source or manual](https://rdrr.io/cran/lme4/man/vcov.merMod.html)
+
+- Secondary: lme4::lmer 2.0.1 (`known-divergence`). The one-intercept comparison uses lmer with its separate convergence configuration and reports vcov on that fit.
+
+Fixed effects, residual and ordered random-effect variances, stock vcov, coefficient standard errors and log likelihood.
+
+Four strict failures. Variance maximum absolute 4.01e-7 and relative 1.35e-6; covariance 6.66e-8 and 5.28e-7; standard errors 9.38e-8 and 2.64e-7. Fixed effects and log likelihood pass the common budget.
+`bindings/python/tests/test_catalog_optional_analysis.py:test_mixed_effects_live_lme4`
+
 ## Catalog note
 
-Fit Gaussian random-intercept models with an explicit fixed design and crossed or nested group
-intercepts by ML or REML using the optional mixeff-rs backend. The primary is lme4 2.0.1 with
-BOBYQA and independent conditional GLS covariance. One-intercept lme4 and crossed or nested
-statsmodels 0.15.0 with tightened BFGS are equivalent at the optimum under the registered
-warning bounds and score and likelihood checks. The statsmodels comparison reconstructs
-plug-in GLS covariance using the fitted variance components. The direct C API exposes
-reml, max_evaluations, tolerance, rank_tolerance and boundary_tolerance.
+Fits Gaussian random-intercept models with an explicit fixed design and crossed or nested group intercepts via the optional mixeff-rs backend. 96-row crossed and nested two-intercept designs with three fixed effects, for ML and REML. Map reml to REML, use lme4 BOBYQA maxfun=1e6 and native tolerance=1e-10, max_evaluations=3000. Four strict failures. Variance maximum absolute 4.01e-7 and relative 1.35e-6; covariance 6.66e-8 and 5.28e-7; standard errors 9.38e-8 and 2.64e-7. Fixed effects and log likelihood pass the common budget.
 
 
 _See also_: [methods index](index.md).

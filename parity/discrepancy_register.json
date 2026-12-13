@@ -2427,9 +2427,8 @@
    "native_compatibility": null,
    "magnitude": "With tightened BFGS, all four crossed/nested ML/REML fits report convergence. Maximum absolute 3.04e-7; norms <= 9.66e-5 native and 3.15e-5 statsmodels; log-likelihood difference <= 9.09e-12. Archived L-BFGS variance error 6.90e-4 and variance score norm 5.95e-2.",
    "reproduction": "benchmarks/cross_binding/tests/test_optimizer_compatibility.py::test_mixed_effects_at_the_optimum",
-   "reference_id": "python-statsmodels-mixedlm-vcspec-and-numpy-gls",
-   "compatibility_requirement": "Use statsmodels 0.15.0 BFGS with gtol=2e-9 and maxiter=3000 to qualify the optimum. The archived L-BFGS configuration stops earlier and remains a divergent control.",
-   "compatibility_status": "equivalent-at-optimum"
+   "compatibility_requirement": "Historical development control only. The reconstructed conditional covariance has no published-reference status.",
+   "compatibility_status": "documentation-only"
   },
   {
    "id": "spls-sparse-da-pls2",
@@ -5001,6 +5000,30 @@
    "magnitude": "Six exact holdouts with positive maxima, no ties and at least three calibration rows.",
    "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_spxy",
    "compatibility_requirement": "Use positive X and Y distance maxima and an unambiguous maximin sequence."
+  },
+  {
+   "id": "mixed-effects-lme4-direct-vcov",
+   "method_id": "model_selection.mixed_effects",
+   "implementation": {
+    "package": "lme4",
+    "version": "2.0.1",
+    "function": "lmer, vcov and summary",
+    "language": "R"
+   },
+   "reference_id": "r-lme4-lmer",
+   "cited_paper": null,
+   "aspect": "optimizer stopping and reported covariance",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The lme4 manual documents the covariance based on RX for a linear mixed model without a Hessian. The lmerControl manual documents optimizer settings. https://rdrr.io/cran/lme4/man/vcov.merMod.html",
+   "paper_rule": "Native profiles the Gaussian objective and computes conditional plug-in fixed-effect covariance.",
+   "implemented_rule": "lme4 fits with BOBYQA and returns covariance via vcov and standard errors from summary.",
+   "native_compatibility": null,
+   "compatibility_status": "not-reproducible-yet",
+   "magnitude": "Four strict failures. Variance maximum absolute 4.01e-7 and relative 1.35e-6; covariance 6.66e-8 and 5.28e-7; standard errors 9.38e-8 and 2.64e-7. Fixed effects and log likelihood pass the common budget.",
+   "reproduction": "bindings/python/tests/test_catalog_optional_analysis.py:test_mixed_effects_live_lme4",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "No native optimizer configuration was verified inside the common variance, covariance and standard-error budget."
   }
  ]
 }

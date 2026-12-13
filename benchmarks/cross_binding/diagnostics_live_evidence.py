@@ -145,7 +145,7 @@ ANALYSIS = {
         MIXED,
         "fit",
         "live_lme4_crossed_nested_ml_reml_v1",
-        "R lme4 lmer (bobyqa) and NumPy GLS",
+        "R lme4 lmer (bobyqa), vcov and summary",
         ("n4m_mixed_effects_options_init_v1", "n4m_mixed_effects_fit_v1"),
         ("crossed-ml", "crossed-reml", "nested-ml", "nested-reml"),
     ),
@@ -191,7 +191,7 @@ def versions(entry: str) -> dict[str, str]:
     if entry == "fanova":
         return {"numpy": PINS["numpy"], **stock_fanova.PINS}
     if entry == "mixed":
-        return {"numpy": np.__version__, "R": PINS["R"], "lme4": PINS["lme4"]}
+        return {"R": PINS["R"], "lme4": PINS["lme4"]}
     keys = (
         ("numpy", "shap", "scikit-learn")
         if entry == "tree_shap"
@@ -336,7 +336,6 @@ def mixed_cases(*, with_reference: bool = True):
             expected = live_mixed_effects_reference(x, y, groups, reml)
             if expected.pop("versions") != versions("mixed"):
                 raise ValueError("The executed lme4 reference environment differs from the declared one")
-            expected["standard_errors"] = np.sqrt(np.diag(expected["covariance"]))
         yield (
             f"{kind}-{'reml' if reml else 'ml'}",
             "mixed",

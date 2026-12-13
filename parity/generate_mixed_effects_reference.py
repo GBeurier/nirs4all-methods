@@ -34,6 +34,8 @@ m <- lmer(fml, data = df, REML = a$reml,
 vc <- as.data.frame(VarCorr(m))
 cat(toJSON(list(beta = unname(fixef(m)),
                 variances = c(sigma(m)^2, vc$vcov[vc$grp == "g1"], vc$vcov[vc$grp == "g2"]),
+                covariance = unname(as.matrix(vcov(m))),
+                standard_errors = unname(summary(m)$coefficients[, "Std. Error"]),
                 log_likelihood = as.numeric(logLik(m)),
                 versions = list(R = paste(R.version$major, R.version$minor, sep = "."),
                                 lme4 = as.character(packageVersion("lme4")))),
@@ -101,22 +103,7 @@ def live_mixed_effects_reference(x, y, groups, reml):
         check=True,
         timeout=300,
     )
-    fit = json.loads(out.stdout)
-    variances = np.asarray(fit["variances"], dtype=float)
-    # Conditional plug-in GLS covariance from the fitted components (the
-    # native contract), computed independently with NumPy.
-    V = np.eye(len(y)) * variances[0]
-    for variance, j in zip(variances[1:], range(2)):
-        Z = (groups[:, j, None] == np.unique(groups[:, j])[None, :]).astype(float)
-        V += variance * (Z @ Z.T)
-    cov = np.linalg.inv(x.T @ np.linalg.solve(V, x))
-    return {
-        "beta": list(map(float, fit["beta"])),
-        "variances": variances.tolist(),
-        "covariance": cov.tolist(),
-        "log_likelihood": float(fit["log_likelihood"]),
-        "versions": {**fit["versions"], "numpy": np.__version__},
-    }
+    return json.loads(out.stdout)
 
 
 def convergence(x, y, groups, reml, fit):
@@ -177,7 +164,7 @@ def main():
                     "beta", "variances", "covariance", "standard_errors", "log_likelihood"
                 }
                 native["log_likelihood"] = native["diagnostics"]["log_likelihood"]
-                ref = {**expected, "standard_errors": np.sqrt(np.diag(expected["covariance"]))}
+                ref = expected
                 native_arrays = {key: np.asarray(native[key]) for key in fields}
                 ref_arrays = {key: np.asarray(ref[key]) for key in fields}
                 evidence = mixed_convergence(
@@ -206,9 +193,8 @@ def main():
                     "package": "lme4",
                     "version": fixtures[0]["expected"]["versions"]["lme4"],
                     "R": fixtures[0]["expected"]["versions"]["R"],
-                    "numpy": np.__version__,
                     "fit": "lmer(y ~ 0 + x1 + x2 + x3 + (1|g1) + (1|g2)), bobyqa, maxfun=1e6",
-                    "covariance": "conditional plug-in GLS inverse(X.T solve(V,X)) from the lme4 components, computed with NumPy",
+                    "covariance": "lme4 vcov and summary coefficient standard errors",
                 },
                 "cases": fixtures,
             },
