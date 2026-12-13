@@ -40,6 +40,22 @@ def test_recursive_pls_uses_only_the_final_window():
     np.testing.assert_allclose(model.predict([[6.0], [7.0]]), [20.0, 23.0], atol=1e-13)
 
 
+def test_direct_standardization_fixed_ridge_affine_map():
+    slave = np.arange(3.0)[:, None]
+    master = 3 + 2 * slave
+    fit = roles.DS().fit(slave, X_target=master)
+    # The centered sum of squares is two and the cross product is four.
+    slope = 4 / (2 + 1e-6)
+    np.testing.assert_allclose(fit.transform([[3.0]]), [[5 + 2 * slope]], atol=1e-12)
+
+
+def test_derivate_nonunit_spacing_quadratic():
+    x = np.arange(6.0) * 0.25
+    signal = np.array([3 * x**2 + 5 * x + 7])
+    method = roles.Derivate(delta=0.25, order=2).fit(signal)
+    np.testing.assert_array_equal(method.transform(signal), np.full((1, 4), 6.0))
+
+
 def test_second_derivative_is_exact_for_a_quadratic_with_order_two_edges():
     x = np.arange(5.0) * 0.25
     signal = np.array([3 * x**2 + 5 * x + 7])

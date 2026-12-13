@@ -6303,7 +6303,7 @@ export interface RNVParams {
     /** Default 1.4826. */
     k?: number;
     /** Default "native". */
-    profile?: "native" | "desctools";
+    profile?: "native" | "desctools" | "mioxpektron";
 }
 
 /** Native `preprocessing.scatter.robust_snv` (transformer). */
@@ -6566,6 +6566,8 @@ export interface ReflectanceFromReferencesParams {
     dark_reference?: number[];
     /** Default false. */
     as_percent?: boolean;
+    /** Default "native". */
+    profile?: "native" | "plantcv";
 }
 
 /** Native `preprocessing.signal_conversion.reflectance_from_references` (transformer). */
@@ -6575,6 +6577,7 @@ export class ReflectanceFromReferences extends NativeEstimator implements Transf
         white_reference: "double_array",
         dark_reference: "double_array",
         as_percent: "bool",
+        profile: "enum",
     } as const;
 
     constructor(params: ReflectanceFromReferencesParams = {}) {

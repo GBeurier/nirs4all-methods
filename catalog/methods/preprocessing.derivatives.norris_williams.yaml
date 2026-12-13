@@ -37,7 +37,7 @@ parity:
       operation: "transform"
       kind: "independent_reference"
       reference: "chemotools.derivative.NorrisWilliams c7a53094c3b4ec789e3e4985c5bea95870426298 (Python)."
-      scenario: "Campaign cubic, boundary impulse and spectra at three widths. First and second derivatives."
+      scenario: "profile=chemotools, nearest edges: (segment, gap, derivative_order) = (3, 5, 1) and (5, 7, 2), on three widths each. Segment one is outside the measured chemotools domain. Physical spacing is a unit conversion after the dedicated stencil."
       output: "Full row width after nearest-edge convolution."
       metric: "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 1.04551e-11."
       test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"

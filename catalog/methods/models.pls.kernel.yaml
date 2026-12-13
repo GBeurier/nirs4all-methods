@@ -30,7 +30,7 @@ parity:
       operation: "fit_predict"
       kind: "independent_reference"
       reference: "rchemo::dkplsr 0.1-4 (R)."
-      scenario: "Two 50 × 14 designs, one to three components, four kernel families and one or two responses."
+      scenario: "profile=rchemo only. It uses column-centered Gram PLS2. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary."
       output: "Held-out predictions. Retain all measured failures."
       metric: "22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10."
       test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
@@ -46,8 +46,7 @@ publications:
 notes: >-
   Centred-Gram SIMPLS kernel regression. Fit SIMPLS using the centred training Gram matrix as the
   design, then predict with the training-centred cross-Gram. Single-response plsr solvers agree
-  on the qualified domain when centring, scaling and effective rank match. Multiresponse
-  kernelpls can yield a different fit.
+  on the qualified domain when centring, scaling and effective rank match. The separate rchemo profile fits PLS2 to the column-centered Gram design. Its two sigmoid failures remain strict failures.
 c_surface:
   - "n4m_estimators_kernel_pls_fit"
 estimator:

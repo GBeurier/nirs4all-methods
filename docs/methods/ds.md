@@ -44,14 +44,11 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 ## Qualification
 
 Primary reference: chemotools.adaptation.DirectStandardization c7a53094c3b4ec789e3e4985c5bea95870426298.
-Paired finite standards with an uncentered minimum-norm transfer map and the NumPy SVD rank cutoff.
+Paired finite standards with an uncentered minimum-norm transfer map and the NumPy SVD rank cutoff. The measured designs are full-rank paired standards at widths 4 and 9, with binary32 rounding before native and reference fits.
 
 [Package source or manual](https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/adaptation/_direct_standardization.py)
 
 profile=chemotools; secondary-instrument fit rows are X; primary references are X_source. 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14.
-
-- Secondary: sklearn.linear_model.Ridge 1.4.2 (`equivalent-on-domain`). Affine paired calibration with the fixed native ridge penalty.
-  2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.68754e-14 and relative 2.61272e-14.
 
 - Secondary: specProc::ds 0.9.0 (`equivalent-on-domain`). Centered paired standards with a resolved truncated singular subspace.
   2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.42109e-14 and relative 1.00836e-14.

@@ -47,7 +47,7 @@ parity:
       operation: "transform"
       kind: "independent_reference"
       reference: "PSNV::lmsc 0.1.0 (R)."
-      scenario: "Three campaign spectral widths, including uneven segments for the nonoverlapping operations."
+      scenario: "The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively. Uneven segment sizes are retained."
       output: "All transformed held-out channels, including edge windows."
       metric: "3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.86517e-13 and relative 6.45096e-13."
       test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"

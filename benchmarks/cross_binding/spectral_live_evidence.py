@@ -1009,7 +1009,6 @@ def absorbance_cases():
 def conversion_cases(x, rng):
     import astropy.units as u
     import pandas as pd
-    from sklearn.preprocessing import MinMaxScaler
     from specdal.operator import jump_correct
 
     prefix = "preprocessing.signal_conversion."
@@ -1107,7 +1106,6 @@ def conversion_cases(x, rng):
         )
 
     for percent in (False, True):
-        # The two calibration observations define the featurewise affine fit.
         dark = (
             rng.uniform(-0.2, 0.2, size=x.shape[1]) * x.std()
             if percent
@@ -1115,19 +1113,17 @@ def conversion_cases(x, rng):
         )
         white = dark + rng.uniform(0.7, 2.5, size=x.shape[1]) * x.std()
         radiance = dark + fraction * (white - dark)
-        fit = np.stack((dark, white))
         params = {"white_reference": white.tolist(), "as_percent": percent}
         if percent:
             params["dark_reference"] = dark.tolist()
-        output_range = (0, 100 if percent else 1)
         yield Case(
             prefix + "reflectance_from_references",
             f"dark-and-percent-{percent}",
             radiance,
-            "sklearn.preprocessing.MinMaxScaler",
-            ("scikit-learn",),
-            lambda fit=fit, radiance=radiance, output_range=output_range: (
-                MinMaxScaler(feature_range=output_range).fit(fit).transform(radiance)
+            "Analytic dark/white reflectance ratio",
+            (),
+            lambda radiance=radiance, dark=dark, white=white, percent=percent: (
+                (100 if percent else 1) * (radiance - dark) / (white - dark)
             ),
             params,
         )
@@ -1581,7 +1577,7 @@ def derivative_cases(x):
         yield case(
             "derivatives.derivate",
             f"order-{order}",
-            "numpy.diff",
+            "numpy.diff" if delta == 1 else "Analytic finite differences at physical spacing",
             ("numpy",),
             lambda order=order, delta=delta: np.diff(x, n=order, axis=1) / delta**order,
             {"order": order, "delta": delta},

@@ -17,7 +17,8 @@ n4m_status_t reflectance_from_references(const n4m_matrix_view_t& X,
                                          const double* white,
                                          const double* dark,
                                          double scale,
-                                         n4m_matrix_view_t& out) noexcept {
+                                         n4m_matrix_view_t& out,
+                                         bool clip) noexcept {
     const auto* values = static_cast<const double*>(X.data);
     auto* result = static_cast<double*>(out.data);
     for (std::int64_t col = 0; col < X.cols; ++col) {
@@ -26,8 +27,9 @@ n4m_status_t reflectance_from_references(const n4m_matrix_view_t& X,
         const bool valid = std::isfinite(range) && range > 0.0;
         for (std::int64_t row = 0; row < X.rows; ++row) {
             const double value = values[row * X.row_stride + col * X.col_stride];
+            const double fraction = valid ? (value - offset) / range : kNaN;
             result[row * out.row_stride + col * out.col_stride] =
-                valid ? scale * ((value - offset) / range) : kNaN;
+                scale * (clip ? std::clamp(fraction, 0.0, 1.0) : fraction);
         }
     }
     return N4M_OK;

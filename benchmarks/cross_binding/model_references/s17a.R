@@ -59,9 +59,6 @@ if (p$call == "glmboost") {
     lmsc = PSNV::lmsc(query, p$size, as.numeric(a$reference))
   )
   package <- "PSNV"
-} else if (p$call == "RobScale") {
-  values <- t(DescTools::RobScale(t(query), center = p$center, scale = p$scale))
-  package <- "DescTools"
 } else {
   stop("unknown published reference")
 }

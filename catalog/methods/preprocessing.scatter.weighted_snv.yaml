@@ -22,12 +22,7 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references:
-    - library: "scikit-learn"
-      version: "1.4.2"
-      function: "sklearn.preprocessing.StandardScaler"
-      doi_or_url: "https://scikit-learn.org/1.4/modules/generated/sklearn.preprocessing.StandardScaler.html"
-      publication_ref: "scikit-learn"
+  references: []
   tolerances: []
   profiles:
     - id: "numerical_witness_v1"
@@ -38,14 +33,6 @@ parity:
       output: "[-sqrt(3), 1/sqrt(3)] preserving row and feature order."
       metric: "Per-element absolute and relative tolerances of 1e-14 for floating-point evaluation."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_weighted_snv_respects_nonuniform_weights"
-    - id: "s17a_published_v1"
-      operation: "transform"
-      kind: "independent_reference"
-      reference: "sklearn.preprocessing.StandardScaler 1.4.2 (Python)."
-      scenario: "Three campaign designs with quadratically varying wavelength weights, including zero."
-      output: "Full standardized held-out spectra."
-      metric: "3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 5.0435e-12."
-      test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
 
 bench:
   bench_id: "preprocessing.scatter.weighted_snv"

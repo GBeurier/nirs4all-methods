@@ -28,6 +28,7 @@ typedef struct n4m_pp_rnv_state_t n4m_pp_rnv_state_t;
 /* `k` is the MAD consistency constant (1.4826 for Gaussian data). */
 n4m_pp_rnv_state_t* n4m_pp_rnv_state_new(int with_center, int with_scale, double k);
 n4m_pp_rnv_state_t* n4m_pp_rnv_state_new_desctools(int with_center, int with_scale);
+n4m_pp_rnv_state_t* n4m_pp_rnv_state_new_mioxpektron(double k);
 
 void n4m_pp_rnv_state_free(n4m_pp_rnv_state_t* state);
 

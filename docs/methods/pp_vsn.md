@@ -105,7 +105,8 @@ smaller order and then the earlier tolerance. Prediction consumes no draws.
 Primary replay uses the unchanged MBA-GUI `vsn.m` pinned at
 `17e04f07a6a53e0600d41ae20a5c5f446b9e3aff` in GNU Octave 10.3.0. FRUITNIR revision
 `98e984b3bff70610e4f96f8c7c6f0214ae470f71` has the same source. The adapter verifies the
-archive and function SHA-256 before use. The MATLAB source license is unverified.
+archive and function SHA-256 before use. FRUITNIR corroborates distribution of the same code.
+The native comparison runs through the public Python role into libn4m. The MATLAB source license is unverified.
 [Pinned archive](https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip).
 
 Secondary `nirapi.preprocessing.VSN` 1.0.0 (MIT) has known divergences in the fitted

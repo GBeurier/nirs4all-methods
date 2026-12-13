@@ -24,6 +24,7 @@ struct n4m_pp_rnv_state_t {
     int    with_scale;
     double k;
     int    desctools;
+    int    mioxpektron;
 };
 
 n4m_pp_rnv_state_t* n4m_pp_rnv_state_new(int with_center, int with_scale, double k) {
@@ -35,12 +36,19 @@ n4m_pp_rnv_state_t* n4m_pp_rnv_state_new(int with_center, int with_scale, double
     s->with_scale  = with_scale  ? 1 : 0;
     s->k           = k;
     s->desctools   = 0;
+    s->mioxpektron = 0;
     return s;
 }
 
 n4m_pp_rnv_state_t* n4m_pp_rnv_state_new_desctools(int with_center, int with_scale) {
     n4m_pp_rnv_state_t* state = n4m_pp_rnv_state_new(with_center, with_scale, 1.4826);
     if (state != NULL) state->desctools = 1;
+    return state;
+}
+
+n4m_pp_rnv_state_t* n4m_pp_rnv_state_new_mioxpektron(double k) {
+    n4m_pp_rnv_state_t* state = n4m_pp_rnv_state_new(1, 1, k);
+    if (state != NULL) state->mioxpektron = 1;
     return state;
 }
 
@@ -128,6 +136,29 @@ static double median_destructive(double* buf, int64_t n) {
     return (lower + upper) * 0.5;
 }
 
+static void mioxpektron_row(const double* row, int64_t cols, double k,
+                            double* scratch, double* out) {
+    int64_t count = 0;
+    for (int64_t j = 0; j < cols; ++j) {
+        if (!isnan(row[j])) scratch[count++] = row[j];
+    }
+    const double med = median_destructive(scratch, count);
+    count = 0;
+    for (int64_t j = 0; j < cols; ++j) {
+        const double deviation = fabs(row[j] - med);
+        if (!isnan(deviation)) scratch[count++] = deviation;
+    }
+    const double scale = k * median_destructive(scratch, count);
+    if (!isfinite(scale) || scale <= 0.0) {
+        for (int64_t j = 0; j < cols; ++j) out[j] = 0.0;
+        return;
+    }
+    for (int64_t j = 0; j < cols; ++j) {
+        const double value = (row[j] - med) / scale;
+        out[j] = isfinite(value) ? value : 0.0;
+    }
+}
+
 n4m_status_t n4m_pp_rnv_apply(const n4m_pp_rnv_state_t* state,
                               const double* X, int64_t rows, int64_t cols,
                               double* out) {
@@ -149,6 +180,10 @@ n4m_status_t n4m_pp_rnv_apply(const n4m_pp_rnv_state_t* state,
     for (int64_t i = 0; i < rows; ++i) {
         const double* row_in  = X + (size_t)i * (size_t)cols;
         double*       row_out = out + (size_t)i * (size_t)cols;
+        if (state->mioxpektron) {
+            mioxpektron_row(row_in, cols, state->k, scratch, row_out);
+            continue;
+        }
 
         /* Compute the median only if centering is enabled. nirs4all evaluates
          * the two `if` blocks sequentially: centering subtracts the median

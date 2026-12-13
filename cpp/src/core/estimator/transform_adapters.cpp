@@ -102,6 +102,7 @@ struct Kernel {
     std::function<n4m_status_t(const H*, std::int64_t, std::int64_t*)> output_cols;
     bool stride_aware = false;
     n4m_status_t (*validate_input)(const n4m_matrix_view_t&) = nullptr;
+    bool (*is_affine)(const H*) = nullptr;
 };
 
 template <typename H>
@@ -194,6 +195,10 @@ class StatelessTransformAdapter final : public Adapter {
         }
         n_features_ = width;
         out_cols_ = cols;
+        if (kernel_.is_affine != nullptr) {
+            const auto traits = transform_traits() & ~kAffine;
+            set_transform_traits(kernel_.is_affine(raw) ? traits | kAffine : traits);
+        }
         if (cols != width) set_transform_traits(transform_traits() & ~kAligned);
         return N4M_OK;
     }
@@ -507,9 +512,14 @@ std::unique_ptr<Adapter> make_tr_robust_snv(const MethodSpec&) {
         {[](n4m_pp_rnv_state_t** h, const Params& p) {
              const bool center = p.get_bool("with_center");
              const bool scale = p.get_bool("with_scale");
-             *h = p.get_int("profile") == 1
-                 ? n4m_pp_rnv_state_new_desctools(center, scale)
-                 : n4m_pp_rnv_state_new(center, scale, p.get_double("k"));
+             const auto profile = p.get_int("profile");
+             if (profile == 2) {
+                 if (!center || !scale) return N4M_ERR_INVALID_ARGUMENT;
+                 *h = n4m_pp_rnv_state_new_mioxpektron(p.get_double("k"));
+             } else {
+                 *h = profile == 1 ? n4m_pp_rnv_state_new_desctools(center, scale)
+                                   : n4m_pp_rnv_state_new(center, scale, p.get_double("k"));
+             }
              return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
          [](const n4m_pp_rnv_state_t* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
@@ -606,12 +616,14 @@ std::unique_ptr<Adapter> make_tr_reflectance_from_references(const MethodSpec&) 
     struct References {
         std::vector<double> white, dark;
         double scale;
+        bool clip;
     };
     return with_traits(stateless<References>(
         {[](References** h, const Params& p) {
              auto refs = std::make_unique<References>(
                  References{p.get_doubles("white_reference"), p.get_doubles("dark_reference"),
-                            p.get_bool("as_percent") ? 100.0 : 1.0});
+                            p.get_bool("as_percent") ? 100.0 : 1.0,
+                            p.get_int("profile") == 1});
              if (refs->white.empty() ||
                  (!refs->dark.empty() && refs->dark.size() != refs->white.size())) {
                  return N4M_ERR_INVALID_ARGUMENT;
@@ -621,7 +633,8 @@ std::unique_ptr<Adapter> make_tr_reflectance_from_references(const MethodSpec&) 
          },
          [](const References* h, n4m_matrix_view_t X, n4m_matrix_view_t out) {
              return n4m::core::reflectance_from_references(
-                 X, h->white.data(), h->dark.empty() ? nullptr : h->dark.data(), h->scale, out);
+                 X, h->white.data(), h->dark.empty() ? nullptr : h->dark.data(), h->scale, out,
+                 h->clip);
          },
          [](References* h) { delete h; },
          [](const References* h, std::int64_t width, std::int64_t* cols) {
@@ -629,7 +642,7 @@ std::unique_ptr<Adapter> make_tr_reflectance_from_references(const MethodSpec&) 
              return static_cast<std::size_t>(width) == h->white.size() ? N4M_OK
                                                                         : N4M_ERR_SHAPE_MISMATCH;
          },
-         true}), kAffineAligned);
+         true, nullptr, [](const References* h) { return !h->clip; }}), kAffineAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_from_kubelka_munk(const MethodSpec&) {

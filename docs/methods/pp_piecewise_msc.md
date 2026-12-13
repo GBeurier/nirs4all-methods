@@ -61,16 +61,16 @@ https://doi.org/10.1366/0003702854248656; https://github.com/GBeurier/nirs4all-m
 ## Qualification
 
 Primary reference: PSNV::lmsc 0.1.0.
-Balanced nonoverlapping segments with a supplied calibration reference and nonsingular local scatter fits.
+Balanced nonoverlapping segments with a supplied calibration reference and nonsingular local scatter fits. The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively.
 
 [Package source or manual](https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/R/R/lmsc.R)
 
-segments=3. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.86517e-13 and relative 6.45096e-13.
+The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.86517e-13 and relative 6.45096e-13.
 
-- Secondary: PSNV lmsc fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc (`equivalent-on-domain`). The authors’ MATLAB routine executes in GNU Octave 10.3.0 with the same window or segment count.
+- Secondary: PSNV lmsc fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc (`equivalent-on-domain`). The authors' MATLAB implementation runs in GNU Octave 10.3.0. The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively.
   3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 9.59233e-14 and relative 1.65548e-12.
 
-Three campaign spectral widths, including uneven segments for the nonoverlapping operations.
+The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively. Uneven segment sizes are retained.
 All transformed held-out channels, including edge windows.
 
 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.86517e-13 and relative 6.45096e-13.

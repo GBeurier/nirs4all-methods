@@ -5423,6 +5423,7 @@ class RNV(NativeTransformer):
         "profile": (
             "native",
             "desctools",
+            "mioxpektron",
         ),
     }
 
@@ -5639,6 +5640,13 @@ class ReflectanceFromReferences(NativeTransformer):
         "white_reference": "double_array",
         "dark_reference": "double_array",
         "as_percent": "bool",
+        "profile": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "native",
+            "plantcv",
+        ),
     }
 
     def __init__(
@@ -5647,10 +5655,12 @@ class ReflectanceFromReferences(NativeTransformer):
         white_reference=None,
         dark_reference=(),
         as_percent=False,
+        profile="native",
     ) -> None:
         self.white_reference = white_reference
         self.dark_reference = dark_reference
         self.as_percent = as_percent
+        self.profile = profile
 
 
 class SpliceCorrection(NativeTransformer):

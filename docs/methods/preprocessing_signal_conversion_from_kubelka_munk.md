@@ -55,13 +55,13 @@ https://doi.org/10.1002/col.5080010404; https://github.com/GBeurier/nirs4all-met
 ## Qualification
 
 Primary reference: color_metrics.KS_to_reflectance 7a89d494e58b84ac31f31e2ffb4c326f060aabec.
-Finite K/S across three spectral shapes and both reflectance output units.
+Strictly positive K/S from approximately 3.57e-4 to 54.5982 on three widths, with fractional and percent output. Zero, negative and extreme K/S are outside measured coverage.
 
 [Package source or manual](https://github.com/Nshakib30/color-matching-ml/blob/7a89d494e58b84ac31f31e2ffb4c326f060aabec/src/physics/color_metrics.py)
 
-profile=color_matching_ml; is_percent chooses fractional or percent representation. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+Pinned color-matching-ml repository function, checked byte-for-byte before import. profile=color_matching_ml; is_percent is a unit conversion. 6/6 portable CLI cells passed exactly.
 
-Three campaign spectral widths in fractional and percentage output modes.
+Strictly positive K/S from approximately 3.57e-4 to 54.5982 on three widths, with fractional and percent output. Zero, negative and extreme K/S are outside measured coverage.
 Full reflectance spectra.
 
 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.

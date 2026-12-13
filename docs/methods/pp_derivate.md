@@ -59,18 +59,24 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessin
 
 ## Qualification
 
-Primary reference: numpy.diff 1.26.4.
-Orders one, two and four on three spectral widths.
+Primary reference: numpy.diff (unit spacing) 1.26.4.
+Unit spacing only. Orders one, two and four on three spectral widths.
 
 [Package source or manual](https://numpy.org/doc/1.26/reference/generated/numpy.diff.html)
 
-n=order; axis=1; divide by delta**order for physical units. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+n=order; axis=1; delta=1. 9/9 portable CLI cells passed exactly. Nonunit physical spacing is checked analytically.
 
-Orders one, two and four on three spectral widths.
+Unit spacing only. Orders one, two and four on three spectral widths.
 Entire output matrix.
 
 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
 `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
+
+Sample 3x² + 5x + 7 every 0.25 units and use order two.
+A constant value of six at every retained channel.
+
+Exact binary64 output.
+`bindings/python/tests/test_s17a_analytic_witnesses.py:test_derivate_nonunit_spacing_quadratic`
 
 
 ---

@@ -2366,8 +2366,8 @@
     "version": "0.1-4",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Column-centered Gram design with resolved PLS2 components. Linear, polynomial, RBF and sigmoid kernels were tested. Two saturated sigmoid cases fail the declared budget.",
-    "provenance": "profile=rchemo; nlv=n_components; krbf, kpol or ktanh; match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10."
+    "domain": "profile=rchemo only. It uses column-centered Gram PLS2. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.",
+    "provenance": "profile=rchemo; nlv=n_components; krbf, kpol or ktanh; match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. The saturated seed-91 sigmoid k=2/k=3 comparisons exceed the strict budget by prediction cancellation in K_query B + intercept. Centered native prediction agrees with the independent long-double PLS2 control within the strict budget."
    },
    "secondaries": [
     {
@@ -2802,26 +2802,10 @@
     "version": "c7a53094c3b4ec789e3e4985c5bea95870426298",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Paired finite standards with an uncentered minimum-norm transfer map and the NumPy SVD rank cutoff.",
+    "domain": "Paired finite standards with an uncentered minimum-norm transfer map and the NumPy SVD rank cutoff. The measured designs are full-rank paired standards at widths 4 and 9, with binary32 rounding before native and reference fits.",
     "provenance": "profile=chemotools; secondary-instrument fit rows are X; primary references are X_source. 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14."
    },
    "secondaries": [
-    {
-     "id": "python-sklearn-linear-model-ridge",
-     "language": "Python",
-     "implementation": "sklearn.linear_model.Ridge",
-     "version": "1.4.2",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "domain": "Affine paired calibration with the fixed native ridge penalty.",
-     "native_compatibility": {
-      "profile": "native",
-      "alpha": 1e-06
-     },
-     "note": "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.68754e-14 and relative 2.61272e-14."
-    },
     {
      "id": "r-specproc-ds",
      "language": "R",
@@ -2841,40 +2825,23 @@
     }
    ],
    "retired_composed_references": [
-    "sklearn.linear_model (paired transfer)"
+    "sklearn.linear_model (paired transfer)",
+    "sklearn.linear_model.Ridge"
    ]
   },
   "models.transfer.pds": {
    "stochastic": false,
    "primary": {
-    "id": "python-spectral-predict-calibration-transfer-estimate-pds-apply-pds",
+    "id": "python-chemotools-adaptation-piecewisedirectstandardization",
     "language": "Python",
-    "implementation": "spectral_predict.calibration_transfer.estimate_pds/apply_pds",
-    "version": "929dea86755921b5668d6f6179037465eb22e324",
+    "implementation": "chemotools.adaptation.PiecewiseDirectStandardization",
+    "version": "c7a53094c3b4ec789e3e4985c5bea95870426298",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Local minimum-norm through-origin regressions using the same paired wavelength grid and clipped edge windows.",
-    "provenance": "profile=spectral_predict; window=2*window_half_width+1. 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.66454e-15 and relative 4.96388e-15."
+    "domain": "profile=chemotools maps window_half_width to window_length, with n_components=2 and scale=True. Two diagonal transfer designs and four asymmetric, offset paired designs at half-widths 1/2, including duplicate neighboring calibration columns with at least two resolved latent directions in each local fit.",
+    "provenance": "Wang-style local PLS. Slave standards are X, master standards are X_source. 6/6 portable CLI cells passed. Maximum absolute 3.55271e-15 and relative 2.65742e-13."
    },
    "secondaries": [
-    {
-     "id": "python-chemotools-adaptation-piecewisedirectstandardization",
-     "language": "Python",
-     "implementation": "chemotools.adaptation.PiecewiseDirectStandardization",
-     "version": "c7a53094c3b4ec789e3e4985c5bea95870426298",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "domain": "Centered local PLS1 with matched predictor scaling and compatible window width.",
-     "native_compatibility": {
-      "profile": "chemotools",
-      "window_half_width": 1,
-      "n_components": 2,
-      "scale": true
-     },
-     "note": "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 5.50278e-15."
-    },
     {
      "id": "r-specproc-pds",
      "language": "R",
@@ -2884,14 +2851,42 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "Centered unscaled local PLS with an optional global SIMPLS term. The measured blend is 0.3.",
+     "domain": "profile=specproc, centered unscaled local PLS. Two diagonal cases use blend 0.3; two asymmetric offset cases at half-width 1/2 use blend 0.",
      "native_compatibility": {
       "profile": "specproc",
-      "window_half_width": 1,
+      "window_half_width": {
+       "one_of": [
+        1,
+        2
+       ]
+      },
       "n_components": 2,
-      "blend": 0.3
+      "blend": {
+       "one_of": [
+        0,
+        0.3
+       ]
+      }
      },
-     "note": "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.0057e-12 and relative 5.45435e-11."
+     "note": "4/4 portable CLI cells pass. Maximum absolute 1.00570e-12 and relative 5.45435e-11."
+    },
+    {
+     "id": "python-spectral-predict-calibration-transfer-estimate-pds-apply-pds",
+     "language": "Python",
+     "version": "929dea86755921b5668d6f6179037465eb22e324",
+     "implementation": "spectral_predict.calibration_transfer.estimate_pds/apply_pds",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "profile=spectral_predict, local through-origin pseudoinverse. Actual test map is diagonal with zero offset, at widths 4 and 9 and half-width 1.",
+     "note": "2/2 portable CLI cells pass. Maximum absolute 2.66454e-15 and relative 4.96388e-15.",
+     "register_ids": [
+      "pds-spectral-predict-minimum-norm"
+     ],
+     "native_compatibility": {
+      "profile": "spectral_predict"
+     }
     }
    ],
    "retired_composed_references": [
@@ -3331,14 +3326,18 @@
    "primary": {
     "id": "python-numpy-diff",
     "language": "Python",
-    "implementation": "numpy.diff",
+    "implementation": "numpy.diff (unit spacing)",
     "version": "1.26.4",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Orders one, two and four on three spectral widths.",
-    "provenance": "n=order; axis=1; divide by delta**order for physical units. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0."
+    "domain": "Unit spacing only. Orders one, two and four on three spectral widths.",
+    "provenance": "n=order; axis=1; delta=1. 9/9 portable CLI cells passed exactly. Nonunit physical spacing is checked analytically."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "numpy.diff",
+    "Analytic finite differences at physical spacing"
+   ]
   },
   "preprocessing.derivatives.first_derivative": {
    "stochastic": false,
@@ -3363,7 +3362,7 @@
     "version": "c7a53094c3b4ec789e3e4985c5bea95870426298",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Nearest edges, odd window lengths and matching first or second derivative stencils.",
+    "domain": "profile=chemotools, nearest edges: (segment, gap, derivative_order) = (3, 5, 1) and (5, 7, 2), on three widths each. Segment one is outside the measured chemotools domain. Physical spacing is a unit conversion after the dedicated stencil.",
     "provenance": "profile=chemotools; segment=window_length; gap=gap_size; derivative_order=deriv; delta converts channel differences to physical units. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 1.04551e-11."
    },
    "secondaries": [
@@ -3826,8 +3825,8 @@
     "version": "0.1.0",
     "basis": "authors-code",
     "draws": "deterministic",
-    "domain": "Balanced nonoverlapping segments with a supplied calibration reference and nonsingular local scatter fits.",
-    "provenance": "segments=3. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.86517e-13 and relative 6.45096e-13."
+    "domain": "Balanced nonoverlapping segments with a supplied calibration reference and nonsingular local scatter fits. The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively.",
+    "provenance": "The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.86517e-13 and relative 6.45096e-13."
    },
    "secondaries": [
     {
@@ -3839,7 +3838,7 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "The authors’ MATLAB routine executes in GNU Octave 10.3.0 with the same window or segment count.",
+     "domain": "The authors' MATLAB implementation runs in GNU Octave 10.3.0. The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively.",
      "native_compatibility": {
       "segments": 3
      },
@@ -3859,8 +3858,8 @@
     "version": "0.1.0",
     "basis": "authors-code",
     "draws": "deterministic",
-    "domain": "Nonoverlapping balanced segments with sample standard deviation.",
-    "provenance": "segments=3. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.33227e-15 and relative 9.68686e-14."
+    "domain": "Nonoverlapping balanced segments with sample standard deviation. The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively.",
+    "provenance": "The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.33227e-15 and relative 9.68686e-14."
    },
    "secondaries": [
     {
@@ -3872,7 +3871,7 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "The authors’ MATLAB routine executes in GNU Octave 10.3.0 with the same window or segment count.",
+     "domain": "The authors' MATLAB implementation runs in GNU Octave 10.3.0. The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively.",
      "native_compatibility": {
       "segments": 3
      },
@@ -3886,18 +3885,20 @@
   "preprocessing.scatter.robust_snv": {
    "stochastic": false,
    "primary": {
-    "id": "r-desctools-robscale",
-    "language": "R",
-    "implementation": "DescTools::RobScale",
-    "version": "0.99.60",
+    "id": "python-mioxpektron-robust-snv",
+    "language": "Python",
+    "implementation": "mioXpektron.normalization.robust_snv_normalization",
+    "version": "0.0.4",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Row median and Gaussian-consistent MAD. Uncentered cases have positive MAD; centered cases include a constant row with matching NaN positions.",
-    "provenance": "profile=desctools; pass matching center and scale on transposed spectra; k is fixed to 1.4826. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 4.44089e-16 and relative 2.44331e-16."
+    "domain": "Centered and scaled spectra with k mapped to mad_scale. Three campaign widths, a planted outlier, a constant spectrum and a nonconstant zero-MAD spectrum. The two measured factors are 1.4826 and 1.37.",
+    "provenance": "profile=mioxpektron; call the published normalization independently per spectrum. 6/6 portable CLI cells passed exactly (maximum absolute and relative differences 0)."
    },
    "secondaries": [],
    "retired_composed_references": [
-    "scipy.stats.median_abs_deviation+numpy.median"
+    "scipy.stats.median_abs_deviation+numpy.median",
+    "DescTools::RobScale",
+    "scipy.stats.median_abs_deviation + numpy.median"
    ]
   },
   "preprocessing.scatter.snv": {
@@ -3959,7 +3960,7 @@
     "draws": "injection-required",
     "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
     "domain": "Named nondegenerate float64 fixtures with explicit or full automatic parameters and replayed draws. The 33-channel cubic fixture passes the case-specific conditioning budget for polynomial correction, based on the 2-norm condition number of the weighted Gram matrix. Raw and effective weights meet the strict elementwise budget.",
-    "provenance": "https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip and the byte-identical FRUITNIR 98e984b3bff70610e4f96f8c7c6f0214ae470f71 distribution. vsn.m SHA-256 2b9a2dbfd656e6757a6548522186c1d560764937baa5cad154a94cde4d328644. Source license unverified. Executed unmodified in Octave 10.3.0."
+    "provenance": "https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip and the byte-identical FRUITNIR 98e984b3bff70610e4f96f8c7c6f0214ae470f71 distribution. vsn.m SHA-256 2b9a2dbfd656e6757a6548522186c1d560764937baa5cad154a94cde4d328644. Source license unverified. Executed unmodified in Octave 10.3.0. FRUITNIR corroborates distribution of the same code. Native replay uses the public Python role into libn4m."
    },
    "secondaries": [
     {
@@ -3996,20 +3997,13 @@
   },
   "preprocessing.scatter.weighted_snv": {
    "stochastic": false,
-   "primary": {
-    "id": "python-sklearn-preprocessing-standardscaler",
-    "language": "Python",
-    "implementation": "sklearn.preprocessing.StandardScaler",
-    "version": "1.4.2",
-    "basis": "established-package",
-    "draws": "deterministic",
-    "domain": "Unequal nonnegative wavelength weights, population variance and finite rows above the spread floor.",
-    "provenance": "ddof=0; pass wavelength weights as sample_weight with wavelengths on the observation axis. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 5.0435e-12."
-   },
+   "primary": null,
    "secondaries": [],
    "retired_composed_references": [
-    "numpy.average (weighted SNV)"
-   ]
+    "numpy.average (weighted SNV)",
+    "sklearn.preprocessing.StandardScaler"
+   ],
+   "no_reference": "No published implementation verified. nirapi weighted_SNV and MBA-GUI VSN use different weighted moments. A closed-form unequal-weight witness covers the native formula."
   },
   "preprocessing.signal_conversion.fraction_to_percent": {
    "stochastic": false,
@@ -4040,10 +4034,10 @@
     "language": "Python",
     "implementation": "color_metrics.KS_to_reflectance",
     "version": "7a89d494e58b84ac31f31e2ffb4c326f060aabec",
-    "basis": "established-package",
+    "basis": "published-source",
     "draws": "deterministic",
-    "domain": "Finite K/S across three spectral shapes and both reflectance output units.",
-    "provenance": "profile=color_matching_ml; is_percent chooses fractional or percent representation. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0."
+    "domain": "Strictly positive K/S from approximately 3.57e-4 to 54.5982 on three widths, with fractional and percent output. Zero, negative and extreme K/S are outside measured coverage.",
+    "provenance": "Pinned color-matching-ml repository function, checked byte-for-byte before import. profile=color_matching_ml; is_percent is a unit conversion. 6/6 portable CLI cells passed exactly."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -4081,18 +4075,20 @@
   "preprocessing.signal_conversion.reflectance_from_references": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-preprocessing-minmaxscaler",
+    "id": "python-plantcv-hyperspectral-calibrate",
     "language": "Python",
-    "implementation": "sklearn.preprocessing.MinMaxScaler",
-    "version": "1.4.2",
+    "implementation": "plantcv.hyperspectral.calibrate",
+    "version": "4.7",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Finite white reference strictly above the corresponding dark reference.",
-    "provenance": "Fit on the supplied dark and white standards only; set feature_range=(0, 1) or (0, 100) and clip=False. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 3.69482e-13 and relative 8.13302e-14."
+    "domain": "Finite spectra and finite positive white-minus-dark spans. One across-track sample per scan line and one line per supplied reference. Both output units and out-of-range clipping are tested.",
+    "provenance": "profile=plantcv; use the unmodified calibrate function with line × sample × band data. The package averages reference lines and clips to [0,1]. Percent output is a unit conversion. Altair 5.5.0. 9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0)."
    },
    "secondaries": [],
    "retired_composed_references": [
-    "sklearn.preprocessing.MinMaxScaler (white and dark reference rows)"
+    "sklearn.preprocessing.MinMaxScaler (white and dark reference rows)",
+    "sklearn.preprocessing.MinMaxScaler",
+    "Analytic dark/white reflectance ratio"
    ]
   },
   "preprocessing.signal_conversion.splice_correction": {

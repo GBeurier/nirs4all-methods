@@ -80,9 +80,9 @@
     "profile": "rchemo"
    },
    "compatibility_status": "not-reproducible-yet",
-   "magnitude": "22 of 24 pass. Seed 91 sigmoid at two components reaches 2.21099e-12 absolute and 2.06507e-10 relative. At three components it reaches 1.17241e-11 absolute and 1.77249e-10 relative.",
+   "magnitude": "22/24 strict passes. Seed-91 sigmoid k=2/k=3 max absolute 2.2110e-12 and 1.1724e-11. Reference intercept cancellation. No conditioning allowance.",
    "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.pls.kernel --implementation rchemo::dkplsr --output report.jsonl",
-   "compatibility_requirement": "RBF, linear and polynomial cells pass. Two sigmoid cells remain above the equivalence budget for the saturated Gram design."
+   "compatibility_requirement": "profile=rchemo only. It uses column-centered Gram PLS2. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary."
   },
   {
    "id": "weighted-pls-ikpls-scaling-and-zero-weights",
@@ -244,7 +244,8 @@
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.66454e-15 and relative 4.96388e-15.",
-   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.transfer.pds --implementation spectral_predict.calibration_transfer.estimate_pds/apply_pds --output report.jsonl"
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.transfer.pds --implementation spectral_predict.calibration_transfer.estimate_pds/apply_pds --output report.jsonl",
+   "compatibility_requirement": "profile=spectral_predict, local through-origin pseudoinverse. Actual test map is diagonal with zero offset, at widths 4 and 9 and half-width 1."
   },
   {
    "id": "pds-chemotools-local-pls",
@@ -271,8 +272,9 @@
     "scale": true
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 5.50278e-15.",
-   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.transfer.pds --implementation chemotools.adaptation.PiecewiseDirectStandardization --output report.jsonl"
+   "magnitude": "6/6 portable CLI cells passed. Maximum absolute 3.55271e-15 and relative 2.65742e-13.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.transfer.pds --implementation chemotools.adaptation.PiecewiseDirectStandardization --output report.jsonl",
+   "compatibility_requirement": "profile=chemotools maps window_half_width to window_length, with n_components=2 and scale=True. Two diagonal transfer designs and four asymmetric, offset paired designs at half-widths 1/2, including duplicate neighboring calibration columns with at least two resolved latent directions in each local fit."
   },
   {
    "id": "pds-specproc-global-blend",
@@ -299,8 +301,9 @@
     "blend": 0.3
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.0057e-12 and relative 5.45435e-11.",
-   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.transfer.pds --implementation specProc::pds --output report.jsonl"
+   "magnitude": "4/4 portable CLI cells pass. Maximum absolute 1.00570e-12 and relative 5.45435e-11.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.transfer.pds --implementation specProc::pds --output report.jsonl",
+   "compatibility_requirement": "profile=specproc, centered unscaled local PLS. Two diagonal cases use blend 0.3; two asymmetric offset cases at half-width 1/2 use blend 0."
   },
   {
    "id": "norris-williams-chemotools-fused-derivative",
@@ -456,57 +459,6 @@
    "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.scatter.localized_msc --implementation 'PSNV pmsc' --output report.jsonl"
   },
   {
-   "id": "robust-snv-desctools-mad-zero",
-   "method_id": "preprocessing.scatter.robust_snv",
-   "implementation_kind": "third-party",
-   "implementation": {
-    "package": "DescTools",
-    "version": "0.99.60",
-    "function": "DescTools::RobScale",
-    "language": "R"
-   },
-   "reference_id": "r-desctools-robscale",
-   "cited_paper": null,
-   "aspect": "MAD center and zero spread",
-   "nature": "algorithmic-choice",
-   "announced": false,
-   "announcement": "The help describes the median and MAD. It omits behavior at zero MAD and the center of the uncentered scaling case. https://rdrr.io/cran/DescTools/man/RobScale.html",
-   "paper_rule": "The default preserves centered values when MAD is zero and uses median magnitude when centering is disabled.",
-   "implemented_rule": "DescTools always computes MAD around the median and divides by zero when MAD is zero.",
-   "native_compatibility": {
-    "profile": "desctools"
-   },
-   "compatibility_status": "reproducible-on-domain",
-   "magnitude": "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 4.44089e-16 and relative 2.44331e-16.",
-   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.scatter.robust_snv --implementation DescTools::RobScale --output report.jsonl"
-  },
-  {
-   "id": "weighted-snv-sklearn-population-variance",
-   "method_id": "preprocessing.scatter.weighted_snv",
-   "implementation_kind": "third-party",
-   "implementation": {
-    "package": "scikit-learn",
-    "version": "1.4.2",
-    "function": "sklearn.preprocessing.StandardScaler",
-    "language": "Python"
-   },
-   "reference_id": "python-sklearn-preprocessing-standardscaler",
-   "cited_paper": null,
-   "aspect": "variance divisor and scale guard",
-   "nature": "default",
-   "announced": true,
-   "announcement": "StandardScaler documents weighted fitting, ddof=0 and the unit-scale convention for constant features. https://scikit-learn.org/1.4/modules/generated/sklearn.preprocessing.StandardScaler.html",
-   "paper_rule": "Weighted SNV exposes the variance degrees of freedom and a small-variance floor.",
-   "implemented_rule": "StandardScaler uses the population variance and applies a unit-scale guard to constant columns.",
-   "native_compatibility": {
-    "ddof": 0
-   },
-   "compatibility_status": "reproducible-on-domain",
-   "magnitude": "3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 5.0435e-12.",
-   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.scatter.weighted_snv --implementation sklearn.preprocessing.StandardScaler --output report.jsonl",
-   "compatibility_requirement": "Use wavelength observations with positive total weight and a nondegenerate weighted wavelength variance."
-  },
-  {
    "id": "area-normalization-mdatools-divisor",
    "method_id": "preprocessing.scatter.area_normalization",
    "implementation_kind": "third-party",
@@ -586,37 +538,6 @@
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.",
    "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.signal_conversion.from_kubelka_munk --implementation color_metrics.KS_to_reflectance --output report.jsonl"
-  },
-  {
-   "id": "reflectance-minmax-calibration-domain",
-   "method_id": "preprocessing.signal_conversion.reflectance_from_references",
-   "implementation_kind": "third-party",
-   "implementation": {
-    "package": "scikit-learn",
-    "version": "1.4.2",
-    "function": "sklearn.preprocessing.MinMaxScaler",
-    "language": "Python"
-   },
-   "reference_id": "python-sklearn-preprocessing-minmaxscaler",
-   "cited_paper": null,
-   "aspect": "instrument references and constant-feature policy",
-   "nature": "algorithmic-choice",
-   "announced": false,
-   "announcement": "The sklearn manual defines the feature-wise min/max map, clipping switch and output range. https://scikit-learn.org/1.4/modules/generated/sklearn.preprocessing.MinMaxScaler.html",
-   "paper_rule": "The native method uses fixed dark and white standards, refusing each nonpositive span by setting that channel to NaN.",
-   "implemented_rule": "MinMaxScaler fits two observations as its calibration extrema, and a constant column uses a unit-scale fallback.",
-   "native_compatibility": {
-    "as_percent": {
-     "one_of": [
-      false,
-      true
-     ]
-    }
-   },
-   "compatibility_status": "reproducible-on-domain",
-   "magnitude": "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 3.69482e-13 and relative 8.13302e-14.",
-   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.signal_conversion.reflectance_from_references --implementation sklearn.preprocessing.MinMaxScaler --output report.jsonl",
-   "compatibility_requirement": "Fit only the dark and white standards, with strictly increasing nondegenerate pairs."
   },
   {
    "id": "wavelet-denoise-skimage-sigma",
@@ -3307,7 +3228,7 @@
    "aspect": "regression direction",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m local function header and candidate solver, lines 258\u2013314. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m local function header and candidate solver, lines 258–314. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Equation (1) predicts the second row from the first while equation (3) expresses the reverse residual.",
    "implemented_rule": "Predicts the first row from the second in both solve and scoring. The comment describes the opposite direction.",
    "native_compatibility": {
@@ -3333,8 +3254,8 @@
    "aspect": "inclusive threshold",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m tolerance documentation and score, lines 24\u201331 and 310\u2013314. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
-   "paper_rule": "Equations (2)\u2013(3) count residuals strictly below tolerance.",
+   "announcement": "Pinned vsn.m tolerance documentation and score, lines 24–31 and 310–314. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Equations (2)–(3) count residuals strictly below tolerance.",
    "implemented_rule": "Counts residuals equal to the tolerance as inliers.",
    "native_compatibility": {
     "compat": "matlab"
@@ -3358,7 +3279,7 @@
    "aspect": "first maximum",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m candidate score update, lines 309\u2013317. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m candidate score update, lines 309–317. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Section 2.2 maximizes the consensus count and leaves ties unspecified.",
    "implemented_rule": "Keeps the first candidate with the largest consensus count.",
    "native_compatibility": {
@@ -3383,7 +3304,7 @@
    "aspect": "singular attempt",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m rank check and loop, lines 297\u2013318. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m rank check and loop, lines 297–318. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Section 2.2 requires enough independent variables to determine the candidate.",
    "implemented_rule": "A singular draw spends an attempt and adds no replacement random call.",
    "native_compatibility": {
@@ -3408,7 +3329,7 @@
    "aspect": "empty consensus",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m winner initialization and update, lines 291\u2013318. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m winner initialization and update, lines 291–318. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "The article leaves an unsuccessful pair unspecified.",
    "implemented_rule": "A pair without a positive consensus votes for every variable.",
    "native_compatibility": {
@@ -3433,7 +3354,7 @@
    "aspect": "iteration defaults",
    "nature": "default",
    "announced": true,
-   "announcement": "Pinned vsn.m options header and empirical iteration laws, lines 32\u201334 and 72\u201385. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m options header and empirical iteration laws, lines 32–34 and 72–85. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Sections 2 and 5 treat the numbers of spectrum pairs and subset attempts as tunable.",
    "implemented_rule": "Rounds 200 log10(n) for pairs and 100 log10(p) for proposals per pair.",
    "native_compatibility": {
@@ -3459,7 +3380,7 @@
    "aspect": "automatic tolerance grid",
    "nature": "default",
    "announced": false,
-   "announcement": "Pinned vsn.m automatic option and grid, lines 18\u201330 and 152\u2013171. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m automatic option and grid, lines 18–30 and 152–171. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Section 4.1 proposes maximizing weight dispersion and leaves the grid empirical.",
    "implemented_rule": "Evaluates nine logarithmically ranged tolerances around the sample SD of all entries divided by 100.",
    "native_compatibility": {
@@ -3509,7 +3430,7 @@
    "aspect": "automatic model order",
    "nature": "default",
    "announced": true,
-   "announcement": "Pinned vsn.m options header and automatic grid, lines 10\u201322 and 157\u2013171. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m options header and automatic grid, lines 10–22 and 157–171. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "The paper's experiments use orders two through four, and Section 5 cautions against higher degrees.",
    "implemented_rule": "Accepts a multiplicative-only model and searches orders one through five in full automatic mode.",
    "native_compatibility": {
@@ -3536,7 +3457,7 @@
    "aspect": "model order default comment",
    "nature": "documentation-defect",
    "announced": false,
-   "announcement": "Pinned vsn.m nparameters header and parameter resolution, lines 12 and 96\u2013102. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m nparameters header and parameter resolution, lines 12 and 96–102. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "The main affine model has two parameters.",
    "implemented_rule": "The option header states two as the default. The executable sets the omitted field to automatic.",
    "native_compatibility": {
@@ -3563,8 +3484,8 @@
    "aspect": "linear baseline comment",
    "nature": "documentation-defect",
    "announced": false,
-   "announcement": "Pinned vsn.m nparameters header and Vandermonde construction, lines 15 and 286\u2013289. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
-   "paper_rule": "Section 2.4 assigns degree q\u22122 to a model with q parameters.",
+   "announcement": "Pinned vsn.m nparameters header and Vandermonde construction, lines 15 and 286–289. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Section 2.4 assigns degree q−2 to a model with q parameters.",
    "implemented_rule": "The header calls order three quadratic. The executable fits a linear baseline at order three.",
    "native_compatibility": {
     "n_parameters": 3
@@ -3588,7 +3509,7 @@
    "aspect": "automatic tie order",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m grid evaluation and flattened maximum, lines 162\u2013181. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m grid evaluation and flattened maximum, lines 162–181. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Section 4.1 gives a weight-dispersion maximum without a tie rule.",
    "implemented_rule": "Draws in tolerance-first order and selects equal scores by lower order, then lower tolerance index.",
    "native_compatibility": {
@@ -3642,7 +3563,7 @@
    "aspect": "mixed automatic mode",
    "nature": "defect",
    "announced": false,
-   "announcement": "Pinned vsn.m options examples and branch conditions, lines 49\u201367 and 138\u2013209. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m options examples and branch conditions, lines 49–67 and 138–209. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "The discussion in Section 4.1 allows tolerance selection for a fixed order.",
    "implemented_rule": "Exactly one explicit and one automatic argument bypass both branches and leave the weight vector undefined.",
    "native_compatibility": null,
@@ -3666,7 +3587,7 @@
    "aspect": "interactive selection",
    "nature": "algorithmic-choice",
    "announced": true,
-   "announcement": "Pinned vsn.m option documentation and prompt branches, lines 21\u201331 and 183\u2013203. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m option documentation and prompt branches, lines 21–31 and 183–203. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Section 4.1 discusses choosing tolerance using weight dispersion.",
    "implemented_rule": "Prompt mode opens plots and reruns the fit after interactive entry.",
    "native_compatibility": null,
@@ -3690,14 +3611,14 @@
    "aspect": "weighted snv denominator",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m ApplyWeightedCorrection lines 324\u2013354; the normalization comment attributes it to the paper. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m ApplyWeightedCorrection lines 324–354; the normalization comment attributes it to the paper. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Sections 3.4 and 4.1 describe weighted spectra and use binary weighting to select variables for normalization.",
    "implemented_rule": "Uses sample SD on the weighted residual at full spectral width, including zero-weight positions, and restores the original weight scale.",
    "native_compatibility": {
     "correction": "weighted_snv"
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "For m selected channels out of p, the scale is sqrt((m\u22121)/(p\u22121)) times selected-channel sample SD.",
+   "magnitude": "For m selected channels out of p, the scale is sqrt((m−1)/(p−1)) times selected-channel sample SD.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
   },
   {
@@ -3715,7 +3636,7 @@
    "aspect": "polynomial correction",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m ApplyWeightedCorrection lines 338\u2013352; the public header only describes the effects model. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m ApplyWeightedCorrection lines 338–352; the public header only describes the effects model. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Section 3.4 specifies weighted EMSC using a reference spectrum and its fitted multiplicative coefficient.",
    "implemented_rule": "Uses weighted polynomial detrending followed by weighted residual standardization and omits the EMSC reference.",
    "native_compatibility": {
@@ -3741,7 +3662,7 @@
    "aspect": "no baseline correction",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m order-one option and ApplyWeightedCorrection branch, lines 13 and 345\u2013354. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m order-one option and ApplyWeightedCorrection branch, lines 13 and 345–354. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "The paper's demonstrated correction models include a constant or polynomial baseline.",
    "implemented_rule": "Order one estimates pure multiplicative consensus and scales the original row by the weighted sample SD.",
    "native_compatibility": {
@@ -3791,7 +3712,7 @@
    "aspect": "degenerate normalization",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m divisions in ApplyWeightedCorrection, lines 331\u2013352. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m divisions in ApplyWeightedCorrection, lines 331–352. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "The normalization formulas require a nonzero scale.",
    "implemented_rule": "Unconditionally divides by the weight sum and residual SD and can emit nonfinite outputs.",
    "native_compatibility": null,
@@ -3815,7 +3736,7 @@
    "aspect": "cubic conditioning",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m pseudoinverse of the unscaled polynomial Gram matrix, lines 342\u2013346. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m pseudoinverse of the unscaled polynomial Gram matrix, lines 342–346. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Weighted EMSC is formulated with a polynomial basis and an independent spectral reference.",
    "implemented_rule": "Octave evaluates weighted matrix products and pinv of the unscaled polynomial Gram. Portable C++ assembles the Gram by scalar accumulation and uses its one-sided Jacobi SVD for the pseudoinverse.",
    "native_compatibility": {
@@ -3842,7 +3763,7 @@
    "aspect": "candidate direction",
    "nature": "defect",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN candidate comments and slope expression, lines 251\u2013260. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN candidate comments and slope expression, lines 251–260. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Solve an affine relation between the two spectra at corresponding wavelengths.",
    "implemented_rule": "Regresses the two sampled wavelengths against each other across spectra.",
    "native_compatibility": null,
@@ -3866,7 +3787,7 @@
    "aspect": "residual scoring",
    "nature": "defect",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN score comments and loop, lines 263\u2013269. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN score comments and loop, lines 263–269. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Score residuals from both spectra at each corresponding variable.",
    "implemented_rule": "Scores one spectrum against a predictor value held fixed at the second sampled wavelength.",
    "native_compatibility": null,
@@ -3890,7 +3811,7 @@
    "aspect": "sampled only voting",
    "nature": "defect",
    "announced": true,
-   "announcement": "nirapi 1.0.0 VSN Sz comment and accumulation, lines 228 and 271\u2013286. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN Sz comment and accumulation, lines 228 and 271–286. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Every variable in the winning consensus receives one vote.",
    "implemented_rule": "Only the two proposal wavelengths receive votes.",
    "native_compatibility": null,
@@ -3914,7 +3835,7 @@
    "aspect": "weight sum",
    "nature": "defect",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN voting and normalization, lines 276\u2013286. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN voting and normalization, lines 276–286. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Weights sum to the average cardinality of the winning consensus.",
    "implemented_rule": "Any completed multispectrum fit has total weight two, including twice-voted fallback indices.",
    "native_compatibility": null,
@@ -3938,7 +3859,7 @@
    "aspect": "weighted center",
    "nature": "defect",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN weighted normalization body, lines 299\u2013305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN weighted normalization body, lines 299–305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "The reference divides the weighted sum by the total weight.",
    "implemented_rule": "Uses the arithmetic mean of the elementwise products, so divides by the channel count.",
    "native_compatibility": null,
@@ -3962,7 +3883,7 @@
    "aspect": "population scale",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN weighted normalization body, lines 299\u2013305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN weighted normalization body, lines 299–305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "The MATLAB weighted SNV uses the full-width sample standard deviation.",
    "implemented_rule": "Uses the NumPy default population standard deviation.",
    "native_compatibility": null,
@@ -3986,7 +3907,7 @@
    "aspect": "one row fit",
    "nature": "algorithmic-choice",
    "announced": true,
-   "announcement": "nirapi 1.0.0 VSN one-row branch comment, lines 221\u2013226. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN one-row branch comment, lines 221–226. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Fitting requires distinct spectrum pairs. Application can use a single new spectrum.",
    "implemented_rule": "Silently uses unit weights when asked to fit a single row.",
    "native_compatibility": null,
@@ -4010,7 +3931,7 @@
    "aspect": "singular resampling",
    "nature": "defect",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN wavelength draw loop and denominator guard, lines 241\u2013252. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN wavelength draw loop and denominator guard, lines 241–252. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "A reference rank-deficient proposal consumes its attempt.",
    "implemented_rule": "Retries without spending an attempt when the second wavelength has equal values between rows.",
    "native_compatibility": null,
@@ -4034,7 +3955,7 @@
    "aspect": "default counts tolerance",
    "nature": "default",
    "announced": true,
-   "announcement": "nirapi 1.0.0 VSN signature and docstring, lines 188\u2013214. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN signature and docstring, lines 188–214. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "The paper leaves counts and tolerance empirical. The MATLAB code computes counts and searches the tolerance.",
    "implemented_rule": "Defaults to 100 pairs, 100 proposals and an explicit tolerance of 1e-5.",
    "native_compatibility": {
@@ -4061,7 +3982,7 @@
    "aspect": "fixed affine order",
    "nature": "algorithmic-choice",
    "announced": true,
-   "announcement": "nirapi 1.0.0 VSN docstring proposal count description, lines 202\u2013206. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN docstring proposal count description, lines 202–206. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Section 2.4 permits polynomial baselines and MATLAB can select the model order.",
    "implemented_rule": "Always draws two wavelengths and has no polynomial or automatic mode.",
    "native_compatibility": null,
@@ -4085,7 +4006,7 @@
    "aspect": "threshold comparison",
    "nature": "algorithmic-choice",
    "announced": true,
-   "announcement": "nirapi 1.0.0 VSN scoring equation comment, lines 262\u2013269. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN scoring equation comment, lines 262–269. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Equation (3) uses a strict threshold. The distributed MATLAB code includes equality.",
    "implemented_rule": "Uses a strict comparison on its own residual.",
    "native_compatibility": null,
@@ -4109,7 +4030,7 @@
    "aspect": "empty consensus",
    "nature": "defect",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN index initialization and vote, lines 237\u2013238 and 279\u2013285. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN index initialization and vote, lines 237–238 and 279–285. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "MATLAB votes across all variables when no positive consensus is found. The paper is silent.",
    "implemented_rule": "Both retained indices default to index zero, which receives both votes.",
    "native_compatibility": null,
@@ -4133,7 +4054,7 @@
    "aspect": "integer output storage",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN input docstring and output allocation, lines 200 and 300\u2013305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN input docstring and output allocation, lines 200 and 300–305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "VSN returns corrected real intensities.",
    "implemented_rule": "Output inherits integer input dtype through zeros_like and can truncate corrected values.",
    "native_compatibility": null,
@@ -4453,6 +4374,56 @@
    "compatibility_status": "reproducible",
    "magnitude": "Both constant fixtures match undefined R² and exact RMSE and MAE.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.regression_scores]"
+  },
+  {
+   "id": "robust-snv-mioxpektron-zero-mad",
+   "method_id": "preprocessing.scatter.robust_snv",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "mioXpektron",
+    "version": "0.0.4",
+    "function": "mioXpektron.normalization.robust_snv_normalization",
+    "language": "Python"
+   },
+   "reference_id": "python-mioxpektron-robust-snv",
+   "cited_paper": null,
+   "aspect": "zero and nonfinite scale",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The API documents median/MAD normalization and mad_scale. The zero-MAD and nonfinite output rules are in source. https://mioxpektron.readthedocs.io/en/latest/modules/normalization.html",
+   "paper_rule": "The native default preserves centered values when the MAD is zero.",
+   "implemented_rule": "The package uses NaN-aware medians, returns zeros for nonpositive or nonfinite scale, and replaces nonfinite normalized values with zero.",
+   "native_compatibility": {
+    "profile": "mioxpektron"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "6/6 portable CLI cells passed exactly (maximum absolute and relative differences 0).",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.scatter.robust_snv --output report.jsonl"
+  },
+  {
+   "id": "reflectance-plantcv-clipping-and-line-averaging",
+   "method_id": "preprocessing.signal_conversion.reflectance_from_references",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "PlantCV",
+    "version": "4.7",
+    "function": "plantcv.hyperspectral.calibrate",
+    "language": "Python"
+   },
+   "reference_id": "python-plantcv-hyperspectral-calibrate",
+   "cited_paper": null,
+   "aspect": "range clipping and reference aggregation",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The PlantCV manual specifies clipping to [0,1]; its linked source averages over scan lines. https://docs.plantcv.org/en/v4.7/calibrate/",
+   "paper_rule": "The native default consumes one user-supplied reference vector per standard and evaluates an unclipped ratio.",
+   "implemented_rule": "PlantCV averages the dark and white images independently over the scan-line axis and clips the calibrated fraction to [0,1].",
+   "native_compatibility": {
+    "profile": "plantcv"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0).",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.signal_conversion.reflectance_from_references --output report.jsonl"
   }
  ]
 }

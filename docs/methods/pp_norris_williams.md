@@ -62,7 +62,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessin
 ## Qualification
 
 Primary reference: chemotools.derivative.NorrisWilliams c7a53094c3b4ec789e3e4985c5bea95870426298.
-Nearest edges, odd window lengths and matching first or second derivative stencils.
+profile=chemotools, nearest edges: (segment, gap, derivative_order) = (3, 5, 1) and (5, 7, 2), on three widths each. Segment one is outside the measured chemotools domain. Physical spacing is a unit conversion after the dedicated stencil.
 
 [Package source or manual](https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/derivative/_norris_william.py)
 
@@ -71,7 +71,7 @@ profile=chemotools; segment=window_length; gap=gap_size; derivative_order=deriv;
 - Secondary: prospectr::gapDer 0.2.8 (`equivalent-on-domain`). Trimmed finite differences of nonoverlapping boxcar averages, with matching odd gap and segment.
   9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 2.39061e-12.
 
-Campaign cubic, boundary impulse and spectra at three widths. First and second derivatives.
+profile=chemotools, nearest edges: (segment, gap, derivative_order) = (3, 5, 1) and (5, 7, 2), on three widths each. Segment one is outside the measured chemotools domain. Physical spacing is a unit conversion after the dedicated stencil.
 Full row width after nearest-edge convolution.
 
 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 1.04551e-11.

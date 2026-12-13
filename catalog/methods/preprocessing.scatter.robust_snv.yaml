@@ -21,20 +21,20 @@ parity:
   fixtures: []
   divergence_id: null
   references:
-    - library: "DescTools"
-      version: "0.99.60"
-      function: "DescTools::RobScale"
-      doi_or_url: "https://github.com/cran/DescTools/blob/0.99.60/R/DescTools.r#L988"
-      publication_ref: "DescTools"
+    - library: "mioXpektron"
+      version: "0.0.4"
+      function: "mioXpektron.normalization.robust_snv_normalization"
+      doi_or_url: "https://mioxpektron.readthedocs.io/en/latest/modules/normalization.html"
+      publication_ref: null
   tolerances: []
   profiles:
     - id: "s17a_published_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "DescTools::RobScale 0.99.60 (R)."
-      scenario: "Three query widths with a planted spectral outlier, with and without centering."
-      output: "Full held-out standardized spectra and matched centered constant-row NaNs."
-      metric: "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 4.44089e-16 and relative 2.44331e-16."
+      reference: "mioXpektron.normalization.robust_snv_normalization 0.0.4."
+      scenario: "Centered and scaled spectra with k mapped to mad_scale. Three campaign widths, a planted outlier, a constant spectrum and a nonconstant zero-MAD spectrum. The two measured factors are 1.4826 and 1.37."
+      output: "Complete normalized spectra including zero-MAD rows."
+      metric: "6/6 portable CLI cells passed exactly (maximum absolute and relative differences 0). Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
 
 bench:
@@ -69,7 +69,7 @@ estimator:
       min: 0.0
     - name: "profile"
       type: "enum"
-      choices: "[native, desctools]"
+      choices: "[native, desctools, mioxpektron]"
       default: "native"
       elided: true
 fq_name: "n4m.transform.scatter.robust_snv"

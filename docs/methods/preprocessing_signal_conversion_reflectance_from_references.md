@@ -55,22 +55,22 @@ https://doi.org/10.1016/j.rse.2007.08.001; https://github.com/GBeurier/nirs4all-
 
 ## Qualification
 
-Primary reference: sklearn.preprocessing.MinMaxScaler 1.4.2.
-Finite white reference strictly above the corresponding dark reference.
+Primary reference: plantcv.hyperspectral.calibrate 4.7.
+Finite spectra and finite positive white-minus-dark spans. One across-track sample per scan line and one line per supplied reference. Both output units and out-of-range clipping are tested.
 
-[Package source or manual](https://scikit-learn.org/1.4/modules/generated/sklearn.preprocessing.MinMaxScaler.html)
+[Package source or manual](https://docs.plantcv.org/en/v4.7/calibrate/)
 
-Fit on the supplied dark and white standards only; set feature_range=(0, 1) or (0, 100) and clip=False. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 3.69482e-13 and relative 8.13302e-14.
+profile=plantcv; use the unmodified calibrate function with line × sample × band data. The package averages reference lines and clips to [0,1]. Percent output is a unit conversion. Altair 5.5.0. 9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0).
 
-Three spectral classes and both reflectance output units.
-Full transformed spectra.
+Finite spectra and finite positive white-minus-dark spans. One across-track sample per scan line and one line per supplied reference. Both output units and out-of-range clipping are tested.
+Complete calibrated spectra including clipping on both ends.
 
-6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 3.69482e-13 and relative 8.13302e-14.
+9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0). Elementwise atol 1e-12 + rtol 1e-10.
 `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
 
 ## Catalog note
 
-Reflectance or transmittance from raw references through the shared n4m_estimator_* role API, available since project 1.5.2 with ABI 2.24.0 unchanged: R = scale (X - D) / (W - D) per column, with W the white (or reference radiance) spectrum and D the optional dark spectrum, both parameters of the input width. as_percent sets scale = 100. Columns whose W - D is not finite and positive give NaN. Width-only WTD1 state; N4ME replays the references.
+Reflectance or transmittance from raw references through the shared n4m_estimator_* role API, available since project 1.5.2 with ABI 2.24.0 unchanged: R = scale (X - D) / (W - D) per column, with W the white (or reference radiance) spectrum and D the optional dark spectrum, both parameters of the input width. as_percent sets scale = 100. Columns whose W - D is not finite and positive give NaN. profile=plantcv clips the fractional result to [0,1] before unit conversion. Width-only WTD1 state; N4ME replays the references.
 
 
 _See also_: [methods index](index.md).

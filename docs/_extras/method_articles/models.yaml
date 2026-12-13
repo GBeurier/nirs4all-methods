@@ -778,13 +778,9 @@ models.pls.kernel:
     Sijmen de Jong (1993). *SIMPLS: An alternative approach to partial least squares regression*. Chemometrics
     and Intelligent Laboratory Systems 18(3), 251–263. https://doi.org/10.1016/0169-7439(93)85002-X.
   reference_notes: >-
-    rchemo::dkplsr 0.1-4 is the primary reference. Column-centered Gram design with resolved
-    PLS2 components. Linear, polynomial, RBF and sigmoid kernels were tested. Two saturated
-    sigmoid cases fail the declared budget.
+    profile=rchemo only. It uses column-centered Gram PLS2. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.
   validation: >-
-    Two 50 × 14 designs, one to three components, four kernel families and one or two responses.
-    22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and
-    relative 2.06507e-10.
+    22/24 strict passes. Saturated seed-91 sigmoid k=2/k=3 have maximum absolute discrepancies 2.2110e-12 and 1.1724e-11. The reference forms an intercept separately and subtracts large terms in prediction. Native predictions agree with the extended-precision PLS2 control within budget. The design-Gram conditioning rule does not apply to truncated supervised latent scores.
 
 models.pls.kernel_rosipal_trejo:
   purpose: Calibrate possibly nonlinear spectral responses using iterated latent scores in kernel space.
@@ -1540,13 +1536,9 @@ models.transfer.pds:
       global PLS regression.
     window_half_width: Half-width (in channels) of the PDS local regression window.
   reference_notes: >-
-    spectral_predict.calibration_transfer.estimate_pds/apply_pds
-    929dea86755921b5668d6f6179037465eb22e324 is the primary reference. Local minimum-norm
-    through-origin regressions using the same paired wavelength grid and clipped edge windows.
+    Chemotools PiecewiseDirectStandardization is the primary for `profile=chemotools`. specProc 0.9.0 qualifies the local-only and global-blended profiles. Spectral Predict qualifies its through-origin minimum-norm profile on diagonal designs.
   validation: >-
-    Campaign paired banded transfer at widths 4 and 9 with a three-channel interior window. 2/2
-    portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.66454e-15 and relative
-    4.96388e-15. The declared secondary profiles record their own measured domains.
+    profile=chemotools maps window_half_width to window_length, with n_components=2 and scale=True. Two diagonal transfer designs and four asymmetric, offset paired designs at half-widths 1/2, including duplicate neighboring calibration columns with at least two resolved latent directions in each local fit. 6/6 portable CLI cells passed. Maximum absolute 3.55271e-15 and relative 2.65742e-13.
   references: >-
     Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). Multivariate instrument standardization.
     Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016

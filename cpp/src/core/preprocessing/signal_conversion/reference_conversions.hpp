@@ -17,7 +17,8 @@ n4m_status_t reflectance_from_references(const n4m_matrix_view_t& X,
                                          const double* white,
                                          const double* dark,
                                          double scale,
-                                         n4m_matrix_view_t& out) noexcept;
+                                         n4m_matrix_view_t& out,
+                                         bool clip) noexcept;
 
 // Diffuse reflectance R of a Kubelka-Munk value F = (1 - R)^2 / (2 R), the
 // root of R^2 - 2 (1 + F) R + 1 = 0 in (0, 1], written

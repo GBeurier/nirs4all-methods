@@ -101,7 +101,7 @@
         "id": {"type": "string", "pattern": "^[a-z0-9-]+$"},
         "language": {"type": "string", "minLength": 1},
         "implementation": {"type": "string", "minLength": 1},
-        "basis": {"enum": ["authors-code", "established-package", "composed-primitives", "analytic-witness"]},
+        "basis": {"enum": ["authors-code", "established-package", "published-source", "composed-primitives", "analytic-witness"]},
         "provenance": {"type": "string"},
         "domain": {"type": "string", "minLength": 1},
         "version": {"type": "string", "minLength": 1},

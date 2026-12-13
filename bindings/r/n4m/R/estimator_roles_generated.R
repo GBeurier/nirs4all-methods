@@ -1676,8 +1676,8 @@ n4m_percent_to_fraction <- function() {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_reflectance_from_references <- function(white_reference = NULL, dark_reference = c(), as_percent = FALSE) {
-  .n4m_estimator("preprocessing.signal_conversion.reflectance_from_references", c("transformer"), list(white_reference = white_reference, dark_reference = dark_reference, as_percent = as_percent))
+n4m_reflectance_from_references <- function(white_reference = NULL, dark_reference = c(), as_percent = FALSE, profile = "native") {
+  .n4m_estimator("preprocessing.signal_conversion.reflectance_from_references", c("transformer"), list(white_reference = white_reference, dark_reference = dark_reference, as_percent = as_percent, profile = profile))
 }
 
 #' @rdname n4m_estimator_role_constructors

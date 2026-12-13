@@ -507,11 +507,9 @@ preprocessing.derivatives.derivate:
     delta: Spacing between adjacent spectral channels in axis units.
     order: Number of times the finite difference operation is applied.
   reference_notes: >-
-    numpy.diff 1.26.4 is the primary reference. Orders one, two and four on three spectral
-    widths.
+    NumPy 1.26.4 `diff` directly qualifies forward differences at unit spacing.
   validation: >-
-    Orders one, two and four on three spectral widths. 9/9 portable CLI cells within atol 1e-12
-    + rtol 1e-10. Maximum absolute 0 and relative 0.
+    Orders 1, 2 and 4 at each of three widths pass exactly at delta=1. A quadratic at delta=0.25 provides the analytic nonunit-spacing witness.
 
 preprocessing.derivatives.first_derivative:
   purpose: Estimate the spectral slope while preserving the original wavelength grid.
@@ -557,9 +555,7 @@ preprocessing.derivatives.norris_williams:
     segment: Number of channels spanned by the moving average before differentiation.
     gap: Distance in channels from the centre to either smoothed sample in a symmetric difference.
   reference_notes: >-
-    chemotools.derivative.NorrisWilliams c7a53094c3b4ec789e3e4985c5bea95870426298 is the primary
-    reference. Nearest edges, odd window lengths and matching first or second derivative
-    stencils.
+    The primary is chemotools NorrisWilliams at revision c7a53094c3b4ec789e3e4985c5bea95870426298. profile=chemotools, nearest edges: (segment, gap, derivative_order) = (3, 5, 1) and (5, 7, 2), on three widths each. Segment one is outside the measured chemotools domain. Physical spacing is a unit conversion after the dedicated stencil.
   validation: >-
     Campaign cubic, boundary impulse and spectra at three widths. First and second derivatives.
     6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and
@@ -1214,9 +1210,7 @@ preprocessing.scatter.piecewise_msc:
     PSNV::lmsc 0.1.0 is the primary reference. Balanced nonoverlapping segments with a supplied
     calibration reference and nonsingular local scatter fits.
   validation: >-
-    Three campaign spectral widths, including uneven segments for the nonoverlapping operations.
-    3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.86517e-13 and
-    relative 6.45096e-13. The declared secondary profiles record their own measured domains.
+    The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively. Stock PSNV::lmsc 0.1.0 agrees on 3/3 portable CLI cases (maximum absolute 1.86517e-13, relative 6.45096e-13). GNU Octave runs the authors' MATLAB implementation on the same segment counts.
   references: >-
     Giglio, C., Roger, J.-M. & Andries, E. (2026). Demystifying piecewise and localized scatter
     correction methods. Journal of Chemometrics 40(3), e70113. https://doi.org/10.1002/cem.70113
@@ -1245,9 +1239,7 @@ preprocessing.scatter.piecewise_snv:
     PSNV::lsnv 0.1.0 is the primary reference. Nonoverlapping balanced segments with sample
     standard deviation.
   validation: >-
-    Three campaign spectral widths, including uneven segments for the nonoverlapping operations.
-    3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.33227e-15 and
-    relative 9.68686e-14. The declared secondary profiles record their own measured domains.
+    The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively. Stock PSNV::lsnv 0.1.0 agrees on 3/3 portable CLI cases (maximum absolute 1.33227e-15, relative 9.68686e-14). GNU Octave runs the authors' MATLAB implementation on the same segment counts.
   references: >-
     Giglio, C., Roger, J.-M. & Andries, E. (2026). Demystifying piecewise and localized scatter
     correction methods. Journal of Chemometrics 40(3), e70113. https://doi.org/10.1002/cem.70113
@@ -1267,19 +1259,14 @@ preprocessing.scatter.robust_snv:
     using unit scale if dispersion is zero. When scaling is disabled take $s=1$. Return $(x-c)/s$.
   quantitative: true
   parameters:
-    profile: Choose standardized median deviations or the DescTools MAD conventions for the
-      chosen location and zero spread.
+    profile: Select native median deviations, the mioXpektron zero-MAD convention or the legacy desctools convention.
     k: Multiplier on median absolute dispersion used to estimate robust scale.
     with_center: Subtract the row median before robust normalization.
     with_scale: Divide by the scaled median absolute difference or absolute intensity.
   reference_notes: >-
-    DescTools::RobScale 0.99.60 is the primary reference. Row median and Gaussian-consistent
-    MAD. Uncentered cases have positive MAD; centered cases include a constant row with matching
-    NaN positions.
+    mioXpektron.normalization.robust_snv_normalization 0.0.4 is the primary reference for `profile=mioxpektron`. The profile requires centering and scaling, uses NaN-aware medians and returns zero for undefined normalized values.
   validation: >-
-    Three query widths with a planted spectral outlier, with and without centering. 6/6 portable
-    CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 4.44089e-16 and relative
-    2.44331e-16.
+    Centered and scaled spectra with k mapped to mad_scale. Three campaign widths, a planted outlier, a constant spectrum and a nonconstant zero-MAD spectrum. The two measured factors are 1.4826 and 1.37. 6/6 portable CLI cells passed exactly (maximum absolute and relative differences 0).
 
 preprocessing.scatter.snv:
   purpose: Remove each spectrum's overall offset and amplitude by standardizing its channel intensities.
@@ -1425,7 +1412,8 @@ preprocessing.scatter.vsn:
     Primary replay uses the unchanged MBA-GUI `vsn.m` pinned at
     `17e04f07a6a53e0600d41ae20a5c5f446b9e3aff` in GNU Octave 10.3.0. FRUITNIR revision
     `98e984b3bff70610e4f96f8c7c6f0214ae470f71` has the same source. The adapter verifies the
-    archive and function SHA-256 before use. The MATLAB source license is unverified.
+    archive and function SHA-256 before use. FRUITNIR corroborates distribution of the same code.
+    The native comparison runs through the public Python role into libn4m. The MATLAB source license is unverified.
     [Pinned archive](https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip).
 
     Secondary `nirapi.preprocessing.VSN` 1.0.0 (MIT) has known divergences in the fitted
@@ -1483,12 +1471,9 @@ preprocessing.scatter.weighted_snv:
     weights: Nonnegative wavelength weights for estimating the spectral mean and variance.
     ddof: Degrees of freedom adjustment applied to the within-spectrum variance.
   reference_notes: >-
-    sklearn.preprocessing.StandardScaler 1.4.2 is the primary reference. Unequal nonnegative
-    wavelength weights, population variance and finite rows above the spread floor.
+    No published implementation verified. nirapi weighted_SNV and MBA-GUI VSN use different weighted moments. A closed-form unequal-weight witness covers the native formula.
   validation: >-
-    Three campaign designs with quadratically varying wavelength weights, including zero. 3/3
-    portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative
-    5.0435e-12.
+    An unequal-weight held-out row checks weighted location, population variance and channel order against exact values. Campaign cases with zero weights and both variance divisors are analytic controls.
 
 preprocessing.signal_conversion.fraction_to_percent:
   purpose: Convert fractional reflectance/transmittance to percent.
@@ -1533,15 +1518,13 @@ preprocessing.signal_conversion.from_kubelka_munk:
   quantitative: true
   parameters:
     profile: Choose the stable reciprocal expression or the published color matching convention
-      that clips the direct inverse to the reflectance interval.
+      that clamps negative K/S before evaluating the direct quadratic root.
     is_percent: >-
       Interpret the supplied or returned reflectance according to the percentage convention for this conversion.
   reference_notes: >-
-    color_metrics.KS_to_reflectance 7a89d494e58b84ac31f31e2ffb4c326f060aabec is the primary
-    reference. Finite K/S across three spectral shapes and both reflectance output units.
+    The pinned color-matching-ml repository provides a directly callable fallback for `profile=color_matching_ml`. The function clamps negative K/S before evaluating the subtractive quadratic root.
   validation: >-
-    Three campaign spectral widths in fractional and percentage output modes. 6/6 portable CLI
-    cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+    Strictly positive K/S from approximately 3.57e-4 to 54.5982 on three widths, with fractional and percent output. Zero, negative and extreme K/S are outside measured coverage. 6/6 portable CLI cells passed exactly.
 
 preprocessing.signal_conversion.kubelka_munk:
   purpose: Express diffuse reflectance as the Kubelka–Munk absorption-to-scattering function.
@@ -1597,15 +1580,14 @@ preprocessing.signal_conversion.reflectance_from_references:
     The denominator requires a usable dark-to-white span.
   quantitative: true
   parameters:
+    profile: Use the native ratio or PlantCV clipping to the reflectance interval.
     white_reference: Detector signal for the white standard at the measured wavelengths.
     as_percent: Return reflectance on a 0 to 100 scale instead of as a fraction.
     dark_reference: Detector signal at the measured wavelengths in the absence of incident light.
   reference_notes: >-
-    sklearn.preprocessing.MinMaxScaler 1.4.2 is the primary reference. Finite white reference
-    strictly above the corresponding dark reference.
+    `profile=plantcv` uses the PlantCV 4.7 clipping convention. One reference line with one across-track sample supplies each standard spectrum. The native default evaluates the unclipped ratio.
   validation: >-
-    Three spectral classes and both reflectance output units. 6/6 portable CLI cells within atol
-    1e-12 + rtol 1e-10. Maximum absolute 3.69482e-13 and relative 8.13302e-14.
+    Finite spectra and finite positive white-minus-dark spans. One across-track sample per scan line and one line per supplied reference. Both output units and out-of-range clipping are tested. 9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0).
 
 preprocessing.signal_conversion.splice_correction:
   purpose: Reduce discontinuities between wavelength regions acquired by different detector segments.

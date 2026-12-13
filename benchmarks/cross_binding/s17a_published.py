@@ -60,7 +60,7 @@ class Profile:
 def pinned(distribution: str, expected: str) -> str:
     version = py_version(distribution)
     if version != expected:
-        raise SkipCell(f"{distribution} {expected} is required (found {version})")
+        raise ValueError(f"{distribution} {expected} is required (found {version})")
     return version
 
 
@@ -89,7 +89,7 @@ def r_reference(
     )
     actual = result["versions"][package]
     if actual != version:
-        raise SkipCell(f"{package} {version} is required (found {actual})")
+        raise ValueError(f"{package} {version} is required (found {actual})")
     return result["outputs"]["value"], result["versions"]
 
 
@@ -147,7 +147,9 @@ def numpy_reference(
     version = pinned("numpy", "1.26.4")
     if call == "diff":
         order = params["order"]
-        values = np.diff(query, n=order, axis=1) / params["delta"] ** order
+        if params["delta"] != 1:
+            raise ValueError("NumPy differences qualify only at unit spacing")
+        values = np.diff(query, n=order, axis=1)
     elif call == "gradient":
         values = np.gradient(
             query, params["delta"], axis=1, edge_order=params["edge_order"]
@@ -162,41 +164,53 @@ def numpy_reference(
     return values, {"numpy": version}
 
 
-def sklearn_reference(
-    call: str,
-    fit: np.ndarray,
-    query: np.ndarray,
-    params: dict,
-    target: np.ndarray | None = None,
+def mioxpektron_reference(
+    query: np.ndarray, k: float
 ) -> tuple[np.ndarray, dict[str, str]]:
-    version = pinned("scikit-learn", "1.4.2")
-    if call == "Ridge":
-        from sklearn.linear_model import Ridge
+    version = pinned("mioXpektron", "0.0.4")
+    from mioXpektron.normalization import robust_snv_normalization
 
-        values = (
-            Ridge(alpha=1e-6, solver="svd", fit_intercept=True)
-            .fit(fit, target)
-            .predict(query)
-        )
-    elif call == "StandardScaler":
-        from sklearn.preprocessing import StandardScaler
+    values = np.stack([robust_snv_normalization(row, mad_scale=k) for row in query])
+    return values, {"mioXpektron": version}
 
-        values = (
-            StandardScaler().fit_transform(query.T, sample_weight=params["weights"]).T
-        )
-    elif call == "MinMaxScaler":
-        from sklearn.preprocessing import MinMaxScaler
 
-        high = 100 if params["as_percent"] else 1
-        standards = np.stack((params["dark_reference"], params["white_reference"]))
-        values = (
-            MinMaxScaler(feature_range=(0, high), clip=False)
-            .fit(standards)
-            .transform(query)
+def plantcv_reference(
+    query: np.ndarray, params: dict
+) -> tuple[np.ndarray, dict[str, str]]:
+    version = pinned("plantcv", "4.7")
+    altair = pinned("altair", "5.5.0")
+    from plantcv import plantcv as pcv
+
+    def image(rows: np.ndarray) -> Any:
+        # ENVI axes: scan lines, across-track samples, wavelength bands.
+        cube = np.asarray(rows, dtype=np.float64).reshape(-1, 1, query.shape[1])
+        wavelengths = {str(400 + i): i for i in range(cube.shape[2])}
+        return pcv.Spectral_data(
+            cube,
+            399 + cube.shape[2],
+            400,
+            cube.max(),
+            cube.min(),
+            cube.dtype,
+            wavelengths,
+            1,
+            cube.shape[0],
+            "bip",
+            "nm",
+            "reflectance",
+            None,
+            "qualification",
+            [0, cube.shape[2] // 2, cube.shape[2] - 1],
         )
-    else:
-        raise ValueError(call)
-    return values, {"scikit-learn": version}
+
+    white = image(params["white_reference"])
+    dark = image(params["dark_reference"])
+    calibrated = pcv.hyperspectral.calibrate(image(query), white, dark)
+    values = calibrated.array_data[:, 0, :]
+    return values * (100 if params["as_percent"] else 1), {
+        "plantcv": version,
+        "altair": altair,
+    }
 
 
 def chemotools_reference(
@@ -332,7 +346,7 @@ def weighted_pls(
 
 def spectral_profiles() -> Iterator[Profile]:
     numpy_calls = {
-        "derivate": ("diff", "numpy.diff"),
+        "derivate": ("diff", "numpy.diff (unit spacing)"),
         "first_derivative": ("gradient", "numpy.gradient"),
         "range_discretizer": ("digitize", "numpy.digitize"),
         "crop": ("crop", "numpy.ndarray.__getitem__"),
@@ -343,14 +357,17 @@ def spectral_profiles() -> Iterator[Profile]:
             fixture = f"{design}-{case.variant}"
             if leaf in numpy_calls:
                 call, symbol = numpy_calls[leaf]
+                params = case.params
+                if leaf == "derivate":
+                    params = {**params, "delta": 1.0}
                 yield Profile(
                     case.method,
                     fixture,
                     symbol,
                     case.x,
                     case.x,
-                    case.params,
-                    partial(numpy_reference, call, case.x, case.params),
+                    params,
+                    partial(numpy_reference, call, case.x, params),
                 )
             elif leaf == "norris_williams":
                 trimmed = {
@@ -401,17 +418,7 @@ def spectral_profiles() -> Iterator[Profile]:
             query = case.evaluation
             params = case.params
             fixture = f"{design}-{case.variant}"
-            if leaf == "weighted_snv" and params["ddof"] == 0:
-                yield Profile(
-                    case.method,
-                    fixture,
-                    "sklearn.preprocessing.StandardScaler",
-                    x,
-                    query,
-                    params,
-                    partial(sklearn_reference, "StandardScaler", x, query, params),
-                )
-            elif leaf == "area_normalization" and params["method"] != "trapz":
+            if leaf == "area_normalization" and params["method"] != "trapz":
                 query = query[:4]
                 kind = {"sum": "sum", "abs_sum": "area"}[params["method"]]
                 reference = partial(
@@ -426,29 +433,22 @@ def spectral_profiles() -> Iterator[Profile]:
                     params,
                     reference,
                 )
-            elif leaf == "robust_snv" and params["with_scale"]:
-                params = {**params, "k": 1.4826, "profile": "desctools"}
-                if not params["with_center"]:
-                    query = query[[0, 1, 3]]
-                reference = partial(
-                    r_reference,
-                    "RobScale",
-                    "DescTools",
-                    "0.99.60",
-                    x,
-                    query,
-                    center=params["with_center"],
-                    scale=params["with_scale"],
-                )
-                yield Profile(
-                    case.method,
-                    fixture,
-                    "DescTools::RobScale",
-                    x,
-                    query,
-                    params,
-                    reference,
-                )
+            elif (
+                leaf == "robust_snv" and params["with_center"] and params["with_scale"]
+            ):
+                query = np.vstack((query, query[2]))
+                # A nonconstant zero-MAD spectrum distinguishes the zero-scale policies.
+                query[-1, -1] += 1
+                for factor in (1.4826, params["k"]):
+                    yield Profile(
+                        case.method,
+                        f"{fixture}-mad-{factor}",
+                        "mioXpektron.normalization.robust_snv_normalization",
+                        x,
+                        query,
+                        {**params, "k": factor, "profile": "mioxpektron"},
+                        partial(mioxpektron_reference, query, factor),
+                    )
             elif leaf in {
                 "local_snv",
                 "piecewise_snv",
@@ -538,16 +538,30 @@ def spectral_profiles() -> Iterator[Profile]:
                 "dark_reference": dark.tolist(),
                 "white_reference": white.tolist(),
                 "as_percent": as_percent,
+                "profile": "plantcv",
             }
             yield Profile(
                 "preprocessing.signal_conversion.reflectance_from_references",
                 f"{design}-{unit}",
-                "sklearn.preprocessing.MinMaxScaler",
+                "plantcv.hyperspectral.calibrate",
                 x,
                 x,
                 params,
-                partial(sklearn_reference, "MinMaxScaler", x, x, params),
+                partial(plantcv_reference, x, params),
             )
+            if not as_percent:
+                query = x.copy()
+                query[0, :2] = dark[:2] - 1
+                query[1, :2] = white[:2] + 1
+                yield Profile(
+                    "preprocessing.signal_conversion.reflectance_from_references",
+                    f"{design}-clipping",
+                    "plantcv.hyperspectral.calibrate",
+                    x,
+                    query,
+                    params,
+                    partial(plantcv_reference, query, params),
+                )
         for family in ("haar", "db4", "sym4", "coif1"):
             params = {
                 "profile": "skimage",
@@ -566,6 +580,73 @@ def spectral_profiles() -> Iterator[Profile]:
             )
 
 
+def pds_coupled_profiles() -> Iterator[Profile]:
+    rng = np.random.default_rng(1905)
+    fit = rng.normal(size=(40, 9))
+    query = rng.normal(size=(13, 9))
+    method = "models.transfer.pds"
+    for half_width in (1, 2):
+        target = fit * np.linspace(0.7, 1.4, fit.shape[1]) + np.linspace(
+            -1, 2, fit.shape[1]
+        )
+        target[:, 1:] += 0.41 * fit[:, :-1]
+        target[:, :-1] -= 0.16 * fit[:, 1:]
+        if half_width == 2:
+            target[:, 2:] += 0.2 * fit[:, :-2]
+        params = {
+            "profile": "chemotools",
+            "window_half_width": half_width,
+            "n_components": 2,
+            "scale": True,
+        }
+        for rank_deficient in (False, True):
+            training, held_out = fit.copy(), query.copy()
+            if rank_deficient:
+                # Duplicate neighboring columns in both slave calibration and query.
+                training[:, 4] = training[:, 3]
+                held_out[:, 4] = held_out[:, 3]
+            label = f"coupled-offset-h{half_width}-" + (
+                "rank-deficient" if rank_deficient else "full-rank"
+            )
+            yield Profile(
+                method,
+                label,
+                "chemotools.adaptation.PiecewiseDirectStandardization",
+                training,
+                held_out,
+                params,
+                partial(chemotools_transfer, "pds", training, target, held_out, params),
+                inputs={"X_target": target},
+            )
+        params = {
+            "profile": "specproc",
+            "window_half_width": half_width,
+            "n_components": 2,
+            "blend": 0.0,
+        }
+        yield Profile(
+            method,
+            f"coupled-offset-h{half_width}-local-only",
+            "specProc::pds",
+            fit,
+            query,
+            params,
+            partial(
+                r_reference,
+                "pds",
+                "specProc",
+                "0.9.0",
+                fit,
+                query,
+                arrays={"target": target},
+                ncomp=2,
+                win=half_width,
+                alpha=0.0,
+            ),
+            inputs={"X_target": target},
+        )
+
+
 def model_profiles() -> Iterator[Profile]:
     # Identity alignment restores the source order. The campaign stores the
     # matched standards and queries in binary32 before handing them to the CLI.
@@ -579,10 +660,6 @@ def model_profiles() -> Iterator[Profile]:
                 method = "models.transfer.ds"
                 params = {}
                 target = binary32(case.target_domain)
-                reference = partial(
-                    sklearn_reference, "Ridge", fit, query, params, target
-                )
-                name = "sklearn.linear_model.Ridge"
             elif (
                 case.method == "preprocessing.transfer.piecewise_direct_standardization"
             ):
@@ -593,16 +670,17 @@ def model_profiles() -> Iterator[Profile]:
                 name = "spectral_predict.calibration_transfer.estimate_pds/apply_pds"
             else:
                 continue
-            yield Profile(
-                method,
-                f"{case.variant}-width{width}",
-                name,
-                fit,
-                query,
-                params,
-                reference,
-                inputs={"X_target": target},
-            )
+            if method == "models.transfer.pds":
+                yield Profile(
+                    method,
+                    f"{case.variant}-width{width}",
+                    name,
+                    fit,
+                    query,
+                    params,
+                    reference,
+                    inputs={"X_target": target},
+                )
             operation = method.rsplit(".", 1)[-1]
             ct_params = {"profile": "chemotools"}
             if operation == "pds":
@@ -660,6 +738,7 @@ def model_profiles() -> Iterator[Profile]:
                 ),
                 inputs={"X_target": target},
             )
+    yield from pds_coupled_profiles()
     for seed in (91, 92):
         X, y, scores = common.spectra(seed, 65, 14, k=3)
         fit, query, train_y = X[:50], X[50:], np.asarray(y[:50]).reshape(-1, 1)

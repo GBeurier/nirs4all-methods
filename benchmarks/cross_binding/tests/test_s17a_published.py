@@ -10,7 +10,7 @@ pytestmark = pytest.mark.skipif(
     not CLI.is_file(), reason="build the portable role runner first"
 )
 
-KERNEL_FAILURES = {"seed-91-sigmoid-k2", "seed-91-sigmoid-k3"}
+KERNEL_FAILURES = {"seed-91-sigmoid-k2": 2.5e-12, "seed-91-sigmoid-k3": 1.3e-11}
 PROFILES = list(cases())
 
 
@@ -28,6 +28,7 @@ def test_published_profile(case):
         and case.fixture in KERNEL_FAILURES
         and not result["within_budget"]
     ):
+        assert 0 < result["max_abs_diff"] <= KERNEL_FAILURES[case.fixture], result
         pytest.xfail(f"Measured rchemo sigmoid disagreement: {result}")
     assert result["within_budget"], result
 
