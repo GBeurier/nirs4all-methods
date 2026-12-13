@@ -1066,6 +1066,8 @@ def _coverage_gaps(rows, cases, original, method, pending=()):
         for mode, label in (("cli", "CLI"), ("sdk", "n4a")):
             if mode in pending:
                 continue
+            if mode == "cli" and case.get("archived_parameter_contract"):
+                continue
             matrix = case.get("host_matrix") if mode == "cli" else None
             if matrix is not None:
                 if matrix["schema"] != MATRIX_SCHEMA:
@@ -1238,11 +1240,16 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
             for case in cases
             for gap in case["gaps"]
         ]
-        gaps.extend(_coverage_gaps(rows, cases, original, identifier, pending))
+        matrix_gaps = list(_coverage_gaps(rows, cases, original, identifier, pending))
+        gaps.extend(matrix_gaps)
         optional_backend = ANALYSIS_ONLY.get(identifier)
-        coverage_gaps = [
-            gap for gap in gaps if not optional_backend or optional_backend not in gap["reason"]
-        ]
+        planned = any(case.get("host_matrix") is not None for case in cases)
+        if planned:
+            coverage_gaps = matrix_gaps + [gap for gap in gaps if gap.get("required")]
+        else:
+            coverage_gaps = [
+                gap for gap in gaps if not optional_backend or optional_backend not in gap["reason"]
+            ]
         # Only the primary reference, the bindings and the builds decide the verdict.
         verdict_rows = [row for row in rows if row["relation"] in reference_model.VERDICT_RELATIONS]
         requalification = any(set(case.get("requalification_modes", ())) - pending.keys() for case in cases)
@@ -1252,7 +1259,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
                 for state in ("fail", "warning")
                 if any(row["status"] == state for row in verdict_rows)
             ),
-            "pass" if cases and not coverage_gaps else "fail",
+            "pass" if cases and not coverage_gaps else "gap",
         )
         if requalification and not any(row["status"] == "fail" for row in verdict_rows):
             status = reference_model.PENDING
@@ -1298,7 +1305,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
                 "label": "Kernel PLS rounding study" if identifier == "models.pls.kernel" else "Divergence analysis",
                 "url": f"parity/campaign_divergences.html#{section}",
             }
-        if status in {"warning", "fail"}:
+        if status in {"warning", "fail", "gap"}:
             card["verdict_summary"] = (status == "warning" and VERDICT_SUMMARIES.get(identifier)) or (
                 "Some fixture comparisons are missing. See the run details for their scope."
                 if coverage_gaps and not card["notes"]
@@ -1423,6 +1430,7 @@ STATUS_BADGES = {
     "pass": ("✓", "Pass"),
     "warning": ("!", "Warning"),
     "fail": ("×", "Fail"),
+    "gap": ("–", "Coverage gap"),
     reference_model.PENDING: ("", "Pending requalification"),
 }
 HOURGLASS = (

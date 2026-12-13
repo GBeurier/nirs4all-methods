@@ -1,6 +1,6 @@
-{% set labels = {'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'measured': 'Outside parity scope', 'executed': 'Portable C++ run recorded', 'unmeasured': 'Not measured', 'pending': 'Pending, no verdict', 'pending-requalification': 'Pending requalification'} %}
-{% set styles = {'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'measured': 'scope', 'executed': 'anchor', 'unmeasured': 'na', 'pending': 'na', 'pending-requalification': 'na'} %}
-{% set marks = {'pass': '✓', 'warning': '!', 'fail': '×', 'measured': '◇', 'executed': '●', 'unmeasured': '·', 'pending': '…', 'pending-requalification': '…'} %}
+{% set labels = {'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'reference-defect': 'Reference defect (documented)', 'measured': 'Outside parity scope', 'executed': 'Portable C++ run recorded', 'unmeasured': 'Not measured', 'pending': 'Pending, no verdict', 'pending-requalification': 'Pending requalification'} %}
+{% set styles = {'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'gap': 'na', 'reference-defect': 'caveat', 'measured': 'scope', 'executed': 'anchor', 'unmeasured': 'na', 'pending': 'na', 'pending-requalification': 'na'} %}
+{% set marks = {'pass': '✓', 'warning': '!', 'fail': '×', 'gap': '–', 'reference-defect': '!', 'measured': '◇', 'executed': '●', 'unmeasured': '·', 'pending': '…', 'pending-requalification': '…'} %}
 {% set width = anchored_columns | sum(attribute='columns', start=[]) | length %}
 <section class="n4c-hero" aria-labelledby="matrix-title">
   <div>
@@ -47,7 +47,7 @@
 <div class="n4c-legend n4-validation-legend" aria-label="Legend">
   <div class="n4c-filters" id="validation-status" role="group" aria-label="Method verdict">
     <button type="button" class="n4c-chip" data-value="" aria-pressed="true">All verdicts</button>
-    {% for key in ('pass', 'warning', 'fail', 'pending-requalification') %}<button type="button" class="n4c-chip" data-value="{{ key }}" aria-pressed="false"><span class="n4-validation-led is-{{ styles[key] }}" aria-hidden="true">{{ marks[key] }}</span> {{ labels[key] }}</button>{% endfor %}
+    {% for key in ('pass', 'warning', 'fail', 'gap', 'pending-requalification') %}<button type="button" class="n4c-chip" data-value="{{ key }}" aria-pressed="false"><span class="n4-validation-led is-{{ styles[key] }}" aria-hidden="true">{{ marks[key] }}</span> {{ labels[key] }}</button>{% endfor %}
   </div>
   {% for key in ('measured', 'executed') %}<span><span class="n4-validation-led is-{{ styles[key] }}" aria-hidden="true">{{ marks[key] }}</span> {{ labels[key] }}</span>{% endfor %}
   <span class="n4c-legend-keys">Arrow keys move between marks · Enter opens the run details</span>

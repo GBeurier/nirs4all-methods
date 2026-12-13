@@ -59,7 +59,7 @@
         "known-divergence": "Known divergence", unqualified: "Unqualified",
     };
     const EQUIVALENCE = { within: "Within the equivalence budget", outside: "Outside the equivalence budget" };
-    const VERDICTS = { "reference-defect": ["!", "Reference defect (documented)"], pass: ["✓", "Pass"], warning: ["!", "Warning"], fail: ["×", "Fail"], "pending-requalification": ["", "Pending requalification"] };
+    const VERDICTS = { "reference-defect": ["!", "Reference defect (documented)"], pass: ["✓", "Pass"], warning: ["!", "Warning"], fail: ["×", "Fail"], gap: ["–", "Coverage gap"], "pending-requalification": ["", "Pending requalification"] };
     const HOURGLASS = '<svg class="n4c-hourglass" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 1.5h9M3.5 14.5h9M4.5 1.5c0 3.5 3.5 4.5 3.5 6.5S4.5 11 4.5 14.5M11.5 1.5c0 3.5-3.5 4.5-3.5 6.5s3.5 3 3.5 6.5"/></svg>';
 
     const escape = value => String(value ?? "").replace(/[&<>"']/g, character => ({

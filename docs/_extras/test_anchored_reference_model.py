@@ -8,6 +8,7 @@ import pytest
 from anchored_campaign import (
     PUBLIC_DATA,
     _cli_timing_pairs,
+    _coverage_gaps,
     _sdk_timing_pairs,
     build_catalog,
     campaign_summary,
@@ -22,6 +23,25 @@ from benchmarks.cross_binding.conditioning_budget import QUALIFIER
 from benchmarks.cross_binding.report_anchored_campaign import VERSION
 
 DOCS = Path(__file__).resolve().parents[1]
+
+
+def test_planned_matrix_coverage_reports_only_missing_cells():
+    matrix = {
+        "schema": "nirs4all-methods.cli-host-matrix.v1",
+        "missing": [],
+        "not_applicable": {"js-wasm/emscripten": "The optional fANOVA backend is disabled."},
+    }
+    method = "model_selection.fanova"
+    case = {"scenario": "optional-backend", "fixture_sha256": "a" * 64, "host_matrix": matrix}
+    refusal = {
+        "scenario": "archived-refusal", "fixture_sha256": "b" * 64,
+        "archived_parameter_contract": {"outcome": "expected-refusal"},
+    }
+    assert list(_coverage_gaps([], [case, refusal], True, method, {"sdk"})) == []
+    matrix["missing"] = ["r/analysis-all"]
+    assert list(_coverage_gaps([], [case, refusal], True, method, {"sdk"})) == [
+        {"fixture": "optional-backend", "profile": "CLI", "reason": "Awaiting comparison for r/analysis-all."}
+    ]
 
 
 @pytest.fixture(scope="module")

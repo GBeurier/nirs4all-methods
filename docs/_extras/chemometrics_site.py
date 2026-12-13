@@ -248,6 +248,7 @@ def _publish_register(out: Path, raw: bytes, entries: list[dict]) -> None:
         "compatibility_requirement",
         "magnitude",
         "reproduction",
+        "affected_comparisons",
     )
     with (out / "discrepancy-register.csv").open(
         "w", encoding="utf-8", newline=""
@@ -261,6 +262,10 @@ def _publish_register(out: Path, raw: bytes, entries: list[dict]) -> None:
             row["native_compatibility"] = json.dumps(
                 row["native_compatibility"], ensure_ascii=False
             )
+            if "affected_comparisons" in row:
+                row["affected_comparisons"] = json.dumps(
+                    row["affected_comparisons"], ensure_ascii=False
+                )
             writer.writerow(row)
 
 

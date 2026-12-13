@@ -1,4 +1,4 @@
-{% set badges = {'pass': ('✓', 'Pass'), 'warning': ('!', 'Warning'), 'fail': ('×', 'Fail'), 'pending-requalification': ('', 'Pending requalification')} %}
+{% set badges = {'pass': ('✓', 'Pass'), 'warning': ('!', 'Warning'), 'fail': ('×', 'Fail'), 'gap': ('–', 'Coverage gap'), 'pending-requalification': ('', 'Pending requalification')} %}
 {% set statuses = anchored_catalog | map(attribute='status') | list %}
 {% set originals = anchored_catalog | selectattr('original') | list | length %}
 {% set referenced = anchored_catalog | selectattr('reference') | list | length %}
@@ -16,7 +16,7 @@
   </div>
   <div class="n4c-filters" id="catalog-verdict" role="group" aria-label="Verdict">
     <button type="button" class="n4c-chip" data-value="" aria-pressed="true">All verdicts <strong>{{ anchored_catalog | length }}</strong></button>
-    {% for key in ('pass', 'warning', 'fail', 'pending-requalification') %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}
+    {% for key in ('pass', 'warning', 'fail', 'gap', 'pending-requalification') %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}
     <button type="button" class="n4c-chip" data-value="{{ key }}" aria-pressed="false"><span class="n4c-badge is-{{ key }}"><span aria-hidden="true">{{ badges[key][0] }}</span> {{ badges[key][1] }}</span> <strong>{{ count }}</strong></button>{% endif %}{% endfor %}
     <span class="n4c-stat-note"><strong>{{ fixtures }}</strong> fixtures</span>
   </div>
@@ -65,7 +65,7 @@
 <section class="n4c-family" data-family="{{ family.key | e }}" style="--n4mc-accent:{{ family.accent }}" aria-labelledby="family-{{ family.key | e }}">
   <div class="n4mc-section-head n4c-family-head"><i class="n4mc-cat-bar" aria-hidden="true"></i><h2 id="family-{{ family.key | e }}">{{ family.label | e }}</h2>
     <span class="n4c-family-count" data-total="{{ family.methods | length }}">{{ family.methods | length }} methods</span>
-    <span class="n4c-family-status">{% for key in ('pass', 'warning', 'fail', 'pending-requalification') %}{% if family.counts[key] %}<span class="n4c-mini is-{{ key }}"><span aria-hidden="true">{{ badges[key][0] }}</span> {{ family.counts[key] }} {{ badges[key][1] | lower }}</span>{% endif %}{% endfor %}</span></div>
+    <span class="n4c-family-status">{% for key in ('pass', 'warning', 'fail', 'gap', 'pending-requalification') %}{% if family.counts[key] %}<span class="n4c-mini is-{{ key }}"><span aria-hidden="true">{{ badges[key][0] }}</span> {{ family.counts[key] }} {{ badges[key][1] | lower }}</span>{% endif %}{% endfor %}</span></div>
   <div class="n4c-cards">
   {% for method in family.methods %}{% set uid = method.id | replace('.', '-') %}{% set ref = method.reference_display %}
   <article class="n4c-card mcard" id="card-{{ uid }}" data-algo="{{ method.id | e }}" data-validation="{{ method.status }}" data-family="{{ method.family | e }}"
