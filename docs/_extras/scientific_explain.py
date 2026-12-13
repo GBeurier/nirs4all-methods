@@ -91,7 +91,11 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "per-group summaries are native. Python n4m.explain and JavaScript explainModel only "
             "marshal the ABI. Tests check exact, permutation and full-enumeration Kernel SHAP "
             "against brute-force Shapley values. SHAP 0.51.0 ExactExplainer is the primary for "
-            "exact, per-feature empirical-background explanations.",
+            "exact, per-feature empirical-background explanations."
+        ),
+        "provenance": "; ".join((
+            _HEADER,
+            _REPO + "cpp/src/core/explain/explain_session.cpp",
             _REPO + "cpp/src/core/explain/grouping.cpp",
             _COMMON, _C_API, _CPP_TEST, _PY_TEST, _JS_TEST, _DOC, _SCHEMA,
         )),

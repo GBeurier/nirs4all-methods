@@ -56,7 +56,7 @@ Status: exact SHAP, permutation SHAP and occlusion are implemented; Kernel SHAP 
 
 ### Implementation
 
-A C++17 ask/tell session in the ABI 2.23 n4m/explain.h surface never calls a model: it emits deterministic batches of perturbed rows (PCG64 stream seeded by the caller) and receives host predictions, with memory bounded by one batch and the exact evaluation count reported up front. Protocol misuse is rejected without losing the session; nonfinite predictions poison it. Fixed-width and range grouping helpers and per-group summaries are native. Python n4m.explain and JavaScript explainModel only marshal the ABI. Tests check exact, permutation and full-enumeration Kernel SHAP against brute-force Shapley values and pin parity with shap 0.51 ExactExplainer and PermutationExplainer.
+A C++17 ask/tell session in the ABI 2.23 n4m/explain.h surface never calls a model: it emits deterministic batches of perturbed rows (PCG64 stream seeded by the caller) and receives host predictions, with memory bounded by one batch and the exact evaluation count reported up front. Protocol misuse is rejected without losing the session; nonfinite predictions poison it. Fixed-width and range grouping helpers and per-group summaries are native. Python n4m.explain and JavaScript explainModel only marshal the ABI. Tests check exact, permutation and full-enumeration Kernel SHAP against brute-force Shapley values. SHAP 0.51.0 ExactExplainer is the primary for exact, per-feature empirical-background explanations.
 
 ### Sources and provenance
 
