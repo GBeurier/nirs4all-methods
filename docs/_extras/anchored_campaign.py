@@ -589,6 +589,8 @@ def _sdk_timing_pairs(identifier, cases, canonical, timings, operators=None, aug
     for case in cases:
         runs = {run["id"]: run for run in case["runs"] if run["mode"] == "sdk"}
         for pair in timings.get((identifier, case["scenario"], case["fixture_sha256"]), ()):
+            if pair["reference"] in case.get("retired_reference_operands", ()):
+                continue
             reference = runs[pair["reference"]]
             binding = runs[pair["binding"]]
             if reference["role"] != "reference" or binding["role"] != "binding":
@@ -688,7 +690,15 @@ def _check_timing_reference(identifier, key, pair, timing):
         raise ValueError(f"The timing baseline for {identifier}/{key} is outside the reference tolerance")
 
 
-def _cli_timing_pairs(identifier, rows, timings, *, reviewed=False):
+def _retired_timing_operands(cases):
+    return {
+        (case["scenario"], case["fixture_sha256"], run_id)
+        for case in cases for run_id in case.get("retired_reference_operands", ())
+    }
+
+
+def _cli_timing_pairs(identifier, rows, timings, *, reviewed=False, cases=()):
+    retired = _retired_timing_operands(cases)
     superseded = {
         (row["fixture"], row["fixture_sha256"], frozenset({row["left"]["id"], row["right"]["id"]}))
         for row in rows
@@ -705,6 +715,8 @@ def _cli_timing_pairs(identifier, rows, timings, *, reviewed=False):
         if pair.get("native_binding") or "binding" in pair.get("native_route", "").lower():
             raise ValueError(f"{identifier} has a CLI receipt timed through a binding")
         key = pair["fixture"], pair["fixture_sha256"], pair["native"], pair["reference"]
+        if (key[0], key[1], pair["reference"]) in retired:
+            continue
         if key not in references and (*key[:2], frozenset(key[2:])) in superseded:
             continue
         if key in pairs or key not in references:
@@ -739,8 +751,11 @@ def _reviewed_sdk_pairs(identifier, cases, canonical, receipts):
         for case in cases
     }
     pairs = []
+    retired = _retired_timing_operands(cases)
     for record in receipts.get(identifier, ()):
         fixture, digest = record["fixture"], record["fixture_sha256"]
+        if (fixture, digest, record["reference"]) in retired:
+            continue
         reference = runs_by_fixture[fixture, digest][record["reference"]]
         if _reference(reference, identifier) != canonical:
             raise ValueError(f"The measured SDK pair names a different selected reference for {identifier}/{fixture}")
@@ -1158,10 +1173,10 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
         matched_review = identifier.partition(".")[0] in reviewed
         if matched_review:
             sdk_pairs = _reviewed_sdk_pairs(identifier, cases, canonical, reviewed_sdk)
-            cli_pairs = _cli_timing_pairs(identifier, rows, reviewed_cli, reviewed=True)
+            cli_pairs = _cli_timing_pairs(identifier, rows, reviewed_cli, reviewed=True, cases=cases)
         elif identifier.startswith("augmentation."):
             sdk_pairs = _sdk_timing_pairs(identifier, cases, canonical, timings, operator_timings, augmentation_timings)
-            cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings)
+            cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings, cases=cases)
         else:
             sdk_pairs, cli_pairs = [], {}
         if "sdk" in pending:

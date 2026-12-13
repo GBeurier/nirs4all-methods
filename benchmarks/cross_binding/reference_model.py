@@ -121,6 +121,9 @@ def remove_retired_composed_references(scope):
     if not retired:
         return set()
     modes = {run["mode"] for run in scope["runs"] if run["id"] in retired}
+    scope["retired_reference_operands"] = sorted(
+        {*scope.get("retired_reference_operands", ()), *retired}
+    )
     scope["runs"] = [run for run in scope["runs"] if run["id"] not in retired]
     scope["comparisons"] = [
         edge for edge in scope["comparisons"]

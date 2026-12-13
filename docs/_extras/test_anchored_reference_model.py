@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 from anchored_campaign import (
     PUBLIC_DATA,
+    _cli_timing_pairs,
+    _sdk_timing_pairs,
     build_catalog,
     campaign_summary,
     catalog_families,
@@ -140,3 +142,25 @@ def test_scaled_tolerance_has_a_plain_pass_and_reaches_run_details(
         "limited by conditioning"
         not in card["matrix"][scaled["mode"]]["primary"]["description"]
     )
+
+
+def test_retired_reference_timing_does_not_pair_with_a_new_reference():
+    method = "models.pls.kernel"
+    case = {
+        "scenario": "legacy-kernel",
+        "fixture_sha256": "a" * 64,
+        "runs": [],
+        "retired_reference_operands": ["old-reference"],
+    }
+    key = method, case["scenario"], case["fixture_sha256"]
+    sdk = {key: [{"reference": "old-reference", "binding": "binding"}]}
+    cli = {method: [{
+        "fixture": key[1], "fixture_sha256": key[2],
+        "native": "native", "reference": "old-reference",
+    }]}
+    assert _sdk_timing_pairs(method, [case], None, sdk) == []
+    assert _cli_timing_pairs(method, [], cli, cases=[case]) == {}
+    with pytest.raises(KeyError, match="old-reference"):
+        _sdk_timing_pairs(method, [{**case, "retired_reference_operands": []}], None, sdk)
+    with pytest.raises(ValueError, match="No unique reference comparison"):
+        _cli_timing_pairs(method, [], cli)
