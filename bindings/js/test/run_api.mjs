@@ -45,5 +45,5 @@ assert.ok(selected instanceof BigInt64Array);
 assert.ok(selected.length >= 1 && selected.length <= 2);
 assert.equal(new Set(selected).size, selected.length);
 assert.ok(Array.from(selected).every((index) => index >= 0n && index < BigInt(cols)));
-assert.throws(() => selectSpa(X, { data: y, rows, cols: 1 }, 0), /positive/);
+assert.throws(() => selectSpa(X, { data: y, rows, cols: 1 }, 0), /m_min/);
 console.log("JS API SPA int64 selection smoke OK");
