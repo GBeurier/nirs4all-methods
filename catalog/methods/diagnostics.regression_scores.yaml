@@ -18,19 +18,32 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
-  fixtures: []
-  divergence_id: null
-  references: []
-  tolerances: []
+  references:
+    - library: "modelskill"
+      version: "0.1.1"
+      function: "modelskill::model_metrics"
+      doi_or_url: "https://github.com/cran/modelskill/blob/0.1.1/R/model_metrics.R"
+      publication_ref: null
   profiles:
+    - id: "published_diagnostic_v1"
+      operation: "qualify"
+      kind: "independent_reference"
+      reference: "modelskill 0.1.1 modelskill::model_metrics."
+      scenario: "Finite, nonconstant unweighted targets. Select residual R² from model_metrics and decode the native binary exponent."
+      output: "RMSE, MAE and residual R²."
+      metric: "3 CLI fixtures passed (maximum absolute difference 1.332e-15, maximum relative difference 1.013e-15 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|."
+      test: "benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic"
     - id: "independent_numeric_grid_v1"
       operation: "score"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "scikit-learn 1.4.2 mean_squared_error, mean_absolute_error and r2_score(force_finite=True)."
       scenario: "Paired continuous vectors of lengths 3, 64 and 257 at magnitude factors 1e-12, 1 and 1e12."
       output: "RMSE, MAE and R² with the ordinary R² exponent equal to zero."
       metric: "Relative tolerance 2e-13, no absolute tolerance, and exact exponent."
       test: "bindings/python/tests/test_catalog_cluster_statistics.py:test_regression_scores_against_sklearn"
+  fixtures: []
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "diagnostics.regression_scores"
   registry_entry: null

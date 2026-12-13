@@ -48,7 +48,7 @@ Exploratory detection of dense sample groups and outliers in spectral or score s
 
 Results depend on `min_cluster_size`, `min_samples`, `selection_method` and `allow_single_cluster`, and on the metric, here Euclidean on the supplied features. Membership is a relative strength, not a probability. Cost is quadratic in rows, and workloads above 2.5e9 distance products are refused; finite inputs with nonzero |x| in [2^-256, 2^256] and spread at most 2^32 are required. Equal-weight MST edges keep Prim insertion order, which scikit-learn leaves unspecified, so designs with tied mutual-reachability weights have a hierarchy that depends on row order.
 
-Reference implementations and parity. Primary: scikit-learn 1.9.1 stable minimum spanning tree and the `hdbscan` 0.8.44 condensed tree (composed primitives, deterministic; MST edges sorted stably because the scikit-learn order of equal weights is unspecified). The reference lane measured no new cell against it; the frozen fixture `parity/fixtures/hdbscan_v1.json` and the live test `test_hdbscan_live_pinned_c_abi` of the catalog profiles are its evidence. Secondary: Python `hdbscan` 0.8.44 `HDBSCAN`, equivalent-on-domain, with `algorithm='generic'` (exact all-pairs MST) and `min_samples` equal to the native value minus one (the native counts the row itself). On designs without tied mutual-reachability weights (separated blobs, varying density with EOM and leaf selection, pure noise) labels, membership, GLOSH scores, persistence and the condensed tree agree to 6.7e-14 absolute (4 cells, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|). With tied weights (a continuum, duplicated rows) the hierarchies differ by tie order (2 outside-domain cells), and the package's default KD-tree algorithms already give another partition on all three tie-free designs. No decision is pending for this method. Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.hdbscan`.
+The hdbscan generic path qualifies four campaign scenarios. Pure noise, the continuum and duplicate rows exercise hierarchies sensitive to MST edge order. The frozen stable-tree fixtures check native condensed-tree structure and ABI behavior.
 
 ### Implementation
 
@@ -58,9 +58,22 @@ The ABI-2 symbol `n4m_cluster_hdbscan` (`n4m/metrics.h`, since ABI 2.19.0) is a 
 
 https://doi.org/10.1007/978-3-642-37456-2_14; https://doi.org/10.1145/2733381; https://doi.org/10.1109/ICDMW.2017.12; https://doi.org/10.21105/joss.00205; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/clustering/_vendored/hdbscan.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/fixtures/hdbscan_v1.json; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/dev/hdbscan.md
 
+## Qualification
+
+Primary reference: hdbscan.HDBSCAN.fit 0.8.44.
+Use the generic Euclidean path with min_samples equal to native min_samples minus one, and match the minimum cluster size, EOM or leaf extraction, and single-cluster permission. Qualified fixtures are separated blobs and varying-density EOM/leaf, including the minimum-samples-above-minimum-cluster-size leaf case. Tied hierarchies can diverge.
+
+[Package source or manual](https://github.com/scikit-learn-contrib/hdbscan/tree/release-0.8.44)
+
+Partition and noise, membership, GLOSH and cluster persistence. Cluster labels are aligned by member identity.
+
+4 CLI fixtures passed (maximum absolute difference 5.72e-14, maximum relative difference 1.323e-12 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+`benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
+
+
 ## Catalog note
 
-Euclidean HDBSCAN* ported from scikit-learn 1.9.1 sklearn.cluster.HDBSCAN (mutual reachability, Prim minimum spanning tree with stable ties, condensed tree, excess-of-mass or leaf selection), with GLOSH outlier scores and cluster persistence from scikit-learn-contrib/hdbscan 0.8.44 (BSD-3-Clause, cpp/src/core/clustering/_vendored). The primary reference is composed from scikit-learn primitives and the hdbscan condensed tree with a stable MST edge order (frozen fixture and live test in the catalog profiles); hdbscan 0.8.44 with algorithm='generic' is an equivalent-on-domain secondary that agrees to 6.7e-14 on tie-free designs and differs by tie order on designs with tied mutual-reachability weights. Reference gate: parity/generators/hdbscan_v1.py -> parity/fixtures/hdbscan_v1.json, cpp/tests/test_hdbscan.cpp; reuse assessment in docs/dev/hdbscan.md.
+Euclidean HDBSCAN uses mutual reachability, a stable Prim minimum-spanning-tree edge order, a condensed tree, and EOM or leaf selection. It returns partition, noise, membership, GLOSH, persistence and hierarchy. Frozen stable-tree fixtures exercise native traversal, duplicate handling and the public ABI. The direct hdbscan generic reference qualifies four campaign scenarios.
 
 
 _See also_: [methods index](index.md).

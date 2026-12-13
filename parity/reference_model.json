@@ -993,13 +993,19 @@
   "diagnostics.cluster_jaccard_matrix": {
    "stochastic": false,
    "primary": {
-    "id": "python-python-set-intersections-and-unions-with-1-for-undefi",
+    "id": "python-sklearn-metrics-jaccard-score",
+    "implementation": "sklearn.metrics.jaccard_score",
     "language": "Python",
-    "implementation": "Python set intersections and unions, with -1 for undefined scores",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "basis": "established-package",
+    "version": "1.9.1",
+    "draws": "deterministic",
+    "domain": "Finite integer partitions with explicit cluster counts. Compare each pair of Boolean membership columns and publish undefined scores as NaN when the union is empty.",
+    "provenance": "2 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). [Package source or manual](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.jaccard_score.html)."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "Python set intersections and unions, with -1 for undefined scores"
+   ]
   },
   "diagnostics.correlation_test": {
    "stochastic": true,
@@ -1013,13 +1019,19 @@
   "diagnostics.energy_distance": {
    "stochastic": true,
    "primary": {
-    "id": "python-scipy-euclidean-distances-numpy-group-v-statistics-an",
-    "language": "Python",
-    "implementation": "SciPy Euclidean distances, NumPy group V-statistics and seeded permutations",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
+    "id": "r-energy-eqdist-e",
+    "implementation": "energy::eqdist.e",
+    "language": "R",
+    "basis": "authors-code",
+    "version": "1.7-12",
+    "draws": "shared-draws",
+    "domain": "Use the original Euclidean K-sample statistic and the cluster-form pairwise E-distances, converted to unweighted E-distances. PCG64 index permutations are shared. The tail probability and rounding-bound outputs follow the native policy.",
+    "provenance": "3 CLI fixtures passed (maximum absolute difference 3.73e-14, maximum relative difference 1.425e-14 for nonzero reference terms). [Package source or manual](https://github.com/cran/energy/blob/1.7-12/R/Eeqdist.R)."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "SciPy Euclidean distances, NumPy group V-statistics and seeded permutations"
+   ]
   },
   "diagnostics.explain.linear_shap": {
    "stochastic": false,
@@ -1084,47 +1096,36 @@
   "diagnostics.group_means": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-group-means-and-bincount",
+    "id": "python-pandas-groupby-agg",
+    "implementation": "pandas GroupBy.agg",
     "language": "Python",
-    "implementation": "NumPy group means and bincount",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "basis": "established-package",
+    "version": "2.2.3",
+    "draws": "deterministic",
+    "domain": "Finite rows with dense declared group IDs. Supply ordered categorical keys and use the built-in mean and size aggregations.",
+    "provenance": "3 CLI fixtures passed (maximum absolute difference 0.0004883, maximum relative difference 4.463e-16 for nonzero reference terms). [Package source or manual](https://pandas.pydata.org/pandas-docs/version/2.2/reference/api/pandas.core.groupby.DataFrameGroupBy.agg.html)."
    },
-   "secondaries": [
-    {
-     "id": "r-base-r-rowsum-and-tabulate",
-     "language": "R",
-     "implementation": "base R rowsum and tabulate",
-     "match": [
-      "base R rowsum and tabulate"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic"
-    }
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy group means and bincount",
+    "base R rowsum and tabulate"
    ]
   },
   "diagnostics.hdbscan": {
    "stochastic": false,
    "primary": {
-    "id": "python-scikit-learn-stable-minimum-spanning-tree-and-hdbscan",
+    "id": "python-hdbscan-hdbscan-fit",
+    "implementation": "hdbscan.HDBSCAN.fit",
     "language": "Python",
-    "implementation": "scikit-learn stable minimum spanning tree and hdbscan condensed tree",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "basis": "authors-code",
+    "version": "0.8.44",
+    "draws": "deterministic",
+    "domain": "Use the generic Euclidean path with min_samples equal to native min_samples minus one, and match the minimum cluster size, EOM or leaf extraction, and single-cluster permission. Qualified fixtures are separated blobs and varying-density EOM/leaf, including the minimum-samples-above-minimum-cluster-size leaf case. Tied hierarchies can diverge.",
+    "provenance": "4 CLI fixtures passed (maximum absolute difference 5.72e-14, maximum relative difference 1.323e-12 for nonzero reference terms). [Package source or manual](https://github.com/scikit-learn-contrib/hdbscan/tree/release-0.8.44)."
    },
-   "secondaries": [
-    {
-     "id": "python-hdbscan",
-     "language": "Python",
-     "implementation": "hdbscan.HDBSCAN",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "domain": "algorithm = 'generic' (exact all-pairs minimum spanning tree), min_samples = native min_samples - 1, rows without tied mutual-reachability weights: labels, membership, GLOSH outlier scores, persistence and the condensed cluster tree agree to 6.7e-14 on three designs (EOM and leaf). With tied weights (a continuum, duplicated rows) the hierarchies differ; the default KD-tree algorithms already give a different partition on all three tie-free designs.",
-     "note": "hdbscan 0.8.44. The native min_samples counts the point itself in the core distance, the hdbscan parameter does not. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
-    }
+   "secondaries": [],
+   "retired_composed_references": [
+    "scikit-learn stable minimum spanning tree and hdbscan condensed tree"
    ]
   },
   "diagnostics.holm_adjust": {
@@ -1193,13 +1194,19 @@
   "diagnostics.model_selection": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-fold-means-and-sample-standard-error-at-the-fir",
-    "language": "Python",
-    "implementation": "NumPy fold means and sample standard error at the first optimum",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-caret-onese",
+    "implementation": "caret::oneSE",
+    "language": "R",
+    "basis": "established-package",
+    "version": "7.0-1",
+    "draws": "deterministic",
+    "domain": "Order candidates by increasing complexity. Supply per-candidate means and sample SDs to oneSE with metric=RMSE, maximize=FALSE and num equal to the number of folds.",
+    "provenance": "2 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). [Package source or manual](https://github.com/cran/caret/blob/7.0-1/R/selection.R)."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy fold means and sample standard error at the first optimum"
+   ]
   },
   "diagnostics.pca_monitor": {
    "stochastic": false,
@@ -1213,13 +1220,19 @@
   "diagnostics.pca_reference_qc": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-training-only-svd-and-held-out-projection-and-r",
-    "language": "Python",
-    "implementation": "NumPy training-only SVD and held-out projection and reconstruction",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-mdatools-pca-and-predict-pca",
+    "implementation": "mdatools::pca and predict.pca",
+    "language": "R",
+    "basis": "authors-code",
+    "version": "0.16.0",
+    "draws": "deterministic",
+    "domain": "Fit on the reference rows with center=TRUE, scale=FALSE, method=svd and do.round=FALSE. Predict the untouched query rows at the same component count.",
+    "provenance": "2 CLI fixtures passed (maximum absolute difference 8.004e-11, maximum relative difference 4.709e-15 for nonzero reference terms). [Package source or manual](https://github.com/cran/mdatools/blob/0.16.0/R/pca.R)."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy training-only SVD and held-out projection and reconstruction"
+   ]
   },
   "diagnostics.permanova": {
    "stochastic": true,
@@ -1329,12 +1342,14 @@
   "diagnostics.regression_metrics": {
    "stochastic": false,
    "primary": {
-    "id": "python-scikit-learn-regression-metrics-and-numpy-moments",
-    "language": "Python",
-    "implementation": "scikit-learn regression metrics and NumPy moments",
-    "basis": "composed-primitives",
+    "id": "r-modelskill-model-metrics",
+    "implementation": "modelskill::model_metrics",
+    "language": "R",
+    "basis": "established-package",
+    "version": "0.1.1",
     "draws": "deterministic",
-    "provenance": "scikit-learn regression losses and NumPy sample moments. R stats::sd independently checks sample SD, sample SEP and their ratio in benchmarks/cross_binding/tests/test_conventions_published.py::test_regression_metrics_published_conventions."
+    "domain": "Use model_metrics(extended=TRUE) on finite unweighted pairs with a nonconstant positive-mean target. Select native conventions=extended and read rpd_rmse and rpiq_rmse. Convert the published bias to prediction minus observation and relative RMSE from percent to a fraction.",
+    "provenance": "3 CLI fixtures passed (maximum absolute difference 8.882e-16, maximum relative difference 2.25e-16 for nonzero reference terms). [Package source or manual](https://github.com/cran/modelskill/blob/0.1.1/R/model_metrics.R)."
    },
    "secondaries": [
     {
@@ -1484,31 +1499,27 @@
       "rpd-modelskill-rmse"
      ]
     }
+   ],
+   "retired_composed_references": [
+    "scikit-learn regression metrics and NumPy moments"
    ]
   },
   "diagnostics.regression_scores": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-metrics-rmse-mae-and-unmodified-r",
-    "language": "Python",
-    "implementation": "sklearn.metrics RMSE, MAE and unmodified R²",
-    "basis": "composed-primitives",
+    "id": "r-modelskill-model-metrics",
+    "implementation": "modelskill::model_metrics",
+    "language": "R",
+    "basis": "established-package",
+    "version": "0.1.1",
     "draws": "deterministic",
-    "provenance": "scikit-learn r2_score(force_finite=True) on n >= 2. The explicit IEEE profile reproduces force_finite=False in bindings/python/tests/test_catalog_cluster_statistics.py::test_r2_constant_conventions_match_sklearn."
+    "domain": "Finite, nonconstant unweighted targets. Select residual R² from model_metrics and decode the native binary exponent.",
+    "provenance": "3 CLI fixtures passed (maximum absolute difference 1.332e-15, maximum relative difference 1.013e-15 for nonzero reference terms). [Package source or manual](https://github.com/cran/modelskill/blob/0.1.1/R/model_metrics.R)."
    },
-   "secondaries": [
-    {
-     "id": "r-base-r-rmse-mae-and-unmodified-r-2",
-     "language": "R",
-     "implementation": "base R RMSE, MAE and unmodified R^2",
-     "match": [
-      "base R RMSE, MAE and unmodified R^2"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "domain": "Nonconstant targets and finite unweighted paired vectors in the declared input domain."
-    }
+   "secondaries": [],
+   "retired_composed_references": [
+    "base R RMSE, MAE and unmodified R^2",
+    "sklearn.metrics RMSE, MAE and unmodified R²"
    ]
   },
   "diagnostics.spectral_events_qc": {
@@ -1550,24 +1561,16 @@
   "diagnostics.variance_components": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-one-way-balanced-reml-scipy-stats-chi2-ppf",
-    "language": "Python",
-    "implementation": "NumPy one-way balanced REML + scipy.stats.chi2.ppf",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-vca-anovavca-and-vcainference",
+    "implementation": "VCA::anovaVCA and VCAinference",
+    "language": "R",
+    "basis": "established-package",
+    "version": "1.5.2",
+    "draws": "deterministic",
+    "domain": "Use one-way balanced groups with a positive between-group estimate. Match 95% two-sided residual SD intervals. Compare the ANOVA estimates on the balanced interior REML domain.",
+    "provenance": "3 CLI fixtures passed (maximum absolute difference 4.948e-13, maximum relative difference 6.467e-12 for nonzero reference terms). [Package source or manual](https://github.com/cran/VCA/blob/1.5.2/R/anova.R)."
    },
    "secondaries": [
-    {
-     "id": "r-base-r-balanced-one-way-anova-stats-qchisq",
-     "language": "R",
-     "implementation": "base R balanced one-way ANOVA + stats::qchisq",
-     "match": [
-      "base R balanced one-way ANOVA + stats::qchisq"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic"
-    },
     {
      "id": "r-lme4-lmer",
      "language": "R",
@@ -1603,6 +1606,10 @@
       "log_likelihood_delta": 1.5e-14
      }
     }
+   ],
+   "retired_composed_references": [
+    "NumPy one-way balanced REML + scipy.stats.chi2.ppf",
+    "base R balanced one-way ANOVA + stats::qchisq"
    ]
   },
   "filters.composite": {
@@ -1711,13 +1718,19 @@
   "filters.y_outlier": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-quantile-standard-deviation-and-scipy-median-ab",
+    "id": "python-feature-engine-outliertrimmer",
+    "implementation": "feature_engine OutlierTrimmer",
     "language": "Python",
-    "implementation": "NumPy quantile/standard deviation and SciPy median_abs_deviation",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "basis": "established-package",
+    "version": "1.9.4",
+    "draws": "deterministic",
+    "domain": "Use one target column and both tails. Map zscore to gaussian, use the same IQR fold, and multiply the native MAD threshold by 1.4826 × 0.67449. For percentile use symmetric percentiles with a lower tail at most 20%.",
+    "provenance": "8 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). [Package source or manual](https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html)."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy quantile/standard deviation and SciPy median_abs_deviation"
+   ]
   },
   "model_selection.fanova": {
    "stochastic": false,
@@ -1890,24 +1903,19 @@
   "model_selection.ranking": {
    "stochastic": false,
    "primary": {
-    "id": "python-scipy-stats-rankdata-scipy-stats-friedmanchisquare",
-    "language": "Python",
-    "implementation": "scipy.stats.rankdata + scipy.stats.friedmanchisquare",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-agricolae-friedman",
+    "implementation": "agricolae::friedman",
+    "language": "R",
+    "basis": "established-package",
+    "version": "1.3-7",
+    "draws": "deterministic",
+    "domain": "Complete minimization blocks with three or more candidates and a defined tie correction. Read average ranks in candidate order and select the tie-corrected chi-square outputs.",
+    "provenance": "3 CLI fixtures passed (maximum absolute difference 4.37e-17, maximum relative difference 2.908e-08 for nonzero reference terms). [Package source or manual](https://github.com/cran/agricolae/blob/1.3-7/R/friedman.R)."
    },
-   "secondaries": [
-    {
-     "id": "r-base-r-row-ranks-stats-friedman-test",
-     "language": "R",
-     "implementation": "base R row ranks + stats::friedman.test",
-     "match": [
-      "base R row ranks + stats::friedman.test"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic"
-    }
+   "secondaries": [],
+   "retired_composed_references": [
+    "base R row ranks + stats::friedman.test",
+    "scipy.stats.rankdata + scipy.stats.friedmanchisquare"
    ]
   },
   "model_selection.relative_gain": {
@@ -5103,13 +5111,19 @@
   "utilities.hotelling_t2": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-svd-and-scipy-stats-f-isf",
-    "language": "Python",
-    "implementation": "NumPy SVD and scipy.stats.f.isf",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-specproc-q-residuals",
+    "implementation": "specProc::q_residuals",
+    "language": "R",
+    "basis": "established-package",
+    "version": "0.9.0",
+    "draws": "deterministic",
+    "domain": "Fit centered unscaled PCA, pass newdata=X explicitly and use conf_level=1-alpha. This selects the new-observation F limit.",
+    "provenance": "3 CLI fixtures passed (maximum absolute difference 1.599e-14, maximum relative difference 2.892e-14 for nonzero reference terms). [Package source or manual](https://christiangoueguel.com/specProc/reference/q_residuals.html)."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy SVD and scipy.stats.f.isf"
+   ]
   },
   "utilities.moments": {
    "stochastic": false,
@@ -5123,13 +5137,19 @@
   "utilities.q_residuals": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-svd-and-jackson-mudholkar-normal-quantile",
-    "language": "Python",
-    "implementation": "NumPy SVD and Jackson–Mudholkar normal quantile",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "id": "r-specproc-q-residuals",
+    "implementation": "specProc::q_residuals",
+    "language": "R",
+    "basis": "established-package",
+    "version": "0.9.0",
+    "draws": "deterministic",
+    "domain": "Fit centered unscaled PCA, pass newdata=X and set method=jackson and conf_level=1-alpha. The tested domain has a resolved residual space and lies outside the package's near-zero h0 branch.",
+    "provenance": "3 CLI fixtures passed (maximum absolute difference 6.395e-14, maximum relative difference 4.869e-15 for nonzero reference terms). [Package source or manual](https://christiangoueguel.com/specProc/reference/q_residuals.html)."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy SVD and Jackson–Mudholkar normal quantile"
+   ]
   },
   "utilities.ragged_summary": {
    "stochastic": false,
@@ -5154,13 +5174,19 @@
   "utilities.sweep": {
    "stochastic": false,
    "primary": {
-    "id": "python-numpy-fold-local-ridge-systems-and-pooled-held-out-sq",
+    "id": "python-sklearn-model-selection-gridsearchcv",
+    "implementation": "sklearn.model_selection.GridSearchCV",
     "language": "Python",
-    "implementation": "NumPy fold-local ridge systems and pooled held-out squared errors",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
+    "basis": "established-package",
+    "version": "1.9.1",
+    "draws": "deterministic",
+    "domain": "Use single-target uncentered, unscaled Ridge, Ridge(fit_intercept=False, solver=svd), PredefinedSplit with the campaign fold IDs, neg_mean_squared_error and refit=False. Equal-size folds make mean fold MSE equal pooled held-out MSE.",
+    "provenance": "2 CLI fixtures passed (maximum absolute difference 1.277e-15, maximum relative difference 8.236e-15 for nonzero reference terms). [Package source or manual](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.GridSearchCV.html)."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy fold-local ridge systems and pooled held-out squared errors"
+   ]
   },
   "utilities.transfer_metrics": {
    "stochastic": true,

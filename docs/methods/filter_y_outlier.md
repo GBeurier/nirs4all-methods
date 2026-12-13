@@ -78,4 +78,20 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/filters/y_ou
 
 ---
 
+## Qualification
+
+Primary reference: feature_engine OutlierTrimmer 1.9.4.
+Use one target column and both tails. Map zscore to gaussian, use the same IQR fold, and multiply the native MAD threshold by 1.4826 × 0.67449. For percentile use symmetric percentiles with a lower tail at most 20%.
+
+[Package source or manual](https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html)
+
+Exact retained-row mask for IQR, Gaussian, MAD and symmetric percentile trimming.
+
+8 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+`benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
+
+
+---
+
+
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

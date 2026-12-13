@@ -60,7 +60,7 @@ absolute observations lie in $[2^{-256},2^{256}]$ with magnitude spread at most 
 
 ### Limits and validation
 
-The balanced primary's closed form agrees to about 5e-16. The two lme4 fixtures are
+The two lme4 fixtures are
 equivalent at the optimum within a 3.42e-9 absolute warning. Both dense variance-score
 infinity norms were at most 1.7e-9 and the restricted log-likelihood difference was at most
 1.5e-14. The measured maximum absolute and relative differences were 3.416e-9 and 6.048e-10.
@@ -76,10 +76,9 @@ API also accepts cluster IDs, an interval confidence level, a bootstrap count an
 returns the number of valid replicates. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_variance_components.cpp).
 
-The primary composes the NumPy balanced one-way REML closed form with SciPy chi-square
-quantiles. The equivalent R 4.3.3 secondary uses balanced one-way ANOVA and `stats::qchisq`.
-To reproduce their shared profile in n4m, supply balanced groups with all observations
-eligible and set `within_sd_confidence` to the desired interval level.
+VCA qualifies the balanced interior REML profile using a one-way ANOVA estimate.
+Supply balanced groups with all observations eligible and set `within_sd_confidence=0.95`
+for the two-sided within-group SD interval.
 
 To compare with R lme4 2.0.1 `lmer(x ~ 1 + (1 | group), REML=TRUE)`, use the same eligible
 values and group labels in the ordinary one-way n4m REML calculation. Set `rhobeg=0.2`,
@@ -91,14 +90,28 @@ balanced and unbalanced designs.
 
 https://doi.org/10.1093/biomet/58.3.545; https://doi.org/10.1080/01621459.1977.10480998; https://doi.org/10.18637/jss.v067.i01; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/variance_components.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_variance_components.cpp
 
+## Qualification
+
+Primary reference: VCA::anovaVCA and VCAinference 1.5.2.
+Use one-way balanced groups with a positive between-group estimate. Match 95% two-sided residual SD intervals. Compare the ANOVA estimates on the balanced interior REML domain.
+
+[Package source or manual](https://github.com/cran/VCA/blob/1.5.2/R/anova.R)
+
+- Secondary: lme4::lmer  (`known-divergence`). lmer optimizes the profiled REML objective numerically with the selected bobyqa settings.
+
+Between- and within-group variance, ICC and the lower and upper within-group SD limits.
+
+3 CLI fixtures passed (maximum absolute difference 4.948e-13, maximum relative difference 6.467e-12 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+`benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
+
+
 ## Catalog note
 
 Fit one-way random-effects REML per feature, with explicit boundary and convergence status.
 A nonnegative derivative at zero makes zero a boundary candidate. An interior ratio may
 still yield a higher restricted likelihood.
 Return chi-square within-group standard deviation intervals, balanced exact F ICC intervals and
-cluster-bootstrap percentile intervals where requested. The primary is a balanced closed form
-and SciPy chi-square quantiles. Base R balanced ANOVA and qchisq agree. lme4 2.0.1 BOBYQA is
+cluster-bootstrap percentile intervals where requested. VCA qualifies the balanced interior profile. lme4 2.0.1 BOBYQA is
 equivalent at the optimum on two REML fixtures under the declared 3.42e-9 absolute warning,
 gated by score and likelihood checks.
 

@@ -20,19 +20,32 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
-  fixtures: []
-  divergence_id: null
-  references: []
-  tolerances: []
+  references:
+    - library: "feature-engine"
+      version: "1.9.4"
+      function: "feature_engine OutlierTrimmer"
+      doi_or_url: "https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html"
+      publication_ref: null
   profiles:
+    - id: "published_diagnostic_v1"
+      operation: "qualify"
+      kind: "independent_reference"
+      reference: "feature-engine 1.9.4 feature_engine OutlierTrimmer."
+      scenario: "Use one target column with positive scale and both tails. Map zscore to gaussian, use the same IQR fold, and multiply the native MAD threshold by 1.4826 × 0.67449. For percentile use symmetric percentiles with a positive lower tail at most 20%."
+      output: "Exact retained-row mask for IQR, Gaussian, MAD and symmetric percentile trimming."
+      metric: "8 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|."
+      test: "benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic"
     - id: "live_filter_reference_v1"
       operation: "get_mask"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "NumPy 1.26.4 quantile and standard deviation; SciPy 1.11.4 median_abs_deviation."
       scenario: "Two seeded skewed calibration sets with one missing target, and independent probes with extreme values and a missing target. IQR, population Z-score, linear percentile and scaled MAD are evaluated with nonzero dispersion."
       output: "Retained-row mask and sample counts."
       metric: "Exact retained-row mask and sample/retained/excluded counts."
       test: "bindings/python/tests/test_live_filter_references.py:test_target_filter_live_numpy"
+  fixtures: []
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "filters.y_outlier"
   registry_entry: null

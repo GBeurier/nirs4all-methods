@@ -60,6 +60,19 @@ A sweep increases selection-induced optimism; use nested or held-out evaluation.
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/sweep.py; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/model_selection.h
 
+## Qualification
+
+Primary reference: sklearn.model_selection.GridSearchCV 1.9.1.
+Use single-target uncentered, unscaled Ridge, Ridge(fit_intercept=False, solver=svd), PredefinedSplit with the campaign fold IDs, neg_mean_squared_error and refit=False. Equal-size folds make mean fold MSE equal pooled held-out MSE.
+
+[Package source or manual](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.GridSearchCV.html)
+
+Candidate held-out RMSE for the score-only and full sweep profiles.
+
+2 CLI fixtures passed (maximum absolute difference 1.277e-15, maximum relative difference 8.236e-15 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+`benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
+
+
 ## Catalog note
 
 Native Ridge/PLS candidate screen. Ridge is exact over row-additive moments when efficient and uses native dual kernels in wide regimes; compatible single-target NIPALS/regression PLS1 grids score from train/held-out moments, with a scalar host loop for medium-width CUDA builds and a device-resident cuBLAS component loop plus reused exact-CV fold workspace for very wide p>=1024 CUDA moment screens; materialized prefix scoring remains for other PLS regimes. PLS fit-cost counters are exposed as n_pls_moment_cv_fits, n_pls_moment_host_cv_fits, n_pls_moment_cuda_device_cv_fits, n_pls_materialized_cv_fits, n_pls_moment_final_fits, n_pls_moment_host_final_fits, n_pls_moment_cuda_device_final_fits and n_pls_materialized_final_fits so timing screens can distinguish moment-prefix fits, host/device PLS1 moment execution, and materialized fallback fits. The generic score_only option returns the cross-validated candidate scores and selection diagnostics, with empty coefficient and prediction matrices. Supply fold_ids as a row-aligned input to use the same calibration partition across hosts. Score-only materialized fallback cells compute held-out SSE directly from linear fits when possible, and wide dual cross-kernel Ridge cells score directly from K_cross, to avoid held-out prediction-buffer allocation. This is not stream-parallel or fused batched IKPLS yet.

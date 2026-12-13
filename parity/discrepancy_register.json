@@ -3543,6 +3543,293 @@
    "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
    "magnitude": "Source-level rule; the matched affine fixture exercises the aggregate divergence.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+  },
+  {
+   "id": "energy-strict-permutation-tail",
+   "method_id": "diagnostics.energy_distance",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "energy",
+    "version": "1.7-12",
+    "language": "R",
+    "function": "energy::eqdist.e"
+   },
+   "reference_id": "r-energy-eqdist-e",
+   "cited_paper": "https://doi.org/10.1016/j.jspi.2013.03.018",
+   "aspect": "Permutation tie handling",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The eqdist.etest manual specifies a randomization p-value but gives no strict comparison rule. https://cran.r-project.org/web/packages/energy/refman/energy.html",
+   "paper_rule": "Methods counts equality and near ties conservatively with a relative margin.",
+   "implemented_rule": "eqdist.etest counts permutation statistics strictly greater than the observed statistic.",
+   "native_compatibility": null,
+   "compatibility_status": "not-reproducible-yet",
+   "magnitude": "447 matched permutation statistics agree to 3.74e-14 absolute or less. Tail counts can differ on ties.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.energy_distance]",
+   "compatibility_requirement": "A strict exceedance profile and stock R draw injection are needed for direct p-value parity."
+  },
+  {
+   "id": "jaccard-empty-union",
+   "method_id": "diagnostics.cluster_jaccard_matrix",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "language": "Python",
+    "function": "sklearn.metrics.jaccard_score"
+   },
+   "reference_id": "python-sklearn-metrics-jaccard-score",
+   "cited_paper": "https://doi.org/10.5169/seals-266440",
+   "aspect": "Empty union",
+   "nature": "default",
+   "announced": true,
+   "announcement": "The zero_division option and the default score on an undefined ratio are documented. https://scikit-learn.org/stable/modules/generated/sklearn.metrics.jaccard_score.html",
+   "paper_rule": "A ratio with denominator zero is undefined; Methods exposes NaN.",
+   "implemented_rule": "The package exposes a configurable zero or one and warns with default settings.",
+   "native_compatibility": {
+    "undefined_score": "NaN",
+    "domain": "nonempty membership union"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "One empty pair in the 3-by-3 fixture has undefined native score; all defined pairs agree exactly.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.cluster_jaccard_matrix]"
+  },
+  {
+   "id": "hdbscan-core-neighbor-count",
+   "method_id": "diagnostics.hdbscan",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "hdbscan",
+    "version": "0.8.44",
+    "language": "Python",
+    "function": "hdbscan.HDBSCAN.fit"
+   },
+   "reference_id": "python-hdbscan-hdbscan-fit",
+   "cited_paper": "https://doi.org/10.1145/2733381",
+   "aspect": "Inclusive versus exclusive neighbor count",
+   "nature": "default",
+   "announced": true,
+   "announcement": "The scikit-learn HDBSCAN notes explicitly distinguish its count from scikit-learn-contrib/hdbscan. https://scikit-learn.org/stable/modules/generated/sklearn.cluster.HDBSCAN.html",
+   "paper_rule": "Methods counts the row itself in min_samples.",
+   "implemented_rule": "hdbscan counts other rows.",
+   "native_compatibility": {
+    "native_min_samples": "package_min_samples + 1",
+    "package_algorithm": "generic"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Four campaign scenarios agree on partition and within 5.72e-14 on shared numeric outputs.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.hdbscan]"
+  },
+  {
+   "id": "hdbscan-generic-equal-weight-hierarchy",
+   "method_id": "diagnostics.hdbscan",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "hdbscan",
+    "version": "0.8.44",
+    "language": "Python",
+    "function": "hdbscan.HDBSCAN.fit"
+   },
+   "reference_id": "python-hdbscan-hdbscan-fit",
+   "cited_paper": "https://doi.org/10.1145/2733381",
+   "aspect": "Equal-weight MST ordering",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The API describes generic and other MST algorithms without specifying equal-weight edge ordering. https://hdbscan.readthedocs.io/en/latest/api.html",
+   "paper_rule": "Methods uses stable insertion order for equal-weight MST edges.",
+   "implemented_rule": "The generic implementation orders linkage edges using the default NumPy argsort and may select a different tie hierarchy.",
+   "native_compatibility": null,
+   "compatibility_status": "not-reproducible-yet",
+   "magnitude": "Pure-noise EOM gives zero selected clusters in Methods and two in hdbscan. The continuum membership differs by up to 0.2151.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.hdbscan]",
+   "compatibility_requirement": "An explicit compatible MST and tie-order profile is needed for the tied hierarchy cases."
+  },
+  {
+   "id": "specproc-jackson-near-zero-power",
+   "method_id": "utilities.q_residuals",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "specProc",
+    "version": "0.9.0",
+    "language": "R",
+    "function": "specProc::q_residuals"
+   },
+   "reference_id": "r-specproc-q-residuals",
+   "cited_paper": "https://doi.org/10.1080/00401706.1979.10489779",
+   "aspect": "Near-zero Jackson–Mudholkar power",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The q_residuals help describes using the lognormal limit close to zero. https://christiangoueguel.com/specProc/reference/q_residuals.html",
+   "paper_rule": "Evaluate the published power formula using log1p for nonzero h0; use the limit at h0=0.",
+   "implemented_rule": "The package switches to the limiting approximation whenever abs(h0)<0.001.",
+   "native_compatibility": null,
+   "compatibility_status": "not-reproducible-yet",
+   "magnitude": "The three campaign fixtures lie outside that branch and agree within 6.40e-14 absolute.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[utilities.q_residuals]",
+   "compatibility_requirement": "A package compatibility option for the near-zero interval is needed for full branch parity."
+  },
+  {
+   "id": "specproc-hotelling-new-observations",
+   "method_id": "utilities.hotelling_t2",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "specProc",
+    "version": "0.9.0",
+    "language": "R",
+    "function": "specProc::q_residuals"
+   },
+   "reference_id": "r-specproc-q-residuals",
+   "cited_paper": "https://doi.org/10.1214/aoms/1177732979",
+   "aspect": "Calibration versus new-observation control limit",
+   "nature": "default",
+   "announced": true,
+   "announcement": "The help distinguishes calibration and new-data control limits. https://christiangoueguel.com/specProc/reference/q_residuals.html",
+   "paper_rule": "Methods uses the new-observation F limit on the supplied data.",
+   "implemented_rule": "The default NULL newdata uses the calibration limit; an explicit matrix uses the new-observation limit.",
+   "native_compatibility": {
+    "package_newdata": "X",
+    "package_conf_level": "1-alpha"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Three fixtures match within 1.60e-14 absolute.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[utilities.hotelling_t2]"
+  },
+  {
+   "id": "feature-engine-outlier-mad-scale",
+   "method_id": "filters.y_outlier",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "feature-engine",
+    "version": "1.9.4",
+    "language": "Python",
+    "function": "feature_engine OutlierTrimmer"
+   },
+   "reference_id": "python-feature-engine-outliertrimmer",
+   "cited_paper": null,
+   "aspect": "MAD multiplier",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The OutlierTrimmer documentation specifies a MAD factor of 1/0.67449. https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html",
+   "paper_rule": "Apply the native threshold to 1.4826 times raw MAD.",
+   "implemented_rule": "Apply fold to raw MAD divided by 0.67449.",
+   "native_compatibility": {
+    "method": "mad",
+    "package_fold": "threshold * 1.4826 * 0.67449"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Exact keep masks on both seeded target fixtures.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[filters.y_outlier]"
+  },
+  {
+   "id": "feature-engine-outlier-quantile-tail",
+   "method_id": "filters.y_outlier",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "feature-engine",
+    "version": "1.9.4",
+    "language": "Python",
+    "function": "feature_engine OutlierTrimmer"
+   },
+   "reference_id": "python-feature-engine-outliertrimmer",
+   "cited_paper": null,
+   "aspect": "Symmetric percentile cutoff",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The help documents a common fold for both tails and a maximum 20th percentile. https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html",
+   "paper_rule": "Methods accepts separately specified lower and upper percentiles.",
+   "implemented_rule": "Two-tailed OutlierTrimmer uses the same fold at both tails with 0<fold<=0.2.",
+   "native_compatibility": {
+    "method": "percentile",
+    "lower_percentile": "100 * fold",
+    "upper_percentile": "100 * (1 - fold)"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Both 10th/90th percentile masks match exactly; the 10th/85th fixtures are outside the package interface.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[filters.y_outlier]"
+  },
+  {
+   "id": "feature-engine-outlier-zero-spread",
+   "method_id": "filters.y_outlier",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "feature-engine",
+    "version": "1.9.4",
+    "language": "Python",
+    "function": "feature_engine OutlierTrimmer"
+   },
+   "reference_id": "python-feature-engine-outliertrimmer",
+   "cited_paper": null,
+   "aspect": "Zero scale",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The user-facing OutlierTrimmer API documents numeric values and capping rules but gives no zero-scale failure rule. https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html",
+   "paper_rule": "Methods permits degenerate fitted bounds.",
+   "implemented_rule": "OutlierTrimmer raises ValueError when the chosen IQR, SD, MAD or percentile span is zero.",
+   "native_compatibility": null,
+   "compatibility_status": "not-reproducible-yet",
+   "magnitude": "A constant fit has zero scale under every capping rule.",
+   "reproduction": "Fit OutlierTrimmer(capping_method='iqr') on a target column [1,1,1].",
+   "compatibility_requirement": "An opt-in zero-spread refusal is needed for matching package error behavior."
+  },
+  {
+   "id": "sklearn-gridsearch-fold-average",
+   "method_id": "utilities.sweep",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "language": "Python",
+    "function": "sklearn.model_selection.GridSearchCV"
+   },
+   "reference_id": "python-sklearn-model-selection-gridsearchcv",
+   "cited_paper": "https://doi.org/10.1080/00401706.1970.10488634",
+   "aspect": "Held-out loss aggregation",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The cross-validation result fields distinguish the mean test score across splits from split-level scores. https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.GridSearchCV.html",
+   "paper_rule": "Methods pools the held-out squared errors across observations before computing RMSE.",
+   "implemented_rule": "GridSearchCV averages fold MSE independently of fold sizes in this scoring profile.",
+   "native_compatibility": {
+    "heads": [
+     "ridge"
+    ],
+    "center_x": false,
+    "center_y": false,
+    "scale_x": false,
+    "scale_y": false,
+    "domain": "equal-size folds"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Maximum absolute RMSE difference 1.28e-15 across the two campaign profiles.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[utilities.sweep]"
+  },
+  {
+   "id": "modelskill-regression-error-conventions",
+   "method_id": "diagnostics.regression_metrics",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "modelskill",
+    "version": "0.1.1",
+    "language": "R",
+    "function": "modelskill::model_metrics"
+   },
+   "reference_id": "r-modelskill-model-metrics",
+   "cited_paper": "https://doi.org/10.1016/j.trac.2010.05.006",
+   "aspect": "Bias sign, relative RMSE scale and RPD denominator",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The prediction performance metrics vignette specifies observation minus prediction, sample SD divided by RMSE, and relative RMSE as a percentage. https://cran.r-project.org/web/packages/modelskill/vignettes/performance-metrics.html",
+   "paper_rule": "Methods reports prediction minus reference and fractional relative RMSE. The default RPD uses sample SEP.",
+   "implemented_rule": "model_metrics returns observation minus prediction, percentage relative RMSE and RPD using RMSE.",
+   "native_compatibility": {
+    "conventions": "extended",
+    "rpd_output": "rpd_rmse",
+    "rpiq_output": "rpiq_rmse",
+    "target_mean": "positive"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Three profiles match eight outputs within 8.89e-16 after unit and sign conversion.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.regression_metrics]"
   }
  ]
 }

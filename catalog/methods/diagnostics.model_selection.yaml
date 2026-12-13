@@ -16,9 +16,23 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  references:
+    - library: "caret"
+      version: "7.0-1"
+      function: "caret::oneSE"
+      doi_or_url: "https://github.com/cran/caret/blob/7.0-1/R/selection.R"
+      publication_ref: "https://doi.org/10.1007/978-0-387-84858-7"
+  profiles:
+    - id: "published_diagnostic_v1"
+      operation: "qualify"
+      kind: "independent_reference"
+      reference: "caret 7.0-1 caret::oneSE."
+      scenario: "Order candidates by increasing complexity. Supply per-candidate means and sample SDs to oneSE with metric=RMSE, maximize=FALSE and num equal to the number of folds."
+      output: "Index of the first candidate within one standard error of the minimum mean loss."
+      metric: "2 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|."
+      test: "benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic"
   fixtures: []
   divergence_id: null
-  references: []
   tolerances: []
 bench:
   bench_id: "diagnostics.model_selection"
@@ -26,7 +40,8 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Hastie, T., Tibshirani, R. and Friedman, J. (2009). The Elements of Statistical Learning: Data Mining, Inference, and Prediction. 2nd ed. Springer, §7.10. https://doi.org/10.1007/978-0-387-84858-7"
 notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_metrics_one_se_rule_compute"

@@ -51,6 +51,19 @@ The ABI-2 symbol `n4m_stats_regression_scores` in `n4m/metrics.h` is implemented
 
 https://doi.org/10.1007/BF01975722; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_group_means.cpp
 
+## Qualification
+
+Primary reference: modelskill::model_metrics 0.1.1.
+Finite, nonconstant unweighted targets. Select residual R² from model_metrics and decode the native binary exponent.
+
+[Package source or manual](https://github.com/cran/modelskill/blob/0.1.1/R/model_metrics.R)
+
+RMSE, MAE and residual R².
+
+3 CLI fixtures passed (maximum absolute difference 1.332e-15, maximum relative difference 1.013e-15 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+`benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
+
+
 ## Catalog note
 
 RMSE, MAE and R2 from explicit residuals and deviations around a double-double mean, summed in double-double. Declared numerical domain (nonzero |x| in [2^-256, 2^256], spread <= 2^32), refused outside; R2 is 1 for a perfectly predicted constant target and 0 otherwise. Select ieee for the scikit-learn force_finite=False convention or undefined for the former NaN convention. Exact dyadic, sweep, offset and boundary checks in cpp/tests/test_group_means.cpp.

@@ -16,26 +16,40 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
-  fixtures: []
-  divergence_id: null
-  references: []
-  tolerances: []
+  references:
+    - library: "specProc"
+      version: "0.9.0"
+      function: "specProc::q_residuals"
+      doi_or_url: "https://christiangoueguel.com/specProc/reference/q_residuals.html"
+      publication_ref: "https://doi.org/10.1080/00401706.1979.10489779"
   profiles:
+    - id: "published_diagnostic_v1"
+      operation: "qualify"
+      kind: "independent_reference"
+      reference: "specProc 0.9.0 specProc::q_residuals."
+      scenario: "Fit centered unscaled PCA, pass newdata=X and set method=jackson and conf_level=1-alpha. The tested domain has a resolved residual space and lies outside the package's near-zero h0 branch."
+      output: "Per-row squared reconstruction errors and the Jackson–Mudholkar limit."
+      metric: "3 CLI fixtures passed (maximum absolute difference 6.395e-14, maximum relative difference 4.869e-15 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|."
+      test: "benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic"
     - id: "live_reference_v1"
       operation: "score"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "NumPy 1.26.4 SVD and Jackson–Mudholkar formula with scipy.stats.norm.isf from SciPy 1.11.4."
       scenario: "Three seeded tall and wide matrices and interior tail probabilities with resolved residual subspace and positive transformed limit base."
       output: "Per-row Q residual scores and upper control limit."
       metric: "atol=1e-9 for scores and atol=1e-6 for the limit."
       test: "bindings/python/tests/test_live_diagnostic_references.py:test_q_residuals_live_numpy_scipy"
+  fixtures: []
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "utilities.q_residuals"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Jackson, J. E. and Mudholkar, G. S. (1979). Control Procedures for Residuals Associated With Principal Component Analysis. Technometrics 21(3), 341–349. https://doi.org/10.1080/00401706.1979.10489779"
 notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_outlier_detection_q_residuals"

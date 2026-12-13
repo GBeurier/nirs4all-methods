@@ -52,6 +52,19 @@ The new generic procedure reuses FlexiblePCA state and native exact Gram/Jacobi 
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/intrinsic_diagnostics.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_intrinsic_diagnostics.py; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/intrinsic_diagnostics_contract.v1.json
 
+## Qualification
+
+Primary reference: mdatools::pca and predict.pca 0.16.0.
+Fit on the reference rows with center=TRUE, scale=FALSE, method=svd and do.round=FALSE. Predict the untouched query rows at the same component count.
+
+[Package source or manual](https://github.com/cran/mdatools/blob/0.16.0/R/pca.R)
+
+Calibration eigenvalues and held-out Q and T². Native availability codes use the Methods protocol.
+
+2 CLI fixtures passed (maximum absolute difference 8.004e-11, maximum relative difference 4.709e-15 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+`benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
+
+
 ## Catalog note
 
 Versioned descriptive protocol with native aggregates and explicit per-row availability; see docs/intrinsic_diagnostics_contract.v1.json.

@@ -1,0 +1,245 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Compare stock diagnostic packages against the native CLI on campaign fixtures."""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import json
+from pathlib import Path
+
+import numpy as np
+
+from benchmarks.cross_binding.published_references.diagnostics_s17b import (
+    REFERENCES,
+    energy_permutations,
+    evaluate,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+ATOL = 1e-12
+RTOL = 1e-10
+HDBSCAN = "diagnostics.hdbscan"
+REGRESSION_METRICS = "diagnostics.regression_metrics"
+Y_OUTLIER = "filters.y_outlier"
+HIERARCHY_DIVERGENCES = {
+    "pure_noise",
+    "pure_noise_single_cluster",
+    "continuum",
+    "duplicates_ties",
+}
+
+
+def cases():
+    from benchmarks.cross_binding.sdk_diagnostic_profiles import profiles
+    from benchmarks.cross_binding.sdk_diagnostic_supplements import (
+        profiles as supplements,
+    )
+
+    for (method, label), item in profiles().items():
+        if method in REFERENCES:
+            yield method, label, item.inputs, item.parameters, item
+    for (method, label), item in supplements().items():
+        if method == HDBSCAN:
+            yield method, label, item.inputs, item.parameters, item
+
+    from benchmarks.cross_binding.run_filter_qualification import filter_cases
+
+    for label, x, y, params in filter_cases(Y_OUTLIER):
+        yield Y_OUTLIER, label, {"X": x, "target": y}, params, None
+        if params["method"] == "percentile":
+            yield (
+                Y_OUTLIER,
+                f"symmetric-{label}",
+                {"X": x, "target": y},
+                {**params, "upper_percentile": 90},
+                None,
+            )
+
+
+def native_library_config(library: Path) -> tuple[str, str]:
+    from n4m import version
+    from n4m._ffi import lib
+
+    if Path(lib._name).resolve() != library:
+        raise ValueError(f"Set N4M_LIB_PATH to {library} before launching the CLI")
+    revision = ctypes.cast(lib.n4m_get_git_revision(), ctypes.c_char_p).value
+    return revision.decode(), version()
+
+
+def native(method: str, inputs: dict, params: dict, profile, library: Path) -> dict:
+    from benchmarks.cross_binding.sdk_diagnostic_profiles import unpack
+    from benchmarks.cross_binding.spectral_estimator_probe import (
+        find_probe,
+        probe_transform,
+    )
+
+    if method == HDBSCAN:
+        from benchmarks.cross_binding.sdk_diagnostic_supplements import hdbscan_outputs
+
+        return hdbscan_outputs(profile, inputs["X"], False)
+    if method == REGRESSION_METRICS:
+        from n4m.roles import method_class
+
+        return method_class(method)(conventions="extended").run(
+            np.asarray(inputs["target"]).reshape(-1, 1), inputs["X"]
+        )
+
+    revision, version = native_library_config(library)
+    x = inputs["X"]
+    raw, _elapsed = probe_transform(
+        find_probe(library),
+        library,
+        revision,
+        version,
+        method,
+        params,
+        x,
+        x,
+        inputs.get("target"),
+        None,
+        False,
+        evaluation_target=inputs.get("target") if method == Y_OUTLIER else None,
+        target_domain=inputs.get("target_domain"),
+    )
+    if method == Y_OUTLIER:
+        return {"keep_mask": raw.ravel()}
+    if method == "diagnostics.regression_scores":
+        return {
+            "rmse": raw[0, 0],
+            "mae": raw[0, 1],
+            "r_squared": np.ldexp(raw[0, 2], int(raw[0, 3])),
+        }
+    return unpack(profile, raw)
+
+
+def align_clusters(actual: dict, expected: dict) -> None:
+    """Align arbitrary cluster IDs by member identity and keep noise fixed."""
+    labels = actual["labels"]
+    mapping = {}
+    for label in np.unique(labels[labels >= 0]):
+        peers = np.unique(expected["labels"][labels == label])
+        if peers.size != 1 or peers[0] < 0 or peers[0] in mapping:
+            return
+        mapping[peers[0]] = label
+    if len(mapping) != len(expected["persistence"]):
+        return
+    original = expected["labels"]
+    aligned = original.copy()
+    for source, dest in mapping.items():
+        aligned[original == source] = dest
+    expected["labels"] = aligned
+    expected["persistence"] = expected["persistence"][sorted(mapping, key=mapping.get)]
+
+
+def compare(actual, expected) -> dict:
+    actual, expected = (
+        np.asarray(actual, dtype=float),
+        np.asarray(expected, dtype=float),
+    )
+    if actual.shape != expected.shape:
+        return {
+            "pass": False,
+            "actual_shape": actual.shape,
+            "expected_shape": expected.shape,
+        }
+    finite = np.isfinite(actual) & np.isfinite(expected)
+    diff = np.abs(actual[finite] - expected[finite])
+    nonzero = expected[finite] != 0
+    return {
+        "pass": bool(
+            np.isclose(actual, expected, atol=ATOL, rtol=RTOL, equal_nan=True).all()
+        ),
+        "max_abs": float(diff.max(initial=0)),
+        "max_rel": float(
+            (diff[nonzero] / np.abs(expected[finite][nonzero])).max(initial=0)
+        ),
+    }
+
+
+def measure(method, label, inputs, params, profile, library, rscript) -> dict:
+    row = {"method": method, "fixture": label}
+    if method == Y_OUTLIER and label.startswith("percentile-"):
+        return {
+            **row,
+            "status": "outside-domain",
+            "reason": "Asymmetric quantile tails",
+        }
+    expected = evaluate(method, inputs, params, rscript=rscript)
+    actual = native(method, inputs, params, profile, library)
+    if method == HDBSCAN:
+        align_clusters(actual, expected)
+    if method == "diagnostics.energy_distance":
+        from n4m.metrics.diagnostics import energy_distance
+
+        sizes = np.bincount(params["codes"])
+        scale = np.add.outer(sizes, sizes) / np.multiply.outer(sizes, sizes)
+        expected["energy"] = expected.pop("weighted_distances") * scale
+        actual["permutation_statistics"] = [
+            energy_distance(
+                inputs["X"], labels, params["n_groups"], permutations=0
+            ).statistic
+            for labels in energy_permutations(params)
+        ]
+    fields = {key: compare(actual[key], value) for key, value in expected.items()}
+    if method == HDBSCAN and label in HIERARCHY_DIVERGENCES:
+        return {
+            **row,
+            "status": "outside-domain",
+            "reason": "Tied hierarchy fixture",
+            "fields": fields,
+        }
+    return {
+        **row,
+        "status": "pass" if all(f["pass"] for f in fields.values()) else "fail",
+        "fields": fields,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--library", type=Path, default=ROOT / "build/dev-release/cpp/src/libn4m.so"
+    )
+    parser.add_argument("--rscript")
+    parser.add_argument("--method", choices=REFERENCES, action="append")
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    library = args.library.resolve()
+    revision, version = native_library_config(library)
+    rows = []
+    for case in cases():
+        method, label = case[:2]
+        if args.method and method not in args.method:
+            continue
+        try:
+            row = measure(*case, library, args.rscript)
+        except (ValueError, KeyError, RuntimeError) as exc:
+            row = {
+                "method": method,
+                "fixture": label,
+                "status": "error",
+                "reason": str(exc),
+            }
+        rows.append(row)
+        print(json.dumps(row), flush=True)
+    args.out.write_text(
+        json.dumps(
+            {
+                "build": {"revision": revision, "version": version},
+                "packages": {
+                    method: ref.__dict__ for method, ref in REFERENCES.items()
+                },
+                "atol": ATOL,
+                "rtol": RTOL,
+                "rows": rows,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
+    return int(any(row["status"] in {"fail", "error"} for row in rows))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

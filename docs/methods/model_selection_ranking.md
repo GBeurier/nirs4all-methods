@@ -51,6 +51,19 @@ The dependency-free C++17 kernel owns all numerical updates. ABI 2.21 exposes in
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ranking/ranking.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ranking.h; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_ranking.py; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/fixtures/ranking_reference_v1.json; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/ranking_contract.v1.json; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/generate_ranking_fixtures.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/test/run_ranking.mjs
 
+## Qualification
+
+Primary reference: agricolae::friedman 1.3-7.
+Complete minimization blocks with three or more candidates and a defined tie correction. Read average ranks in candidate order and select the tie-corrected chi-square outputs.
+
+[Package source or manual](https://github.com/cran/agricolae/blob/1.3-7/R/friedman.R)
+
+Mean ranks, Friedman chi-square statistic and p-value. Rating systems use separate procedures.
+
+3 CLI fixtures passed (maximum absolute difference 4.37e-17, maximum relative difference 2.908e-08 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+`benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
+
+
 ## Catalog note
 
 Comparable-block rankings: Elo, L2 batch Bradley-Terry, pairwise TrueSkill1, pairwise Weng-Lin Bradley-Terry, mean ranks and tie-corrected complete-block Friedman chi-square approximation. Explicit missingness, connectivity, convergence and posterior approximation warnings. Comparison blocks are rows and candidates are columns. The generic procedure accepts an optional zero-or-one presence matrix in X_target with the same shape. Without it every score must be present. It returns the native candidates and summary matrices in the order documented in ranking.h. Friedman inference uses only complete blocks.

@@ -341,21 +341,9 @@ diagnostics.hdbscan:
 
     Equal-weight MST edges keep Prim insertion order, which scikit-learn leaves unspecified, so designs with tied mutual-reachability weights have a hierarchy that depends on row order.
 
-    Primary: scikit-learn 1.9.1 stable minimum spanning tree and the `hdbscan` 0.8.44 condensed tree (composed primitives, deterministic; MST edges sorted stably because the scikit-learn order of equal weights is unspecified).
-
-    Secondary: Python `hdbscan` 0.8.44 `HDBSCAN`, equivalent-on-domain, with `algorithm='generic'` (exact all-pairs MST) and `min_samples` equal to the native value minus one (the native counts the row itself).
+    The published reference uses the generic path of `hdbscan.HDBSCAN` 0.8.44. The native count includes the row itself, so the package receives a count one lower.
   validation: |-
-    Reference implementations and parity.
-
-    The reference lane measured no new cell against it; the frozen fixture `parity/fixtures/hdbscan_v1.json` and the live test `test_hdbscan_live_pinned_c_abi` of the catalog profiles are its evidence.
-
-    Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.hdbscan`.
-
-    On designs without tied mutual-reachability weights (separated blobs, varying density with EOM and leaf selection, pure noise) labels, membership, GLOSH scores, persistence and the condensed tree agree to 6.7e-14 absolute (4 cells, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|).
-
-    With tied weights (a continuum, duplicated rows) the hierarchies differ by tie order (2 outside-domain cells), and the package's default KD-tree algorithms already give another partition on all three tie-free designs.
-
-    No decision is pending for this method.
+    Four campaign cases agree in partition, membership, GLOSH scores and persistence. Pure noise, the continuum and duplicate rows exercise hierarchies sensitive to MST edge order. The frozen stable-tree fixtures check the native condensed-tree structure and ABI behavior.
 
 diagnostics.holm_adjust:
   purpose: Control the probability of any false rejection across a family of tests.
@@ -902,10 +890,9 @@ diagnostics.variance_components:
       Confidence level for the interval around the within-specimen standard deviation, or zero to omit
       it.
   reference_notes: |-
-    The primary composes the NumPy balanced one-way REML closed form with SciPy chi-square
-    quantiles. The equivalent R 4.3.3 secondary uses balanced one-way ANOVA and `stats::qchisq`.
-    To reproduce their shared profile in n4m, supply balanced groups with all observations
-    eligible and set `within_sd_confidence` to the desired interval level.
+    VCA qualifies the balanced interior REML profile using a one-way ANOVA estimate.
+    Supply balanced groups with all observations eligible and set `within_sd_confidence=0.95`
+    for the two-sided within-group SD interval.
 
     To compare with R lme4 2.0.1 `lmer(x ~ 1 + (1 | group), REML=TRUE)`, use the same eligible
     values and group labels in the ordinary one-way n4m REML calculation. Set `rhobeg=0.2`,
@@ -913,7 +900,7 @@ diagnostics.variance_components:
     optimizer compatibility switch. The lme4 profile qualifies point estimates on the tested
     balanced and unbalanced designs.
   validation: |-
-    The balanced primary's closed form agrees to about 5e-16. The two lme4 fixtures are
+    The two lme4 fixtures are
     equivalent at the optimum within a 3.42e-9 absolute warning. Both dense variance-score
     infinity norms were at most 1.7e-9 and the restricted log-likelihood difference was at most
     1.5e-14. The measured maximum absolute and relative differences were 3.416e-9 and 6.048e-10.

@@ -47,6 +47,33 @@ Use `conventions='extended'` for `sd`, `sd_population`, `sep_population`, `rpd_p
 
 https://doi.org/10.1255/jnirs.3; https://doi.org/10.1016/j.trac.2010.05.006; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/nirs_metrics.c
 
+## Qualification
+
+Primary reference: modelskill::model_metrics 0.1.1.
+Use model_metrics(extended=TRUE) on finite unweighted pairs with a nonconstant positive-mean target. Select native conventions=extended and read rpd_rmse and rpiq_rmse. Convert the published bias to prediction minus observation and relative RMSE from percent to a fraction.
+
+[Package source or manual](https://github.com/cran/modelskill/blob/0.1.1/R/model_metrics.R)
+
+- Secondary: yardstick::rpd_vec 1.5.0 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator.
+
+- Secondary: chillR::RPD 0.77 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator.
+
+- Secondary: rchemo::rpd 0.1.4 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator.
+
+- Secondary: mdatools::regres 0.15.0 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator.
+
+- Secondary: caret::postResample 6.0-94 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator.
+
+- Secondary: valmetrics::rpd 1.0.0 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator.
+
+- Secondary: modelskill::rpd 0.1.1 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator.
+
+RMSE, MAE, bias, sample SEP, RPD using RMSE, RPIQ, residual R², and relative RMSE, including infinite RPD/RPIQ on perfect nonconstant fits.
+
+3 CLI fixtures passed (maximum absolute difference 8.882e-16, maximum relative difference 2.25e-16 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+`benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
+
+
 ## Catalog note
 
 Sample target SD and bias-corrected sample SEP use n - 1. RPD divides SD by SEP and is infinite at zero SEP for n >= 2 or on exact prediction. RMSE is uncorrected. The extended output names select explicit published conventions for alternate denominators or divisors.

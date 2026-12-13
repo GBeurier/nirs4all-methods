@@ -19,20 +19,33 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
-  fixtures:
-    - "parity/fixtures/domain_shift_v1.json"
-  divergence_id: null
-  references: []
-  tolerances: []
+  references:
+    - library: "energy"
+      version: "1.7-12"
+      function: "energy::eqdist.e"
+      doi_or_url: "https://github.com/cran/energy/blob/1.7-12/R/Eeqdist.R"
+      publication_ref: "https://doi.org/10.1016/j.jspi.2013.03.018"
   profiles:
+    - id: "published_diagnostic_v1"
+      operation: "qualify"
+      kind: "independent_reference"
+      reference: "energy 1.7-12 energy::eqdist.e."
+      scenario: "Use the original Euclidean K-sample statistic and the cluster-form pairwise E-distances, converted to unweighted E-distances. PCG64 index permutations are shared. The tail probability and rounding-bound outputs follow the native policy."
+      output: "Observed and permuted omnibus statistics and the pairwise energy matrix."
+      metric: "3 CLI fixtures passed (maximum absolute difference 3.73e-14, maximum relative difference 1.425e-14 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|."
+      test: "benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic"
     - id: "live_c_abi_reference_v1"
       operation: "energy_distance"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "SciPy 1.11.4 cdist and NumPy 1.26.4 independent V-statistic and PCG64 permutations."
       scenario: "Three seeded finite Euclidean inputs with two or three unequal groups, one to seven features and 149 draws. The same PCG64 permutation stream and documented relative tie rule are used."
       output: "Per-pair energy and mean distance, omnibus statistic, log-distinct assignment count, Monte Carlo count and p-value."
       metric: "Atol=1e-11 for floating outputs; exact Monte Carlo draw and exceedance counts."
       test: "bindings/python/tests/test_live_diagnostic_references.py:test_energy_distance_live_scipy_c_abi"
+  fixtures:
+    - "parity/fixtures/domain_shift_v1.json"
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "diagnostics.energy_distance"
   registry_entry: null
@@ -43,7 +56,8 @@ bindings:
     module: "n4m.metrics.diagnostics"
     class: "energy_distance"
     legacy_aliases: []
-publications: []
+publications:
+  - "Székely, G. J. and Rizzo, M. L. (2013). Energy statistics: A class of statistics based on distances. Journal of Statistical Planning and Inference 143(8), 1249–1272. https://doi.org/10.1016/j.jspi.2013.03.018"
 notes: "Energy distance (Szekely-Rizzo) between groups of rows (Euclidean, V-statistic mean distances, symmetric, with conservative rounding estimates) and the K-sample energy statistic sum n_a n_b/(n_a+n_b) E_ab of R energy::eqdist.etest, with a seeded Monte Carlo label permutation test (PCG64, numpy.random.default_rng parity; declared tie rule T_perm >= T - sqrt(eps)|T|, numerically undecidable draws counted separately with a conservative p-value). Supported domain: finite values, nonzero |x| in [2^-256, 2^256], spread <= 2^32 (refused otherwise). Reference gate: parity/generators/domain_shift_v1.py -> parity/fixtures/domain_shift_v1.json (scipy cdist, exact rational energies and permutation statistics), cpp/tests/test_domain_shift.cpp."
 c_surface:
   - "n4m_stats_energy_distance"

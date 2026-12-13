@@ -49,4 +49,18 @@ The implementation requires `rows >= cols` and fits/scores the same matrix. When
 https://doi.org/10.1080/00401706.1979.10489779; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/q_residuals.c
 
 
+## Qualification
+
+Primary reference: specProc::q_residuals 0.9.0.
+Fit centered unscaled PCA, pass newdata=X and set method=jackson and conf_level=1-alpha. The tested domain has a resolved residual space and lies outside the package's near-zero h0 branch.
+
+[Package source or manual](https://christiangoueguel.com/specProc/reference/q_residuals.html)
+
+Per-row squared reconstruction errors and the Jackson–Mudholkar limit.
+
+3 CLI fixtures passed (maximum absolute difference 6.395e-14, maximum relative difference 4.869e-15 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+`benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
+
+
+
 _See also_: [methods index](index.md).

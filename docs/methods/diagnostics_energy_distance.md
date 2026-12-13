@@ -54,6 +54,19 @@ The ABI-2 symbol `n4m_stats_energy_distance` in `n4m/metrics.h` is implemented i
 
 https://doi.org/10.1002/wics.1375; https://doi.org/10.1016/j.jspi.2013.03.018; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/fixtures/domain_shift_v1.json
 
+## Qualification
+
+Primary reference: energy::eqdist.e 1.7-12.
+Use the original Euclidean K-sample statistic and the cluster-form pairwise E-distances, converted to unweighted E-distances. PCG64 index permutations are shared. The tail probability and rounding-bound outputs follow the native policy.
+
+[Package source or manual](https://github.com/cran/energy/blob/1.7-12/R/Eeqdist.R)
+
+Observed and permuted omnibus statistics and the pairwise energy matrix.
+
+3 CLI fixtures passed (maximum absolute difference 3.73e-14, maximum relative difference 1.425e-14 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+`benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
+
+
 ## Catalog note
 
 Energy distance (Szekely-Rizzo) between groups of rows (Euclidean, V-statistic mean distances, symmetric, with conservative rounding estimates) and the K-sample energy statistic sum n_a n_b/(n_a+n_b) E_ab of R energy::eqdist.etest, with a seeded Monte Carlo label permutation test (PCG64, numpy.random.default_rng parity; declared tie rule T_perm >= T - sqrt(eps)|T|, numerically undecidable draws counted separately with a conservative p-value). Supported domain: finite values, nonzero |x| in [2^-256, 2^256], spread <= 2^32 (refused otherwise). Reference gate: parity/generators/domain_shift_v1.py -> parity/fixtures/domain_shift_v1.json (scipy cdist, exact rational energies and permutation statistics), cpp/tests/test_domain_shift.cpp.

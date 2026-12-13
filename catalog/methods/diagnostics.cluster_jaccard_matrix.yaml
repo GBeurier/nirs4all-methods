@@ -18,27 +18,41 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
-  fixtures:
-    - "parity/fixtures/cluster_matching_null_v1.json"
-  divergence_id: null
-  references: []
-  tolerances: []
+  references:
+    - library: "scikit-learn"
+      version: "1.9.1"
+      function: "sklearn.metrics.jaccard_score"
+      doi_or_url: "https://scikit-learn.org/stable/modules/generated/sklearn.metrics.jaccard_score.html"
+      publication_ref: "https://doi.org/10.5169/seals-266440"
   profiles:
+    - id: "published_diagnostic_v1"
+      operation: "qualify"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.9.1 sklearn.metrics.jaccard_score."
+      scenario: "Finite integer partitions with explicit cluster counts. Compare each pair of Boolean membership columns and publish undefined scores as NaN when the union is empty."
+      output: "Pairwise scores, intersection counts and marginal counts."
+      metric: "2 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|."
+      test: "benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic"
     - id: "direct_set_overlap_v1"
       operation: "compare_partitions"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "scikit-learn 1.4.2 jaccard_score on the membership indicators for each nonempty union. Empty unions have an undefined score. Exact counts are computed from sets."
       scenario: "Six elements, three bins on each side including empty bins, and multiple negative unassigned labels. Mutate one label to the first invalid nonnegative bin."
       output: "Exact intersection counts and margins, Jaccard per cell and NaN for two empty bins; INVALID_ARGUMENT outside declared bins."
       metric: "Exact integer counts, exact division values including NaN slots and refusal status."
       test: "bindings/python/tests/test_catalog_cluster_statistics.py:test_cluster_jaccard_matches_set_overlap_with_empty_and_unassigned_labels"
+  fixtures:
+    - "parity/fixtures/cluster_matching_null_v1.json"
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "diagnostics.cluster_jaccard_matrix"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Jaccard, P. (1901). Distribution de la flore alpine dans le Bassin des Dranses et dans quelques régions voisines. Bulletin de la Société Vaudoise des Sciences Naturelles 37(140), 241–272. https://doi.org/10.5169/seals-266440"
 notes: "Cluster overlap between two partitions of the same elements: intersection counts, cluster sizes and Jaccard indices |A_i \u2229 B_j| / |A_i \u222a B_j|, with negative labels unassigned. Reference gate: parity/generators/cluster_matching_null_v1.py (scikit-learn 1.9.1 contingency_matrix) -> parity/fixtures/cluster_matching_null_v1.json, cpp/tests/test_cluster_matching_null.cpp."
 c_surface:
   - "n4m_cluster_jaccard_matrix"

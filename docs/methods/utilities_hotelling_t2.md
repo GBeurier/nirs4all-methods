@@ -49,4 +49,18 @@ The implementation requires `rows >= cols`, $k< n$, finite dense F64 data, and t
 https://doi.org/10.1214/aoms/1177732979; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/hotelling_t2.c
 
 
+## Qualification
+
+Primary reference: specProc::q_residuals 0.9.0.
+Fit centered unscaled PCA, pass newdata=X explicitly and use conf_level=1-alpha. This selects the new-observation F limit.
+
+[Package source or manual](https://christiangoueguel.com/specProc/reference/q_residuals.html)
+
+Per-row T² and the upper F control limit.
+
+3 CLI fixtures passed (maximum absolute difference 1.599e-14, maximum relative difference 2.892e-14 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+`benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
+
+
+
 _See also_: [methods index](index.md).

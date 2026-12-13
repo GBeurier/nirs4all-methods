@@ -53,6 +53,19 @@ The ABI-2 symbol `n4m_cluster_jaccard_matrix` in `n4m/metrics.h` is implemented 
 
 https://doi.org/10.1111/j.1469-8137.1912.tb05611.x; https://doi.org/10.1016/j.csda.2006.11.025; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/fixtures/cluster_matching_null_v1.json
 
+## Qualification
+
+Primary reference: sklearn.metrics.jaccard_score 1.9.1.
+Finite integer partitions with explicit cluster counts. Compare each pair of Boolean membership columns and publish undefined scores as NaN when the union is empty.
+
+[Package source or manual](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.jaccard_score.html)
+
+Pairwise scores, intersection counts and marginal counts.
+
+2 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+`benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
+
+
 ## Catalog note
 
 Cluster overlap between two partitions of the same elements: intersection counts, cluster sizes and Jaccard indices |A_i ∩ B_j| / |A_i ∪ B_j|, with negative labels unassigned. Reference gate: parity/generators/cluster_matching_null_v1.py (scikit-learn 1.9.1 contingency_matrix) -> parity/fixtures/cluster_matching_null_v1.json, cpp/tests/test_cluster_matching_null.cpp.

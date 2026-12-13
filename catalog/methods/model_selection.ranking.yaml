@@ -17,25 +17,21 @@ carry_along_tu:
   - "cpp/src/core/common/distributions.cpp"
   - "cpp/src/core/common/matrix_view.cpp"
 parity:
-  fixtures:
-    - "parity/fixtures/ranking_reference_v1.json"
-  tolerance_row: "ranking_v1"
-  divergence_id: null
   references:
-    - library: "trueskill"
-      version: "0.4.5"
-      function: "TrueSkill.rate"
-      doi_or_url: "https://www.microsoft.com/en-us/research/project/trueskill-ranking-system/"
-    - library: "openskill"
-      version: "6.2.0"
-      function: "BradleyTerryFull.rate"
-      doi_or_url: "https://www.jmlr.org/papers/v12/weng11a.html"
-    - library: "scipy"
-      version: "1.18.1"
-      function: "optimize.minimize; stats.friedmanchisquare"
-      doi_or_url: "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.friedmanchisquare.html"
-  tolerances: []
+    - library: "agricolae"
+      version: "1.3-7"
+      function: "agricolae::friedman"
+      doi_or_url: "https://github.com/cran/agricolae/blob/1.3-7/R/friedman.R"
+      publication_ref: null
   profiles:
+    - id: "published_diagnostic_v1"
+      operation: "qualify"
+      kind: "independent_reference"
+      reference: "agricolae 1.3-7 agricolae::friedman."
+      scenario: "Complete minimization blocks with three or more candidates and a defined tie correction. Read average ranks in candidate order and select the tie-corrected chi-square outputs."
+      output: "Mean ranks, Friedman chi-square statistic and p-value. Rating systems use separate procedures."
+      metric: "3 CLI fixtures passed (maximum absolute difference 4.37e-17, maximum relative difference 2.908e-08 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|."
+      test: "benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic"
     - id: "frozen_rankers_v1"
       operation: "rank"
       kind: "frozen_output"
@@ -54,7 +50,7 @@ parity:
       test: "bindings/python/tests/test_ranking.py:test_friedman_reference_and_subset"
     - id: "live_pairwise_ratings_v1"
       operation: "rank"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "TrueSkill 0.4.5 rate, OpenSkill 6.2.0 BradleyTerryFull rate and SciPy 1.11.4 BFGS on the L2-regularized Bradley–Terry likelihood."
       scenario: "Four score matrices exercise exact ties, a sparse bridge, conflicting complete rankings and uneven candidate availability. The profile uses lower scores as wins, exact ties, fixed row then pair ordering, and zero rating dynamics."
       output: "TrueSkill and OpenSkill means and uncertainties; Bradley–Terry scores."
@@ -62,12 +58,17 @@ parity:
       test: "bindings/python/tests/test_live_ranking_references.py:test_ratings_live_upstream"
     - id: "live_complete_block_friedman_v1"
       operation: "rank"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "SciPy 1.11.4 scipy.stats.friedmanchisquare."
       scenario: "Two seeded discrete block matrices with ties and explicitly missing candidates. Friedman uses complete blocks with at least three candidates and approximate chi-square p-values."
       output: "Tie-corrected Friedman statistic, p-value and exact complete-block count."
       metric: "Atol=1e-12 for statistic and p-value; exact complete-block count."
       test: "bindings/python/tests/test_live_ranking_references.py:test_friedman_live_scipy"
+  fixtures:
+    - "parity/fixtures/ranking_reference_v1.json"
+  tolerance_row: "ranking_v1"
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "model_selection.ranking"
   registry_entry: null

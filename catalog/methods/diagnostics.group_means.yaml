@@ -18,19 +18,32 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
-  fixtures: []
-  divergence_id: null
-  references: []
-  tolerances: []
+  references:
+    - library: "pandas"
+      version: "2.2.3"
+      function: "pandas GroupBy.agg"
+      doi_or_url: "https://pandas.pydata.org/pandas-docs/version/2.2/reference/api/pandas.core.groupby.DataFrameGroupBy.agg.html"
+      publication_ref: null
   profiles:
+    - id: "published_diagnostic_v1"
+      operation: "qualify"
+      kind: "independent_reference"
+      reference: "pandas 2.2.3 pandas GroupBy.agg."
+      scenario: "Finite rows with dense declared group IDs. Supply ordered categorical keys and use the built-in mean and size aggregations."
+      output: "Per-group column means and row counts."
+      metric: "3 CLI fixtures passed (maximum absolute difference 0.0004883, maximum relative difference 4.463e-16 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|."
+      test: "benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic"
     - id: "independent_numeric_grid_v1"
       operation: "summarize"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "NumPy 1.26.4 ndarray.mean on rows selected independently for each group. Counts come from numpy.bincount."
       scenario: "Tall, square and wide matrices with shuffled group membership, shifted Student-t measurements and magnitude factors 1e-12, 1 and 1e12."
       output: "Ordered group means and exact integer counts."
       metric: "Relative tolerance 2e-13 and absolute tolerance 8e-15 times the magnitude factor; exact counts."
       test: "bindings/python/tests/test_catalog_cluster_statistics.py:test_group_means_against_numpy_by_group"
+  fixtures: []
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "diagnostics.group_means"
   registry_entry: null
