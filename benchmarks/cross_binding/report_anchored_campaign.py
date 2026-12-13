@@ -1305,7 +1305,7 @@ def reference_pairs(scope, runs, observations, declared):
     return rows
 
 
-def project_scope(case, *, validate_outputs=False):
+def project_scope(case, *, validate_outputs=False, preserve_retired_controls=False):
     identify_r_selector_reference(case)
     for observations in case["runs"].values():
         reference_model.assign_reference_roles(case["method"], observations)
@@ -1454,7 +1454,9 @@ def project_scope(case, *, validate_outputs=False):
     if validate_outputs:
         scope["comparisons"].extend(reference_pairs(scope, runs, observations, declared))
     scope["runs"] = list(runs.values())
-    return reference_model.qualify_scope_identities(scope)
+    return reference_model.qualify_scope_identities(
+        scope, preserve_retired_controls=preserve_retired_controls
+    )
 
 
 MODE_WORDS = {"cli": {"cli"}, "sdk": {"sdk", "n4a"}}

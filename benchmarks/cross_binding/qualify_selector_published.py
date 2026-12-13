@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import multiprocessing
 import os
 import shutil
 import subprocess
@@ -43,6 +44,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -941,25 +943,8 @@ def run_case(case: Case) -> dict:
     }
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--library", type=Path, required=True)
-    parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--deterministic", action="store_true")
-    parser.add_argument("--only", default="", help="comma-separated method ids")
-    parser.add_argument(
-        "--time-repeats",
-        type=int,
-        default=0,
-        help="timed repeats of the native fit (own seed) and of each reference (unrecorded)",
-    )
-    args = parser.parse_args()
-    global TIME_REPEATS
-    TIME_REPEATS = args.time_repeats
-    os.environ["N4M_LIB_PATH"] = str(args.library.resolve())
-    sys.path.insert(0, str(REPO / "bindings" / "python" / "src"))
-    only = {m for m in args.only.split(",") if m}
-    if args.deterministic:
+def planned_cases(deterministic_only, only):
+    if deterministic_only:
         from benchmarks.cross_binding.selector_references import (
             deterministic,
             itoolbox,
@@ -980,7 +965,54 @@ def main() -> int:
         ]
     else:
         selected_cases = all_cases()
-    cells = [run_case(c) for c in selected_cases if not only or c.method in only]
+    return [case for case in selected_cases if not only or case.method in only]
+
+
+_worker_cases = ()
+
+
+def prepare_worker(deterministic_only, only, time_repeats):
+    global TIME_REPEATS, _worker_cases
+    TIME_REPEATS = time_repeats
+    _worker_cases = planned_cases(deterministic_only, only)
+
+
+def run_worker_case(index):
+    return run_case(_worker_cases[index])
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--library", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--deterministic", action="store_true")
+    parser.add_argument("--only", default="", help="comma-separated method ids")
+    parser.add_argument("--jobs", type=int, default=1)
+    parser.add_argument(
+        "--time-repeats",
+        type=int,
+        default=0,
+        help="timed repeats of the native fit (own seed) and of each reference (unrecorded)",
+    )
+    args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
+    global TIME_REPEATS
+    TIME_REPEATS = args.time_repeats
+    os.environ["N4M_LIB_PATH"] = str(args.library.resolve())
+    sys.path.insert(0, str(REPO / "bindings" / "python" / "src"))
+    only = {m for m in args.only.split(",") if m}
+    cases = planned_cases(args.deterministic, only)
+    if args.jobs == 1:
+        cells = [run_case(case) for case in cases]
+    else:
+        with ProcessPoolExecutor(
+            max_workers=args.jobs,
+            mp_context=multiprocessing.get_context("spawn"),
+            initializer=prepare_worker,
+            initargs=(args.deterministic, only, args.time_repeats),
+        ) as workers:
+            cells = list(workers.map(run_worker_case, range(len(cases))))
     for cell in cells:
         worst = max(
             (v.get("max_abs_diff") or 0.0 for v in cell.get("checks", {}).values()),

@@ -234,7 +234,7 @@ def digest_pairs(mode, runs):
     return pairs
 
 
-def qualify_scope_identities(scope, *, legacy=False):
+def qualify_scope_identities(scope, *, legacy=False, preserve_retired_controls=False):
     """Classify a scope against today’s declarations without rewriting the receipt."""
     # The historical NumPy witness identifies the correlation algorithm in
     # sealed campaigns produced before the VSN catalog split.
@@ -243,11 +243,18 @@ def qualify_scope_identities(scope, *, legacy=False):
         for run in scope["runs"]
     ):
         scope["method"] = "preprocessing.scatter.correlation_weighted_snv"
-    retired_modes = remove_retired_composed_references(scope)
+    if preserve_retired_controls:
+        retired_controls = set(
+            declaration(scope["method"]).get("retired_composed_references", ())
+        )
+        retired_modes = set()
+    else:
+        retired_controls = set()
+        retired_modes = remove_retired_composed_references(scope)
     runs = scope["runs"]
     former_anchors = {
         run["id"] for run in runs
-        if run["role"] == "reference" and (
+        if run["role"] == "reference" and run["implementation"] not in retired_controls and (
             run.get("reference_role") != SECONDARY or run.get("recorded_reference_role") == "reference"
         )
     }

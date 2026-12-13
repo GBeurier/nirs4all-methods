@@ -88,7 +88,7 @@ def onpls_cases():
             "models.multiblock.on_pls",
             "python-onpls-estimators-onpls-stock",
             "primary",
-            "OnPLS.estimators.OnPLS",
+            "OnPLS.estimators.OnPLS (upstream)",
             f"{n}x{p}-seed{seed}-joint{k}",
             reference,
             native,

@@ -169,8 +169,6 @@ def scopes(artifact: dict):
         matched = declared_reference(cell["method"], cell)
         if matched is None:
             continue
-        if cell.get("deterministic") and matched[1] != reference_model.PRIMARY:
-            continue
         if not cell.get("timing"):
             raise ValueError(f"{cell['id']}: run the harness with --time-repeats")
         key = (
@@ -179,12 +177,16 @@ def scopes(artifact: dict):
             tuple(cell["data"]["shape"]),
             json.dumps(cell["parameters"], sort_keys=True),
         )
+        if cell.get("deterministic") and matched[1] == reference_model.SECONDARY:
+            # Each deterministic candidate has the native fields of its own
+            # comparison profile, which can differ from the primary's fields.
+            key = (*key, cell["id"])
         groups.setdefault(key, []).append(cell)
     return groups
 
 
 def case(key, cells, artifact) -> dict:
-    method, seed, shape, parameters = key
+    method, seed, shape, parameters, *candidate = key
     anchors = [c for c in cells if c["uses_draws"] or c.get("deterministic")]
     if len(anchors) != 1:
         raise ValueError(f"{method} {seed} {shape}: expected one native output, got {len(anchors)}")
@@ -215,7 +217,8 @@ def case(key, cells, artifact) -> dict:
         )
         runs.append(reference)
         rows += comparisons(native, reference, budget["atol"], budget["rtol"], divergence)
-    digest = hashlib.sha256(parameters.encode()).hexdigest()[:8]
+    profile_key = parameters if not candidate else json.dumps([parameters, *candidate])
+    digest = hashlib.sha256(profile_key.encode()).hexdigest()[:8]
     short = method.removeprefix("selection.")
     return {
         "method": method,
@@ -224,6 +227,7 @@ def case(key, cells, artifact) -> dict:
         "revision": artifact["source_revision"],
         "host": artifact["host"],
         "parameters": json.loads(parameters),
+        "source_cells": [cell["id"] for cell in cells],
         "gaps": [],
         "comparisons": rows,
         "runs": {"cli": runs, "sdk": []},

@@ -157,3 +157,17 @@ def test_historical_structural_failure_remains_fail_while_the_primary_is_pending
     scope = reference_model.upgrade_scope(scope)
     assert scope["requalification_modes"] == ["cli"]
     assert scope["comparisons"][0]["status"] == "fail"
+
+
+def test_fresh_retired_control_remains_visible_without_becoming_a_primary():
+    scope = _v1_scope()
+    scope["method"] = "preprocessing.wavelets.wavelet_denoise"
+    scope["runs"] = scope["runs"][:2]
+    scope["runs"][1]["implementation"] = "pywt.wavedec+pywt.threshold+pywt.waverec"
+    scope["comparisons"] = scope["comparisons"][:1]
+    result = reference_model.qualify_scope_identities(
+        scope, preserve_retired_controls=True
+    )
+    assert "requalification_modes" not in result
+    assert result["runs"][1]["reference_role"] == reference_model.UNQUALIFIED
+    assert result["comparisons"][0]["equivalence"] == "within"

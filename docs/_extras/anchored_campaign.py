@@ -463,8 +463,15 @@ def _load_campaign(path):
         return [_historical_verdicts(reference_model.upgrade_scope(scope)) for scope in data["scopes"]], {}
     if data["schema"] != VERSION:
         raise ValueError(f"Unsupported measurement schema in {path}")
+    preserve_controls = (
+        data.get("reference_model_sha256")
+        == hashlib.sha256(reference_model.PATH.read_bytes()).hexdigest()
+    )
     return [
-        _historical_verdicts(reference_model.qualify_scope_identities(scope)) for scope in data["scopes"]
+        _historical_verdicts(reference_model.qualify_scope_identities(
+            scope, preserve_retired_controls=preserve_controls,
+        ))
+        for scope in data["scopes"]
     ], data.get("pending_modes", {})
 
 

@@ -171,6 +171,7 @@ def case(key, cells, artifact) -> dict:
         "revision": artifact["source_revision"],
         "host": artifact["host"],
         "parameters": json.loads(parameters),
+        "source_cells": [cell["id"] for cell in cells],
         "gaps": [],
         "comparisons": rows,
         "runs": {"cli": runs, "sdk": []},
