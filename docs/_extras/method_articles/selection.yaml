@@ -258,11 +258,7 @@ selection.ga:
     and fitness trajectory. Stock ga_pls returns the widest final mask, a documented
     discrepancy from the minimum-fitness result.
   validation: >-
-    Paired recorded draws verify the genalg population and fitness trajectory with
-    retain_mutated_fitness enabled. The four live trajectories match at max absolute
-    5.12e-13 and max relative 2.20e-15. The native selector returns the first terminal
-    minimum. In one case genalg's best support is [0, 1, 4], and the package returns
-    [0, 1, 4, 6] (zero-based).
+    Four replays of the byte-identical Leardi source qualify its printed support, returned rank, frequencies and final stepwise table. The 100-evaluation case exercises the published backward-step condition.
 
 selection.interval:
   purpose: Generate fixed or overlapping wavelength intervals.
@@ -511,6 +507,8 @@ selection.random_frog:
     initial_size: Starting subset size for the random-frog chain.
     seed: Seed that makes random draws reproducible.
     pretreatment: Use raw, centred or autoscaled calibration intensities as available for the selector.
+  validation: >-
+    The auswahl secondary matches visit counts on four cases and support on three. The fourth has a visit-count tie across the support cutoff.
 
 selection.randomization:
   purpose: >-
@@ -698,10 +696,8 @@ selection.spa:
   reference_notes: >-
     R plsVarSel 0.10.0 spa_pls is sub-window permutation analysis. auswahl 0.9.0 qualifies
     on the declared domain with the explicit fixed-length SPA profile.
-  validation: |-
-    Exact against the primary on the 62 deterministic lane cases, covering the selection, chains, PRESS, phase-2 support, PRESS scree and critical PRESS (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md).
-
-    Primary: the authors' spa.m with projections_qr.m and validation.m from gui_spa.zip ("previous version" at https://www.ele.ita.br/~kawakami/spa/, zip SHA-256 23d40b7936022824dbdbe40ff07375d263fce3a3334049196a84d5092d16a6e8, spa.m SHA-256 fd33d143035dad5f0a93334b79ea18501321617ee5600fa230f1d0b7e1bdb173), run unchanged in GNU Octave with statistics 1.7.7 (finv).
+  validation: >-
+    The stock two-output SPA qualifies the final support and the phase-2 support exactly. The auswahl secondary measures its separate fixed-length PLS-CV profile.
 
 selection.st:
   purpose: >-
@@ -758,6 +754,8 @@ selection.stability:
     The reliability index of variable j is the mean of its coefficients divided by their sample standard deviation; the `top_k` variables of largest |reliability index| are selected, and the libPLS ranking by decreasing signed index is returned as `sorted_variables`.
 
     The paper eliminates low-stability variables, but no published package implements its cutoff: libPLS returns a ranking only, so the native method keeps a declared `top_k` of the largest |mean/sd| rather than a threshold.
+  validation: >-
+    Two stock libPLS 1.95 replays qualify RI, coefficient means and standard deviations, and signed rank. The absolute-RI top-k support is a native policy.
 
 selection.swpa_pls:
   title: Subwindow permutation analysis with PLS
@@ -939,8 +937,7 @@ selection.vip_spa:
     wavelength attaining the maximum VIP.
     The auswahl profile sets $\tau=0.3$ and scores fixed-length raw projection chains by PLS
     cross-validation. It requires the screened data to contain more columns than the requested
-    budget. Use this profile to reproduce the package’s unpublished composition of the two
-    published methods.
+    budget. This is the combination implemented in the published auswahl package.
   quantitative: true
   parameters:
     profile: The named procedure selects a paper default or the published package adaptation.
@@ -955,12 +952,9 @@ selection.vip_spa:
     autoscaling: Standardize wavelength columns using their calibration variability.
     elimination: Apply the final backward deletion step after the projection search.
   reference_notes: >-
-    The primary composes R plsVarSel 0.10.0 VIP with the authors' SPA code in GNU Octave 10.3.
-    The separate auswahl profile matches the fixed 0.3 screening rule and PLS CV. The combined
-    selector has no dedicated paper citation.
+    Stock auswahl 0.9.0 VIP_SPA is the primary for `profile=auswahl_0_9`. The paper-motivated default chains VIP and the authors' MLR SPA with a configurable threshold.
   validation: >-
-    Exact against the primary on the 68 deterministic lane cases, covering VIP scores and mask, selection,
-    chains, PRESS, phase-2 support, PRESS scree and critical PRESS (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md).
+    Four explicit auswahl profile cases give exact support. The diagnostic mask is derived; maximum absolute 7.11e-15 and relative 1.35e-14 across numeric checks.
 
 selection.vissa:
   purpose: Search for informative wavelength subsets by progressively reducing the candidate space.
@@ -991,6 +985,8 @@ selection.vissa:
     seed: Seed that makes random draws reproducible.
     ratio: Fraction of best-performing candidate subsets contributing to the next sampling weights.
     pretreatment: Use raw, centred or autoscaled calibration intensities as available for the selector.
+  validation: >-
+    The stock Octave VISSA smoke replay reproduces the instrumented support and CV results exactly. The auswahl secondary qualified numeric frequencies and iterations on four cases; two have exact support and two have recorded cutoff ties.
 
 selection.wvc:
   purpose: WVC weighted-variable-component top-k.

@@ -4505,10 +4505,11 @@
    "primary": {
     "id": "gnu-octave-leardi-gapls",
     "language": "GNU Octave",
-    "implementation": "Leardi gapls.m",
+    "implementation": "Leardi gapls.m (stock)",
     "basis": "authors-code",
     "draws": "injection-required",
-    "provenance": "R. Leardi's gapls.m (genpls.zip, files pinned by SHA-256, not redistributed), GNU Octave 10.3"
+    "provenance": "R. Leardi's SHA-256-pinned gapls.m and helpers from genpls.zip, byte-identical in GNU Octave 10.3.0. RNG initialization and graphics use path shims. Unmodified function output determines support, returned rank, frequencies and stepwise table",
+    "domain": "Stock autoscaling, five deletion groups, 30 chromosomes, 100 runs, 100-evaluation backward frequency, candidate limit 30 and maximum 15 PLS components. Four seeded designs use 60 or 100 evaluations."
    },
    "secondaries": [
     {
@@ -4538,6 +4539,11 @@
     "scores",
     "selection_path",
     "optimal_step"
+   ],
+   "retired_composed_references": [
+    "Leardi gapls.m",
+    "Leardi gapls.m (primary)",
+    "pls::simpls.fit (_GaPathPlsReference)"
    ]
   },
   "selection.interval": {
@@ -4617,7 +4623,7 @@
     "implementation": "libPLS 1.95 irf",
     "basis": "authors-code",
     "draws": "injection-required",
-    "provenance": "libPLS 1.95 irf.m (Y.-H. Yun, first author of Yun et al. 2013), GNU Octave 10.3; randperm/randn/rand recorded"
+    "provenance": "libPLS 1.95 irf.m (Y.-H. Yun, first author of Yun et al. 2013), GNU Octave 10.3; randperm/randn/rand recorded Stochastic recorded-draw replay; the native fit receives the package RNG records"
    },
    "secondaries": [
     {
@@ -4722,7 +4728,7 @@
       "profile": "auswahl_0_9",
       "legacy_coefficient_order": true
      },
-     "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. NumPy unstable argsort ties must agree with index-order ties where they affect the path or support.",
+     "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. No visit-count tie crosses the support cutoff. The legacy coefficient ordering option is required.",
      "note": "3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py."
     }
    ],
@@ -4812,10 +4818,11 @@
    "primary": {
     "id": "octave-spa-gui",
     "language": "GNU Octave",
-    "implementation": "spa.m (gui_spa)",
+    "implementation": "octave::spa.m (stock)",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "Araújo/Galvão spa.m, projections_qr.m and validation.m from gui_spa.zip (the previous version at https://www.ele.ita.br/~kawakami/spa/, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3 with statistics 1.7.7"
+    "provenance": "Original gui_spa.zip SHA-256-pinned spa.m, projections_qr.m and validation.m in GNU Octave 10.3.0 with statistics 1.7.7. Plotting and progress shims only. Both returned support sets are measured. The 56 archived holdout and leave-one-out cases compare both supports exactly",
+    "domain": "Unmodified two-output gui_spa spa.m routine. The tested regimes use leave-one-out with no scaling or an explicit held-out fold with autoscaling, with the authors' elimination stage."
    },
    "secondaries": [
     {
@@ -4857,13 +4864,13 @@
      "note": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 3.51e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py."
     }
    ],
-   "ranking_field": "elimination_order",
    "selection_outputs": [
-    "selected_set",
-    "selection_path",
-    "optimal_step",
-    "ordered_ranking",
-    "scores"
+    "selected_set"
+   ],
+   "retired_composed_references": [
+    "octave::spa.m",
+    "spa.m (gui_spa)",
+    "pls::simpls.fit (_SpaPathPlsReference)"
    ]
   },
   "selection.st": {
@@ -4891,7 +4898,8 @@
     "implementation": "libPLS 1.95 mcuvepls",
     "basis": "established-package",
     "draws": "injection-required",
-    "provenance": "libPLS 1.95 mcuvepls.m (H. D. Li, Y. Z. Liang group; no code by Cai et al. found), GNU Octave 10.3; randperm recorded; top_k of |mean/sd| is the declared selection rule"
+    "provenance": "libPLS 1.95 mcuvepls in GNU Octave 10.3.0, with recorded randperm draws. Absolute-RI top-k support is defined by the native estimator",
+    "domain": "Two numeric single-response designs with center or autoscaling pretreatment. Package RI, coefficient means and SDs, and signed SortedVariable ranking are compared."
    },
    "secondaries": [
     {
@@ -4911,10 +4919,13 @@
     }
    ],
    "selection_outputs": [
-    "selected_set",
     "ordered_ranking",
     "scores"
-   ]
+   ],
+   "retired_composed_references": [
+    "pls::simpls.fit (_StabilityPlsReference)"
+   ],
+   "ranking_field": "sorted_variables"
   },
   "selection.swpa_pls": {
    "stochastic": true,
@@ -5005,43 +5016,26 @@
   "selection.vip_spa": {
    "stochastic": false,
    "primary": {
-    "id": "octave-spa-gui-vip",
-    "language": "R + GNU Octave",
-    "implementation": "plsVarSel 0.10.0 VIP + spa.m (gui_spa)",
-    "basis": "composed-primitives",
+    "id": "python-auswahl-vip-spa",
+    "language": "Python",
+    "implementation": "auswahl::VIP_SPA",
+    "version": "0.9.0",
+    "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "Composition of R plsVarSel 0.10.0 VIP (pls 2.8-5 kernel PLS) and the Araújo/Galvão spa.m pipeline from gui_spa.zip, through GNU Octave 10.3 and statistics 1.7.7. The component papers describe VIP and SPA separately."
+    "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. Native profile=auswahl_0_9, fixed VIP > 0.3 and sufficient candidates for fixed-length SPA scored by PLS CV.",
+    "provenance": "Stock auswahl 0.9.0 VIP_SPA owns screening and selection. Exact support on four single-response designs. The reported diagnostic mask is derived from the observed VIP scores",
+    "match": [
+     "auswahl 0.9.0 VIP_SPA"
+    ]
    },
-   "secondaries": [
-    {
-     "id": "python-auswahl-vip-spa",
-     "language": "Python",
-     "implementation": "auswahl 0.9.0 VIP_SPA",
-     "match": [
-      "auswahl::VIP_SPA"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent-on-domain",
-     "divergence": "Compute VIP on the full calibration fit, retain only VIP > 0.3, and apply fixed-length auswahl SPA to the surviving raw columns. Re-resolve unspecified cardinality on the screened matrix and require at least one unused screened column. No dedicated paper defines the composition.",
-     "draws": "deterministic",
-     "note": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 1.35e-14, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.",
-     "register_ids": [
-      "vip-spa-auswahl-threshold-selection"
-     ],
-     "version": "0.9.0",
-     "native_compatibility": {
-      "profile": "auswahl_0_9"
-     },
-     "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons."
-    }
-   ],
-   "ranking_field": "elimination_order",
+   "secondaries": [],
    "selection_outputs": [
-    "selected_set",
-    "scores",
-    "selection_path",
-    "optimal_step",
-    "ordered_ranking"
+    "selected_set"
+   ],
+   "retired_composed_references": [
+    "plsVarSel 0.10.0 VIP + spa.m (gui_spa)",
+    "plsVarSel::VIP+octave::spa.m",
+    "pls::simpls.fit (_VipSpaPlsReference)"
    ]
   },
   "selection.vissa": {
@@ -5052,7 +5046,7 @@
     "implementation": "Deng et al. vissa.m (2014)",
     "basis": "authors-code",
     "draws": "injection-required",
-    "provenance": "The authors' VISSA code of 3 April 2014 (SourceForge VISSA.rar, the version the paper links; pinned by SHA-256, not redistributed), GNU Octave 10.3"
+    "provenance": "The authors' VISSA code of 3 April 2014 (SourceForge VISSA.rar, the version the paper links; pinned by SHA-256, not redistributed), GNU Octave 10.3. A stock run with unmodified helper and no recording shadows reproduces the selected support and package CV results"
    },
    "secondaries": [
     {
@@ -5075,7 +5069,7 @@
      "native_compatibility": {
       "profile": "auswahl_0_9"
      },
-     "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. NumPy unstable argsort ties must agree with index-order ties where they affect the path or support.",
+     "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. No tie crosses the retained frequency cutoff or the elite MSE cutoff.",
      "note": "2/4 ordered supports exact. Compared numeric fields across all four designs: max abs 1.78e-15, max rel 1.68e-15, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py."
     }
    ],

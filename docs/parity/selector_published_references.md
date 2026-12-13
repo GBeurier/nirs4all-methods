@@ -38,7 +38,7 @@ traces, stabilities) must then agree within **atol 1e-12 + rtol 1e-10**, element
 | `selection.pso` | Kennedy and Eberhart 1997 | PySwarms 1.3.0 `discrete.BinaryPSO` with recorded draws on masks that never trigger repair | The n4m minimum-size repair has a separate deterministic test |
 | `selection.uve` | Centner et al. 1996 | No published implementation verified for the default jackknife profile | R plsVarSel `mcuve_pls` for the Monte Carlo compatibility profile |
 | `selection.emcuve` | Han et al. 2008 | No published implementation verified | Secondary MCUVE stage control below |
-| `selection.stability` | Cai, Li and Shao 2008 (MC-UVE) | libPLS 1.95 `mcuvepls`, GNU Octave, with the declared top-k of the absolute reliability index | R plsVarSel `mcuve_pls` (known-divergence: Centner's UVE with artificial noise variables); R pls `simpls.fit` fold restatement (known-divergence: the former native rule) |
+| `selection.stability` | Cai, Li and Shao 2008 (MC-UVE) | libPLS 1.95 `mcuvepls`, GNU Octave, for reliability scores and signed rank | R plsVarSel `mcuve_pls` (known-divergence: Centner's UVE with artificial noise variables); R pls `simpls.fit` fold restatement (known-divergence: the former native rule) |
 | `selection.iriv` | Yun et al. 2014 | libPLS 1.95 `iriv`, GNU Octave (statistics 1.7.7 `ranksum`) | libPLS `iriv` on its own Octave stream (known-divergence: another realisation); R pls `simpls.fit` composition (known-divergence: the former native rule) |
 | `selection.randomization` | Phipson and Smyth 2010 (permutation p-value) | No published implementation verified | — |
 
@@ -68,6 +68,10 @@ Notes on individual selectors:
   `noise_scale` 1e-10 follows Centner et al.; `noise_features = 0` adds as many artificial variables as X has
   columns, and `cv = 0` uses leave-one-out. The opt-in `N4M_RNG_MT_R` path still reproduces plsVarSel `mcuve_pls`
   and is checked by the ctest `test_uve_r_exact`.
+- **Leardi GA.** The stock `gapls.m` and helpers run unchanged, including the final test against the literal 100.
+  GNU Octave graphics shims do not affect computation. A `randomiz` shim retains the seeded initial state and
+  recorded draws are injected into Methods. The four designs compare printed support, returned variable order,
+  ranked frequencies mapped to input columns, and the final stepwise table.
 - **MC-UVE (stability).** Cai et al. (2008) eliminate the variables of low reliability, but no published package
   implements that cutoff: libPLS `mcuvepls` returns the reliability index and a ranking by the signed index. The
   native method therefore keeps a declared `top_k` of the largest absolute index and returns the libPLS ranking as
@@ -133,7 +137,7 @@ Requirements:
     `6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba`, used by the deterministic biPLS, siPLS and iPLS cells. Their SHA-256
     values are pinned in `benchmarks/cross_binding/selector_references/itoolbox.py`.
   - `gui_spa/`: `spa.m`, `projections_qr.m` and `validation.m` of the authors' `gui_spa.zip` ("previous version"
-    at <https://www.ele.ita.br/~kawakami/spa/>), used by the deterministic SPA and VIP-SPA cells. Their SHA-256
+    at <https://www.ele.ita.br/~kawakami/spa/>), used by the deterministic SPA cells. Their SHA-256
     values are pinned in `benchmarks/cross_binding/selector_references/spa.py`.
 
   The harness checks their SHA-256 against the values pinned in
@@ -170,12 +174,12 @@ auswahl.
 | Interval select | iToolbox `ipls.m` (Octave) | The native windows as manual interval limits, read at the fixed component count (`iplsplot` locked mode). RMSECV of every window, best RMSECV, window start and index. PASS on all 62 cases. Secondary `mdatools::ipls(method = "forward")`, measured only: it can choose fewer components per window. |
 | siPLS | iToolbox `sipls.m` (Octave) | Width-based intervals with a short tail as manual limits, same maximum component count and segments. RMSECV and first-local-minimum component count of every combination, candidate intervals, best RMSECV and components. Designs keep at least ten combinations, which `sipls.m` requires. PASS on all 62 cases. mdatools 0.15.0 has no siPLS. |
 | Shaving | `plsVarSel::shaving` | The package defaults: kernel PLS, removal `max(1, round(prop * left))` down to `min.left`, the components chosen by CV or fixed, the last minimum of the CV error. Filters SR, VIP, LW and RC rotate across the designs. One profile records the `sample()` of the random `cvsegments`; the other passes consecutive segments as `fold_ids`. Native `rmse_by_step`, `components_by_step`, `retained_counts`, best step and error. PASS on all 62 cases (`benchmarks/cross_binding/selector_references/plsvarsel_selectors.py`). |
-| SPA | the authors' `spa.m` (gui_spa, Octave) | Araújo et al. 2001 with the Galvão et al. 2008 elimination, run unchanged except for an output list extended to its phase traces and no-op display functions. Leave-one-out with `m_max = min(8, N - 2, K)`, and a contiguous validation fold with autoscaling, `m_min = 2` and the default `m_max`. Native chains, PRESS, phase-2 support, PRESS scree, critical PRESS and selection. PASS on all 62 cases. Secondaries, measured only: `plsVarSel::spa_pls` is sub-window permutation analysis, a different method under the same acronym; `auswahl.SPA` scores fixed-length chains on raw X by PLS cross-validation. |
+| SPA | the authors' stock `spa.m` (gui_spa, Octave) | Unmodified two-output function with display-only path shims. Compare both final and phase-2 support on leave-one-out and contiguous validation folds. The auswahl SPA secondary uses fixed-length chains and PLS CV. plsVarSel's `spa_pls` is sub-window permutation analysis. |
 | T² | `plsVarSel::T2_pls` | The calibration rows are the first `floor(n * ratio)` of a recorded `sample(n)`, as in `bve_pls`; the other rows test. The random CV segments of the two `plsr` calls per alpha are recorded too. Native rounded T² scores, limits, train and test RMSE, components and counts per alpha, the minimum-set selection and both RMSE values. PASS on all 62 cases. |
 | Variable select | `plsVarSel::RC`, `SR`, `VIP` | RC and SR use `pls::plsr(method = "simpls")`, with centred X sent to SR. VIP uses the equivalent one-response kernel PLS loading weights. The package exports `RC` under that name. PASS on all 186 score and support comparisons. |
 | WVC | `plsVarSel::WVC_pls` | Sample-standardized X, matched `ncomp` and normalization flag, threshold unset. Rank the final cumulative score column, canonicalizing the joint sign of W, P and Q. PASS on all 62 cases. |
 | WVC threshold | `plsVarSel::WVC_pls(threshold = ...)` | Loading weights whose WVC is below the threshold are zeroed and the component recomputed before deflation (PLS-WVC2 of Lin et al. as used by Mehmood et al. 2020). The selection is the support of the nonzero weights. W, P and Q with one joint sign per component, the WVC matrix and its last column. PASS on all 62 cases. |
-| VIP-SPA | `plsVarSel::VIP` then the authors' `spa.m` | No paper defines VIP-SPA. The composition keeps the columns with a calibration-row VIP above 1, from one or two unscaled kernel PLS components, then runs `spa.m` on them with the SPA profiles above and `m_min = 1`. VIP scores and mask plus the SPA traces. PASS on all 62 cases. Secondary `auswahl.VIP_SPA`, measured only: no reference, a fixed 0.3 VIP cut and auswahl's fixed-length SPA. |
+| VIP-SPA | `auswahl.VIP_SPA` 0.9.0 | Stock screening at VIP > 0.3 followed by fixed-length SPA with PLS CV. Four designs give exact support using `profile=auswahl_0_9`. The diagnostic mask is derived from the package's VIP scores. The native default has no verified published implementation. |
 
 The WVC comparison includes all scores the current C ABI returns. Its
 `wvc_scores` view exposes the first `p` entries of the row-major

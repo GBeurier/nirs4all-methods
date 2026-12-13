@@ -1,7 +1,7 @@
 # `vip_spa_select` — VIP-seeded SPA
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (plsVarSel 0.10.0 VIP + spa.m (gui_spa))
+ · _Parity reference_: **published reference, recorded draws** (auswahl::VIP_SPA)
 
 ## Description
 
@@ -43,11 +43,11 @@ Seeding a low-collinearity SPA wavelength sequence from a response-aware VIP ran
 
 ### Limits and validation
 
-Apply VIP and SPA tuning inside each validation fold. The primary composes R plsVarSel 0.10.0 VIP with the authors' SPA code in GNU Octave 10.3. All 68 primary campaign cases pass. The auswahl 0.9.0 profile uses a fixed VIP threshold of 0.3 followed by fixed-length chains scored by PLS cross-validation.
+Apply VIP and SPA tuning inside each validation fold. Stock auswahl 0.9.0 VIP_SPA qualifies its own fixed VIP threshold of 0.3 and fixed-length chains scored by PLS cross-validation.
 
 profile=auswahl_0_9 follows auswahl 0.9.0 VIP_SPA. Compute VIP on the full calibration fit, retain only VIP > 0.3, and apply fixed-length auswahl SPA to the surviving raw columns. Re-resolve unspecified cardinality on the screened matrix and require at least one unused screened column. No dedicated paper defines the composition. Set top_k (zero takes half of the survivors), n_components, cv and scale. The VIP threshold and MLR and elimination parameters govern vip_then_authors_spa.
 
-The primary reference composes R plsVarSel 0.10.0 VIP with the authors’ SPA GUI in GNU Octave. The primary evidence covers 68 calibration cases.
+The primary is stock auswahl 0.9.0 VIP_SPA on four single-response designs. The default VIP-then-authors-SPA profile has no verified published implementation.
 
 ### Implementation
 
@@ -85,11 +85,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — plsVarSel 0.10.0 VIP + spa.m (gui_spa) (R + GNU Octave, composed-primitives): Composition of R plsVarSel 0.10.0 VIP (pls 2.8-5 kernel PLS) and the Araújo/Galvão spa.m pipeline from gui_spa.zip, through GNU Octave 10.3 and statistics 1.7.7. The component papers describe VIP and SPA separately.. The native and published calls use the same calibration matrix.
-
-- **Secondary** — auswahl 0.9.0 VIP_SPA (Python) · `equivalent-on-domain` with `profile=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 1.35e-14, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
-
-- **Parity evidence** — VIP mask, selected variables and chains equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_selector_spa_published.py:test_spa_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- 📐 **Primary** — auswahl::VIP_SPA (Python, established-package): Stock auswahl 0.9.0 VIP_SPA owns screening and selection. Exact support on four single-response designs. The reported diagnostic mask is derived from the observed VIP scores. The native and published calls use the same calibration matrix.
 
 :::
 

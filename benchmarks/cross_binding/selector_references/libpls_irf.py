@@ -81,7 +81,5 @@ def cases(lane):
                 list(TRACES),
                 seed,
                 shape,
-                uses_draws=False,
-                deterministic=True,
                 reference_id="gnu-octave-libpls-1-95-irf",
             )

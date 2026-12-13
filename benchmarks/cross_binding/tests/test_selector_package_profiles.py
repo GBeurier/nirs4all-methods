@@ -118,6 +118,17 @@ def compare_case(method: str, case: int) -> dict:
         )
         statistics[key] = [float(absolute.max()), float(relative.max())]
 
+    derived_statistics = {}
+    derived = reference.notes.get("derived", {}) if method != "carsalgo" else {}
+    for key, value in derived.items():
+        a, b = np.ravel(got[key]), np.ravel(value)
+        np.testing.assert_allclose(a, b, atol=ATOL, rtol=RTOL)
+        absolute = np.abs(a - b)
+        relative = np.divide(
+            absolute, np.abs(b), out=np.zeros_like(absolute), where=b != 0
+        )
+        derived_statistics[key] = [float(absolute.max()), float(relative.max())]
+
     restored = cls.from_n4me(fit.to_n4me())
     np.testing.assert_array_equal(restored.selected_indices_, fit.selected_indices_)
     np.testing.assert_array_equal(fit.transform(x), x[:, fit.selected_indices_])
@@ -139,6 +150,7 @@ def compare_case(method: str, case: int) -> dict:
         "support_status": "exact" if support_equal else "known-divergence",
         "support_symmetric_difference": symmetric_difference,
         "max_abs_rel_by_field": statistics,
+        "derived_max_abs_rel_by_field": derived_statistics,
         "versions": reference.versions,
     }
 

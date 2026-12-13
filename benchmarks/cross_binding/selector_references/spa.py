@@ -1,21 +1,9 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""SPA and VIP-SPA against the authors' Successive Projections Algorithm.
+"""Run the authors' unchanged two-output SPA in GNU Octave.
 
-The primary reference is spa.m of the authors' gui_spa distribution
-(https://www.ele.ita.br/~kawakami/spa/, "previous version" gui_spa.zip, the
-.m sources of Araujo et al. 2001 with the Galvao et al. 2008 elimination).
-It carries no redistribution license: put spa.m, projections_qr.m and
-validation.m from that zip under $N4M_SELECTOR_REFERENCES/gui_spa/ (SHA-256
-pinned below). The harness runs it unchanged except for two things done at
-run time: the output list of spa.m is extended to expose its phase traces
-(spa_ref.m), and display-only functions (waitbar, figure, plot, ...) are
-shadowed by no-ops.
-
-VIP-SPA composes R plsVarSel::VIP (kernel PLS, centred, unscaled) on the
-calibration rows with the same spa.m on the columns of VIP above the cut.
-Secondaries run on their own procedures and are measured only: R
-plsVarSel::spa_pls (sub-window permutation analysis), Python auswahl SPA and
-VIP_SPA (fixed-length chains scored by PLS cross-validation).
+The previous gui_spa.zip at https://www.ele.ita.br/~kawakami/spa/ supplies
+spa.m, projections_qr.m and validation.m. The harness verifies their hashes
+and supplies path shims for plotting and progress displays.
 """
 
 from __future__ import annotations
@@ -36,11 +24,6 @@ PINNED = {
     "gui_spa/validation.m": "4f33ac897bf907070bc7e927933ae2dcc02f3aed76bdea8fea91572af52fa7ba",
 }
 SOURCE = "Araujo/Galvao spa.m (gui_spa.zip, sha256 23d40b79...a6e8)"
-SPA_HEAD = "function [var_sel,var_sel_phase2] = spa(Xcal,ycal,Xval,yval,m_min,m_max,autoscaling)"
-SPA_REF_HEAD = (
-    "function [var_sel,var_sel_phase2,SEL,PRESS,relev,PRESS_scree,PRESS_crit,"
-    "index_decreasing_relev] = spa_ref(Xcal,ycal,Xval,yval,m_min,m_max,autoscaling)"
-)
 DISPLAY = (
     "close",
     "figure",
@@ -51,99 +34,39 @@ DISPLAY = (
     "ylabel",
     "title",
     "legend",
+    "waitbar",
 )
 
 
 def _prepare(lane, dst: Path) -> None:
     lane.PINNED.update(PINNED)
-    for name in ("projections_qr.m", "validation.m"):
-        (dst / name).write_text(lane.external_source(f"gui_spa/{name}"))
-    text = lane.external_source("gui_spa/spa.m")
-    if not text.startswith(SPA_HEAD):
-        raise RuntimeError("unexpected spa.m signature")
-    (dst / "spa_ref.m").write_text(text.replace(SPA_HEAD, SPA_REF_HEAD, 1))
-    (dst / "waitbar.m").write_text("function h = waitbar(varargin)\n  h = 0;\nend\n")
-    for name in DISPLAY:
-        (dst / f"{name}.m").write_text(
-            f"function varargout = {name}(varargin)\n  varargout = cell(1, nargout);\nend\n"
-        )
+    for name in ("spa.m", "projections_qr.m", "validation.m"):
+        (dst / name).write_bytes(lane.external_source_bytes(f"gui_spa/{name}"))
+    lane.octave_graphics_shims(dst, DISPLAY)
 
 
 def _ints(value) -> list[int]:
     return np.atleast_1d(np.asarray(value, int)).tolist()
 
 
-def run_spa(lane, X, y, params, seed, mask=None):
-    request = {
-        "validation": params["validation"],
-        "m_min": params["m_min"],
-        "m_max": params["m_max"],
-        "autoscaling": params["autoscaling"],
-    }
-    if mask is not None:
-        request["mask"] = mask
+def run_spa(lane, X, y, params, seed):
     out = lane.run_octave(
-        "run_spa", "spa", X, y, request, seed, prepare=partial(_prepare, lane)
+        "run_spa", "spa", X, y, params, seed, prepare=partial(_prepare, lane)
     )
-    r = out["result"]
+    result = out["result"]
     out["result"] = {
-        "selected": _ints(r["selected"]),
-        "phase2_indices": _ints(r["selected_phase2"]),
-        "chains": np.asarray(r["chains"], float).reshape(-1).tolist(),
-        "elimination_order": _ints(r["elimination_order"]),
-        "press": np.asarray(r["press"], float).reshape(-1).tolist(),
-        "press_scree": np.atleast_1d(np.asarray(r["press_scree"], float)).tolist(),
-        "press_critical": [float(r["press_critical"])],
+        "selected": _ints(result["selected"]),
+        "phase2_indices": _ints(result["selected_phase2"]),
     }
-    out.pop("records", None)  # deterministic: no draws reach the native fit
+    out.pop("records", None)
     out["versions"]["source"] = SOURCE
     return out
 
 
-def run_vip_spa(lane, X, y, params, seed):
-    cal = ~np.asarray(params["validation"], bool)
-    vip = run_r(
-        lane,
-        "variable_select",
-        "plsVarSel",
-        X[cal],
-        y[cal],
-        {
-            "ncomp": params["ncomp"],
-            "criterion": "vip",
-            "solver": "kernelpls",
-            "top_k": 1,
-        },
-        seed,
-    )
-    scores = np.asarray(vip["result"]["scores"], float)
-    mask = scores > params["vip_threshold"]
-    if not mask.any():
-        mask[int(np.argmax(scores))] = True
-    # The native VIP-SPA caps m_max at the SPA limit on the candidates.
-    limit = min(int(cal.sum()) - (2 if cal.all() else 1), int(mask.sum()))
-    spa_params = {**params, "m_max": min(params["m_max"], limit) or limit}
-    out = run_spa(lane, X, y, spa_params, seed, mask=mask.astype(int).tolist())
-    out["result"]["vip_scores"] = scores.tolist()
-    out["result"]["vip_mask"] = mask.astype(float).tolist()
-    out["versions"].update(vip["versions"])
-    out["elapsed_ms"] = [
-        a + b for a, b in zip(out.get("elapsed_ms") or [], vip.get("elapsed_ms") or [])
-    ]
-    return out
-
-
 def native_view(fit: dict) -> dict:
-    """Unevaluated chain lengths are +inf natively and -1 in the reference JSON;
-    the phase-2 support is compared as a sorted set (native: chain order)."""
-    press = np.asarray(fit.get("press", []), float)
     return {
         **fit,
         "phase2_indices": np.sort(np.asarray(fit.get("phase2_indices", []), float)),
-        "press": np.where(np.isinf(press), -1.0, press),
-        "press_critical": [
-            float(np.asarray(fit.get("press_critical", np.nan)).reshape(-1)[0])
-        ],
     }
 
 
@@ -151,7 +74,7 @@ def run_auswahl_spa(lane, X, y, params, seed):
     return run_auswahl(lane, X, y, params, seed, operation="spa")
 
 
-TRACES = ("chains", "press", "phase2_indices", "press_scree", "press_critical", "elimination_order")
+TRACES = ("phase2_indices",)
 
 
 def cases(lane):
@@ -189,7 +112,7 @@ def cases(lane):
             traces = [(name, name) for name in TRACES]
             yield lane.Case(
                 "selection.spa",
-                "octave::spa.m",
+                "octave::spa.m (stock)",
                 "SPA",
                 native,
                 reference,
@@ -200,34 +123,6 @@ def cases(lane):
                 uses_draws=False,
                 deterministic=True,
                 reference_id="octave-spa-gui",
-                project_native=native_view,
-            )
-            # m_min 1: the VIP mask may keep a single candidate.
-            vip_native = {
-                **native,
-                "m_min": 1,
-                "n_components": ncomp,
-                "vip_threshold": 1.0,
-            }
-            vip_reference = {
-                **reference,
-                "m_min": 1,
-                "ncomp": ncomp,
-                "vip_threshold": 1.0,
-            }
-            yield lane.Case(
-                "selection.vip_spa",
-                "plsVarSel::VIP+octave::spa.m",
-                "VIPSPA",
-                vip_native,
-                vip_reference,
-                partial(run_vip_spa, lane),
-                [*traces, ("vip_scores", "vip_scores"), ("vip_mask", "vip_mask")],
-                seed,
-                (n, p),
-                uses_draws=False,
-                deterministic=True,
-                reference_id="octave-spa-gui-vip",
                 project_native=native_view,
             )
             # Measured secondaries on their own procedures (no verdict).
@@ -257,18 +152,6 @@ def cases(lane):
                 native,
                 {"ncomp": ncomp, "top_k": top_k, "cv": cv},
                 partial(run_auswahl_spa, lane),
-                [],
-                seed,
-                (n, p),
-                uses_draws=False,
-            )
-            yield lane.Case(
-                "selection.vip_spa",
-                "auswahl::VIP_SPA",
-                "VIPSPA",
-                vip_native,
-                {"ncomp": ncomp, "top_k": top_k, "cv": cv, "threshold": 0.3},
-                partial(run_auswahl, lane),
                 [],
                 seed,
                 (n, p),

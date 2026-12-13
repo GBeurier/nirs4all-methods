@@ -38,7 +38,7 @@ The paper eliminates low-stability variables, but no published package implement
 
 ### Implementation
 
-`cpp/src/core/stability_selection.cpp`, the Monte Carlo loop of libPLS 1.95 `mcuvepls`; `top_k` is required. Primary reference: libPLS 1.95 `mcuvepls`, run in GNU Octave. Secondary references: R plsVarSel `mcuve_pls`, known-divergence (Centner's UVE with artificial noise variables), and the former R pls fold restatement, known-divergence. The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the reliability index, coefficient means and standard deviations, the signed ranking and the selected variables agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+`cpp/src/core/stability_selection.cpp` uses the Monte Carlo fit of libPLS 1.95 `mcuvepls`, replayed in GNU Octave. Recorded draws qualify the reliability index, coefficient means and standard deviations, and the signed ranking at atol 1e-12 + rtol 1e-10. Methods applies its own absolute-reliability top-k cutoff. R plsVarSel `mcuve_pls` is a known divergence because it uses artificial noise variables. [Published selector protocol](../parity/selector_published_references.md).
 
 ### Sources and provenance
 
@@ -47,7 +47,7 @@ Current implementation: [cpp/src/core/stability_selection.cpp](https://github.co
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_stability_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L106) · [`n4m_feature_selection_stability_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L743). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_stability_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L106) · [`n4m_feature_selection_stability_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L755). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -70,13 +70,11 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — libPLS 1.95 mcuvepls (GNU Octave, established-package): libPLS 1.95 mcuvepls.m (H. D. Li, Y. Z. Liang group; no code by Cai et al. found), GNU Octave 10.3; randperm recorded; top_k of |mean/sd| is the declared selection rule. Native output compared with the recorded reference draws injected.
+- 📐 **Primary** — libPLS 1.95 mcuvepls (GNU Octave, established-package): libPLS 1.95 mcuvepls in GNU Octave 10.3.0, with recorded randperm draws. Absolute-RI top-k support is defined by the native estimator. Native output compared with the recorded reference draws injected.
 
-- **Secondary** — plsVarSel · stability (R) · `known-divergence` · measured in the campaign: plsVarSel::mcuve_pls is Centner's UVE: it appends artificial noise variables and thresholds by their reliability, with iterative elimination; Cai et al.'s MC-UVE ranks the real variables only.
+- **Secondary** — plsVarSel · stability (R) · `known-divergence` · measured in the campaign: The package cites Centner UVE and appends artificial unit-range noise, then thresholds real reliabilities by noise reliability.
 
-- **Secondary** — pls::simpls.fit (_StabilityPlsReference) (R) · `known-divergence` · measured in the campaign: Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (mean/sd of coefficients over three contiguous calibration folds, several responses), not Monte Carlo sampling of calibration rows.
-
-- **Parity evidence** — Selected variables and sorted variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_stability_libpls_mcuvepls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- **Parity evidence** — Signed ranking is exact and numeric fields use atol 1e-12 plus rtol 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_stability_libpls_mcuvepls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

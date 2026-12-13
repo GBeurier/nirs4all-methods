@@ -62,7 +62,9 @@ needs_pyswarms = pytest.mark.skipif(
 
 
 def published_cases(method: str):
-    cases = [case for case in q.all_cases() if case.method == method and case.uses_draws]
+    cases = [
+        case for case in q.all_cases() if case.method == method and case.uses_draws
+    ]
     return pytest.mark.parametrize("case", cases, ids=lambda case: case.id)
 
 
@@ -126,6 +128,21 @@ def test_ga_leardi_gapls(case: q.Case) -> None:
 @published_cases("selection.vissa")
 def test_vissa_authors_code(case: q.Case) -> None:
     _assert_replay(case)
+
+
+@needs_octave
+def test_vissa_instrumentation_matches_stock():
+    case = next(c for c in q.published_octave_cases() if c.method == "selection.vissa")
+    x, y = q.band_data(case.data_seed, *case.shape)
+    args = ("run_vissa", "vissa", x, y, case.reference_params, case.data_seed)
+    try:
+        stock = q.run_octave(*args, prepare=q._prepare_vissa_stock, stock_vissa=True)
+        instrumented = q.run_octave(*args, prepare=q._prepare_vissa)
+    except q.SkipCell as exc:
+        pytest.skip(str(exc))
+    assert stock["result"] == instrumented["result"]
+    assert stock["rounds"] == []
+    assert instrumented["rounds"]
 
 
 @needs_octave

@@ -1575,7 +1575,7 @@
    "native_compatibility": {
     "profile": "auswahl_0_9"
    },
-   "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 1.35e-14, within atol 1e-12 + rtol 1e-10.",
+   "magnitude": "4/4 exact supports. Numeric tolerance checks cover stock VIP scores and observed PLS CV scores. The reconstructed VIP mask is a derived diagnostic.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (vip_spa)",
    "reference_id": "python-auswahl-vip-spa",
    "implementation_kind": "third-party",
@@ -2908,7 +2908,7 @@
    "magnitude": "On the 53 × 26 design with dataset seed 5353 and RNG seed 403, native selected [11,15,17] and auswahl [5,11,17]. Columns 5 and 15 both have 37 visits. All visit counts agree.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (random_frog)",
    "reference_id": "python-auswahl-randomfrog",
-   "compatibility_requirement": "Exact support at a cutoff tie would require the relevant NumPy version and CPU-specific ordering.",
+   "compatibility_requirement": "Support equivalence requires that no visit-count tie crosses the selection boundary. An independently specified matching tie order would be needed outside this domain.",
    "compatibility_status": "not-reproducible-yet"
   },
   {
@@ -3085,7 +3085,7 @@
    "magnitude": "On case 2 the symmetric difference is [2,20], and on case 3 it is [7,19,27,36]. All exchanged columns have frequency 28. Every retained frequency and iteration count agrees.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (vissa)",
    "reference_id": "python-auswahl-vissa",
-   "compatibility_requirement": "Exact support at a cutoff tie would require the relevant NumPy version and CPU-specific ordering.",
+   "compatibility_requirement": "The qualified domain has no tie crossing the retained-frequency or elite MSE cutoff. An independently specified matching tie order would be needed outside this domain.",
    "compatibility_status": "not-reproducible-yet"
   },
   {
@@ -4466,6 +4466,59 @@
    "magnitude": "3/3 fixtures pass. Maximum absolute 4.948e-13 and relative 6.467e-12.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_anova_balanced_secondary",
    "compatibility_requirement": "Use one-way balanced groups with a positive between-group estimate. Match 95% two-sided residual SD intervals. Compare the ANOVA estimates on the balanced interior REML domain."
+  },
+  {
+   "implementation_kind": "third-party",
+   "id": "ga-leardi-stock-backward-frequency",
+   "method_id": "selection.ga",
+   "implementation": {
+    "package": "Leardi PLS-Genetic Algorithm toolbox",
+    "version": "genpls.zip, pinned SHA-256",
+    "function": "gapls.m",
+    "language": "GNU Octave"
+   },
+   "reference_id": "gnu-octave-leardi-gapls",
+   "cited_paper": null,
+   "aspect": "fixed search constants and final backward pruning",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The toolbox links the source; gapls.m documents the fixed constants inline and uses a literal 100 in its final backward-step test. https://ucphchemometrics.com/pls-genetic/",
+   "paper_rule": "The native Leardi profile exposes its search settings as parameters.",
+   "implemented_rule": "The published function fixes 100 runs, population 30, five deletion groups and a 100-evaluation backward frequency, with the final branch also testing against 100.",
+   "native_compatibility": {
+    "profile": "leardi",
+    "backward_frequency": 100,
+    "n_runs": 100,
+    "population_size": 30,
+    "n_deletion_groups": 5
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "4/4 stock replays pass. Support, frequencies and rank match exactly. Final stepwise absolute difference at most 1.42109e-14.",
+   "reproduction": "benchmarks/cross_binding/tests/test_qualify_selector_published.py::test_ga_leardi_gapls"
+  },
+  {
+   "implementation_kind": "third-party",
+   "id": "stability-libpls-signed-ranking",
+   "method_id": "selection.stability",
+   "implementation": {
+    "package": "libPLS",
+    "version": "1.95",
+    "function": "mcuvepls",
+    "language": "GNU Octave"
+   },
+   "reference_id": "gnu-octave-libpls-1-95-mcuvepls",
+   "cited_paper": "https://doi.org/10.1016/j.chemolab.2018.03.003",
+   "aspect": "reported rank and cutoff policy",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The distributed mcuvepls source exposes the signed ranking and reliability scores. https://doi.org/10.1016/j.chemolab.2018.03.003",
+   "paper_rule": "Methods reports the signed ranking and exposes an absolute-reliability top-k selection.",
+   "implemented_rule": "libPLS returns RI, coefficient means and standard deviations and the signed rank without a chosen support.",
+   "native_compatibility": null,
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Compare RI, coefficient moments and the signed rank. The native absolute-RI support is a separate analytic policy.",
+   "magnitude": "Signed rank exact in two replays. Maximum absolute RI difference 2.84217e-14.",
+   "reproduction": "benchmarks/cross_binding/tests/test_qualify_selector_published.py::test_stability_libpls_mcuvepls"
   }
  ]
 }

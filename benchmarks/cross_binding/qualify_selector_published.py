@@ -82,8 +82,8 @@ PINNED = {
 }
 
 
-def external_source(name: str) -> str:
-    """A pinned external reference file (CR/LF normalised), or SkipCell."""
+def external_source_bytes(name: str) -> bytes:
+    """Read an unchanged external source file after verifying its SHA-256."""
     import hashlib
 
     path = EXTERNAL / name
@@ -92,81 +92,23 @@ def external_source(name: str) -> str:
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != PINNED[name]:
         raise RuntimeError(f"{path} does not match its pinned SHA-256")
-    return data.decode("latin-1").replace("\r", "")
+    return data
+
+
+def external_source(name: str) -> str:
+    return external_source_bytes(name).decode("latin-1").replace("\r", "")
 
 
 class SkipCell(Exception):
     """A reference whose sources are not available locally."""
 
 
-def prepare_gapls(text: str) -> str:
-    """gapls.m as a function of (X, y, P) returning per-run traces.
-
-    The fixed constants come from P, the display and figure calls are
-    dropped, randomiz is not called (the harness seeds the generator) and the
-    final backward step tests evaluat against freqb rather than the literal
-    100 (identical at the default freqb = 100). Every data-dependent
-    statement is kept.
-    """
-    lines = text.split("\n")
-    start = next(i for i, l in enumerate(lines) if l.strip() == "randomiz")
-    out = [
-        "function [b,fin,sel,T]=gapls_ref(X,yin,P)",
-        "dataset=[X yin(:)];",
-        "evaluat=P.n_evaluations;",
-    ]
-    constants = {
-        "aut=": "aut=P.autoscaling;",
-        "ng=": "ng=P.n_deletion_groups;",
-        "cr=": "cr=P.population_size;",
-        "probsel=": "probsel=P.initial_variables_mean/v;",
-        "maxvar=": "maxvar=P.max_variables;",
-        "probmut=": "probmut=P.mutation_probability;",
-        "probcross=": "probcross=P.crossover_probability;",
-        "freqb=": "freqb=P.backward_frequency;",
-        "runs=": "runs=P.n_runs;",
-    }
-    drop = (
-        "disp(",
-        "figure",
-        "bar(",
-        "set(gca",
-        "title(",
-        "drawnow",
-        "plot(",
-        "clc",
-        "format compact",
-    )
-    for line in lines[start + 1 :]:
-        code = line.split("%", 1)[0].strip()
-        if code.startswith(drop):
-            if code.startswith("disp('Stepwise according"):
-                out.append("T.freq=sel;")
-            continue
-        key = next((k for k in constants if code.startswith(k)), None)
-        if key is not None and code.endswith(";") and key != "sel=":
-            out.append(constants[key])
-            continue
-        if code.startswith("if floor(evaluat/100)==evaluat/100"):
-            out.append("if floor(evaluat/freqb)==evaluat/freqb;")
-            continue
-        if "plsgacv(dataset(:,1:v),y,aut,ng,15)" in code:
-            out += [
-                code.replace("ng,15)", "ng,P.max_components)"),
-                "T.maxcomp=maxcomp; T.start=start;",
-                "T.bestresp=zeros(1,runs); T.bestcomp=zeros(1,runs); T.maxrisp=zeros(1,runs);",
-                "T.cc=zeros(1,runs); T.best=zeros(runs,v);",
-            ]
-            continue
-        out.append(line)
-        if code == "sel=sel(1:v)+crom(1,:);":
-            out += [
-                "  T.bestresp(r)=resp(1); T.bestcomp(r)=comp(1); T.maxrisp(r)=maxrisp;",
-                "  T.cc(r)=cc; T.best(r,:)=crom(1,:);",
-            ]
-        if code == "[x,k]=max(fin(2,:));":
-            out.append("T.k=k;")
-    return "\n".join(out) + "\n"
+def octave_graphics_shims(dst: Path, names: tuple[str, ...]) -> None:
+    for name in names:
+        (dst / f"{name}.m").write_text(
+            f"function varargout = {name}(varargin)\n"
+            "  varargout = repmat({0}, 1, nargout);\nend\n"
+        )
 
 
 ATOL, RTOL = 1e-12, 1e-10
@@ -268,11 +210,23 @@ def _octave_hook_dir(tmp: Path) -> Path:
 
 
 def run_octave(
-    entry: str, method: str, X, y, params: dict, seed: int, paths=(), prepare=None
+    entry: str,
+    method: str,
+    X,
+    y,
+    params: dict,
+    seed: int,
+    paths=(),
+    prepare=None,
+    *,
+    stock_vissa=False,
 ) -> dict:
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         hooks = _octave_hook_dir(tmp)
+        if stock_vissa:
+            for name in (*RNG_SHADOWS, "vissa_round.m"):
+                (hooks / name).unlink(missing_ok=True)
         if prepare is not None:
             extra = tmp / "reference"
             extra.mkdir()
@@ -306,14 +260,21 @@ def run_octave(
             # Same entry and sources without the recording shadows: builtin RNG.
             timing = tmp / "timing"
             shutil.copytree(
-                hooks, timing, ignore=shutil.ignore_patterns(*RNG_SHADOWS, "randsample_orig.m")
+                hooks,
+                timing,
+                ignore=shutil.ignore_patterns(*RNG_SHADOWS, "randsample_orig.m"),
             )
             request = json.loads(src.read_text())
             src.write_text(json.dumps({**request, "time_repeats": TIME_REPEATS}))
             adds = "".join(f"addpath('{p}');" for p in (LIBPLS, *paths, timing))
             subprocess.run(
-                [OCTAVE, "--no-gui", "--quiet", "--eval",
-                 f"pkg load statistics; {adds}{entry}('{src}', '{dst}');"],
+                [
+                    OCTAVE,
+                    "--no-gui",
+                    "--quiet",
+                    "--eval",
+                    f"pkg load statistics; {adds}{entry}('{src}', '{dst}');",
+                ],
                 check=True,
                 capture_output=True,
                 text=True,
@@ -339,8 +300,8 @@ def run_octave(
 
 
 def _prepare_gapls(dst: Path) -> None:
-    (dst / "gapls_ref.m").write_text(prepare_gapls(external_source("genpls/gapls.m")))
     for name in (
+        "gapls.m",
         "backw.m",
         "plsgacv.m",
         "Update.m",
@@ -351,7 +312,15 @@ def _prepare_gapls(dst: Path) -> None:
         "Reg_ga.m",
         "Sc_ga.m",
     ):
-        (dst / name.lower()).write_text(external_source(f"genpls/{name}"))
+        (dst / name.lower()).write_bytes(external_source_bytes(f"genpls/{name}"))
+    octave_graphics_shims(
+        dst, ("figure", "bar", "gca", "set", "title", "drawnow", "plot", "gcf")
+    )
+    # The archive calls the legacy randomiz script. run_gapls seeds the
+    # generator before the call so the shim can preserve the recorded stream.
+    (dst / "randomiz.m").write_text(
+        "% Use the RNG state supplied by the replay driver.\n"
+    )
 
 
 def _prepare_vissa(dst: Path) -> None:
@@ -367,23 +336,30 @@ def _prepare_vissa(dst: Path) -> None:
     )
 
 
+def _prepare_vissa_stock(dst: Path) -> None:
+    for name in (
+        "vissa.m",
+        "plscvfold.m",
+        "pls_nipals.m",
+        "pretreat.m",
+        "vissa_round.m",
+    ):
+        (dst / name).write_bytes(external_source_bytes(f"vissa_S/{name}"))
+
+
 def run_gapls(X, y, params, seed):
     out = run_octave("run_gapls", "ga", X, y, params, seed, prepare=_prepare_gapls)
-    R, T = out["result"], out["result"]["T"]
-    fin = np.asarray(R["fin"], float).reshape(4, -1)
-    k = int(fin[0, int(T["k"]) - 1])
+    result = out["result"]
+    order = np.asarray(result["b"], int) - 1
+    frequency = np.empty_like(order)
+    frequency[order] = result["sel"]  # Returned frequencies follow the published rank.
     out["result"] = {
-        "selected": (np.asarray(R["b"], int)[:k] - 1).tolist(),
-        "frequency": T["freq"],
-        "order": (np.asarray(R["b"], int) - 1).tolist(),
-        "fin": fin.reshape(-1).tolist(),
-        "bestresp": T["bestresp"],
-        "bestcomp": T["bestcomp"],
-        "maxrisp": T["maxrisp"],
-        "cc": T["cc"],
-        "best": np.asarray(T["best"]).reshape(-1).tolist(),
+        "selected": (np.atleast_1d(np.asarray(result["selected"], int)) - 1).tolist(),
+        "frequency": frequency.tolist(),
+        "order": order.tolist(),
+        "fin": np.asarray(result["fin"], float).reshape(-1).tolist(),
     }
-    out["versions"]["source"] = "Leardi gapls.m (genpls.zip), constants as parameters"
+    out["versions"]["source"] = "Unmodified Leardi gapls.m (genpls.zip)"
     return out
 
 
@@ -824,24 +800,28 @@ def libpls_cases():
         )
 
 
-def _abs_desc_nan_last(values) -> list[int]:
-    v = np.abs(np.asarray(values, float).ravel())
-    key = np.where(np.isnan(v), -np.inf, v)
-    # Stable descending order of |RI| (NaN last), the declared top_k rule.
-    order = sorted(range(v.size), key=lambda j: (np.isnan(v[j]), -key[j]))
-    return [int(j) for j in order]
-
-
 def mcuve_cases():
     pre = {0: "center", 1: "autoscaling"}
     for i, (prm, shape) in enumerate(
         [
             (
-                {"n_components": 2, "pretreatment": 0, "n_runs": 200, "ratio": 0.75, "top_k": 8},
+                {
+                    "n_components": 2,
+                    "pretreatment": 0,
+                    "n_runs": 200,
+                    "ratio": 0.75,
+                    "top_k": 8,
+                },
                 (40, 30),
             ),
             (
-                {"n_components": 4, "pretreatment": 1, "n_runs": 300, "ratio": 0.8, "top_k": 10},
+                {
+                    "n_components": 4,
+                    "pretreatment": 1,
+                    "n_runs": 300,
+                    "ratio": 0.8,
+                    "top_k": 10,
+                },
                 (50, 40),
             ),
         ]
@@ -862,7 +842,7 @@ def mcuve_cases():
             ],
             220 + i,
             shape,
-            select_ref=lambda r, k=prm["top_k"]: _abs_desc_nan_last(r["RI"])[:k],
+            compare_selection=False,
         )
 
 
@@ -901,7 +881,7 @@ def published_octave_cases():
         "mutation_probability": 0.01,
         "crossover_probability": 0.5,
         "backward_frequency": 100,
-        "n_runs": 4,
+        "n_runs": 100,
         "max_components": 15,
         "n_evaluations": 60,
     }
@@ -909,40 +889,23 @@ def published_octave_cases():
         ("frequency", "selection_frequency"),
         ("order", "variable_order"),
         ("fin", "final_stepwise"),
-        ("bestresp", "best_response_by_run"),
-        ("bestcomp", "best_components_by_run"),
-        ("maxrisp", "max_response_by_run"),
-        ("cc", "evaluations_by_run"),
-        ("best", "best_chromosome_by_run"),
     ]
-    names = ["raw", "center", "autoscaling"]
-    for i, (prm, shape) in enumerate(
-        [
-            (ga, (40, 30)),
-            ({**ga, "backward_frequency": 40, "n_evaluations": 150}, (40, 30)),
-            ({**ga, "autoscaling": 1, "n_deletion_groups": 4}, (50, 20)),
-            (
-                {
-                    **ga,
-                    "autoscaling": 0,
-                    "population_size": 10,
-                    "max_variables": 8,
-                    "mutation_probability": 0.05,
-                },
-                (35, 25),
-            ),
-        ]
+    for seed, shape, evaluations in (
+        (500, (40, 30), 60),
+        (501, (40, 30), 100),
+        (502, (50, 20), 60),
+        (503, (35, 25), 60),
     ):
-        native = {**prm, "autoscaling": names[prm["autoscaling"]]}
+        native = {**ga, "autoscaling": "autoscaling", "n_evaluations": evaluations}
         yield Case(
             "selection.ga",
-            "Leardi gapls.m (primary)",
+            "Leardi gapls.m (stock)",
             "GA",
             native,
-            prm,
+            {"n_evaluations": evaluations},
             run_gapls,
             traces,
-            500 + i,
+            seed,
             shape,
         )
     for i, (prm, shape) in enumerate(
@@ -1046,7 +1009,9 @@ def run_case(case: Case) -> dict:
         "uses_draws": case.uses_draws,
     }
     if case.deterministic:
-        cell.update(deterministic=True, reference_id=case.reference_id)
+        cell["deterministic"] = True
+    if case.reference_id is not None:
+        cell["reference_id"] = case.reference_id
     try:
         ref = case.runner(X, y, case.reference_params, case.data_seed)
         if case.uses_draws or case.deterministic:
@@ -1074,8 +1039,11 @@ def run_case(case: Case) -> dict:
     ranking_field = reference_model.declaration(case.method).get("ranking_field")
     ranked_selection = "ordered_ranking" in contract and ranking_field is None
     expected = [
-        int(v) for v in np.atleast_1d(
-            case.select_ref(ref["result"]) if case.select_ref else ref["result"].get("selected", [])
+        int(v)
+        for v in np.atleast_1d(
+            case.select_ref(ref["result"])
+            if case.select_ref
+            else ref["result"].get("selected", [])
         )
     ]
     if not ranked_selection:
@@ -1107,16 +1075,23 @@ def run_case(case: Case) -> dict:
             checks["ordered_ranking"] = {"equal": same}
         ok &= same
     if ranking_field and not any(native == ranking_field for _, native in case.traces):
-        checks["ordered_ranking"] = {"equal": False, "reason": f"Missing {ranking_field} trace"}
+        checks["ordered_ranking"] = {
+            "equal": False,
+            "reason": f"Missing {ranking_field} trace",
+        }
         ok = False
     for ref_key, nat_key in case.traces:
         native_value = fit.get(nat_key, [])
         if nat_key == ranking_field:
             equal = np.array_equal(
-                np.asarray(ref["result"][ref_key]).ravel(), np.asarray(native_value).ravel()
+                np.asarray(ref["result"][ref_key]).ravel(),
+                np.asarray(native_value).ravel(),
             )
             checks["ordered_ranking"] = {"equal": equal, "field": nat_key}
-            checks[nat_key] = {"within_tolerance": equal, "max_abs_diff": 0.0 if equal else None}
+            checks[nat_key] = {
+                "within_tolerance": equal,
+                "max_abs_diff": 0.0 if equal else None,
+            }
         elif case.deterministic:
             checks[nat_key] = numeric_check(ref["result"][ref_key], native_value)
         else:

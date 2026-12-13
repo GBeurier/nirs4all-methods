@@ -72,7 +72,7 @@ class RecordedState(np.random.RandomState):
 
 def run(
     operation: str, x: np.ndarray, y: np.ndarray, params: dict
-) -> tuple[dict, list[np.ndarray]]:
+) -> tuple[dict, list[np.ndarray], dict]:
     records: list[np.ndarray] = []
     observed_scores: list[float] = []
     vissa_scores: list[float] = []
@@ -121,11 +121,13 @@ def run(
         model.fit(x, y)
 
     outputs = {"selected_indices": model.get_support(indices=True)}
+    derived = {}
     if operation in {"spa", "vip_spa"}:
         outputs["cv_mse_by_start"] = observed_scores
         outputs["cv_mse"] = min(observed_scores)
     if operation == "vip_spa":
-        outputs.update(vip_scores=model.vip.vips_, vip_mask=model.vip.vips_ > 0.3)
+        outputs["vip_scores"] = model.vip.vips_
+        derived["vip_mask"] = (model.vip.vips_ > 0.3).ravel().tolist()
     if operation in {"random_frog", "irf"}:
         outputs["frequencies"] = model.frequencies_
     if operation == "cars":
@@ -141,9 +143,11 @@ def run(
         outputs.update(
             frequencies=model.frequency_,
             n_iter=model.n_iter_,
-            cv_mse_by_iteration=-np.sort(scores, axis=1)[:, -elite:].mean(axis=1),
         )
-    return outputs, records
+        derived["cv_mse_by_iteration"] = (
+            -np.sort(scores, axis=1)[:, -elite:].mean(axis=1)
+        ).tolist()
+    return outputs, records, derived
 
 
 def main() -> None:
@@ -157,7 +161,7 @@ def main() -> None:
         np.fromfile(work / f"{name}.f64", dtype="<f8").reshape(request["inputs"][name])
         for name in ("X", "y")
     )
-    outputs, records = run(operation, x, y.ravel(), request["params"])
+    outputs, records, derived = run(operation, x, y.ravel(), request["params"])
     if records:
         outputs["draw_lengths"] = [len(record) for record in records]
         outputs["draw_values"] = np.concatenate(records)
@@ -167,7 +171,9 @@ def main() -> None:
         value.tofile(work / f"{name}.f64")
         shapes[name] = value.shape
     (work / "response.json").write_text(
-        json.dumps({"outputs": shapes, "versions": versions})
+        json.dumps(
+            {"outputs": shapes, "versions": versions, "notes": {"derived": derived}}
+        )
     )
 
 

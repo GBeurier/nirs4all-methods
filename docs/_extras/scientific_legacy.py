@@ -543,10 +543,9 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     ),
     "vip_spa_select": (
         "Seeding a low-collinearity SPA wavelength sequence from a response-aware VIP ranking.",
-        "Apply VIP and SPA tuning inside each validation fold. The primary composes "
-        "R plsVarSel 0.10.0 VIP with the authors' SPA code in GNU Octave 10.3. "
-        "All 68 primary campaign cases pass. The auswahl 0.9.0 profile uses a fixed VIP threshold "
-        "of 0.3 followed by fixed-length chains scored by PLS cross-validation.",
+        "Apply VIP and SPA tuning inside each validation fold. Stock auswahl 0.9.0 VIP_SPA "
+        "qualifies its own fixed VIP threshold of 0.3 and fixed-length chains scored by "
+        "PLS cross-validation.",
         _src("cpp/src/core/vip_spa_selection.cpp"),
     ),
 }
@@ -1906,19 +1905,15 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                             'over responses is refitted on all rows, and the variables with a '
                             'nonzero coefficient for some response are selected.',
                'title': 'ST-PLS — Soft-threshold PLS'},
- 'stability_select': {'implementation': '`cpp/src/core/stability_selection.cpp`, the Monte Carlo '
-                                        'loop of libPLS 1.95 `mcuvepls`; `top_k` is required. '
-                                        'Primary reference: libPLS 1.95 `mcuvepls`, run in GNU '
-                                        'Octave. Secondary references: R plsVarSel `mcuve_pls`, '
-                                        "known-divergence (Centner's UVE with artificial noise "
-                                        'variables), and the former R pls fold restatement, '
-                                        'known-divergence. The native result is proven against '
-                                        'the primary reference with its recorded random draws '
-                                        'injected through the `draws` fit input: the reliability '
-                                        'index, coefficient means and standard deviations, the '
-                                        'signed ranking and the selected variables agree within '
-                                        'atol 1e-12 + rtol 1e-10 ([selector published '
-                                        'references](../parity/selector_published_references.md)).',
+ 'stability_select': {'implementation': '`cpp/src/core/stability_selection.cpp` uses the Monte Carlo '
+                                        'fit of libPLS 1.95 `mcuvepls`, replayed in GNU Octave. '
+                                        'Recorded draws qualify the reliability index, coefficient '
+                                        'means and standard deviations, and the signed ranking '
+                                        'at atol 1e-12 + rtol 1e-10. Methods applies its own '
+                                        'absolute-reliability top-k cutoff. R plsVarSel `mcuve_pls` '
+                                        'is a known divergence because it uses artificial noise '
+                                        'variables. [Published selector protocol]'
+                                        '(../parity/selector_published_references.md).',
                       'limitations': 'The paper eliminates low-stability variables, but no '
                                      'published package implements its cutoff: libPLS returns a '
                                      'ranking only, so the native method keeps a declared '

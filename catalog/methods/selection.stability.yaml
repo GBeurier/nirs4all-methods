@@ -31,8 +31,8 @@ parity:
       kind: "independent_reference"
       reference: "libPLS 1.95 mcuvepls in GNU Octave, with its randperm calls recorded through path-first shadows."
       scenario: "Two settings: center and autoscaling pretreatment, 2 and 4 components, 0.75 and 0.8 calibration ratios."
-      output: "Reliability index, mean and standard deviation of the coefficients, libPLS sorted variables, and the top-k variables of decreasing absolute reliability."
-      metric: "Selected variables and sorted variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      output: "Package reliability index, coefficient means and standard deviations, and signed sorted variable indices."
+      metric: "Signed ranking is exact and numeric fields use atol 1e-12 plus rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_stability_libpls_mcuvepls"
 bench:
   bench_id: "selection.stability"
@@ -46,7 +46,7 @@ publications:
 notes: |
   MC-UVE (Cai, Li and Shao 2008) as implemented by libPLS 1.95 `mcuvepls`. Each of the `n_runs` runs fits libPLS PLS with `n_components` components (X centred or autoscaled, y centred) on floor(rows × `ratio`) rows drawn by a random permutation, and records the regression vector on the pretreated scale. The reliability index of each variable is the mean of its coefficients over the runs divided by their standard deviation (N − 1). `mcuvepls` returns the variables sorted by decreasing signed reliability and no cutoff; the selection is the `top_k` variables of decreasing absolute reliability. One response. The direct C signature is (X, Y, n_components, pretreatment, n_runs, ratio, top_k, seed).
 
-  The primary is libPLS 1.95 `mcuvepls` (Li, Xu and Liang, the libPLS authors; the paper's own code is not published), run in GNU Octave with its randperm calls recorded and injected through the `draws` fit input: reliability, means, standard deviations, the sorted variables and the selection agree within atol 1e-12 + rtol 1e-10. The paper's cutoff rule could not be read (the article is not openly accessible and secondary descriptions disagree), so `top_k` is a declared count and the reference proves the reliability ranking. R plsVarSel `mcuve_pls` is not this method: it is Centner UVE with artificial noise variables and iterative elimination (it cites Centner et al. 1996) and is the secondary of selection.uve. The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md).
+  The primary is libPLS 1.95 `mcuvepls` (Li, Xu and Liang, the libPLS authors; the paper's own code is not published), run in GNU Octave with its randperm calls recorded and injected through the `draws` fit input: reliability, means, standard deviations, and the signed sorted variables agree within atol 1e-12 + rtol 1e-10. The paper's cutoff rule could not be read (the article is not openly accessible and secondary descriptions disagree), so `top_k` is a declared count and the reference proves the reliability ranking. R plsVarSel `mcuve_pls` is not this method: it is Centner UVE with artificial noise variables and iterative elimination (it cites Centner et al. 1996) and is the primary of the plsvarsel profile of selection.uve. The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md).
 c_surface:
   - "n4m_feature_selection_stability_select_v2"
   - "n4m_feature_selection_stability_select"

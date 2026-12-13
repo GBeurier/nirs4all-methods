@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Live qualification of SPA and VIP-SPA against the authors' spa.m."""
+"""Live qualification of SPA against both stock outputs of the authors' spa.m."""
 
 import pytest
 
