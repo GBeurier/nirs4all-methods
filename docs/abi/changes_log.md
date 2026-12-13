@@ -11,6 +11,19 @@ ABI 2.28 entry points keep their exact 2.28 signatures and refuse, so a caller
 built on the 2.28 header gets a clean error instead of a call with the wrong
 argument list.
 
+- Catalog presets (no symbol change). `n4m_method_manifest_json` adds a
+  `"presets"` array to every method: `{"id", "reference", "fixed",
+  "defaults"}`, with values as labels, `true`/`false`, integers or `%.17g`
+  doubles. The array is empty for methods without presets. A method that
+  declares presets gains a generated, elided enum parameter `preset`, last
+  in its parameter list, with choices `none` and the preset ids. The core
+  resolves an explicit non-default value first, then the preset value, then
+  the catalog default. It refuses an explicit value that contradicts a fixed
+  preset value (docs/abi/estimator_roles.md, Presets). The first preset is
+  `preprocessing.signal_conversion.reflectance_from_references`
+  `preset="plantcv"`, which replaces the unreleased `profile` parameter by
+  `clip`.
+
 - A role pipeline may end with a transformer or selector and expose its
   output through the existing transform operations, including
   `n4m_role_pipeline_transform_with_inputs` (ABI 2.28) for evaluation row

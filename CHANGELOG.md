@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- Estimator presets. A catalog `estimator.presets` entry names the
+  parameter values with which a method reproduces a published package
+  (`fixed` conventions and overridable package `defaults`). Every method
+  that declares presets gains a generated enum parameter `preset`
+  (`none` by default). The core resolves an explicit non-default value
+  first, then the preset value, then the catalog default. An explicit value
+  equal to the catalog default counts as unset under a preset. An explicit
+  value that contradicts a fixed preset value is refused. The manifest JSON
+  lists each method's `presets` (empty otherwise). There is no C symbol
+  change. See `docs/abi/estimator_roles.md`, Presets.
+
 - `preprocessing.signal_conversion.reflectance_from_references`: `profile`
   is replaced by `clip` (`none`, the default unclipped ratio, or
   `unit_interval`, which clips the fractional result to [0, 1] before the

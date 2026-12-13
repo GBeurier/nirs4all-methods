@@ -28,6 +28,42 @@ same native implementation. A direct C procedure can also appear in the catalog.
    the caller's buffer. If the fitted state contains training rows, its export
    requires the explicit `N4M_EXPORT_ALLOW_TRAINING_ROWS` flag.
 
+## Presets
+
+A method option names a convention: an algorithm variant, a numerical rule or
+a scope rule. A catalog preset names a published package that uses a
+combination of such conventions. The catalog `estimator.presets` list declares
+each preset with its `id`, its `reference` (package, version and function), its
+`fixed` values (conventions the package hard-codes) and its `defaults` (package
+argument defaults a caller may override). A method with presets gains a
+generated enum parameter `preset`, with choices `none` (the default) and the
+preset ids. The manifest JSON publishes every method's `"presets"` array, which
+is empty for a method without presets:
+`{"id", "reference", "fixed": {name: value}, "defaults": {name: value}}`.
+
+The core resolves each parameter in this order:
+
+1. an explicit value that differs from the catalog default;
+2. otherwise the value the selected preset assigns;
+3. otherwise the explicit value or the catalog default.
+
+An explicit value equal to the catalog default therefore counts as unset under
+a preset. The generated Python and R classes send every parameter, defaults
+included, so this rule lets a preset apply through them. To run a
+package-defined procedure with an option at its catalog default, pass
+`preset="none"` with explicit options.
+
+Validation refuses an explicit value that contradicts a fixed preset value
+(`parameter 'clip' is fixed to unit_interval by preset='plantcv'`). It accepts
+an explicit value equal to the fixed value. A preset value is inert when the
+caller's other choices make its parameter inactive (`active_when`), and the
+same value sent back explicitly is also accepted. N4ME writes the resolved
+values, so a preset's values appear explicitly in the payload, and
+`n4m_estimator_get_params` returns them for a new create. Both round trips
+reproduce the estimator. For example,
+`preprocessing.signal_conversion.reflectance_from_references` with
+`preset="plantcv"` resolves `clip="unit_interval"`.
+
 Use the method's own scientific page for its output convention, observed
 comparison profiles and tolerances. The public header specifies the status,
 ownership and shape contract of each operation.
