@@ -29,6 +29,7 @@ FAMILIES = (
     "heads",
     "diagnostics",
     "sparse_local",
+    "stock_latent",
     "tensor",
     "opls",
     "press",
@@ -38,6 +39,7 @@ FAMILIES = (
     "rolling_ball",
     "kneen_pascal",
     "vip_spa",
+    "spectral_augmentation",
 )
 ARTIFACT = "model-references-v1.json"
 
