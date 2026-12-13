@@ -23,18 +23,18 @@ parity:
   references:
     - library: "pybaselines"
       version: "1.2.1"
-      function: "Baseline.beads, matched fixed iterations"
+      function: "pybaselines.Baseline.beads (baseline)"
       doi_or_url: "https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.beads.html"
   tolerances: []
   profiles:
-    - id: "beads_authors_octave_v1"
-      operation: "fit_transform"
+    - id: "published_preprocessing_v1"
+      operation: "transform"
       kind: "independent_reference"
-      reference: "Ning, Selesnick and Duval’s BEADS toolbox (2014-10-29), beads.m in GNU Octave 10.3.0."
-      scenario: "Gaussian 8 × 48, Laplace 11 × 63 and uniform 15 × 96 amplitude-scaled spectra, shared endpoint adjustment, 30 iterations."
-      output: "Complete baseline-corrected spectra."
-      metric: "Elementwise allclose with rtol 1e-7 and atol 1e-6."
-      test: "benchmarks/cross_binding/spectral_live_evidence.py:live_spectral_results"
+      scenario: "Gaussian 8 × 48, Laplace 11 × 63 and uniform 15 × 96 fixtures with lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0."
+      output: "Complete baseline inferred from native residual and returned directly by pybaselines."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10. One of three within tolerance; maximum absolute 1.32441e-3 and relative 3.09644e-4. See beads-pybaselines-sparse-rounding."
+      test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_beads_baseline"
+      reference: "pybaselines.Baseline.beads (baseline) 1.2.1."
 bench:
   bench_id: "preprocessing.baselines.beads"
   registry_entry: null
@@ -43,12 +43,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Ning, X., Selesnick, I. W. and Duval, L. (2014). Chromatogram baseline estimation and denoising using sparsity (BEADS). Chemometrics and Intelligent Laboratory Systems 139, 156–167. https://doi.org/10.1016/j.chemolab.2014.09.014"
-notes: |
-  Separate peaks and background using an iterative high-pass model with amplitude and difference
-  penalties. All three penalties must be strictly positive. To reproduce the 30-update
-  comparisons with the authors’ toolbox and pybaselines 1.2.1, use matched penalties,
-  max_iter=29 and tol=0. The native solver uses banded QR, and the pybaselines banded
-  and sparse solves agree within the declared warning bounds on these fixtures.
+notes: "The native banded-QR implementation returns the input minus its BEADS baseline. Match pybaselines at max_iter=29 and tol=0 for 30 updates. Gaussian and uniform cases are outside the strict budget."
 c_surface:
   - "n4m_transform_beads_create"
   - "n4m_transform_beads_destroy"

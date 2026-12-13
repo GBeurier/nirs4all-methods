@@ -747,35 +747,33 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "not the minimum-norm map, when n − 1 ≤ p.",
         "`n4m.domain_adaptation.standardization.DirectStandardization` and the generic role wrap "
         "`n4m_domain_adaptation_direct_standardization_*`; the SVD-based fit is in "
-        "`cpp/src/c_api/c_api_advanced.cpp`. Primary reference: pycaltransfer 0.1.8 "
-        "`ds_pc_transfer_fit` with max_ncp = rank of the centred source (PCR form of Wang et "
-        "al.), equivalent on 32 pairs with 8 to 100 channels (max abs difference 8.7e-12 within "
-        "atol 1e-12 + rtol 1e-10) except at 32 and 33 channels, where pycaltransfer inverts the "
-        "eigenvalues of the centred Gram matrix and loses digits (2 to 5 budget units from the "
-        "native, numpy.linalg.pinv and scikit-learn alike); there the native agrees with "
-        "numpy.linalg.pinv and scikit-learn LinearRegression within the budget. Secondary: "
-        "scikit-learn least squares (equivalent).",
-        "https://doi.org/10.1021/ac00023a016; https://pypi.org/project/pycaltransfer/; "
+        "`cpp/src/c_api/c_api_advanced.cpp`.",
+        "https://doi.org/10.1021/ac00023a016;"
         + _REPO
         + "cpp/src/c_api/c_api_advanced.cpp",
     ),
     "pp_dtw_align": _entry(
         "Dynamic time warping spectral alignment",
         "Sakoe & Chiba (1978), *Dynamic programming algorithm optimization for spoken word "
-        "recognition*, IEEE TASSP 26, 43–49, https://doi.org/10.1109/TASSP.1978.1163055.",
-        "A dynamic program finds a minimum-cost monotone path through pairwise sample/reference "
-        "distances. The path maps local stretches and compressions to the reference grid; "
-        "multiple matched input points are aggregated to keep a fixed output length.",
-        "Aligning spectra with nonlinear local wavelength shifts that cannot be represented "
-        "by one global offset.",
+        "recognition*, IEEE Transactions on Acoustics, Speech, and Signal Processing 26(1), "
+        "43–49, https://doi.org/10.1109/TASSP.1978.1163055.",
+        "With reference $r$ and a row $x$ of the same length, the cumulative cost is "
+        "$D(i,j)=|r_i-x_j|+\\min(D(i-1,j),D(i,j-1),D(i-1,j-1))$ over the full grid, with unit step "
+        "weights and no band constraint (the `symmetric1` step pattern of the R dtw package). The "
+        "warping path is traced back from the last cell, preferring the diagonal step on ties, then "
+        "the reference step, then the row step. Each reference index receives the mean of the row "
+        "values the path maps to it, so the output has the reference's length.",
+        "Aligning spectra with nonlinear local wavelength shifts that cannot be represented by one "
+        "global offset.",
         "Unconstrained DTW can align unrelated bands and is quadratic in spectrum length. "
-        "Amplitude differences affect the path, and the result depends on the reference.",
-        "`n4m.transform.alignment.DynamicTimeWarpingAlignment` wraps "
-        "`n4m_transform_dtw_align_*`; the native path computation is in "
-        "`cpp/src/c_api/c_api_advanced.cpp`.",
+        "Amplitude differences affect the path, and the result depends on the reference. The "
+        "reference and the rows must have the same number of channels. Exact ties between "
+        "equal-cost paths are resolved by the order above. The published comparison uses unique "
+        "paths.",
+        "`n4m.transform.alignment.DynamicTimeWarpingAlignment` wraps `n4m_transform_dtw_align_*`; "
+        "the native path computation is in `cpp/src/c_api/c_api_advanced.cpp`.",
         "https://doi.org/10.1109/TASSP.1978.1163055; "
-        + _REPO
-        + "cpp/src/c_api/c_api_advanced.cpp",
+        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp",
     ),
     "pp_emsc": _entry(
         "Extended multiplicative scatter correction (EMSC)",
@@ -806,28 +804,28 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_epo": _entry(
         "External parameter orthogonalization (EPO)",
-        "Roger, Chauchard & Bellon-Maurel (2003), *EPO-PLS external parameter "
-        "orthogonalisation of PLS application to temperature-independent measurement of "
-        "sugar content of intact fruits*, Chemometrics and Intelligent Laboratory Systems "
-        "66, 191–204, https://doi.org/10.1016/S0169-7439(03)00051-0.",
-        "EPO estimates the leading right singular vectors $P$ of a nuisance difference "
-        "matrix $D$ and applies $(X-m)(I-PP^T)+m$. Here $m$ is the calibration mean when "
-        "`scale` is enabled and zero otherwise. Groups mode forms $D$ by subtracting each "
-        "sample's group mean from its repeated spectra. Regression mode estimates a single "
-        "direction from the regression of X on a measured external parameter.",
-        "Removing measured instrument, temperature, moisture, or batch variation before a "
-        "calibration is fitted.",
-        "The nuisance experiment must span unwanted variation without confounding analyte "
-        "signal. Removing too many components deletes predictive information; EPO is "
-        "stateful and must be fit within validation folds.",
-        "The generic role accepts `differences='groups'` with group codes and optional "
-        "`y`. Regression mode requires `y` and takes the measured values from "
-        "`external_parameter` when supplied or a univariate `y` otherwise. The Python "
-        "handle also accepts an explicit difference matrix. New rows use the fitted "
-        "projection, including when a regression transform receives `external_parameter`.",
+        "Roger, Chauchard & Bellon-Maurel (2003), *EPO–PLS external parameter orthogonalisation of "
+        "PLS application to temperature-independent measurement of sugar content of intact fruits*, "
+        "Chemometrics and Intelligent Laboratory Systems 66(2), 191–204, "
+        "https://doi.org/10.1016/S0169-7439(03)00051-0.",
+        "EPO estimates the leading right singular vectors $P$ of a nuisance difference matrix $D$ and "
+        "applies $(X-m)(I-PP^T)+m$. Here $m$ is the calibration mean when `scale` is enabled and zero "
+        "otherwise. Groups mode forms $D$ by subtracting each sample's group mean from its repeated "
+        "spectra. Regression mode estimates a single direction from the regression of X on a measured "
+        "external parameter.",
+        "Removing measured instrument, temperature, moisture, or batch variation before a calibration "
+        "is fitted.",
+        "The nuisance experiment must span unwanted variation without confounding analyte signal. "
+        "Removing too many components deletes predictive information; EPO is stateful and must be fit "
+        "within validation folds.",
+        "The generic role accepts `differences='groups'` with group codes and optional `y`. "
+        "Regression mode requires `y` and takes the measured values from `external_parameter` "
+        "when supplied or a univariate `y` otherwise. The Python handle also accepts an explicit "
+        "difference matrix. New rows use the fitted projection, including when a regression "
+        "transform receives `external_parameter`. Paper-derived analytic witness: "
+        "`bindings/python/tests/test_epo_roger.py`.",
         "https://doi.org/10.1016/S0169-7439(03)00051-0; "
-        + _REPO
-        + "cpp/src/core/preprocessing/orthogonalization/epo.c",
+        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/epo.c",
     ),
     "pp_fck_static": _entry(
         "Static fractional convolutional-kernel bank",
@@ -1019,13 +1017,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "window with the opposite shift sign and differ from this definition.",
         "`n4m.transform.alignment.IcoshiftAlignment` and the generic role use "
         "`n4m_transform_icoshift_align_*`; the interval search is in "
-        "`cpp/src/c_api/c_api_advanced.cpp`. Primary reference: the authors' icoshift.m 3.0 under "
-        "GNU Octave 10.3, explicit equal intervals, n = `max_shift`, options [0 1 0 NaN 0 0], with "
-        "Octave's ifft given MATLAB's documented real result for conjugate-symmetric input; "
-        "identical output (max abs difference 0) on the campaign cases, Gaussian-peak and "
-        "random-walk spectra. Secondaries: the SciPy correlate composition of the same rule "
-        "(equivalent) and pyicoshift 0.0.3 (known divergence: it leaves a shorter last interval "
-        "unshifted and selects other shifts on smooth random-walk spectra).",
+        "`cpp/src/c_api/c_api_advanced.cpp`.",
         "https://doi.org/10.1016/j.jmr.2009.11.012; "
         "https://sid.erda.dk/share_redirect/ahniduE2Fz/icoshift%203.0.zip; "
         + _REPO
@@ -1405,23 +1397,40 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "https://www.cerealsgrains.org/publications/cc/backissues/1984/Documents/61_158.pdf",
     ),
     "pp_osc": _entry(
-        "Orthogonal signal correction (OSC)",
-        "Wold et al. (1998), *Orthogonal signal correction of near-infrared spectra*, "
-        "Chemometrics and Intelligent Laboratory Systems 44, 175–185, "
-        "https://doi.org/10.1016/S0169-7439(98)00109-9.",
-        "OSC extracts directions in $X$ with high variance constrained to be orthogonal to "
-        "the response $Y$, then removes their score-loading reconstructions from $X$. The "
-        "native fit repeats this deflation for `n_components`, optionally after scaling.",
-        "Supervised removal of structured spectral variation known to be unrelated to the "
-        "calibration target.",
+        "Orthogonal signal correction (O-PLS orthogonal filter)",
+        "Trygg & Wold (2002), *Orthogonal projections to latent structures (O-PLS)*, Journal of "
+        "Chemometrics 16(3), 119–128, https://doi.org/10.1002/cem.695. The earlier orthogonal signal "
+        "correction of Wold, Antti, Lindgren & Öhman (1998), *Orthogonal signal correction of "
+        "near-infrared spectra*, Chemometrics and Intelligent Laboratory Systems 44(1–2), 175–185, "
+        "https://doi.org/10.1016/S0169-7439(98)00109-9, is the historical method; it is not the "
+        "algorithm implemented here.",
+        "For a univariate response $y$, with $X$ and $y$ centred and scaled when `scale=True`, the "
+        "predictive weight is $w=X^{T}y/\\lVert X^{T}y\\rVert$. Each orthogonal component takes the "
+        "score $t=Xw$ and loading $p=X^{T}t/(t^{T}t)$, removes the part of $p$ along $w$ to give "
+        "$w_\\perp=(p-(p^{T}w)w)/\\lVert\\cdot\\rVert$, then $t_\\perp=Xw_\\perp$, "
+        "$p_\\perp=X^{T}t_\\perp/(t_\\perp^{T}t_\\perp)$, and deflates $X\\leftarrow X-t_\\perp "
+        "p_\\perp^{T}$. The weights and loadings of the retained components are stored; a new row is "
+        "deflated by the same sequence ($t_\\perp=xw_\\perp$, $x\\leftarrow x-t_\\perp p_\\perp$) and "
+        "returned on the input scale. At most $\\min(n_{features}-1,\\,n_{samples}-2)$ components are "
+        "fitted, and fitting stops early when a direction vanishes.",
+        "Supervised removal of structured spectral variation known to be unrelated to the calibration "
+        "target.",
         "OSC uses the response and therefore must be fit inside every validation fold. If the "
         "calibration set is small or confounded, it can remove transferable analyte signal; "
-        "component count needs validation.",
-        "`n4m.transform.orthogonalization.OSC` wraps `n4m_transform_osc_*`; supervised "
-        "component extraction and deflation are in `preprocessing/orthogonalization/osc.c`.",
-        "https://doi.org/10.1016/S0169-7439(98)00109-9; "
-        + _REPO
-        + "cpp/src/core/preprocessing/orthogonalization/osc.c",
+        "component count needs validation. With `scale=True` the columns of $X$ and $y$ are "
+        "centred and scaled by their sample standard deviation (a deviation below 1e-10 is "
+        "replaced by 1) and the corrected spectra are returned on the input scale. With "
+        "`scale=False` nothing is centred or scaled, so the filter acts on the raw, uncentred "
+        "matrix; pyopls with `scale=False` still centres; the direct comparison supplies both "
+        "implementations the same centered calibration. A centred $X$ of rank one has no "
+        "orthogonal variation: the native returns $X$ unchanged, where pyopls normalises rounding "
+        "noise. The response must be univariate, a response with no covariance with $X$ is "
+        "refused, and the operator is not invertible.",
+        "`n4m.transform.orthogonalization.OSC` wraps `n4m_transform_osc_*`; the O-PLS component "
+        "extraction and deflation are in `preprocessing/orthogonalization/osc.c`.",
+        "https://doi.org/10.1002/cem.695; https://doi.org/10.1016/S0169-7439(98)00109-9; "
+        "https://github.com/BiRG/pyopls; "
+        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/osc.c",
     ),
     "pp_pct_to_frac": _entry(
         "Percent-to-fraction signal conversion",
@@ -1442,24 +1451,31 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_piecewise_direct_standardization": _entry(
         "Piecewise direct standardization (PDS)",
-        "Bouveresse & Massart (1996), *Improvement of the piecewise direct standardization "
-        "procedure for the transfer of NIR spectra for multivariate calibration*, "
-        "Chemometrics and Intelligent Laboratory Systems 32, 201–213, "
-        "https://doi.org/10.1016/0169-7439(95)00074-7.",
-        "For target wavelength $j$, PDS fits a local affine regression from a source window "
-        "around $j$ to the paired target value at $j$. The fitted local coefficients form a "
-        "banded transfer map; optional ridge regularization stabilizes each window solve.",
-        "Instrument transfer when wavelength-local response differences make one dense global "
-        "DS map unnecessarily flexible.",
-        "Requires aligned paired standards. Window width trades locality against conditioning; "
-        "edge windows differ in size and local linear maps cannot correct nonlinear detector "
-        "effects.",
+        "Bouveresse & Massart (1996), *Improvement of the piecewise direct standardisation procedure "
+        "for the transfer of NIR spectra for multivariate calibration*, Chemometrics and Intelligent "
+        "Laboratory Systems 32(2), 201–213, https://doi.org/10.1016/0169-7439(95)00074-7. The direct "
+        "standardization it extends is Wang, Veltkamp & Kowalski (1991), *Multivariate instrument "
+        "standardization*, Analytical Chemistry 63(23), 2750–2756, "
+        "https://doi.org/10.1021/ac00023a016; the piecewise variant applied to NIR spectrometers is "
+        "described in Wang & Kowalski (1992), *Calibration Transfer and Measurement Stability of "
+        "Near-Infrared Spectrometers*, Applied Spectroscopy 46(5), 764–771, "
+        "https://doi.org/10.1366/0003702924124808.",
+        "For target channel $j$, the paired target values are regressed by least squares, with an "
+        "intercept (`fit_intercept`) and optional `ridge`, on the source channels of the window "
+        "$[j-h,\\,j+h]$ with $h=\\lfloor \\mathrm{window\\_size}/2\\rfloor$, clipped at the spectrum ends. "
+        "The local coefficients form a banded transfer map applied to new source spectra.",
+        "Instrument transfer when wavelength-local response differences make one dense global DS map "
+        "unnecessarily flexible.",
+        "Requires aligned paired standards. Window width trades locality against conditioning; edge "
+        "windows differ in size and local linear maps cannot correct nonlinear detector effects. An "
+        "even `window_size` spans `window_size + 1` channels. The agreement with the published "
+        "implementation below holds for odd `window_size` and windows of at most n_pairs − 1 "
+        "channels.",
         "`n4m.domain_adaptation.standardization.PiecewiseDirectStandardization` uses "
         "`n4m_domain_adaptation_piecewise_direct_standardization_*`; window regressions are "
         "implemented in `cpp/src/c_api/c_api_advanced.cpp`.",
         "https://doi.org/10.1016/0169-7439(95)00074-7; "
-        + _REPO
-        + "cpp/src/c_api/c_api_advanced.cpp",
+        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp",
     ),
     "pp_piecewise_msc": _entry(
         "Piecewise multiplicative scatter correction",
@@ -1554,12 +1570,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "counts are per point and must not use `spectral_density`; radiance and irradiance "
         "per unit wavelength must. The converted grid is no longer evenly spaced. Axis "
         "values must be finite, positive and distinct.",
-        "The native `preprocessing.resampling.axis_unit_conversion` transformer is exposed "
-        "as AxisUnitConversion in Python and JS and as n4m_axis_unit_conversion in R; its "
-        "state is the source axis and the converted axis is the fit result entry `axis` "
-        "(project 1.5.2, ABI 2.24.0 unchanged). External-reference parity: axis values within "
-        "3e-16 relative of astropy `spectral()` and densities within 7e-16 of astropy "
-        "`spectral_density()` for all six unit pairs.",
+        "The native `preprocessing.resampling.axis_unit_conversion` transformer is exposed as "
+        "AxisUnitConversion in Python and JS and as n4m_axis_unit_conversion in R; its state is "
+        "the source axis and the converted axis is the fit result entry `axis` (project 1.5.2, "
+        "ABI 2.24.0 unchanged).",
         "https://doi.org/10.1039/9781847557889; "
         + _REPO
         + "cpp/src/core/preprocessing/resampling/axis_unit_conversion.cpp; "
@@ -1824,25 +1838,22 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_to_absorbance": _entry(
         "Reflectance/transmittance-to-absorbance conversion",
-        "Beer (1852), *Bestimmung der Absorption des rothen Lichts in farbigen "
-        "Flüssigkeiten*, Annalen der Physik 162, 78–88, "
-        "https://doi.org/10.1002/andp.18521620505.",
-        "Percent inputs are first divided by 100, then the operator computes "
-        "$A=-\\log_{10}(\\max(R,\\epsilon))$ with a positive floor. Use `epsilon=0` for "
-        "unfloored Astropy Dex with the sign reversed. Zero gives positive infinity and negative input gives NaN.",
-        "Converting reflectance or transmittance into a log scale closer to additive optical "
-        "density before calibration.",
-        "The transform assumes correct input units and positive signals. Clipping hides invalid "
-        "measurements, and reflectance absorbance is an empirical pseudo-absorbance rather than "
-        "a guaranteed Beer–Lambert quantity.",
-        "`n4m.transform.signal_conversion.ToAbsorbance` uses "
-        "`n4m_transform_to_absorbance_*`; unit handling and guards are in "
-        "`signal_conversion/to_absorbance.c`. "
-        "External-reference parity (project 1.5.2, parity/spectral_conversions): "
-        "photobiology `T2A` within 3e-15 relative.",
+        "Beer (1852), *Bestimmung der Absorption des rothen Lichts in farbigen Flüssigkeiten*, "
+        "Annalen der Physik 162(5), 78–88, https://doi.org/10.1002/andp.18521620505.",
+        "Percent inputs are first divided by 100. The operator then computes "
+        "$A=-\\log_{10}(\\max(v,\\epsilon))$ on the fraction $v$, flooring values below `epsilon` "
+        "(negative values included) before the logarithm. `clip_negative` is kept for compatibility "
+        "and does not change the result, because the floor applies in either setting.",
+        "Converting reflectance or transmittance into a log scale closer to additive optical density "
+        "before calibration.",
+        "The transform assumes correct input units and positive signals. The floor hides invalid "
+        "measurements: a zero or negative signal returns the finite absorbance of `epsilon`, not an "
+        "error. Reflectance absorbance is an empirical pseudo-absorbance rather than a guaranteed "
+        "Beer–Lambert quantity.",
+        "`n4m.transform.signal_conversion.ToAbsorbance` uses `n4m_transform_to_absorbance_*`; "
+        "unit handling and guards are in `signal_conversion/to_absorbance.c`.",
         "https://doi.org/10.1002/andp.18521620505; "
-        + _REPO
-        + "cpp/src/core/preprocessing/signal_conversion/to_absorbance.c",
+        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/to_absorbance.c",
     ),
     "pp_correlation_weighted_snv": _entry(
         "Correlation-weighted SNV",

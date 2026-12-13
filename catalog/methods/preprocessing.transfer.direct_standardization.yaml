@@ -21,10 +21,22 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "ds-specproc-rank-cutoff"
+  references:
+    - library: "specProc"
+      version: "0.9.0"
+      function: "specProc::ds + predict"
+      doi_or_url: "https://cran.r-project.org/web/packages/specProc/refman/specProc.html"
   tolerances: []
   profiles:
+    - id: "published_preprocessing_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      scenario: "32 transfer pairs and five held-out source rows, with exact and noisy targets."
+      output: "Complete held-out array."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10. Six of six pass; maximum absolute 1.13687e-13 and relative 1.80429e-12."
+      test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_transfer"
+      reference: "specProc::ds + predict 0.9.0."
     - id: "linear_witness_v1"
       operation: "fit_transform"
       kind: "analytic_witness"
@@ -33,22 +45,6 @@ parity:
       output: "Both outputs match the planted affine map; wrong input width is refused."
       metric: "Absolute and relative tolerance 1e-12; exact SHAPE_MISMATCH status."
       test: "bindings/python/tests/test_catalog_linear_profiles.py:test_standardization_recovers_multivariate_affine_instrument_map"
-    - id: "published_reference_pycaltransfer_v1"
-      operation: "fit_transform"
-      kind: "independent_reference"
-      reference: "Primary reference: pycaltransfer 0.1.8 caltransfer.ds_pc_transfer_fit (Python 3.11, scikit-learn 1.2.2, numpy 1.26.4) with max_ncp = rank of the centred source; offset a = mean(target) - F' mean(source)."
-      scenario: "32 paired rows, 8, 12, 30, 31, 40, 50 and 100 channels (full-rank and minimum-norm regimes), planted affine map with and without noise, five Laplace held-out rows."
-      output: "Held-out source rows mapped to the target instrument."
-      metric: "Per-element atol 1e-12 + rtol 1e-10; measured max abs difference 8.7e-12, worst ratio 0.41. At 32 and 33 channels the comparison is with numpy.linalg.pinv and scikit-learn LinearRegression (pycaltransfer's Gram eigenvalue inversion loses digits there)."
-      test: "benchmarks/cross_binding/tests/test_published_references_transfer.py:test_direct_standardization_matches_pycaltransfer"
-    - id: "independent_holdout_v1"
-      operation: "fit_transform"
-      kind: "independent_reference"
-      reference: "scikit-learn 1.4.2 Ridge(solver=svd, alpha=0.25, fit_intercept=False). A constant input column matches the Methods choice to penalize the intercept coefficient."
-      scenario: "Paired instruments with cross-channel transfer in tall, square and wide matrices. Normal, shifted heavy-tailed and bounded spectra, with and without the penalized intercept."
-      output: "Held-out spectra in the target instrument units."
-      metric: "Absolute tolerance 1e-7 and relative tolerance 1e-9."
-      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_direct_standardization_matches_sklearn_ridge"
 bench:
   bench_id: "preprocessing.transfer.direct_standardization"
   registry_entry: null

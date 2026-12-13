@@ -60,17 +60,32 @@ Supervised removal of structured spectral variation known to be unrelated to the
 
 ### Limits and validation
 
-OSC uses the response and therefore must be fit inside every validation fold. If the calibration set is small or confounded, it can remove transferable analyte signal; component count needs validation. With `scale=True` the columns of $X$ and $y$ are centred and scaled by their sample standard deviation (a deviation below 1e-10 is replaced by 1) and the corrected spectra are returned on the input scale. With `scale=False` nothing is centred or scaled, so the filter acts on the raw, uncentred matrix; pyopls with `scale=False` still centres, so that setting has no published reference. A centred $X$ of rank one has no orthogonal variation: the native returns $X$ unchanged, where pyopls normalises rounding noise. The response must be univariate, a response with no covariance with $X$ is refused, and the operator is not invertible.
+OSC uses the response and therefore must be fit inside every validation fold. If the calibration set is small or confounded, it can remove transferable analyte signal; component count needs validation. With `scale=True` the columns of $X$ and $y$ are centred and scaled by their sample standard deviation (a deviation below 1e-10 is replaced by 1) and the corrected spectra are returned on the input scale. With `scale=False` nothing is centred or scaled, so the filter acts on the raw, uncentred matrix; pyopls with `scale=False` still centres; the direct comparison supplies both implementations the same centered calibration. A centred $X$ of rank one has no orthogonal variation: the native returns $X$ unchanged, where pyopls normalises rounding noise. The response must be univariate, a response with no covariance with $X$ is refused, and the operator is not invertible.
 
 ### Implementation
 
-`n4m.transform.orthogonalization.OSC` wraps `n4m_transform_osc_*`; the O-PLS component extraction and deflation are in `preprocessing/orthogonalization/osc.c`. Primary reference: Python `pyopls.OPLS` (pyopls 20.3.post1, BiRG at Wright State University; the O-PLS orthogonal filter of Trygg and Wold, stated equal to the libPLS MATLAB code), `scale=True`, output returned on the input scale: max abs difference 1e-13 (budget ratio 0.014, atol 1e-12 + rtol 1e-10) for one to three components on the three campaign scenarios; domain `scale=True` and a centred rank above `n_components`. Secondary reference: scikit-learn PLS1 weights and loadings with least squares (the former primary), `equivalent`. R `mt::osc_wold` and `specProc::osc` implement other Wold variants and mdatools has no OSC, so none was used. Parity test: `benchmarks/cross_binding/tests/test_published_references_orthogonalization.py::test_osc_matches_pyopls`.
+`n4m.transform.orthogonalization.OSC` wraps `n4m_transform_osc_*`; the O-PLS component extraction and deflation are in `preprocessing/orthogonalization/osc.c`.
 
 The ABI-2 implementation is the `n4m_transform_osc_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
 https://doi.org/10.1002/cem.695; https://doi.org/10.1016/S0169-7439(98)00109-9; https://github.com/BiRG/pyopls; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/osc.c
+
+## Qualification
+
+Primary reference: pyopls.OPLS (centered inputs) 20.3.post1.
+Common centered X and univariate y, centered calibration rank above the number of components, and scale=False in both implementations.
+
+[Package source or manual](https://github.com/BiRG/pyopls)
+
+Direct O-PLS transform on common centered calibration. Raw-scale output after an internal autoscaling fit uses native qualification.
+
+Three centered 32 × 8 designs, one and two orthogonal components and six held-out rows.
+Complete held-out array.
+
+Elementwise atol 1e-12 + rtol 1e-10. Six of six pass; maximum absolute 5.10703e-15 and relative 5.02460e-13.
+`benchmarks/cross_binding/tests/test_s20b_published.py:test_centered_osc`
 
 
 ---

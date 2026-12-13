@@ -58,11 +58,7 @@ convergence budget for broad or overlapping peaks.
 
 ### Limits and validation
 
-At matched fixed iterations, both pybaselines paths passed the strict comparison on Laplace
-data. Gaussian and uniform fixtures were numerically equivalent within absolute warning
-bounds of 3.62e-7 and 1.325e-3 respectively. Iteration amplifies arithmetic differences
-between the solvers. See the [primary toolbox study](../parity/beads_solver_sensitivity.md)
-and the <a href="../divergence-register.html#beads-pybaselines-sparse-rounding">pybaselines solver divergence</a>.
+Laplace passes at the strict budget. Gaussian and uniform fail, with maximum absolute baseline errors of 3.62e-7 and 1.32441e-3.
 
 ### Implementation
 
@@ -70,23 +66,28 @@ The BEADS transformer fits each trace independently and returns the baseline-cor
 signal. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/beads.c).
 
-The primary is the authors' MATLAB BEADS toolbox dated 2014-10-29, run in GNU Octave 10.3.
-The settings to replay the comparison in n4m are `lam_0=0.15`, `lam_1=0.5`, `lam_2=0.5`,
-`max_iter=29`, and `tol=0`. The solver counts from zero through `max_iter`, giving 30
-updates with early stopping disabled. All three penalties must be strictly positive.
-The native fixed settings are filter order 1, cutoff 0.005, asymmetry ratio 6,
-L1_v2 penalties and endpoint-parabola preprocessing.
-
-Use those same n4m settings for secondary pybaselines 1.2.1, with the corresponding
-penalties, cutoff and fixed-iteration controls and parabola enabled in pybaselines. The
-native role always uses banded QR. The package uses LAPACK banded solves with Numba available
-and sparse LU otherwise. There is no native solver switch.
+The native banded QR profile uses lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0. The direct pybaselines 1.2.1 baseline comparison enables fit_parabola and uses 30 fixed updates.
 
 The ABI-2 implementation is the `n4m_transform_beads_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
 https://doi.org/10.1016/j.chemolab.2014.09.014; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/beads.c
+
+## Qualification
+
+Primary reference: pybaselines.Baseline.beads (baseline) 1.2.1.
+Parabola enabled, filter order 1, cutoff 0.005, asymmetry 6, three positive penalties and 30 fixed updates.
+
+[Package source or manual](https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.beads.html)
+
+Direct baseline field from stock pybaselines. The native baseline is input minus the returned residual. The Gaussian and uniform cases fail the strict budget.
+
+Gaussian 8 × 48, Laplace 11 × 63 and uniform 15 × 96 fixtures with lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0.
+Complete baseline inferred from native residual and returned directly by pybaselines.
+
+Elementwise atol 1e-12 + rtol 1e-10. One of three within tolerance; maximum absolute 1.32441e-3 and relative 3.09644e-4. See beads-pybaselines-sparse-rounding.
+`benchmarks/cross_binding/tests/test_s20b_published.py:test_beads_baseline`
 
 
 ---

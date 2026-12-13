@@ -2304,31 +2304,6 @@
    "compatibility_status": "reproducible-on-domain"
   },
   {
-   "id": "absorbance-astropy-unfloored-dex",
-   "method_id": "preprocessing.signal_conversion.to_absorbance",
-   "implementation_kind": "third-party",
-   "implementation": {
-    "package": "Astropy",
-    "version": "7.2.0",
-    "function": "units.Dex",
-    "language": "Python"
-   },
-   "cited_paper": null,
-   "aspect": "transmittance floor",
-   "nature": "default",
-   "announced": true,
-   "announcement": "Astropy logarithmic units guide, Dex and dimensionless conversion examples; API DexUnit.from_physical. https://docs.astropy.org/en/stable/units/logarithmic_units.html",
-   "paper_rule": "Absorbance is minus the base-10 logarithm of transmittance. Methods floors the fraction at positive epsilon by default.",
-   "implemented_rule": "Stock Dex takes an unfloored base-10 logarithm. Negate the result to obtain absorbance.",
-   "native_compatibility": {
-    "epsilon": 0.0
-   },
-   "magnitude": "With T=1e-14 the default returns 10 and stock returns 14, max finite absolute difference 4. At T=0 or T<0 the default gives 10 while stock gives +Inf or NaN. epsilon=0 reproduces the finite outputs to budget and the non-finite classifications exactly.",
-   "reproduction": "benchmarks/cross_binding/tests/test_absorbance_dex.py",
-   "reference_id": "python-astropy-units-dimensionless-to-dex",
-   "compatibility_status": "reproducible"
-  },
-  {
    "id": "mbpls-multiblock-covariance-scaling",
    "method_id": "models.multiblock.mb_pls",
    "implementation_kind": "third-party",
@@ -2596,30 +2571,6 @@
    "reference_id": "r-authors-airpls-r",
    "compatibility_requirement": "Use difference_order=0 for auto (the R default is order 1) and set max_iter to R's itermax minus one. Order above 2 and strict equivalence on ill-conditioned paths would need the wider R sparse penalty and matched factorization and accumulation.",
    "compatibility_status": "reproducible-on-domain"
-  },
-  {
-   "id": "beads-pybaselines-sparse-rounding",
-   "method_id": "preprocessing.baselines.beads",
-   "implementation_kind": "third-party",
-   "implementation": {
-    "package": "pybaselines",
-    "version": "1.2.1",
-    "function": "Baseline.beads",
-    "language": "Python"
-   },
-   "cited_paper": "https://doi.org/10.1016/j.chemolab.2014.09.014",
-   "aspect": "banded and sparse solver rounding",
-   "nature": "algorithmic-choice",
-   "announced": false,
-   "announcement": "Baseline.beads API, Notes and References. https://pybaselines.readthedocs.io/en/stable/generated/api/pybaselines.Baseline.beads.html",
-   "paper_rule": "BEADS iterates weighted solves with the matched regularization, initial endpoint adjustment and high-pass filter.",
-   "implemented_rule": "With Numba available pybaselines dispatches to LAPACK banded solves; without it the same public function dispatches to sparse LU. The two round differently and high amplitudes amplify the difference.",
-   "native_compatibility": null,
-   "magnitude": "Gaussian/Laplace/uniform maximum absolute differences: stock banded 3.616681e-7 / 1.088105e-15 / 1.324405e-3; sparse 2.706894e-7 / 1.428979e-15 / 8.003874e-4. Laplace passes strictly in both routes.",
-   "reproduction": "benchmarks/cross_binding/spectral_live_evidence.py: beads_input(profile), BEADS_PARAMS, native_beads and pybaselines_beads",
-   "reference_id": "python-pybaselines-baseline-beads",
-   "compatibility_requirement": "For the matched 30-update warning-bound comparison, use lam_0=0.15, lam_1=0.5, lam_2=0.5, max_iter=29 and tol=0. All three penalties must be strictly positive. The high-amplitude system is ill-conditioned and additional solver rounding is amplified.",
-   "compatibility_status": "equivalent-within-warning-bound"
   },
   {
    "id": "bipls-mdatools-backward-path",
@@ -4717,6 +4668,340 @@
    "magnitude": "FAIL in both cases at the common budget. Max absolute 8.94e-8, max relative 5.84e-8. Casting final native results to float32 matches imgaug exactly.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_random_x_op",
    "implementation_kind": "third-party"
+  },
+  {
+   "id": "dtw-dtaidistance-default-cost",
+   "method_id": "preprocessing.alignment.dtw_align",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "DTAIDistance",
+    "version": "2.4.0",
+    "function": "dtaidistance.dtw.warp",
+    "language": "Python"
+   },
+   "reference_id": "python-dtaidistance-dtw-warp",
+   "cited_paper": "https://doi.org/10.1109/TASSP.1978.1163055",
+   "aspect": "local path cost",
+   "nature": "default",
+   "announced": true,
+   "announcement": "DTWSettings documents both squared Euclidean and Euclidean inner distances. https://dtaidistance.readthedocs.io/en/latest/modules/dtw.html",
+   "paper_rule": "Methods sums scalar absolute differences along the unit-step path.",
+   "implemented_rule": "DTAIDistance defaults to squared Euclidean inner distance.",
+   "native_compatibility": {
+    "inner_dist": "euclidean"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "All three unique-path profiles agree exactly with the selected cost.",
+   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_dtw_warp"
+  },
+  {
+   "id": "icoshift-stock-octave-ifft",
+   "method_id": "preprocessing.alignment.icoshift_align",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "University of Copenhagen icoshift",
+    "version": "3.0",
+    "function": "Authors' icoshift.m",
+    "language": "GNU Octave"
+   },
+   "reference_id": "octave-authors-icoshift-3-0",
+   "cited_paper": "https://doi.org/10.1016/j.jmr.2009.11.012",
+   "aspect": "runtime lag selection",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Authors' icoshift 3.0 usage lists interval and shift options but does not state this Octave behavior. https://sid.erda.dk/share_redirect/ahniduE2Fz/icoshift%203.0.zip",
+   "paper_rule": "Methods maximizes the real cross-correlation with the paper's interval layout.",
+   "implemented_rule": "The authors' stock code can pass complex inverse-FFT outputs to Octave max, which ranks complex values by magnitude.",
+   "native_compatibility": null,
+   "compatibility_status": "not-reproducible-yet",
+   "magnitude": "Three of four fail; maximum absolute 7.0602623 and relative 240.65312.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_alignment.py::test_icoshift_matches_the_authors_code",
+   "compatibility_requirement": "An Octave-magnitude lag-selection profile has not been implemented. MATLAB was not measured."
+  },
+  {
+   "id": "beads-pybaselines-sparse-rounding",
+   "method_id": "preprocessing.baselines.beads",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "pybaselines",
+    "version": "1.2.1",
+    "function": "pybaselines.Baseline.beads (baseline)",
+    "language": "Python"
+   },
+   "reference_id": "python-pybaselines-baseline-beads",
+   "cited_paper": "https://doi.org/10.1016/j.chemolab.2014.09.014",
+   "aspect": "banded and sparse solver rounding",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Baseline.beads documents options and baseline outputs, but omits this solver dispatch and its rounding. https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.beads.html",
+   "paper_rule": "Methods uses a banded QR solve for fixed-iteration BEADS.",
+   "implemented_rule": "Stock pybaselines 1.2.1 uses banded or sparse solves according to its available dependencies.",
+   "native_compatibility": null,
+   "compatibility_status": "not-reproducible-yet",
+   "magnitude": "At the strict budget only Laplace passes. Gaussian and uniform maximum absolute errors 3.61668e-7 and 1.32441e-3.",
+   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_beads_baseline",
+   "compatibility_requirement": "No solver-compatibility switch is available. The comparison uses matched penalties and 30 fixed iterations."
+  },
+  {
+   "id": "flexible-svd-sklearn-sign",
+   "method_id": "preprocessing.feature_selection.flexible_svd",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "function": "sklearn.decomposition.TruncatedSVD (direct scores)",
+    "language": "Python"
+   },
+   "reference_id": "python-sklearn-decomposition-truncatedsvd",
+   "cited_paper": "https://doi.org/10.1007/BF02288367",
+   "aspect": "singular-vector sign orientation",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The TruncatedSVD Notes document sign indeterminacy. https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.TruncatedSVD.html",
+   "paper_rule": "Either orientation represents the same truncated SVD; Methods orients by left vectors.",
+   "implemented_rule": "scikit-learn ARPACK orients by right vectors.",
+   "native_compatibility": null,
+   "compatibility_status": "not-reproducible-yet",
+   "magnitude": "Direct held-out scores fail on two cases, maximum absolute 4.96375 and relative 2.",
+   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_integer_svd",
+   "compatibility_requirement": "A native right-vector orientation option is required for direct signed scores."
+  },
+  {
+   "id": "epo-chemotools-calibration-centering",
+   "method_id": "preprocessing.orthogonalization.epo",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "chemotools",
+    "version": "0.0.0+c7a53094c3",
+    "function": "chemotools.projection.ExternalParameterOrthogonalization",
+    "language": "Python"
+   },
+   "reference_id": "python-chemotools-grouped-epo",
+   "cited_paper": "https://doi.org/10.1016/S0169-7439(03)00051-0",
+   "aspect": "centering and nuisance design",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The chemotools fit and transform documentation describes the training mean and sample_ids groups. https://chemotools.org/methods/generated/chemotools.projection.ExternalParameterOrthogonalization.html",
+   "paper_rule": "Methods offers centered and uncentered group projections in addition to its regression mode.",
+   "implemented_rule": "chemotools removes grouped nuisance variation with the calibration mean subtracted and restored.",
+   "native_compatibility": {
+    "differences": "groups",
+    "scale": true
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Six of six, max absolute 4.41869e-14, relative 5.70555e-12.",
+   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_grouped_epo"
+  },
+  {
+   "id": "osc-pyopls-normalized-output",
+   "method_id": "preprocessing.orthogonalization.osc",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "pyopls",
+    "version": "20.3.post1",
+    "function": "pyopls.OPLS (centered inputs)",
+    "language": "Python"
+   },
+   "reference_id": "python-pyopls-opls",
+   "cited_paper": "https://doi.org/10.1002/cem.695",
+   "aspect": "calibration centering and output scale",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The public transform example compares OPLS output against mean-centered X. https://github.com/BiRG/pyopls",
+   "paper_rule": "Methods scale=True returns corrected spectra on the original input scale; its unscaled profile leaves the supplied coordinates untouched.",
+   "implemented_rule": "pyopls always centers and can autoscale, then returns the corrected values in those coordinates.",
+   "native_compatibility": {
+    "scale": false,
+    "input_domain": "Common centered calibration X and y."
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Six of six centered cases, absolute 5.10703e-15 and relative 5.02460e-13.",
+   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_centered_osc",
+   "compatibility_requirement": "An explicit normalized-output option would be needed for matching an internal autoscaling fit on raw data."
+  },
+  {
+   "id": "axis-astropy-wavenumber-density-domain",
+   "method_id": "preprocessing.resampling.axis_unit_conversion",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "Astropy",
+    "version": "7.2.0",
+    "function": "astropy.units.spectral (direct quantity conversion)",
+    "language": "Python"
+   },
+   "reference_id": "python-astropy-units-spectral-physical-axis-conversion",
+   "cited_paper": null,
+   "aspect": "spectral-density units",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The spectral-density equivalency lists wavelength and frequency flux-density pairs. https://docs.astropy.org/en/stable/units/equivalencies.html#spectral-units",
+   "paper_rule": "Methods expresses density per declared axis unit, including wavenumber.",
+   "implemented_rule": "The audited Astropy spectral_density equivalency does not directly convert densities per spectroscopic wavenumber.",
+   "native_compatibility": {
+    "spectral_density": false,
+    "density_domain": "Direct wavelength-density units nm and um."
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Eight cases pass within budget; the old locally assembled wavenumber-density rows were retired.",
+   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_axis_conversion"
+  },
+  {
+   "id": "resampler-scipy-bounds-defaults",
+   "method_id": "preprocessing.resampling.resampler",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "SciPy",
+    "version": "1.17.1",
+    "function": "scipy.interpolate.interp1d",
+    "language": "Python"
+   },
+   "reference_id": "python-scipy-interpolate-interp1d",
+   "cited_paper": null,
+   "aspect": "out-of-grid behavior",
+   "nature": "default",
+   "announced": true,
+   "announcement": "interp1d documents bounds_error, fill_value, and midpoint behavior for nearest. https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.interp1d.html",
+   "paper_rule": "Methods defaults to zero fill with bounds_error=False.",
+   "implemented_rule": "interp1d defaults to raising for out-of-range targets unless extrapolation is requested.",
+   "native_compatibility": {
+    "bounds_error": true
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Matched explicit fill and nearest midpoint compare exactly.",
+   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_scipy_bounds_and_nearest_midpoint"
+  },
+  {
+   "id": "normalize-sklearn-range-profile",
+   "method_id": "preprocessing.scaling.normalize",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "function": "sklearn.preprocessing.MinMaxScaler (fitted range)",
+    "language": "Python"
+   },
+   "reference_id": "python-sklearn-preprocessing-minmaxscaler",
+   "cited_paper": null,
+   "aspect": "fitted scaling mode",
+   "nature": "default",
+   "announced": true,
+   "announcement": "MinMaxScaler documents fit-time extrema, default feature_range=(0, 1) and clip=False. https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.MinMaxScaler.html",
+   "paper_rule": "Methods bounds (-1, 1) select fitted column L2; other bounds select range scaling.",
+   "implemented_rule": "MinMaxScaler always uses range scaling and defaults to (0, 1).",
+   "native_compatibility": {
+    "feature_min": 0,
+    "feature_max": 1
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Three explicit ranges including constant fit-time column; maximum absolute 2.77556e-16.",
+   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_normalize_range"
+  },
+  {
+   "id": "absorbance-chemotools-unfloored",
+   "method_id": "preprocessing.signal_conversion.to_absorbance",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "chemotools",
+    "version": "0.0.0+c7a53094c3",
+    "function": "chemotools.physics.IntensityConversion (transmittance to absorbance)",
+    "language": "Python"
+   },
+   "reference_id": "python-chemotools-to-absorbance",
+   "cited_paper": "https://doi.org/10.1002/andp.18521620505",
+   "aspect": "transmittance floor",
+   "nature": "default",
+   "announced": true,
+   "announcement": "IntensityConversion documents the logarithmic conversion and the warnings for nonpositive transmittance. https://chemotools.org/methods/generated/chemotools.physics.IntensityConversion.html",
+   "paper_rule": "Methods floors fractions at epsilon when it is positive.",
+   "implemented_rule": "Stock chemotools applies −log10 directly; zero gives positive infinity and negative input gives NaN.",
+   "native_compatibility": {
+    "is_percent": false,
+    "epsilon": 0
+   },
+   "compatibility_status": "reproducible",
+   "magnitude": "At fraction 1e-14 the native default returns 10 and stock returns 14. Explicit epsilon=0 matches finite outputs and nonfinite classifications.",
+   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_absorbance_unfloored_compatibility"
+  },
+  {
+   "id": "ds-specproc-rank-cutoff",
+   "method_id": "preprocessing.transfer.direct_standardization",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "specProc",
+    "version": "0.9.0",
+    "function": "specProc::ds + predict",
+    "language": "R"
+   },
+   "reference_id": "r-specproc-ds",
+   "cited_paper": "https://doi.org/10.1021/ac00023a016",
+   "aspect": "relative singular-value cutoff",
+   "nature": "default",
+   "announced": true,
+   "announcement": "The ds help specifies tol=1e-8 relative to the largest singular value. https://cran.r-project.org/web/packages/specProc/refman/specProc.html",
+   "paper_rule": "Unregularized Methods uses the dimension-scaled binary64 rank cutoff.",
+   "implemented_rule": "Stock specProc discards singular values below its configurable relative tolerance.",
+   "native_compatibility": {
+    "fit_intercept": true,
+    "ridge": 0
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Six cells with unambiguous rank pass. At singular-value ratio 1e-10, stock drops the second direction and the held-out prediction differs by 1.0.",
+   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_ds_stock_rank_cutoff",
+   "compatibility_requirement": "Native compatibility with the package default is limited to data where both thresholds retain the same directions."
+  },
+  {
+   "id": "pds-specproc-rank-and-window",
+   "method_id": "preprocessing.transfer.piecewise_direct_standardization",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "specProc",
+    "version": "0.9.0",
+    "function": "specProc::pds + predict",
+    "language": "R"
+   },
+   "reference_id": "r-specproc-pds",
+   "cited_paper": "https://doi.org/10.1021/ac00023a016",
+   "aspect": "window radius and retained latent components",
+   "nature": "default",
+   "announced": true,
+   "announcement": "The pds help documents win, ncomp and alpha. https://cran.r-project.org/web/packages/specProc/refman/specProc.html",
+   "paper_rule": "Methods fits centered local least squares with an explicit ridge value.",
+   "implemented_rule": "specProc defaults to a radius of five and two PLS components, and can mix the global model via alpha.",
+   "native_compatibility": {
+    "fit_intercept": true,
+    "ridge": 0,
+    "window_size": "2*win+1"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Eight cases with full local rank and alpha=0; worst budget ratio 0.807.",
+   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_transfer",
+   "compatibility_requirement": "Use odd native window_size and ncomp at least the local width, with alpha=0."
+  },
+  {
+   "id": "spxy-ios-degenerate-maxima",
+   "method_id": "splitters.spxy",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "IOS",
+    "version": "65736004cf246d384de4fa52bf6e128c800f5c85",
+    "function": "IOS spxy.m",
+    "language": "GNU Octave"
+   },
+   "reference_id": "octave-ios-spxy",
+   "cited_paper": "https://doi.org/10.1016/j.talanta.2005.03.025",
+   "aspect": "calibration count and distance maxima",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The IOS source contains divisors and Ncal, but neither the repository nor the function comments warn about zero maxima or Ncal<3. https://github.com/zmzhang/IOS/blob/65736004cf246d384de4fa52bf6e128c800f5c85/spxy.m",
+   "paper_rule": "Methods derives calibration size from test_size and handles a zero distance maximum.",
+   "implemented_rule": "IOS takes Ncal explicitly, divides by both maxima, and fills its returned outputs inside the iteration starting at calibration row three.",
+   "native_compatibility": {
+    "test_size": "Use Ncal = n - ceil(n*test_size)."
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Six exact holdouts with positive maxima, no ties and at least three calibration rows.",
+   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_spxy",
+   "compatibility_requirement": "Use positive X and Y distance maxima and an unambiguous maximin sequence."
   }
  ]
 }

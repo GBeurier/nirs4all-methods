@@ -12,7 +12,7 @@ _No constructor parameters._
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_domain_adaptation_slope_bias_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L141) · [`n4m_domain_adaptation_slope_bias_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L143) · [`n4m_domain_adaptation_slope_bias_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L144) · [`n4m_domain_adaptation_slope_bias_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L150) · [`n4m_domain_adaptation_slope_bias_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L147). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_domain_adaptation_slope_bias_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L167) · [`n4m_domain_adaptation_slope_bias_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L169) · [`n4m_domain_adaptation_slope_bias_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L170) · [`n4m_domain_adaptation_slope_bias_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L176) · [`n4m_domain_adaptation_slope_bias_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L173). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -53,6 +53,27 @@ The ABI-2 implementation is the `n4m_domain_adaptation_slope_bias_*` lifecycle i
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L499-L523
+
+## Qualification
+
+Primary reference: specProc::slope_bias + predict 0.9.0.
+Single nonconstant source prediction and paired response, with slope and bias enabled.
+
+[Package source or manual](https://cran.r-project.org/web/packages/specProc/refman/specProc.html)
+
+R 4.3.3, direct package fit and S3 predict on held-out source rows.
+
+32 transfer pairs and five held-out source rows, with exact and noisy targets.
+Complete held-out array.
+
+Elementwise atol 1e-12 + rtol 1e-10. Two of two pass; maximum absolute 1.33227e-15 and relative 1.91998e-15.
+`benchmarks/cross_binding/tests/test_s20b_published.py:test_transfer`
+
+Planted independent slope and intercept per channel.
+Exact affine-correction witness.
+
+Exact comparison or explicit floating-point tolerance in the witness.
+`bindings/python/tests/test_catalog_analytic_profiles.py:test_slope_bias_applies_fitted_affine_correction`
 
 
 ---

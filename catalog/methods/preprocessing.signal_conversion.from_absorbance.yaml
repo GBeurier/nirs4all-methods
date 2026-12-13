@@ -20,15 +20,29 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "chemotools"
+      version: "0.0.0+c7a53094c3"
+      function: "chemotools.physics.IntensityConversion (absorbance to transmittance)"
+      doi_or_url: "https://chemotools.org/methods/generated/chemotools.physics.IntensityConversion.html"
   tolerances: []
+  profiles:
+    - id: "published_preprocessing_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      scenario: "Three seeded 5 × 8 arrays per direction."
+      output: "Complete held-out array."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10. Three of three pass in this direction; maximum absolute 1.11023e-16 and relative 4.28483e-16."
+      test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_absorbance"
+      reference: "chemotools.physics.IntensityConversion (absorbance to transmittance) 0.0.0+c7a53094c3."
 bench:
   bench_id: "preprocessing.signal_conversion.from_absorbance"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Beer, A. (1852). Bestimmung der Absorption des rothen Lichts in farbigen Flüssigkeiten. Annalen der Physik 162(5), 78–88. https://doi.org/10.1002/andp.18521620505"
 notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_transform_from_absorbance_create"

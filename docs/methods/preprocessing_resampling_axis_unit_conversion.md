@@ -8,7 +8,7 @@ _Namespace_: **`n4m.transform.resampling`** · _Fully-qualified_: `n4m.transform
 
 **Python (verified public re-export):** `from n4m.roles import AxisUnitConversion`
 
-**Signature:** [`AxisUnitConversion(*, source_unit = 'nm', target_unit = 'cm-1', spectral_density = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4481)
+**Signature:** [`AxisUnitConversion(*, source_unit = 'nm', target_unit = 'cm-1', spectral_density = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4933)
 
 **R (source-verified):** [`n4m_axis_unit_conversion(source_unit = "nm", target_unit = "cm-1", spectral_density = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 
@@ -47,11 +47,26 @@ Wavelengths are taken as vacuum wavelengths: no air-to-vacuum correction is appl
 
 ### Implementation
 
-The native `preprocessing.resampling.axis_unit_conversion` transformer is exposed as AxisUnitConversion in Python and JS and as n4m_axis_unit_conversion in R; its state is the source axis and the converted axis is the fit result entry `axis` (project 1.5.2, ABI 2.24.0 unchanged). External-reference parity: axis values within 3e-16 relative of astropy `spectral()` and densities within 7e-16 of astropy `spectral_density()` for all six unit pairs.
+The native `preprocessing.resampling.axis_unit_conversion` transformer is exposed as AxisUnitConversion in Python and JS and as n4m_axis_unit_conversion in R; its state is the source axis and the converted axis is the fit result entry `axis` (project 1.5.2, ABI 2.24.0 unchanged).
 
 ### Sources and provenance
 
 https://doi.org/10.1039/9781847557889; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/resampling/axis_unit_conversion.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/spectral_conversions/generate.py
+
+## Qualification
+
+Primary reference: astropy.units.spectral (direct quantity conversion) 7.2.0.
+Positive distinct axes in nm, µm and cm⁻¹; intensities permuted with the ascending target axis. Density coverage is restricted to direct nm ↔ µm unit conversion.
+
+[Package source or manual](https://docs.astropy.org/en/stable/units/equivalencies.html#spectral-units)
+
+Astropy converts quantities through its spectral equivalency; output columns are sorted with the converted axis.
+
+Unsorted four-channel axes, all six axis directions and both wavelength-density directions.
+Ascending converted axis and all reordered intensities.
+
+Elementwise atol 1e-12 + rtol 1e-10. Eight of eight pass; maximum absolute 1.81899e-12 and relative 2.16341e-16.
+`benchmarks/cross_binding/tests/test_s20b_published.py:test_axis_conversion`
 
 ## Catalog note
 

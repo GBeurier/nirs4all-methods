@@ -21,10 +21,22 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "pds-specproc-rank-and-window"
+  references:
+    - library: "specProc"
+      version: "0.9.0"
+      function: "specProc::pds + predict"
+      doi_or_url: "https://cran.r-project.org/web/packages/specProc/refman/specProc.html"
   tolerances: []
   profiles:
+    - id: "published_preprocessing_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      scenario: "32 transfer pairs and five held-out source rows, with exact and noisy targets."
+      output: "Complete held-out array."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10. Eight of eight pass; maximum absolute 1.96962e-10 and relative 4.05589e-9; worst elementwise budget ratio 0.807."
+      test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_transfer"
+      reference: "specProc::pds + predict 0.9.0."
     - id: "numerical_witness_v1"
       operation: "fit_transform"
       kind: "analytic_witness"
@@ -33,21 +45,14 @@ parity:
       output: "Expected row [13, -14]."
       metric: "Per-element absolute and relative tolerances of 1e-12 for the least-squares solve."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_piecewise_direct_standardization_window_one_is_columnwise_affine"
-    - id: "independent_holdout_v1"
-      operation: "fit_transform"
-      kind: "independent_reference"
-      reference: "scikit-learn 1.4.2 Ridge(solver=svd, alpha=0.25, fit_intercept=False) independently per band. Explicit constant columns match the Methods intercept penalty."
-      scenario: "Paired instruments in tall, square and wide matrices. Normal, shifted heavy-tailed and bounded spectra, clipped local windows of one and five bands, with and without the intercept."
-      output: "Held-out spectra in the target instrument units, including the edge bands."
-      metric: "Absolute tolerance 1e-7 and relative tolerance 1e-9."
-      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_piecewise_standardization_matches_sklearn_ridge"
 bench:
   bench_id: "preprocessing.transfer.piecewise_direct_standardization"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Wang, Y., Veltkamp, D. J. and Kowalski, B. R. (1991). Multivariate instrument standardization. Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016"
 notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
 c_surface:
   - "n4m_domain_adaptation_piecewise_direct_standardization_create"

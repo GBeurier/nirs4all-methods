@@ -55,6 +55,12 @@ SOURCES = {
             "6953fead9d6ca84f2e9ef6c41d09bf67abc1ecb194f8d45c21403245a690336b",
             "Savorani, Tomasi & Engelsen 2010, authors' MATLAB icoshift 3.0, University of Copenhagen",
         ),
+        Source(
+            "ios/spxy.m",
+            "https://raw.githubusercontent.com/zmzhang/IOS/65736004cf246d384de4fa52bf6e128c800f5c85/spxy.m",
+            "2710458edf2dc385e389c475a1f87cd5db4a424be2b35251e4c1175bd8f8eaec",
+            "IOS spxy.m at commit 65736004cf246d384de4fa52bf6e128c800f5c85",
+        ),
     )
 }
 

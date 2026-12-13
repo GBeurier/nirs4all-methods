@@ -21,10 +21,22 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "dtw-dtaidistance-default-cost"
+  references:
+    - library: "DTAIDistance"
+      version: "2.4.0"
+      function: "dtaidistance.dtw.warp"
+      doi_or_url: "https://dtaidistance.readthedocs.io/en/latest/modules/dtw.html"
   tolerances: []
   profiles:
+    - id: "published_preprocessing_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      scenario: "Widths 5, 6 and 30; the five-channel case averages a pair of source values onto the same target bin."
+      output: "Complete held-out array."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10. Three cases, all exact."
+      test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_dtw_warp"
+      reference: "dtaidistance.dtw.warp 2.4.0."
     - id: "numerical_witness_v1"
       operation: "transform"
       kind: "analytic_witness"
@@ -33,29 +45,14 @@ parity:
       output: "Exact reference plateau and interior values."
       metric: "Exact binary64 spectrum."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_dtw_recovers_a_zero_cost_plateau_warp"
-    - id: "scoped_numerical_reference_v1"
-      operation: "transform"
-      kind: "independent_reference"
-      reference: "Exhaustive monotone paths for the absolute-intensity-distance DTW objective (https://doi.org/10.1016/j.aca.2013.03.048) with NumPy per-index averaging."
-      scenario: "Four query spectra on five- and six-channel grids with unique optimum on positive-cost matches."
-      output: "Entire held-out transformed spectra."
-      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
-      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_dtw_exhaustive_absolute_distance"
-    - id: "dtw_r_dtw_v1"
-      operation: "transform"
-      kind: "independent_reference"
-      reference: "Primary reference: R 4.3.3 dtw 1.23-3 (Giorgino 2009) dtw::dtw with the symmetric1 step pattern and absolute-difference cost; each reference index takes the mean of the row values the warping path maps to it."
-      scenario: "Random rows of widths 5, 6 and 30 and smooth shifted spectra against a fixed reference."
-      output: "The complete aligned sample-by-reference-index matrix."
-      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10 (the published-reference budget)."
-      test: "benchmarks/cross_binding/tests/test_published_references_alignment.py:test_dtw_matches_r_dtw_with_unit_steps"
 bench:
   bench_id: "preprocessing.alignment.dtw_align"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Sakoe, H. and Chiba, S. (1978). Dynamic programming algorithm optimization for spoken word recognition. IEEE Transactions on Acoustics, Speech, and Signal Processing 26(1), 43–49. https://doi.org/10.1109/TASSP.1978.1163055"
 notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
 c_surface:
   - "n4m_transform_dtw_align_create"

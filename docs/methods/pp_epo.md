@@ -39,7 +39,7 @@ single regression direction of X on the measured parameter ``d``
 from n4m.domain_adaptation.orthogonalization import epo
 ```
 
-Source signature: [`epo(X, d = None, scale: bool = True, *, groups = None, n_components: int = 1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L9684).
+Source signature: [`epo(X, d = None, scale: bool = True, *, groups = None, n_components: int = 1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L9685).
 
 **R:** no current source-verified entry point was found for this catalog method.
 
@@ -65,13 +65,28 @@ The nuisance experiment must span unwanted variation without confounding analyte
 
 ### Implementation
 
-The generic role accepts `differences='groups'` with group codes and optional `y`. Regression mode requires `y` and takes the measured values from `external_parameter` when supplied or a univariate `y` otherwise. The Python handle also accepts an explicit difference matrix. New rows use the fitted projection, including when a regression transform receives `external_parameter`. Primary reference: R `rchemo::eposvd` (rchemo 0.1-4, M. Brandolini-Bunlon, B. Jaillais, J.-M. Roger and M. Lesnoff; EPO by SVD of the difference matrix, corrected = X M, as in Roger et al. 2003): max abs difference 2.5e-14 (atol 1e-12 + rtol 1e-10) for `differences='groups'`, one to three components, `scale` False and True (centred around the calibration mean), on the three campaign scenarios. Secondary references: Python `pycaltransfer.caltransfer.epo_fit` (pycaltransfer 0.1.8, which cites Roger et al. 2003 and Zeaiter et al. 2006) on the same difference rows, `equivalent` (2.5e-14); scikit-learn regression of the spectra on the measured external parameter (the former primary), `equivalent-on-domain` for `differences='regression'` with a measured external parameter and one component, a mode with no published function. A NumPy implementation written from Roger et al. 2003 is the paper-derived witness (`bindings/python/tests/test_epo_roger.py`). Parity tests: `benchmarks/cross_binding/tests/test_published_references_orthogonalization.py::test_epo_matches_rchemo_eposvd` and `benchmarks/cross_binding/tests/test_published_references_orthogonalization.py::test_epo_matches_pycaltransfer`.
+The generic role accepts `differences='groups'` with group codes and optional `y`. Regression mode requires `y` and takes the measured values from `external_parameter` when supplied or a univariate `y` otherwise. The Python handle also accepts an explicit difference matrix. New rows use the fitted projection, including when a regression transform receives `external_parameter`. Paper-derived analytic witness: `bindings/python/tests/test_epo_roger.py`.
 
 The ABI-2 implementation is the `n4m_domain_adaptation_epo_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
-https://doi.org/10.1016/S0169-7439(03)00051-0; https://CRAN.R-project.org/package=rchemo; https://pypi.org/project/pycaltransfer/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/epo.c
+https://doi.org/10.1016/S0169-7439(03)00051-0; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/orthogonalization/epo.c
+
+## Qualification
+
+Primary reference: chemotools.projection.ExternalParameterOrthogonalization 0.0.0+c7a53094c3.
+Grouped repeated observations with scale=True and a separated nuisance subspace. Uncentered projection and parameter-regression mode use native qualification.
+
+[Package source or manual](https://chemotools.org/methods/generated/chemotools.projection.ExternalParameterOrthogonalization.html)
+
+The same calibration array is passed as X and X_external with sample_ids=groups; chemotools owns grouping, fit and projection.
+
+Two seeded 48 × 30 designs with 12 groups and four repeats, one to three removed components.
+Complete held-out array.
+
+Elementwise atol 1e-12 + rtol 1e-10. Six of six pass; maximum absolute 4.41869e-14 and relative 5.70555e-12.
+`benchmarks/cross_binding/tests/test_s20b_published.py:test_grouped_epo`
 
 
 ---

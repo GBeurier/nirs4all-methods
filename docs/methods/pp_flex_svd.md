@@ -22,7 +22,7 @@ SVD with integer component selection.
 from n4m.decomposition import FlexibleSVD
 ```
 
-Source signature: [`FlexibleSVD()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/feature_extraction.py#L203).
+Source signature: [`FlexibleSVD()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/feature_extraction.py#L211).
 
 **R:** no current source-verified entry point was found for this catalog method.
 
@@ -55,6 +55,27 @@ The ABI-2 implementation is the `n4m_decomposition_flexible_svd_*` lifecycle in 
 ### Sources and provenance
 
 https://doi.org/10.1007/BF02288367; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/feature_selection/flexible_svd.c
+
+## Qualification
+
+Primary reference: sklearn.decomposition.TruncatedSVD (direct scores) 1.9.1.
+Integer component counts below the smaller matrix dimension and separated singular values. Fractional retention uses a native analytic witness.
+
+[Package source or manual](https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.TruncatedSVD.html)
+
+ARPACK with random_state=20. The direct scores preserve both packages' signs. Two stock signed-score cases fail the strict budget.
+
+Gaussian (18, 8), (8, 18) and (24, 12) calibration matrices, with respectively 3, 2 and 4 components.
+Complete held-out array.
+
+Elementwise atol 1e-12 + rtol 1e-10. One of three passes; maximum absolute 4.96375 and relative 2. See flexible-svd-sklearn-sign.
+`benchmarks/cross_binding/tests/test_s20b_published.py:test_integer_svd`
+
+A diagonal variance spectrum with a retention target of 0.8.
+One component with the known scores up to sign.
+
+Exact comparison or explicit floating-point tolerance in the witness.
+`bindings/python/tests/test_s20b_analytic_witnesses.py:test_fractional_svd_retains_only_the_dominant_variance_axis`
 
 
 ---

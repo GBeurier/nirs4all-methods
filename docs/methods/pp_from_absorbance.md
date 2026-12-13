@@ -56,6 +56,21 @@ The ABI-2 implementation is the `n4m_transform_from_absorbance_*` lifecycle in l
 
 https://doi.org/10.1002/andp.18521620505; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/from_absorbance.c
 
+## Qualification
+
+Primary reference: chemotools.physics.IntensityConversion (absorbance to transmittance) 0.0.0+c7a53094c3.
+Fractional transmittance. Finite absorbance and fractional output.
+
+[Package source or manual](https://chemotools.org/methods/generated/chemotools.physics.IntensityConversion.html)
+
+Direct fit_transform with the documented input_unit and output_unit.
+
+Three seeded 5 × 8 arrays per direction.
+Complete held-out array.
+
+Elementwise atol 1e-12 + rtol 1e-10. Three of three pass in this direction; maximum absolute 1.11023e-16 and relative 4.28483e-16.
+`benchmarks/cross_binding/tests/test_s20b_published.py:test_absorbance`
+
 
 ---
 

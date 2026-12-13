@@ -19,18 +19,30 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "normalize-sklearn-range-profile"
+  references:
+    - library: "scikit-learn"
+      version: "1.9.1"
+      function: "sklearn.preprocessing.MinMaxScaler (fitted range)"
+      doi_or_url: "https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.MinMaxScaler.html"
   tolerances: []
   profiles:
-    - id: "scoped_independent_reference_v1"
+    - id: "published_preprocessing_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "scikit-learn 1.9.1 normalize(axis=0, return_norm=True) in L2 mode and MinMaxScaler in range mode."
-      scenario: "Two training shapes with held-out rows outside the fitted ranges, default column L2 normalization and explicit [0, 1] and [-3, 6] ranges."
-      output: "Whole held-out arrays evaluated with training norms or training extrema, with extrapolation."
-      metric: "Per-element absolute tolerance 2e-12 and relative tolerance 2e-11."
-      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_normalize_sklearn"
+      scenario: "Three ranges with a constant training column and held-out rows outside the fitted ranges."
+      output: "Complete held-out array."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10. Three of three pass; maximum absolute 2.77556e-16. The maximum relative error is 1 on a stock value 2.77556e-16 from zero."
+      test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_normalize_range"
+      reference: "sklearn.preprocessing.MinMaxScaler (fitted range) 1.9.1."
+    - id: "analytic_preprocessing_v1"
+      operation: "transform"
+      kind: "analytic_witness"
+      reference: "Analytic witness of the native contract."
+      scenario: "Nonzero and all-zero fit-time columns with distinct held-out row norms."
+      output: "Exact held-out transform using the fit-time divisors."
+      metric: "Exact comparison or explicit floating-point tolerance in the witness."
+      test: "bindings/python/tests/test_s20b_analytic_witnesses.py:test_fitted_column_l2_keeps_training_divisors"
 bench:
   bench_id: "preprocessing.scaling.normalize"
   registry_entry: null

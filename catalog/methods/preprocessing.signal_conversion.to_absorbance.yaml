@@ -19,30 +19,39 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "absorbance-chemotools-unfloored"
+  references:
+    - library: "chemotools"
+      version: "0.0.0+c7a53094c3"
+      function: "chemotools.physics.IntensityConversion (transmittance to absorbance)"
+      doi_or_url: "https://chemotools.org/methods/generated/chemotools.physics.IntensityConversion.html"
   tolerances: []
   profiles:
-    - id: "astropy_dex_transmittance_v1"
-      operation: "fit_transform"
+    - id: "published_preprocessing_v1"
+      operation: "transform"
       kind: "independent_reference"
-      reference: "Astropy 8.0.3 converts fractional transmittance to dex after an explicit epsilon floor. The Dex value is negated for absorbance. Stock Astropy Dex is also measured on the original transmittance."
-      scenario: "Both modes run the union of standalone Gaussian, Laplace and uniform spectra and SDK held-out prediction fixtures, with fraction and percentage input in each family. Epsilon is always in fractional units. The default is 1e-10. The three percentage cases from the SDK use a synthetic stress floor of 0.15 to exercise clipping after percent-to-fraction conversion."
-      output: "Absorbance for every evaluation sample and channel. The adapted Astropy reference tests the same floor as Methods. The raw Dex comparator exposes the effect of this floor where it binds."
-      metric: "Native elementwise tolerance 1e-11 absolute and 1e-10 relative. SDK maximum absolute tolerance 5e-7."
-      test: "benchmarks/cross_binding/spectral_live_evidence.py:absorbance_cases"
+      scenario: "Three seeded 5 × 8 arrays per direction."
+      output: "Complete held-out array."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10. Three of three pass in this direction; maximum absolute 4.44089e-16 and relative 2.10176e-16."
+      test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_absorbance"
+      reference: "chemotools.physics.IntensityConversion (transmittance to absorbance) 0.0.0+c7a53094c3."
+    - id: "analytic_preprocessing_v1"
+      operation: "transform"
+      kind: "analytic_witness"
+      reference: "Analytic witness of the native contract."
+      scenario: "Denominator floor in fraction units on percent inputs, including negative values and zero."
+      output: "Finite absorbance at the explicit floor."
+      metric: "Exact comparison or explicit floating-point tolerance in the witness."
+      test: "bindings/python/tests/test_s20b_analytic_witnesses.py:test_absorbance_floor_in_fractional_units"
 bench:
   bench_id: "preprocessing.signal_conversion.to_absorbance"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: >-
-  Convert fractional transmittance or reflectance with -log10(T), dividing percentage inputs by
-  100 first. Apply the floor only for positive epsilon. Set epsilon=0 for the unfloored Astropy
-  7.2.0 decadic logarithm convention on positive finite input. clip_negative is a compatibility
-  flag and values above one can produce negative absorbance.
+publications:
+  - "Beer, A. (1852). Bestimmung der Absorption des rothen Lichts in farbigen Flüssigkeiten. Annalen der Physik 162(5), 78–88. https://doi.org/10.1002/andp.18521620505"
+notes: "Convert fractional transmittance or reflectance with −log10(T), dividing percentage inputs by 100 first. Positive epsilon floors the fraction. Set epsilon=0 for stock chemotools on fractional transmittance. clip_negative is a compatibility flag."
 c_surface:
   - "n4m_transform_to_absorbance_create"
   - "n4m_transform_to_absorbance_destroy"

@@ -940,7 +940,8 @@ def catalog_qualification(cat: dict | None) -> list[str]:
         if profile["id"] in {"published_stochastic_v1", "draws_published_reference_v1",
                              "plsvarsel_compatibility_v1", "emcuve_plsvarsel_loo_v1",
                              "published_diagnostic_v1", "analytic_diagnostic_v1",
-                             "s17a_published_v1", "s17a_analytic_v1"}
+                             "s17a_published_v1", "s17a_analytic_v1",
+                             "published_preprocessing_v1", "analytic_preprocessing_v1"}
     ]
     reason = entry.get("no_reference", "")
     if not profiles and not reason.startswith("No published implementation verified"):
@@ -951,11 +952,13 @@ def catalog_qualification(cat: dict | None) -> list[str]:
         lines.append(f"Primary reference: {primary['implementation']} {primary.get('version', '')}.")
         if primary.get("domain"):
             lines.append(primary["domain"])
-        if any(profile["id"] in {"published_diagnostic_v1", "s17a_published_v1"}
+        if any(profile["id"] in {"published_diagnostic_v1", "s17a_published_v1",
+                                 "published_preprocessing_v1"}
                for profile in profiles):
             reference = cat["parity"]["references"][0]
             lines.extend(["", f"[Package source or manual]({reference['doi_or_url']})"])
-        if any(profile["id"] == "s17a_published_v1" for profile in profiles):
+        if any(profile["id"] in {"s17a_published_v1", "published_preprocessing_v1"}
+               for profile in profiles):
             lines.extend(["", primary["provenance"]])
     else:
         lines.append(reason)
@@ -971,7 +974,8 @@ def catalog_qualification(cat: dict | None) -> list[str]:
             lines.extend(["", profile["output"]])
         if profile["id"] == "analytic_diagnostic_v1":
             lines.extend(["", profile["scenario"]])
-        if profile["id"] in {"s17a_published_v1", "s17a_analytic_v1"}:
+        if profile["id"] in {"s17a_published_v1", "s17a_analytic_v1",
+                             "published_preprocessing_v1", "analytic_preprocessing_v1"}:
             lines.extend(["", profile["scenario"], profile["output"]])
         lines.extend(["", profile["metric"], f"`{profile['test']}`"])
     return [*lines, ""]

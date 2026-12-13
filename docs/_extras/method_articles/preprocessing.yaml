@@ -50,9 +50,6 @@ preprocessing.alignment.dtw_align:
   quantitative: true
   parameters:
     reference: Spectrum defining the alignment target. An empty reference uses the calibration mean.
-  reference_notes: |-
-    The comparison with R dtw uses real-valued random and smooth spectra without exact ties.
-
 preprocessing.alignment.icoshift_align:
   purpose: Align corresponding spectral bands by estimating an integer shift for each wavelength interval.
   when_to_use: >-
@@ -76,20 +73,13 @@ preprocessing.alignment.icoshift_align:
     interval_size: Nominal number of channels in one wavelength alignment region.
     tail_mode: With `align`, align all intervals. With `keep_last`, copy the final interval unchanged, including when it is full-width.
     lag_bounds: With `manual`, each aligned interval of length $L$ must satisfy $L>\mathrm{max\_shift}$. With `half_interval`, use $\lfloor L/2\rfloor$ in each direction and ignore `max_shift` for the search.
-  reference_notes: |-
-    To reproduce the primary, the authors' `icoshift.m` 3.0 in GNU Octave 10.3.0, use
-    `tail_mode=align` and `lag_bounds=manual`. Match its explicit consecutive intervals, integer
-    `max_shift` and reference spectrum, with previous-point filling in the toolbox.
-
-    To reproduce Python pyicoshift 0.0.3 on explicit consecutive end-exclusive windows, use
-    `tail_mode=keep_last` and `lag_bounds=manual` with matching `max_shift`. For its
-    whole-spectrum mode, set `interval_size` to the spectrum width, `tail_mode=align` and
-    `lag_bounds=half_interval`.
-  validation: |-
-    The authors' toolbox and the independent SciPy cross-correlation composition still agree with
-    the matched default. pyicoshift matched exactly on all four
-    <a href="../divergence-register.html#icoshift-pyicoshift-tail-and-shifts">explicit-window fixtures</a>
-    and the <a href="../divergence-register.html#icoshift-pyicoshift-whole-spectrum">whole-spectrum fixture</a>.
+  reference_notes: >-
+    Stock icoshift 3.0 can select another lag under GNU Octave 10.3.0 when the inverse FFT is
+    complex. For pyicoshift 0.0.3 use the explicit interval or whole-spectrum profiles in
+    Qualification.
+  validation: >-
+    The translated Gaussian-peak case agrees exactly. Both campaign cases and the random-walk case
+    exceed the strict budget under stock Octave.
   references: |-
     Savorani, F., Tomasi, G. & Engelsen, S. B. (2010). icoshift: A versatile tool for the rapid
     alignment of 1D NMR spectra. Journal of Magnetic Resonance 202(2), 190-202.
@@ -226,24 +216,12 @@ preprocessing.baselines.beads:
     lam_2: Strictly positive penalty on second differences of the recovered peak signal.
     lam_1: Strictly positive penalty on first differences of the recovered peak signal.
     lam_0: Strictly positive penalty on the amplitude of the recovered peak signal.
-  validation: |-
-    At matched fixed iterations, both pybaselines paths passed the strict comparison on Laplace
-    data. Gaussian and uniform fixtures were numerically equivalent within absolute warning
-    bounds of 3.62e-7 and 1.325e-3 respectively. Iteration amplifies arithmetic differences
-    between the solvers. See the [primary toolbox study](../parity/beads_solver_sensitivity.md)
-    and the <a href="../divergence-register.html#beads-pybaselines-sparse-rounding">pybaselines solver divergence</a>.
-  reference_notes: |-
-    The primary is the authors' MATLAB BEADS toolbox dated 2014-10-29, run in GNU Octave 10.3.
-    The settings to replay the comparison in n4m are `lam_0=0.15`, `lam_1=0.5`, `lam_2=0.5`,
-    `max_iter=29`, and `tol=0`. The solver counts from zero through `max_iter`, giving 30
-    updates with early stopping disabled. All three penalties must be strictly positive.
-    The native fixed settings are filter order 1, cutoff 0.005, asymmetry ratio 6,
-    L1_v2 penalties and endpoint-parabola preprocessing.
-
-    Use those same n4m settings for secondary pybaselines 1.2.1, with the corresponding
-    penalties, cutoff and fixed-iteration controls and parabola enabled in pybaselines. The
-    native role always uses banded QR. The package uses LAPACK banded solves with Numba available
-    and sparse LU otherwise. There is no native solver switch.
+  validation: >-
+    Laplace passes at the strict budget. Gaussian and uniform fail, with maximum absolute baseline
+    errors of 3.62e-7 and 1.32441e-3.
+  reference_notes: >-
+    The native banded QR profile uses lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0. The
+    direct pybaselines 1.2.1 baseline comparison enables fit_parabola and uses 30 fixed updates.
   references: |-
     Ning, X., Selesnick, I. W. and Duval, L. (2014). Chromatogram baseline estimation and
     denoising using sparsity (BEADS). Chemometrics and Intelligent Laboratory Systems 139,
@@ -1631,10 +1609,6 @@ preprocessing.signal_conversion.to_absorbance:
     is_percent: Divide the input by 100 before conversion.
     epsilon: Positive lower bound in fractional units. Zero selects the unfloored transform.
     clip_negative: Retained for compatibility. It has no effect, including on negative absorbance above unit reflectance.
-  reference_notes: >-
-    Astropy 7.2.0 stock Dex is equivalent with epsilon=0 and the Dex sign reversed. The finite outputs
-    agree exactly on the fraction and percent stress cases.
-
 preprocessing.smoothing.gaussian:
   purpose: Smooth noise or estimate derivatives with a Gaussian window along the wavelength grid.
   when_to_use: |-

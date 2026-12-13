@@ -16,7 +16,7 @@ PDS: local regressions mapping source windows to target wavelengths.
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_domain_adaptation_piecewise_direct_standardization_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L125) · [`n4m_domain_adaptation_piecewise_direct_standardization_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L128) · [`n4m_domain_adaptation_piecewise_direct_standardization_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L130) · [`n4m_domain_adaptation_piecewise_direct_standardization_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L136) · [`n4m_domain_adaptation_piecewise_direct_standardization_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L133). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_domain_adaptation_piecewise_direct_standardization_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L151) · [`n4m_domain_adaptation_piecewise_direct_standardization_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L154) · [`n4m_domain_adaptation_piecewise_direct_standardization_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L156) · [`n4m_domain_adaptation_piecewise_direct_standardization_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L162) · [`n4m_domain_adaptation_piecewise_direct_standardization_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L159). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -24,7 +24,7 @@ PDS: local regressions mapping source windows to target wavelengths.
 from n4m.domain_adaptation.standardization import piecewise_direct_standardization
 ```
 
-Source signature: [`piecewise_direct_standardization(X_source, X_target, X = None, window_size: int = 5, fit_intercept: bool = True, ridge: float = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L9833).
+Source signature: [`piecewise_direct_standardization(X_source, X_target, X = None, window_size: int = 5, fit_intercept: bool = True, ridge: float = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L9834).
 
 **R:** no current source-verified entry point was found for this catalog method.
 
@@ -50,13 +50,28 @@ Requires aligned paired standards. Window width trades locality against conditio
 
 ### Implementation
 
-`n4m.domain_adaptation.standardization.PiecewiseDirectStandardization` uses `n4m_domain_adaptation_piecewise_direct_standardization_*`; window regressions are implemented in `cpp/src/c_api/c_api_advanced.cpp`. Primary reference: Python `pycaltransfer.caltransfer.pds_pls_transfer_fit` (pycaltransfer 0.1.8, which cites Bouveresse and Massart 1996) with a full-rank PLS per window (`max_ncp` = window width, equal to least squares) and `ww = (window_size - 1) / 2`: max abs difference 1.4e-14 for `window_size` 1, 3, 5 and 7 on planted and noisy targets. The package needs scikit-learn < 1.3 and runs in its own environment (`.qualification-envs/pycaltransfer`). Secondary reference: scikit-learn ordinary least squares per window (the former primary), `equivalent`. Parity test: `benchmarks/cross_binding/tests/test_published_references_transfer.py::test_piecewise_matches_pycaltransfer`.
+`n4m.domain_adaptation.standardization.PiecewiseDirectStandardization` uses `n4m_domain_adaptation_piecewise_direct_standardization_*`; window regressions are implemented in `cpp/src/c_api/c_api_advanced.cpp`.
 
 The ABI-2 implementation is the `n4m_domain_adaptation_piecewise_direct_standardization_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
-https://doi.org/10.1016/0169-7439(95)00074-7; https://pypi.org/project/pycaltransfer/; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+https://doi.org/10.1016/0169-7439(95)00074-7; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+
+## Qualification
+
+Primary reference: specProc::pds + predict 0.9.0.
+Paired standards, odd window_size, no ridge, fit_intercept=True, full local rank. specProc win=(window_size−1)/2, ncomp=window_size, alpha=0.
+
+[Package source or manual](https://cran.r-project.org/web/packages/specProc/refman/specProc.html)
+
+R 4.3.3, direct package fit and S3 predict on held-out source rows.
+
+32 transfer pairs and five held-out source rows, with exact and noisy targets.
+Complete held-out array.
+
+Elementwise atol 1e-12 + rtol 1e-10. Eight of eight pass; maximum absolute 1.96962e-10 and relative 4.05589e-9; worst elementwise budget ratio 0.807.
+`benchmarks/cross_binding/tests/test_s20b_published.py:test_transfer`
 
 
 ---

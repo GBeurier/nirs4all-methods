@@ -22,9 +22,22 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "resampler-scipy-bounds-defaults"
+  references:
+    - library: "SciPy"
+      version: "1.17.1"
+      function: "scipy.interpolate.interp1d"
+      doi_or_url: "https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.interp1d.html"
   tolerances: []
+  profiles:
+    - id: "published_preprocessing_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      scenario: "Linear, nearest and cubic on irregular nm, µm and cm⁻¹ grids."
+      output: "Complete held-out array."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10. Nine of nine pass; linear and nearest exact. Cubic maximum absolute 4.44089e-16 and relative 5.65113e-15. Midpoint and explicit fill probes are exact."
+      test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_resampler"
+      reference: "scipy.interpolate.interp1d 1.17.1."
 bench:
   bench_id: "preprocessing.resampling.resampler"
   registry_entry: null

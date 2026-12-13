@@ -45,7 +45,7 @@ Equalizing feature magnitudes before algorithms sensitive to Euclidean scale, or
 
 ### Limits and validation
 
-The name hides two different operations. Statistics are computed from the matrix passed to the operation rather than stored as a fitted training state, and zero-norm or constant columns can produce non-finite values.
+The transformer role retains calibration statistics. The stateless ABI computes statistics per batch. A denominator below ten times binary64 machine epsilon becomes one. Zero columns stay zero in L2 mode. Constant columns map to the lower bound on calibration in range mode. The primary references are scikit-learn 1.9.1 normalize(axis=0) and MinMaxScaler, respectively.
 
 ### Implementation
 
@@ -56,6 +56,27 @@ The ABI-2 implementation is the `n4m_transform_normalize_*` lifecycle in libn4m.
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scaling/normalize.c
+
+## Qualification
+
+Primary reference: sklearn.preprocessing.MinMaxScaler (fitted range) 1.9.1.
+Explicit non-default bounds selecting fitted range scaling, clip=False. Default (-1, 1) selects native fitted column L2.
+
+[Package source or manual](https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.MinMaxScaler.html)
+
+MinMaxScaler owns fit and held-out transform. The default fitted column-L2 mode uses a native witness.
+
+Three ranges with a constant training column and held-out rows outside the fitted ranges.
+Complete held-out array.
+
+Elementwise atol 1e-12 + rtol 1e-10. Three of three pass; maximum absolute 2.77556e-16. The maximum relative error is 1 on a stock value 2.77556e-16 from zero.
+`benchmarks/cross_binding/tests/test_s20b_published.py:test_normalize_range`
+
+Nonzero and all-zero fit-time columns with distinct held-out row norms.
+Exact held-out transform using the fit-time divisors.
+
+Exact comparison or explicit floating-point tolerance in the witness.
+`bindings/python/tests/test_s20b_analytic_witnesses.py:test_fitted_column_l2_keeps_training_divisors`
 
 
 ---

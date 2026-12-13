@@ -22,7 +22,7 @@ Dynamic-time-warping alignment to a fixed-length reference.
 from n4m.transform.alignment import DynamicTimeWarpingAlignment
 ```
 
-Source signature: [`DynamicTimeWarpingAlignment(reference = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L427).
+Source signature: [`DynamicTimeWarpingAlignment(reference = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L430).
 
 **R:** no current source-verified entry point was found for this catalog method.
 
@@ -32,7 +32,7 @@ Source signature: [`DynamicTimeWarpingAlignment(reference = None)`](https://gith
 
 ### Bibliographic source
 
-Sakoe & Chiba (1978), *Dynamic programming algorithm optimization for spoken word recognition*, IEEE Transactions on Acoustics, Speech, and Signal Processing 26(1), 43–49, https://doi.org/10.1109/TASSP.1978.1163055. The R implementation used as reference is described in Giorgino (2009), *Computing and Visualizing Dynamic Time Warping Alignments in R: The dtw Package*, Journal of Statistical Software 31(7), https://doi.org/10.18637/jss.v031.i07.
+Sakoe & Chiba (1978), *Dynamic programming algorithm optimization for spoken word recognition*, IEEE Transactions on Acoustics, Speech, and Signal Processing 26(1), 43–49, https://doi.org/10.1109/TASSP.1978.1163055.
 
 ### Mathematical principle
 
@@ -44,17 +44,32 @@ Aligning spectra with nonlinear local wavelength shifts that cannot be represent
 
 ### Limits and validation
 
-Unconstrained DTW can align unrelated bands and is quadratic in spectrum length. Amplitude differences affect the path, and the result depends on the reference. The reference and the rows must have the same number of channels. Exact ties between equal-cost paths are resolved by the order above; the comparison with R dtw uses real-valued random and smooth spectra without such ties.
+Unconstrained DTW can align unrelated bands and is quadratic in spectrum length. Amplitude differences affect the path, and the result depends on the reference. The reference and the rows must have the same number of channels. Exact ties between equal-cost paths are resolved by the order above. The published comparison uses unique paths.
 
 ### Implementation
 
-`n4m.transform.alignment.DynamicTimeWarpingAlignment` wraps `n4m_transform_dtw_align_*`; the native path computation is in `cpp/src/c_api/c_api_advanced.cpp`. Primary reference: R `dtw::dtw` (dtw 1.23-3, T. Giorgino, established package) with `step.pattern = symmetric1` and absolute-difference cost, each reference index taking the mean of the row values its warping path maps to it: max abs difference 2.2e-16 on random rows of 5, 6 and 30 channels and on smooth shifted spectra. Secondary reference: NumPy exhaustive monotone paths on small widths (the former primary), `equivalent`. Parity tests: `benchmarks/cross_binding/tests/test_published_references_alignment.py::test_dtw_matches_r_dtw_with_unit_steps` and `bindings/python/tests/test_catalog_preprocessing_references.py::test_dtw_exhaustive_absolute_distance`.
+`n4m.transform.alignment.DynamicTimeWarpingAlignment` wraps `n4m_transform_dtw_align_*`; the native path computation is in `cpp/src/c_api/c_api_advanced.cpp`.
 
 The ABI-2 implementation is the `n4m_transform_dtw_align_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
-https://doi.org/10.1109/TASSP.1978.1163055; https://doi.org/10.18637/jss.v031.i07; https://CRAN.R-project.org/package=dtw; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+https://doi.org/10.1109/TASSP.1978.1163055; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+
+## Qualification
+
+Primary reference: dtaidistance.dtw.warp 2.4.0.
+Equal-length scalar spectra, unconstrained unit steps, absolute local distance and a unique optimum.
+
+[Package source or manual](https://dtaidistance.readthedocs.io/en/latest/modules/dtw.html)
+
+Stock warp computes and applies its own path with inner_dist='euclidean'.
+
+Widths 5, 6 and 30; the five-channel case averages a pair of source values onto the same target bin.
+Complete held-out array.
+
+Elementwise atol 1e-12 + rtol 1e-10. Three cases, all exact.
+`benchmarks/cross_binding/tests/test_s20b_published.py:test_dtw_warp`
 
 
 ---

@@ -26,41 +26,30 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "epo-chemotools-calibration-centering"
+  references:
+    - library: "chemotools"
+      version: "0.0.0+c7a53094c3"
+      function: "chemotools.projection.ExternalParameterOrthogonalization"
+      doi_or_url: "https://chemotools.org/methods/generated/chemotools.projection.ExternalParameterOrthogonalization.html"
   tolerances: []
   profiles:
-    - id: "roger_2003_difference_svd_v1"
+    - id: "published_preprocessing_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "NumPy 1.26.4 implementation written from Roger, Chauchard and Bellon-Maurel (2003): D = X minus its sample means, P = leading right singular vectors of D, (x - m)(I - P P') + m."
-      scenario: "Twelve samples under four temperatures (paired design), 50 channels, two temperature bands and noise; 1 to 3 components, with and without centring; groups, explicit D and the N4ME round trip."
-      output: "Projected spectra of eight new rows."
-      metric: "rtol 1e-10 and atol 1e-12."
-      test: "bindings/python/tests/test_epo_roger.py:test_groups_projection_matches_the_paper"
-    - id: "regression_direction_projector_v1"
-      operation: "transform"
-      kind: "independent_reference"
-      reference: "NumPy 1.26.4 projector of the regression direction B / ||B|| of X on the external parameter, the projector of the Python SDK EPO since its 1.4.1 release."
-      scenario: "The same paired design with the measured temperature as d."
-      output: "Projected spectra of eight new rows."
-      metric: "rtol 1e-10 and atol 1e-12."
-      test: "bindings/python/tests/test_epo_roger.py:test_regression_projection_removes_the_parameter_direction"
-    - id: "epo_rchemo_eposvd_v1"
-      operation: "transform"
-      kind: "independent_reference"
-      reference: "Primary reference: R 4.3.3 rchemo 0.1-4 eposvd (Roger et al. 2003, SVD of the difference matrix), corrected = X M, with the difference rows formed as in the native (rows minus their group means). Secondary: Python pycaltransfer 0.1.8 epo_fit on the same difference rows."
-      scenario: "differences='groups', one to three components, scale False and True (centred around the calibration mean), on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1 of benchmarks/cross_binding/published_references/scenarios.py."
-      output: "The complete held-out sample-by-feature matrix."
-      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10 (the published-reference budget)."
-      test: "benchmarks/cross_binding/tests/test_published_references_orthogonalization.py:test_epo_matches_rchemo_eposvd"
+      scenario: "Two seeded 48 × 30 designs with 12 groups and four repeats, one to three removed components."
+      output: "Complete held-out array."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10. Six of six pass; maximum absolute 4.41869e-14 and relative 5.70555e-12."
+      test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_grouped_epo"
+      reference: "chemotools.projection.ExternalParameterOrthogonalization 0.0.0+c7a53094c3."
 bench:
   bench_id: "preprocessing.orthogonalization.epo"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Roger, J.-M., Chauchard, F. and Bellon-Maurel, V. (2003). EPO–PLS external parameter orthogonalisation of PLS application to temperature-independent measurement of sugar content of intact fruits. Chemometrics and Intelligent Laboratory Systems 66(2), 191–204. https://doi.org/10.1016/S0169-7439(03)00051-0"
 notes: "Groups mode needs group codes and can omit y. Regression mode requires y and uses external_parameter when supplied, or univariate y as the measured parameter otherwise. All regression transforms apply the same fitted projection."
 c_surface:
   - "n4m_domain_adaptation_epo_create"

@@ -63,6 +63,21 @@ The ABI-2 implementation is the `n4m_transform_resampler_*` lifecycle in libn4m.
 
 https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.CubicSpline.html; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/resampling/resampler.c
 
+## Qualification
+
+Primary reference: scipy.interpolate.interp1d 1.17.1.
+Linear, nearest and not-a-knot cubic interpolation on explicit ascending physical axes. The bounds probes cover exact nearest ties and explicit fill.
+
+[Package source or manual](https://docs.scipy.org/doc/scipy/reference/generated/scipy.interpolate.interp1d.html)
+
+Stock interp1d along channels. The related SDK operator is binding evidence.
+
+Linear, nearest and cubic on irregular nm, µm and cm⁻¹ grids.
+Complete held-out array.
+
+Elementwise atol 1e-12 + rtol 1e-10. Nine of nine pass; linear and nearest exact. Cubic maximum absolute 4.44089e-16 and relative 5.65113e-15. Midpoint and explicit fill probes are exact.
+`benchmarks/cross_binding/tests/test_s20b_published.py:test_resampler`
+
 
 ---
 

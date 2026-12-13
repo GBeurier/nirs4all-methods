@@ -19,10 +19,22 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "spxy-ios-degenerate-maxima"
+  references:
+    - library: "IOS"
+      version: "65736004cf246d384de4fa52bf6e128c800f5c85"
+      function: "IOS spxy.m"
+      doi_or_url: "https://github.com/zmzhang/IOS/blob/65736004cf246d384de4fa52bf6e128c800f5c85/spxy.m"
   tolerances: []
   profiles:
+    - id: "published_preprocessing_v1"
+      operation: "split"
+      kind: "independent_reference"
+      scenario: "Three Gaussian matrix shapes (40 × 8, 20 × 20, 9 × 60), two response columns and two holdout fractions."
+      output: "Ordered training and test indices."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10. Six of six exact."
+      test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_spxy"
+      reference: "IOS spxy.m 65736004cf246d384de4fa52bf6e128c800f5c85."
     - id: "independent_split_v1"
       operation: "split"
       kind: "analytic_witness"
@@ -37,8 +49,9 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "No published implementation verified for this native split contract. The SPXY.py research script in MTL_Unet_PAofCoal uses rounded training counts and writes to fixed experiment paths. The nirs4all 1.7.0 `SPXYSplitter` operator is a secondary (unqualified). Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+publications:
+  - "Galvão, R. K. H., Araujo, M. C. U., José, G. E., Pontes, M. J. C., Silva, E. C. and Saldanha, T. C. B. (2005). A method for calibration and validation subset partitioning. Talanta 67(4), 736–740. https://doi.org/10.1016/j.talanta.2005.03.025"
+notes: "SPXY joint Euclidean X–Y maximin splitting. IOS spxy.m is the pinned stock reference on its declared nondegenerate domain."
 c_surface:
   - "n4m_model_selection_spxy_create"
   - "n4m_model_selection_spxy_destroy"

@@ -2976,24 +2976,33 @@
   "preprocessing.alignment.dtw_align": {
    "stochastic": false,
    "primary": {
-    "id": "r-dtw-dtw",
-    "language": "R",
-    "implementation": "dtw::dtw (symmetric1, absolute-difference cost)",
+    "id": "python-dtaidistance-dtw-warp",
+    "language": "Python",
+    "implementation": "dtaidistance.dtw.warp",
+    "version": "2.4.0",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "R dtw 1.23-3 (Giorgino 2009), unit step pattern symmetric1; each reference index takes the mean of the row values the warping path maps to it (the Methods warp application). Measured on random rows of width 5, 6 and 30 and on smooth shifted spectra: max abs difference 2.2e-16."
+    "domain": "Equal-length scalar spectra, unconstrained unit steps, absolute local distance and a unique optimum.",
+    "provenance": "Stock warp computes and applies its own path with inner_dist='euclidean'."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "Exhaustive monotone paths with NumPy L1 distance",
+    "NumPy exhaustive monotone paths (DTW)",
+    "dtw::dtw (symmetric1, absolute-difference cost)"
+   ]
   },
   "preprocessing.alignment.icoshift_align": {
    "stochastic": false,
    "primary": {
     "id": "octave-authors-icoshift-3-0",
     "language": "GNU Octave",
-    "implementation": "authors' icoshift.m 3.0 (Savorani, Tomasi and Engelsen)",
+    "implementation": "Authors' icoshift.m",
+    "version": "3.0",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "icoshift 3.0 (University of Copenhagen, pinned SHA-256 6953fead) under GNU Octave 10.3.0: explicit equal intervals (remainder last), n = max_shift, options [0 1 0 NaN 0 0] (previous-point filling); Octave's ifft is given MATLAB's real result for conjugate-symmetric input (octave_ifft/ifft.m), as MATLAB documents. Measured on the campaign cases (reference N(0,1), Laplace rows, 115 and 17 channels, interval 7, max shift 2), Gaussian-peak spectra (64 channels, interval 16, max shift 3) and random-walk spectra (96 channels, interval 12, max shift 4; 40 random layouts with n 1-5, intervals 5-20): identical output (max abs difference 0). An interval of max_shift points or fewer is refused by both. Before Methods 1.7.0 the native scored the mean-centred, edge-replicated window with the opposite shift sign (max abs difference 7.06)."
+    "domain": "Explicit consecutive intervals, fixed integer max_shift, previous-point filling and aligned last interval.",
+    "provenance": "Unmodified source under GNU Octave 10.3.0. The archive is pinned by SHA-256. Three cases fail the strict budget under that runtime."
    },
    "secondaries": [
     {
@@ -3012,6 +3021,10 @@
      "version": "0.0.3",
      "domain": "For finite spectra with explicit consecutive windows and adjacent filling, use tail_mode=keep_last and lag_bounds=manual with matching integer lags. For whole-spectrum alignment use one interval, tail_mode=align and lag_bounds=half_interval. With one interval, keep_last copies the entire input."
     }
+   ],
+   "retired_composed_references": [
+    "authors' icoshift.m 3.0 (Savorani, Tomasi and Engelsen)",
+    "scipy.signal.correlate"
    ]
   },
   "preprocessing.alignment.xcorr_align": {
@@ -3142,68 +3155,20 @@
   "preprocessing.baselines.beads": {
    "stochastic": false,
    "primary": {
-    "id": "gnu-octave-beads-toolbox-beads-y-d-fc-r-lam0-lam1-lam2",
-    "language": "GNU Octave",
-    "implementation": "BEADS toolbox / beads(y, d, fc, r, lam0, lam1, lam2)",
-    "basis": "authors-code",
+    "id": "python-pybaselines-baseline-beads",
+    "language": "Python",
+    "implementation": "pybaselines.Baseline.beads (baseline)",
+    "version": "1.2.1",
+    "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "BEADS toolbox (Ning, Selesnick & Duval 2014), MATLAB code run in GNU Octave"
+    "domain": "Parabola enabled, filter order 1, cutoff 0.005, asymmetry 6, three positive penalties and 30 fixed updates.",
+    "provenance": "Direct baseline field from stock pybaselines. The native baseline is input minus the returned residual. The Gaussian and uniform cases fail the strict budget."
    },
-   "secondaries": [
-    {
-     "id": "python-pybaselines-baseline-beads",
-     "language": "Python",
-     "implementation": "pybaselines.Baseline.beads",
-     "match": [
-      "pybaselines.Baseline.beads"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The matched fixed-iteration solves amplify floating-point rounding in the high-amplitude fixtures. pybaselines uses either LAPACK banded solves or sparse LU depending on Numba availability.",
-     "draws": "deterministic",
-     "register_ids": [
-      "beads-pybaselines-sparse-rounding"
-     ],
-     "note": "Numerically equivalent within declared warning bounds on both library solver paths. The Laplace fixture passes strictly. Both paths remain within 3.62e-7 (Gaussian) and 1.325e-3 (uniform) absolute."
-    }
-   ],
-   "justified_warnings": [
-    {
-     "id": "authors-beads-normal-equation-rounding",
-     "reference_id": "gnu-octave-beads-toolbox-beads-y-d-fc-r-lam0-lam1-lam2",
-     "profiles": [
-      "authors-toolbox-uniform"
-     ],
-     "metrics": [
-      "Maximum absolute error"
-     ],
-     "max_abs_diff": 0.000965,
-     "evidence": "docs/parity/beads_solver_sensitivity.md"
-    },
-    {
-     "id": "pybaselines-beads-gaussian-rounding",
-     "reference_id": "python-pybaselines-baseline-beads",
-     "profiles": [
-      "gaussian"
-     ],
-     "metrics": [
-      "Maximum absolute error"
-     ],
-     "max_abs_diff": 3.62e-07,
-     "evidence": "benchmarks/cross_binding/spectral_live_evidence.py"
-    },
-    {
-     "id": "pybaselines-beads-uniform-rounding",
-     "reference_id": "python-pybaselines-baseline-beads",
-     "profiles": [
-      "uniform"
-     ],
-     "metrics": [
-      "Maximum absolute error"
-     ],
-     "max_abs_diff": 0.001325,
-     "evidence": "benchmarks/cross_binding/spectral_live_evidence.py"
-    }
+   "secondaries": [],
+   "retired_composed_references": [
+    "BEADS toolbox / beads(y, d, fc, r, lam0, lam1, lam2)",
+    "BEADS toolbox.beads",
+    "pybaselines.Baseline.beads"
    ]
   },
   "preprocessing.baselines.detrend": {
@@ -3490,11 +3455,18 @@
    "primary": {
     "id": "python-sklearn-decomposition-truncatedsvd",
     "language": "Python",
-    "implementation": "sklearn.decomposition.TruncatedSVD",
+    "implementation": "sklearn.decomposition.TruncatedSVD (direct scores)",
+    "version": "1.9.1",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "domain": "Integer component counts below the smaller matrix dimension and separated singular values. Fractional retention uses a native analytic witness.",
+    "provenance": "ARPACK with random_state=20. The direct scores preserve both packages' signs. Two stock signed-score cases fail the strict budget."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "scipy.linalg.svd",
+    "sklearn.decomposition.TruncatedSVD"
+   ]
   },
   "preprocessing.feature_selection.spectral_encoding": {
    "stochastic": false,
@@ -3509,37 +3481,21 @@
   "preprocessing.orthogonalization.epo": {
    "stochastic": false,
    "primary": {
-    "id": "r-rchemo-eposvd",
-    "language": "R",
-    "implementation": "rchemo::eposvd",
+    "id": "python-chemotools-grouped-epo",
+    "language": "Python",
+    "implementation": "chemotools.projection.ExternalParameterOrthogonalization",
+    "version": "0.0.0+c7a53094c3",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "R rchemo 0.1.4 (Brandolini-Bunlon, Jaillais, Roger and Lesnoff); Roger et al. 2003 EPO by SVD of the difference matrix, corrected = X M. Native differences='groups', 1 to 3 components, scale False and True (centred around the calibration mean): max abs difference 2.5e-14. The regression mode (measured external parameter) has no published function and stays with the former primary."
+    "domain": "Grouped repeated observations with scale=True and a separated nuisance subspace. Uncentered projection and parameter-regression mode use native qualification.",
+    "provenance": "The same calibration array is passed as X and X_external with sample_ids=groups; chemotools owns grouping, fit and projection."
    },
-   "secondaries": [
-    {
-     "id": "python-pycaltransfer-epo-fit",
-     "language": "Python",
-     "implementation": "pycaltransfer.caltransfer.epo_fit",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). pycaltransfer 0.1.8, the same difference rows, 1 and 2 components, scale False and True: max abs difference 2.5e-14."
-    },
-    {
-     "id": "python-sklearn-linear-model-external-parameter-regression",
-     "language": "Python",
-     "implementation": "sklearn.linear_model (external-parameter regression)",
-     "match": [
-      "sklearn.linear_model (external-parameter regression)"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "note": "Former primary: regression of the spectra on the measured external parameter (differences='regression'), the mode of every campaign case.",
-     "domain": "differences='regression' with a measured external parameter and one component"
-    }
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy SVD projector of the sklearn LinearRegression direction",
+    "pycaltransfer.caltransfer.epo_fit",
+    "rchemo::eposvd",
+    "sklearn.linear_model (external-parameter regression)"
    ]
   },
   "preprocessing.orthogonalization.osc": {
@@ -3547,24 +3503,18 @@
    "primary": {
     "id": "python-pyopls-opls",
     "language": "Python",
-    "implementation": "pyopls.OPLS",
+    "implementation": "pyopls.OPLS (centered inputs)",
+    "version": "20.3.post1",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "Python pyopls 20.3.post1 (BiRG): O-PLS orthogonal filter of Trygg and Wold 2002, stated equal to the libPLS MATLAB code. scale=True returned on the input scale, 1 or 2 components, three campaign scenarios: max abs difference 1e-13. The native scale=False applies no centring while pyopls scale=False centres, and a rank-1 centred X has no orthogonal variation (pyopls then normalises rounding noise); neither is covered."
+    "domain": "Common centered X and univariate y, centered calibration rank above the number of components, and scale=False in both implementations.",
+    "provenance": "Direct O-PLS transform on common centered calibration. Raw-scale output after an internal autoscaling fit uses native qualification."
    },
-   "secondaries": [
-    {
-     "id": "python-sklearn-cross-decomposition-plsregression-linearregre",
-     "language": "Python",
-     "implementation": "sklearn.cross_decomposition.PLSRegression+LinearRegression (OSC)",
-     "match": [
-      "sklearn.cross_decomposition.PLSRegression+LinearRegression (OSC)"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "Former primary: PLS1 weights and loadings with least squares, scale=True."
-    }
+   "secondaries": [],
+   "retired_composed_references": [
+    "pyopls.OPLS",
+    "sklearn.cross_decomposition.PLSRegression + LinearRegression",
+    "sklearn.cross_decomposition.PLSRegression+LinearRegression (OSC)"
    ]
   },
   "preprocessing.resampling.axis_unit_conversion": {
@@ -3572,11 +3522,19 @@
    "primary": {
     "id": "python-astropy-units-spectral-physical-axis-conversion",
     "language": "Python",
-    "implementation": "astropy.units.spectral (physical axis conversion)",
+    "implementation": "astropy.units.spectral (direct quantity conversion)",
+    "version": "7.2.0",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "domain": "Positive distinct axes in nm, µm and cm⁻¹; intensities permuted with the ascending target axis. Density coverage is restricted to direct nm ↔ µm unit conversion.",
+    "provenance": "Astropy converts quantities through its spectral equivalency; output columns are sorted with the converted axis."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "astropy.units.spectral",
+    "astropy.units.spectral (physical axis conversion)",
+    "astropy.units.spectral + spectral_density"
+   ]
   },
   "preprocessing.resampling.crop": {
    "stochastic": false,
@@ -3634,13 +3592,20 @@
   "preprocessing.resampling.resampler": {
    "stochastic": false,
    "primary": {
-    "id": "python-nirs4all-operators-transforms-resampler",
+    "id": "python-scipy-interpolate-interp1d",
     "language": "Python",
-    "implementation": "nirs4all.operators.transforms.Resampler",
+    "implementation": "scipy.interpolate.interp1d",
+    "version": "1.17.1",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "domain": "Linear, nearest and not-a-knot cubic interpolation on explicit ascending physical axes. The bounds probes cover exact nearest ties and explicit fill.",
+    "provenance": "Stock interp1d along channels. The related SDK operator is binding evidence."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "nirs4all.operators.transforms.Resampler",
+    "scipy.interpolate.CubicSpline"
+   ]
   },
   "preprocessing.scaling.baseline": {
    "stochastic": false,
@@ -3676,26 +3641,20 @@
   "preprocessing.scaling.normalize": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-preprocessing-normalize-axis-0",
+    "id": "python-sklearn-preprocessing-minmaxscaler",
     "language": "Python",
-    "implementation": "sklearn.preprocessing.normalize",
+    "implementation": "sklearn.preprocessing.MinMaxScaler (fitted range)",
+    "version": "1.9.1",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Default bounds (-1, 1). Call normalize(axis=0, return_norm=True) on calibration spectra and reuse the returned scales on held-out rows.",
-    "provenance": "scikit-learn 1.9.1"
+    "domain": "Explicit non-default bounds selecting fitted range scaling, clip=False. Default (-1, 1) selects native fitted column L2.",
+    "provenance": "MinMaxScaler owns fit and held-out transform. The default fitted column-L2 mode uses a native witness."
    },
-   "additional_primaries": [
-    {
-     "id": "python-sklearn-preprocessing-minmaxscaler",
-     "language": "Python",
-     "implementation": "sklearn.preprocessing.MinMaxScaler",
-     "basis": "established-package",
-     "draws": "deterministic",
-     "domain": "Explicit bounds other than (-1, 1). Fit MinMaxScaler(feature_range=(feature_min, feature_max)) on calibration spectra and transform without clipping.",
-     "provenance": "scikit-learn 1.9.1"
-    }
-   ],
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "sklearn.preprocessing.MinMaxScaler",
+    "sklearn.preprocessing.normalize"
+   ]
   },
   "preprocessing.scaling.row_l2_normalize": {
    "stochastic": false,
@@ -4082,13 +4041,19 @@
   "preprocessing.signal_conversion.from_absorbance": {
    "stochastic": false,
    "primary": {
-    "id": "python-astropy-units-dex-to-dimensionless",
+    "id": "python-chemotools-from-absorbance",
     "language": "Python",
-    "implementation": "astropy.units dex to dimensionless",
+    "implementation": "chemotools.physics.IntensityConversion (absorbance to transmittance)",
+    "version": "0.0.0+c7a53094c3",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "domain": "Fractional transmittance. Finite absorbance and fractional output.",
+    "provenance": "Direct fit_transform with the documented input_unit and output_unit."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "astropy.units dex to dimensionless"
+   ]
   },
   "preprocessing.signal_conversion.from_kubelka_munk": {
    "stochastic": false,
@@ -4168,31 +4133,19 @@
   "preprocessing.signal_conversion.to_absorbance": {
    "stochastic": false,
    "primary": {
-    "id": "python-astropy-units-dimensionless-to-dex-epsilon-floor",
+    "id": "python-chemotools-to-absorbance",
     "language": "Python",
-    "implementation": "astropy.units dimensionless to dex (epsilon floor)",
+    "implementation": "chemotools.physics.IntensityConversion (transmittance to absorbance)",
+    "version": "0.0.0+c7a53094c3",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "domain": "Fractional transmittance. Positive input with inactive floor or explicit epsilon=0; active flooring uses native qualification.",
+    "provenance": "Direct fit_transform with the documented input_unit and output_unit."
    },
-   "secondaries": [
-    {
-     "id": "python-astropy-units-dimensionless-to-dex",
-     "language": "Python",
-     "implementation": "astropy.units dimensionless to dex",
-     "match": [
-      "astropy.units dimensionless to dex"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "native_compatibility": {
-      "epsilon": 0.0
-     },
-     "note": "Explicit zero disables flooring and preserves matching NaN for negative T and +Inf for zero T. Astropy 7.2.0 fraction and percent finite outputs match exactly on the S10 stress inputs.",
-     "register_ids": [
-      "absorbance-astropy-unfloored-dex"
-     ]
-    }
+   "secondaries": [],
+   "retired_composed_references": [
+    "astropy.units dimensionless to dex",
+    "astropy.units dimensionless to dex (epsilon floor)"
    ]
   },
   "preprocessing.smoothing.gaussian": {
@@ -4220,51 +4173,39 @@
   "preprocessing.transfer.direct_standardization": {
    "stochastic": false,
    "primary": {
-    "id": "python-pycaltransfer-ds-pc-transfer-fit",
-    "language": "Python",
-    "implementation": "pycaltransfer.caltransfer.ds_pc_transfer_fit",
+    "id": "r-specproc-ds",
+    "language": "R",
+    "implementation": "specProc::ds + predict",
+    "version": "0.9.0",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "Python pycaltransfer 0.1.8 (GitLab chemsoftware/python/pycaltransfer), Wang, Veltkamp and Kowalski 1991 DS in its PCR form with max_ncp = rank of the centred source; fitted on 32 paired rows and applied to held-out rows (planted and noisy targets). Native minimum-norm fit (Methods 1.7.0): widths 8, 12, 30, 31, 40, 50 and 100 within budget (max abs difference 8.7e-12, worst ratio 0.41). Domain: all widths except 32 and 33 channels with 32 pairs, where pycaltransfer inverts the eigenvalues of the centred Gram matrix and loses digits (worst ratio 2.3 to 5.0 against the native, numpy.linalg.pinv and scikit-learn alike); there the native agrees with numpy.linalg.pinv and scikit-learn LinearRegression within budget (ratio <= 0.09). The package needs scikit-learn < 1.3 for its PLS functions."
+    "domain": "Matched paired standards, fit_intercept=True, ridge=0; use all singular values above specProc's relative tolerance 1e-8.",
+    "provenance": "R 4.3.3, direct package fit and S3 predict on held-out source rows."
    },
-   "secondaries": [
-    {
-     "id": "python-sklearn-linear-model-paired-transfer",
-     "language": "Python",
-     "implementation": "sklearn.linear_model (paired transfer)",
-     "match": [
-      "sklearn.linear_model (paired transfer)"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "Former primary: ordinary least squares of the target on the source rows."
-    }
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy planted affine mapping",
+    "pycaltransfer.caltransfer.ds_pc_transfer_fit",
+    "sklearn.linear_model (paired transfer)"
    ]
   },
   "preprocessing.transfer.piecewise_direct_standardization": {
    "stochastic": false,
    "primary": {
-    "id": "python-pycaltransfer-pds-pls-transfer-fit",
-    "language": "Python",
-    "implementation": "pycaltransfer.caltransfer.pds_pls_transfer_fit",
+    "id": "r-specproc-pds",
+    "language": "R",
+    "implementation": "specProc::pds + predict",
+    "version": "0.9.0",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "Python pycaltransfer 0.1.8 (GitLab chemsoftware/python/pycaltransfer), PDS as improved by Bouveresse and Massart 1996 (the paper pycaltransfer cites) with a full-rank PLS per window (max_ncp = window width), ww = (window_size - 1) / 2. Measured for window_size 1, 3, 5, 7 on planted and noisy targets: max abs difference 1.4e-14. The package needs scikit-learn < 1.3 (it reads PLSRegression.coef_[:, 0])."
+    "domain": "Paired standards, odd window_size, no ridge, fit_intercept=True, full local rank. specProc win=(window_size−1)/2, ncomp=window_size, alpha=0.",
+    "provenance": "R 4.3.3, direct package fit and S3 predict on held-out source rows."
    },
-   "secondaries": [
-    {
-     "id": "python-sklearn-linear-model-paired-transfer",
-     "language": "Python",
-     "implementation": "sklearn.linear_model (paired transfer)",
-     "match": [
-      "sklearn.linear_model (paired transfer)"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "Former primary: ordinary least squares per window."
-    }
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy planted affine mapping",
+    "pycaltransfer.caltransfer.pds_pls_transfer_fit",
+    "sklearn.linear_model (paired transfer)"
    ]
   },
   "preprocessing.transfer.robust_direct_standardization": {
@@ -4279,13 +4220,19 @@
   "preprocessing.transfer.slope_bias": {
    "stochastic": false,
    "primary": {
-    "id": "python-sklearn-linear-model-linearregression-per-channel",
-    "language": "Python",
-    "implementation": "sklearn.linear_model.LinearRegression (per channel)",
+    "id": "r-specproc-slope-bias",
+    "language": "R",
+    "implementation": "specProc::slope_bias + predict",
+    "version": "0.9.0",
     "basis": "established-package",
-    "draws": "deterministic"
+    "draws": "deterministic",
+    "domain": "Single nonconstant source prediction and paired response, with slope and bias enabled.",
+    "provenance": "R 4.3.3, direct package fit and S3 predict on held-out source rows."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "sklearn.linear_model.LinearRegression (per channel)"
+   ]
   },
   "preprocessing.wavelets.haar": {
    "stochastic": false,
@@ -5271,22 +5218,21 @@
   },
   "splitters.spxy": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-spxysplitter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.splitters.splitters.SPXYSplitter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "deterministic",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
-   "no_reference": "No published implementation verified for this native split contract. The SPXY.py research script in MTL_Unet_PAofCoal uses rounded training counts and writes to fixed experiment paths."
+   "primary": {
+    "id": "octave-ios-spxy",
+    "language": "GNU Octave",
+    "implementation": "IOS spxy.m",
+    "version": "65736004cf246d384de4fa52bf6e128c800f5c85",
+    "basis": "published-source",
+    "draws": "deterministic",
+    "domain": "At least three calibration rows, positive maxima in the X and Y distance matrices, and unique farthest-pair and maximin choices.",
+    "provenance": "Pinned IOS source under stock GNU Octave 10.3.0. Pass Ncal=n−ceil(n×test_size). Convert returned indices from one- to zero-based."
+   },
+   "secondaries": [],
+   "retired_composed_references": [
+    "SciPy cdist with independent greedy maximin allocation",
+    "nirs4all.operators.splitters.splitters.SPXYSplitter"
+   ]
   },
   "splitters.spxy_fold": {
    "stochastic": false,

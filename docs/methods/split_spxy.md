@@ -56,12 +56,20 @@ The ABI-2 implementation is the `n4m_model_selection_spxy_*` lifecycle in libn4m
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/spxy.h; https://doi.org/10.1016/j.talanta.2005.03.025
 
-
 ## Qualification
 
-No published implementation verified for this native split contract. The SPXY.py research script in MTL_Unet_PAofCoal uses rounded training counts and writes to fixed experiment paths.
+Primary reference: IOS spxy.m 65736004cf246d384de4fa52bf6e128c800f5c85.
+At least three calibration rows, positive maxima in the X and Y distance matrices, and unique farthest-pair and maximin choices.
 
-- Secondary: nirs4all.operators.splitters.splitters.SPXYSplitter 1.7.0 (`unqualified`).
+[Package source or manual](https://github.com/zmzhang/IOS/blob/65736004cf246d384de4fa52bf6e128c800f5c85/spxy.m)
+
+Pinned IOS source under stock GNU Octave 10.3.0. Pass Ncal=n−ceil(n×test_size). Convert returned indices from one- to zero-based.
+
+Three Gaussian matrix shapes (40 × 8, 20 × 20, 9 × 60), two response columns and two holdout fractions.
+Ordered training and test indices.
+
+Elementwise atol 1e-12 + rtol 1e-10. Six of six exact.
+`benchmarks/cross_binding/tests/test_s20b_published.py:test_spxy`
 
 
 ---

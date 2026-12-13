@@ -22,16 +22,38 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "flexible-svd-sklearn-sign"
+  references:
+    - library: "scikit-learn"
+      version: "1.9.1"
+      function: "sklearn.decomposition.TruncatedSVD (direct scores)"
+      doi_or_url: "https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.TruncatedSVD.html"
   tolerances: []
+  profiles:
+    - id: "published_preprocessing_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      scenario: "Gaussian (18, 8), (8, 18) and (24, 12) calibration matrices, with respectively 3, 2 and 4 components."
+      output: "Complete held-out array."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10. One of three passes; maximum absolute 4.96375 and relative 2. See flexible-svd-sklearn-sign."
+      test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_integer_svd"
+      reference: "sklearn.decomposition.TruncatedSVD (direct scores) 1.9.1."
+    - id: "analytic_preprocessing_v1"
+      operation: "transform"
+      kind: "analytic_witness"
+      reference: "Analytic witness of the native contract."
+      scenario: "A diagonal variance spectrum with a retention target of 0.8."
+      output: "One component with the known scores up to sign."
+      metric: "Exact comparison or explicit floating-point tolerance in the witness."
+      test: "bindings/python/tests/test_s20b_analytic_witnesses.py:test_fractional_svd_retains_only_the_dominant_variance_axis"
 bench:
   bench_id: "preprocessing.feature_selection.flexible_svd"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Eckart, C. and Young, G. (1936). The approximation of one matrix by another of lower rank. Psychometrika 1, 211–218. https://doi.org/10.1007/BF02288367"
 notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_decomposition_flexible_svd_create"

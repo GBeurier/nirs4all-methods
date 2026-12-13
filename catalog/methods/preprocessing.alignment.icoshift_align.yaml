@@ -21,10 +21,26 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "icoshift-stock-octave-ifft"
+  references:
+    - library: "University of Copenhagen icoshift"
+      version: "3.0"
+      function: "Authors' icoshift.m"
+      doi_or_url: "https://sid.erda.dk/share_redirect/ahniduE2Fz/icoshift%203.0.zip"
+    - library: "pyicoshift"
+      version: "0.0.3"
+      function: "Icoshift (secondary; equivalent on the declared profile)"
+      doi_or_url: "https://pypi.org/project/pyicoshift/0.0.3/"
   tolerances: []
   profiles:
+    - id: "published_preprocessing_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      scenario: "Two campaign spectra, four translated Gaussian peaks and random-walk spectra."
+      output: "Complete held-out array."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10. One of four exact; maximum absolute 7.0602623 and relative 240.65312. See icoshift-stock-octave-ifft."
+      test: "benchmarks/cross_binding/tests/test_published_references_alignment.py:test_icoshift_matches_the_authors_code"
+      reference: "Authors' icoshift.m 3.0."
     - id: "numerical_witness_v1"
       operation: "transform"
       kind: "analytic_witness"
@@ -33,14 +49,6 @@ parity:
       output: "Exact reference peak positions and amplitudes."
       metric: "Exact binary64 spectrum."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_icoshift_recovers_a_single_band_translation"
-    - id: "published_reference_icoshift3_v1"
-      operation: "transform"
-      kind: "independent_reference"
-      reference: "Primary reference: the authors' icoshift.m 3.0 (Savorani, Tomasi and Engelsen; pinned SHA-256 6953fead) under GNU Octave 10.3.0, explicit equal intervals, n = max_shift, options [0 1 0 NaN 0 0]; octave_ifft/ifft.m gives MATLAB's documented real ifft of conjugate-symmetric input."
-      scenario: "Campaign cases (reference N(0,1), four Laplace rows, 115 and 17 channels, interval 7, max shift 2), Gaussian-peak spectra (64 channels, interval 16, max shift 3) and random-walk spectra (96 channels, interval 12, max shift 4)."
-      output: "Entire transformed spectra."
-      metric: "Per-element atol 1e-12 + rtol 1e-10; measured max abs difference 0."
-      test: "benchmarks/cross_binding/tests/test_published_references_alignment.py:test_icoshift_matches_the_authors_code"
     - id: "interval_refusal_v1"
       operation: "fit"
       kind: "analytic_witness"
@@ -49,14 +57,6 @@ parity:
       output: "N4M_ERR_INVALID_ARGUMENT."
       metric: "Exact status."
       test: "benchmarks/cross_binding/tests/test_published_references_alignment.py:test_icoshift_refuses_an_interval_not_longer_than_the_shift"
-    - id: "scoped_numerical_reference_v1"
-      operation: "transform"
-      kind: "independent_reference"
-      reference: "Secondary: SciPy correlate (full mode) composition of the icoshift 3.0 interval rule of Savorani et al. (https://doi.org/10.1016/j.jmr.2009.11.012): zero-padded raw cross-product, first maximum, previous-point filling."
-      scenario: "Five 18-channel spectra with independent seven-channel intervals, a shorter tail interval, and shifts bounded to two channels."
-      output: "Entire held-out transformed spectra."
-      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
-      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_interval_correlation_alignment_scipy"
 bench:
   bench_id: "preprocessing.alignment.icoshift_align"
   registry_entry: null

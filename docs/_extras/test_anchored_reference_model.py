@@ -52,7 +52,7 @@ def test_secondary_references_are_measured_without_a_verdict(published):
 def test_justified_warnings_require_the_executed_primary(published):
     cards, _ = published
     status = {card["id"]: card["status"] for card in cards}
-    assert status["preprocessing.baselines.beads"] == "warning"
+    assert status["preprocessing.baselines.beads"] == "pending-requalification"
     assert status["preprocessing.baselines.airpls"] == "pending-requalification"
     card = next(card for card in cards if card["id"] == "preprocessing.baselines.airpls")
     assert card["references"]["primary"]["display"] is None

@@ -24,7 +24,7 @@ Interval correlation shifting with fixed-size intervals.
 from n4m.transform.alignment import IcoshiftAlignment
 ```
 
-Source signature: [`IcoshiftAlignment(reference = None, interval_size: int = 32, max_shift: int = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L414).
+Source signature: [`IcoshiftAlignment(reference = None, interval_size: int = 32, max_shift: int = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L417).
 
 **R:** no current source-verified entry point was found for this catalog method.
 
@@ -56,10 +56,7 @@ Use for fast correction of piecewise-constant channel shifts when peak order is 
 
 ### Limits and validation
 
-The authors' toolbox and the independent SciPy cross-correlation composition still agree with
-the matched default. pyicoshift matched exactly on all four
-<a href="../divergence-register.html#icoshift-pyicoshift-tail-and-shifts">explicit-window fixtures</a>
-and the <a href="../divergence-register.html#icoshift-pyicoshift-whole-spectrum">whole-spectrum fixture</a>.
+The translated Gaussian-peak case agrees exactly. Both campaign cases and the random-walk case exceed the strict budget under stock Octave.
 
 ### Implementation
 
@@ -67,20 +64,30 @@ The generic transformer stores the provided reference spectrum or the calibratio
 applies the interval alignment to later spectra. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp).
 
-To reproduce the primary, the authors' `icoshift.m` 3.0 in GNU Octave 10.3.0, use
-`tail_mode=align` and `lag_bounds=manual`. Match its explicit consecutive intervals, integer
-`max_shift` and reference spectrum, with previous-point filling in the toolbox.
-
-To reproduce Python pyicoshift 0.0.3 on explicit consecutive end-exclusive windows, use
-`tail_mode=keep_last` and `lag_bounds=manual` with matching `max_shift`. For its
-whole-spectrum mode, set `interval_size` to the spectrum width, `tail_mode=align` and
-`lag_bounds=half_interval`.
+Stock icoshift 3.0 can select another lag under GNU Octave 10.3.0 when the inverse FFT is complex. For pyicoshift 0.0.3 use the explicit interval or whole-spectrum profiles in Qualification.
 
 The ABI-2 implementation is the `n4m_transform_icoshift_align_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
 https://doi.org/10.1016/j.jmr.2009.11.012; https://sid.erda.dk/share_redirect/ahniduE2Fz/icoshift%203.0.zip; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+
+## Qualification
+
+Primary reference: Authors' icoshift.m 3.0.
+Explicit consecutive intervals, fixed integer max_shift, previous-point filling and aligned last interval.
+
+[Package source or manual](https://sid.erda.dk/share_redirect/ahniduE2Fz/icoshift%203.0.zip)
+
+Unmodified source under GNU Octave 10.3.0. The archive is pinned by SHA-256. Three cases fail the strict budget under that runtime.
+
+- Secondary: pyicoshift.Icoshift 0.0.3 (`equivalent-on-domain`). For finite spectra with explicit consecutive windows and adjacent filling, use tail_mode=keep_last and lag_bounds=manual with matching integer lags. For whole-spectrum alignment use one interval, tail_mode=align and lag_bounds=half_interval. With one interval, keep_last copies the entire input.
+
+Two campaign spectra, four translated Gaussian peaks and random-walk spectra.
+Complete held-out array.
+
+Elementwise atol 1e-12 + rtol 1e-10. One of four exact; maximum absolute 7.0602623 and relative 240.65312. See icoshift-stock-octave-ifft.
+`benchmarks/cross_binding/tests/test_published_references_alignment.py:test_icoshift_matches_the_authors_code`
 
 
 ---

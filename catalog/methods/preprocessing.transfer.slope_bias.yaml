@@ -22,9 +22,21 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "specProc"
+      version: "0.9.0"
+      function: "specProc::slope_bias + predict"
+      doi_or_url: "https://cran.r-project.org/web/packages/specProc/refman/specProc.html"
   tolerances: []
   profiles:
+    - id: "published_preprocessing_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      scenario: "32 transfer pairs and five held-out source rows, with exact and noisy targets."
+      output: "Complete held-out array."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10. Two of two pass; maximum absolute 1.33227e-15 and relative 1.91998e-15."
+      test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_transfer"
+      reference: "specProc::slope_bias + predict 0.9.0."
     - id: "numerical_witness_v1"
       operation: "fit_transform"
       kind: "analytic_witness"
@@ -33,14 +45,14 @@ parity:
       output: "Prediction values [25, 31] in input row order."
       metric: "Exact binary64 values and shape."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_slope_bias_applies_fitted_affine_correction"
-    - id: "sklearn_holdout_v1"
-      operation: "fit_transform"
-      kind: "independent_reference"
-      reference: "scikit-learn 1.4.2 sklearn.linear_model.LinearRegression."
-      scenario: "Univariate affine transfer using independent holdout pairs from normal, shifted heavy-tailed and bounded designs. The shifted case has offset 500 with spread near 0.01."
-      output: "Held-out values in the target instrument units."
-      metric: "Absolute tolerance 1e-10 and relative tolerance 1e-12."
-      test: "bindings/python/tests/test_catalog_linear_profiles.py:test_slope_bias_matches_sklearn_on_held_out_rows"
+    - id: "analytic_preprocessing_v1"
+      operation: "transform"
+      kind: "analytic_witness"
+      reference: "Analytic witness of the native contract."
+      scenario: "Planted independent slope and intercept per channel."
+      output: "Exact affine-correction witness."
+      metric: "Exact comparison or explicit floating-point tolerance in the witness."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_slope_bias_applies_fitted_affine_correction"
 bench:
   bench_id: "preprocessing.transfer.slope_bias"
   registry_entry: null

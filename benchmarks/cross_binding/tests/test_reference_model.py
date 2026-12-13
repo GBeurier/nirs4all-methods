@@ -48,10 +48,13 @@ def test_existing_evidence_migrates_into_secondary_statuses():
     assert role in {reference_model.PRIMARY, reference_model.SECONDARY}
     if role == reference_model.SECONDARY:
         assert status[so_pls, "multiblock::sopls"] == "equivalent-on-domain"
-    assert status["preprocessing.baselines.beads", "pybaselines.Baseline.beads"] == "known-divergence"
+    beads = methods["preprocessing.baselines.beads"]
+    assert beads["primary"]["id"] == "python-pybaselines-baseline-beads"
+    assert beads["primary"]["version"] == "1.2.1"
+    assert "pybaselines.Baseline.beads" in beads["retired_composed_references"]
     # libPLS carspls became the primary of CARS (draw-injected parity).
     assert reference_model.declaration("selection.cars")["primary"]["implementation"] == "libPLS 1.95 carspls"
-    assert methods["preprocessing.baselines.beads"]["primary"]["basis"] == "authors-code"
+    assert beads["primary"]["basis"] == "established-package"
 
 
 def _v1_scope():

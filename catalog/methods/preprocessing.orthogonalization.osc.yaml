@@ -22,25 +22,30 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "osc-pyopls-normalized-output"
+  references:
+    - library: "pyopls"
+      version: "20.3.post1"
+      function: "pyopls.OPLS (centered inputs)"
+      doi_or_url: "https://github.com/BiRG/pyopls"
   tolerances: []
   profiles:
-    - id: "osc_pyopls_v1"
+    - id: "published_preprocessing_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "Primary reference: Python pyopls 20.3.post1 OPLS (the O-PLS orthogonal filter of Trygg and Wold 2002, equal to the libPLS MATLAB code), run with scale=True and returned on the input scale (x_std_ * transform + x_mean_). The native scale=False applies no centring while pyopls scale=False centres, and a centred X of rank one has no orthogonal variation (the native returns X unchanged, pyopls normalises rounding noise), so neither is compared."
-      scenario: "One to three orthogonal components on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1 of benchmarks/cross_binding/published_references/scenarios.py."
-      output: "The complete held-out sample-by-feature matrix."
-      metric: "Per-element absolute tolerance 1e-12 plus relative tolerance 1e-10 (the published-reference budget)."
-      test: "benchmarks/cross_binding/tests/test_published_references_orthogonalization.py:test_osc_matches_pyopls"
+      scenario: "Three centered 32 × 8 designs, one and two orthogonal components and six held-out rows."
+      output: "Complete held-out array."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10. Six of six pass; maximum absolute 5.10703e-15 and relative 5.02460e-13."
+      test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_centered_osc"
+      reference: "pyopls.OPLS (centered inputs) 20.3.post1."
 bench:
   bench_id: "preprocessing.orthogonalization.osc"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Trygg, J. and Wold, S. (2002). Orthogonal projections to latent structures (O-PLS). Journal of Chemometrics 16(3), 119–128. https://doi.org/10.1002/cem.695"
 notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_transform_osc_create"
