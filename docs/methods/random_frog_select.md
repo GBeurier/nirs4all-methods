@@ -64,13 +64,16 @@ from n4m.feature_selection.wrapper import RandomFrog
 
 Source signature: `RandomFrog(top_k: int, *, n_components: int = 10, pretreatment: str = 'center', n_iterations: int = 10000, initial_size: int = 2, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L282)).
 
-**R (source-verified):** [`random_frog_select(X, Y, n_components = 10L, top_k, pretreatment = c("center", "autoscaling"), n_iterations = 10000L, initial_size = 2L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`random_frog_select(X, Y, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, top_k, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
-**MATLAB / Octave (source-verified):** [`random_frog_select(X, Y, n_components, pretreatment, n_iterations, ... initial_size, top_k, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/random_frog_select.m).
+**MATLAB / Octave (source-verified):** [`random_frog_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/random_frog_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.random_frog_select(X, Y);
+```
 
 **Compatibility profiles** use the generic selector for `selection.random_frog`. In Python, call `n4m.roles.method_class(method_id)(profile=..., ...).fit(X, y)`. In R, call `n4m_constructor(method_id)(profile=..., ...)` and pass the result to `n4m_estimator_fit`. The stochastic selectors accept `draws` during fit.
 

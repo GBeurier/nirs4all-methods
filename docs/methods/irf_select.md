@@ -64,16 +64,19 @@ from n4m.feature_selection.wrapper import IRF
 
 Source signature: `IRF(*, n_components: int = 10, pretreatment: str = 'center', n_iterations: int = 1000, window_size: int = 10, initial_intervals: int = 20, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L845)).
 
-**R (source-verified):** [`irf_select(X, Y, n_components = 10L, pretreatment = c("center", "autoscaling"), n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`irf_select(X, Y, n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 ```r
 library(n4m)
 result <- irf_select(X, Y)
 ```
 
-**MATLAB / Octave (source-verified):** [`irf_select(X, Y, n_components, pretreatment, n_iterations, window_size, ... initial_intervals, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/irf_select.m).
+**MATLAB / Octave (source-verified):** [`irf_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/irf_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.irf_select(X, Y);
+```
 
 **Compatibility profiles** use the generic selector for `selection.irf`. In Python, call `n4m.roles.method_class(method_id)(profile=..., ...).fit(X, y)`. In R, call `n4m_constructor(method_id)(profile=..., ...)` and pass the result to `n4m_estimator_fit`. The stochastic selectors accept `draws` during fit.
 

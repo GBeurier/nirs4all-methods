@@ -56,16 +56,19 @@ from n4m.feature_selection.wrapper import REP
 
 Source signature: `REP(*, n_components: int = 10, ratio: float = 0.75, vip_threshold: float = 1.0, n_repeats: int = 3, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L523)).
 
-**R (source-verified):** [`rep_select(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0, n_repeats = 3L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`rep_select(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0, n_repeats = 3L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 ```r
 library(n4m)
 result <- rep_select(X, Y)
 ```
 
-**MATLAB / Octave (source-verified):** [`rep_select(X, Y, n_components, ratio, vip_threshold, n_repeats, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/rep_select.m).
+**MATLAB / Octave (source-verified):** [`rep_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/rep_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.rep_select(X, Y);
+```
 
 **Registry parity references** 📐
 

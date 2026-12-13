@@ -70,16 +70,19 @@ from n4m.feature_selection.wrapper import T2
 
 Source signature: `T2(alpha_thresholds = (0.2, 0.15, 0.1, 0.05, 0.01), *, n_components: int = 10, ratio: float = 0.75, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L666)).
 
-**R (source-verified):** [`t2_select(X, Y, n_components = 10L, alpha_thresholds = c(0.2, 0.15, 0.1, 0.05, 0.01), ratio = 0.75, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`t2_select(X, Y, n_components = 10L, alpha_thresholds = c(0.2, 0.15, 0.1, 0.05, 0.01), ratio = 0.75, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 ```r
 library(n4m)
 result <- t2_select(X, Y)
 ```
 
-**MATLAB / Octave (source-verified):** [`t2_select(X, Y, n_components, alpha_thresholds, ratio, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/t2_select.m).
+**MATLAB / Octave (source-verified):** [`t2_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/t2_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.t2_select(X, Y);
+```
 
 **Registry parity references** 📐
 

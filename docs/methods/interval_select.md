@@ -71,13 +71,19 @@ Selected variables, interval path and CV outputs.
 
 **Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 
-**R (source-verified):** [`interval_select(X, Y, n_components, interval_width = 10L, step = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`interval_select(X, Y, n_components = 2L, interval_width = 10L, step = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```r
+library(n4m)
+result <- interval_select(X, Y)
+```
 
-**MATLAB / Octave (source-verified):** [`interval_select(X, Y, n_components, interval_width, step)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/interval_select.m).
+**MATLAB / Octave (source-verified):** [`interval_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/interval_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.interval_select(X, Y);
+```
 
 **Registry parity references** 📐
 

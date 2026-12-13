@@ -1,6 +1,6 @@
 % Comprehensive smoke test for the full MATLAB / Octave tier-1 +
-% tier-2 surface (33 method-result fits + 24 selectors + 2 transformers
-% + 4 diagnostics). Each call is checked for "didn't throw + shapes
+% tier-2 surface (33 method-result fits + 25 portable selectors + 2
+% transformers + 4 diagnostics). Each call is checked for "didn't throw + shapes
 % look right"; numerical correctness is covered by the parity tests.
 
 rand("seed", 0); randn("seed", 0);
@@ -69,20 +69,20 @@ printf("\n=== Selectors ===\n");
 check("spa_select",           @() n4m.spa_select(X, y, 1, 5));
 check("cars_select",          @() n4m.cars_select(X, y, 3, 5, 0, 20));
 check("interval_select",      @() n4m.interval_select(X, y, 3, 5, 1));
-check("stability_select",     @() n4m.stability_select(X, y, 3, 5));
-check("uve_select",           @() n4m.uve_select(X, y, 3));
+check("stability_select",     @() n4m.stability_select(X, y, 3, [], [], [], 5));
+check("uve_select",           @() n4m.uve_select(X, y, 3, [], [], 7));
 check("random_frog_select",   @() n4m.random_frog_select(X, y, 3, 0, 300, 2, 5));
 check("scars_select",         @() n4m.scars_select(X, y, 3, 5, 0, 10, 20));
 check("ga_select",            @() n4m.ga_select(X, y, 2, 5, 30, 5, 30, 0.01, 0.5, 100, 2, 5, 60));
-check("pso_select",           @() n4m.pso_select(X, y, 3, 10, 10));
+check("pso_select",           @() n4m.pso_select(X, y, 3, 10, 10, [], [], [], [], 7));
 check("vissa_select",         @() n4m.vissa_select(X, y, 3, 5, 0, 200));
 check("shaving_select",       @() n4m.shaving_select(X, y, 3, 1, 0.2, 2, 0, 4, 7));
 check("bve_select",           @() n4m.bve_select(X, y, 3));
 check("t2_select",            @() n4m.t2_select(X, y, 3, [0.05, 0.1], 0.75, 7));
 check("wvc_select",           @() n4m.wvc_select(X, y, 3, 5));
 check("wvc_threshold_select", @() n4m.wvc_threshold_select(X, y, 3, 1, 0.4));
-check("emcuve_select",        @() n4m.emcuve_select(X, y, 3));
-check("randomization_select", @() n4m.randomization_select(X, y, 3, 30));
+check("emcuve_select",        @() n4m.emcuve_select(X, y, 3, [], [], [], [], 7));
+check("randomization_select", @() n4m.randomization_select(X, y, 3, 30, 7));
 check("bipls_select",         @() n4m.bipls_select(X, y, 3, 5));
 check("sipls_select",         @() n4m.sipls_select(X, y, 3, 5, 2));
 check("rep_select",           @() n4m.rep_select(X, y, 3));
@@ -93,6 +93,36 @@ check("st_select",            @() n4m.st_select(X, y, 3, [0.1, 0.2, 0.3], 5));
 check("iriv_select",          @() n4m.iriv_select(X(:, 1:12), X(:, 1:12) * linspace(1, 2, 12)', 3, 5));
 check("irf_select",           @() n4m.irf_select(X, y, 3, 0, 20, 5, 5, 2));
 check("vip_spa_select",       @() n4m.vip_spa_select(X, y, 3));
+
+% A portable selector fits its catalog selector role: the same selection as
+% the role's RolePipeline step, enum integer codes, required arguments.
+function portable_selector_route(X, y)
+    res = n4m.cars_select(X, y, 3, 3, 1, 10, [], [], 5);
+    model = n4m.RolePipeline({struct('method_id', 'selection.cars', 'params', ...
+        struct('n_components', 3, 'n_folds', 3, 'pretreatment', 'autoscaling', ...
+               'n_runs', 10, 'seed', 5))});
+    model.fit(X, y);
+    kept = model.transform(X);
+    model.close();
+    assert(isequal(kept, X(:, sort(res.selected_indices))));
+    assert(numel(res.rmsecv_by_run) == 10);
+    expect_error(@() n4m.wvc_select(X, y, 3), 'requires explicit top_k');
+    expect_error(@() n4m.cars_select(X, y, 3, [], 2), 'integer code');
+    expect_error(@() n4m.spa_select(X, y, 1, 5, false, true, 1), 'at most 4 arguments');
+    % Position entries keep the historical 1-based convention.
+    frog = n4m.random_frog_select(X, y, 3, 0, 50, 2, 5);
+    assert(isequal(sort(frog.variable_rank(:))', 1:size(X, 2)));
+end
+function expect_error(fn, pattern)
+    try
+        fn();
+    catch err
+        assert(~isempty(strfind(err.message, pattern)), err.message);
+        return;
+    end
+    error("n4m:smoke", "expected an error matching '%s'", pattern);
+end
+check("portable selector route", @() portable_selector_route(X, y));
 
 printf("\n=== Diagnostics ===\n");
 check("approximate_press",    @() n4m.approximate_press(X, y, 8));

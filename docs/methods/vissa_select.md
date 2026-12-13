@@ -61,16 +61,19 @@ from n4m.feature_selection.wrapper import VISSA
 
 Source signature: `VISSA(*, n_components: int = 10, n_folds: int = 5, pretreatment: str = 'center', n_submodels: int = 5000, ratio: float = 0.05, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L431)).
 
-**R (source-verified):** [`vissa_select(X, Y, n_components = 10L, n_folds = 5L, pretreatment = c("center", "autoscaling"), n_submodels = 5000L, ratio = 0.05, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`vissa_select(X, Y, n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 ```r
 library(n4m)
 result <- vissa_select(X, Y)
 ```
 
-**MATLAB / Octave (source-verified):** [`vissa_select(X, Y, n_components, n_folds, pretreatment, n_submodels, ... ratio, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/vissa_select.m).
+**MATLAB / Octave (source-verified):** [`vissa_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/vissa_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.vissa_select(X, Y);
+```
 
 **Compatibility profiles** use the generic selector for `selection.vissa`. In Python, call `n4m.roles.method_class(method_id)(profile=..., ...).fit(X, y)`. In R, call `n4m_constructor(method_id)(profile=..., ...)` and pass the result to `n4m_estimator_fit`. The stochastic selectors accept `draws` during fit.
 

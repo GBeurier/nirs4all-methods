@@ -136,11 +136,12 @@ jobs:
           cmake --preset ci-linux-gcc12-release
           cmake --build --preset ci-linux-gcc12-release --target n4m_c n4m_cli n4m_fit_witness --parallel
 
-      - name: Check generated Python and R estimator roles
+      - name: Check generated Python, R, JS and MATLAB estimator roles
         run: |
           python3 scripts/generate_python_roles.py --cli build/ci-linux-gcc12-release/cpp/cli/n4m_cli --check
           python3 scripts/generate_r_roles.py --cli build/ci-linux-gcc12-release/cpp/cli/n4m_cli --check
           python3 scripts/generate_js_roles.py --cli build/ci-linux-gcc12-release/cpp/cli/n4m_cli --check
+          python3 scripts/generate_matlab_roles.py --cli build/ci-linux-gcc12-release/cpp/cli/n4m_cli --check
           python3 scripts/generate_role_coverage.py --cli build/ci-linux-gcc12-release/cpp/cli/n4m_cli --check
 
       - name: Unit-test package smoke helpers

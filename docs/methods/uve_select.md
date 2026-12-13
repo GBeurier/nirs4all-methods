@@ -71,16 +71,16 @@ from n4m.feature_selection.wrapper import UVE
 
 Source signature: `UVE(*, n_components: int = 2, noise_features: int = 0, noise_scale: float = 1e-10, noise_seed: int = 0, min_features: int | None = None, n_folds: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L199)).
 
-**R (source-verified):** [`uve_select(X, Y, n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
-
-```r
-library(n4m)
-result <- uve_select(X, Y)
-```
-
-**MATLAB / Octave (source-verified):** [`uve_select(X, Y, n_components, noise_features, noise_scale, noise_seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/uve_select.m).
+**R (source-verified):** [`uve_select(X, Y, n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 The source signature has additional required inputs, so no example call is fabricated.
+
+**MATLAB / Octave (source-verified):** [`uve_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/uve_select.m).
+
+```matlab
+addpath('bindings/matlab')
+result = n4m.uve_select(X, Y);
+```
 
 **Registry parity references** 📐
 

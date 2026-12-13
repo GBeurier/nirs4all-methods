@@ -68,13 +68,16 @@ from n4m.feature_selection.wrapper import WVC
 
 Source signature: `WVC(top_k: int, *, n_components: int = 2, normalize: bool = True)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L698)).
 
-**R (source-verified):** [`wvc_select(X, Y, n_components, top_k = 10L, normalize = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`wvc_select(X, Y, n_components = 2L, top_k, normalize = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
-**MATLAB / Octave (source-verified):** [`wvc_select(X, Y, n_components, top_k, normalize)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/wvc_select.m).
+**MATLAB / Octave (source-verified):** [`wvc_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/wvc_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.wvc_select(X, Y);
+```
 
 **Registry parity references** 📐
 

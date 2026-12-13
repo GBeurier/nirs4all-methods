@@ -72,13 +72,19 @@ from n4m.feature_selection.wrapper import SiPLS
 
 Source signature: `SiPLS(*, n_components: int = 2, interval_width: int = 10, combination_size: int = 2, n_folds: int = 3)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L638)).
 
-**R (source-verified):** [`sipls_select(X, Y, n_components, interval_width = 10L, combination_size = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`sipls_select(X, Y, n_components = 2L, interval_width = 10L, combination_size = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```r
+library(n4m)
+result <- sipls_select(X, Y)
+```
 
-**MATLAB / Octave (source-verified):** [`sipls_select(X, Y, n_components, interval_width, combination_size)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/sipls_select.m).
+**MATLAB / Octave (source-verified):** [`sipls_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/sipls_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.sipls_select(X, Y);
+```
 
 **Registry parity references** 📐
 

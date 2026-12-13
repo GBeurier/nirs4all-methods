@@ -55,16 +55,19 @@ from n4m.feature_selection.wrapper import BVE
 
 Source signature: `BVE(*, n_components: int = 10, ratio: float = 0.75, vip_threshold: float = 1.0, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L498)).
 
-**R (source-verified):** [`bve_select(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`bve_select(X, Y, n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 ```r
 library(n4m)
 result <- bve_select(X, Y)
 ```
 
-**MATLAB / Octave (source-verified):** [`bve_select(X, Y, n_components, ratio, vip_threshold, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/bve_select.m).
+**MATLAB / Octave (source-verified):** [`bve_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/bve_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.bve_select(X, Y);
+```
 
 **Registry parity references** 📐
 

@@ -37,6 +37,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   parameters take the role defaults (for example 200 randomization
   permutations); `n_components` keeps the historical default 2.
 
+- R, JS/TS and MATLAB/Octave resolve the portable `*_select` names
+  (`spa_select` ... `wvc_threshold_select`) to their catalog selector roles,
+  as Python does, and fit them through each binding's generic estimator
+  route. The tables and wrappers are generated from one vocabulary
+  (`scripts/legacy_selectors.py`, `generate_{r,js,matlab}_roles.py --check`
+  in CI); the hand-written wrappers and the selector branches of the R and
+  MATLAB dispatchers are removed. Positional arguments follow the C entry
+  point with the role defaults, which reorders R `stability_select`,
+  `random_frog_select`, `emcuve_select` and MATLAB `stability_select`,
+  `emcuve_select`. An enum takes its label or historical integer code.
+  Arguments without a published default must be given (`top_k` of
+  stability, random_frog and wvc; `noise_seed` of uve and emcuve; `seed` of
+  pso; `randomization_seed`). R and MATLAB return the role fit-result
+  entries, with the position entries (`selected_indices`,
+  `selected_intervals`, `interval_rank`, `variable_rank`, `variable_order`)
+  1-based as before. JS `interval_select` and `randomization_select` now use
+  the role's SIMPLS settings and 200 default permutations, like R; JS seeds
+  must be safe integers.
+
 ### Removed
 
 - The unreleased ABI 2.29 symbols `n4m_role_pipeline_predict_with_inputs`,

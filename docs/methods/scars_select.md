@@ -64,16 +64,19 @@ from n4m.feature_selection.wrapper import SCARS
 
 Source signature: `SCARS(*, n_components: int = 2, n_folds: int = 5, pretreatment: str = 'center', n_loops: int = 50, n_monte_carlo: int = 100, sample_ratio: float = 0.7, lv_rule: str = 'one_sd', cv_order: str = 'sorted', seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L312)).
 
-**R (source-verified):** [`scars_select(X, Y, n_components = 2L, n_folds = 5L, pretreatment = c("center", "autoscaling"), n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = c("one_sd", "minimum"), cv_order = c("sorted", "random", "original"), seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`scars_select(X, Y, n_components = 2L, n_folds = 5L, pretreatment = "center", n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 ```r
 library(n4m)
 result <- scars_select(X, Y)
 ```
 
-**MATLAB / Octave (source-verified):** [`scars_select(X, Y, n_components, n_folds, pretreatment, n_loops, ... n_monte_carlo, sample_ratio, lv_rule, cv_order, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/scars_select.m).
+**MATLAB / Octave (source-verified):** [`scars_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/scars_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.scars_select(X, Y);
+```
 
 **Registry parity references** 📐
 

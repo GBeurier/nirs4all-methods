@@ -57,13 +57,16 @@ from n4m.feature_selection.wrapper import Stability
 
 Source signature: `Stability(top_k: int, *, n_components: int = 2, pretreatment: str = 'center', n_runs: int = 1000, ratio: float = 0.75, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L155)).
 
-**R (source-verified):** [`stability_select(X, Y, n_components = 2L, top_k, pretreatment = c("center", "autoscaling"), n_runs = 1000L, ratio = 0.75, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`stability_select(X, Y, n_components = 2L, pretreatment = "center", n_runs = 1000L, ratio = 0.75, top_k, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 The source signature has additional required inputs, so no example call is fabricated.
 
-**MATLAB / Octave (source-verified):** [`stability_select(X, Y, n_components, top_k, pretreatment, n_runs, ratio, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/stability_select.m).
+**MATLAB / Octave (source-verified):** [`stability_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/stability_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.stability_select(X, Y);
+```
 
 **Registry parity references** 📐
 

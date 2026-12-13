@@ -80,13 +80,19 @@ from n4m.feature_selection.wrapper import BiPLS
 
 Source signature: `BiPLS(*, n_components: int = 2, n_intervals: int = 10, min_intervals: int = 1, n_folds: int = 3)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L610)).
 
-**R (source-verified):** [`bipls_select(X, Y, n_components, n_intervals = 10L, min_intervals = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`bipls_select(X, Y, n_components = 2L, n_intervals = 10L, min_intervals = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```r
+library(n4m)
+result <- bipls_select(X, Y)
+```
 
-**MATLAB / Octave (source-verified):** [`bipls_select(X, Y, n_components, n_intervals, min_intervals)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/bipls_select.m).
+**MATLAB / Octave (source-verified):** [`bipls_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/bipls_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.bipls_select(X, Y);
+```
 
 **Registry parity references** 📐
 

@@ -70,16 +70,19 @@ from n4m.feature_selection.wrapper import IRIV
 
 Source signature: `IRIV(*, n_components: int = 10, n_folds: int = 5, pretreatment: str = 'center', seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L820)).
 
-**R (source-verified):** [`iriv_select(X, Y, n_components = 10L, n_folds = 5L, pretreatment = c("center", "autoscaling"), seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`iriv_select(X, Y, n_components = 10L, n_folds = 5L, pretreatment = "center", seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 ```r
 library(n4m)
 result <- iriv_select(X, Y)
 ```
 
-**MATLAB / Octave (source-verified):** [`iriv_select(X, Y, n_components, n_folds, pretreatment, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/iriv_select.m).
+**MATLAB / Octave (source-verified):** [`iriv_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/iriv_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.iriv_select(X, Y);
+```
 
 **Registry parity references** 📐
 

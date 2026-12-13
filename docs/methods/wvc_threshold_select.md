@@ -58,16 +58,19 @@ from n4m.feature_selection.wrapper import WVCThreshold
 
 Source signature: `WVCThreshold(*, n_components: int = 2, normalize: bool = True, threshold: float = 0.5)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L722)).
 
-**R (source-verified):** [`wvc_threshold_select(X, Y, n_components = 2L, normalize = TRUE, threshold = 0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`wvc_threshold_select(X, Y, n_components = 2L, normalize = TRUE, threshold = 0.5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 ```r
 library(n4m)
 result <- wvc_threshold_select(X, Y)
 ```
 
-**MATLAB / Octave (source-verified):** [`wvc_threshold_select(X, Y, n_components, normalize, threshold)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/wvc_threshold_select.m).
+**MATLAB / Octave (source-verified):** [`wvc_threshold_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/wvc_threshold_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.wvc_threshold_select(X, Y);
+```
 
 **Registry parity references** 📐
 

@@ -56,16 +56,19 @@ from n4m.feature_selection.wrapper import IPW
 
 Source signature: `IPW(*, n_components: int = 10, n_iterations: int = 10, threshold: float = 0.01, scale: bool = True, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L551)).
 
-**R (source-verified):** [`ipw_select(X, Y, n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`ipw_select(X, Y, n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 ```r
 library(n4m)
 result <- ipw_select(X, Y)
 ```
 
-**MATLAB / Octave (source-verified):** [`ipw_select(X, Y, n_components, n_iterations, threshold, scale, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/ipw_select.m).
+**MATLAB / Octave (source-verified):** [`ipw_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/ipw_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.ipw_select(X, Y);
+```
 
 **Registry parity references** 📐
 

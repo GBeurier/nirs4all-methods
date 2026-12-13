@@ -62,16 +62,19 @@ from n4m.feature_selection.wrapper import Shaving
 
 Source signature: `Shaving(*, n_components: int = 10, method: str = 'SR', prop: float = 0.2, min_left: float = 2.0, comp_type: str = 'CV', n_segments: int = 10, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L461)).
 
-**R (source-verified):** [`shaving_select(X, Y, n_components = 10L, method = 0L, prop = 0.2, min_left = 2.0, comp_type = 0L, n_segments = 10L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`shaving_select(X, Y, n_components = 10L, method = "SR", prop = 0.2, min_left = 2.0, comp_type = "CV", n_segments = 10L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 ```r
 library(n4m)
 result <- shaving_select(X, Y)
 ```
 
-**MATLAB / Octave (source-verified):** [`shaving_select(X, Y, n_components, method, prop, min_left, comp_type, ... n_segments, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/shaving_select.m).
+**MATLAB / Octave (source-verified):** [`shaving_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/shaving_select.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
+```matlab
+addpath('bindings/matlab')
+result = n4m.shaving_select(X, Y);
+```
 
 **Registry parity references** 📐
 

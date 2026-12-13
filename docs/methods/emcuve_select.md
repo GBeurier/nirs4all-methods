@@ -69,16 +69,16 @@ from n4m.feature_selection.wrapper import EMCUVE
 
 Source signature: `EMCUVE(*, n_components: int = 2, noise_features: int = 0, noise_scale: float = 1e-10, noise_seed: int = 0, n_ensembles: int = 10, vote_threshold: float = 0.5, sample_size: int = 0, n_runs: int = 100, threshold_mode: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L751)).
 
-**R (source-verified):** [`emcuve_select(X, Y, n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = 0L, n_ensembles = 10L, vote_threshold = 0.5, sample_size = 0L, n_runs = 100L, threshold_mode = c("abs_max", "max_abs"))`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
-
-```r
-library(n4m)
-result <- emcuve_select(X, Y)
-```
-
-**MATLAB / Octave (source-verified):** [`emcuve_select(X, Y, n_components, noise_features, noise_scale, noise_seed, ... n_ensembles, vote_threshold, sample_size, n_runs, threshold_mode)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/emcuve_select.m).
+**R (source-verified):** [`emcuve_select(X, Y, n_components = 2L, sample_size = 0L, n_runs = 100L, noise_features = 0L, noise_scale = 1e-10, noise_seed, n_ensembles = 10L, vote_threshold = 0.5, threshold_mode = "abs_max")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
 The source signature has additional required inputs, so no example call is fabricated.
+
+**MATLAB / Octave (source-verified):** [`emcuve_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/emcuve_select.m).
+
+```matlab
+addpath('bindings/matlab')
+result = n4m.emcuve_select(X, Y);
+```
 
 **Registry parity references** 📐
 
