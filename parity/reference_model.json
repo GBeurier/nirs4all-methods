@@ -4382,17 +4382,24 @@
     {
      "id": "python-auswahl-intervalrandomfrog",
      "language": "Python",
-     "implementation": "auswahl::IntervalRandomFrog",
+     "implementation": "auswahl 0.9.0 IntervalRandomFrog",
      "match": [
       "auswahl::IntervalRandomFrog"
      ],
      "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "auswahl uses NumPy RandomState and package CV and returns a fixed number of windows chosen by visit frequencies.",
+     "status": "equivalent-on-domain",
+     "divergence": "Run the auswahl Gaussian chain over the p − window_size + 1 window starts. Fit on the sorted union, score each explored start by the sum of absolute PLS coefficients inside its window, use fixed-component mean fold MSE and draw a uniform only for a worse proposal. Persist the component cap as in RandomFrog. Greedily pick the first highest visit count, then suppress all starts whose windows overlap it. Return the union in input order.",
      "draws": "injection-required",
      "register_ids": [
-      "auswahl-intervalrandomfrog-procedure"
-     ]
+      "auswahl-intervalrandomfrog-procedure",
+      "auswahl-intervalrandomfrog-greedy-exhaustion"
+     ],
+     "version": "0.9.0",
+     "native_compatibility": {
+      "profile": "auswahl_0_9"
+     },
+     "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. Greedy exclusion must leave the requested number of disjoint windows.",
+     "note": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py."
     }
    ],
    "ranking_field": "interval_rank",

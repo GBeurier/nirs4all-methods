@@ -377,8 +377,18 @@ selection.irf:
     With $Q$ windows currently active and $z\sim N(0,1)$, propose $\operatorname{round}(Q+0.3Qz)$ windows
     within the feasible range. Fit on the union of their wavelengths so channels shared by overlapping
     windows enter only once.
+    The auswahl profile uses contiguous-fold PLS MSE for the proposal chain. Its final stage
+    picks a fixed number of windows one at a time by decreasing visit count, excluding
+    candidates that share a wavelength with a chosen window.
   quantitative: true
   parameters:
+    profile: The named procedure selects a paper default or the published package adaptation.
+    scale: Sample-standardize X and y for the auswahl PLS fit.
+    cv: Number of contiguous cross-validation folds in the auswahl profile.
+    variance_factor: Gaussian proposal standard deviation divided by the current subset size.
+    subset_expansion_factor: Scale the increase in candidate size before ranking the expanded set.
+    acceptance_factor: Multiplier applied to the error ratio when the proposal scores worse.
+    n_intervals_to_select: Number of disjoint windows requested in the auswahl profile.
     n_components: Number of latent components extracted (k).
     n_iterations: Number of selection iterations or Monte-Carlo passes.
     window_size: Length of the moving window for recursive / interval-random-frog models.
@@ -386,10 +396,10 @@ selection.irf:
     seed: Seed that makes random draws reproducible.
     pretreatment: Use raw, centred or autoscaled calibration intensities as available for the selector.
   references: >-
-    Yun, Y.-H. et al. (2013). *An efficient method of wavelength interval selection based on random frog
-    for multivariate spectral calibration*. Spectrochimica Acta Part A 111, 31--36. DOI [10.1016/j.saa.2013.03.083](https://doi.org/10.1016/j.saa.2013.03.083).
-    The shipped libPLS-compatible path may differ in details; it is not the random-forest IRF of Basu
-    et al.
+    Yun, Y.-H., Li, H.-D., Wood, L. R. E., Fan, W., Wang, J.-J., Cao, D.-S., Xu, Q.-S. & Liang, Y.-Z. (2013).
+    *An efficient method of wavelength interval selection based on random frog for multivariate spectral calibration*.
+    Spectrochimica Acta Part A: Molecular and Biomolecular Spectroscopy 111, 31–36.
+    DOI [10.1016/j.saa.2013.03.083](https://doi.org/10.1016/j.saa.2013.03.083).
   reference_notes: |-
     Interval Random Frog as the authors' libPLS 1.95 irf.m (Yun et al. 2013).
 

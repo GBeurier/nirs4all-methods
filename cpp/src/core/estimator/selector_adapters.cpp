@@ -1085,6 +1085,7 @@ std::unique_ptr<Adapter> make_select_iriv(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_irf(const MethodSpec&) {
     return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
                          core::DrawSource& draws, core::MethodResult& out) {
+        if (p.get_int("profile") == 1) return fit_auswahl_frog(ctx, p, in, draws, out, true);
         core::IrfParams ip;
         ip.n_components = i32(p.get_int("n_components"));
         ip.pretreatment = pretreatment(p);

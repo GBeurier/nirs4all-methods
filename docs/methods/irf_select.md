@@ -11,12 +11,19 @@ Interval Random Frog
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `10` | current public binding signature |
-| `pretreatment` | `str` | `'center'` | current public binding signature |
-| `n_iterations` | `int` | `1000` | current public binding signature |
-| `window_size` | `int` | `10` | current public binding signature |
-| `initial_intervals` | `int` | `20` | current public binding signature |
-| `seed` | `int` | `0` | current public binding signature |
+| `n_components` | `int` | `10` | Number of latent components extracted (k). |
+| `pretreatment` | `enum` | `center` | Choices: center, autoscaling |
+| `n_iterations` | `int` | `1000` | Number of selection iterations or Monte-Carlo passes. |
+| `window_size` | `int` | `10` | Length of the moving window for recursive / interval-random-frog models. |
+| `initial_intervals` | `int` | `20` | Number of seed intervals for the interval-random-frog walk. |
+| `seed` | `int` | `0` | Random seed for reproducible sampling/initialization. |
+| `profile` | `enum` | `libpls` | Choices: libpls, auswahl_0_9 |
+| `variance_factor` | `double` | `0.3` |  |
+| `subset_expansion_factor` | `int` | `3` |  |
+| `acceptance_factor` | `double` | `0.1` |  |
+| `cv` | `int` | `5` |  |
+| `scale` | `bool` | `True` |  |
+| `n_intervals_to_select` | `int` | `1` |  |
 
 ## Explanations
 
@@ -47,7 +54,7 @@ Current implementation: [cpp/src/core/irf_selection.cpp](https://github.com/GBeu
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_irf_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L207) · [`n4m_feature_selection_irf_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L537). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_irf_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L207) · [`n4m_feature_selection_irf_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L549). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -55,7 +62,7 @@ Current implementation: [cpp/src/core/irf_selection.cpp](https://github.com/GBeu
 from n4m.feature_selection.wrapper import IRF
 ```
 
-Source signature: `IRF(*, n_components: int = 10, pretreatment: str = 'center', n_iterations: int = 1000, window_size: int = 10, initial_intervals: int = 20, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L836)).
+Source signature: `IRF(*, n_components: int = 10, pretreatment: str = 'center', n_iterations: int = 1000, window_size: int = 10, initial_intervals: int = 20, seed: int = 0)` ([`n4m/_impl/selection.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/selection.py#L845)).
 
 **R (source-verified):** [`irf_select(X, Y, n_components = 10L, pretreatment = c("center", "autoscaling"), n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
@@ -68,6 +75,8 @@ result <- irf_select(X, Y)
 
 The source signature has additional required inputs, so no example call is fabricated.
 
+**Compatibility profiles** use the generic selector for `selection.irf`. In Python, call `n4m.roles.method_class(method_id)(profile=..., ...).fit(X, y)`. In R, call `n4m_constructor(method_id)(profile=..., ...)` and pass the result to `n4m_estimator_fit`. The stochastic selectors accept `draws` during fit.
+
 **Registry parity references** 📐
 
 :::{card}
@@ -75,11 +84,7 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **Primary** — libPLS 1.95 irf (GNU Octave, authors-code): libPLS 1.95 irf.m (Y.-H. Yun, first author of Yun et al. 2013), GNU Octave 10.3; randperm/randn/rand recorded. Native output compared with the recorded reference draws injected.
 
-- **Secondary** — libPLS::irf (GNU Octave) · `known-divergence` · measured in the campaign: The primary's own irf.m on its own Octave random stream seeded from the case seed, with the earlier fixed-width wrapper (union of the top_k ranked windows); its chain is another realisation, not replayed on the native draws.
-
-- **Secondary** — auswahl::IntervalRandomFrog (Python) · `known-divergence` · measured in the campaign: auswahl IntervalRandomFrog selects a fixed number of intervals by selection frequency, scores its proposals by its own internal cross-validation and draws them from a NumPy RandomState; irf.m chooses the union by RMSECV.
-
-- **Secondary** — pls::simpls.fit (_IrfPathPlsReference) (R) · `known-divergence` · measured in the campaign: Former primary, composed from pls::simpls.fit: it restated the pre-2.29 native (fixed component count, three-fold plan, union of the top_k ranked windows), not irf.m.
+- **Secondary** — auswahl 0.9.0 IntervalRandomFrog (Python) · `equivalent-on-domain` with `profile=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. Greedy exclusion must leave the requested number of disjoint windows. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
 
 - **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_selector_irf_published.py:test_irf_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

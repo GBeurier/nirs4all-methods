@@ -2430,18 +2430,44 @@
     "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1016/j.saa.2013.03.083",
-   "aspect": "selector procedure",
+   "aspect": "Interval-space proposals, PLS CV and greedy fixed-count disjoint output",
    "nature": "algorithmic-choice",
-   "announced": false,
-   "announcement": "auswahl 0.9.0 IntervalRandomFrog API, Description and Parameters. https://auswahl.readthedocs.io/en/latest/generated/auswahl.IntervalRandomFrog.html",
-   "paper_rule": "The libPLS irf.m selects a union of windows by RMSECV over the ranked path.",
-   "implemented_rule": "auswahl uses NumPy RandomState and package CV and returns a fixed number of windows chosen by visit frequencies.",
-   "native_compatibility": null,
-   "magnitude": "The archived campaign reported 8 and 12 selected-column differences on two earlier native profiles. Both returned [2,3,4,5,6,7,8,9] on the S10 seed-5351 fixture. The archived runs and the new case use unmatched proposal streams.",
-   "reproduction": "register-triage-s10-evidence/selector-stock.py (actual package calls, algorithm-level RNG streams)",
+   "announced": true,
+   "announcement": "Checked the pinned package source and user/API documentation. The guide covers the broad selection strategy for documented selectors. https://auswahl.readthedocs.io/en/latest/interval_selection.html",
+   "paper_rule": "Yun et al. rank starts by visit frequency and choose a prefix by the minimum CV error. The paper route permits overlapping windows in that prefix.",
+   "implemented_rule": "Run the auswahl Gaussian chain over the p − window_size + 1 window starts. Fit on the sorted union, score each explored start by the sum of absolute PLS coefficients inside its window, use fixed-component mean fold MSE and draw a uniform only for a worse proposal. Persist the component cap as in RandomFrog. Greedily pick the first highest visit count, then suppress all starts whose windows overlap it. Return the union in input order. With scale enabled, scikit-learn 1.4.2 exposes coefficients in standardized predictor units; the profile ranks on that scale. The mean is unweighted over contiguous folds, including when the first folds contain an extra row.",
+   "native_compatibility": {
+    "profile": "auswahl_0_9"
+   },
+   "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10.",
+   "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (irf)",
    "reference_id": "python-auswahl-intervalrandomfrog",
-   "compatibility_requirement": "Implement fixed-cardinality ranking and the package proposal, acceptance and CV rules.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. Greedy exclusion must leave the requested number of disjoint windows.",
+   "compatibility_status": "reproducible-on-domain"
+  },
+  {
+   "id": "auswahl-intervalrandomfrog-greedy-exhaustion",
+   "method_id": "selection.irf",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "auswahl",
+    "version": "0.9.0",
+    "function": "IntervalRandomFrog",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.saa.2013.03.083",
+   "aspect": "Exhaustion of disjoint starts",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The public API and guide omit this failure or alignment error. https://auswahl.readthedocs.io/en/latest/interval_selection.html",
+   "paper_rule": "Return a numerical failure when greedy selection exhausts disjoint starts.",
+   "implemented_rule": "After all remaining starts have been masked with -1, argmax still returns start zero, which can return overlap and fewer columns than requested.",
+   "native_compatibility": null,
+   "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10.",
+   "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (irf)",
+   "reference_id": "python-auswahl-intervalrandomfrog",
+   "compatibility_requirement": "Return a numerical failure when greedy selection exhausts disjoint starts.",
+   "compatibility_status": "package-defect-not-reproduced"
   },
   {
    "id": "auswahl-spa-procedure",

@@ -6272,11 +6272,22 @@ class IRF(NativeSelector):
         "window_size": "int",
         "initial_intervals": "int",
         "seed": "int",
+        "profile": "enum",
+        "variance_factor": "double",
+        "subset_expansion_factor": "int",
+        "acceptance_factor": "double",
+        "cv": "int",
+        "scale": "bool",
+        "n_intervals_to_select": "int",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pretreatment": (
             "center",
             "autoscaling",
+        ),
+        "profile": (
+            "libpls",
+            "auswahl_0_9",
         ),
     }
 
@@ -6289,6 +6300,13 @@ class IRF(NativeSelector):
         window_size=10,
         initial_intervals=20,
         seed=0,
+        profile="libpls",
+        variance_factor=0.3,
+        subset_expansion_factor=3,
+        acceptance_factor=0.1,
+        cv=5,
+        scale=True,
+        n_intervals_to_select=1,
     ) -> None:
         self.n_components = n_components
         self.pretreatment = pretreatment
@@ -6296,6 +6314,13 @@ class IRF(NativeSelector):
         self.window_size = window_size
         self.initial_intervals = initial_intervals
         self.seed = seed
+        self.profile = profile
+        self.variance_factor = variance_factor
+        self.subset_expansion_factor = subset_expansion_factor
+        self.acceptance_factor = acceptance_factor
+        self.cv = cv
+        self.scale = scale
+        self.n_intervals_to_select = n_intervals_to_select
 
 
 class IRIV(NativeSelector):

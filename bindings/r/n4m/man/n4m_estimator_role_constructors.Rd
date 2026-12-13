@@ -471,7 +471,7 @@ n4m_enpls_fs(top_k = NULL, max_components = 0L, cv_folds = 5L, n_runs = 500L, ra
 n4m_interval(interval_size = 32L, step = 0L)
 n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, profile = "itoolbox", component_selection = "minimum", max_steps = 1L, full_path = FALSE)
 n4m_ipw(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L)
-n4m_irf(n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L)
+n4m_irf(n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L, profile = "libpls", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 5L, scale = TRUE, n_intervals_to_select = 1L)
 n4m_iriv(n_components = 10L, n_folds = 5L, pretreatment = "center", seed = 0L)
 n4m_pso(n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.729, c1 = 1.494, c2 = 1.494, v_max = 4.0, cv = 3L, seed = NULL)
 n4m_random_frog(top_k = NULL, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, seed = 0L, profile = "libpls", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 5L, scale = TRUE, legacy_coefficient_order = FALSE)
@@ -752,6 +752,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{n_evaluations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_folds}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_intervals}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_intervals_to_select}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_iterations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_joint}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_loops}{Native parameter (int); defaults come from the n4m manifest.}

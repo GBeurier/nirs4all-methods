@@ -27,6 +27,13 @@ METHODS = {
         "initial_size": 5,
         "legacy_coefficient_order": True,
     },
+    "irf": {
+        "n_intervals_to_select": 2,
+        "window_size": 3,
+        "cv": 4,
+        "n_iterations": 45,
+        "initial_intervals": 5,
+    },
     "carsalgo": {"n_folds": 4, "max_iter": 7, "n_monte_carlo": 5},
 }
 

@@ -1804,8 +1804,8 @@ n4m_ipw <- function(n_components = 10L, n_iterations = 10L, threshold = 0.01, sc
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_irf <- function(n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L) {
-  .n4m_estimator("selection.irf", c("selector"), list(n_components = n_components, pretreatment = pretreatment, n_iterations = n_iterations, window_size = window_size, initial_intervals = initial_intervals, seed = seed))
+n4m_irf <- function(n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L, profile = "libpls", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 5L, scale = TRUE, n_intervals_to_select = 1L) {
+  .n4m_estimator("selection.irf", c("selector"), list(n_components = n_components, pretreatment = pretreatment, n_iterations = n_iterations, window_size = window_size, initial_intervals = initial_intervals, seed = seed, profile = profile, variance_factor = variance_factor, subset_expansion_factor = subset_expansion_factor, acceptance_factor = acceptance_factor, cv = cv, scale = scale, n_intervals_to_select = n_intervals_to_select))
 }
 
 #' @rdname n4m_estimator_role_constructors

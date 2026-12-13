@@ -9,6 +9,8 @@ abi_symbols:
   - "n4m_feature_selection_irf_select"
 tu:
   - "cpp/src/core/irf_selection.cpp"
+  - "cpp/src/core/auswahl_selection.cpp"
+  - "cpp/src/core/random_frog_selection.cpp"
 headers:
   - "cpp/include/n4m/feature_selection.h"
 carry_along_tu:
@@ -24,6 +26,10 @@ parity:
       version: "1.95"
       function: "irf, GNU Octave"
       doi_or_url: "https://doi.org/10.1016/j.chemolab.2018.03.003"
+    - library: "auswahl"
+      version: "0.9.0"
+      function: "IntervalRandomFrog, secondary equivalent on domain"
+      doi_or_url: "https://auswahl.readthedocs.io/en/latest/interval_selection.html"
   tolerances: []
   profiles:
     - id: "libpls_irf_v1"
@@ -34,6 +40,14 @@ parity:
       output: "Selected variables, selection probability, RMSECV and interval count per iteration, interval rank, RMSECV per number of leading intervals."
       metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
       test: "benchmarks/cross_binding/tests/test_selector_irf_published.py:test_irf_primary"
+    - id: "auswahl_0_9"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "auswahl 0.9.0 IntervalRandomFrog run unchanged."
+      scenario: "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. Greedy exclusion must leave the requested number of disjoint windows."
+      output: "Ordered selected columns and all window visit counts."
+      metric: "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_selector_package_profiles.py:test_package_selector_profile"
 bench:
   bench_id: "selection.irf"
   registry_entry: null
@@ -45,7 +59,7 @@ publications:
 notes: |
   Interval Random Frog as the authors' libPLS 1.95 irf.m (Yun et al. 2013). The candidate intervals are the n_features - window_size + 1 sliding windows. Random Frog runs over them: the proposal size is round(0.3 Q z + Q) clamped to [2, number of windows]. Each interval of the current subset is scored by the sum of the absolute regression coefficients of a libPLS PLS fit on the union of the subset, with n_components and the pretreatment. A growing proposal adds random windows and keeps those with the largest mean |coefficient|. A shrinking proposal keeps the best scores. The proposal is accepted against the 10-fold libPLS plscv minimum RMSECV over 1..n_components, with rows sorted by y: with probability 1 when better, otherwise 0.1 RMSECV0 / RMSECV*. Windows are ranked by their frequency in the chain. The selection is the union of the leading ranked windows whose plscv RMSECV, on centred X as irf.m does whatever the pretreatment, is the first minimum. The direct C signature is (X, Y, n_components, pretreatment, n_iterations, window_size, initial_intervals, seed).
 
-  The primary is libPLS 1.95 irf.m, the code of the paper's authors, in GNU Octave. Exact against it on all 70 lane cases (35 designs, two profiles), with its recorded randperm, randn and rand draws injected through the draws fit input: identical selections, frequencies, window ranks and accepted sizes, RMSECV traces within 6.2e-16 absolute (atol 1e-12 + rtol 1e-10). The ABI 2.28 symbol refuses. irf.m fails below ten windows (its top10 output); the native has no such limit. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+  profile=auswahl_0_9 follows auswahl 0.9.0 IntervalRandomFrog. Run the auswahl Gaussian chain over the p − window_size + 1 window starts. Fit on the sorted union, score each explored start by the sum of absolute PLS coefficients inside its window, use fixed-component mean fold MSE and draw a uniform only for a worse proposal. Persist the component cap as in RandomFrog. Greedily pick the first highest visit count, then suppress all starts whose windows overlap it. Return the union in input order. Choose window_size, n_intervals_to_select, initial_intervals, n_iterations, variance_factor, subset_expansion_factor, acceptance_factor, n_components, cv and scale. pretreatment governs libpls.
 c_surface:
   - "n4m_feature_selection_irf_select_v2"
   - "n4m_feature_selection_irf_select"
@@ -82,6 +96,41 @@ estimator:
       type: "int"
       default: 0
       min: 0
+    - name: "profile"
+      type: "enum"
+      default: "libpls"
+      choices: "[libpls, auswahl_0_9]"
+      elided: true
+    - name: "variance_factor"
+      type: "double"
+      default: 0.3
+      min: 0
+      elided: true
+    - name: "subset_expansion_factor"
+      type: "int"
+      default: 3
+      min: 1
+      elided: true
+    - name: "acceptance_factor"
+      type: "double"
+      default: 0.1
+      min: 0
+      max: 1
+      elided: true
+    - name: "cv"
+      type: "int"
+      default: 5
+      min: 2
+      elided: true
+    - name: "scale"
+      type: "bool"
+      default: true
+      elided: true
+    - name: "n_intervals_to_select"
+      type: "int"
+      default: 1
+      min: 1
+      elided: true
 fq_name: "n4m.feature_selection.wrapper.irf"
 leaf: "irf"
 legacy_ids:
