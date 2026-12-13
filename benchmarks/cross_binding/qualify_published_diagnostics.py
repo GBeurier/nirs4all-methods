@@ -21,6 +21,7 @@ ATOL = 1e-12
 RTOL = 1e-10
 HDBSCAN = "diagnostics.hdbscan"
 REGRESSION_METRICS = "diagnostics.regression_metrics"
+REGRESSION_SCORES = "diagnostics.regression_scores"
 Y_OUTLIER = "filters.y_outlier"
 HIERARCHY_DIVERGENCES = {
     "pure_noise",
@@ -42,6 +43,17 @@ def cases():
     for (method, label), item in supplements().items():
         if method == HDBSCAN:
             yield method, label, item.inputs, item.parameters, item
+    for label, prediction in (
+        ("constant-perfect", [1, 1, 1]),
+        ("constant-inexact", [0, 1, 2]),
+    ):
+        yield (
+            REGRESSION_SCORES,
+            label,
+            {"X": np.ones((3, 1)), "target": np.asarray(prediction, dtype=float)},
+            {"constant_target": "undefined"},
+            None,
+        )
 
     from benchmarks.cross_binding.run_filter_qualification import filter_cases
 
@@ -84,6 +96,17 @@ def native(method: str, inputs: dict, params: dict, profile, library: Path) -> d
         return method_class(method)(conventions="extended").run(
             np.asarray(inputs["target"]).reshape(-1, 1), inputs["X"]
         )
+    if method == REGRESSION_SCORES and params.get("constant_target") == "undefined":
+        from n4m.roles import method_class
+
+        result = method_class(method)(**params).run(
+            np.asarray(inputs["target"]).reshape(-1, 1), inputs["X"]
+        )
+        return {
+            "rmse": result["rmse"],
+            "mae": result["mae"],
+            "r_squared": np.ldexp(result["r2_significand"], int(result["r2_exponent"])),
+        }
 
     revision, version = native_library_config(library)
     x = inputs["X"]
@@ -104,7 +127,7 @@ def native(method: str, inputs: dict, params: dict, profile, library: Path) -> d
     )
     if method == Y_OUTLIER:
         return {"keep_mask": raw.ravel()}
-    if method == "diagnostics.regression_scores":
+    if method == REGRESSION_SCORES:
         return {
             "rmse": raw[0, 0],
             "mae": raw[0, 1],

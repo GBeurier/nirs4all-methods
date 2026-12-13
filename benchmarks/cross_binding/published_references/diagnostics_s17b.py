@@ -193,7 +193,7 @@ def r_reference(method: str, inputs: dict, params: dict, *, rscript: str) -> dic
     if result.returncode:
         raise RuntimeError(f"{ref.package} {ref.version}: {result.stderr.strip()}")
     return {
-        key: np.asarray(value, dtype=float)
+        key: np.asarray(np.nan if value == "NA" else value, dtype=float)
         for key, value in json.loads(result.stdout).items()
     }
 

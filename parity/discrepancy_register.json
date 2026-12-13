@@ -3830,6 +3830,31 @@
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "Three profiles match eight outputs within 8.89e-16 after unit and sign conversion.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.regression_metrics]"
+  },
+  {
+   "id": "modelskill-r2-constant-target",
+   "method_id": "diagnostics.regression_scores",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "modelskill",
+    "version": "0.1.1",
+    "function": "model_metrics",
+    "language": "R"
+   },
+   "reference_id": "r-modelskill-model-metrics",
+   "cited_paper": null,
+   "aspect": "Residual R² on a constant target",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The modelskill help describes undefined residual R² when observed variance is zero. https://cran.r-project.org/web/packages/modelskill/refman/modelskill.html",
+   "paper_rule": "The Methods default returns 1 for an exact constant fit and 0 otherwise.",
+   "implemented_rule": "model_metrics reports a missing residual R² for both exact and inexact constant fits.",
+   "native_compatibility": {
+    "constant_target": "undefined"
+   },
+   "compatibility_status": "reproducible",
+   "magnitude": "Both constant fixtures match undefined R² and exact RMSE and MAE.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.regression_scores]"
   }
  ]
 }

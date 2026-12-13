@@ -1513,8 +1513,8 @@
     "basis": "established-package",
     "version": "0.1.1",
     "draws": "deterministic",
-    "domain": "Finite, nonconstant unweighted targets. Select residual R² from model_metrics and decode the native binary exponent.",
-    "provenance": "3 CLI fixtures passed (maximum absolute difference 1.332e-15, maximum relative difference 1.013e-15 for nonzero reference terms). [Package source or manual](https://github.com/cran/modelskill/blob/0.1.1/R/model_metrics.R)."
+    "domain": "Use unweighted finite pairs. Select residual R² from model_metrics and decode the native binary exponent. Use constant_target=undefined for constant targets.",
+    "provenance": "5 CLI fixtures passed (maximum absolute difference 1.332e-15, maximum relative difference 1.013e-15 for nonzero reference terms). [Package source or manual](https://github.com/cran/modelskill/blob/0.1.1/R/model_metrics.R)."
    },
    "secondaries": [],
    "retired_composed_references": [

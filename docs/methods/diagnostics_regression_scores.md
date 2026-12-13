@@ -54,15 +54,14 @@ https://doi.org/10.1007/BF01975722; https://github.com/GBeurier/nirs4all-methods
 ## Qualification
 
 Primary reference: modelskill::model_metrics 0.1.1.
-Finite, nonconstant unweighted targets. Select residual R² from model_metrics and decode the native binary exponent.
+Use unweighted finite pairs. Select residual R² from model_metrics and decode the native binary exponent. Use constant_target=undefined for constant targets.
 
 [Package source or manual](https://github.com/cran/modelskill/blob/0.1.1/R/model_metrics.R)
 
 RMSE, MAE and residual R².
 
-3 CLI fixtures passed (maximum absolute difference 1.332e-15, maximum relative difference 1.013e-15 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+5 CLI fixtures passed (maximum absolute difference 1.332e-15, maximum relative difference 1.013e-15 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
 `benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
-
 
 ## Catalog note
 
