@@ -30,7 +30,7 @@ One numeric response. The paper demonstrates classification with PLS-LDA. The na
 
 ### Implementation
 
-Python uses `n4m.roles.method_class('selection.swpa_pls')(...)` and R uses `n4m::n4m_constructor('selection.swpa_pls')(...)`. n_components caps latent variables, n_runs sets the replicate count, ratio sets the calibration share, window_size sets the number of predictors (0 means min(10, p)), alpha sets the strict cutoff and seed controls the native stream. profile='plsvarsel' uses paired signed ranks. legacy_selection=true additionally replays the package's tail, loss aggregation, unvisited p-value and fallback decisions. Each draw group contains row and feature permutations followed by one validation-row permutation per sampled column.
+Python uses `n4m.roles.method_class('selection.swpa_pls')(...)` and R uses `n4m::n4m_constructor('selection.swpa_pls')(...)`. The generic fit and transform use `cpp/include/n4m/estimator.h`. n_components caps latent variables, n_runs sets the replicate count, ratio sets the calibration share, window_size sets the number of predictors (0 means min(10, p)), alpha sets the strict cutoff and seed controls the native stream. profile='plsvarsel' uses paired signed ranks. legacy_selection=true additionally replays the package's tail, loss aggregation, unvisited p-value and fallback decisions. Each draw group contains row and feature permutations followed by one validation-row permutation per sampled column.
 
 ### Sources and provenance
 

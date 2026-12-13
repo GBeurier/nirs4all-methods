@@ -57,7 +57,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "for display.",
         "Python uses `n4m.roles.method_class('selection.enpls_fs')(top_k=...)` and "
         "R uses `n4m::n4m_constructor('selection.enpls_fs')(top_k=...)`. Both use the "
-        "generic selector fit and transform. Set max_components=0 for the CV rank limit, "
+        "generic selector fit and transform declared in "
+        "[estimator.h](../abi/estimator_roles.md) (`cpp/include/n4m/estimator.h`). "
+        "Set max_components=0 for the CV rank limit, "
         "cv_folds=5 and n_runs=500 by default. resampling='mc' uses ratio=0.8 by default "
         "and rounds ties to even, while resampling='boot' samples n rows with replacement. "
         "seed drives the native stream. Optional draws contain all row samples, then all CV "
@@ -83,7 +85,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "from the Li profile. The authors' libPLS 1.95 spa.m uses PLS-LDA classification "
         "and is a known-divergence secondary. Features absent from all draws have no evidence.",
         "Python uses `n4m.roles.method_class('selection.swpa_pls')(...)` and R uses "
-        "`n4m::n4m_constructor('selection.swpa_pls')(...)`. n_components caps latent variables, "
+        "`n4m::n4m_constructor('selection.swpa_pls')(...)`. The generic fit and transform use "
+        "`cpp/include/n4m/estimator.h`. n_components caps latent variables, "
         "n_runs sets the replicate count, ratio sets the calibration share, window_size sets "
         "the number of predictors (0 means min(10, p)), alpha sets the strict cutoff and seed "
         "controls the native stream. profile='plsvarsel' uses paired signed ranks. "

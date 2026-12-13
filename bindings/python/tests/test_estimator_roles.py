@@ -374,6 +374,8 @@ def test_cross_language_fixture_states_replay():
         "filters.composite",
         "preprocessing.feature_selection.spectral_encoding",
         "selection.interval_select",
+        "selection.enpls_fs",
+        "selection.swpa_pls",
         "models.pls.kernel_rosipal_trejo",
     }
     assert legacy_methods.isdisjoint(new_methods)
@@ -540,7 +542,18 @@ def reference_selector(cls, est):
     return ref_cls(**kwargs)
 
 
-@pytest.mark.parametrize("cls", SELECTORS, ids=lambda c: c.__name__)
+def legacy_selectors():
+    from n4m.feature_selection import filter, ranking, wrapper
+
+    return [
+        cls
+        for cls in SELECTORS
+        if cls is roles.IntervalSelect
+        or any(hasattr(module, cls.__name__) for module in (wrapper, ranking, filter))
+    ]
+
+
+@pytest.mark.parametrize("cls", legacy_selectors(), ids=lambda c: c.__name__)
 def test_selector_matches_n4m_reference(cls, data):
     import warnings
 

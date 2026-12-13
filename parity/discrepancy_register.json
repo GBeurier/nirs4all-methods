@@ -119,6 +119,8 @@
    "paper_rule": "Li et al. demonstrate SwPA for class discrimination with PLS-LDA.",
    "implemented_rule": "spa.m tunes PLS-LDA by CV and evaluates misclassification rates.",
    "native_compatibility": null,
+   "compatibility_requirement": "Matching spa.m requires a classification target and a PLS-LDA calibration workflow.",
+   "reference_id": "octave-libpls-swpa-plslda",
    "compatibility_status": "distinct-method",
    "reproduction": "bindings/octave/libPLS_1.95/spa.m",
    "magnitude": "Source-level scope difference. The native regression API accepts numeric targets."
@@ -205,6 +207,7 @@
   {
    "id": "ga-genalg-stale-mutated-fitness",
    "method_id": "selection.ga",
+   "reference_id": "r-plsvarsel-ga",
    "implementation_kind": "third-party",
    "implementation": {
     "package": "genalg",
@@ -2673,6 +2676,7 @@
   {
    "id": "ga-plsvarsel-reports-largest-chromosome",
    "method_id": "selection.ga",
+   "reference_id": "r-plsvarsel-ga",
    "implementation_kind": "third-party",
    "implementation": {
     "package": "plsVarSel",

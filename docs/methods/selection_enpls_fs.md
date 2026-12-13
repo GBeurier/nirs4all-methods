@@ -32,7 +32,7 @@ One numeric response. Constant columns in a replicate prevent scaling. Correlate
 
 ### Implementation
 
-Python uses `n4m.roles.method_class('selection.enpls_fs')(top_k=...)` and R uses `n4m::n4m_constructor('selection.enpls_fs')(top_k=...)`. Both use the generic selector fit and transform. Set max_components=0 for the CV rank limit, cv_folds=5 and n_runs=500 by default. resampling='mc' uses ratio=0.8 by default and rounds ties to even, while resampling='boot' samples n rows with replacement. seed drives the native stream. Optional draws contain all row samples, then all CV permutations, with zero-based positions.
+Python uses `n4m.roles.method_class('selection.enpls_fs')(top_k=...)` and R uses `n4m::n4m_constructor('selection.enpls_fs')(top_k=...)`. Both use the generic selector fit and transform declared in [estimator.h](../abi/estimator_roles.md) (`cpp/include/n4m/estimator.h`). Set max_components=0 for the CV rank limit, cv_folds=5 and n_runs=500 by default. resampling='mc' uses ratio=0.8 by default and rounds ties to even, while resampling='boot' samples n rows with replacement. seed drives the native stream. Optional draws contain all row samples, then all CV permutations, with zero-based positions.
 
 ### Sources and provenance
 
