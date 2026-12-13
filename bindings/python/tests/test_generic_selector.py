@@ -98,6 +98,31 @@ def test_generic_selector_native_fit_and_replay(
     np.testing.assert_array_equal(repeat.selected_indices_, indices)
 
 
+
+def test_catalog_wvc_threshold_uses_the_manifest_role(samples):
+    from n4m import roles
+
+    x, y = samples
+    params = {"n_components": 1, "threshold": 0.3, "normalize": False}
+    expected = roles.method_class("selection.wvc_threshold")(**params).fit(x, y)
+    selector = Selector("selection.wvc_threshold", method_params=params).fit(x, y)
+    np.testing.assert_array_equal(selector.selected_indices_, expected.selected_indices_)
+    np.testing.assert_array_equal(selector.transform(x), expected.transform(x))
+
+
+def test_every_catalog_selector_routes_all_manifest_parameter_names():
+    from n4m import roles
+
+    for method in roles.manifest()["methods"]:
+        if "selector" not in method["roles"]:
+            continue
+        method_id = method["method_id"]
+        params = dict.fromkeys(param["name"] for param in method["params"])
+        resolved, abi_args, buffers = Selector(method_id, method_params=params)._arguments(10)
+        assert resolved == params
+        assert not abi_args and not buffers
+
+
 @pytest.mark.parametrize(
     "method,params,pattern",
     [

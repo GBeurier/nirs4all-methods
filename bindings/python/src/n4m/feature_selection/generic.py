@@ -239,11 +239,25 @@ def _validate_value(name: str, kind: str, value: Any) -> Any:
     raise RuntimeError(f"unrecognized selector parameter type {kind}")
 
 
+def _catalog_selector(method: str):
+    from n4m.roles import method_class
+    from n4m.roles._base import NativeSelector
+
+    cls = method_class(method)
+    if not issubclass(cls, NativeSelector):
+        raise ValueError(f"unsupported n4m selector method: {method!r}")
+    return cls
+
+
 class Selector(_BaseSelector):
     """Native n4m selector with a closed, portable method vocabulary.
 
-    ``method_params`` keys match the C ABI argument names. Every stochastic
-    seed and top-k/threshold input is explicit; omitted optional arguments
+    Catalog method IDs accept the parameters and fit inputs of their native
+    selector role. An explicit ``method_params["n_components"]`` overrides the
+    convenience argument and follows the active profile.
+
+    For legacy ``*_select`` names, ``method_params`` keys match the C ABI
+    argument names. Every stochastic seed and top-k/threshold input is explicit; omitted optional arguments
     use the same C dispatcher defaults as the R ``n4m_method`` binding.
     Up to three contiguous native validation folds are used where required;
     small datasets use the same ``min(3, floor(n_samples / 2))`` rule as R.
@@ -262,17 +276,28 @@ class Selector(_BaseSelector):
     def _arguments(
         self, width: int
     ) -> tuple[dict[str, Any], list[Any], list[np.ndarray]]:
-        if type(self.method) is not str or self.method not in _SPECS:
+        if type(self.method) is not str:
             raise ValueError(f"unsupported n4m selector method: {self.method!r}")
+        params = {} if self.method_params is None else self.method_params
+        if not isinstance(params, dict) or any(type(key) is not str for key in params):
+            raise ValueError("method_params must be a named mapping")
+        if self.method not in _SPECS:
+            if "." not in self.method:
+                raise ValueError(f"unsupported n4m selector method: {self.method!r}")
+            cls = _catalog_selector(self.method)
+            parameter_types = cls._param_types
+            if unknown := set(params) - parameter_types.keys():
+                raise ValueError(f"unsupported n4m selector parameters: {', '.join(sorted(unknown))}")
+            resolved = dict(params)
+            if self.n_components != 2 and "n_components" in parameter_types:
+                resolved.setdefault("n_components", self.n_components)
+            return resolved, [], []
         if (
             type(self.n_components) is not int
             or self.n_components < 1
             or self.n_components > min(width, _SEED_MAX)
         ):
             raise ValueError("n_components exceeds the input width")
-        params = {} if self.method_params is None else self.method_params
-        if not isinstance(params, dict) or any(type(key) is not str for key in params):
-            raise ValueError("method_params must be a named mapping")
         spec = _SPECS[self.method]
         allowed = {name for name, _, _ in spec}
         if set(params) - allowed:
@@ -334,7 +359,16 @@ class Selector(_BaseSelector):
             raise ValueError("min_features exceeds max_features")
         return resolved, arguments, buffers
 
-    def fit(self, X: Any, y: Any) -> Selector:
+    def fit(self, X: Any, y: Any = None, **fit_inputs: Any) -> Selector:
+        if isinstance(self.method, str) and "." in self.method:
+            x = _native.as_f64_2d(X)
+            params, _, _ = self._arguments(x.shape[1])
+            fitted = _catalog_selector(self.method)(**params).fit(X, y, **fit_inputs)
+            self.n_features_in_ = fitted.n_features_in_
+            self._commit_fit(indices=fitted.selected_indices_)
+            return self
+        if fit_inputs:
+            raise ValueError("named fit inputs require a catalog selector method ID")
         X_arr, y_arr = _check_X_y(self, X, y)
         if (
             y_arr.ndim != 1
