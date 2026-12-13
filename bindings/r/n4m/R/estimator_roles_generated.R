@@ -938,7 +938,7 @@ n4m_linear_sum_assignment <- function(maximize = FALSE) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_local_density <- function(valid_mask = c(), mode = "training", n_neighbors = 20L, profile = "fixed_k") {
+n4m_local_density <- function(valid_mask = c(), mode = "training", n_neighbors = 20L, profile = "k_distance") {
   .n4m_estimator("diagnostics.local_density", c("generic"), list(valid_mask = valid_mask, mode = mode, n_neighbors = n_neighbors, profile = profile))
 }
 

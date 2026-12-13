@@ -504,6 +504,7 @@ def test_true_lof_reuses_native_kernel_and_matches_independent_sklearn(
         train if novelty else None,
         mode="novelty" if novelty else "training",
         n_neighbors=7,
+        profile="fixed_k",
     )
     expected = (
         -oracle.score_samples(query) if novelty else -oracle.negative_outlier_factor_
@@ -518,22 +519,77 @@ def test_true_lof_reuses_native_kernel_and_matches_independent_sklearn(
     assert out["effective_neighbors"] == 7
     duplicates = np.ones((5, 3))
     duplicate_reference = LocalOutlierFactor(n_neighbors=4).fit(duplicates)
-    repeated = run("local_density", duplicates)
+    repeated = run("local_density", duplicates, profile="fixed_k")
     assert_array_equal(values(repeated, "lof"), -duplicate_reference.negative_outlier_factor_)
     assert_array_equal(repeated["lof_status"], [0] * 5)
 
 
-def test_dbscan_lof_includes_the_entire_distance_tie():
+def test_default_lof_includes_the_entire_distance_tie():
     grid = np.indices((3, 3)).reshape(2, -1).T.astype(float)
     # Stock dbscan 1.3.0 lof(as.matrix(expand.grid(y=0:2, x=0:2)), minPts=5).
     corner, edge, center = 1.05430167173365152, 1.00132034355964250, 0.90325523878396341
     expected = [corner, edge, corner, edge, center, edge, corner, edge, corner]
-    fitted = run("local_density", grid, n_neighbors=4, profile="dbscan")
+    fitted = run("local_density", grid, n_neighbors=4)
+    assert fitted["effective_neighbors"] == 4
     assert_allclose(values(fitted, "lof"), expected, atol=1e-12, rtol=1e-10)
-    identical = run("local_density", np.ones((5, 2)), profile="dbscan")
+    explicit = run("local_density", grid, n_neighbors=4, profile="k_distance")
+    assert_array_equal(values(explicit, "lof"), values(fitted, "lof"))
+    identical = run("local_density", np.ones((5, 2)))
     assert_array_equal(values(identical, "lof"), np.ones(5))
-    with pytest.raises(N4MError, match="supports training mode only"):
-        run("local_density", grid, grid, mode="novelty", profile="dbscan")
+
+
+def _k_distance_query_lof(train, query, k):
+    """Breunig et al. (2000) definitions applied to queries, ties included.
+
+    Written from the paper's equations as a check of the native query rule;
+    no published implementation scores new points in this neighbourhood.
+    """
+    def distances(a, b):
+        return np.sqrt(((a[:, None, :] - b[None, :, :]) ** 2).sum(axis=2))
+
+    within = distances(train, train)
+    np.fill_diagonal(within, np.inf)
+    k_distance = np.sort(within, axis=1)[:, k - 1]
+    lrd = np.empty(len(train))
+    for i, row in enumerate(within):
+        members = row <= k_distance[i]
+        lrd[i] = 1 / np.maximum(k_distance[members], row[members]).mean()
+    scores = []
+    for row in distances(query, train):
+        members = row <= np.sort(row)[k - 1]
+        density = 1 / np.maximum(k_distance[members], row[members]).mean()
+        scores.append(lrd[members].mean() / density)
+    return np.array(scores)
+
+
+def test_default_novelty_lof_uses_the_k_distance_neighbourhood():
+    grid = np.indices((3, 3)).reshape(2, -1).T.astype(float)
+    # Lattice queries: on a training row, on an edge midpoint, off the lattice.
+    query = np.array([[1.0, 1.0], [0.5, 1.0], [0.0, 0.0], [3.0, 3.0], [1.5, 0.5]])
+    out = run("local_density", query, grid, mode="novelty", n_neighbors=4)
+    assert_allclose(
+        values(out, "lof"), _k_distance_query_lof(grid, query, 4), atol=1e-12, rtol=1e-10
+    )
+    # The centre query has five neighbours: itself and the four edges at the
+    # 4-distance 1. A fixed-k neighbourhood keeps four of them.
+    fixed = run("local_density", query, grid, mode="novelty", n_neighbors=4, profile="fixed_k")
+    assert not np.allclose(values(out, "lof")[0], values(fixed, "lof")[0], rtol=1e-6)
+
+
+def test_default_novelty_lof_differs_from_sklearn_only_by_its_constant():
+    from sklearn.neighbors import LocalOutlierFactor
+
+    rng = np.random.default_rng(93)
+    train = rng.normal(size=(40, 4))
+    query = rng.normal(size=(7, 4)) * 3
+    out = values(run("local_density", query, train, mode="novelty", n_neighbors=7), "lof")
+    assert_allclose(out, _k_distance_query_lof(train, query, 7), atol=1e-12, rtol=1e-10)
+    # Without distance ties the neighbourhoods agree; scikit-learn adds 1e-10 to
+    # every mean reachability distance, which moves these scores by < 1e-9.
+    reference = -LocalOutlierFactor(n_neighbors=7, novelty=True).fit(train).score_samples(query)
+    difference = np.abs(out - reference) / reference
+    assert difference.max() < 1e-9
+    assert difference.max() > 0
 
 
 def test_frozen_pca_reference_exports_no_truncated_full_moments(measure):

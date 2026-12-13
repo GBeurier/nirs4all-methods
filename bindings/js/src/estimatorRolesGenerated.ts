@@ -2614,8 +2614,8 @@ export interface LocalDensityParams {
     mode?: "training" | "novelty";
     /** Default 20. */
     n_neighbors?: number;
-    /** Default "fixed_k". */
-    profile?: "fixed_k" | "dbscan";
+    /** Default "k_distance". */
+    profile?: "k_distance" | "fixed_k";
 }
 
 /** Native `diagnostics.local_density` (generic). */

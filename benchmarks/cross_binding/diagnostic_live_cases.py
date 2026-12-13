@@ -909,7 +909,11 @@ def cases(make_case):
             "sklearn.neighbors.LocalOutlierFactor",
             ("scikit-learn",),
             lambda novelty=novelty: lof(novelty),
-            {"n_neighbors": 7, "mode": "novelty" if novelty else "training"},
+            {
+                "n_neighbors": 7,
+                "mode": "novelty" if novelty else "training",
+                "profile": "fixed_k",
+            },
             target_domain=lof_train if novelty else None,
             seed=93,
             rtol=1e-9,
@@ -930,6 +934,7 @@ def cases(make_case):
         identical,
         "sklearn.neighbors.LocalOutlierFactor with zero-reachability check",
         zero_reachability,
+        {"profile": "fixed_k"},
         packages=("scikit-learn",),
     )
 

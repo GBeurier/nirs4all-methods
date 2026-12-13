@@ -2306,8 +2306,8 @@ class LocalDensity(NativeProcedure):
             "novelty",
         ),
         "profile": (
+            "k_distance",
             "fixed_k",
-            "dbscan",
         ),
     }
 
@@ -2317,7 +2317,7 @@ class LocalDensity(NativeProcedure):
         valid_mask=(),
         mode="training",
         n_neighbors=20,
-        profile="fixed_k",
+        profile="k_distance",
     ) -> None:
         self.valid_mask = valid_mask
         self.mode = mode

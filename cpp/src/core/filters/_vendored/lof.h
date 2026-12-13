@@ -10,10 +10,9 @@
  *   lrd_i                = 1 / mean_{j in N_k(i)} reach-distance(i, j).
  *   LOF_i                = mean_{j in N_k(i)} lrd_j / lrd_i.
  *
- * For prediction on new points we use the sklearn ``novelty=True`` mode
- * with the training-set neighbourhood; scoring is the same formula with
- * ``i`` now coming from ``X_test`` and ``N_k(i)`` selected from the
- * training matrix.
+ * New points are scored with the same formula, ``i`` now coming from
+ * ``X_test`` and ``N_k(i)`` selected from the training matrix (scikit-learn's
+ * ``novelty=True`` mode for the fixed-k neighbourhood).
  *
  * For NIRS-typical n (<= a few thousand) we use a brute-force k-NN: O(n^2 d)
  * to fit, O(m * n * d) to score. A kd-tree is deferred to Phase 22+.
@@ -43,13 +42,19 @@ n4m_status_t n4m_lof_fit(n4m_lof_t* lof,
                           const double* X, int64_t rows, int64_t cols,
                           int k);
 
-/* Stock dbscan profile: training neighborhoods include every k-distance tie. */
-n4m_status_t n4m_lof_fit_dbscan(n4m_lof_t* lof, const double* X,
-                               int64_t rows, int64_t cols, int k);
+/* Paper neighbourhoods (Breunig et al. 2000): every neighbour at or within the
+ * k-distance, no additive constant; an infinite density over an infinite
+ * density gives LOF 1. Training rows exclude themselves; queries scored by
+ * n4m_lof_score use the same neighbourhood rule against the training rows. */
+n4m_status_t n4m_lof_fit_with_ties(n4m_lof_t* lof, const double* X,
+                                  int64_t rows, int64_t cols, int k);
 
 /* Score samples in ``X_new`` against the training neighbourhood, writing
  * LOF_i to ``scores[rows_new]``. Higher = more anomalous (LOF > 1 means a
- * sample is in a region less dense than its neighbours'). */
+ * sample is in a region less dense than its neighbours'). The neighbourhood
+ * rule is the one of the fit: exactly k neighbours with 1e-10 added to the
+ * mean reachability distance after n4m_lof_fit (scikit-learn novelty mode),
+ * the k-distance neighbourhood after n4m_lof_fit_with_ties. */
 n4m_status_t n4m_lof_score(const n4m_lof_t* lof,
                             const double* X_new, int64_t rows_new,
                             int64_t cols,

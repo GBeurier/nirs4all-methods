@@ -25,6 +25,7 @@ struct n4m_lof_t {
     double* k_distance;   /* (rows,) */
     double* lrd;          /* (rows,) */
     double* training_scores; /* training-only LOF, excludes self */
+    int     include_ties; /* k-distance neighbourhoods (Breunig et al. 2000) */
 };
 
 /* Compute squared Euclidean distance between two rows of length cols. */
@@ -108,6 +109,7 @@ static n4m_status_t fit_training(n4m_lof_t* lof, const double* X, int64_t rows,
     lof->rows = rows;
     lof->cols = cols;
     lof->k = k;
+    lof->include_ties = include_ties;
 
     /* Build the k-distance + neighbour list for every training sample. */
     double* dist_buf = (double*)malloc((size_t)rows * sizeof(double));
@@ -188,9 +190,39 @@ n4m_status_t n4m_lof_fit(n4m_lof_t* lof, const double* X,
     return fit_training(lof, X, rows, cols, k, 0);
 }
 
-n4m_status_t n4m_lof_fit_dbscan(n4m_lof_t* lof, const double* X,
-                               int64_t rows, int64_t cols, int k) {
+n4m_status_t n4m_lof_fit_with_ties(n4m_lof_t* lof, const double* X,
+                                  int64_t rows, int64_t cols, int k) {
     return fit_training(lof, X, rows, cols, k, 1);
+}
+
+/* Query score in a k-distance neighbourhood: every training row at or within
+ * the query's k-distance, no additive constant, and the training convention
+ * for infinite densities (an undefined ratio is 1). ``dist`` and ``idx`` are
+ * scratch buffers of ``rows`` entries. */
+static double query_score_with_ties(const n4m_lof_t* lof, const double* xi,
+                                    double* dist, int32_t* idx) {
+    const int64_t rows = lof->rows;
+    const int64_t cols = lof->cols;
+    for (int64_t j = 0; j < rows; ++j) {
+        dist[j] = sqrt(sq_eucl(xi, lof->train_X + (size_t)j * (size_t)cols, cols));
+        idx[j] = (int32_t)j;
+    }
+    partial_sort_k_with_indices(dist, idx, (int32_t)rows, lof->k);
+    const double k_distance = dist[lof->k - 1];
+    double reach_sum = 0.0;
+    double lrd_sum = 0.0;
+    int64_t count = 0;
+    for (int64_t j = 0; j < rows; ++j) {
+        const double dij = sqrt(sq_eucl(xi, lof->train_X + (size_t)j * (size_t)cols, cols));
+        if (dij > k_distance) continue;
+        reach_sum += (lof->k_distance[j] > dij) ? lof->k_distance[j] : dij;
+        lrd_sum += lof->lrd[j];
+        ++count;
+    }
+    const double mean = reach_sum / (double)count;
+    const double lrd_i = mean == 0.0 ? (double)INFINITY : 1.0 / mean;
+    const double value = (lrd_sum / (double)count) / lrd_i;
+    return isnan(value) ? 1.0 : value;
 }
 
 n4m_status_t n4m_lof_score(const n4m_lof_t* lof,
@@ -213,6 +245,10 @@ n4m_status_t n4m_lof_score(const n4m_lof_t* lof,
     }
     for (int64_t r = 0; r < rows_new; ++r) {
         const double* xi = X_new + (size_t)r * (size_t)cols;
+        if (lof->include_ties) {
+            scores[r] = query_score_with_ties(lof, xi, dist_buf, idx_buf);
+            continue;
+        }
         /* Compute all train distances; sort top-k. */
         for (int64_t j = 0; j < train_rows; ++j) {
             const double* xj = lof->train_X + (size_t)j * (size_t)cols;

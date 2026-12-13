@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- `diagnostics.local_density` (LOF) defaults to the paper's neighbourhood
+  (Breunig et al. 2000): profile `k_distance` keeps every neighbour at or
+  within the k-distance and adds no constant to the mean reachability
+  distance, in training and in novelty mode (novelty was refused before).
+  The scikit-learn convention (exactly k neighbours, index tie break, 1e-10
+  added) is the explicit `profile="fixed_k"`. The unreleased `dbscan` choice
+  is renamed `k_distance`. Default LOF scores change: by up to 0.044 with
+  distance ties, and in the last digits (about 1e-10 relative) without ties.
+  R `dbscan::lof` becomes the primary reference (training mode);
+  scikit-learn is the secondary reference of `fixed_k`.
+
 - Bagging PLS fits and centers each member on its own bootstrap sample. The
   ensemble averages the fitted member predictions, including their intercepts.
   Newly fitted models can produce different predictions for the same seed.

@@ -18,7 +18,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.vip_spa.yaml` — SHA-256 `845c4345454b12efb0102edffc7540ea1bfa9f90fae033034141d8236dc48d3c`
 - `catalog/methods/selection.wvc.yaml` — SHA-256 `317e0c92492d0090c2e2001f2075363ba9878647fff4f5d2a310d6bd1402f4d4`
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b`
-- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `1c159a6013f85a0107fc332c7e28c2c5fc6799b7dea96ed1ec74171526db6d7b`
+- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `3469da9ece2ecf6c6ca3a2ead1529cdaa9567f214e62c990963fa0837753e888`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1`
 - `docs/_extras/method_articles/models.yaml` — SHA-256 `ef25b03333da77f48fc5f7d1d65532dc24c07c5955198c914f4818bd73059944`
 - `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `240e89b14a5f83ec1f8a84555029a92876f6e85c68da323945f73dad25924da0`
@@ -548,11 +548,11 @@ Crouse (2016), *On implementing 2D rectangular assignment algorithms*, IEEE Tran
 
 **Provenance:** https://doi.org/10.1109/TAES.2016.140952; https://doi.org/10.1002/nav.3800020109; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/optimization/_vendored/rectangular_lsap.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/fixtures/cluster_matching_null_v1.json
 
-### [`diagnostics_local_density`](diagnostics_local_density.md) — Native fixed-neighborhood Local Outlier Factor
+### [`diagnostics_local_density`](diagnostics_local_density.md) — Native Local Outlier Factor in the k-distance neighborhood
 
 Breunig, Kriegel, Ng and Sander (2000), *LOF: identifying density-based local outliers*, ACM SIGMOD Record 29(2), 93–104, https://doi.org/10.1145/335191.335388.
 
-Reference implementations: scikit-learn 1.9.1 `sklearn.neighbors.LocalOutlierFactor`, Pedregosa et al. (2011), *Scikit-learn: Machine Learning in Python*, Journal of Machine Learning Research 12, 2825–2830, https://jmlr.org/papers/v12/pedregosa11a.html; R `dbscan::lof` 1.3.0, Hahsler, Piekenbrock and Doran (2019), *dbscan: Fast Density-Based Clustering with R*, Journal of Statistical Software 91(1), 1–30, https://doi.org/10.18637/jss.v091.i01.
+Reference implementations: R `dbscan::lof` 1.3.0, Hahsler, Piekenbrock and Doran (2019), *dbscan: Fast Density-Based Clustering with R*, Journal of Statistical Software 91(1), 1–30, https://doi.org/10.18637/jss.v091.i01; scikit-learn 1.9.1 `sklearn.neighbors.LocalOutlierFactor`, Pedregosa et al. (2011), *Scikit-learn: Machine Learning in Python*, Journal of Machine Learning Research 12, 2825–2830, https://jmlr.org/papers/v12/pedregosa11a.html.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/intrinsic_diagnostics.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_intrinsic_diagnostics.py; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/intrinsic_diagnostics_contract.v1.json
 

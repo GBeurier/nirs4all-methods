@@ -903,7 +903,7 @@ const std::int64_t kDefault_diagnostics_local_density_mode[] = {0};
 const char* const kChoices_diagnostics_local_density_mode[] = {"training", "novelty"};
 const std::int64_t kDefault_diagnostics_local_density_n_neighbors[] = {20};
 const std::int64_t kDefault_diagnostics_local_density_profile[] = {0};
-const char* const kChoices_diagnostics_local_density_profile[] = {"fixed_k", "dbscan"};
+const char* const kChoices_diagnostics_local_density_profile[] = {"k_distance", "fixed_k"};
 const ParamSpec kParams_diagnostics_local_density[] = {
     {"valid_mask", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_diagnostics_local_density_valid_mask, nullptr, 0, 0.0, 1.0, nullptr, 0, false, false},
     {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_diagnostics_local_density_mode, nullptr, 1, kNaN, kNaN, kChoices_diagnostics_local_density_mode, 2, false, false},

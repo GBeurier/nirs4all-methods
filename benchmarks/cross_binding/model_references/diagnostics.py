@@ -344,13 +344,13 @@ def local_density_case(
     def native():
         from n4m import roles
 
-        out = roles.LocalDensity(n_neighbors=neighbors, profile="dbscan").run(X)
+        out = roles.LocalDensity(n_neighbors=neighbors).run(X)
         return {"lof": np.asarray(out["lof_values"], dtype=float).ravel()}
 
     return Case(
         method="diagnostics.local_density",
         reference_id="r-dbscan-lof",
-        role="secondary",
+        role="primary",
         implementation="dbscan::lof",
         scenario=scenario,
         reference=lambda: run_r("dbscan_lof.R", {"X": X}, {"n_neighbors": neighbors}),
@@ -360,12 +360,13 @@ def local_density_case(
             "shape": list(X.shape),
             "n_neighbors": neighbors,
             "mode": "training",
-            "profile": "dbscan",
+            "profile": "k_distance",
         },
         mapping=(
             "dbscan::lof(X, minPts = n_neighbors + 1): dbscan counts the point "
             "itself in minPts, the native n_neighbors excludes it. Native: "
-            "LocalDensity(mode='training', profile='dbscan', n_neighbors) lof_values."
+            "LocalDensity(mode='training', n_neighbors) lof_values with the default "
+            "k_distance profile."
         ),
     )
 
@@ -383,7 +384,11 @@ def sklearn_lof_case(novelty):
     rng = np.random.default_rng(93)
     train = rng.normal(size=(40, 4))
     query = rng.normal(size=(7, 4)) * 3 if novelty else train
-    params = {"n_neighbors": 7, "mode": "novelty" if novelty else "training"}
+    params = {
+        "n_neighbors": 7,
+        "mode": "novelty" if novelty else "training",
+        "profile": "fixed_k",
+    }
 
     def reference():
         from sklearn.neighbors import LocalOutlierFactor
@@ -405,14 +410,15 @@ def sklearn_lof_case(novelty):
     return Case(
         "diagnostics.local_density",
         "python-sklearn-neighbors-localoutlierfactor",
-        "primary",
+        "secondary",
         "sklearn.neighbors.LocalOutlierFactor",
         f"sklearn-{params['mode']}-seed93",
         reference,
         native,
         {"lof": "lof"},
         params,
-        "Both arms use seven Euclidean neighbors. Negate scikit-learn's outlier factors or scores.",
+        "Both arms use seven Euclidean neighbors; the native fixed_k profile is the "
+        "scikit-learn convention. Negate scikit-learn's outlier factors or scores.",
     )
 
 
