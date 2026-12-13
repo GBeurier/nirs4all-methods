@@ -4,8 +4,15 @@
 from __future__ import annotations
 
 NATIVE_BUILDS = (
-    "dev-release", "blas-on", "omp-on", "blas-omp", "cuda-on",
-    "analysis-baseline", "analysis-mixed", "analysis-fanova", "analysis-all",
+    "dev-release",
+    "blas-on",
+    "omp-on",
+    "blas-omp",
+    "cuda-on",
+    "analysis-baseline",
+    "analysis-mixed",
+    "analysis-fanova",
+    "analysis-all",
 )
 NATIVE_BINDINGS = ("python", "r", "octave", "rust-linked", "rust-dynamic")
 WASM_BUILDS = ("emscripten", "emscripten-analysis")
@@ -21,14 +28,18 @@ NO_DIRECT_ROLE = {
 }
 
 
-def requirements(method: str, feature_build: str | None) -> tuple[set[str], dict[str, str]]:
+def requirements(
+    method: str, feature_build: str | None
+) -> tuple[set[str], dict[str, str]]:
     """Return all required cells and the build or binding reason for each inapplicable cell."""
     matrix = {}
     for build in NATIVE_BUILDS:
         for host in ("cpp", *NATIVE_BINDINGS):
             cell = f"{host}/{build}"
             if feature_build and build not in {feature_build, "analysis-all"}:
-                matrix[cell] = f"The optional {feature_build.removeprefix('analysis-')} feature is disabled in this build."
+                matrix[cell] = (
+                    f"The optional {feature_build.removeprefix('analysis-')} feature is disabled in this build."
+                )
             elif reason := NO_DIRECT_ROLE.get(method, {}).get(host):
                 matrix[cell] = reason
             else:
@@ -36,7 +47,9 @@ def requirements(method: str, feature_build: str | None) -> tuple[set[str], dict
     for build in WASM_BUILDS:
         cell = f"js-wasm/{build}"
         if feature_build and build == "emscripten":
-            matrix[cell] = f"The optional {feature_build.removeprefix('analysis-')} feature is disabled in this WASM build."
+            matrix[cell] = (
+                f"The optional {feature_build.removeprefix('analysis-')} feature is disabled in this WASM build."
+            )
         else:
             matrix[cell] = NO_DIRECT_ROLE.get(method, {}).get("js-wasm")
     return (
@@ -48,12 +61,19 @@ def requirements(method: str, feature_build: str | None) -> tuple[set[str], dict
 def observed_cells(scope: dict) -> set[str]:
     """Accept an executed portable anchor and comparisons carrying concrete build identities."""
     by_id = {run["id"]: run for run in scope["runs"] if run["mode"] == "cli"}
-    measured = {f"cpp/{run['build']}" for run in by_id.values()
-                if run["role"] == "native" and run.get("build")}
+    measured = {
+        f"cpp/{run['build']}"
+        for run in by_id.values()
+        if run["role"] == "native" and run.get("build")
+    }
     for edge in scope["comparisons"]:
         if edge["mode"] != "cli" or edge["relation"] not in {"binding", "variant"}:
             continue
-        if edge.get("validation", {}).get("rule") in {None, "measurement-only", "output-contract"}:
+        if edge.get("validation", {}).get("rule") in {
+            None,
+            "measurement-only",
+            "output-contract",
+        }:
             continue
         run = by_id[edge["left"]]
         build = run.get("build")
@@ -65,7 +85,9 @@ def observed_cells(scope: dict) -> set[str]:
         elif run["role"] == "variant" and run["language"] == "C++":
             host = "cpp"
         elif run["role"] == "binding":
-            host = {"gnu octave": "octave"}.get(run["language"].casefold(), run["language"].casefold())
+            host = {"gnu octave": "octave"}.get(
+                run["language"].casefold(), run["language"].casefold()
+            )
         else:
             continue
         measured.add(f"{host}/{build}")
@@ -79,5 +101,9 @@ def audit_fixture(scope: dict, feature_build: str | None) -> dict:
         "schema": MATRIX_SCHEMA,
         "measured": sorted(required & measured),
         "missing": sorted(required - measured),
-        "not_applicable": {cell: reason for cell, reason in sorted(inapplicable.items()) if cell not in measured},
+        "not_applicable": {
+            cell: reason
+            for cell, reason in sorted(inapplicable.items())
+            if cell not in measured
+        },
     }

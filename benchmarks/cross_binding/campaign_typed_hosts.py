@@ -24,30 +24,47 @@ def operands(method: str, data: dict, params: dict) -> tuple[dict, dict, dict]:
     parameters = dict(params)
     if method == AFFINE_STACK:
         base = np.asarray(parameters.pop("base_coefficients"), dtype=np.float64)
-        parameters["meta_weights"] = np.asarray(parameters["meta_weights"], dtype=np.float64).ravel().tolist()
-        parameters["meta_intercept"] = np.asarray(parameters["meta_intercept"]).ravel().tolist()
+        parameters["meta_weights"] = (
+            np.asarray(parameters["meta_weights"], dtype=np.float64).ravel().tolist()
+        )
+        parameters["meta_intercept"] = (
+            np.asarray(parameters["meta_intercept"]).ravel().tolist()
+        )
         # The archived portable prediction runner reads float32 fixture X.
         evaluation = np.asarray(query["x"], dtype=np.float32).astype(np.float64)
         return (
             {"X": base, "X_eval": evaluation},
             parameters,
-            {"operation": "affine_stack_prediction", "source_training_samples": len(fit["x"])},
+            {
+                "operation": "affine_stack_prediction",
+                "source_training_samples": len(fit["x"]),
+            },
         )
     if method not in AXIS_TRANSFORMS:
         raise ValueError(f"No typed archived transport for {method}")
     axis = np.asarray(fit["axis"], dtype=np.float64)
     if not np.array_equal(axis, np.asarray(query["axis"], dtype=np.float64)):
         raise ValueError("Archived calibration and evaluation axes differ")
-    if parameters["axis_unit"] != fit["axis_unit"] or fit["axis_unit"] != query["axis_unit"]:
-        raise ValueError("Archived calibration and evaluation axis units differ from the parameters")
+    if (
+        parameters["axis_unit"] != fit["axis_unit"]
+        or fit["axis_unit"] != query["axis_unit"]
+    ):
+        raise ValueError(
+            "Archived calibration and evaluation axis units differ from the parameters"
+        )
     return (
         {"X": matrix(fit), "X_eval": matrix(query), "axis": axis},
         parameters,
-        {"operation": "transform", "observe_axis": method == "preprocessing.resampling.resampler"},
+        {
+            "operation": "transform",
+            "observe_axis": method == "preprocessing.resampling.resampler",
+        },
     )
 
 
-def output(method: str, entry: dict | None, path: Path, data: dict, identity: dict) -> dict | str:
+def output(
+    method: str, entry: dict | None, path: Path, data: dict, identity: dict
+) -> dict | str:
     """Read the typed host output, retaining the archived evaluation sample identity."""
     result = host_output(entry, path)
     if isinstance(result, str):
@@ -55,7 +72,11 @@ def output(method: str, entry: dict | None, path: Path, data: dict, identity: di
     query = data["evaluate"]
     if len(result) != len(query["sample_ids"]):
         raise ValueError("The typed host output has a different number of rows")
-    observed = {"values": result.tolist(), "dtype": result.dtype.name, "sample_ids": query["sample_ids"]}
+    observed = {
+        "values": result.tolist(),
+        "dtype": result.dtype.name,
+        "sample_ids": query["sample_ids"],
+    }
     if "name" in identity:
         observed["name"] = identity["name"]
     if method == "preprocessing.resampling.resampler":

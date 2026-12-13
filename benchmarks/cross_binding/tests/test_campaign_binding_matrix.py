@@ -6,15 +6,36 @@ from benchmarks.cross_binding.campaign_binding_matrix import audit_fixture
 
 def test_binding_matrix_does_not_count_missing_or_unscored_hosts():
     native = {"id": "native", "mode": "cli", "build": "dev-release", "role": "native"}
-    wasm = {"id": "wasm", "mode": "cli", "build": "emscripten", "role": "variant", "binding_route": "js-wasm"}
-    r = {"id": "r", "mode": "cli", "build": "dev-release", "role": "binding", "language": "R"}
+    wasm = {
+        "id": "wasm",
+        "mode": "cli",
+        "build": "emscripten",
+        "role": "variant",
+        "binding_route": "js-wasm",
+    }
+    r = {
+        "id": "r",
+        "mode": "cli",
+        "build": "dev-release",
+        "role": "binding",
+        "language": "R",
+    }
     scope = {
         "method": "selection.spa",
         "runs": [native, wasm, r],
         "comparisons": [
-            {"mode": "cli", "left": "wasm", "relation": "variant",
-             "validation": {"rule": "exact", "within_budget": False}},
-            {"mode": "cli", "left": "r", "relation": "binding", "validation": {"rule": "measurement-only"}},
+            {
+                "mode": "cli",
+                "left": "wasm",
+                "relation": "variant",
+                "validation": {"rule": "exact", "within_budget": False},
+            },
+            {
+                "mode": "cli",
+                "left": "r",
+                "relation": "binding",
+                "validation": {"rule": "measurement-only"},
+            },
         ],
     }
     matrix = audit_fixture(scope, None)

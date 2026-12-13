@@ -10,7 +10,6 @@ import time
 from pathlib import Path
 
 import numpy as np
-
 from n4m import roles
 from n4m._errors import N4MError
 
@@ -60,7 +59,11 @@ def run(request: dict) -> dict:
             inputs["X_target"] = target
         y = read("y", request["y_cols"])
         method.fit(x, y, **inputs)
-        output = method.predict(evaluation) if op == "predict" else method.transform(evaluation)
+        output = (
+            method.predict(evaluation)
+            if op == "predict"
+            else method.transform(evaluation)
+        )
         if request.get("observe_axis"):
             fit_result = method.fit_result_
             np.asarray(fit_result["axis"], dtype="<f8").tofile(filename + ".axis")
@@ -79,13 +82,21 @@ def main() -> None:
             result = run(case)
         except (N4MError, TypeError, ValueError, OSError) as exc:
             result = {"status": "refused", "reason": str(exc)}
-        cases.append({"id": case["id"], "elapsed_ms": 1000 * (time.perf_counter() - started), **result})
+        cases.append(
+            {
+                "id": case["id"],
+                "elapsed_ms": 1000 * (time.perf_counter() - started),
+                **result,
+            }
+        )
     mapped = {
         str(Path(line.split()[-1]).resolve())
         for line in Path("/proc/self/maps").read_text().splitlines()
         if "/libn4m.so" in line
     }
-    Path(sys.argv[2]).write_text(json.dumps({"runtime": {"mapped_libn4m": sorted(mapped)}, "cases": cases}))
+    Path(sys.argv[2]).write_text(
+        json.dumps({"runtime": {"mapped_libn4m": sorted(mapped)}, "cases": cases})
+    )
 
 
 if __name__ == "__main__":
