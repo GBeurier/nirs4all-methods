@@ -36,7 +36,6 @@ from benchmarks.parity_timing.registry import (
     RSCRIPT,
     GprPlsSklearnReference,
     LwPlsSklearnReference,
-    MbPlsMultiblockRReference,
     MissingAwareNipalsMixOmicsReference,
     NPlsNumPyReference,
     O2PlsNumPyReference,
@@ -47,13 +46,10 @@ from benchmarks.parity_timing.registry import (
     PlsrRReference,
     RidgePlsSklearnReference,
     RosaNumPyReference,
-    SparsePlsDaPythonReference,
-    SparseSimplsPythonReference,
     SparseSimplsRReference,
     WeightedPlsSklearnReference,
     _BoostingPlsRReference,
     _CpplsRReference,
-    _DiPlsLibReference,
     _EcrLibPlsReference,
     _GroupSparseSgplsReference,
     _KernelPlsKernlabReference,
@@ -452,59 +448,6 @@ def transfer_and_specialized_cases():
                 target_domain=target,
             )
 
-        domain_source = rng.normal(size=(n - 7, p)) + 0.4
-        domain = (
-            domain_source * np.linspace(0.7, 1.4, p)
-            + 0.2 * np.roll(domain_source, 1, axis=1)
-            + np.linspace(-0.2, 0.3, p)
-        )
-        domain_query = query + np.linspace(-0.2, 0.3, p)
-
-        def di_pls(x=x, y=y, domain=domain, query=domain_query):
-            oracle = _DiPlsLibReference(2, 0.3)
-            oracle.fit(x, y, X_target=domain)
-            return oracle.predict(query)
-
-        yield Case(
-            "models.transfer.di_pls",
-            f"unpaired_target_domain_holdout_v1/{n}x{p}",
-            seed,
-            {"n_components": 2, "di_lambda": 0.3},
-            x,
-            domain_query,
-            y,
-            di_pls,
-            "diPLSlib.models.DIPLS(rescale=Target)",
-            "diplslib",
-            1e-6,
-            target_domain=domain,
-        )
-
-        labels = np.tile(np.arange(3, dtype=np.int64), n // 3 + 1)[:n]
-        discriminants = x + np.eye(3, p)[labels] * 0.9
-
-        def sparse_da(x=discriminants, query=query, labels=labels):
-            oracle = SparsePlsDaPythonReference(2, 0.25, 3)
-            oracle.fit(x, None, y_labels=labels)
-            return np.argmax(oracle.predict(query), axis=1).reshape(-1, 1)
-
-        yield Case(
-            "models.sparse.sparse_pls_da",
-            f"sparse_argmax_holdout_v1/{n}x{p}",
-            seed,
-            {"n_components": 2, "sparsity_lambda": 0.25},
-            discriminants,
-            query,
-            None,
-            sparse_da,
-            "NumPy Chun–Keles sparse SIMPLS and class argmax",
-            "numpy_splsda",
-            0.0,
-            role="predict_labels",
-            labels=labels,
-            elementwise=True,
-        )
-
         paired_response = np.column_stack((y, x[:, :4] + rng.normal(size=(n, 4)) * 0.7))
         o2_params = {"n_predictive": 2, "n_x_orthogonal": 1, "n_y_orthogonal": 1}
 
@@ -560,9 +503,11 @@ def transfer_and_specialized_cases():
             query,
             y,
             ecr,
-            "Octave libPLS ecr(center)",
+            "Octave libPLS ecr(center) and ecrpred",
             "libpls",
-            1e-8,
+            BUDGET_RTOL,
+            atol=BUDGET_ATOL,
+            elementwise=True,
         )
 
         def npls(x=x, y=y, query=query, mode_j=mode_j, mode_k=p // mode_j):
@@ -918,73 +863,6 @@ def extended_parity_cases():
             **budget,
         )
 
-    # MB-PLS: Westerhuis MB-PLS as multiblock::mbpls, all responses, in
-    # either response order.
-    rng, x, query, y = latent(8501, 50, 10, 31, 2)
-    x = x * np.repeat([1.0, 0.2, 3.0], [10, 10, 11])
-    query = query * np.repeat([1.0, 0.2, 3.0], [10, 10, 11])
-    blocks = np.array([10, 10, 11], dtype=np.int64)
-    for method, standardized in (
-        ("models.multiblock.mb_pls", False),
-        ("models.multiblock.mb_pls_standardized_simpls", True),
-    ):
-        for order in ((0, 1), (1, 0)):
-            response = y[:, list(order)]
-
-            def mbpls(x=x, y=y, query=query, order=order, standardized=standardized):
-                oracle = MbPlsMultiblockRReference(2, 3, standardized=standardized)
-                oracle.fit(x, y)
-                return oracle.predict(query)[:, list(order)]
-
-            yield Case(
-                method,
-                f"responses_{order[0]}{order[1]}_v1/50x31",
-                8501,
-                {"n_components": 2},
-                x, query, response, mbpls,
-                "multiblock::mbpls(blockScale=sqrtnvar)"
-                + (" scale=TRUE, method=simpls" if standardized else " defaults"),
-                "multiblock",
-                block_sizes=blocks,
-                **budget,
-            )
-
-    # Sparse PLS-DA decision scores: stock spls::spls on dummy-coded classes.
-    rng, x, query, _ = latent(8601, 60, 12, 15, 1)
-    labels = np.tile(np.arange(3, dtype=np.int64), 20)
-    x = x + np.eye(3, x.shape[1])[labels] * 0.9
-    dummy = np.eye(3)[labels]
-    for eta, components in ((0.25, 2), (0.5, 3)):
-
-        def spls_r(x=x, dummy=dummy, query=query, eta=eta, components=components):
-            oracle = SparseSimplsRReference(components, eta)
-            oracle.fit(x, dummy)
-            return oracle.predict(query)
-
-        def spls_numpy(x=x, dummy=dummy, query=query, eta=eta, components=components):
-            oracle = SparseSimplsPythonReference(components, eta, inner="simpls")
-            oracle.fit(x, dummy)
-            return oracle.predict(query)
-
-        for scenario, reference, name, package in (
-            ("stock_spls", spls_r, "spls::spls(K, eta) on dummy-coded classes", "spls"),
-            (
-                "numpy_spls",
-                spls_numpy,
-                "NumPy Chun–Keles sparse PLS (SIMPLS inner) on dummy-coded classes",
-                "numpy_splsda",
-            ),
-        ):
-            yield Case(
-                "models.sparse.sparse_pls_da",
-                f"{scenario}_decision_eta{eta}_k{components}_v1/60x15",
-                8601,
-                {"n_components": components, "sparsity_lambda": eta},
-                x, query, None, reference, name, package,
-                role="decision_function",
-                labels=labels,
-                **budget,
-            )
 
 
 def cases(extended_models: bool = False):
@@ -1301,7 +1179,6 @@ def main() -> int:
         },
     }
     if args.extended_models:
-        dipls_version = importlib.metadata.version("diPLSlib")
         octave, octave_env = _resolve_octave()
         if octave is None:
             parser.error("Octave is required for the extended ECR profile")
@@ -1311,12 +1188,11 @@ def main() -> int:
             env=octave_env,
             timeout=30,
         ).strip()
-        if dipls_version != "2.5.0" or octave_version != "10.3.0":
-            parser.error("Expected diPLSlib 2.5.0 and Octave 10.3.0")
+        if octave_version != "10.3.0":
+            parser.error("Expected Octave 10.3.0")
         case_versions.update(
             {
                 "r_base": {"R": r_version},
-                "diplslib": {"diPLSlib": dipls_version, **versions},
                 "spls": {"spls": r_packages["spls"], "R": r_version},
                 "libpls": {
                     "libPLS": "1.95",

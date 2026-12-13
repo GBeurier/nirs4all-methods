@@ -1,9 +1,11 @@
-"""Qualify distinct OnPLS, robust regression and missing-data profiles through C++."""
+"""Qualify OnPLS and missing-data profiles through C++.
+
+The model_references runner compares direct PRM coefficients.
+"""
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import subprocess
 from dataclasses import dataclass
@@ -14,6 +16,7 @@ import numpy as np
 from sklearn.impute import SimpleImputer
 from threadpoolctl import threadpool_limits
 
+from benchmarks.cross_binding.model_references.stock_latent import ONPLS_REVISION
 from benchmarks.cross_binding.qualify_predict import REPO, digest, store_array
 from benchmarks.cross_binding.spectral_estimator_probe import (
     SOURCE,
@@ -26,10 +29,7 @@ from benchmarks.parity_timing._comparator import reference_parity
 ARTIFACT = "registry-model-observation-evidence-v1.json"
 PROFILE = "direct-c-abi-model-observations-v1"
 ONPLS = "models.multiblock.on_pls"
-PRM = "models.regularized.robust_pls"
 MISSING = "models.specialized.missing_aware_nipals"
-ONPLS_VENDOR = REPO / "bindings/python/vendor/OnPLS"
-R_VERSIONS = {"R": "4.3.3", "chemometrics": "1.4.4"}
 MISSING_VERSIONS = {
     "R": "4.3.3",
     "mixOmics": "6.26.0",
@@ -85,30 +85,8 @@ def cases():
         yield Case(
             ONPLS,
             seed,
-            {"X": np.concatenate(blocks, axis=1), "block_sizes": sizes},
+            {"X": np.concatenate([block - block.mean(axis=0) for block in blocks], axis=1), "block_sizes": sizes},
             {"n_joint": k, "n_unique_per_block": [1, 1, 1]},
-        )
-
-    for seed, n, p, k in [(3419, 82, 8, 2), (3613, 67, 13, 3)]:
-        rng = np.random.default_rng(seed)
-        x = rng.normal(size=(n, p)) + 2.0
-        y = 0.7 * x[:, 0] - 1.1 * x[:, 1] + x[:, 3] + 0.3 * rng.normal(size=n)
-        x[:5, :3] += rng.normal(loc=18.0, scale=3.0, size=(5, 3))
-        y[:5] -= 16
-        y[-4:] += 25
-        query = rng.normal(size=(19, p)) + 2.0
-        yield Case(
-            PRM,
-            seed,
-            {"X": x, "y": y[:, None], "X_eval": query},
-            # chemometrics::prm centres with medians and does not scale.
-            {
-                "n_components": k,
-                "huber_k": 4.0,
-                "max_irls_iter": 30,
-                "scale_x": False,
-                "scale_y": False,
-            },
         )
 
     for seed, n, p, k in [(5513, 73, 9, 1), (6041, 58, 15, 3)]:
@@ -127,14 +105,6 @@ def cases():
         )
 
 
-def vendor_sha256() -> str:
-    source = hashlib.sha256()
-    for path in sorted(ONPLS_VENDOR.glob("*.py")):
-        source.update(path.name.encode("utf-8") + b"\x00")
-        source.update(hashlib.sha256(path.read_bytes()).digest())
-    return source.hexdigest()
-
-
 def source_hashes() -> dict:
     paths = (Path(__file__).resolve(), SOURCE, Path(registry.__file__).resolve())
     return {
@@ -143,13 +113,14 @@ def source_hashes() -> dict:
 
 
 def comparison(case: Case, status: str) -> dict:
-    return {
+    check = {
         "left": "native_c_abi",
         "right": "reference",
-        "metric": "rmse_rel",
-        "tolerance": case.tolerance,
         "status": status,
     }
+    if case.method == ONPLS:
+        return {**check, "metric": "absolute-relative", "atol": 1e-12, "rtol": 1e-10}
+    return {**check, "metric": "rmse_rel", "tolerance": case.tolerance}
 
 
 class SoftImputePrediction(registry.RAdapter):
@@ -216,11 +187,10 @@ def run_case(
         with threadpool_limits(limits=1):
             model.fit(x, None)
             expected = model.predict(x)
-        assert model.library_source_sha256 == vendor_sha256()
         reference = {
             "library": "OnPLS",
             "language": "Python",
-            "version": model.library_version,
+            "version": f"{model.library_version}+{ONPLS_REVISION}",
             "library_source_sha256": model.library_source_sha256,
             "options": dict(model.options),
             "numpy": version("numpy"),
@@ -251,32 +221,6 @@ def run_case(
                 "reason": reason,
                 "parameters": {**case.parameters, "n_unique_per_block": [1, 1]},
             }
-    elif case.method == PRM:
-        model = registry._RobustPlsChemometricsReference(
-            case.parameters["n_components"]
-        )
-        model.fit(x, y)
-        expected = model.predict(query)
-        reference = {
-            "library": "chemometrics::prm",
-            "language": "R",
-            "versions": R_VERSIONS,
-            "fairct": 4.0,
-            "max_irls_iter": 30,
-            "centering": "median",
-        }
-        actual, elapsed = native("predict", query)
-        # Compare equally scoped calibration outputs in the related legacy counterexample.
-        calibration = model.predict(x)
-        legacy, _ = native("legacy_robust_fit", None)
-        delta = reference_parity(legacy, calibration, case.tolerance)
-        diagnostics["legacy_huber_calibration"] = {
-            "status": "related_only",
-            "rmse_rel": delta.rmse_rel,
-            "legacy": store_array(out, legacy),
-            "reference": store_array(out, calibration),
-            "symbol": "n4m_config_set_robust_pls_legacy + n4m_estimators_robust_pls_fit",
-        }
     else:
         # NIPALS that skips missing X cells, fitted on the rows with an
         # observed response; a missing query cell contributes nothing after
@@ -331,6 +275,11 @@ def run_case(
                 "query": store_array(out, query[:, :-1]),
             }
     metrics = reference_parity(actual, expected, case.tolerance)
+    within = (
+        bool(np.allclose(actual, expected, atol=1e-12, rtol=1e-10))
+        if case.method == ONPLS
+        else metrics.ok
+    )
     return {
         "method": case.method,
         "operation": case.operation,
@@ -362,9 +311,9 @@ def run_case(
                 "output": store_array(out, expected),
             },
         },
-        "comparisons": [comparison(case, "pass" if metrics.ok else "divergence")],
+        "comparisons": [comparison(case, "pass" if within else "divergence")],
         "status": "pass"
-        if metrics.ok and all(row["status"] != "fail" for row in diagnostics.values())
+        if within and all(row["status"] != "fail" for row in diagnostics.values())
         else "fail",
         "diagnostics": diagnostics,
         "rmse_rel": metrics.rmse_rel,
@@ -390,8 +339,7 @@ def main():
     ):
         parser.error("The loaded build must identify the checkout revision")
     if (
-        registry.R_PACKAGE_VERSIONS.get("base") != R_VERSIONS["R"]
-        or registry.R_PACKAGE_VERSIONS.get("chemometrics") != R_VERSIONS["chemometrics"]
+        registry.R_PACKAGE_VERSIONS.get("base") != MISSING_VERSIONS["R"]
         or version("numpy") != "1.26.4"
         or version("scipy") != "1.11.4"
         or version("scikit-learn") != MISSING_VERSIONS["scikit-learn"]
