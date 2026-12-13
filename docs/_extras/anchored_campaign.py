@@ -84,6 +84,7 @@ STATUS = {
     "warning": "Warning",
     "fail": "Fail",
     "measured": "Outside parity scope",
+    reference_model.REFERENCE_DEFECT: "Reference defect (documented)",
     reference_model.PENDING: "Pending requalification",
 }
 NATIVE_CELL = (
@@ -357,7 +358,7 @@ def _reference(run, method):
 
 def _stats(records, identifier, paired, operators=()):
     """Mean differences of portable C++ from the primary reference, and the paired clocks."""
-    records = [row for row in records if row["status"] != "measured"]
+    records = [row for row in records if row["status"] not in {"measured", reference_model.REFERENCE_DEFECT}]
     deltas_by_metric = defaultdict(list)
     for row in records:
         if row["delta"] is not None:
@@ -998,7 +999,7 @@ def _matrix_cells(rows, cases):
     for key, records in cells.items():
         status = next(
             state
-            for state in ("fail", reference_model.PENDING, "warning", "pass", "measured")
+            for state in ("fail", reference_model.PENDING, "warning", reference_model.REFERENCE_DEFECT, "pass", "measured")
             if any(row["status"] == state for row in records)
         )
         checked = len({(row["fixture_sha256"], row["fixture"]) for row in records})
@@ -1157,7 +1158,9 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
                 if edge["relation"] == reference_model.PAIR:
                     pairs.append(row)
                     continue
-                if edge.get("validation", {}).get("rule") == "output-contract":
+                if edge["status"] == reference_model.REFERENCE_DEFECT:
+                    row["verdict"] = STATUS[reference_model.REFERENCE_DEFECT]
+                elif edge.get("validation", {}).get("rule") == "output-contract":
                     row["verdict"] = STATUS["fail"]
                 elif edge["status"] == reference_model.PENDING:
                     row["verdict"] = STATUS[reference_model.PENDING]
@@ -1288,6 +1291,27 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
                 if coverage_gaps and not card["notes"]
                 else "A recorded comparison has a numerical discrepancy. Open the run details to see the affected outputs."
             )
+        defect_fixtures = {
+            (row["mode"], row["fixture_sha256"], row["fixture"])
+            for row in rows if row["status"] == reference_model.REFERENCE_DEFECT
+        }
+        if defect_fixtures:
+            card["reference_defect_fixtures"] = len(defect_fixtures)
+            card["reference_defect_ids"] = sorted({
+                entry for row in rows for entry in row.get("reference_defect_ids", ())
+            })
+            if status == "pass":
+                primary_states = defaultdict(set)
+                for row in verdict_rows:
+                    if row["relation"] == reference_model.PRIMARY and row["status"] in {
+                        "pass", "warning", "fail",
+                    }:
+                        primary_states[row["mode"], row["fixture_sha256"], row["fixture"]].add(row["status"])
+                passed = sum(states == {"pass"} for states in primary_states.values())
+                card["verdict_summary"] = (
+                    f"Pass on {passed}/{len(primary_states)} fixtures, "
+                    f"{len(defect_fixtures)} reference-defect fixtures documented"
+                )
         catalog.append(card)
         if len(counts) > 1 and canonical is None:
             gaps.append(

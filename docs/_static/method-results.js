@@ -59,7 +59,7 @@
         "known-divergence": "Known divergence", unqualified: "Unqualified",
     };
     const EQUIVALENCE = { within: "Within the equivalence budget", outside: "Outside the equivalence budget" };
-    const VERDICTS = { pass: ["✓", "Pass"], warning: ["!", "Warning"], fail: ["×", "Fail"], "pending-requalification": ["", "Pending requalification"] };
+    const VERDICTS = { "reference-defect": ["!", "Reference defect (documented)"], pass: ["✓", "Pass"], warning: ["!", "Warning"], fail: ["×", "Fail"], "pending-requalification": ["", "Pending requalification"] };
     const HOURGLASS = '<svg class="n4c-hourglass" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 1.5h9M3.5 14.5h9M4.5 1.5c0 3.5 3.5 4.5 3.5 6.5S4.5 11 4.5 14.5M11.5 1.5c0 3.5-3.5 4.5-3.5 6.5s3.5 3 3.5 6.5"/></svg>';
 
     const escape = value => String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -620,11 +620,14 @@
     function verdictCell(row) {
         const explanation = row.explanation || row.reason;
         const reason = explanation ? `<small class="n4c-reason">${escape(explanation)}</small>` : "";
-        const mark = row.status === "pending-requalification" || row.validation?.rule === "output-contract" ? badge(row.status)
+        const register = (row.reference_defect_ids || []).map(id =>
+            '<a href="divergence-register.html#' + encodeURIComponent(id) + '">Discrepancy register</a>'
+        ).join(" · ");
+        const mark = row.status === "reference-defect" || row.status === "pending-requalification" || row.validation?.rule === "output-contract" ? badge(row.status)
             : ["secondary", "unqualified"].includes(row.relation)
             ? `<span class="n4c-executed">No verdict · ${escape(EQUIVALENCE[row.equivalence] || "Measured")}</span>`
             : row.status === "measured" ? '<span class="n4c-executed">Outside parity scope</span>' : badge(row.status);
-        return `<td class="n4c-verdict">${mark}${reason}</td>`;
+        return `<td class="n4c-verdict">${mark}${reason}${register ? '<small class="n4c-reason">' + register + '</small>' : ""}</td>`;
     }
     function renderRuns(selected, others, covered) {
         const table = runSection.querySelector(".n4c-compare");

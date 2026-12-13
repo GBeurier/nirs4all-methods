@@ -1371,6 +1371,18 @@
   },
   {
    "id": "sopls-multiblock-predict-calibration",
+   "affected_comparisons": [
+    {"mode": "cli", "scenario": "NumPy-holdout-2-blocks-v1", "fixture_sha256": "2ca0ec74f86111acb15b30b86886f06f6119096c4cd9656a91e898d2605c5980", "metric": "heldout_response_values", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "NumPy-holdout-3-blocks-v1", "fixture_sha256": "294fe32bcb31f0aad5d7f6f68ff8312ef2d802c3d497b64f3e4b4325c8f378a6", "metric": "heldout_response_values", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q1-comps=1-1-1-heldout", "fixture_sha256": "75c73d72d462ff9cba0b678909463f84f2404ef691669c7d12a0cb296d474bd3", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q1-comps=1-2-0-heldout", "fixture_sha256": "64515ee889bc511f02c817b9732c0025c654abbe7de94df82b7406986c2d4658", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q1-comps=2-1-1-heldout", "fixture_sha256": "84821b108d3b9aa494ff9dcc68cbb5d906c93a541752e6bf0ec23dabc804bd3a", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q1-comps=2-2-2-heldout", "fixture_sha256": "d6899b8c76a4bbc5ecb9848e77da78b0b3507af39f0bae59346fbdc1e41b0faa", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q2-comps=1-1-1-heldout", "fixture_sha256": "32db2c138a1797d5f1865604076d7ed6021934b9fabb2721766461a0e5cbe371", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q2-comps=1-2-0-heldout", "fixture_sha256": "6b0ab2fc55aa8607e16a680b3111f28b49c8c94d309f8c49d6113fbb1d00e424", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q2-comps=2-1-1-heldout", "fixture_sha256": "70a36028b8c7e66a67c8472b820560e8ca732161fe690612aadc5435acc27d60", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-predict-sopls-3x8-q2-comps=2-2-2-heldout", "fixture_sha256": "34407809b25603da0657cb7436ae553f256913c3a11afffe2ffa629501b90365", "metric": "predictions", "rule": "absolute-relative"}
+   ],
    "method_id": "models.multiblock.so_pls",
    "implementation": {
     "package": "multiblock (R)",
@@ -1395,6 +1407,10 @@
   },
   {
    "id": "rosa-multiblock-response-mean-recycling",
+   "affected_comparisons": [
+    {"mode": "cli", "scenario": "compat-r-multiblock-rosa-cycled-means-3x8-q2-k3-distinct-means-stock", "fixture_sha256": "a897915f8d66278957a2d6c9739668d660384fe302350e4a75ac2c39075baecc", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-rosa-cycled-means-3x8-q3-k3-distinct-means-stock", "fixture_sha256": "31b8f74102f5b9b09d5f2ca1adc216777cc74cd4a6cf98bbc667caefd4e2dc74", "metric": "predictions", "rule": "absolute-relative"}
+   ],
    "method_id": "models.multiblock.rosa",
    "implementation": {
     "package": "multiblock (R)",
@@ -3304,6 +3320,9 @@
   },
   {
    "id": "ga-plsvarsel-reports-largest-chromosome",
+   "affected_comparisons": [
+    {"mode": "cli", "scenario": "s16a-ga-1", "fixture_sha256": "289a5a24a477c7974ec7aa7f9be622dbb540c008615fd1a255bb07da047029bc", "metric": "selected_indices", "rule": "output-contract", "reason": "Different declared output dimensions for selected_indices"}
+   ],
    "method_id": "selection.ga",
    "reference_id": "r-plsvarsel-ga",
    "implementation_kind": "third-party",
@@ -3935,6 +3954,9 @@
   },
   {
    "id": "vsn-nirapi-weight-sum",
+   "affected_comparisons": [
+    {"mode": "cli", "scenario": "vsn-nirapi-affine-secondary", "fixture_sha256": "731d849388d3c46a39430a0462b5a9718ebd57182499fa5c4987e90d5a3941a3", "metric": "raw_weights", "rule": "absolute-relative"}
+   ],
    "method_id": "preprocessing.scatter.vsn",
    "implementation_kind": "third-party",
    "implementation": {
@@ -3959,6 +3981,10 @@
   },
   {
    "id": "vsn-nirapi-weighted-center",
+   "affected_comparisons": [
+    {"mode": "cli", "scenario": "vsn-nirapi-affine-secondary", "fixture_sha256": "731d849388d3c46a39430a0462b5a9718ebd57182499fa5c4987e90d5a3941a3", "metric": "calibration", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "vsn-nirapi-affine-secondary", "fixture_sha256": "731d849388d3c46a39430a0462b5a9718ebd57182499fa5c4987e90d5a3941a3", "metric": "held_out", "rule": "absolute-relative"}
+   ],
    "method_id": "preprocessing.scatter.vsn",
    "implementation_kind": "third-party",
    "implementation": {
@@ -5250,6 +5276,16 @@
   },
   {
    "id": "mb-pls-stock-query-centering",
+   "affected_comparisons": [
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q1-k2", "fixture_sha256": "8f438d7e2f3140e1ca2e58e1f422340f3cf9366050d51e31047eaf7b6e28b31e", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q1-k3", "fixture_sha256": "82f7b3a59adced5c79e86798e3314c797142a7d510d141e4a1edd4198b6a7f2d", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q2-k2", "fixture_sha256": "8c1b47a7affd10def0b29f97b35090a1027d189f3e096a0f636cc9f242aabb65", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q2-k3", "fixture_sha256": "58fcd3d2454a1f24cf1369b1d9ad7d6bedeec93cd9557ed9f3d4e414995403ea", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q1-k2", "fixture_sha256": "3d4d5be1db4c5c70798cb96e3b420050c55288370faed5f9d9257a9894095484", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q1-k3", "fixture_sha256": "e528124099e6fb6341f2536d3d938744a7ce5ecd7430b5c90ec35329dfa6ad7c", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q2-k2", "fixture_sha256": "eb49500b084305851578c26d8e96c6ecfd1fa5e361820edfd53c1d70800ab202", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q2-k3", "fixture_sha256": "9461e4f8d32e91cdb0fba4aa35d3adc62b31b3a9cba0cce2e9ee5ff3dab4cf0b", "metric": "predictions", "rule": "absolute-relative"}
+   ],
    "method_id": "models.multiblock.mb_pls",
    "implementation_kind": "third-party",
    "implementation": {
@@ -5274,6 +5310,16 @@
   },
   {
    "id": "mb-pls-standardized-simpls-stock-query-centering",
+   "affected_comparisons": [
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q1-k2", "fixture_sha256": "8e5f73535efe0cdb744e419a2b4d81a23cfc83963c3f9cf3a4cf7a802f2c741d", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q1-k3", "fixture_sha256": "e4b94a7cc133ff2fa105aa421be1ded4f43acad74ef05ebdf89e7ee6820a8431", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q2-k2", "fixture_sha256": "2808370bf69f33da18bcbf64a8cf916e21b19947bd2ca30a1007d2d0fd18430e", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-5-8-11-q2-k3", "fixture_sha256": "6ab67e0d7ee8fa87a2dd871c1e9742d1aa9601ca89f650a1f06afd7503762aa1", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q1-k2", "fixture_sha256": "6b1710940280fb78311d47a58dc9dcecb2f51f25b26cef86fe90146d28a12d2f", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q1-k3", "fixture_sha256": "a373977c65d351954be0adc4c12d78793ca2941d78f4e281a11c9e3f23f0fe48", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q2-k2", "fixture_sha256": "aafb78bb1f67bb018591e6e5af43adca241e3b56e272ad38877ea74c64c41acf", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-r-multiblock-mbpls-stock-8-8-8-q2-k3", "fixture_sha256": "bc3d47a9b239999266f0fabbdad7875c8ff61b118f8fb1a4defbaa52db78defe", "metric": "predictions", "rule": "absolute-relative"}
+   ],
    "method_id": "models.multiblock.mb_pls_standardized_simpls",
    "implementation_kind": "third-party",
    "implementation": {
@@ -5505,6 +5551,10 @@
   },
   {
    "id": "diplslib-stock-deflation",
+   "affected_comparisons": [
+    {"mode": "cli", "scenario": "compat-python-diplslib-dipls-stock-20x8-seed344-k3-lambda1", "fixture_sha256": "5104516df6c568f5db835391667bb129dff5084294655ebb39632e966e195913", "metric": "predictions", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "compat-python-diplslib-dipls-stock-40x12-seed342-k3-lambda1", "fixture_sha256": "5a1f4970917b7d23e5e6e0f260596db581c9a856270a2e9dfd7b5edfc79bf8fe", "metric": "predictions", "rule": "absolute-relative"}
+   ],
    "method_id": "models.transfer.di_pls",
    "implementation_kind": "third-party",
    "implementation": {

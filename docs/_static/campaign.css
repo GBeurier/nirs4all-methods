@@ -36,14 +36,14 @@ body { background: var(--n4-color-bg, #faf7f0); }
 /* Status badges: colour, glyph and word together */
 .n4c-badge { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 4px 11px 4px 5px; border: 1px solid transparent; border-radius: 999px; background: var(--c-pass); color: #fff; font: 800 11.5px/1 var(--c-sans); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 1px 2px rgb(15 23 42 / .14); }
 .n4c-badge > span[aria-hidden] { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: rgb(255 255 255 / .24); font-size: 11px; letter-spacing: 0; }
-.n4c-badge.is-warning { background: var(--c-warn); }
+.n4c-badge.is-reference-defect, .n4c-badge.is-warning { background: var(--c-warn); }
 .n4c-badge.is-fail { background: var(--c-fail); }
 .n4c-badge.is-compact { padding: 3px 8px 3px 3px; font-size: 10px; }
 .n4c-badge.is-compact > span[aria-hidden] { width: 14px; height: 14px; font-size: 10px; }
 .n4c-badge[data-tip] { cursor: help; }
 .n4c-mini { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font: 700 11px/1.4 var(--c-sans); white-space: nowrap; }
 .n4c-mini.is-pass { background: var(--c-pass-soft); color: var(--c-pass); }
-.n4c-mini.is-warning { background: var(--c-warn-soft); color: #92400e; }
+.n4c-mini.is-reference-defect, .n4c-mini.is-warning { background: var(--c-warn-soft); color: #92400e; }
 .n4c-mini.is-fail { background: var(--c-fail-soft); color: var(--c-fail); }
 
 /* Filters */

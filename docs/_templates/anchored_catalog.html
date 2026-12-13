@@ -96,6 +96,10 @@
         {% endif %}
       </div>
     </header>
+    {% if method.reference_defect_fixtures %}<p class="n4c-reason">
+      {{ method.verdict_summary if method.status == 'pass' else method.reference_defect_fixtures ~ ' reference-defect fixtures documented' }}
+      {% for entry in method.reference_defect_ids %}<a href="{{ pathto('divergence-register') }}#{{ entry | e }}">{{ 'Discrepancy register' if loop.length == 1 else entry | e }}</a>{% endfor %}
+    </p>{% endif %}
     <p class="n4c-ident is-n4m">
       <img class="n4c-logo" src="{{ logo }}" alt="n4m" width="16" height="16">
       <span class="n4c-ident-text">

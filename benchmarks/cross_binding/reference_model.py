@@ -29,6 +29,7 @@ SECONDARY = "secondary"
 UNQUALIFIED = "unqualified"
 PENDING = "pending-requalification"
 PAIR = "reference-pair"
+REFERENCE_DEFECT = "reference-defect"
 # Relations whose comparisons decide a method verdict.
 VERDICT_RELATIONS = frozenset({PRIMARY, "binding", "variant"})
 # The earlier campaign role of secondary references. Sealed receipts of older lanes
@@ -220,6 +221,51 @@ def annotate_comparison(edge, left, right, declared):
     return edge
 
 
+@functools.cache
+def _defect_attributions():
+    register = json.loads(PATH.with_name("discrepancy_register.json").read_bytes())
+    indexed = {}
+    for entry in register["entries"]:
+        if (
+            entry["nature"] != "defect"
+            or entry["compatibility_status"] != "package-defect-not-reproduced"
+            or not all(entry.get(key, "").strip() for key in ("implemented_rule", "reproduction"))
+        ):
+            continue
+        for claim in entry.get("affected_comparisons", ()):
+            key = (
+                entry["method_id"], entry["reference_id"], claim["mode"], claim["scenario"],
+                claim["fixture_sha256"], claim["metric"], claim["rule"], claim.get("reason"),
+            )
+            indexed.setdefault(key, []).append(entry["id"])
+    return indexed
+
+
+def document_reference_defects(scope):
+    """Classify failed cells whose exact measurements reproduce a registered defect."""
+    by_id = {run["id"]: run for run in scope["runs"]}
+    for row in scope["comparisons"]:
+        if row["status"] == REFERENCE_DEFECT:
+            row["status"] = "fail"
+            row.pop("reference_defect_ids", None)
+        if row["status"] != "fail" or row["relation"] not in {PRIMARY, SECONDARY}:
+            continue
+        reference = by_id[row["right"] if row["relation"] == PRIMARY else row["left"]]
+        check = row.get("validation", {})
+        if check.get("within_budget") is not False:
+            continue
+        rule = check.get("rule")
+        reason = check.get("reason") if rule == "output-contract" else None
+        key = (
+            scope["method"], reference.get("reference_id"), row["mode"], scope["scenario"],
+            scope["fixture_sha256"], row["metric"], rule, reason,
+        )
+        if defects := _defect_attributions().get(key):
+            row["status"] = REFERENCE_DEFECT
+            row["reference_defect_ids"] = sorted(defects)
+    return scope
+
+
 def digest_pairs(mode, runs):
     """Reference pairs whose recorded outputs are byte-identical, from public digests only."""
     references = [run for run in runs if run["role"] == "reference" and run["mode"] == mode]
@@ -280,6 +326,9 @@ def qualify_scope_identities(scope, *, legacy=False, preserve_retired_controls=F
         prior_pending = set(scope.get("requalification_modes", ())) & executed_modes
         pending_modes = (retired_modes | prior_pending) - primary_modes
     for edge in scope["comparisons"]:
+        if edge["status"] == REFERENCE_DEFECT:
+            edge["status"] = "fail"
+            edge.pop("reference_defect_ids", None)
         left, right = by_id[edge["left"]], by_id[edge["right"]]
         kind = relation(left, right)
         if (left["role"] == "native" and kind in {SECONDARY, UNQUALIFIED}) or (
@@ -311,7 +360,7 @@ def qualify_scope_identities(scope, *, legacy=False, preserve_retired_controls=F
         scope["requalification_modes"] = sorted(pending_modes)
     else:
         scope.pop("requalification_modes", None)
-    return scope
+    return document_reference_defects(scope)
 
 
 def upgrade_scope(scope):
