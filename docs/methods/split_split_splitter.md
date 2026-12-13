@@ -64,6 +64,8 @@ At least one varying column and no ambiguous distance ties, with test count ceil
 
 - Secondary: nirs4all.operators.splitters.splitters.SPlitSplitter 1.7.0 (`known-divergence`). The SDK accepts only the reciprocal of an integer r and selects ceil(n/r) rows.
 
+- Secondary: twinning::twin (integer ratio control) 1.1 (`known-divergence`). When no integer inverse ratio yields the requested holdout count, the archive control records the stock call at the chosen integer ratio and the native call at its original fraction.
+
 atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly.
 `benchmarks/cross_binding/tests/test_stochastic_splitter_references.py:test_r_twinning_draws`
 

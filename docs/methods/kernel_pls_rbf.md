@@ -58,8 +58,8 @@ profile=rchemo. Uniform-weight, column-centered Gram PLS2 with rchemo's cross-co
 
 nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpol for polynomial, ktanh for sigmoid. Match gamma, coef0 and degree where applicable. 24/24 strict portable CLI passes, maximum absolute 8.41283e-12 and relative 1.91210e-10. The separately rounded intercept and query product reproduce dkplsr's evaluation order for saturated sigmoid cases.
 
-- Secondary: fastpls.PLS(method='kernelpls') 0.1.0 (`unqualified`).
-  The PyPI source uses SIMPLS on the centered Gram design for nonlinear kernels. The linear branch fits SIMPLS directly on predictors. The Python 0.1.0 source build failed while compiling ambiguous reference_gemm overloads; no numerical comparison was executed.
+- Secondary: fastpls.PLS(method='kernelpls') 0.1.0 (`equivalent-on-domain`). RBF and polynomial kernels, scaling=none, native double-centered Gram SIMPLS, matching gamma, degree and offset.
+  Stock fastPLS 0.1.0 with OpenBLAS. Twelve nonlinear held-out cells, two 27 × 8 calibration designs, one to three components and nine held-out rows. Maximum absolute error 4.67e-15.
 
 profile=rchemo fits uniform-weight, column-centered Gram PLS2 by cross-covariance deflation. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families.
 Held-out predictions using the raw query Gram matrix product plus the separately computed intercept.
