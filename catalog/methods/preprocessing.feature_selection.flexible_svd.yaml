@@ -33,9 +33,9 @@ parity:
     - id: "published_preprocessing_v1"
       operation: "transform"
       kind: "independent_reference"
-      scenario: "Gaussian (18, 8), (8, 18) and (24, 12) calibration matrices, with respectively 3, 2 and 4 components."
+      scenario: "Right-vector orientation with ARPACK at tol=0 and random_state=20. Gaussian (18, 8), (8, 18) and (24, 12) calibration matrices retain 3, 2 and 4 separated components respectively."
       output: "Complete held-out array."
-      metric: "Elementwise atol 1e-12 + rtol 1e-10. One of three passes; maximum absolute 4.96375 and relative 2. See flexible-svd-sklearn-sign."
+      metric: "All three signed held-out comparisons pass at elementwise atol 1e-12 + rtol 1e-10 (1.20e-14 max absolute, 8.82e-14 max relative)."
       test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_integer_svd"
       reference: "sklearn.decomposition.TruncatedSVD (direct scores) 1.9.1."
     - id: "analytic_preprocessing_v1"
@@ -54,7 +54,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Eckart, C. and Young, G. (1936). The approximation of one matrix by another of lower rank. Psychometrika 1, 211–218. https://doi.org/10.1007/BF02288367"
-notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "The default orients each left singular vector so its largest-magnitude entry is positive. Both orientations satisfy the truncated SVD. The role option sign_orientation=right uses the first largest-magnitude entry of the right singular vector, as in scikit-learn TruncatedSVD."
 c_surface:
   - "n4m_decomposition_flexible_svd_create"
   - "n4m_decomposition_flexible_svd_destroy"
@@ -74,6 +74,11 @@ estimator:
       type: "double"
       default: 5.0
       min: 0.0
+    - name: "sign_orientation"
+      type: "enum"
+      default: "left"
+      choices: "[left, right]"
+      elided: true
 fq_name: "n4m.decomposition.flexible_svd"
 leaf: "flexible_svd"
 legacy_ids:

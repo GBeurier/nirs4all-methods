@@ -36,9 +36,9 @@ parity:
     - id: "published_preprocessing_v1"
       operation: "transform"
       kind: "independent_reference"
-      scenario: "Two campaign spectra, four translated Gaussian peaks and random-walk spectra."
+      scenario: "Four translated Gaussian spectra with 64 channels, 16-channel intervals and max_shift=3. The qualified fixed-window domain requires a unique positive signed maximum that also uniquely maximizes magnitude in every row and interval."
       output: "Complete held-out array."
-      metric: "Elementwise atol 1e-12 + rtol 1e-10. One of four exact; maximum absolute 7.0602623 and relative 240.65312. See icoshift-stock-octave-ifft."
+      metric: "Exact on the translated peaks at elementwise atol 1e-12 + rtol 1e-10. Two campaign inputs and random-walk spectra fail outside the domain when Octave orders complex correlation by magnitude (7.0602623 max absolute, 240.65312 max relative)."
       test: "benchmarks/cross_binding/tests/test_published_references_alignment.py:test_icoshift_matches_the_authors_code"
       reference: "Authors' icoshift.m 3.0."
     - id: "numerical_witness_v1"
@@ -66,9 +66,11 @@ bindings: {}
 publications:
   - "Savorani, F., Tomasi, G. & Engelsen, S. B. (2010). icoshift: A versatile tool for the rapid alignment of 1D NMR spectra. Journal of Magnetic Resonance 202(2), 190-202. https://doi.org/10.1016/j.jmr.2009.11.012"
 notes: |
-  Score each consecutive interval by a zero-padded cross-product, using the first maximizing lag
-  and endpoint replication. Match the authors’ icoshift.m 3.0 with tail_mode=align and
-  lag_bounds=manual. Manual mode requires only aligned intervals to be longer than max_shift. To
+  Score each consecutive interval by a signed zero-padded cross-product, using the first maximizing
+  lag and endpoint replication. The authors' icoshift.m 3.0 comparison uses tail_mode=align and
+  lag_bounds=manual under GNU Octave 10.3. The stock code can switch to magnitude ordering when
+  its inverse FFT retains a tiny imaginary part. Manual mode requires aligned intervals to be
+  longer than max_shift. To
   replay explicit pyicoshift 0.0.3 windows, use tail_mode=keep_last with matching manual lags.
   This copies the final interval even at full width. For whole-spectrum pyicoshift use
   tail_mode=align, one interval and lag_bounds=half_interval, which uses floor(interval length/2)

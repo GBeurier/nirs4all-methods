@@ -294,7 +294,7 @@ n4m_gaussian_noise(sigma = 0.01, seed = NULL)
 n4m_hetero_noise(noise_base = 0.001, noise_signal_dep = 0.01, seed = NULL)
 n4m_multiplicative_noise(sigma_gain = 0.01, seed = NULL)
 n4m_spike_noise(n_spikes_min = 1L, n_spikes_max = 3L, amplitude_min = -0.1, amplitude_max = 0.1, seed = NULL)
-n4m_random_x_op(op_kind = "multiply", operator_range_min = 0.97, operator_range_max = 1.03, seed = NULL)
+n4m_random_x_op(op_kind = "multiply", operator_range_min = 0.97, operator_range_max = 1.03, seed = NULL, arithmetic = "float64")
 n4m_rotate_translate(p_range = 2.0, y_factor = 3.0, seed = NULL)
 n4m_batch_effect(offset_std = 0.0, slope_std = 0.0, gain_std = 0.0, variation_scope = "sample", seed = NULL)
 n4m_dead_band(n_bands = 1L, width_low = 5L, width_high = 10L, noise_std = 0.05, probability = 0.0, variation_scope = "sample", seed = NULL)
@@ -416,7 +416,7 @@ n4m_norris_williams(segment = 5L, gap = 5L, derivative_order = 1L, delta = 1.0, 
 n4m_savitzky_golay(window_length = 5L, polyorder = 2L, deriv = 0L, delta = 1.0, mode = "mirror", cval = 0.0)
 n4m_second_derivative(delta = 1.0, edge_order = 2L)
 n4m_flexible_pca(n_components = 5.0)
-n4m_flexible_svd(n_components = 5.0)
+n4m_flexible_svd(n_components = 5.0, sign_orientation = "left")
 n4m_spectral_encoding(kind = "lvse", width = 64L, rank = 4L, overlap = 0.0, standardize = TRUE, snv = FALSE, max_iter = 60L, tol = 0.001)
 n4m_epo(scale = TRUE, n_components = 1L, differences = "regression")
 n4m_osc(n_components = 1L, scale = TRUE)
@@ -533,6 +533,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{amount_lo}{Native parameter (double); defaults come from the n4m manifest.}
 \item{amplitude_max}{Native parameter (double); defaults come from the n4m manifest.}
 \item{amplitude_min}{Native parameter (double); defaults come from the n4m manifest.}
+\item{arithmetic}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{as_percent}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{asymmetry}{Native parameter (double); defaults come from the n4m manifest.}
 \item{auto_offset}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -886,6 +887,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{sigma_hi}{Native parameter (double); defaults come from the n4m manifest.}
 \item{sigma_lo}{Native parameter (double); defaults come from the n4m manifest.}
 \item{sigmas}{Native parameter (double_array); defaults come from the n4m manifest.}
+\item{sign_orientation}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{size_effect_strength}{Native parameter (double); defaults come from the n4m manifest.}
 \item{size_range_high_um}{Native parameter (double); defaults come from the n4m manifest.}
 \item{size_range_low_um}{Native parameter (double); defaults come from the n4m manifest.}

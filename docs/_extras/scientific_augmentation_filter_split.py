@@ -501,7 +501,9 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "principle": (
             "Draw one operand $u_{ij}\\sim U(r_{min},r_{max})$ per cell and apply the selected "
             "`op_kind`: $X'_{ij}=X_{ij}u_{ij}$, $X_{ij}+u_{ij}$, or $X_{ij}-u_{ij}$. Results "
-            "are clipped to the finite float32 range even though computation uses doubles."
+            "are clipped to the finite float32 range. The default uses binary64 arithmetic. "
+            "`arithmetic=float32` quantizes both operands and the clipped result to binary32 "
+            "and carries the result in the role's F64 output."
         ),
         "use_cases": "A generic sensitivity baseline for small unstructured amplitude perturbations.",
         "limitations": (
@@ -509,8 +511,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "clipping is a parity behavior, not an instrument saturation model."
         ),
         "implementation": (
-            "Python role API `n4m.augmentation.mixup.RandomXOperation`; ABI 2 family "
-            "`n4m_augmentation_random_x_op_{create,apply,destroy}`."
+            "Use `n4m.roles.RandomXOp` in Python or `n4m_random_x_op` in R to select "
+            "`arithmetic`. The Python `RandomXOperation` wrapper uses the fixed-signature C ABI."
         ),
         "provenance": _SRC + "cpp/src/core/augmentation/random/random_x_op.h",
     },

@@ -54,7 +54,9 @@ def test_channel_dropout(case):
 
 @profiles("random_x_op")
 def test_random_x_op(case):
-    assert measure(case)["status"] == "outside"
+    assert measure(case)["status"] == "within"
     expected = case.reference()["outputs"]["X"]
     actual = case.native()["X"]
-    np.testing.assert_array_equal(expected, actual.astype(np.float32))
+    assert expected.dtype == np.float32
+    assert actual.dtype == np.float64
+    np.testing.assert_array_equal(expected, actual)

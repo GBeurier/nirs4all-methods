@@ -44,6 +44,8 @@ n4m_aug_random_x_op_state_t* n4m_aug_random_x_op_state_new(
 
 void n4m_aug_random_x_op_state_free(n4m_aug_random_x_op_state_t* state);
 
+void n4m_aug_random_x_op_state_set_float32(n4m_aug_random_x_op_state_t* state);
+
 n4m_status_t n4m_aug_random_x_op_state_apply(
     const n4m_aug_random_x_op_state_t* state,
     void* rng,
@@ -52,6 +54,10 @@ n4m_status_t n4m_aug_random_x_op_state_apply(
 
 #ifdef __cplusplus
 }  /* extern "C" */
+
+namespace n4m::estimator {
+void random_x_op_configure_float32(n4m_aug_random_x_op_handle_t* handle);
+}
 #endif
 
 #endif /* N4M_CORE_AUGMENT_RANDOM_X_OP_H */

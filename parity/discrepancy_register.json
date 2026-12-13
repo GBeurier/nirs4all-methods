@@ -4663,16 +4663,19 @@
    "cited_paper": null,
    "aspect": "imgaug addition precision",
    "nature": "algorithmic-choice",
-   "announced": false,
-   "announcement": "The API documents supported dtypes but does not state the resulting size of binary32 rounding differences. https://imgaug.readthedocs.io/en/latest/source/api_augmenters_arithmetic.html#imgaug.augmenters.arithmetic.AddElementwise",
+   "announced": true,
+   "announcement": "The AddElementwise API links to add_elementwise, which documents float32 input and output and excludes float64 images. https://imgaug.readthedocs.io/en/latest/source/api_augmenters_arithmetic.html#imgaug.augmenters.arithmetic.AddElementwise",
    "paper_rule": "Native adds realized operands in binary64.",
-   "implemented_rule": "The float32 image path rounds its result to binary32; imgaug does not offer a matching float64 image path.",
-   "native_compatibility": null,
-   "compatibility_status": "not-reproducible-yet",
-   "magnitude": "FAIL in both cases at the common budget. Max absolute 8.94e-8, max relative 5.84e-8. Casting final native results to float32 matches imgaug exactly.",
+   "implemented_rule": "Uniform samples float32 operands. The non-uint8 addition promotes the float32 operands to float64 and restores the original float32 image dtype after addition.",
+   "native_compatibility": {
+    "op_kind": "add",
+    "arithmetic": "float32",
+    "mapping": "Replay each captured float32 operand as equal lower and upper bounds on the corresponding float32 image value."
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Two exact direct comparisons at atol 1e-12 and rtol 1e-10. Default F64 addition previously differed by up to 8.94e-8 absolute.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_random_x_op",
-   "implementation_kind": "third-party",
-   "compatibility_requirement": "The package image path is float32. An explicit native binary32 arithmetic profile has not been verified."
+   "implementation_kind": "third-party"
   },
   {
    "id": "dtw-dtaidistance-default-cost",
@@ -4711,17 +4714,17 @@
    },
    "reference_id": "octave-authors-icoshift-3-0",
    "cited_paper": "https://doi.org/10.1016/j.jmr.2009.11.012",
-   "aspect": "runtime lag selection",
-   "nature": "algorithmic-choice",
+   "aspect": "complex IFFT changes ordering of real cross-correlation",
+   "nature": "defect",
    "announced": false,
-   "announcement": "Authors' icoshift 3.0 usage lists interval and shift options but does not state this Octave behavior. https://sid.erda.dk/share_redirect/ahniduE2Fz/icoshift%203.0.zip",
-   "paper_rule": "Methods maximizes the real cross-correlation with the paper's interval layout.",
-   "implemented_rule": "The authors' stock code can pass complex inverse-FFT outputs to Octave max, which ranks complex values by magnitude.",
+   "announcement": "The icoshift 3.0 help specifies maximum correlation. GNU Octave documents complex max by magnitude with phase tie-break, but the upstream icoshift help gives no warning about that runtime interaction. https://docs.octave.org/v10.3.0/Utility-Functions.html",
+   "paper_rule": "Choose the lag maximizing the signed cross-correlation of real spectra.",
+   "implemented_rule": "coshifta.m passes the inverse FFT result directly to max. With tiny nonzero imaginary roundoff Octave 10.3 orders by magnitude, so negative correlation can win.",
    "native_compatibility": null,
-   "compatibility_status": "not-reproducible-yet",
-   "magnitude": "Three of four fail; maximum absolute 7.0602623 and relative 240.65312.",
+   "compatibility_status": "package-defect-not-reproduced",
+   "magnitude": "Exact on translated Gaussian peaks. The 115-channel, 17-channel and random-walk defect probes differ by 7.0602623, 3.7053278 and 6.1843920 max absolute respectively. A real-part diagnostic gives the native correction exactly on all four.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_references_alignment.py::test_icoshift_matches_the_authors_code",
-   "compatibility_requirement": "An Octave-magnitude lag-selection profile has not been implemented. MATLAB was not measured."
+   "compatibility_requirement": "Qualify fixed-window stock Octave only where signed and magnitude orders agree on the separated positive winning lag for every row and interval."
   },
   {
    "id": "beads-pybaselines-sparse-rounding",
@@ -4735,17 +4738,17 @@
    },
    "reference_id": "python-pybaselines-baseline-beads",
    "cited_paper": "https://doi.org/10.1016/j.chemolab.2014.09.014",
-   "aspect": "banded and sparse solver rounding",
-   "nature": "algorithmic-choice",
+   "aspect": "loss of forward accuracy in binary64 normal equations",
+   "nature": "defect",
    "announced": false,
-   "announcement": "Baseline.beads documents options and baseline outputs, but omits this solver dispatch and its rounding. https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.beads.html",
-   "paper_rule": "Methods uses a banded QR solve for fixed-iteration BEADS.",
-   "implemented_rule": "Stock pybaselines 1.2.1 uses banded or sparse solves according to its available dependencies.",
+   "announcement": "The public BEADS documentation describes the smoothing constants and fit configuration. It does not disclose normal-equation loss of forward accuracy. https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.beads.html",
+   "paper_rule": "Table 3 defines reweighted least-squares updates. Methods solves the stacked least-squares operator with banded QR.",
+   "implemented_rule": "pybaselines 1.2.1 forms the weighted normal equations. With Numba it uses SciPy banded pivoted LU, otherwise sparse LU. Squaring the condition number amplifies binary64 rounding in each reweighting update.",
    "native_compatibility": null,
-   "compatibility_status": "not-reproducible-yet",
-   "magnitude": "At the strict budget only Laplace passes. Gaussian and uniform maximum absolute errors 3.61668e-7 and 1.32441e-3.",
+   "compatibility_status": "package-defect-not-reproduced",
+   "magnitude": "Laplace passes at 1.09e-15 max absolute. Gaussian and uniform miss by 3.62e-7 and 1.32e-3 respectively on the banded path. Native meets the strict budget against the 50-decimal recurrence on all three cases (max absolute 7.47e-12).",
    "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_beads_baseline",
-   "compatibility_requirement": "No solver-compatibility switch is available. The comparison uses matched penalties and 30 fixed iterations."
+   "compatibility_requirement": "Qualify stock pybaselines only on the frozen Laplace fixture with order 1, cutoff 0.005, asymmetry 6, L1_v2, both epsilons 1e-6, endpoint parabola and penalties (0.15, 0.5, 0.5) at max_iter=29, tol=0."
   },
   {
    "id": "flexible-svd-sklearn-sign",
@@ -4762,14 +4765,15 @@
    "aspect": "singular-vector sign orientation",
    "nature": "algorithmic-choice",
    "announced": true,
-   "announcement": "The TruncatedSVD Notes document sign indeterminacy. https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.TruncatedSVD.html",
+   "announcement": "TruncatedSVD documents sign indeterminacy and svd_flip documents the right-vector rule. https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.TruncatedSVD.html",
    "paper_rule": "Either orientation represents the same truncated SVD; Methods orients by left vectors.",
-   "implemented_rule": "scikit-learn ARPACK orients by right vectors.",
-   "native_compatibility": null,
-   "compatibility_status": "not-reproducible-yet",
-   "magnitude": "Direct held-out scores fail on two cases, maximum absolute 4.96375 and relative 2.",
-   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_integer_svd",
-   "compatibility_requirement": "A native right-vector orientation option is required for direct signed scores."
+   "implemented_rule": "TruncatedSVD ARPACK calls svd_flip with u_based_decision=False and makes the first maximum-magnitude loading in each right singular vector positive.",
+   "native_compatibility": {
+    "sign_orientation": "right"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "All three signed held-out comparisons pass (1.20e-14 max absolute, 8.82e-14 max relative). Default left orientation differs on two cases by up to 4.96375 absolute.",
+   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_integer_svd"
   },
   {
    "id": "epo-chemotools-calibration-centering",

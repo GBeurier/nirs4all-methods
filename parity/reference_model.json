@@ -493,8 +493,8 @@
     "version": "0.4.0",
     "basis": "established-package",
     "draws": "injection-required",
-    "domain": "AddElementwise with a continuous Uniform parameter on float32 images in a NumPy 1.26.4 environment. Native float64 operands are exact promotions of the image and captured samples. Multiplication and subtraction are outside this primary's profile.",
-    "provenance": "FAIL in both cases at the common budget. Max absolute 8.94e-8, max relative 5.84e-8. Casting final native results to float32 matches imgaug exactly."
+    "domain": "imgaug AddElementwise 0.4.0 with continuous Uniform on finite float32 images in NumPy 1.26.4. Replay captured binary32 operands with equal native bounds per cell, op_kind=add and arithmetic=float32.",
+    "provenance": "Direct native role output agrees exactly on both seeded cases at atol 1e-12 and rtol 1e-10. The common profile excludes saturation and qualifies addition."
    },
    "secondaries": [
     {
@@ -2947,8 +2947,8 @@
     "version": "3.0",
     "basis": "authors-code",
     "draws": "deterministic",
-    "domain": "Explicit consecutive intervals, fixed integer max_shift, previous-point filling and aligned last interval.",
-    "provenance": "Unmodified source under GNU Octave 10.3.0. The archive is pinned by SHA-256. Three cases fail the strict budget under that runtime."
+    "domain": "Finite spectra, explicit consecutive windows longer than max_shift, fixed positive integer max_shift, previous-point filling and aligned last interval. Every row and interval has a separated positive maximum of signed correlation that also maximizes its magnitude.",
+    "provenance": "Unmodified University of Copenhagen icoshift 3.0 under GNU Octave 10.3.0 agrees exactly on the translated Gaussian peaks. Two campaign inputs and the random walks are outside the domain because tiny imaginary IFFT values can switch max to magnitude ordering."
    },
    "secondaries": [
     {
@@ -3105,8 +3105,8 @@
     "version": "1.2.1",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Parabola enabled, filter order 1, cutoff 0.005, asymmetry 6, three positive penalties and 30 fixed updates.",
-    "provenance": "Direct baseline field from stock pybaselines. The native baseline is input minus the returned residual. The Gaussian and uniform cases fail the strict budget."
+    "domain": "Frozen 11 × 63 Laplace fixture, endpoint parabola enabled, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, penalties (0.15, 0.5, 0.5), 30 fixed updates (max_iter=29, tol=0).",
+    "provenance": "pybaselines 1.2.1 baseline agrees on the Laplace fixture (1.09e-15 max absolute). Stock normal equations lose accuracy on the Gaussian and uniform fixtures. Native banded QR meets the strict budget against the 50-decimal recurrence on all three fixtures."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -3401,8 +3401,8 @@
     "version": "1.9.1",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Integer component counts below the smaller matrix dimension and separated singular values. Fractional retention uses a native analytic witness.",
-    "provenance": "ARPACK with random_state=20. The direct scores preserve both packages' signs. Two stock signed-score cases fail the strict budget."
+    "domain": "Integer component count below the smaller matrix dimension, separated singular values and a separated largest-magnitude loading in each retained right singular vector. Native sign_orientation=right. Fractional retention uses a native analytic witness.",
+    "provenance": "scikit-learn 1.9.1 TruncatedSVD with algorithm=arpack, tol=0 and random_state=20. All three direct signed held-out comparisons pass at atol 1e-12 and rtol 1e-10, with max absolute 1.20e-14 and max relative 8.82e-14."
    },
    "secondaries": [],
    "retired_composed_references": [

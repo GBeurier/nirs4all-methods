@@ -26,14 +26,9 @@
  *   transform(X):
  *       out = X @ components_.T                       # shape (m_new, k')
  *
- * Sign convention difference from sklearn TruncatedSVD: sklearn uses
- * ``u_based_decision=False`` for TruncatedSVD. The Phase 9 n4m engine
- * uses ``u_based_decision=True`` uniformly across FlexiblePCA and
- * FlexibleSVD so the same SVD helper can serve both — see
- * ``cpp/src/core/common/svd.c`` for the canonicalisation step. The
- * frozen NumPy reference in
- * ``parity/python_generator/src/n4m_parity_orthog_ref/flexible_svd.py``
- * matches the n4m convention exactly.
+ * The default uses the left singular vectors to orient the components.
+ * The generic role can select right-vector orientation, matching
+ * sklearn TruncatedSVD's ``svd_flip(..., u_based_decision=False)``.
  *
  * Pure C, no dependencies. INTERNAL: never exposed by the public ABI.
  */
@@ -57,6 +52,8 @@ typedef struct n4m_pp_flex_svd_state_t n4m_pp_flex_svd_state_t;
  * FlexiblePCA header for the count/ratio mode semantics). Values <= 0
  * and NaN are rejected with NULL. */
 n4m_pp_flex_svd_state_t* n4m_pp_flex_svd_state_new(double n_components_param);
+
+void n4m_pp_flex_svd_state_set_right_sign(n4m_pp_flex_svd_state_t* state, int right_sign);
 
 /* Release a state allocated by n4m_pp_flex_svd_state_new. NULL-safe. */
 void n4m_pp_flex_svd_state_free(n4m_pp_flex_svd_state_t* state);

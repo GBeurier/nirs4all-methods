@@ -22,6 +22,7 @@
 #include "core/augmentation/mixup/mixup.h"
 #include "core/augmentation/noise/multiplicative_noise.h"
 #include "core/augmentation/noise/gaussian_noise.h"
+#include "core/augmentation/random/random_x_op.h"
 #include "core/common/rng_pcg64.h"
 #include "core/estimator/fit_draws.hpp"
 #include "core/estimator/generated_factories.hpp"
@@ -396,6 +397,21 @@ n4m_status_t run_augmentation_dispatch(n4m_context_t* ctx, const Params& params,
         return finish(std::move(result), out);
     }
     const AugmentationEntry& e = entry_for(kAugmentations, params);
+    if (e.kind == N4M_AUG_RANDOM_X_OP && params.get_int("arithmetic") == 1) {
+        return augment(ctx, params, in, out, [&](n4m_matrix_view_t X, n4m_matrix_view_t o) {
+            return seeded_apply<n4m_aug_random_x_op_handle_t>(
+                params,
+                [&](n4m_aug_random_x_op_handle_t** h, n4m_rng_pcg64_state_t* rng) {
+                    const auto status = n4m_augmentation_random_x_op_create(
+                        h, rng, to_i32(params.get_int("op_kind")),
+                        params.get_double("operator_range_min"),
+                        params.get_double("operator_range_max"));
+                    if (status == N4M_OK) random_x_op_configure_float32(*h);
+                    return status;
+                },
+                n4m_augmentation_random_x_op_apply, n4m_augmentation_random_x_op_destroy, X, o);
+        });
+    }
     std::vector<double> values;
     for (const char* name : e.params) {
         if (name == nullptr) break;

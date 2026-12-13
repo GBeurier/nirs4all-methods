@@ -36,7 +36,7 @@ Eckart & Young (1936), *The approximation of one matrix by another of lower rank
 
 ### Mathematical principle
 
-Compact SVD factorizes the uncentered input as $X=U\Sigma V^T$ and emits the first $k$ coordinates $XV_k$. A parameter at least one is truncated to an integer rank; a parameter in $(0,1)$ selects the smallest rank reaching that fraction of total column variance using the projected-component variance ratios.
+Compact SVD factorizes the uncentered input as $X=U\Sigma V^T$ and emits the first $k$ coordinates $XV_k$. A parameter at least one is truncated to an integer rank; a parameter in $(0,1)$ selects the smallest rank reaching that fraction of total column variance using the projected-component variance ratios. The default `sign_orientation=left` makes the largest-magnitude element of the left singular vector positive. `sign_orientation=right` uses the first largest-magnitude element of the right vector, the scikit-learn TruncatedSVD convention.
 
 ### Appropriate uses
 
@@ -48,7 +48,7 @@ Uncentered SVD can devote its first direction to mean offset and is scale-sensit
 
 ### Implementation
 
-`n4m.decomposition.FlexibleSVD` calls `n4m_decomposition_flexible_svd_*`; the compact factorization and transform are in `flexible_svd.c`.
+Use `n4m.roles.FlexibleSVD` in Python or `n4m_flexible_svd` in R to set `sign_orientation`. The factorization and transform are in `flexible_svd.c`.
 
 The ABI-2 implementation is the `n4m_decomposition_flexible_svd_*` lifecycle in libn4m.
 
@@ -59,16 +59,16 @@ https://doi.org/10.1007/BF02288367; https://github.com/GBeurier/nirs4all-methods
 ## Qualification
 
 Primary reference: sklearn.decomposition.TruncatedSVD (direct scores) 1.9.1.
-Integer component counts below the smaller matrix dimension and separated singular values. Fractional retention uses a native analytic witness.
+Integer component count below the smaller matrix dimension, separated singular values and a separated largest-magnitude loading in each retained right singular vector. Native sign_orientation=right. Fractional retention uses a native analytic witness.
 
 [Package source or manual](https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.TruncatedSVD.html)
 
-ARPACK with random_state=20. The direct scores preserve both packages' signs. Two stock signed-score cases fail the strict budget.
+scikit-learn 1.9.1 TruncatedSVD with algorithm=arpack, tol=0 and random_state=20. All three direct signed held-out comparisons pass at atol 1e-12 and rtol 1e-10, with max absolute 1.20e-14 and max relative 8.82e-14.
 
-Gaussian (18, 8), (8, 18) and (24, 12) calibration matrices, with respectively 3, 2 and 4 components.
+Right-vector orientation with ARPACK at tol=0 and random_state=20. Gaussian (18, 8), (8, 18) and (24, 12) calibration matrices retain 3, 2 and 4 separated components respectively.
 Complete held-out array.
 
-Elementwise atol 1e-12 + rtol 1e-10. One of three passes; maximum absolute 4.96375 and relative 2. See flexible-svd-sklearn-sign.
+All three signed held-out comparisons pass at elementwise atol 1e-12 + rtol 1e-10 (1.20e-14 max absolute, 8.82e-14 max relative).
 `benchmarks/cross_binding/tests/test_s20b_published.py:test_integer_svd`
 
 A diagonal variance spectrum with a retention target of 0.8.

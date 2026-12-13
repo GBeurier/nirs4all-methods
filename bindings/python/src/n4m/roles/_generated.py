@@ -1414,12 +1414,17 @@ class RandomXOp(NativeAugmenter):
         "operator_range_min": "double",
         "operator_range_max": "double",
         "seed": "int",
+        "arithmetic": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "op_kind": (
             "multiply",
             "add",
             "subtract",
+        ),
+        "arithmetic": (
+            "float64",
+            "float32",
         ),
     }
 
@@ -1430,11 +1435,13 @@ class RandomXOp(NativeAugmenter):
         operator_range_min=0.97,
         operator_range_max=1.03,
         seed=None,
+        arithmetic="float64",
     ) -> None:
         self.op_kind = op_kind
         self.operator_range_min = operator_range_min
         self.operator_range_max = operator_range_max
         self.seed = seed
+        self.arithmetic = arithmetic
 
 
 class RotateTranslate(NativeAugmenter):
@@ -4837,14 +4844,23 @@ class FlexibleSVD(NativeTransformer):
     _method_id = "preprocessing.feature_selection.flexible_svd"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "double",
+        "sign_orientation": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "sign_orientation": (
+            "left",
+            "right",
+        ),
     }
 
     def __init__(
         self,
         *,
         n_components=5,
+        sign_orientation="left",
     ) -> None:
         self.n_components = n_components
+        self.sign_orientation = sign_orientation
 
 
 class SpectralEncoding(NativeTransformer):

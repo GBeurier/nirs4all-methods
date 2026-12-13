@@ -330,7 +330,10 @@ std::unique_ptr<Adapter> make_tr_flexible_pca(const MethodSpec&) {
 std::unique_ptr<Adapter> make_tr_flexible_svd(const MethodSpec&) {
     return with_traits(fitted(with_core_state<n4m_pp_flex_svd_handle_t>(
         {[](n4m_pp_flex_svd_handle_t** h, const Params& p) {
-             return n4m_decomposition_flexible_svd_create(h, p.get_double("n_components"));
+             const auto status =
+                 n4m_decomposition_flexible_svd_create(h, p.get_double("n_components"));
+             if (status == N4M_OK) flexible_svd_configure(*h, p.get_int("sign_orientation") == 1);
+             return status;
          },
          fit_on_x(n4m_decomposition_flexible_svd_fit), n4m_decomposition_flexible_svd_transform,
          n4m_decomposition_flexible_svd_destroy,

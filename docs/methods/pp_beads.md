@@ -77,16 +77,16 @@ https://doi.org/10.1016/j.chemolab.2014.09.014; https://github.com/GBeurier/nirs
 ## Qualification
 
 Primary reference: pybaselines.Baseline.beads (baseline) 1.2.1.
-Parabola enabled, filter order 1, cutoff 0.005, asymmetry 6, three positive penalties and 30 fixed updates.
+Frozen 11 × 63 Laplace fixture, endpoint parabola enabled, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, penalties (0.15, 0.5, 0.5), 30 fixed updates (max_iter=29, tol=0).
 
 [Package source or manual](https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.beads.html)
 
-Direct baseline field from stock pybaselines. The native baseline is input minus the returned residual. The Gaussian and uniform cases fail the strict budget.
+pybaselines 1.2.1 baseline agrees on the Laplace fixture (1.09e-15 max absolute). Stock normal equations lose accuracy on the Gaussian and uniform fixtures. Native banded QR meets the strict budget against the 50-decimal recurrence on all three fixtures.
 
-Gaussian 8 × 48, Laplace 11 × 63 and uniform 15 × 96 fixtures with lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0.
+Qualified on the frozen 11 × 63 Laplace fixture with endpoint parabola, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0. Gaussian and uniform are defect probes outside the qualified domain.
 Complete baseline inferred from native residual and returned directly by pybaselines.
 
-Elementwise atol 1e-12 + rtol 1e-10. One of three within tolerance; maximum absolute 1.32441e-3 and relative 3.09644e-4. See beads-pybaselines-sparse-rounding.
+Laplace passes at elementwise atol 1e-12 + rtol 1e-10 (1.09e-15 max absolute, 1.88e-13 max relative). The pybaselines banded normal-equation solve misses the budget on Gaussian (3.62e-7 absolute) and uniform (1.32e-3 absolute).
 `benchmarks/cross_binding/tests/test_s20b_published.py:test_beads_baseline`
 
 

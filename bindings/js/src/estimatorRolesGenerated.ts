@@ -1530,6 +1530,8 @@ export interface RandomXOpParams {
     operator_range_max?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default "float64". */
+    arithmetic?: "float64" | "float32";
 }
 
 /** Native `augmentation.random.random_x_op` (augmenter). */
@@ -1540,6 +1542,7 @@ export class RandomXOp extends NativeProcedure implements Augmenter {
         operator_range_min: "double",
         operator_range_max: "double",
         seed: "int",
+        arithmetic: "enum",
     } as const;
 
     constructor(params: RandomXOpParams = {}) {
@@ -5566,6 +5569,8 @@ NativeMethod.register("preprocessing.feature_selection.flexible_pca", FlexiblePC
 export interface FlexibleSVDParams {
     /** Default 5. */
     n_components?: number;
+    /** Default "left". */
+    sign_orientation?: "left" | "right";
 }
 
 /** Native `preprocessing.feature_selection.flexible_svd` (transformer). */
@@ -5573,6 +5578,7 @@ export class FlexibleSVD extends NativeEstimator implements Transformer {
     readonly methodId = "preprocessing.feature_selection.flexible_svd";
     readonly paramTypes = {
         n_components: "double",
+        sign_orientation: "enum",
     } as const;
 
     constructor(params: FlexibleSVDParams = {}) {

@@ -6,7 +6,7 @@
  *   - integer value >= 1.0 ("count mode")
  *   - value in (0.0, 1.0) ("variance-ratio mode")
  *
- * The fit pipeline matches sklearn TruncatedSVD modulo sign convention:
+ * The fit pipeline computes an uncentered truncated SVD:
  *
  *   1. U, S, Vt = svd(X, full_matrices=False)
  *   2. signs canonicalised with u_based_decision=True (inside svd.c)
@@ -15,7 +15,7 @@
  *   5. full_var = sum(var(X, axis=0))
  *   6. evar_ratio = explained_variance / full_var
  *   7. select k' (count or ratio mode)
- *   8. components_ = Vt[:k', :]
+ *   8. components_ = Vt[:k', :], optionally oriented by the right vectors
  *
  * Transform applies X @ components_.T row-by-row (no centering).
  *
@@ -33,6 +33,7 @@
 
 struct n4m_pp_flex_svd_state_t {
     double  n_components_param;
+    int      right_sign;
 
     int      fitted;
     int64_t  n_features_in;
@@ -68,11 +69,29 @@ n4m_pp_flex_svd_state_t* n4m_pp_flex_svd_state_new(double n_components_param) {
         return NULL;
     }
     s->n_components_param = n_components_param;
+    s->right_sign         = 0;
     s->fitted             = 0;
     s->n_features_in      = 0;
     s->n_components       = 0;
     s->components         = NULL;
     return s;
+}
+
+void n4m_pp_flex_svd_state_set_right_sign(n4m_pp_flex_svd_state_t* state, int right_sign) {
+    state->right_sign = right_sign;
+}
+
+static void orient_right_vectors(double* components, int64_t count, int64_t cols) {
+    for (int64_t k = 0; k < count; ++k) {
+        double* vector = components + (size_t)k * (size_t)cols;
+        int64_t peak = 0;
+        for (int64_t j = 1; j < cols; ++j) {
+            if (fabs(vector[j]) > fabs(vector[peak])) peak = j;
+        }
+        if (vector[peak] < 0.0) {
+            for (int64_t j = 0; j < cols; ++j) vector[j] = -vector[j];
+        }
+    }
 }
 
 void n4m_pp_flex_svd_state_free(n4m_pp_flex_svd_state_t* state) {
@@ -166,6 +185,7 @@ n4m_status_t n4m_pp_flex_svd_state_fit(n4m_pp_flex_svd_state_t* state,
                 free(Vt);
                 return svd_st;
             }
+            if (state->right_sign) orient_right_vectors(Vt, k_kept, cols);
             free(state->components);
             state->n_features_in = cols;
             state->n_components  = k_kept;
@@ -263,6 +283,7 @@ n4m_status_t n4m_pp_flex_svd_state_fit(n4m_pp_flex_svd_state_t* state,
         return N4M_ERR_OUT_OF_MEMORY;
     }
     memcpy(components, Vt, (size_t)k_kept * (size_t)cols * sizeof(double));
+    if (state->right_sign) orient_right_vectors(components, k_kept, cols);
 
     free(U);
     free(S);

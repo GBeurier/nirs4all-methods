@@ -19,7 +19,7 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
+  divergence_id: "random-x-op-imgaug-addition-precision"
   references:
     - library: "imgaug"
       version: "0.4.0"
@@ -31,9 +31,9 @@ parity:
       operation: "augment"
       kind: "independent_reference"
       reference: "imgaug.augmenters.AddElementwise 0.4.0."
-      scenario: "AddElementwise with a continuous Uniform parameter on float32 images in a NumPy 1.26.4 environment. Native float64 operands are exact promotions of the image and captured samples. Multiplication and subtraction are outside this primary's profile."
+      scenario: "AddElementwise with continuous Uniform on finite float32 images in NumPy 1.26.4. Use op_kind=add and arithmetic=float32 with the captured binary32 operand as both native bounds per cell."
       output: "Transformed spectra."
-      metric: "FAIL in both cases at the common budget. Max absolute 8.94e-8, max relative 5.84e-8. Casting final native results to float32 matches imgaug exactly."
+      metric: "Both profiles agree exactly at elementwise atol 1e-12 + rtol 1e-10 using direct role output."
       test: "benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_random_x_op"
     - id: "seeded_numerical_reference_v1"
       operation: "augment"
@@ -50,7 +50,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "AddElementwise with a continuous Uniform parameter on float32 images in a NumPy 1.26.4 environment. Native float64 operands are exact promotions of the image and captured samples. Multiplication and subtraction are outside this primary's profile. FAIL in both cases at the common budget. Max absolute 8.94e-8, max relative 5.84e-8. Casting final native results to float32 matches imgaug exactly."
+notes: "The role option arithmetic=float32 quantizes both operands and the clipped output to binary32, with F64 output storage. Stock imgaug qualifies addition with captured float32 draws and finite inputs in the shared range. The default computes in binary64."
 c_surface:
   - "n4m_augmentation_random_x_op_apply"
   - "n4m_augmentation_random_x_op_create"
@@ -75,6 +75,11 @@ estimator:
       default: 0
       optional: true
       min: 0
+    - name: "arithmetic"
+      type: "enum"
+      default: "float64"
+      choices: "[float64, float32]"
+      elided: true
 fq_name: "n4m.augmentation.mixup.random_x_op"
 leaf: "random_x_op"
 legacy_ids:

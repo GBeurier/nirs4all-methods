@@ -40,7 +40,7 @@ No canonical paper defines this operator. It is a deliberately simple internal p
 
 ### Mathematical principle
 
-Draw one operand $u_{ij}\sim U(r_{min},r_{max})$ per cell and apply the selected `op_kind`: $X'_{ij}=X_{ij}u_{ij}$, $X_{ij}+u_{ij}$, or $X_{ij}-u_{ij}$. Results are clipped to the finite float32 range even though computation uses doubles.
+Draw one operand $u_{ij}\sim U(r_{min},r_{max})$ per cell and apply the selected `op_kind`: $X'_{ij}=X_{ij}u_{ij}$, $X_{ij}+u_{ij}$, or $X_{ij}-u_{ij}$. Results are clipped to the finite float32 range. The default uses binary64 arithmetic. `arithmetic=float32` quantizes both operands and the clipped result to binary32 and carries the result in the role's F64 output.
 
 ### Appropriate uses
 
@@ -52,7 +52,7 @@ Independent per-channel operands usually lack spectroscopic smoothness. Float32 
 
 ### Implementation
 
-Python role API `n4m.augmentation.mixup.RandomXOperation`; ABI 2 family `n4m_augmentation_random_x_op_{create,apply,destroy}`.
+Use `n4m.roles.RandomXOp` in Python or `n4m_random_x_op` in R to select `arithmetic`. The Python `RandomXOperation` wrapper uses the fixed-signature C ABI.
 
 The ABI-2 implementation is the `n4m_augmentation_random_x_op_*` lifecycle in libn4m.
 
@@ -63,11 +63,11 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 ## Qualification
 
 Primary reference: imgaug.augmenters.AddElementwise 0.4.0.
-AddElementwise with a continuous Uniform parameter on float32 images in a NumPy 1.26.4 environment. Native float64 operands are exact promotions of the image and captured samples. Multiplication and subtraction are outside this primary's profile.
+imgaug AddElementwise 0.4.0 with continuous Uniform on finite float32 images in NumPy 1.26.4. Replay captured binary32 operands with equal native bounds per cell, op_kind=add and arithmetic=float32.
 
 - Secondary: nirs4all.operators.augmentation.random.Random_X_Operation 1.7.0 (`unqualified`).
 
-FAIL in both cases at the common budget. Max absolute 8.94e-8, max relative 5.84e-8. Casting final native results to float32 matches imgaug exactly.
+Both profiles agree exactly at elementwise atol 1e-12 + rtol 1e-10 using direct role output.
 `benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_random_x_op`
 
 

@@ -851,14 +851,17 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Compact SVD factorizes the uncentered input as $X=U\\Sigma V^T$ and emits the first "
         "$k$ coordinates $XV_k$. A parameter at least one is truncated to an integer rank; a "
         "parameter in $(0,1)$ selects the smallest rank reaching that fraction of total "
-        "column variance using the projected-component variance ratios.",
+        "column variance using the projected-component variance ratios. The default "
+        "`sign_orientation=left` makes the largest-magnitude element of the left singular vector "
+        "positive. `sign_orientation=right` uses the first largest-magnitude element of the "
+        "right vector, the scikit-learn TruncatedSVD convention.",
         "Low-rank compression when retaining the mean direction is intentional and rank should "
         "be chosen directly or from a variance target.",
         "Uncentered SVD can devote its first direction to mean offset and is scale-sensitive. "
         "The fractional criterion is based on projected variance rather than simply squared "
         "singular-value energy, and fitting must remain inside validation folds.",
-        "`n4m.decomposition.FlexibleSVD` calls `n4m_decomposition_flexible_svd_*`; the compact "
-        "factorization and transform are in `flexible_svd.c`.",
+        "Use `n4m.roles.FlexibleSVD` in Python or `n4m_flexible_svd` in R to set "
+        "`sign_orientation`. The factorization and transform are in `flexible_svd.c`.",
         "https://doi.org/10.1007/BF02288367; "
         + _REPO
         + "cpp/src/core/preprocessing/feature_selection/flexible_svd.c",

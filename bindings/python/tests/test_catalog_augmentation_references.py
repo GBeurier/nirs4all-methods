@@ -255,6 +255,19 @@ def test_random_x_op_numpy(sample, op_kind, op, compare):
     compare(method, x, op(x, rng.uniform(0.2, 1.3, x.shape)))
 
 
+def test_random_x_op_float32_rounds_operands_before_addition():
+    x = np.array([[2**24, 2**24 + 1.0, 2**24 + 3.0]])
+    options = {
+        "op_kind": "add",
+        "operator_range_min": -(2**24) - 1.0,
+        "operator_range_max": -(2**24) - 1.0,
+    }
+    native = roles.RandomXOp(arithmetic="float32", **options).augment(x)
+    expected = x.astype(np.float32) + np.float32(options["operator_range_min"])
+    np.testing.assert_array_equal(native, expected)
+    np.testing.assert_array_equal(roles.RandomXOp(**options).augment(x), [[-1.0, 0.0, 2.0]])
+
+
 def test_rotate_translate_numpy(sample, compare):
     x, rng = sample
     axis = np.linspace(0, 1, x.shape[1])

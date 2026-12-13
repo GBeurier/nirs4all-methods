@@ -165,6 +165,10 @@ struct n4m_aug_random_x_op_handle_t {
     n4m_rng_pcg64_state_t*       rng;
 };
 
+void n4m::estimator::random_x_op_configure_float32(n4m_aug_random_x_op_handle_t* handle) {
+    n4m_aug_random_x_op_state_set_float32(handle->state);
+}
+
 extern "C" {
 
 // ---------------------------------------------------------------------------

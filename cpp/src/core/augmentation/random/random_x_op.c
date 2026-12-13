@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
 #include "random_x_op.h"
 
-#include <math.h>
+#include <float.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -11,6 +11,7 @@ struct n4m_aug_random_x_op_state_t {
     int32_t op_kind;
     double  operator_range_min;
     double  operator_range_max;
+    int     float32;
 };
 
 n4m_aug_random_x_op_state_t* n4m_aug_random_x_op_state_new(
@@ -30,8 +31,16 @@ void n4m_aug_random_x_op_state_free(n4m_aug_random_x_op_state_t* state) {
     free(state);
 }
 
-/* float32 max ≈ 3.4028234663852886e+38. */
-#define N4M_FLOAT32_MAX 3.4028234663852886e+38
+void n4m_aug_random_x_op_state_set_float32(n4m_aug_random_x_op_state_t* state) {
+    state->float32 = 1;
+}
+
+static double clip_float32(double value) {
+    const double limit = (double)FLT_MAX;
+    if (value > limit) return limit;
+    if (value < -limit) return -limit;
+    return value;
+}
 
 n4m_status_t n4m_aug_random_x_op_state_apply(
     const n4m_aug_random_x_op_state_t* state,
@@ -52,17 +61,21 @@ n4m_status_t n4m_aug_random_x_op_state_apply(
     const int64_t total = rows * cols;
     for (int64_t k = 0; k < total; ++k) {
         const double u = n4m_pcg64_engine_next_double(rng);
-        const double v = lo + u * interval;
+        double v = lo + u * interval;
+        double x = X[k];
+        if (state->float32) {
+            x = (double)(float)clip_float32(x);
+            v = (double)(float)clip_float32(v);
+        }
         double r;
         switch (state->op_kind) {
-            case N4M_AUG_RANDOM_X_OP_MUL: r = X[k] * v; break;
-            case N4M_AUG_RANDOM_X_OP_ADD: r = X[k] + v; break;
-            case N4M_AUG_RANDOM_X_OP_SUB: r = X[k] - v; break;
-            default:                        r = X[k];      break;
+            case N4M_AUG_RANDOM_X_OP_MUL: r = x * v; break;
+            case N4M_AUG_RANDOM_X_OP_ADD: r = x + v; break;
+            case N4M_AUG_RANDOM_X_OP_SUB: r = x - v; break;
+            default:                     r = x;     break;
         }
-        if (r >  N4M_FLOAT32_MAX) r =  N4M_FLOAT32_MAX;
-        if (r < -N4M_FLOAT32_MAX) r = -N4M_FLOAT32_MAX;
-        out[k] = r;
+        r = clip_float32(r);
+        out[k] = state->float32 ? (double)(float)r : r;
     }
     return N4M_OK;
 }

@@ -75,18 +75,18 @@ https://doi.org/10.1016/j.jmr.2009.11.012; https://sid.erda.dk/share_redirect/ah
 ## Qualification
 
 Primary reference: Authors' icoshift.m 3.0.
-Explicit consecutive intervals, fixed integer max_shift, previous-point filling and aligned last interval.
+Finite spectra, explicit consecutive windows longer than max_shift, fixed positive integer max_shift, previous-point filling and aligned last interval. Every row and interval has a separated positive maximum of signed correlation that also maximizes its magnitude.
 
 [Package source or manual](https://sid.erda.dk/share_redirect/ahniduE2Fz/icoshift%203.0.zip)
 
-Unmodified source under GNU Octave 10.3.0. The archive is pinned by SHA-256. Three cases fail the strict budget under that runtime.
+Unmodified University of Copenhagen icoshift 3.0 under GNU Octave 10.3.0 agrees exactly on the translated Gaussian peaks. Two campaign inputs and the random walks are outside the domain because tiny imaginary IFFT values can switch max to magnitude ordering.
 
 - Secondary: pyicoshift.Icoshift 0.0.3 (`equivalent-on-domain`). For finite spectra with explicit consecutive windows and adjacent filling, use tail_mode=keep_last and lag_bounds=manual with matching integer lags. For whole-spectrum alignment use one interval, tail_mode=align and lag_bounds=half_interval. With one interval, keep_last copies the entire input.
 
-Two campaign spectra, four translated Gaussian peaks and random-walk spectra.
+Four translated Gaussian spectra with 64 channels, 16-channel intervals and max_shift=3. The qualified fixed-window domain requires a unique positive signed maximum that also uniquely maximizes magnitude in every row and interval.
 Complete held-out array.
 
-Elementwise atol 1e-12 + rtol 1e-10. One of four exact; maximum absolute 7.0602623 and relative 240.65312. See icoshift-stock-octave-ifft.
+Exact on the translated peaks at elementwise atol 1e-12 + rtol 1e-10. Two campaign inputs and random-walk spectra fail outside the domain when Octave orders complex correlation by magnitude (7.0602623 max absolute, 240.65312 max relative).
 `benchmarks/cross_binding/tests/test_published_references_alignment.py:test_icoshift_matches_the_authors_code`
 
 

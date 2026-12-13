@@ -55,7 +55,9 @@ _requires_icoshift = (
 )
 
 STOCK_OCTAVE_DIVERGENCE = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="stock Octave 10.3 returns complex IFFT values"
+    strict=True,
+    raises=AssertionError,
+    reason="icoshift 3.0 can select an anticorrelation via Octave's complex max",
 )
 
 
@@ -89,7 +91,7 @@ def _icoshift_data(case):
     for case in ICOSHIFT_CASES
 ])
 def test_icoshift_matches_the_authors_code(case):
-    """Explicit equal intervals (remainder last), n = max_shift, previous-point filling."""
+    """Fixed intervals and previous-point filling on the stock Octave reference domain."""
     reference, evaluate, interval, max_shift = _icoshift_data(case)
     native = alignment.native_alignment(
         "IcoshiftAlignment",

@@ -2,6 +2,7 @@
 """Live comparisons for the reviewed stock preprocessing and splitter profiles."""
 
 import itertools
+import pickle
 
 import numpy as np
 import pytest
@@ -50,7 +51,7 @@ def test_dtw_warp(width):
             marks=pytest.mark.xfail(
                 strict=True,
                 raises=AssertionError,
-                reason="stock BEADS solver divergence",
+                reason="pybaselines binary64 normal-equation defect on Gaussian fixture",
             ),
         ),
         "laplace",
@@ -59,7 +60,7 @@ def test_dtw_warp(width):
             marks=pytest.mark.xfail(
                 strict=True,
                 raises=AssertionError,
-                reason="stock BEADS solver divergence",
+                reason="pybaselines binary64 normal-equation defect on uniform fixture",
             ),
         ),
     ],
@@ -78,33 +79,9 @@ def test_beads_baseline(profile):
     check(x - native_beads(x, BEADS_PARAMS), s20b.beads_baseline(x, **BEADS_PARAMS))
 
 
-class SignedScoreMismatch(AssertionError):
-    """Two equivalent decompositions chose different signs."""
-
-
 @pytest.mark.parametrize(
     ("shape", "count"),
-    [
-        pytest.param(
-            (18, 8),
-            3,
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=SignedScoreMismatch,
-                reason="opposite singular-vector signs",
-            ),
-        ),
-        ((8, 18), 2),
-        pytest.param(
-            (24, 12),
-            4,
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=SignedScoreMismatch,
-                reason="opposite singular-vector signs",
-            ),
-        ),
-    ],
+    [((18, 8), 3), ((8, 18), 2), ((24, 12), 4)],
 )
 def test_integer_svd(shape, count):
     from sklearn.decomposition import TruncatedSVD
@@ -112,15 +89,21 @@ def test_integer_svd(shape, count):
     rng = np.random.default_rng(42 + shape[0])
     x, query = rng.normal(size=shape), rng.normal(size=(5, shape[1]))
     stock = TruncatedSVD(n_components=count, algorithm="arpack", random_state=20)
-    native = roles.FlexibleSVD(n_components=count).fit(x).transform(query)
+    model = roles.FlexibleSVD(n_components=count, sign_orientation="right").fit(x)
     expected = stock.fit(x).transform(query)
-    agreement = runtime.compare(native, expected)
-    print(agreement)
-    if not agreement.within_budget:
-        # Diagnose the failed direct comparison without changing its verdict.
-        signs = np.sign(np.sum(native * expected, axis=0))
-        check(native, expected * signs)
-        raise SignedScoreMismatch(agreement)
+    native = model.transform(query)
+    check(native, expected)
+    np.testing.assert_array_equal(
+        pickle.loads(pickle.dumps(model)).transform(query), native
+    )
+
+    left = roles.FlexibleSVD(n_components=count).fit(x).transform(x)
+    right = model.transform(x)
+    for scores in left.T:
+        assert scores[np.argmax(np.abs(scores))] > 0
+    for loading in model.transform(np.eye(shape[1])).T:
+        assert loading[np.argmax(np.abs(loading))] > 0
+    check(np.abs(left), np.abs(right))
 
 
 @pytest.mark.parametrize(("seed", "count"), list(itertools.product([9, 10], [1, 2, 3])))

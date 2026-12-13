@@ -174,7 +174,10 @@ def random_x_op_case(seed, bounds):
         return np.array(
             [
                 role(
-                    op_kind="add", operator_range_min=draw, operator_range_max=draw
+                    op_kind="add",
+                    arithmetic="float32",
+                    operator_range_min=draw,
+                    operator_range_max=draw,
                 ).augment(np.array([[value]], dtype=np.float64))[0, 0]
                 for value, draw in zip(x.ravel(), draws.ravel(), strict=True)
             ]
@@ -186,9 +189,9 @@ def random_x_op_case(seed, bounds):
         "imgaug.augmenters.AddElementwise",
         "imgaug",
         "0.4.0",
-        {"seed": seed, "bounds": bounds},
-        "Continuous uniform additive draws. Replay stock operands losslessly as binary64 "
-        "with degenerate bounds per cell and compare the unrounded result to the float32 image.",
+        {"seed": seed, "bounds": bounds, "op_kind": "add", "arithmetic": "float32"},
+        "Replay the captured float32 uniform samples with equal native bounds per cell. "
+        "The native float32 arithmetic profile returns binary32 values in its F64 role output.",
         lambda: published.random_addition(x, bounds, seed),
         replay,
     )

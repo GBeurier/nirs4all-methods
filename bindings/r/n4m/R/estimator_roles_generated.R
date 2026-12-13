@@ -734,8 +734,8 @@ n4m_spike_noise <- function(n_spikes_min = 1L, n_spikes_max = 3L, amplitude_min 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_random_x_op <- function(op_kind = "multiply", operator_range_min = 0.97, operator_range_max = 1.03, seed = NULL) {
-  .n4m_estimator("augmentation.random.random_x_op", c("augmenter"), list(op_kind = op_kind, operator_range_min = operator_range_min, operator_range_max = operator_range_max, seed = seed))
+n4m_random_x_op <- function(op_kind = "multiply", operator_range_min = 0.97, operator_range_max = 1.03, seed = NULL, arithmetic = "float64") {
+  .n4m_estimator("augmentation.random.random_x_op", c("augmenter"), list(op_kind = op_kind, operator_range_min = operator_range_min, operator_range_max = operator_range_max, seed = seed, arithmetic = arithmetic))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1466,8 +1466,8 @@ n4m_flexible_pca <- function(n_components = 5.0) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_flexible_svd <- function(n_components = 5.0) {
-  .n4m_estimator("preprocessing.feature_selection.flexible_svd", c("transformer"), list(n_components = n_components))
+n4m_flexible_svd <- function(n_components = 5.0, sign_orientation = "left") {
+  .n4m_estimator("preprocessing.feature_selection.flexible_svd", c("transformer"), list(n_components = n_components, sign_orientation = sign_orientation))
 }
 
 #' @rdname n4m_estimator_role_constructors
