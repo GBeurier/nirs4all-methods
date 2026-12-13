@@ -1178,6 +1178,12 @@
    "retired_composed_references": [
     "Analytic Shapley values for the three-feature empirical-background interaction",
     "SHAP PermutationExplainer on the same additive Ridge predictor"
+   ],
+   "declared_comparators": [
+    {
+     "metric": "monte_carlo",
+     "relative": true
+    }
    ]
   },
   "diagnostics.explain.tree_shap": {
@@ -1234,6 +1240,12 @@
    "secondaries": [],
    "retired_composed_references": [
     "scikit-learn stable minimum spanning tree and hdbscan condensed tree"
+   ],
+   "declared_comparators": [
+    {
+     "metric": "hdbscan_structural_or_scaled_error",
+     "relative": false
+    }
    ]
   },
   "diagnostics.holm_adjust": {
@@ -1823,7 +1835,13 @@
    "retired_composed_references": [
     "NumPy one-way balanced REML + scipy.stats.chi2.ppf",
     "base R balanced one-way ANOVA + stats::qchisq"
-   ]
+   ],
+   "convergence_evidence": {
+    "layout": "per-band",
+    "reference_ids": [
+     "r-vca-remlvca"
+    ]
+   }
   },
   "filters.composite": {
    "stochastic": false,
@@ -2091,7 +2109,11 @@
    "retired_composed_references": [
     "R lme4 lmer (bobyqa) and NumPy GLS",
     "statsmodels MixedLM VCSpec and NumPy GLS"
-   ]
+   ],
+   "rescore_upstream_failures": true,
+   "convergence_evidence": {
+    "layout": "per-run"
+   }
   },
   "model_selection.normalize_loss": {
    "stochastic": false,

@@ -39,6 +39,26 @@
         "additional_primaries": {"type": "array", "items": {"$ref": "#/$defs/primary"}},
         "justified_warnings": {"type": "array", "items": {"$ref": "#/$defs/justified_warning"}},
         "ranking_field": {"type": "string", "minLength": 1},
+        "declared_comparators": {
+          "description": "Typed comparators whose recorded pass or fail decides the comparison (structural or Monte Carlo standard-error rules) instead of the elementwise budget. relative also reports the relative error of the arrays.",
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["metric", "relative"],
+            "properties": {"metric": {"type": "string", "minLength": 1}, "relative": {"type": "boolean"}}
+          }
+        },
+        "rescore_upstream_failures": {
+          "description": "The arrays and the declared justified warnings re-decide an upstream typed-comparator failure (optimizer outputs compared at their optima).",
+          "const": true
+        },
+        "convergence_evidence": {
+          "description": "Optimizer certificates read from both arms of a primary comparison for the convergence limits of justified warnings: one record per arm (per-run) or per interval band (per-band); reference_ids restricts the references that report them.",
+          "type": "object", "additionalProperties": false, "required": ["layout"],
+          "properties": {
+            "layout": {"enum": ["per-run", "per-band"]},
+            "reference_ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z0-9-]+$"}}
+          }
+        },
         "selection_outputs": {
           "type": "array", "minItems": 1, "uniqueItems": true,
           "items": {"enum": ["selected_set", "ordered_ranking", "scores", "selection_path", "optimal_step"]}

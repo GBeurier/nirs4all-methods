@@ -197,46 +197,62 @@ def valid_convergence(evidence, limits):
     ) and abs(evidence["native"]["log_likelihood"] - evidence["reference"]["log_likelihood"]) <= limits["log_likelihood_delta"]
 
 
+def convergence_record(layout, native, reference):
+    """Optimizer certificates of both arms, as the method declares them.
+
+    ``per-run``: one ``convergence`` record per arm; ``per-band``: one record per
+    interval band, paired in order.
+    """
+    if layout == "per-run":
+        return {"native": native.get("convergence"), "reference": reference.get("convergence")}
+    native_bands = native.get("convergence", []) if isinstance(native, dict) else []
+    reference_bands = reference.get("convergence", []) if isinstance(reference, dict) else []
+    if native_bands and len(native_bands) == len(reference_bands):
+        return [{"native": n, "reference": r} for n, r in zip(native_bands, reference_bands, strict=True)]
+    return None
+
+
 def qualified_edge(edge, left, right, *, method=None, profile=None):
     """Apply the output contract, strict budget and declared scientific exceptions."""
     status = edge["status"]
     metric = edge.get("metric", "Maximum absolute error")
     name = metric.split(" · ", 1)[0]
     primary = right.get("role") == "reference" and right.get("reference_role") == reference_model.PRIMARY
+    declared = reference_model.declaration(method)
     conditioning = (
-        reference_model.declaration(method).get("conditioning")
-        if primary and left.get("role") == "native" else None
+        declared.get("conditioning") if primary and left.get("role") == "native" else None
     )
     upstream = edge.get("validation", {})
     try:
         if upstream.get("rule") == "output-contract":
             raise ValueError(upstream.get("reason") or edge.get("reason") or "Output contract violation")
+        typed = next(
+            (item for item in declared.get("declared_comparators", ()) if item["metric"] in metric),
+            None,
+        )
         if (name in DISCRETE_METRICS or name == "degrees_and_label_counts") and edge.get("atol") == 0:
             result = exact_budget(edge.get("delta") == 0, "exact")
-        elif "hdbscan_structural_or_scaled_error" in metric or "monte_carlo" in metric:
+        elif typed:
             result = declared_budget(edge)
-            if "monte_carlo" in metric:
+            if typed["relative"]:
                 relative = score_output(edge, left, right, metric)
                 result.update({key: value for key, value in relative.items() if key.startswith("relative_")})
         else:
             result = score_output(
                 edge, left, right, metric, method=method, conditioning=conditioning
             )
-            if status == "fail" and not conditioning and method != "model_selection.mixed_effects":
+            if status == "fail" and not conditioning and not declared.get("rescore_upstream_failures"):
                 # Preserve failures of upstream semantic checks after checking the arrays.
                 result["within_budget"] = False
     except (KeyError, TypeError, ValueError) as error:
         result = {**exact_budget(False, "output-contract"), "reason": str(error)}
     convergence = None
-    if primary and result["rule"] == "absolute-relative":
-        if method == "model_selection.mixed_effects":
-            convergence = {arm: run["output"].get("convergence") for arm, run in (("native", left), ("reference", right))}
-        elif method == "diagnostics.variance_components" and right.get("reference_id") == "r-vca-remlvca":
-            native_bands = left["output"].get("convergence", []) if isinstance(left["output"], dict) else []
-            reference_bands = right["output"].get("convergence", []) if isinstance(right["output"], dict) else []
-            if native_bands and len(native_bands) == len(reference_bands):
-                convergence = [{"native": native, "reference": reference}
-                               for native, reference in zip(native_bands, reference_bands, strict=True)]
+    evidence = declared.get("convergence_evidence")
+    if (
+        primary and result["rule"] == "absolute-relative" and evidence
+        and right.get("reference_id") in evidence.get("reference_ids", (right.get("reference_id"),))
+    ):
+        convergence = convergence_record(evidence["layout"], left["output"], right["output"])
         if convergence is not None:
             result["convergence"] = convergence
     if conditioning:

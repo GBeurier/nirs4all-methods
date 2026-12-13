@@ -190,3 +190,44 @@ def test_vca_warning_requires_convergence_for_each_band():
     assert qualified_edge(edge, native, reference, **options)["status"] == "fail"
     reference["output"]["convergence"].pop()
     assert qualified_edge(edge, native, reference, **options)["status"] == "fail"
+
+
+def test_verdict_engine_names_no_method():
+    import inspect
+    import re
+    from pathlib import Path
+
+    from benchmarks.cross_binding import qualification_validation, reference_model
+
+    source = inspect.getsource(qualification_validation)
+    methods = {path.stem for path in (Path(reference_model.PATH).parents[1] / "catalog/methods").glob("*.yaml")}
+    named = {token for token in re.findall(r"[a-z_]+\.[a-z_.]+", source) if token in methods}
+    assert not named, f"method-specific branches belong in parity/reference_model.json: {named}"
+
+
+def _runs(native, reference, reference_id="ref"):
+    return (
+        {"role": "native", "output": {"values": native}},
+        {
+            "role": "reference", "reference_role": "primary", "reference_id": reference_id,
+            "output": {"values": reference},
+        },
+    )
+
+
+def test_declared_comparators_and_upstream_rescoring_come_from_the_declaration(monkeypatch):
+    from benchmarks.cross_binding import reference_model
+
+    declarations = {
+        "typed": {"declared_comparators": [{"metric": "structural_rule", "relative": False}]},
+        "rescored": {"rescore_upstream_failures": True},
+    }
+    monkeypatch.setattr(reference_model, "declaration", lambda method: declarations.get(method, {}))
+    left, right = _runs([1.0, 2.0], [1.0, 2.0])
+    edge = {"status": "fail", "metric": "Maximum absolute error · structural_rule"}
+    # A typed comparator keeps the recorded failure even when the arrays agree.
+    assert qualified_edge(edge, left, right, method="typed")["status"] == "fail"
+    assert qualified_edge({**edge, "status": "pass"}, left, right, method="typed")["status"] == "pass"
+    plain = {"status": "fail", "metric": "values"}
+    assert qualified_edge(plain, left, right, method="other")["status"] == "fail"
+    assert qualified_edge(plain, left, right, method="rescored")["status"] == "pass"

@@ -21,7 +21,7 @@ The absolute floor is in the units of the output. It gives a finite budget at ze
 
 Predictions also check `RMS(a − b) / (atol + rms_rtol × RMS(b))`, where `rms_rtol = max(1e-8, rtol)`. The larger of the elementwise and RMS scores governs the result. Each available calibration fold is checked separately, and the worst fold is reported. A score up to **1** passes. A small average delta can coexist with a failure if one output value exceeds its budget.
 
-Class labels, indices, memberships and other discrete results are compared exactly under their declared structure. Designated deterministic binding checks can require bitwise agreement when the native library digest and storage type match. Statistical and structural protocols retain their own rules, such as Monte Carlo attribution uncertainty, HDBSCAN partition and tree equivalence, or covariance and likelihood agreement between independent mixed-effects optimizers.
+Class labels, indices, memberships and other discrete results are compared exactly under their declared structure. Designated deterministic binding checks can require bitwise agreement when the native library digest and storage type match. Statistical and structural protocols retain their own rules, such as Monte Carlo attribution uncertainty, HDBSCAN partition and tree equivalence, or covariance and likelihood agreement between independent mixed-effects optimizers. Each method declares these rules in `parity/reference_model.json` (`declared_comparators`, `rescore_upstream_failures`, `convergence_evidence`); the verdict engine applies the declarations and names no method.
 
 ### Conditioning-aware tolerance
 
