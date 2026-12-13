@@ -908,17 +908,6 @@ n4m_status_t pipeline_transform_with_inputs(n4m_context_t* ctx, const n4m_role_p
     return st == N4M_OK ? transform(ctx, p, rows.X, out, &rows) : st;
 }
 
-n4m_status_t pipeline_features_with_inputs(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
-                                           const n4m_fit_inputs_v1_t* inputs,
-                                           std::vector<double>& store,
-                                           n4m_matrix_view_t& features) {
-    if (p.fitted && !p.has_terminal) return pipeline_require_terminal(ctx, p);
-    FitInputs rows{};
-    const auto st = transform_inputs(ctx, p, inputs, rows);
-    if (st != N4M_OK) return st;
-    return run_transformers(ctx, p, rows.X, p.states.size() - 1, store, features, nullptr, &rows);
-}
-
 n4m_status_t pipeline_require_terminal(n4m_context_t* ctx, const n4m_role_pipeline_s& p) {
     if (p.has_terminal) return N4M_OK;
     if (!p.states.empty()) {

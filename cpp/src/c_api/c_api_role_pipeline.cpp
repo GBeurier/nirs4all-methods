@@ -8,7 +8,6 @@
 #include <exception>
 #include <memory>
 #include <new>
-#include <type_traits>
 #include <vector>
 
 #include "core/common/context.hpp"
@@ -49,26 +48,14 @@ using TerminalOp = n4m_status_t (*)(n4m_context_t*, const n4m_estimator_t*,
                                     const n4m_matrix_view_t*, n4m_matrix_view_t*);
 
 // Runs X through the transformers, then `op` on the terminal step.
-template <typename Input>
-n4m_status_t pipeline_features(n4m_context_t* ctx, const n4m_role_pipeline_t& p,
-                               const Input* input, std::vector<double>& store,
-                               n4m_matrix_view_t& features) {
-    if constexpr (std::is_same_v<Input, n4m_fit_inputs_v1_t>) {
-        return rp::pipeline_features_with_inputs(ctx, p, input, store, features);
-    } else {
-        return rp::pipeline_features(ctx, p, input, store, features);
-    }
-}
-
-template <typename Input>
 n4m_status_t terminal_op(n4m_context_t* ctx, const n4m_role_pipeline_t* p,
-                         const Input* X, n4m_matrix_view_t* out, TerminalOp op) {
+                         const n4m_matrix_view_t* X, n4m_matrix_view_t* out, TerminalOp op) {
     n4m_status_t st = check_args(ctx, p);
     if (st != N4M_OK) return st;
     return guarded(ctx, [&]() {
         std::vector<double> store;
         n4m_matrix_view_t features{};
-        n4m_status_t s = pipeline_features(ctx, *p, X, store, features);
+        n4m_status_t s = rp::pipeline_features(ctx, *p, X, store, features);
         if (s != N4M_OK) return s;
         s = rp::pipeline_check_output(ctx, out, features.rows, p->terminal().adapter->n_outputs());
         if (s != N4M_OK || features.rows == 0) return s;
@@ -81,17 +68,14 @@ n4m_status_t terminal_op(n4m_context_t* ctx, const n4m_role_pipeline_t* p,
     });
 }
 
-template <typename Input>
-n4m_status_t terminal_labels(n4m_context_t* ctx,
-                                                      const n4m_role_pipeline_t* pipeline,
-                                                      const Input* X, int64_t* out,
-                                                      int64_t n) {
+n4m_status_t terminal_labels(n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline,
+                             const n4m_matrix_view_t* X, int64_t* out, int64_t n) {
     n4m_status_t st = check_args(ctx, pipeline);
     if (st != N4M_OK) return st;
     return guarded(ctx, [&]() {
         std::vector<double> store;
         n4m_matrix_view_t features{};
-        n4m_status_t s = pipeline_features(ctx, *pipeline, X, store, features);
+        n4m_status_t s = rp::pipeline_features(ctx, *pipeline, X, store, features);
         if (s != N4M_OK) return s;
         if (features.rows == 0) {
             if (n == 0) return N4M_OK;
@@ -359,30 +343,6 @@ N4M_API n4m_status_t n4m_role_pipeline_predict_labels(n4m_context_t* ctx,
                                                      const n4m_matrix_view_t* X, int64_t* out,
                                                      int64_t n) {
     return terminal_labels(ctx, pipeline, X, out, n);
-}
-
-N4M_API n4m_status_t n4m_role_pipeline_predict_with_inputs(
-    n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline,
-    const n4m_fit_inputs_v1_t* inputs, n4m_matrix_view_t* out) {
-    return terminal_op(ctx, pipeline, inputs, out, n4m_estimator_predict);
-}
-
-N4M_API n4m_status_t n4m_role_pipeline_decision_function_with_inputs(
-    n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline,
-    const n4m_fit_inputs_v1_t* inputs, n4m_matrix_view_t* out) {
-    return terminal_op(ctx, pipeline, inputs, out, n4m_estimator_decision_function);
-}
-
-N4M_API n4m_status_t n4m_role_pipeline_predict_proba_with_inputs(
-    n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline,
-    const n4m_fit_inputs_v1_t* inputs, n4m_matrix_view_t* out) {
-    return terminal_op(ctx, pipeline, inputs, out, n4m_estimator_predict_proba);
-}
-
-N4M_API n4m_status_t n4m_role_pipeline_predict_labels_with_inputs(
-    n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline,
-    const n4m_fit_inputs_v1_t* inputs, int64_t* out, int64_t n) {
-    return terminal_labels(ctx, pipeline, inputs, out, n);
 }
 
 N4M_API n4m_status_t n4m_role_pipeline_classes(const n4m_role_pipeline_t* pipeline,

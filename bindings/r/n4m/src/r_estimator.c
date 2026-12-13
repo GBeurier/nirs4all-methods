@@ -997,7 +997,8 @@ typedef n4m_status_t (*r_rp_matrix_fn)(n4m_context_t*, const n4m_role_pipeline_t
                                         const n4m_matrix_view_t*, n4m_matrix_view_t*);
 
 /* op(ptr, X, names, kind, inputs): kind 0 predict, 1 transform, 2 decision function,
- * 3 probabilities, 4 class ids. The input columns are checked first. */
+ * 3 probabilities, 4 class ids. Row inputs (external_parameter) are transform
+ * operands only. The input columns are checked first. */
 SEXP r_n4m_role_pipeline_op(SEXP ptr, SEXP X, SEXP names, SEXP kind, SEXP inputs) {
     n4m_role_pipeline_t* p = r_rp_get(ptr);
     const int op = Rf_asInteger(kind);
@@ -1005,6 +1006,7 @@ SEXP r_n4m_role_pipeline_op(SEXP ptr, SEXP X, SEXP names, SEXP kind, SEXP inputs
     r_est_inputs_t s;
     r_est_inputs(&s, X, R_NilValue, inputs);
     const int with_inputs = s.in.external_parameter != NULL;
+    if (with_inputs && op != 1) Rf_error("external_parameter is a transform input");
     n4m_context_t* ctx = r_est_context();
     n4m_status_t st = n4m_role_pipeline_check_features(ctx, p, (int64_t)Rf_ncols(X),
                                                        r_rp_names(names));
@@ -1012,8 +1014,7 @@ SEXP r_n4m_role_pipeline_op(SEXP ptr, SEXP X, SEXP names, SEXP kind, SEXP inputs
     const int64_t n = (int64_t)Rf_nrows(X);
     if (op == 4) {
         int64_t* buf = (int64_t*)R_alloc((size_t)(n > 0 ? n : 1), sizeof(int64_t));
-        st = with_inputs ? n4m_role_pipeline_predict_labels_with_inputs(ctx, p, &s.in, buf, n)
-                         : n4m_role_pipeline_predict_labels(ctx, p, s.in.X, buf, n);
+        st = n4m_role_pipeline_predict_labels(ctx, p, s.in.X, buf, n);
         if (st != N4M_OK) r_est_fail("n4m_role_pipeline_predict_labels", st, ctx, NULL, NULL);
         n4m_context_destroy(ctx);
         return r_est_int64_vector(buf, n);
@@ -1021,24 +1022,21 @@ SEXP r_n4m_role_pipeline_op(SEXP ptr, SEXP X, SEXP names, SEXP kind, SEXP inputs
     const r_rp_matrix_fn fns[] = {n4m_role_pipeline_predict, n4m_role_pipeline_transform,
                                   n4m_role_pipeline_decision_function,
                                   n4m_role_pipeline_predict_proba};
-    typedef n4m_status_t (*r_rp_inputs_fn)(n4m_context_t*, const n4m_role_pipeline_t*,
-                                           const n4m_fit_inputs_v1_t*, n4m_matrix_view_t*);
-    const r_rp_inputs_fn with_rows[] = {
-        n4m_role_pipeline_predict_with_inputs, n4m_role_pipeline_transform_with_inputs,
-        n4m_role_pipeline_decision_function_with_inputs, n4m_role_pipeline_predict_proba_with_inputs};
     int64_t cols = 0;
     st = op == 1 ? n4m_role_pipeline_transform_cols(p, &cols) : n4m_role_pipeline_n_outputs(p, &cols);
     /* The width getters carry no context: let the operation itself state why
      * it is unsupported (a recipe of sample filters only). */
     if (st == N4M_ERR_UNSUPPORTED) {
-        const n4m_status_t why = with_inputs ? with_rows[op](ctx, p, &s.in, NULL)
-                                             : fns[op](ctx, p, s.in.X, NULL);
+        const n4m_status_t why = with_inputs
+                                     ? n4m_role_pipeline_transform_with_inputs(ctx, p, &s.in, NULL)
+                                     : fns[op](ctx, p, s.in.X, NULL);
         if (why != N4M_OK) r_est_fail("n4m_role_pipeline", why, ctx, NULL, NULL);
     }
     if (st != N4M_OK) r_est_fail("n4m_role_pipeline output width", st, ctx, NULL, NULL);
     SEXP out = PROTECT(Rf_allocMatrix(REALSXP, (int)n, (int)cols));
     n4m_matrix_view_t Ov = r_est_view(out, "out");
-    st = with_inputs ? with_rows[op](ctx, p, &s.in, &Ov) : fns[op](ctx, p, s.in.X, &Ov);
+    st = with_inputs ? n4m_role_pipeline_transform_with_inputs(ctx, p, &s.in, &Ov)
+                     : fns[op](ctx, p, s.in.X, &Ov);
     if (st != N4M_OK) {
         UNPROTECT(1);
         r_est_fail("n4m_role_pipeline", st, ctx, NULL, NULL);

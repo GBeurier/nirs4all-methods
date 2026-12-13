@@ -2,7 +2,7 @@
 
 ## 2026-12-12 — ABI 2.29.0: EPO from a difference matrix, recorded draws, published selectors and VSN (unreleased)
 
-Forty-two exported symbols, new descriptors and one appended fit input. `N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings
+Thirty-nine exported symbols, new descriptors and one appended fit input. `N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings
 require 2.29. Twenty of the new symbols are the `_v2` entry points of PLS
 selectors that now implement their published algorithm: eleven stochastic
 ones and biPLS, shaving, T2, thresholded WVC, SPA, VIP-SPA, IRF, IRIV and
@@ -11,11 +11,11 @@ ABI 2.28 entry points keep their exact 2.28 signatures and refuse, so a caller
 built on the 2.28 header gets a clean error instead of a call with the wrong
 argument list.
 
-- `n4m_role_pipeline_predict_with_inputs`, `n4m_role_pipeline_predict_labels_with_inputs`,
-  `n4m_role_pipeline_decision_function_with_inputs` and
-  `n4m_role_pipeline_predict_proba_with_inputs` route evaluation row operands
-  through the native transform chain. A pipeline may end with a transformer
-  or selector and expose its output through the existing transform operations.
+- A role pipeline may end with a transformer or selector and expose its
+  output through the existing transform operations, including
+  `n4m_role_pipeline_transform_with_inputs` (ABI 2.28) for evaluation row
+  operands. Prediction takes no row operands: the only declared one,
+  EPO's `external_parameter`, leaves the fitted projection unchanged.
 
 - Seven additive VSN symbols in `n4m/transform/scatter.h` implement Rabatel
   VSN: `n4m_transform_vsn_create_v2`, `destroy_v2`, `fit_v2`,

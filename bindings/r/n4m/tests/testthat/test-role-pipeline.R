@@ -335,25 +335,13 @@ testthat::test_that("external_parameter reaches EPO at fit and transform (ABI 2.
   with_d <- n4m_estimator_transform(measured, new_rows, external_parameter = ext_new)
   testthat::expect_identical(dim(with_d), dim(new_rows))
   testthat::expect_identical(with_d, n4m_estimator_transform(measured, new_rows))
-  testthat::expect_identical(predict(measured, new_rows, external_parameter = ext_new),
-                             predict(measured, new_rows))
-  testthat::expect_error(predict(measured, new_rows, external_parameter = ext_new[-1]),
-                         "external_parameter")
+  testthat::expect_error(predict(measured, new_rows, external_parameter = ext_new),
+                         "unexpected prediction input")
   standalone <- n4m_estimator_fit(n4m_role_pipeline(list(epo)), d$X, d$y,
                                  external_parameter = ext)
   testthat::expect_identical(n4m_estimator_transform(standalone, new_rows,
                                                   external_parameter = ext_new), with_d)
-  testthat::expect_error(predict(standalone, new_rows, external_parameter = ext_new),
-                         "terminal regressor or classifier")
-  classified <- n4m_estimator_fit(n4m_role_pipeline(list(epo, list(
-    method_id = "models.classification.pls_logistic", params = list(n_components = 1L)))),
-    d$X, as.integer(d$y > median(d$y)), external_parameter = ext)
-  for (type in c("class", "prob", "decision")) {
-    testthat::expect_identical(predict(classified, new_rows, type, external_parameter = ext_new),
-                               predict(classified, new_rows, type))
-    testthat::expect_error(predict(classified, new_rows, type, external_parameter = ext_new[-1]),
-                           "external_parameter")
-  }
+  testthat::expect_error(predict(standalone, new_rows), "terminal regressor or classifier")
 
   testthat::expect_error(n4m_estimator_transform(measured, new_rows, external_parameter = ext_new[-1]),
                          "external_parameter")

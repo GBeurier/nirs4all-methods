@@ -837,16 +837,11 @@ void test_external_parameter(Data& d) {
         CHECK(n4m_role_pipeline_transform_cols(transform_only, &width) == N4M_OK && width == kCols);
         CHECK(n4m_role_pipeline_transform_with_inputs(ctx_, transform_only, &rows, &O) == N4M_OK);
         CHECK(out == expected);
-        expect_error(n4m_role_pipeline_predict_with_inputs(ctx_, transform_only, &rows, &O),
+        std::vector<double> no_prediction(5);
+        auto NoPrediction = view(no_prediction, 5, 1);
+        expect_error(n4m_role_pipeline_predict(ctx_, transform_only, &Xn, &NoPrediction),
                      N4M_ERR_UNSUPPORTED, "terminal regressor or classifier");
         n4m_role_pipeline_destroy(transform_only);
-
-        std::vector<double> pred_with_inputs(5), pred_plain(5);
-        auto PredWith = view(pred_with_inputs, 5, 1);
-        auto PredPlain = view(pred_plain, 5, 1);
-        CHECK(n4m_role_pipeline_predict_with_inputs(ctx_, p, &rows, &PredWith) == N4M_OK);
-        CHECK(n4m_role_pipeline_predict(ctx_, p, &Xn, &PredPlain) == N4M_OK);
-        CHECK(pred_with_inputs == pred_plain);
         auto bare = inputs(&Xn, nullptr);
         CHECK(n4m_role_pipeline_transform_with_inputs(ctx_, p, &bare, &P) == N4M_OK);
         CHECK(plain == calibration);

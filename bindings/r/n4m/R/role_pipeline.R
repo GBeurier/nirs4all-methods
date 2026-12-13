@@ -172,8 +172,9 @@
 #'   Optional fit inputs, routed natively to the steps that declare them.
 #' @param external_parameter Optional measured value per row (ABI 2.28; the
 #'   external d of EPO), routed to the steps that declare it: at fit one per
-#'   row of \code{X}; at transform or predict one per new row.
-#'   Regression-mode EPO applies the same fitted projection in either case.
+#'   row of \code{X}; at \code{n4m_estimator_transform()} one per new row.
+#'   Regression-mode EPO applies the same fitted projection in either case,
+#'   so prediction takes no row inputs.
 #' @param draws Optional recorded random draws (ABI 2.29): a list of numeric
 #'   vectors, one record per random call, routed to the one step that
 #'   declares the \code{draws} input (the core refuses draws reaching more
@@ -270,19 +271,19 @@ n4m_estimator_fit.n4m_role_pipeline <- function(object, X, y = NULL, sample_weig
 #' @rdname n4m_role_pipeline
 #' @export
 predict.n4m_role_pipeline <- function(object, newdata, type = c("class", "prob", "decision"),
-                                      ..., external_parameter = NULL) {
+                                      ...) {
   if (...length()) stop("unexpected prediction input", call. = FALSE)
   .n4m_role_pointer(object)
   if (!.n4m_role_classifier(object)) {
-    out <- .n4m_role_op(object, newdata, 0L, external_parameter)
+    out <- .n4m_role_op(object, newdata, 0L)
     return(if (isTRUE(object$state$y_vector) && ncol(out) == 1L) out[, 1L] else out)
   }
   type <- match.arg(type)
   if (type == "class") {
-    labels <- .n4m_role_op(object, newdata, 4L, external_parameter)
+    labels <- .n4m_role_op(object, newdata, 4L)
     return(.n4m_label_values(labels, object$state$levels))
   }
-  out <- .n4m_role_op(object, newdata, if (type == "prob") 3L else 2L, external_parameter)
+  out <- .n4m_role_op(object, newdata, if (type == "prob") 3L else 2L)
   classes <- object$state$info$classes
   colnames(out) <- .n4m_label_text(
     if (is.null(object$state$levels)) classes else object$state$levels[classes + 1])

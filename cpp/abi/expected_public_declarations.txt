@@ -654,7 +654,6 @@ n4m_status_t n4m_role_pipeline_check_features(n4m_context_t* ctx, const n4m_role
 n4m_status_t n4m_role_pipeline_classes(const n4m_role_pipeline_t* pipeline, int64_t* out, int64_t capacity, int64_t* out_count);
 n4m_status_t n4m_role_pipeline_create(n4m_context_t* ctx, int32_t n_steps, const char* const* method_ids, const n4m_params_t* const* params, n4m_role_pipeline_t** out);
 n4m_status_t n4m_role_pipeline_decision_function(n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, const n4m_matrix_view_t* X, n4m_matrix_view_t* out);
-n4m_status_t n4m_role_pipeline_decision_function_with_inputs( n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, const n4m_fit_inputs_v1_t* inputs, n4m_matrix_view_t* out);
 void n4m_role_pipeline_destroy(n4m_role_pipeline_t* pipeline);
 n4m_status_t n4m_role_pipeline_export_state_size(n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, int32_t state, uint32_t flags, size_t* out_size);
 n4m_status_t n4m_role_pipeline_export_state_to_buffer( n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, int32_t state, uint32_t flags, void* buffer, size_t buffer_size, size_t* out_written);
@@ -671,10 +670,7 @@ n4m_status_t n4m_role_pipeline_n_states(const n4m_role_pipeline_t* pipeline, int
 n4m_status_t n4m_role_pipeline_n_steps(const n4m_role_pipeline_t* pipeline, int32_t* out);
 n4m_status_t n4m_role_pipeline_predict(n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, const n4m_matrix_view_t* X, n4m_matrix_view_t* out);
 n4m_status_t n4m_role_pipeline_predict_labels(n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, const n4m_matrix_view_t* X, int64_t* out, int64_t n);
-n4m_status_t n4m_role_pipeline_predict_labels_with_inputs( n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, const n4m_fit_inputs_v1_t* inputs, int64_t* out, int64_t n);
 n4m_status_t n4m_role_pipeline_predict_proba(n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, const n4m_matrix_view_t* X, n4m_matrix_view_t* out);
-n4m_status_t n4m_role_pipeline_predict_proba_with_inputs( n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, const n4m_fit_inputs_v1_t* inputs, n4m_matrix_view_t* out);
-n4m_status_t n4m_role_pipeline_predict_with_inputs( n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, const n4m_fit_inputs_v1_t* inputs, n4m_matrix_view_t* out);
 n4m_status_t n4m_role_pipeline_set_feature_names(n4m_context_t* ctx, n4m_role_pipeline_t* pipeline, const char* const* names, int64_t n);
 n4m_status_t n4m_role_pipeline_step_info_v1(const n4m_role_pipeline_t* pipeline, int32_t step, n4m_role_pipeline_step_info_v1_t* out);
 n4m_status_t n4m_role_pipeline_transform(n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline, const n4m_matrix_view_t* X, n4m_matrix_view_t* out);
