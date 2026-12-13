@@ -114,7 +114,7 @@ models.ensembles.boosting_pls:
   reference_notes: |-
     Primary reference: R `pls::simpls.fit` 2.8.5 (Liland, Mevik and Wehrens) applied by the adapter to the centred successive residuals with the same shrinkage update; this is composed from a published SIMPLS primitive and no published boosting-PLS package was used.
 
-    Secondary reference: R `mboost::glmboost` 2.9.11 (Bühlmann and Hothorn, 2007; `family = Gaussian()`, `center = TRUE`, `mstop` = `n_estimators`, `nu` = `learning_rate`), status known divergence. `glmboost` boosts one predictor per step, whereas the native boosts a PLS regression of the residuals, and `n_components` has no counterpart: in 4 cells (50 rows, 14 columns, 15 held-out rows) held-out predictions differ by 0.41 to 0.73 absolute.
+    Out of scope for equivalence: mboost 2.9-11 glmboost fits component-wise linear base learners. Boosting PLS fits a PLS regression of the residuals at every step. Earlier different-algorithm controls found differences up to 0.73 across four designs.
   validation: |-
     Reference implementations and parity.
 

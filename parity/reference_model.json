@@ -2019,13 +2019,14 @@
      "implementation": "mboost::glmboost",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "unqualified",
      "draws": "deterministic",
-     "divergence": "Gaussian glmboost selects one predictor per step and updates that predictor's contribution.",
-     "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).",
+     "divergence": "Out of scope. Component-wise gradient boosting fits one linear base learner per variable and updates the best variable; Boosting PLS fits a PLS model of the residuals.",
+     "note": "Out of scope. Component-wise gradient boosting fits one linear base learner per variable and updates the best variable; Boosting PLS fits a PLS model of the residuals. Earlier measurements are different-algorithm controls.",
      "register_ids": [
       "boosting-pls-mboost-weak-learner"
-     ]
+     ],
+     "version": "2.9-11"
     }
    ]
   },

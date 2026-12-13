@@ -1911,8 +1911,8 @@
    "magnitude": "S10 replay: 4/4 outside; maxima 0.725620 absolute and 35.971267 relative on held-out predictions.",
    "reproduction": "reference-lane-a.md; model_references.ensembles",
    "reference_id": "r-mboost",
-   "compatibility_requirement": "Add component-wise gradient boosting with the package's predictor selection and centering.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "Out of scope. Component-wise gradient boosting fits one linear base learner per variable and updates the best variable; Boosting PLS fits a PLS model of the residuals.",
+   "compatibility_status": "distinct-method"
   },
   {
    "id": "spls-sparse-da-pls2",
