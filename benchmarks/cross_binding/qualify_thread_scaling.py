@@ -1,4 +1,4 @@
-"""Measure same-host fit/predict speed ratios on a single Linux BLAS + OpenMP build."""
+"""Measure same-host fit/predict speed ratios on one Linux OpenMP build."""
 
 from __future__ import annotations
 
@@ -152,6 +152,8 @@ def run_block(
     revision: str,
     cpus: list[int],
     observe_affinity: bool = False,
+    *,
+    expect_blas: int = 1,
 ) -> tuple[np.ndarray, dict, list[dict]]:
     env = timing_env(cpus)
     if observe_affinity:
@@ -171,10 +173,12 @@ def run_block(
     if (
         runtime["library_revision"] != revision
         or runtime["effective_threads"] != len(cpus)
-        or not runtime["build_capabilities"].endswith(";blas=1;openmp=1;cuda=0")
+        or not runtime["build_capabilities"].endswith(
+            f";blas={expect_blas};openmp=1;cuda=0"
+        )
     ):
         raise ValueError(
-            "expected one SHA-matched CPU BLAS + OpenMP build and the requested context threads"
+            f"expected the requested revision, OpenMP, BLAS={expect_blas}, and the requested context threads"
         )
     affinity = [
         {"thread": int(match["thread"]), "cpu_list": match["cpu"]}
@@ -192,6 +196,8 @@ def measure(
     revision: str,
     samples: int,
     out: Path,
+    *,
+    expect_blas: int = 1,
 ) -> tuple[dict, dict]:
     inputs = generate(case)
     cell = {
@@ -213,7 +219,7 @@ def measure(
     request = native_request(case, inputs, 1)
     for key, group in cpus.items():
         prediction, runtime, affinity = run_block(
-            binary, request, inputs, revision, group, True
+            binary, request, inputs, revision, group, True, expect_blas=expect_blas
         )
         powers[key], runtimes[key] = prediction, runtime
         cell["timings"][key] = {
@@ -232,7 +238,9 @@ def measure(
 
     request = native_request(case, inputs, samples)
     for key in BLOCK_ORDER:
-        prediction, runtime, _ = run_block(binary, request, inputs, revision, cpus[key])
+        prediction, runtime, _ = run_block(
+            binary, request, inputs, revision, cpus[key], expect_blas=expect_blas
+        )
         replay = comparison(
             "probe", "sampled", {"probe": powers[key], "sampled": prediction}, TOLERANCE
         )
@@ -271,6 +279,7 @@ def main() -> int:
     )
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--samples", type=int, default=7)
+    parser.add_argument("--expect-blas", type=int, choices=(0, 1), default=1)
     parser.add_argument("--cpus", type=lambda value: list(map(int, value.split(","))))
     args = parser.parse_args()
     if platform.system() != "Linux" or args.samples < 3:
@@ -289,19 +298,23 @@ def main() -> int:
     native, linkage = linked_libraries(args.native, envs["one_cpu"])
     if (native, linkage) != linked_libraries(args.native, envs["four_cpus"]):
         parser.error("CPU settings resolved different ELF libraries")
-    blas_soname = next(
-        (
-            entry["soname"]
-            for entry in linkage
-            if entry["soname"].startswith("libopenblas")
-        ),
-        None,
+    openblas = next(
+        (entry for entry in linkage if entry["soname"].startswith("libopenblas")), None
     )
-    blas = (
-        {key: openblas_runtime(blas_soname, env) for key, env in envs.items()}
-        if blas_soname
-        else None
-    )
+    blas = None
+    if openblas:
+        blas = {}
+        for key, env in envs.items():
+            loader = subprocess.check_output(
+                ["ldd", args.native], env=env, text=True, timeout=30
+            )
+            soname = re.escape(openblas["soname"])
+            match = re.search(rf"^\s*{soname}\s+=>\s+(\S+)\s+\(", loader, re.MULTILINE)
+            if not match or digest(Path(match[1]).read_bytes()) != openblas["sha256"]:
+                raise ValueError(
+                    "The inspected OpenBLAS path differs from the timed provider"
+                )
+            blas[key] = openblas_runtime(match[1], env)
     if blas and any(record["threads"] != 1 for record in blas.values()):
         parser.error(
             "The linked OpenBLAS runtime did not retain the single-thread setting"
@@ -313,7 +326,13 @@ def main() -> int:
     for case in SCALING_SCENARIOS:
         try:
             cell, runtime = measure(
-                case, args.native, cpus, args.revision, args.samples, args.out
+                case,
+                args.native,
+                cpus,
+                args.revision,
+                args.samples,
+                args.out,
+                expect_blas=args.expect_blas,
             )
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             cell = {

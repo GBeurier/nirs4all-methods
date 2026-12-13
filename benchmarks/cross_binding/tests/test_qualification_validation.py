@@ -168,3 +168,26 @@ def test_missing_or_empty_outputs_fail():
     assert qualified_edge(edge, empty, {"role": "native", "output": {"values": [], "dtype": "float64"}})["status"] == "fail"
     nan = {"role": "native", "output": {"values": [float("nan")], "dtype": "float64"}}
     assert qualified_edge(edge, nan, nan)["status"] == "fail"
+
+
+def test_vca_warning_requires_convergence_for_each_band():
+    fit = {"variance_score": [0.0, 0.0], "log_likelihood": -2.0}
+    native = {
+        "role": "native",
+        "output": {"fields": {"between_variance": {"values": [1.0, 2.0]}},
+                   "convergence": [fit.copy(), fit.copy()]},
+    }
+    reference = {
+        "role": "reference", "reference_role": "primary", "reference_id": "r-vca-remlvca",
+        "output": {"fields": {"between_variance": {"values": [1.00001, 2.0]}},
+                   "convergence": [fit.copy(), fit.copy()]},
+    }
+    edge = {"status": "pass", "metric": "between_variance"}
+    options = {"method": "diagnostics.variance_components", "profile": "balanced-6x4x3"}
+    compared = qualified_edge(edge, native, reference, **options)
+    assert compared["status"] == "warning"
+    assert len(compared["validation"]["convergence"]) == 2
+    reference["output"]["convergence"][1]["variance_score"] = [0.0002, 0.0]
+    assert qualified_edge(edge, native, reference, **options)["status"] == "fail"
+    reference["output"]["convergence"].pop()
+    assert qualified_edge(edge, native, reference, **options)["status"] == "fail"

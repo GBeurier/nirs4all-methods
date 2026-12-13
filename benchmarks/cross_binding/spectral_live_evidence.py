@@ -2233,6 +2233,8 @@ def exhaustive_cow(reference, evaluation, width, slack):
 
     n = len(reference)
     segments = (n - 1) // width
+    if segments == 1:
+        return np.asarray(evaluation).copy()
     lengths = [width] * segments
     lengths[-1] += (n - 1) % width
     bounds = np.r_[0, np.cumsum(lengths)]

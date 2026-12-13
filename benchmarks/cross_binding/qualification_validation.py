@@ -191,6 +191,8 @@ def warning_justification(method, profile, metric, validation, reference_id, con
 
 
 def valid_convergence(evidence, limits):
+    if isinstance(evidence, list):
+        return bool(evidence) and all(valid_convergence(band, limits) for band in evidence)
     if not evidence or evidence.keys() != {"native", "reference"} or not all(evidence.values()):
         return False
     size = len(evidence["native"]["variance_score"])
@@ -231,8 +233,18 @@ def qualified_edge(edge, left, right, *, method=None, profile=None):
                 result["within_budget"] = False
     except (KeyError, TypeError, ValueError) as error:
         result = {**exact_budget(False, "output-contract"), "reason": str(error)}
-    if primary and method == "model_selection.mixed_effects" and result["rule"] == "absolute-relative":
-        result["convergence"] = {arm: run["output"].get("convergence") for arm, run in (("native", left), ("reference", right))}
+    convergence = None
+    if primary and result["rule"] == "absolute-relative":
+        if method == "model_selection.mixed_effects":
+            convergence = {arm: run["output"].get("convergence") for arm, run in (("native", left), ("reference", right))}
+        elif method == "diagnostics.variance_components" and right.get("reference_id") == "r-vca-remlvca":
+            native_bands = left["output"].get("convergence", []) if isinstance(left["output"], dict) else []
+            reference_bands = right["output"].get("convergence", []) if isinstance(right["output"], dict) else []
+            if native_bands and len(native_bands) == len(reference_bands):
+                convergence = [{"native": native, "reference": reference}
+                               for native, reference in zip(native_bands, reference_bands, strict=True)]
+        if convergence is not None:
+            result["convergence"] = convergence
     if conditioning:
         result["ratio"] = result["score"]
         result.setdefault("tol_cond", None)
@@ -250,9 +262,7 @@ def qualified_edge(edge, left, right, *, method=None, profile=None):
         verdict = "pass"
         result["qualifier"] = QUALIFIER
     elif primary and (warning := warning_justification(
-        method, profile, metric, result, right.get("reference_id"),
-        {arm: run["output"].get("convergence", {}) for arm, run in (("native", left), ("reference", right))}
-        if method == "model_selection.mixed_effects" else None,
+        method, profile, metric, result, right.get("reference_id"), convergence,
     )):
         verdict = "warning"
         result["justified_warning"] = warning

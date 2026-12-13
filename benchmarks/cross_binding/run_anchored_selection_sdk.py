@@ -162,7 +162,9 @@ def observation(args, jobs, result, family):
 def direct_observations(args, jobs):
     inventory = native_manifest(args.native_library)
     requests = []
-    for label, (source, recipe, folds, data, _) in jobs.items():
+    families = ["octave"] if args.octave_sdk else args.cli_family
+    mode = "sdk" if args.octave_sdk else "cli"
+    for label, (source, recipe, folds, data, digest) in jobs.items():
         steps = json.loads(recipe.read_bytes())["pipeline"]
         selector, terminal = steps
         role = selector["class"].removeprefix("n4m:")
@@ -171,16 +173,31 @@ def direct_observations(args, jobs):
             "method": role,
             "scenario": {"id": label, "parameters": selector["params"]},
         }
-        request, _ = direct.write_array_request(
-            args.out / "inputs",
-            cell,
-            inventory[role],
-            {
-                "X": np.asarray(fit["x"]),
-                "y": np.asarray(fit["y"]),
-                "X_eval": np.asarray(query["x"]),
-            },
-        )
+        try:
+            request, _ = direct.write_array_request(
+                args.out / "inputs",
+                cell,
+                inventory[role],
+                {
+                    "X": np.asarray(fit["x"]),
+                    "y": np.asarray(fit["y"]),
+                    "X_eval": np.asarray(query["x"]),
+                },
+            )
+        except (KeyError, ValueError) as error:
+            method, scenario = label.split("/", 1)
+            for family in families:
+                yield {
+                    "method": method,
+                    "scenario": scenario,
+                    "fixture_sha256": digest,
+                    "mode": mode,
+                    "build": args.build,
+                    "binding_route": family.replace("-", "_"),
+                    "status": "error",
+                    "reason": str(error),
+                }
+            continue
         if folds:
             request["fit_inputs"] = {"fold_ids": fit["fold_ids"]}
         request["operation"] = "transform"
@@ -205,7 +222,8 @@ def direct_observations(args, jobs):
             )
             request.update(sdk_recipe=str(target), sdk_path=str(args.octave_sdk))
         requests.append(request)
-    families = ["octave"] if args.octave_sdk else args.cli_family
+    if not requests:
+        return
     settings = vars(args) | {
         "timeout": 300,
         "library": args.native_library,
@@ -228,7 +246,6 @@ def direct_observations(args, jobs):
         for request in requests:
             method, scenario = request["id"].split("/", 1)
             _, _, _, dataset, digest = jobs[request["id"]]
-            mode = "sdk" if args.octave_sdk else "cli"
             row = {
                 "method": method,
                 "scenario": scenario,

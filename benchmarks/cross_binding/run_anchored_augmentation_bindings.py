@@ -106,7 +106,7 @@ def stage(args, available):
 
 
 def output(fit, values, ids):
-    values = np.asarray(values, dtype=np.dtype(fit["x_dtype"]))
+    values = np.asarray(values, dtype=np.float64)
     if values.shape != (len(ids), len(fit["axis"])):
         raise ValueError("The augmenter returned different calibration dimensions")
     return {
