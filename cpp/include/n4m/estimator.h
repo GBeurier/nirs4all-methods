@@ -508,7 +508,7 @@ N4M_API n4m_status_t n4m_estimator_import_from_buffer(n4m_context_t* ctx, const 
  * shares one implementation of the portable trained pipeline
  * (docs/abi/estimator_roles.md). Steps, in order: zero or more
  * sample filters (fitted and applied to the training rows only; they keep
- * no state), zero or more transformers / selectors, then exactly one
+ * no state), zero or more transformers / selectors, then an optional
  * regressor or classifier. A method with several roles plays the one its
  * position gives it (PLS is a transformer inside, a regressor last).
  *
@@ -629,8 +629,9 @@ N4M_API n4m_status_t n4m_role_pipeline_check_features(n4m_context_t* ctx,
                                                       const n4m_role_pipeline_t* pipeline,
                                                       int64_t n_columns,
                                                       const char* const* names);
-/* Output width of transform (the input of the terminal step) and of the
- * terminal step's predict / decision_function / predict_proba. */
+/* Output width of transform (the input of the terminal model, or the output
+ * of the last transformer or selector) and of the terminal model's
+ * predict / decision_function / predict_proba. */
 N4M_API n4m_status_t n4m_role_pipeline_transform_cols(const n4m_role_pipeline_t* pipeline,
                                                       int64_t* out);
 N4M_API n4m_status_t n4m_role_pipeline_n_outputs(const n4m_role_pipeline_t* pipeline,
@@ -690,6 +691,21 @@ N4M_API n4m_status_t n4m_role_pipeline_transform_with_inputs(n4m_context_t* ctx,
                                                              const n4m_role_pipeline_t* pipeline,
                                                              const n4m_fit_inputs_v1_t* inputs,
                                                              n4m_matrix_view_t* out);
+
+/* ABI 2.29. The corresponding prediction operations with the evaluation
+ * operands accepted by n4m_role_pipeline_transform_with_inputs. */
+N4M_API n4m_status_t n4m_role_pipeline_predict_with_inputs(
+    n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline,
+    const n4m_fit_inputs_v1_t* inputs, n4m_matrix_view_t* out);
+N4M_API n4m_status_t n4m_role_pipeline_decision_function_with_inputs(
+    n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline,
+    const n4m_fit_inputs_v1_t* inputs, n4m_matrix_view_t* out);
+N4M_API n4m_status_t n4m_role_pipeline_predict_proba_with_inputs(
+    n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline,
+    const n4m_fit_inputs_v1_t* inputs, n4m_matrix_view_t* out);
+N4M_API n4m_status_t n4m_role_pipeline_predict_labels_with_inputs(
+    n4m_context_t* ctx, const n4m_role_pipeline_t* pipeline,
+    const n4m_fit_inputs_v1_t* inputs, int64_t* out, int64_t n);
 /* ABI 2.27. Training keep mask of the last successful fit: mask[i] is 1
  * when every sample filter of the recipe kept row i of the X given to
  * n4m_role_pipeline_fit, else 0 (all 1 without filters). Each filter is

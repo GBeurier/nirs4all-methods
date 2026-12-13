@@ -65,8 +65,6 @@ def data(seed: int = 3, n: int = 40, p: int = 8):
 def test_recipe_is_validated_natively():
     with pytest.raises(N4MError, match="at least one step"):
         RolePipeline.from_steps([])
-    with pytest.raises(N4MError, match="ends with one regressor or classifier"):
-        RolePipeline.from_steps(["preprocessing.scatter.snv"])
     with pytest.raises(N4MError, match="only the last step"):
         RolePipeline.from_steps(
             ["models.regularized.ridge", "models.regularized.ridge"]
@@ -531,6 +529,21 @@ def test_composite_filter_with_one_kernel_is_that_kernel():
             mode=mode, with_quality=False, leverage_threshold_multiplier=1.5
         ).fit(X)
         np.testing.assert_array_equal(comp.get_mask(X), lev)
+
+
+def test_transform_only_pipeline_accepts_row_inputs():
+    x, y = data()
+    fit_values = np.sin(np.arange(x.shape[0]))
+    query = x[:5]
+    eval_values = np.arange(5, dtype=np.float64)
+    steps = ["preprocessing.orthogonalization.epo", "preprocessing.scatter.snv"]
+    model = RolePipeline.from_steps(steps).fit(x, y, external_parameter=fit_values)
+    expected = model.transform(query)
+    np.testing.assert_array_equal(model.transform(query, external_parameter=eval_values), expected)
+    restored = RolePipeline.from_states(steps, model.export_states())
+    np.testing.assert_array_equal(restored.transform(query, external_parameter=eval_values), expected)
+    with pytest.raises(N4MError, match="terminal regressor or classifier"):
+        model.predict(query)
 
 
 def test_external_parameter_reaches_epo_at_fit_and_transform():

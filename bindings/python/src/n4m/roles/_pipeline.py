@@ -139,7 +139,9 @@ class RolePipeline(BaseEstimator):
             ``"n4m:models.pls.cppls"``), ``(method_id, params)`` pairs or
             ``{"class": "n4m:<id>", "params": {...}}`` recipe tokens.
 
-    ``fit`` takes the targets of the final step: responses for a regressor,
+    A recipe may end with a transformer or selector and expose its output
+    through ``transform``. When there is a terminal model, ``fit`` takes its
+    targets: responses for a regressor,
     class labels for a classifier (non-terminal steps that require ``y`` then
     receive the class ids). DataFrame column names are stored and checked at
     every later call; arrays are positional.

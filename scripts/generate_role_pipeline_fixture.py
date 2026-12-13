@@ -144,16 +144,6 @@ def main(output: Path, r_output: Path) -> None:
             "message": "step 1 (filters.y_outlier): sample filters come before",
         },
         {
-            "name": "missing_terminal",
-            "stage": "create",
-            "steps": [
-                step("preprocessing.scatter.snv"),
-                step("preprocessing.scatter.msc"),
-            ],
-            "status": INVALID_ARGUMENT,
-            "message": "step 1 (preprocessing.scatter.msc): a role pipeline ends with one regressor or classifier",
-        },
-        {
             "name": "recipe_param_differs_from_state",
             "stage": "import",
             "steps": [step("models.pls.cppls", n_components=1)],

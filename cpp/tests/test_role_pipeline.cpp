@@ -161,8 +161,6 @@ void test_recipe_refusals() {
     current_ = "recipe refusals";
     n4m_role_pipeline_t* p = nullptr;
     expect_error(create({}, {}, &p), N4M_ERR_INVALID_ARGUMENT, "at least one step");
-    expect_error(create({"preprocessing.scatter.snv"}, {}, &p), N4M_ERR_INVALID_ARGUMENT,
-                 "ends with one regressor or classifier");
     expect_error(create({"preprocessing.scatter.snv", "filters.y_outlier", "models.regularized.ridge"}, {}, &p),
                  N4M_ERR_INVALID_ARGUMENT, "step 1 (filters.y_outlier): sample filters come before");
     expect_error(create({"models.regularized.ridge", "models.regularized.ridge"}, {}, &p),
@@ -678,12 +676,6 @@ void test_fit_keep_mask(Data& d) {
                  "step 1 (models.regularized.ridge)");
     n4m_role_pipeline_destroy(p);
     n4m_params_destroy(quality);
-
-    // Still refused: a transformer without a final model.
-    n4m_role_pipeline_t* refused = nullptr;
-    expect_error(create({"filters.y_outlier", "preprocessing.scatter.snv"}, {}, &refused),
-                 N4M_ERR_INVALID_ARGUMENT, "ends with one regressor or classifier");
-    CHECK(refused == nullptr);
 }
 
 // The composite role combines the leverage and quality kernels exactly as
@@ -836,6 +828,25 @@ void test_external_parameter(Data& d) {
         auto P = view(plain, 5, kCols);
         CHECK(n4m_role_pipeline_transform_with_inputs(ctx_, p, &rows, &O) == N4M_OK);
         CHECK(out == expected);
+        auto* transform_only = make({"preprocessing.orthogonalization.epo"}, {epo});
+        auto fit_transform = inputs(&X, &Y);
+        fit_transform.external_parameter = param.data();
+        fit_transform.n_external_parameter = kRows;
+        CHECK(n4m_role_pipeline_fit(ctx_, transform_only, &fit_transform) == N4M_OK);
+        std::int64_t width = 0;
+        CHECK(n4m_role_pipeline_transform_cols(transform_only, &width) == N4M_OK && width == kCols);
+        CHECK(n4m_role_pipeline_transform_with_inputs(ctx_, transform_only, &rows, &O) == N4M_OK);
+        CHECK(out == expected);
+        expect_error(n4m_role_pipeline_predict_with_inputs(ctx_, transform_only, &rows, &O),
+                     N4M_ERR_UNSUPPORTED, "terminal regressor or classifier");
+        n4m_role_pipeline_destroy(transform_only);
+
+        std::vector<double> pred_with_inputs(5), pred_plain(5);
+        auto PredWith = view(pred_with_inputs, 5, 1);
+        auto PredPlain = view(pred_plain, 5, 1);
+        CHECK(n4m_role_pipeline_predict_with_inputs(ctx_, p, &rows, &PredWith) == N4M_OK);
+        CHECK(n4m_role_pipeline_predict(ctx_, p, &Xn, &PredPlain) == N4M_OK);
+        CHECK(pred_with_inputs == pred_plain);
         auto bare = inputs(&Xn, nullptr);
         CHECK(n4m_role_pipeline_transform_with_inputs(ctx_, p, &bare, &P) == N4M_OK);
         CHECK(plain == calibration);

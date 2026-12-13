@@ -219,6 +219,12 @@ for (const steps of [["models.regularized.ridge"], ["preprocessing.scatter.snv",
     const measured = n4m.RolePipeline.fromSteps(steps).fit(xTrain, y, { externalParameter: d });
     const withD = measured.transform(xNew, undefined, { externalParameter: dNew });
     assert.deepEqual(measured.transform(xNew).data, withD.data);
+    const transformOnly = n4m.RolePipeline.fromSteps([steps[0]]).fit(xTrain, y,
+        { externalParameter: d });
+    assert.deepEqual(transformOnly.transform(xNew, undefined, { externalParameter: dNew }).data,
+        withD.data);
+    assert.throws(() => transformOnly.predict(xNew), /terminal regressor or classifier/);
+    transformOnly.dispose();
     assert.throws(() => measured.transform(xNew, undefined, { externalParameter: dNew.slice(1) }),
                   /externalParameter/);
     assert.throws(() => measured.transform(xNew, undefined, { externalParameter: dNew.map(() => NaN) }),

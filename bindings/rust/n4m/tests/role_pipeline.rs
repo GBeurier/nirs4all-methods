@@ -496,6 +496,23 @@ fn external_parameter_reaches_epo_and_the_encoder_role_scores_like_the_standalon
         )
         .unwrap();
     assert_eq!(with_d, measured.transform(&ctx, test.view(), None).unwrap());
+    let mut transform_only = RolePipeline::new(&ctx, &steps[..1]).unwrap();
+    transform_only
+        .fit(
+            &ctx,
+            &FitInputs::new(train.view())
+                .y(targets.view())
+                .external_parameter(&d),
+        )
+        .unwrap();
+    let standalone = transform_only
+        .transform_with_inputs(
+            &ctx,
+            &FitInputs::new(test.view()).external_parameter(&d_new),
+            None,
+        )
+        .unwrap();
+    assert_eq!(standalone, with_d);
     assert_eq!(
         measured
             .transform_with_inputs(&ctx, &FitInputs::new(test.view()), None)

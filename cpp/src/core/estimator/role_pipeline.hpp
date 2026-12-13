@@ -28,9 +28,7 @@ struct n4m_role_pipeline_s {
     std::vector<std::unique_ptr<n4m_estimator_s>> states;
     std::int64_t n_features = 0;
     bool fitted = false;
-    // False for a recipe of sample filters only (ABI 2.27): it has no
-    // regressor or classifier, so no fitted state and no predict-time
-    // operation; its result is the training keep mask.
+    // A transform-only or retention recipe has no terminal model.
     bool has_terminal = true;
     // The row count of the last successful fit. Imported states have no fit facts.
     std::int64_t fit_rows = 0;
@@ -67,6 +65,10 @@ n4m_status_t pipeline_check_output(n4m_context_t* ctx, const n4m_matrix_view_t* 
 n4m_status_t pipeline_transform(n4m_context_t* ctx, const n4m_role_pipeline_s& pipeline,
                                 const n4m_matrix_view_t* X, n4m_matrix_view_t* out);
 // transform with the row inputs of the new rows (external_parameter only).
+n4m_status_t pipeline_features_with_inputs(n4m_context_t* ctx, const n4m_role_pipeline_s& pipeline,
+                                           const n4m_fit_inputs_v1_t* inputs,
+                                           std::vector<double>& store,
+                                           n4m_matrix_view_t& features);
 n4m_status_t pipeline_transform_with_inputs(n4m_context_t* ctx, const n4m_role_pipeline_s& pipeline,
                                             const n4m_fit_inputs_v1_t* inputs,
                                             n4m_matrix_view_t* out);

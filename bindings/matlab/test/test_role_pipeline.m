@@ -223,7 +223,6 @@ kernel.close();
 
 expect_refusal(@() n4m.RolePipeline({}), 'step');
 expect_refusal(@() n4m.RolePipeline({step('unknown.method', struct())}), 'method');
-expect_refusal(@() n4m.RolePipeline({step('preprocessing.scatter.snv', struct())}), 'regressor');
 expect_refusal(@() n4m.RolePipeline({step('models.regularized.ridge', struct()), ...
     step('models.regularized.ridge', struct())}), 'last');
 expect_refusal(@() n4m.RolePipeline({step('models.regularized.ridge', struct('extra', 1))}), 'parameter');
@@ -273,6 +272,11 @@ explicit = n4m.RolePipeline(steps); explicit.fit(X, y, struct('external_paramete
 assert(isequal(explicit.exportStates(), derived.exportStates()));
 measured = n4m.RolePipeline(steps); measured.fit(X, y, struct('external_parameter', d));
 withD = measured.transformWithInputs(Xn, struct('external_parameter', dn));
+standalone = n4m.RolePipeline(steps(1));
+standalone.fit(X, y, struct('external_parameter', d));
+assert_close(standalone.transformWithInputs(Xn, struct('external_parameter', dn)), withD);
+expect_refusal(@() standalone.predict(Xn), 'terminal regressor or classifier');
+standalone.close();
 assert(isequal(size(withD), size(Xn)) && isequal(withD, measured.transform(Xn)));
 direction = (d - mean(d))' * (X - mean(X, 1));
 direction = direction / norm(direction);

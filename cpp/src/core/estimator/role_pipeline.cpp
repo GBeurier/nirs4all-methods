@@ -398,12 +398,6 @@ n4m_status_t pipeline_create(n4m_context_t* ctx, std::int32_t n_steps,
         if (last && (spec.roles & kTerminalRoles) != 0) {
             role = (spec.roles & N4M_ROLE_REGRESSOR) != 0 ? N4M_ROLE_REGRESSOR
                                                           : N4M_ROLE_CLASSIFIER;
-        } else if (last && ((spec.roles & N4M_ROLE_SAMPLE_FILTER) == 0 || after_filters)) {
-            ctx->set_errorf(
-                "step %d (%s): a role pipeline ends with one regressor or classifier, or "
-                "holds sample filters only; this step is not one",
-                s, id);
-            return N4M_ERR_INVALID_ARGUMENT;
         } else if ((spec.roles & N4M_ROLE_SAMPLE_FILTER) != 0) {
             if (after_filters) {
                 ctx->set_errorf(
@@ -426,8 +420,7 @@ n4m_status_t pipeline_create(n4m_context_t* ctx, std::int32_t n_steps,
         const std::int32_t state_index = role == N4M_ROLE_SAMPLE_FILTER ? -1 : n_states++;
         p->steps.push_back({index, std::move(values), role, state_index});
     }
-    // Only sample filters (every earlier step is one): a retention recipe.
-    p->has_terminal = p->steps.back().role != N4M_ROLE_SAMPLE_FILTER;
+    p->has_terminal = (p->steps.back().role & kTerminalRoles) != 0;
     out = std::move(p);
     return N4M_OK;
 }
@@ -586,13 +579,20 @@ n4m_status_t pipeline_fit(n4m_context_t* ctx, n4m_role_pipeline_s& p,
             }
             continue;
         }
-        if (!terminal) {
+        if (s + 1 < p.steps.size()) {
             std::int64_t cols = 0;
             st = n4m_estimator_transform_cols(est.get(), &cols);
             if (st != N4M_OK) return pipeline_error(ctx, st, where.c_str());
             std::vector<double> out(static_cast<std::size_t>(rows.rows() * cols));
             n4m_matrix_view_t out_view = row_major(out, rows.rows(), cols);
             st = nested(ctx, [&] {
+                if (in.external_parameter != nullptr) {
+                    FitInputs apply{};
+                    apply.X = &rows.X;
+                    apply.external_parameter = in.external_parameter;
+                    apply.n_external_parameter = in.n_external_parameter;
+                    return est->adapter->transform_with_inputs(ctx, apply, out_view);
+                }
                 return n4m_estimator_transform(ctx, est.get(), &rows.X, &out_view);
             });
             if (st != N4M_OK) return pipeline_error(ctx, st, where.c_str());
@@ -616,13 +616,13 @@ n4m_status_t pipeline_fit(n4m_context_t* ctx, n4m_role_pipeline_s& p,
 n4m_status_t pipeline_import(n4m_context_t* ctx, n4m_role_pipeline_s& p, std::int32_t n_states,
                              const void* const* buffers, const std::size_t* sizes) {
     reset(p);
-    if (!p.has_terminal) {
-        set_error(ctx, "a recipe of sample filters only keeps no fitted state to import; refit it");
-        return N4M_ERR_UNSUPPORTED;
-    }
     std::vector<const n4m_role_pipeline_s::Step*> stateful;
     for (const auto& step : p.steps) {
         if (step.state_index >= 0) stateful.push_back(&step);
+    }
+    if (stateful.empty()) {
+        set_error(ctx, "a recipe of sample filters only keeps no fitted state to import; refit it");
+        return N4M_ERR_UNSUPPORTED;
     }
     if (n_states != static_cast<std::int32_t>(stateful.size())) {
         ctx->set_errorf("the recipe has %lld stateful steps but %d states were given",
@@ -727,8 +727,8 @@ n4m_status_t pipeline_check_features(n4m_context_t* ctx, const n4m_role_pipeline
 }
 
 std::int64_t pipeline_transform_cols(const n4m_role_pipeline_s& p) noexcept {
-    return p.states.size() > 1 ? p.states[p.states.size() - 2]->adapter->transform_cols()
-                               : p.n_features;
+    const std::size_t count = p.states.size() - static_cast<std::size_t>(p.has_terminal);
+    return count > 0 ? p.states[count - 1]->adapter->transform_cols() : p.n_features;
 }
 
 namespace {
@@ -815,20 +815,21 @@ n4m_status_t pipeline_check_output(n4m_context_t* ctx, const n4m_matrix_view_t* 
     return N4M_OK;
 }
 
-n4m_status_t pipeline_transform(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
-                                const n4m_matrix_view_t* X, n4m_matrix_view_t* out) {
+static n4m_status_t transform(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
+                                const n4m_matrix_view_t* X, n4m_matrix_view_t* out,
+                              const FitInputs* rows) {
     if (!p.fitted) {
         set_error(ctx, "role pipeline is not fitted");
         return N4M_ERR_NOT_FITTED;
     }
-    if (!p.has_terminal) return pipeline_require_terminal(ctx, p);
+    if (p.states.empty()) return pipeline_require_terminal(ctx, p);
     n4m_status_t st = check_input_view(ctx, X, "X");
     if (st == N4M_OK) st = pipeline_check_output(ctx, out, X->rows, pipeline_transform_cols(p));
     if (st != N4M_OK) return st;
     std::vector<double> store;
     n4m_matrix_view_t features{};
-    const std::size_t count = p.states.size() - 1;
-    st = run_transformers(ctx, p, X, count, store, features, out);
+    const std::size_t count = p.states.size() - static_cast<std::size_t>(p.has_terminal);
+    st = run_transformers(ctx, p, X, count, store, features, out, rows);
     if (st != N4M_OK || count > 0) return st;
     // No transformer: the terminal step reads X itself.
     auto* dst = static_cast<double*>(out->data);
@@ -840,9 +841,13 @@ n4m_status_t pipeline_transform(n4m_context_t* ctx, const n4m_role_pipeline_s& p
     return N4M_OK;
 }
 
-n4m_status_t pipeline_transform_with_inputs(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
-                                            const n4m_fit_inputs_v1_t* inputs,
-                                            n4m_matrix_view_t* out) {
+n4m_status_t pipeline_transform(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
+                                const n4m_matrix_view_t* X, n4m_matrix_view_t* out) {
+    return transform(ctx, p, X, out, nullptr);
+}
+
+static n4m_status_t transform_inputs(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
+                                     const n4m_fit_inputs_v1_t* inputs, FitInputs& rows) {
     if (inputs == nullptr) {
         set_error(ctx, "transform inputs are NULL");
         return N4M_ERR_NULL_POINTER;
@@ -860,15 +865,15 @@ n4m_status_t pipeline_transform_with_inputs(n4m_context_t* ctx, const n4m_role_p
             return N4M_ERR_INVALID_ARGUMENT;
         }
     }
-    if (in.external_parameter == nullptr) return pipeline_transform(ctx, p, in.X, out);
     if (!p.fitted) {
         set_error(ctx, "role pipeline is not fitted");
         return N4M_ERR_NOT_FITTED;
     }
-    if (!p.has_terminal) return pipeline_require_terminal(ctx, p);
+    if (p.states.empty()) return pipeline_require_terminal(ctx, p);
     n4m_status_t st = check_input_view(ctx, in.X, "X");
-    if (st == N4M_OK) st = pipeline_check_output(ctx, out, in.X->rows, pipeline_transform_cols(p));
     if (st != N4M_OK) return st;
+    rows.X = in.X;
+    if (in.external_parameter == nullptr) return N4M_OK;
     if (in.n_external_parameter != in.X->rows) {
         set_error_named(ctx, "transform input has an incompatible length", "external_parameter");
         return N4M_ERR_SHAPE_MISMATCH;
@@ -879,7 +884,7 @@ n4m_status_t pipeline_transform_with_inputs(n4m_context_t* ctx, const n4m_role_p
             return N4M_ERR_INVALID_ARGUMENT;
         }
     }
-    const std::size_t count = p.states.size() - 1;
+    const std::size_t count = p.states.size() - static_cast<std::size_t>(p.has_terminal);
     bool used = false;
     for (std::size_t i = 0; i < count; ++i) {
         used = used || method_at(p.states[i]->method_index)
@@ -890,16 +895,36 @@ n4m_status_t pipeline_transform_with_inputs(n4m_context_t* ctx, const n4m_role_p
                         "external_parameter");
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    FitInputs rows{};
     rows.external_parameter = in.external_parameter;
     rows.n_external_parameter = in.n_external_parameter;
-    std::vector<double> store;
-    n4m_matrix_view_t features{};
-    return run_transformers(ctx, p, in.X, count, store, features, out, &rows);
+    return N4M_OK;
+}
+
+n4m_status_t pipeline_transform_with_inputs(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
+                                            const n4m_fit_inputs_v1_t* inputs,
+                                            n4m_matrix_view_t* out) {
+    FitInputs rows{};
+    const auto st = transform_inputs(ctx, p, inputs, rows);
+    return st == N4M_OK ? transform(ctx, p, rows.X, out, &rows) : st;
+}
+
+n4m_status_t pipeline_features_with_inputs(n4m_context_t* ctx, const n4m_role_pipeline_s& p,
+                                           const n4m_fit_inputs_v1_t* inputs,
+                                           std::vector<double>& store,
+                                           n4m_matrix_view_t& features) {
+    if (p.fitted && !p.has_terminal) return pipeline_require_terminal(ctx, p);
+    FitInputs rows{};
+    const auto st = transform_inputs(ctx, p, inputs, rows);
+    if (st != N4M_OK) return st;
+    return run_transformers(ctx, p, rows.X, p.states.size() - 1, store, features, nullptr, &rows);
 }
 
 n4m_status_t pipeline_require_terminal(n4m_context_t* ctx, const n4m_role_pipeline_s& p) {
     if (p.has_terminal) return N4M_OK;
+    if (!p.states.empty()) {
+        set_error(ctx, "prediction requires a terminal regressor or classifier");
+        return N4M_ERR_UNSUPPORTED;
+    }
     set_error(ctx,
               "the recipe holds sample filters only: it has no regressor or classifier and no "
               "predict-time operation (read its training keep mask)");
