@@ -1299,7 +1299,7 @@
     "basis": "established-package",
     "draws": "injection-required",
     "domain": "Euclidean centroid dispersions with bias.adjust=FALSE. Replay the package-generated permutation matrix using zero-based indices.",
-    "provenance": "Two draws profiles with 30 and 45 samples and 199 and 999 permutations. Maximum absolute 3.73e-14, relative 3.67e-15 and exact p-values, degrees of freedom and permutation indices."
+    "provenance": "Two draws profiles with 30 and 45 samples and 199 and 999 permutations. Maximum absolute 3.73e-14, relative 3.67e-15 and exact p-values and degrees of freedom. Permutation indices are recorded inputs."
    },
    "secondaries": []
   },

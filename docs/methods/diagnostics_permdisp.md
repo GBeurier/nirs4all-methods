@@ -58,7 +58,7 @@ https://doi.org/10.1111/j.1541-0420.2005.00440.x; https://github.com/GBeurier/ni
 Primary reference: vegan::betadisper and permutest 2.7.3.
 Euclidean centroid dispersions with bias.adjust=FALSE. Replay the package-generated permutation matrix using zero-based indices.
 
-Two draws profiles with 30 and 45 samples and 199 and 999 permutations. Maximum absolute 3.73e-14, relative 3.67e-15 and exact p-values, degrees of freedom and permutation indices.
+Two draws profiles with 30 and 45 samples and 199 and 999 permutations. Maximum absolute 3.73e-14, relative 3.67e-15 and exact p-values and degrees of freedom. Permutation indices are recorded inputs.
 `benchmarks/cross_binding/tests/test_stochastic_diagnostic_references.py:test_vegan_permdisp_draws`
 
 ## Catalog note

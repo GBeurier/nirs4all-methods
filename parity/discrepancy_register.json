@@ -5021,7 +5021,7 @@
    "implemented_rule": "lme4 fits with BOBYQA and returns covariance via vcov and standard errors from summary.",
    "native_compatibility": null,
    "compatibility_status": "not-reproducible-yet",
-   "magnitude": "Four strict failures. Variance maximum absolute 4.01e-7 and relative 1.35e-6; covariance 6.66e-8 and 5.28e-7; standard errors 9.38e-8 and 2.64e-7. Fixed effects and log likelihood pass the common budget.",
+   "magnitude": "Four strict failures. Variance maximum absolute 4.01e-7 and relative 1.35e-6; covariance 6.66e-8 and 5.28e-7; standard errors 9.38e-8 and 2.64e-7. Fixed effects and log likelihood pass the common budget. With identical fitted lme4 variances, stock vcov is within 7.22e-14 absolute of the historical plug-in calculation on these cases.",
    "reproduction": "bindings/python/tests/test_catalog_optional_analysis.py:test_mixed_effects_live_lme4",
    "implementation_kind": "third-party",
    "compatibility_requirement": "No native optimizer configuration was verified inside the common variance, covariance and standard-error budget."

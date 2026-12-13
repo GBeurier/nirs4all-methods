@@ -35,7 +35,7 @@ parity:
       reference: "vegan::betadisper and permutest 2.7.3."
       scenario: "Euclidean centroid dispersions with bias.adjust=FALSE. Replay the package-generated permutation matrix using zero-based indices."
       output: "Distances, direct group means, F statistic, degrees of freedom and permutation p-value."
-      metric: "Two draws profiles with 30 and 45 samples and 199 and 999 permutations. Maximum absolute 3.73e-14, relative 3.67e-15 and exact p-values, degrees of freedom and permutation indices."
+      metric: "Two draws profiles with 30 and 45 samples and 199 and 999 permutations. Maximum absolute 3.73e-14, relative 3.67e-15 and exact p-values and degrees of freedom. Permutation indices are recorded inputs."
       test: "benchmarks/cross_binding/tests/test_stochastic_diagnostic_references.py:test_vegan_permdisp_draws"
 bench:
   bench_id: "diagnostics.permdisp"
