@@ -1347,7 +1347,7 @@ def project_scope(case, *, validate_outputs=False, preserve_retired_controls=Fal
                 run["timing_scope"] += ", reads precomputed signal type and confidence values"
             if case["method"] == "diagnostics.factor_association_exact" and run["role"] == "reference":
                 run["timing_scope"] += ", reads precomputed expected factor-association values"
-            for key in ("version", "build", "binding_route", "reference_role", "reference_id", "recorded_reference_id", "recorded_reference_role"):
+            for key in ("version", "build", "binding_route", "reference_role", "reference_id", "recorded_reference_id", "recorded_reference_role", "input_proof"):
                 if key in observation:
                     run[key] = observation[key]
             if mode == "sdk":

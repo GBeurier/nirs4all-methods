@@ -61,7 +61,8 @@ run_case <- function(item) {
     })
     return(list(status = "ok", folds = folds))
   }
-  evaluation <- if (nzchar(files$x_eval)) matrix_of(files$x_eval, item$eval_rows, item$x_cols) else x
+  eval_cols <- if (is.null(item$eval_cols)) item$x_cols else item$eval_cols
+  evaluation <- if (nzchar(files$x_eval)) matrix_of(files$x_eval, item$eval_rows, eval_cols) else x
   axis <- if (nzchar(files$axis)) read_f64(files$axis) else NULL
   target <- if (nzchar(files$x_target)) matrix_of(files$x_target, item$target_rows, item$x_cols) else NULL
   weights <- if (!is.null(files$sample_weight) && nzchar(files$sample_weight)) read_f64(files$sample_weight) else NULL
@@ -112,7 +113,12 @@ run_case <- function(item) {
     return(result)
   }
   result <- list(status = "ok")
-  if (!is.null(files$external_parameter) && nzchar(files$external_parameter)) {
+  if (operation == "affine_stack_prediction") {
+    affine <- n4m_run(model, x)
+    predictor <- n4m_model_import_linear_predictor(affine$coefficients, drop(affine$intercept),
+                                                   item$source_training_samples)
+    out <- as.matrix(n4m_predict(predictor, evaluation))
+  } else if (!is.null(files$external_parameter) && nzchar(files$external_parameter)) {
     tail <- lapply(request$terminal$params, typed_value)
     names(tail) <- vapply(request$terminal$params, function(p) p$name, character(1))
     pipeline <- n4m_role_pipeline(list(list(method_id = item$method_id, params = params),

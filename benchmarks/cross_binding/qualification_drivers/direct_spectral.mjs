@@ -53,7 +53,7 @@ function refusal(error, kind) {
 function run(item) {
     const files = item.files;
     const x = { data: float64(files.x), rows: item.rows, cols: item.x_cols };
-    const evaluation = files.x_eval ? { data: float64(files.x_eval), rows: item.eval_rows, cols: item.x_cols } : x;
+    const evaluation = files.x_eval ? { data: float64(files.x_eval), rows: item.eval_rows, cols: item.eval_cols ?? item.x_cols } : x;
     const y = files.y ? { data: float64(files.y), rows: item.rows, cols: item.y_cols } : undefined;
     const inputs = {};
     if (files.axis) inputs.axis = float64(files.axis);
@@ -97,7 +97,19 @@ function run(item) {
         }
         let output;
         const result = { status: "ok" };
-        if (item.operation === "augment") {
+        if (item.operation === "affine_stack_prediction") {
+            const affine = model.run(x);
+            const context = api.Context.create();
+            let predictor;
+            try {
+                predictor = api.NativeModel.fromLinearPredictor(context, affine.coefficients,
+                    affine.intercept.data, item.source_training_samples);
+                output = predictor.predict(evaluation);
+            } finally {
+                predictor?.destroy();
+                context.destroy();
+            }
+        } else if (item.operation === "augment") {
             output = model.augment(x, inputs.axis);
         } else {
             const classifier = ["predict_labels", "decision_scores", "predict_probabilities"].includes(item.operation);

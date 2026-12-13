@@ -25,6 +25,7 @@ import json
 import os
 import struct
 import subprocess
+import sys
 from functools import cache
 from pathlib import Path
 from time import perf_counter
@@ -225,6 +226,8 @@ def host_argv(family: str, settings: dict, request: Path, out: Path, drivers: di
         }
         return [f"{home}/bin/Rscript", "--vanilla", str(DRIVERS / drivers["r"]), str(request), str(out)], env
     env |= {"N4M_LIBRARY_PATH": str(library), "N4M_LIB_PATH": str(library)}
+    if family == "python":
+        return [sys.executable, str(DRIVERS / drivers["python"]), str(request), str(out)], env
     return [str(settings[family.replace("-", "_")]), str(request), str(out)], env
 
 

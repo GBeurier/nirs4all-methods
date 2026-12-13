@@ -13,7 +13,7 @@ use n4m::{
     roles::{
         run_procedure, Estimator, FitInputs, MethodResult, Params, ResultEntryKind, RolePipeline,
     },
-    Context, Matrix, MatrixRef,
+    Context, Matrix, MatrixRef, Model,
 };
 use serde_json::{json, Value};
 
@@ -131,6 +131,9 @@ fn run_case(ctx: &Context, case: &Value, terminal: &Value) -> Result<Value, Box<
     let rows = case["rows"].as_u64().ok_or("rows")? as usize;
     let cols = case["x_cols"].as_u64().ok_or("x_cols")? as usize;
     let eval_rows = case["eval_rows"].as_u64().ok_or("eval_rows")? as usize;
+    let eval_cols = case["eval_cols"]
+        .as_u64()
+        .map_or(cols, |value| value as usize);
     let target_rows = case["target_rows"].as_u64().ok_or("target_rows")? as usize;
     let y_cols = case["y_cols"].as_u64().ok_or("y_cols")? as usize;
     let x_data = read_f64(case["files"]["x"].as_str().ok_or("x file")?)?;
@@ -262,13 +265,31 @@ fn run_case(ctx: &Context, case: &Value, terminal: &Value) -> Result<Value, Box<
         let mut pipeline =
             RolePipeline::new(ctx, &[(method, Some(&params)), (terminal_id, Some(&tail))])?;
         pipeline.fit(ctx, &inputs.external_parameter(&external))?;
-        let evaluation = MatrixRef::row_major(&eval_data, eval_rows, cols)?;
+        let evaluation = MatrixRef::row_major(&eval_data, eval_rows, eval_cols)?;
         let values = optional(case, "evaluate_parameter")?.ok_or("missing evaluation parameter")?;
         pipeline.transform_with_inputs(
             ctx,
             &FitInputs::new(evaluation).external_parameter(&values),
             None,
         )
+    } else if case["operation"] == "affine_stack_prediction" {
+        let affine = run_procedure(ctx, method, Some(&params), &inputs)?;
+        let coefficients = affine.double_matrix("coefficients")?;
+        let intercept = affine.double_matrix("intercept")?;
+        let samples = usize::try_from(
+            case["source_training_samples"]
+                .as_u64()
+                .ok_or("source training samples")?,
+        )?;
+        let predictor = Model::import_linear_predictor(
+            ctx,
+            samples,
+            coefficients.rows,
+            coefficients.cols,
+            &coefficients.data,
+            &intercept.data,
+        )?;
+        predictor.predict(ctx, MatrixRef::row_major(&eval_data, eval_rows, eval_cols)?)
     } else if case["operation"] == "augment" {
         run_procedure(ctx, method, Some(&params), &inputs)
             .and_then(|result| result.double_matrix("X"))
@@ -289,7 +310,7 @@ fn run_case(ctx: &Context, case: &Value, terminal: &Value) -> Result<Value, Box<
             write_f64(&format!("{path}.axis"), &fitted.double_matrix("axis")?.data)?;
             result["axis_unit"] = json!(fitted.string_vector("axis_unit")?);
         }
-        let evaluation = MatrixRef::row_major(&eval_data, eval_rows, cols)?;
+        let evaluation = MatrixRef::row_major(&eval_data, eval_rows, eval_cols)?;
         match case["operation"].as_str() {
             Some("predict") => estimator.predict(ctx, evaluation),
             Some("predict_labels") => {

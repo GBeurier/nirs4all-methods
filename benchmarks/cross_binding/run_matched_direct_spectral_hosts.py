@@ -90,7 +90,7 @@ LABELS = {
     "rust_linked": "Rust crate, linked runtime (roles::Estimator)",
     "rust_dynamic": "Rust crate, dynamic runtime (roles::Estimator)",
 }
-HOST_DRIVERS = {"r": "direct_spectral.R", "js-wasm": "direct_spectral.mjs", "octave": "direct_spectral"}
+HOST_DRIVERS = {"python": "direct_spectral.py", "r": "direct_spectral.R", "js-wasm": "direct_spectral.mjs", "octave": "direct_spectral"}
 TRANSFORM_ROLES = {"transformer", "selector"}
 INPUTS = {"X", "X_eval", "y", "axis", "X_target"}
 # These methods are scored on the orientation of their components, as the receipt does.
@@ -296,6 +296,7 @@ def write_array_request(work: Path, cell: dict, entry: dict, arrays: dict, contr
         "id": cell["scenario"]["id"], "method_id": cell["method"],
         "rows": int(x.shape[0]), "x_cols": int(x.shape[1]),
         "eval_rows": int(arrays["X_eval"].shape[0]) if "X_eval" in arrays else int(x.shape[0]),
+        "eval_cols": int(arrays["X_eval"].shape[1]) if "X_eval" in arrays else int(x.shape[1]),
         "target_rows": int(arrays["X_target"].shape[0]) if "X_target" in arrays else 0,
         "y_cols": int(matrix(arrays["y"]).shape[1]) if "y" in arrays else 0,
         "files": files, "params": typed, "output": str(directory / "output.bin"),

@@ -42,7 +42,9 @@ try
   if isempty(item.files.x_eval)
     Xe = X;
   else
-    Xe = matrix(item.files.x_eval, item.eval_rows, item.x_cols);
+    eval_cols = item.x_cols;
+    if isfield(item, 'eval_cols'), eval_cols = item.eval_cols; end
+    Xe = matrix(item.files.x_eval, item.eval_rows, eval_cols);
   end
   Y = [];
   result.terminal_targets = 'row-index';
@@ -147,7 +149,10 @@ try
     q = at(terminal.params, j);
     if strcmp(q.type, 'double'), tail.(q.name) = hex_to_double(q.bits); else tail.(q.name) = logical(q.bool); end
   end
-  if isfield(item, 'operation') && strcmp(item.operation, 'augment')
+  if isfield(item, 'operation') && strcmp(item.operation, 'affine_stack_prediction')
+    affine = n4m.procedure(item.method_id, X, params);
+    out = n4m.affine_predict(Xe, affine.coefficients, affine.intercept, item.source_training_samples);
+  elseif isfield(item, 'operation') && strcmp(item.operation, 'augment')
     if isfield(item, 'sdk_recipe')
       addpath(item.sdk_path);
       controllers = containers.Map();
