@@ -1473,6 +1473,126 @@ void test_bounded_parameters(n4m_context_t* ctx, Inputs& in) {
     }
 }
 
+// Copy every resolved parameter of `from` as an explicit value, as a binding
+// does when it re-sends get_params or an imported state's parameters.
+n4m_params_t* explicit_copy(n4m_context_t* ctx, int32_t index, const n4m_params_t* from) {
+    n4m_method_info_v1_t info{};
+    info.struct_size = sizeof(info);
+    CHECK(n4m_method_info_v1(index, &info) == N4M_OK);
+    n4m_params_t* to = nullptr;
+    CHECK(n4m_params_create(ctx, index, &to) == N4M_OK);
+    for (int32_t p = 0; p < info.n_params; ++p) {
+        n4m_param_info_v1_t param{};
+        param.struct_size = sizeof(param);
+        CHECK(n4m_method_param_info_v1(index, p, &param) == N4M_OK);
+        int64_t count = 0;
+        const bool floating = param.type == N4M_METHOD_PARAM_DOUBLE ||
+                              param.type == N4M_METHOD_PARAM_DOUBLE_ARRAY;
+        const bool array = param.type == N4M_METHOD_PARAM_INT_ARRAY ||
+                           param.type == N4M_METHOD_PARAM_DOUBLE_ARRAY;
+        if (floating) {
+            if (n4m_params_get_double(from, param.name, nullptr, 0, &count) != N4M_OK) continue;
+            std::vector<double> values(static_cast<size_t>(count));
+            CHECK(n4m_params_get_double(from, param.name, values.data(), count, &count) == N4M_OK);
+            if (!array && count != 1) continue;  // optional scalar left unset
+            CHECK((array ? n4m_params_set_double_array(to, param.name, values.data(), count)
+                         : n4m_params_set_double(to, param.name, values[0])) == N4M_OK);
+        } else {
+            if (n4m_params_get_int(from, param.name, nullptr, 0, &count) != N4M_OK) continue;
+            std::vector<int64_t> values(static_cast<size_t>(count));
+            CHECK(n4m_params_get_int(from, param.name, values.data(), count, &count) == N4M_OK);
+            if (!array && count != 1) continue;
+            n4m_status_t st = N4M_OK;
+            if (array) {
+                st = n4m_params_set_int_array(to, param.name, values.data(), count);
+            } else if (param.type == N4M_METHOD_PARAM_ENUM) {
+                st = n4m_params_set_enum(to, param.name, param.choices[values[0]]);
+            } else if (param.type == N4M_METHOD_PARAM_BOOL) {
+                st = n4m_params_set_bool(to, param.name, static_cast<int32_t>(values[0]));
+            } else {
+                st = n4m_params_set_int(to, param.name, values[0]);
+            }
+            CHECK(st == N4M_OK);
+        }
+    }
+    return to;
+}
+
+// Resolved parameters round-trip through validation for every enum choice of
+// every method, including parameters inactive under that choice (they are
+// re-sent at their default). A non-default inactive value stays refused.
+void test_resolved_params_round_trip(n4m_context_t* ctx, const Inputs& inputs) {
+    int32_t n_methods = 0;
+    CHECK(n4m_method_count(&n_methods) == N4M_OK);
+    for (int32_t index = 0; index < n_methods; ++index) {
+        n4m_method_info_v1_t info{};
+        info.struct_size = sizeof(info);
+        CHECK(n4m_method_info_v1(index, &info) == N4M_OK);
+        current_ = info.method_id;
+        for (int32_t p = 0; p < info.n_params; ++p) {
+            n4m_param_info_v1_t param{};
+            param.struct_size = sizeof(param);
+            CHECK(n4m_method_param_info_v1(index, p, &param) == N4M_OK);
+            if (param.type != N4M_METHOD_PARAM_ENUM) continue;
+            for (int32_t c = 0; c < param.n_choices; ++c) {
+                current_ = std::string(info.method_id) + " " + param.name + "=" + param.choices[c];
+                n4m_params_t* raw = nullptr;
+                CHECK(n4m_params_create(ctx, index, &raw) == N4M_OK);
+                std::unique_ptr<n4m_params_t, decltype(&n4m_params_destroy)> chosen(
+                    raw, n4m_params_destroy);
+                CHECK(n4m_params_set_enum(chosen.get(), param.name, param.choices[c]) == N4M_OK);
+                if (n4m_params_validate(ctx, chosen.get()) != N4M_OK) continue;  // required params
+                std::unique_ptr<n4m_params_t, decltype(&n4m_params_destroy)> resent(
+                    explicit_copy(ctx, index, chosen.get()), n4m_params_destroy);
+                CHECK(n4m_params_validate(ctx, resent.get()) == N4M_OK);
+            }
+        }
+    }
+
+    // selection.cars under the libPLS profile: top_k is inactive. Fit, export,
+    // import, read the imported parameters and create a new estimator from them.
+    current_ = "selection.cars round trip";
+    int32_t index = -1;
+    CHECK(n4m_method_find("selection.cars", &index) == N4M_OK);
+    n4m_params_t* raw = nullptr;
+    CHECK(n4m_params_create(ctx, index, &raw) == N4M_OK);
+    std::unique_ptr<n4m_params_t, decltype(&n4m_params_destroy)> params(raw, n4m_params_destroy);
+    CHECK(n4m_params_set_enum(params.get(), "profile", "libpls") == N4M_OK);
+    CHECK(n4m_params_set_int(params.get(), "top_k", 3) == N4M_OK);  // non-default
+    CHECK(n4m_params_validate(ctx, params.get()) == N4M_ERR_INVALID_ARGUMENT);
+    CHECK(std::string(n4m_context_last_error(ctx)).find("'top_k' is inactive") != std::string::npos);
+    CHECK(n4m_params_create(ctx, index, &raw) == N4M_OK);
+    params.reset(raw);
+    CHECK(n4m_params_set_enum(params.get(), "profile", "libpls") == N4M_OK);
+    n4m_estimator_t* est = nullptr;
+    CHECK(n4m_estimator_create(ctx, "selection.cars", params.get(), &est) == N4M_OK);
+    std::unique_ptr<n4m_estimator_t, decltype(&n4m_estimator_destroy)> fitted(
+        est, n4m_estimator_destroy);
+    n4m_fit_inputs_v1_t fit{};
+    fit.struct_size = sizeof(fit);
+    fit.X = &inputs.X;
+    fit.Y = &inputs.Y;
+    CHECK(n4m_estimator_fit(ctx, fitted.get(), &fit) == N4M_OK);
+    const std::vector<unsigned char> bytes = export_bytes(ctx, fitted.get());
+    n4m_estimator_t* imported_raw = nullptr;
+    CHECK(n4m_estimator_import_from_buffer(ctx, bytes.data(), bytes.size(), &imported_raw) == N4M_OK);
+    std::unique_ptr<n4m_estimator_t, decltype(&n4m_estimator_destroy)> imported(
+        imported_raw, n4m_estimator_destroy);
+    n4m_params_t* copy = nullptr;
+    CHECK(n4m_estimator_get_params(ctx, imported.get(), &copy) == N4M_OK);
+    std::unique_ptr<n4m_params_t, decltype(&n4m_params_destroy)> imported_params(
+        copy, n4m_params_destroy);
+    std::unique_ptr<n4m_params_t, decltype(&n4m_params_destroy)> resent(
+        explicit_copy(ctx, index, imported_params.get()), n4m_params_destroy);
+    n4m_estimator_t* recreated = nullptr;
+    CHECK(n4m_estimator_create(ctx, "selection.cars", imported_params.get(), &recreated) ==
+          N4M_OK);
+    n4m_estimator_destroy(recreated);
+    recreated = nullptr;
+    CHECK(n4m_estimator_create(ctx, "selection.cars", resent.get(), &recreated) == N4M_OK);
+    n4m_estimator_destroy(recreated);
+}
+
 // ABI 2.14 parameter descriptors: the 2.13 layout stays accepted, recorded
 // parameters are flagged, and seeds are optional (no published default).
 void test_profile_activity(n4m_context_t* ctx, const Inputs& inputs) {
@@ -1483,13 +1603,15 @@ void test_profile_activity(n4m_context_t* ctx, const Inputs& inputs) {
         n4m_params_t* raw = nullptr;
         CHECK(n4m_params_create(ctx, index, &raw) == N4M_OK);
         std::unique_ptr<n4m_params_t, decltype(&n4m_params_destroy)> params(raw, n4m_params_destroy);
-        CHECK(n4m_params_set_int(params.get(), "top_k", 0) == N4M_OK);
+        CHECK(n4m_params_set_int(params.get(), "top_k", 0) == N4M_OK);  // the default
+        CHECK(n4m_params_validate(ctx, params.get()) == N4M_OK);
+        CHECK(n4m_params_set_int(params.get(), "top_k", 3) == N4M_OK);
         CHECK(n4m_params_validate(ctx, params.get()) == N4M_ERR_INVALID_ARGUMENT);
         CHECK(std::string(n4m_context_last_error(ctx)).find("'top_k' is inactive") != std::string::npos);
 
         CHECK(n4m_params_set_enum(params.get(), "profile", "auswahl_0_9") == N4M_OK);
         CHECK(n4m_params_validate(ctx, params.get()) == N4M_OK);
-        CHECK(n4m_params_set_int(params.get(), "validation_fold", -1) == N4M_OK);
+        CHECK(n4m_params_set_int(params.get(), "validation_fold", 0) == N4M_OK);
         n4m_estimator_t* invalid = nullptr;
         CHECK(n4m_estimator_create(ctx, id, params.get(), &invalid) == N4M_ERR_INVALID_ARGUMENT);
         CHECK(invalid == nullptr);
@@ -2838,6 +2960,7 @@ int main() {
     run([&] { test_input_views(ctx, in); });
     run([&] { test_param_descriptors(); });
     run([&] { test_profile_activity(ctx, in); });
+    run([&] { test_resolved_params_round_trip(ctx, in); });
     run([&] { test_bounded_parameters(ctx, in); });
     run([&] { test_mb_pls_role_is_canonical(ctx); });
     run([&] { test_kernel_pls_saturated_sigmoid(ctx); });

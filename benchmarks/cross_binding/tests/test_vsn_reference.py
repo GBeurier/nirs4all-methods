@@ -179,7 +179,8 @@ def test_defaults_and_refusals():
         fitted.transform(np.full_like(QUERY, np.inf))
     with pytest.raises((N4MError, ValueError)):
         fitted.transform(np.ones_like(QUERY))
-    with pytest.raises(TypeError, match="CorrelationWeightedSNV"):
+    # The historical eps estimator is CorrelationWeightedSNV (see CHANGELOG).
+    with pytest.raises(TypeError, match="eps"):
         roles.VariableSortingNormalization(eps=0.25)
 
 

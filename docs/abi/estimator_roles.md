@@ -13,6 +13,12 @@ same native implementation. A direct C procedure can also appear in the catalog.
    the input, the parameter and the values that require it. For example,
    `preprocessing.orthogonalization.epo` requires `y` when `differences` is
    `regression` (its default) and not in `groups` mode.
+   A parameter can apply to some choices of an enum only: its manifest entry
+   carries `active_when` (`{"parameter", "values"}`). A value different from
+   the default is refused when the controlling enum has another choice; the
+   default is always accepted, so the resolved parameters returned by
+   `n4m_estimator_get_params` recreate the estimator unchanged. For example,
+   `selection.cars` accepts `top_k` only with `profile=native`.
 2. Create the estimator with `n4m_estimator_create` and fit it with
    `n4m_estimator_fit`. Supply the required targets and fit only on training rows.
 3. Apply a supported operation to new sample rows. A failed refit preserves the

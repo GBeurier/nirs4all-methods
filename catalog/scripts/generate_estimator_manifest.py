@@ -273,6 +273,7 @@ def load_specs() -> list[dict[str, Any]]:
                 "inputs": {k: str(v) for k, v in inputs.items()},
                 "params": params,
                 "conditions": conditions,
+                "former_ids": [i for i in doc.get("legacy_ids") or [] if i != method_id],
             }
         )
     return specs
@@ -389,8 +390,16 @@ def render(specs: list[dict[str, Any]]) -> str:
             if s["kind"] == "estimator"
             else f"nullptr, &run_{s['adapter']}"
         )
-        if s["conditions"]:
-            entry += f", kConditions_{ident}, {len(s['conditions'])}"
+        if s["conditions"] or s["former_ids"]:
+            entry += (
+                f", kConditions_{ident}, {len(s['conditions'])}"
+                if s["conditions"]
+                else ", nullptr, 0"
+            )
+        if len(s["former_ids"]) > 1:
+            raise ManifestError(f"{s['method_id']}: at most one reused legacy id")
+        if s["former_ids"]:
+            entry += f", {c_string(s['former_ids'][0])}"
         out.append(
             f"    {{{c_string(s['method_id'])}, {c_string(s['fq_name'])}, {KINDS[s['kind']]}, {roles}, "
             f"{params}, {len(s['params'])}, {{{inputs}}}, {c_string(s['state'])}, {entry}}},"

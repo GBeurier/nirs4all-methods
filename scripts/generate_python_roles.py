@@ -215,8 +215,6 @@ def render(manifest: dict) -> str:
         out.append(doc + '"""')
         out.append("")
         out.append(f"    _method_id = {literal(m['method_id'])}")
-        if m["method_id"] == "preprocessing.scatter.vsn":
-            out.append("    eps = None")
         if params:
             out.append("    _param_types: ClassVar[dict[str, str]] = {")
             out += [
@@ -225,14 +223,6 @@ def render(manifest: dict) -> str:
             out.append("    }")
         else:
             out.append("    _param_types: ClassVar[dict[str, str]] = {}")
-        conditional = [p for p in params if p.get("active_when")]
-        if conditional:
-            out.append("    _conditional_defaults: ClassVar[dict[str, object]] = {")
-            out += [
-                f"        {literal(p['name'])}: {literal(default_value(p))},"
-                for p in conditional
-            ]
-            out.append("    }")
         enums = [
             (p["name"], tuple(p["choices"])) for p in params if p["type"] == "enum"
         ]
@@ -247,20 +237,8 @@ def render(manifest: dict) -> str:
         if params:
             out += ["    def __init__(", "        self,", "        *,"]
             # Array defaults are tuples: immutable, as scikit-learn expects.
-            out += [
-                f"        {p['name']}={literal(None if p.get('active_when') else default_value(p))},"
-                for p in params
-            ]
-            if m["method_id"] == "preprocessing.scatter.vsn":
-                out.append("        eps=None,")
+            out += [f"        {p['name']}={literal(default_value(p))}," for p in params]
             out.append("    ) -> None:")
-            if m["method_id"] == "preprocessing.scatter.vsn":
-                out += [
-                    "        if eps is not None:",
-                    "            raise TypeError(",
-                    '                "Use CorrelationWeightedSNV(eps=...) for the historical method."',
-                    "            )",
-                ]
         else:
             out += ["    def __init__(self) -> None:", "        pass"]
         for p in params:

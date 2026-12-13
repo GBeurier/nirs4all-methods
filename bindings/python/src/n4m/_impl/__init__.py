@@ -23,7 +23,6 @@ from .advanced import (
     RobustDirectStandardization,
     ScoreAugmentedProjectionStandardization,
     SlopeBiasCorrection,
-    VariableSortingNormalization,
     VarianceFilter,
     WeightedSNV,
 )
@@ -360,7 +359,6 @@ __all__ = [
     "ToAbsorbance",
     "TruncatedPeakAugmenter",
     "UnsharpMask",
-    "VariableSortingNormalization",
     "VarianceFilter",
     "WavelengthShift",
     "WavelengthStretch",

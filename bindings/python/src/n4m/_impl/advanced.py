@@ -252,31 +252,6 @@ class WeightedSNV(_HandleEstimator):
         return self.fit(X, y).transform(X)
 
 
-class _LegacyVariableSortingNormalization(WeightedSNV):
-    """Historical correlation-weighted SNV for private compatibility callers."""
-
-    _C_PREFIX = "n4m_transform_vsn"
-
-    def __init__(self, eps: float = 1e-12):
-        super().__init__(weights=None, eps=eps)
-
-    def _create_handle(self):
-        return _new_handle(self._C_PREFIX, ctypes.c_double(self.eps))
-
-    def fit(self, X, y=None):
-        X = as_f64_2d(X)
-        check(
-            lib.n4m_transform_vsn_fit(self._ensure_handle(), numpy_to_view(X)),
-            "n4m_transform_vsn_fit",
-        )
-        self.n_features_in_ = X.shape[1]
-        self._fitted = True
-        return self
-
-
-VariableSortingNormalization = _LegacyVariableSortingNormalization
-
-
 class PiecewiseSNV(_HandleEstimator):
     """Apply SNV independently inside fixed wavelength intervals."""
 
@@ -606,7 +581,6 @@ __all__ = [
     "RobustDirectStandardization",
     "ScoreAugmentedProjectionStandardization",
     "SlopeBiasCorrection",
-    "VariableSortingNormalization",
     "VarianceFilter",
     "WeightedSNV",
 ]

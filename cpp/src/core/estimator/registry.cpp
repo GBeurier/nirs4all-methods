@@ -2,6 +2,7 @@
 //
 // Compiled method manifest and typed parameter storage.
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -129,6 +130,23 @@ n4m_status_t Params::set_enum(const char* name, const char* choice) {
     return N4M_ERR_INVALID_ARGUMENT;
 }
 
+bool Params::at_default(std::int32_t index) const noexcept {
+    const ParamSpec& p = spec_->params[index];
+    const ParamValue& v = values_[static_cast<std::size_t>(index)];
+    if (!v.set) return true;
+    if (!p.has_default) return false;
+    const auto n = static_cast<std::size_t>(p.default_length);
+    if (is_int_type(p.type)) {
+        return v.ints.size() == n && std::equal(v.ints.begin(), v.ints.end(), p.default_int);
+    }
+    if (v.doubles.size() != n) return false;
+    for (std::size_t k = 0; k < n; ++k) {
+        const double a = v.doubles[k], b = p.default_double[k];
+        if (a != b && !(std::isnan(a) && std::isnan(b))) return false;
+    }
+    return true;
+}
+
 n4m_status_t Params::validate(n4m_context_t* ctx, const char* step) const noexcept {
     const char* prefix = step == nullptr ? "" : step;
     const char* sep = step == nullptr ? "" : ": ";
@@ -139,7 +157,11 @@ n4m_status_t Params::validate(n4m_context_t* ctx, const char* step) const noexce
             if (ctx) ctx->set_errorf("%s%smissing required parameter '%s'", prefix, sep, param.name);
             return N4M_ERR_INVALID_ARGUMENT;
         }
-        if (param.active_parameter < 0) continue;
+        // An inactive parameter at its default carries no information: the
+        // resolved parameters of an estimator (n4m_estimator_get_params, N4ME
+        // import) therefore round-trip through create. Only an explicit
+        // non-default value under a profile that ignores it is refused.
+        if (param.active_parameter < 0 || at_default(i)) continue;
         const auto control = static_cast<std::size_t>(param.active_parameter);
         const ParamSpec& controller = spec_->params[control];
         const ParamValue& value = values_[control];

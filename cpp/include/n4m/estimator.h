@@ -281,7 +281,12 @@ typedef struct n4m_fit_inputs_v1_t {
 
 typedef struct n4m_estimator_s n4m_estimator_t;
 
-/* params may be NULL (all defaults). The estimator copies params. */
+/* params may be NULL (all defaults). The estimator copies params. A
+ * parameter whose manifest entry carries "active_when" accepts a value other
+ * than its default only for the listed choices of its controlling enum
+ * (N4M_ERR_INVALID_ARGUMENT names it as inactive otherwise); its default is
+ * always accepted, so the parameters returned by n4m_estimator_get_params
+ * recreate the estimator. */
 N4M_API n4m_status_t n4m_estimator_create(n4m_context_t* ctx, const char* method_id,
                                           const n4m_params_t* params,
                                           n4m_estimator_t** out);

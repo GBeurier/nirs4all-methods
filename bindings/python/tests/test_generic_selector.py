@@ -125,13 +125,13 @@ def test_every_catalog_selector_routes_all_manifest_parameter_names():
 
 
 @pytest.mark.parametrize(("method", "params", "inactive"), [
-    ("selection.spa", {"top_k": 0}, "top_k"),
-    ("selection.spa", {"profile": "auswahl_0_9", "elimination": True}, "elimination"),
-    ("selection.vip_spa", {"cv": 5}, "cv"),
-    ("selection.vip_spa", {"profile": "auswahl_0_9", "vip_threshold": 1.0}, "vip_threshold"),
-    ("selection.cars", {"profile": "carsalgo_0_5", "scale": True}, "scale"),
+    ("selection.spa", {"top_k": 3}, "top_k"),
+    ("selection.spa", {"profile": "auswahl_0_9", "elimination": False}, "elimination"),
+    ("selection.vip_spa", {"cv": 3}, "cv"),
+    ("selection.vip_spa", {"profile": "auswahl_0_9", "vip_threshold": 0.5}, "vip_threshold"),
+    ("selection.cars", {"profile": "carsalgo_0_5", "scale": False}, "scale"),
 ])
-def test_catalog_profile_rejects_explicit_inactive_params(method, params, inactive, samples):
+def test_catalog_profile_rejects_explicit_nondefault_inactive_params(method, params, inactive, samples):
     from n4m import roles
     from n4m._errors import N4MError
 

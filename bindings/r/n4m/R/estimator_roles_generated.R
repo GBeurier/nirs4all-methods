@@ -1263,7 +1263,7 @@ n4m_robust_pls <- function(n_components = 2L, huber_k = 1.345, max_irls_iter = 5
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_weighted_pls <- function(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, profile = "native", ddof = 0L) {
-  .n4m_estimator("models.regularized.weighted_pls", c("regressor"), list(n_components = n_components, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, profile = profile, ddof = if (missing(ddof)) NULL else ddof))
+  .n4m_estimator("models.regularized.weighted_pls", c("regressor"), list(n_components = n_components, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, profile = profile, ddof = ddof))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1329,13 +1329,13 @@ n4m_di_pls <- function(n_components = 2L, di_lambda = 1.0) {
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_ds <- function(profile = "native", n_components = 0L, tol = 1e-08) {
-  .n4m_estimator("models.transfer.ds", c("transformer"), list(profile = profile, n_components = if (missing(n_components)) NULL else n_components, tol = if (missing(tol)) NULL else tol))
+  .n4m_estimator("models.transfer.ds", c("transformer"), list(profile = profile, n_components = n_components, tol = tol))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_pds <- function(window_half_width = 2L, profile = "native", n_components = 2L, scale = TRUE, blend = 0.0) {
-  .n4m_estimator("models.transfer.pds", c("transformer"), list(window_half_width = window_half_width, profile = profile, n_components = if (missing(n_components)) NULL else n_components, scale = if (missing(scale)) NULL else scale, blend = if (missing(blend)) NULL else blend))
+  .n4m_estimator("models.transfer.pds", c("transformer"), list(window_half_width = window_half_width, profile = profile, n_components = n_components, scale = scale, blend = blend))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1413,7 +1413,7 @@ n4m_modpoly <- function(polyorder = 2L, max_iter = 250L, tol = 0.001, reference_
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_rolling_ball <- function(half_window = 20L, smooth_half_window = 0L, edge_mode = "truncate", profile = "fixed_width", channel_half_widths = c(), round_background = TRUE) {
-  .n4m_estimator("preprocessing.baselines.rolling_ball", c("transformer"), list(half_window = if (missing(half_window)) NULL else half_window, smooth_half_window = if (missing(smooth_half_window)) NULL else smooth_half_window, edge_mode = if (missing(edge_mode)) NULL else edge_mode, profile = profile, channel_half_widths = if (missing(channel_half_widths)) NULL else channel_half_widths, round_background = if (missing(round_background)) NULL else round_background))
+  .n4m_estimator("preprocessing.baselines.rolling_ball", c("transformer"), list(half_window = half_window, smooth_half_window = smooth_half_window, edge_mode = edge_mode, profile = profile, channel_half_widths = channel_half_widths, round_background = round_background))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1593,13 +1593,13 @@ n4m_local_centering <- function() {
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_local_snv <- function(window = 11L, pad_mode = "reflect", constant_value = 0.0, profile = "native") {
-  .n4m_estimator("preprocessing.scatter.local_snv", c("transformer"), list(window = window, pad_mode = if (missing(pad_mode)) NULL else pad_mode, constant_value = if (missing(constant_value)) NULL else constant_value, profile = profile))
+  .n4m_estimator("preprocessing.scatter.local_snv", c("transformer"), list(window = window, pad_mode = pad_mode, constant_value = constant_value, profile = profile))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_localized_msc <- function(window_size = 32L, reference = c(), eps = 1e-12, profile = "native") {
-  .n4m_estimator("preprocessing.scatter.localized_msc", c("transformer"), list(window_size = window_size, reference = reference, eps = if (missing(eps)) NULL else eps, profile = profile))
+  .n4m_estimator("preprocessing.scatter.localized_msc", c("transformer"), list(window_size = window_size, reference = reference, eps = eps, profile = profile))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1623,7 +1623,7 @@ n4m_piecewise_snv <- function(window_size = 32L, ddof = 0L, eps = 1e-12, segment
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_robust_snv <- function(with_center = TRUE, with_scale = TRUE, k = 1.4826, profile = "native") {
-  .n4m_estimator("preprocessing.scatter.robust_snv", c("transformer"), list(with_center = with_center, with_scale = with_scale, k = if (missing(k)) NULL else k, profile = profile))
+  .n4m_estimator("preprocessing.scatter.robust_snv", c("transformer"), list(with_center = with_center, with_scale = with_scale, k = k, profile = profile))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1635,7 +1635,7 @@ n4m_snv <- function(with_mean = TRUE, with_std = TRUE, ddof = 0L, zero_spread = 
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_vsn <- function(n_parameters = 2L, n_pairs = 0L, n_iterations = 0L, tolerance = 0.0, weight_power = 1.0, correction = "auto", compat = "paper", seed = 0L, reference = c()) {
-  .n4m_estimator("preprocessing.scatter.vsn", c("transformer"), list(n_parameters = n_parameters, n_pairs = n_pairs, n_iterations = n_iterations, tolerance = tolerance, weight_power = weight_power, correction = correction, compat = compat, seed = seed, reference = if (missing(reference)) NULL else reference))
+  .n4m_estimator("preprocessing.scatter.vsn", c("transformer"), list(n_parameters = n_parameters, n_pairs = n_pairs, n_iterations = n_iterations, tolerance = tolerance, weight_power = weight_power, correction = correction, compat = compat, seed = seed, reference = reference))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1743,7 +1743,7 @@ n4m_wavelet <- function(family = "haar", mode = "periodization") {
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_wavelet_denoise <- function(family = "db4", mode = "periodization", level = 3L, threshold_mode = "soft", noise_estimator = "median", profile = "native") {
-  .n4m_estimator("preprocessing.wavelets.wavelet_denoise", c("transformer"), list(family = family, mode = if (missing(mode)) NULL else mode, level = level, threshold_mode = threshold_mode, noise_estimator = if (missing(noise_estimator)) NULL else noise_estimator, profile = profile))
+  .n4m_estimator("preprocessing.wavelets.wavelet_denoise", c("transformer"), list(family = family, mode = mode, level = level, threshold_mode = threshold_mode, noise_estimator = noise_estimator, profile = profile))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1767,7 +1767,7 @@ n4m_wavelet_svd <- function(family = "haar", mode = "periodization", max_level =
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_bipls <- function(n_components = 2L, n_intervals = 10L, min_intervals = 1L, cv = 3L, profile = "itoolbox", component_selection = "minimum", max_steps = 30L, full_path = FALSE) {
-  .n4m_estimator("selection.bipls", c("selector"), list(n_components = n_components, n_intervals = n_intervals, min_intervals = min_intervals, cv = cv, profile = profile, component_selection = if (missing(component_selection)) NULL else component_selection, max_steps = if (missing(max_steps)) NULL else max_steps, full_path = if (missing(full_path)) NULL else full_path))
+  .n4m_estimator("selection.bipls", c("selector"), list(n_components = n_components, n_intervals = n_intervals, min_intervals = min_intervals, cv = cv, profile = profile, component_selection = component_selection, max_steps = max_steps, full_path = full_path))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1779,7 +1779,7 @@ n4m_bve <- function(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed 
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_cars <- function(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, profile = "libpls", top_k = 0L, scale = TRUE, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L) {
-  .n4m_estimator("selection.cars", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = if (missing(pretreatment)) NULL else pretreatment, n_runs = if (missing(n_runs)) NULL else n_runs, lv_rule = if (missing(lv_rule)) NULL else lv_rule, cv_order = if (missing(cv_order)) NULL else cv_order, seed = seed, profile = profile, top_k = if (missing(top_k)) NULL else top_k, scale = if (missing(scale)) NULL else scale, n_sample_runs = if (missing(n_sample_runs)) NULL else n_sample_runs, n_cars_runs = if (missing(n_cars_runs)) NULL else n_cars_runs, fit_samples_ratio = if (missing(fit_samples_ratio)) NULL else fit_samples_ratio, max_iter = if (missing(max_iter)) NULL else max_iter, n_monte_carlo = if (missing(n_monte_carlo)) NULL else n_monte_carlo))
+  .n4m_estimator("selection.cars", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, n_runs = n_runs, lv_rule = lv_rule, cv_order = cv_order, seed = seed, profile = profile, top_k = top_k, scale = scale, n_sample_runs = n_sample_runs, n_cars_runs = n_cars_runs, fit_samples_ratio = fit_samples_ratio, max_iter = max_iter, n_monte_carlo = n_monte_carlo))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1797,7 +1797,7 @@ n4m_enpls_fs <- function(top_k = NULL, max_components = 0L, cv_folds = 5L, n_run
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_ga <- function(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L, profile = "leardi", genalg_population_size = 100L, generations = 5L, zero_to_one_ratio = 10L, retain_mutated_fitness = FALSE) {
-  .n4m_estimator("selection.ga", c("selector"), list(autoscaling = if (missing(autoscaling)) NULL else autoscaling, n_deletion_groups = if (missing(n_deletion_groups)) NULL else n_deletion_groups, population_size = if (missing(population_size)) NULL else population_size, initial_variables_mean = if (missing(initial_variables_mean)) NULL else initial_variables_mean, max_variables = if (missing(max_variables)) NULL else max_variables, mutation_probability = if (missing(mutation_probability)) NULL else mutation_probability, crossover_probability = if (missing(crossover_probability)) NULL else crossover_probability, backward_frequency = if (missing(backward_frequency)) NULL else backward_frequency, n_runs = if (missing(n_runs)) NULL else n_runs, max_components = if (missing(max_components)) NULL else max_components, n_evaluations = if (missing(n_evaluations)) NULL else n_evaluations, seed = seed, profile = profile, genalg_population_size = if (missing(genalg_population_size)) NULL else genalg_population_size, generations = if (missing(generations)) NULL else generations, zero_to_one_ratio = if (missing(zero_to_one_ratio)) NULL else zero_to_one_ratio, retain_mutated_fitness = if (missing(retain_mutated_fitness)) NULL else retain_mutated_fitness))
+  .n4m_estimator("selection.ga", c("selector"), list(autoscaling = autoscaling, n_deletion_groups = n_deletion_groups, population_size = population_size, initial_variables_mean = initial_variables_mean, max_variables = max_variables, mutation_probability = mutation_probability, crossover_probability = crossover_probability, backward_frequency = backward_frequency, n_runs = n_runs, max_components = max_components, n_evaluations = n_evaluations, seed = seed, profile = profile, genalg_population_size = genalg_population_size, generations = generations, zero_to_one_ratio = zero_to_one_ratio, retain_mutated_fitness = retain_mutated_fitness))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1809,7 +1809,7 @@ n4m_interval <- function(interval_size = 32L, step = 0L) {
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_interval_select <- function(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, profile = "itoolbox", component_selection = "minimum", max_steps = 1L, full_path = FALSE) {
-  .n4m_estimator("selection.interval_select", c("selector"), list(n_components = n_components, interval_width = interval_width, interval_step = interval_step, cv = cv, profile = profile, component_selection = if (missing(component_selection)) NULL else component_selection, max_steps = if (missing(max_steps)) NULL else max_steps, full_path = if (missing(full_path)) NULL else full_path))
+  .n4m_estimator("selection.interval_select", c("selector"), list(n_components = n_components, interval_width = interval_width, interval_step = interval_step, cv = cv, profile = profile, component_selection = component_selection, max_steps = max_steps, full_path = full_path))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1821,7 +1821,7 @@ n4m_ipw <- function(n_components = 10L, n_iterations = 10L, threshold = 0.01, sc
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_irf <- function(n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L, profile = "libpls", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 5L, scale = TRUE, n_intervals_to_select = 1L) {
-  .n4m_estimator("selection.irf", c("selector"), list(n_components = n_components, pretreatment = if (missing(pretreatment)) NULL else pretreatment, n_iterations = n_iterations, window_size = window_size, initial_intervals = initial_intervals, seed = seed, profile = profile, variance_factor = if (missing(variance_factor)) NULL else variance_factor, subset_expansion_factor = if (missing(subset_expansion_factor)) NULL else subset_expansion_factor, acceptance_factor = if (missing(acceptance_factor)) NULL else acceptance_factor, cv = if (missing(cv)) NULL else cv, scale = if (missing(scale)) NULL else scale, n_intervals_to_select = if (missing(n_intervals_to_select)) NULL else n_intervals_to_select))
+  .n4m_estimator("selection.irf", c("selector"), list(n_components = n_components, pretreatment = pretreatment, n_iterations = n_iterations, window_size = window_size, initial_intervals = initial_intervals, seed = seed, profile = profile, variance_factor = variance_factor, subset_expansion_factor = subset_expansion_factor, acceptance_factor = acceptance_factor, cv = cv, scale = scale, n_intervals_to_select = n_intervals_to_select))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1839,7 +1839,7 @@ n4m_pso <- function(n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_random_frog <- function(top_k = NULL, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, seed = 0L, profile = "libpls", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 5L, scale = TRUE, legacy_coefficient_order = FALSE) {
-  .n4m_estimator("selection.random_frog", c("selector"), list(top_k = top_k, n_components = n_components, pretreatment = if (missing(pretreatment)) NULL else pretreatment, n_iterations = n_iterations, initial_size = initial_size, seed = seed, profile = profile, variance_factor = if (missing(variance_factor)) NULL else variance_factor, subset_expansion_factor = if (missing(subset_expansion_factor)) NULL else subset_expansion_factor, acceptance_factor = if (missing(acceptance_factor)) NULL else acceptance_factor, cv = if (missing(cv)) NULL else cv, scale = if (missing(scale)) NULL else scale, legacy_coefficient_order = if (missing(legacy_coefficient_order)) NULL else legacy_coefficient_order))
+  .n4m_estimator("selection.random_frog", c("selector"), list(top_k = top_k, n_components = n_components, pretreatment = pretreatment, n_iterations = n_iterations, initial_size = initial_size, seed = seed, profile = profile, variance_factor = variance_factor, subset_expansion_factor = subset_expansion_factor, acceptance_factor = acceptance_factor, cv = cv, scale = scale, legacy_coefficient_order = legacy_coefficient_order))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1875,7 +1875,7 @@ n4m_sipls <- function(n_components = 2L, interval_width = 10L, combination_size 
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_spa <- function(validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, profile = "authors", top_k = 0L, n_components = 2L, cv = 5L, scale = TRUE) {
-  .n4m_estimator("selection.spa", c("selector"), list(validation_fold = if (missing(validation_fold)) NULL else validation_fold, m_min = if (missing(m_min)) NULL else m_min, m_max = if (missing(m_max)) NULL else m_max, autoscaling = if (missing(autoscaling)) NULL else autoscaling, elimination = if (missing(elimination)) NULL else elimination, profile = profile, top_k = if (missing(top_k)) NULL else top_k, n_components = if (missing(n_components)) NULL else n_components, cv = if (missing(cv)) NULL else cv, scale = if (missing(scale)) NULL else scale))
+  .n4m_estimator("selection.spa", c("selector"), list(validation_fold = validation_fold, m_min = m_min, m_max = m_max, autoscaling = autoscaling, elimination = elimination, profile = profile, top_k = top_k, n_components = n_components, cv = cv, scale = scale))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1893,7 +1893,7 @@ n4m_stability <- function(top_k = NULL, n_components = 2L, pretreatment = "cente
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_swpa_pls <- function(n_components = 2L, n_runs = 1000L, window_size = 0L, ratio = 0.75, alpha = 0.05, profile = "li", legacy_selection = FALSE, seed = 0L) {
-  .n4m_estimator("selection.swpa_pls", c("selector"), list(n_components = n_components, n_runs = n_runs, window_size = window_size, ratio = ratio, alpha = alpha, profile = profile, legacy_selection = if (missing(legacy_selection)) NULL else legacy_selection, seed = seed))
+  .n4m_estimator("selection.swpa_pls", c("selector"), list(n_components = n_components, n_runs = n_runs, window_size = window_size, ratio = ratio, alpha = alpha, profile = profile, legacy_selection = legacy_selection, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1905,7 +1905,7 @@ n4m_t2 <- function(n_components = 10L, alpha_thresholds = c(0.2, 0.15, 0.1, 0.05
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_uve <- function(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = -1L, cv = 0L, profile = "centner", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0) {
-  .n4m_estimator("selection.uve", c("selector"), list(n_components = n_components, noise_features = if (missing(noise_features)) NULL else noise_features, noise_scale = if (missing(noise_scale)) NULL else noise_scale, noise_seed = noise_seed, min_features = min_features, cv = if (missing(cv)) NULL else cv, profile = profile, n_runs = if (missing(n_runs)) NULL else n_runs, ratio = if (missing(ratio)) NULL else ratio, stability_threshold = if (missing(stability_threshold)) NULL else stability_threshold))
+  .n4m_estimator("selection.uve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed, min_features = min_features, cv = cv, profile = profile, n_runs = n_runs, ratio = ratio, stability_threshold = stability_threshold))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1917,13 +1917,13 @@ n4m_variable_select <- function(top_k = NULL, n_components = 2L, rank_method = "
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_vip_spa <- function(n_components = 2L, vip_threshold = 1.0, validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, profile = "vip_then_authors_spa", top_k = 0L, cv = 5L, scale = TRUE) {
-  .n4m_estimator("selection.vip_spa", c("selector"), list(n_components = n_components, vip_threshold = if (missing(vip_threshold)) NULL else vip_threshold, validation_fold = if (missing(validation_fold)) NULL else validation_fold, m_min = if (missing(m_min)) NULL else m_min, m_max = if (missing(m_max)) NULL else m_max, autoscaling = if (missing(autoscaling)) NULL else autoscaling, elimination = if (missing(elimination)) NULL else elimination, profile = profile, top_k = if (missing(top_k)) NULL else top_k, cv = if (missing(cv)) NULL else cv, scale = if (missing(scale)) NULL else scale))
+  .n4m_estimator("selection.vip_spa", c("selector"), list(n_components = n_components, vip_threshold = vip_threshold, validation_fold = validation_fold, m_min = m_min, m_max = m_max, autoscaling = autoscaling, elimination = elimination, profile = profile, top_k = top_k, cv = cv, scale = scale))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
 n4m_vissa <- function(n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L, profile = "libpls", top_k = 0L, scale = TRUE, max_iter = 100L) {
-  .n4m_estimator("selection.vissa", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = if (missing(pretreatment)) NULL else pretreatment, n_submodels = n_submodels, ratio = ratio, seed = seed, profile = profile, top_k = if (missing(top_k)) NULL else top_k, scale = if (missing(scale)) NULL else scale, max_iter = if (missing(max_iter)) NULL else max_iter))
+  .n4m_estimator("selection.vissa", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, n_submodels = n_submodels, ratio = ratio, seed = seed, profile = profile, top_k = top_k, scale = scale, max_iter = max_iter))
 }
 
 #' @rdname n4m_estimator_role_constructors

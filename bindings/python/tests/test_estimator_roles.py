@@ -100,11 +100,7 @@ def active_params(cls, params):
 
 
 def reference_params(est):
-    params = est.get_params()
-    for key, default in est._conditional_defaults.items():
-        if params[key] is None:
-            params[key] = default
-    return active_params(type(est), effective(params))
+    return active_params(type(est), effective(est.get_params()))
 
 
 def build(cls):

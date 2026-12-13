@@ -26,8 +26,11 @@ argument list.
   semantic draws. Weight getters copy into caller buffers. The five
   historical `n4m_transform_vsn_*` symbols keep their correlation-weighted
   SNV behavior and belong to `preprocessing.scatter.correlation_weighted_snv`.
-  N4ME recognizes historical VSN by its lone `eps` parameter and restores
-  the correlation estimator. Re-export uses its new catalog ID. Published
+  N4ME import resolves a former method ID generically: when the named method
+  does not declare the payload's parameters, the method whose catalog
+  `legacy_ids` lists that ID and declares them is used. Historical VSN states
+  (lone `eps`) thus restore the correlation estimator. Re-export uses its new
+  catalog ID. Published
   `preprocessing.scatter.vsn` state stores a versioned correction payload.
 
 - `n4m_domain_adaptation_transfer_metrics_compute_v2` accepts an explicit
@@ -250,6 +253,16 @@ argument list.
   the nirs4all SDK EPO since 1.4.1. It returned X unchanged before.
   `transform_with_d` applies the same projection for such states and refuses
   a state fitted from groups or differences (`N4M_ERR_UNSUPPORTED`).
+- Conditional parameter activity. Each parameter of
+  `n4m_method_manifest_json` may carry `"active_when"`:
+  `{"parameter", "values"}` names the controlling enum and its choices
+  (labels) for which the parameter applies. `n4m_estimator_create` and role
+  pipelines refuse a value other than the default when another choice is
+  selected (`N4M_ERR_INVALID_ARGUMENT`, "'name' is inactive"). The default
+  is accepted, so the resolved parameters of `n4m_estimator_get_params` and
+  of an imported N4ME state recreate the estimator. The catalog declares
+  activity in `estimator.params[].active_when`; about twenty methods use it,
+  mostly to scope package compatibility profiles.
 - Conditional input requirements. `n4m_input_condition_v1_t` (`struct_size`,
   `input`, `param`, `n_values`, `values`) declares that a fit input listed
   as optional in `n4m_method_info_v1_t.inputs` is required when the resolved

@@ -16,9 +16,11 @@
 // import, where it takes that default: a payload written before the method
 // declared it imports unchanged and keeps its bytes on re-export.
 
+#include <algorithm>
 #include <cstring>
 #include <limits>
 #include <string>
+#include <vector>
 
 #include "core/estimator/spec.hpp"
 
@@ -120,6 +122,45 @@ n4m_status_t corrupt(n4m_context_t* ctx, const char* what) {
     return N4M_ERR_CORRUPT_BUFFER;
 }
 
+
+// Parameter names stored in an N4ME payload, read without consuming `r`.
+bool payload_param_names(Reader r, std::vector<std::string>& names) {
+    std::uint32_t n = 0;
+    if (!r.u32(n)) return false;
+    for (std::uint32_t k = 0; k < n; ++k) {
+        std::string name;
+        std::uint32_t type = 0;
+        std::uint64_t count = 0;
+        const unsigned char* skipped = nullptr;
+        if (!r.str(name, kMaxName) || !r.u32(type) || !r.u64(count) ||
+            count > r.remaining() / 8 || !r.take(static_cast<std::size_t>(count) * 8, skipped)) {
+            return false;
+        }
+        names.push_back(std::move(name));
+    }
+    return true;
+}
+
+bool declares_all(const MethodSpec& spec, const std::vector<std::string>& names) {
+    return std::all_of(names.begin(), names.end(), [&spec](const std::string& name) {
+        return param_index(spec, name.c_str()) >= 0;
+    });
+}
+
+std::string resolve_former_id(const Reader& r, const std::string& method_id) {
+    const MethodSpec* named = method_at(method_index(method_id.c_str()));
+    std::vector<std::string> names;
+    if (named == nullptr || !payload_param_names(r, names) || declares_all(*named, names)) {
+        return method_id;
+    }
+    for (std::int32_t i = 0; i < method_count(); ++i) {
+        const MethodSpec& spec = *method_at(i);
+        if (spec.former_id != nullptr && method_id == spec.former_id && declares_all(spec, names)) {
+            return spec.method_id;
+        }
+    }
+    return method_id;
+}
 }  // namespace
 
 n4m_status_t encode_state(n4m_context_t* ctx, const n4m_estimator_s& est,
@@ -196,17 +237,10 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
     }
     std::string method_id;
     if (!r.str(method_id, kMaxName)) return corrupt(ctx, "truncated N4ME method id");
-    // Historical VSN exports used a single double parameter named eps and
-    // held correlation weights in their TST1 block. Decode that schema with
-    // its original adapter, including states written with unreleased 2.29.
-    if (method_id == "preprocessing.scatter.vsn") {
-        Reader legacy = r;
-        std::uint32_t count = 0;
-        std::string first;
-        if (legacy.u32(count) && count == 1 && legacy.str(first, kMaxName) && first == "eps") {
-            method_id = "preprocessing.scatter.correlation_weighted_snv";
-        }
-    }
+    // A released method id later reused by a different method: states whose
+    // parameter names the current method does not declare belong to the
+    // estimator that lists the id in its catalog legacy_ids (MethodSpec::former_id).
+    method_id = resolve_former_id(r, method_id);
     const std::int32_t index = method_index(method_id.c_str());
     if (index < 0 || method_at(index)->kind != N4M_METHOD_ESTIMATOR) {
         set_error_named(ctx, "N4ME payload names no estimator", method_id.c_str());

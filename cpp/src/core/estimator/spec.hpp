@@ -82,6 +82,10 @@ struct MethodSpec {
     ProcedureRunner run;     // procedures
     const InputCondition* conditions = nullptr;
     std::int32_t n_conditions = 0;
+    // A released method id that another method now carries (catalog
+    // legacy_ids): N4ME import resolves payloads of that id whose parameters
+    // only this method declares to this method.
+    const char* former_id = nullptr;
 };
 
 // Registry over the generated table.
@@ -109,8 +113,12 @@ class Params {
                              std::int64_t n);
     n4m_status_t set_enum(const char* name, const char* choice);
 
-    // Validate explicit values against the resolved parameters of a new request.
+    // Validate explicit values against the resolved parameters of a new request:
+    // required parameters are present, and a parameter inactive under the
+    // resolved value of its controlling enum is unset or at its default.
     n4m_status_t validate(n4m_context_t* ctx, const char* step = nullptr) const noexcept;
+    // True when parameter `index` is unset or explicitly equal to its default.
+    bool at_default(std::int32_t index) const noexcept;
 
     // Resolved values (explicit or default). Callers use names from the spec;
     // an unknown name or a missing required value is a programming error
