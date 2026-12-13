@@ -2201,18 +2201,44 @@
     "language": "R"
    },
    "cited_paper": "https://doi.org/10.1016/j.aca.2009.06.046",
-   "aspect": "elimination schedule and sampling",
+   "aspect": "Nested Monte Carlo path, feature budget, component and CV rules",
    "nature": "algorithmic-choice",
-   "announced": false,
-   "announcement": "CRAN 0.5.0 help for fit.CARSAlgorithm, Details and Arguments; .exponential_decreasing_function and .adaptive_reweighted_sampling describe the package mechanisms. https://cran.r-project.org/web/packages/carsAlgo/refman/carsAlgo.html",
-   "paper_rule": "libPLS carspls applies the original CARS EDF schedule followed by adaptive reweighted sampling.",
-   "implemented_rule": "carsAlgo uses its own exponential feature budget and coefficient-weighted sampling.",
-   "native_compatibility": null,
-   "magnitude": "On the S10 seed-5351 design the returned support is [2,7,15] for both, with unmatched draws. carsAlgo stopped after five iterations and reported 0.4699666 RMSECV; the removal path was not comparable.",
-   "reproduction": "register-triage-s10-evidence/selector-stock.R and selector-r.log",
+   "announced": true,
+   "announcement": "Checked the pinned package source and user/API documentation. The guide covers the broad selection strategy for documented selectors. https://cran.r-project.org/web/packages/carsAlgo/refman/carsAlgo.html",
+   "paper_rule": "Original CARS applies a different exponential budget, weighted sampling with replacement, one Monte Carlo calibration per step, and an LV selection rule.",
+   "implemented_rule": "At iteration t, starting at zero, the budget is ceil((p / 4) × exp(−t / 2)); stop when it is below two or no run succeeds. Each iteration runs N calibrations of size min(n, max(10, floor(0.8 n))). Fit centered, unscaled kernel PLS with components capped by min(n_cal − 1, active width, max_components). Sample distinct variables proportionally to absolute coefficients (uniform fallback for all-zero or nonfinite weights). Repeated fold labels are randomly permuted with at most floor(n/2) folds, reseeded per iteration and run. Skip unusable folds and pool squared errors over scored rows. The first minimum-RMSECV subset advances the path and the first global minimum is sorted for output.",
+   "native_compatibility": {
+    "profile": "carsalgo_0_5"
+   },
+   "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 8.88e-16, max rel 6.22e-16, within atol 1e-12 + rtol 1e-10.",
+   "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (carsalgo)",
    "reference_id": "r-carsalgo-fit",
-   "compatibility_requirement": "Replay the carsAlgo budget, weighted draw sequence, component selection and CV path.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "R 4.3.3 and pls 2.8-5. Finite, single-response designs with successful, full-rank calibration and CV fits and recorded semantic sample results.",
+   "compatibility_status": "reproducible-on-domain"
+  },
+  {
+   "id": "cars-carsalgo-plot-false",
+   "method_id": "selection.cars",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "carsAlgo",
+    "version": "0.5.0",
+    "function": "fit",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.aca.2009.06.046",
+   "aspect": "Disabled plot references an unbound local",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The public API and guide omit this failure or alignment error. https://cran.r-project.org/web/packages/carsAlgo/refman/carsAlgo.html",
+   "paper_rule": "The native method is a numerical selector. The R adapter uses the default plot=TRUE directed to a null graphics device.",
+   "implemented_rule": "plot=FALSE can error at return because p is only assigned inside the plotting branch.",
+   "native_compatibility": null,
+   "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 8.88e-16, max rel 6.22e-16, within atol 1e-12 + rtol 1e-10.",
+   "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (carsalgo)",
+   "reference_id": "r-carsalgo-fit",
+   "compatibility_requirement": "The native method is a numerical selector. The R adapter uses the default plot=TRUE directed to a null graphics device.",
+   "compatibility_status": "package-defect-not-reproduced"
   },
   {
    "id": "ga-plsvarsel-genalg",

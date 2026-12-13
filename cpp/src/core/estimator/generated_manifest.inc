@@ -2134,12 +2134,14 @@ const std::int64_t kDefault_selection_cars_cv_order[] = {0};
 const char* const kChoices_selection_cars_cv_order[] = {"sorted", "random", "original"};
 const std::int64_t kDefault_selection_cars_seed[] = {0};
 const std::int64_t kDefault_selection_cars_profile[] = {0};
-const char* const kChoices_selection_cars_profile[] = {"libpls", "auswahl_0_9"};
+const char* const kChoices_selection_cars_profile[] = {"libpls", "auswahl_0_9", "carsalgo_0_5"};
 const std::int64_t kDefault_selection_cars_top_k[] = {0};
 const std::int64_t kDefault_selection_cars_scale[] = {1};
 const std::int64_t kDefault_selection_cars_n_sample_runs[] = {100};
 const std::int64_t kDefault_selection_cars_n_cars_runs[] = {20};
 const double kDefault_selection_cars_fit_samples_ratio[] = {0.9};
+const std::int64_t kDefault_selection_cars_max_iter[] = {100};
+const std::int64_t kDefault_selection_cars_n_monte_carlo[] = {50};
 const ParamSpec kParams_selection_cars[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_selection_cars_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"n_folds", N4M_METHOD_PARAM_INT, true, kDefault_selection_cars_n_folds, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
@@ -2148,12 +2150,14 @@ const ParamSpec kParams_selection_cars[] = {
     {"lv_rule", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_cars_lv_rule, nullptr, 1, kNaN, kNaN, kChoices_selection_cars_lv_rule, 2, false, false},
     {"cv_order", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_cars_cv_order, nullptr, 1, kNaN, kNaN, kChoices_selection_cars_cv_order, 3, false, false},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_selection_cars_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
-    {"profile", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_cars_profile, nullptr, 1, kNaN, kNaN, kChoices_selection_cars_profile, 2, false, false, true},
+    {"profile", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_cars_profile, nullptr, 1, kNaN, kNaN, kChoices_selection_cars_profile, 3, false, false, true},
     {"top_k", N4M_METHOD_PARAM_INT, true, kDefault_selection_cars_top_k, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false, true},
     {"scale", N4M_METHOD_PARAM_BOOL, true, kDefault_selection_cars_scale, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true},
     {"n_sample_runs", N4M_METHOD_PARAM_INT, true, kDefault_selection_cars_n_sample_runs, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false, true},
     {"n_cars_runs", N4M_METHOD_PARAM_INT, true, kDefault_selection_cars_n_cars_runs, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true},
     {"fit_samples_ratio", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_selection_cars_fit_samples_ratio, 1, 0.0, 1.0, nullptr, 0, false, false, true},
+    {"max_iter", N4M_METHOD_PARAM_INT, true, kDefault_selection_cars_max_iter, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true},
+    {"n_monte_carlo", N4M_METHOD_PARAM_INT, true, kDefault_selection_cars_n_monte_carlo, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true},
 };
 const std::int64_t kDefault_selection_emcuve_n_components[] = {2};
 const std::int64_t kDefault_selection_emcuve_noise_features[] = {0};
@@ -2904,7 +2908,7 @@ const MethodSpec kMethods[] = {
     {"preprocessing.wavelets.wavelet_svd", "n4m.transform.wavelet.wavelet_svd", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_wavelets_wavelet_svd, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "components", &make_tr_wavelet_svd, nullptr},
     {"selection.bipls", "n4m.feature_selection.wrapper.bipls", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_bipls, 8, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_bipls, nullptr},
     {"selection.bve", "n4m.feature_selection.wrapper.bve", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_bve, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_bve, nullptr},
-    {"selection.cars", "n4m.feature_selection.wrapper.cars", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_cars, 13, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_cars, nullptr},
+    {"selection.cars", "n4m.feature_selection.wrapper.cars", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_cars, 15, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_cars, nullptr},
     {"selection.emcuve", "n4m.feature_selection.wrapper.emcuve", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_emcuve, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_emcuve, nullptr},
     {"selection.enpls_fs", "n4m.feature_selection.wrapper.enpls_fs", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_enpls_fs, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_enpls_fs, nullptr},
     {"selection.ga", "n4m.feature_selection.wrapper.ga", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_ga, 17, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_ga, nullptr},

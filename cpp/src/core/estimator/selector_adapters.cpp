@@ -790,6 +790,11 @@ std::unique_ptr<Adapter> make_select_cars(const MethodSpec&) {
                 p.get_double("fit_samples_ratio")};
             return core::auswahl::cars(ctx, X, Y, options, draws, out);
         }
+        if (profile == 2) {
+            return core::select_by_carsalgo(ctx, *in.X, *in.Y, p.get_int("n_components"),
+                                           p.get_int("n_folds"), p.get_int("max_iter"),
+                                           p.get_int("n_monte_carlo"), draws, out);
+        }
         core::CarsParams cp;
         cp.n_components = i32(p.get_int("n_components"));
         cp.n_folds = i32(p.get_int("n_folds"));

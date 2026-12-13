@@ -20,6 +20,7 @@ METHODS = {
     "spa": {"top_k": 3, "cv": 4},
     "vip_spa": {"top_k": 2, "cv": 4},
     "cars": {"top_k": 3, "n_folds": 4, "n_cars_runs": 4, "n_sample_runs": 8},
+    "carsalgo": {"n_folds": 4, "max_iter": 7, "n_monte_carlo": 5},
 }
 
 

@@ -5946,6 +5946,8 @@ class CARS(NativeSelector):
         "n_sample_runs": "int",
         "n_cars_runs": "int",
         "fit_samples_ratio": "double",
+        "max_iter": "int",
+        "n_monte_carlo": "int",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pretreatment": (
@@ -5964,6 +5966,7 @@ class CARS(NativeSelector):
         "profile": (
             "libpls",
             "auswahl_0_9",
+            "carsalgo_0_5",
         ),
     }
 
@@ -5983,6 +5986,8 @@ class CARS(NativeSelector):
         n_sample_runs=100,
         n_cars_runs=20,
         fit_samples_ratio=0.9,
+        max_iter=100,
+        n_monte_carlo=50,
     ) -> None:
         self.n_components = n_components
         self.n_folds = n_folds
@@ -5997,6 +6002,8 @@ class CARS(NativeSelector):
         self.n_sample_runs = n_sample_runs
         self.n_cars_runs = n_cars_runs
         self.fit_samples_ratio = fit_samples_ratio
+        self.max_iter = max_iter
+        self.n_monte_carlo = n_monte_carlo
 
 
 class EMCUVE(NativeSelector):

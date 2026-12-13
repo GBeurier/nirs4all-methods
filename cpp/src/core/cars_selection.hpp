@@ -30,4 +30,13 @@ struct CarsParams {
                                           const n4m_matrix_view_t& Y, const CarsParams& params,
                                           DrawSource& draws, MethodResult& out);
 
+// CRAN carsAlgo 0.5.0. Draws per Monte Carlo run: calibration row choice,
+// weighted variable choice (if reducing), and a permutation of the repeated
+// CV fold labels.
+[[nodiscard]] n4m_status_t select_by_carsalgo(Context&, const n4m_matrix_view_t&,
+                                               const n4m_matrix_view_t&, std::int64_t components,
+                                               std::int64_t folds, std::int64_t max_iter,
+                                               std::int64_t replicates, DrawSource&,
+                                               MethodResult&);
+
 }  // namespace n4m::core

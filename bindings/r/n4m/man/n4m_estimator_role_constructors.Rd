@@ -464,7 +464,7 @@ n4m_wavelet_pca(family = "haar", mode = "periodization", max_level = 2L, n_compo
 n4m_wavelet_svd(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0)
 n4m_bipls(n_components = 2L, n_intervals = 10L, min_intervals = 1L, cv = 3L, profile = "itoolbox", component_selection = "minimum", max_steps = 30L, full_path = FALSE)
 n4m_bve(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L)
-n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, profile = "libpls", top_k = 0L, scale = TRUE, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9)
+n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, profile = "libpls", top_k = 0L, scale = TRUE, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L)
 n4m_emcuve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, sample_size = 0L, n_runs = 100L, threshold_mode = "abs_max")
 n4m_ga(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L, profile = "leardi", genalg_population_size = 100L, generations = 5L, zero_to_one_ratio = 10L, retain_mutated_fitness = FALSE)
 n4m_enpls_fs(top_k = NULL, max_components = 0L, cv_folds = 5L, n_runs = 500L, ratio = 0.8, resampling = "mc", seed = 0L)

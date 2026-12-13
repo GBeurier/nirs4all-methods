@@ -104,8 +104,21 @@ selection.cars:
     schedule targets $p(2/p)^{i/(N-1)}$ wavelengths before integer rounding. In each round, fit up to
     $A$ PLS components to the calibration subsample and rank the $Q$ wavelengths still under consideration
     by absolute coefficients.
+    The auswahl adaptation runs independent paths to a target size. Each step retains a weighted
+    base sample of size $k$ without replacement and adds weighted draws with replacement. Lowest
+    mean fold MSE selects among final supports. The carsAlgo path instead schedules
+    $\lceil(p/4)\exp(-t/2)\rceil$ variables at iteration $t$ and advances with the best of
+    several Monte Carlo subsets scored by pooled RMSECV.
   quantitative: true
   parameters:
+    profile: The named procedure selects a paper default or the published package adaptation.
+    scale: Sample-standardize X and y for the auswahl PLS fit.
+    top_k: Target number of wavelengths in the auswahl profile. Zero takes half.
+    n_sample_runs: Maximum weighted elimination steps per auswahl run.
+    n_cars_runs: Number of independent auswahl elimination paths.
+    fit_samples_ratio: Fraction of calibration rows used to fit each auswahl coefficient model.
+    max_iter: Maximum number of outer elimination iterations in carsAlgo.
+    n_monte_carlo: Calibration subsamples per elimination iteration in carsAlgo.
     n_components: Number of latent components extracted (k).
     n_folds: Number of cross-validation folds used inside the selector.
     seed: Seed that makes random draws reproducible.

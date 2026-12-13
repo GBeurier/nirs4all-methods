@@ -11,13 +11,21 @@ CARS competitive adaptive reweighted sampling
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `2` | current public binding signature |
-| `n_folds` | `int` | `5` | current public binding signature |
-| `pretreatment` | `str` | `'center'` | current public binding signature |
-| `n_runs` | `int` | `50` | current public binding signature |
-| `lv_rule` | `str` | `'one_sd'` | current public binding signature |
-| `cv_order` | `str` | `'sorted'` | current public binding signature |
-| `seed` | `int` | `0` | current public binding signature |
+| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `n_folds` | `int` | `5` | Number of cross-validation folds used inside the selector. |
+| `pretreatment` | `enum` | `center` | Choices: center, autoscaling |
+| `n_runs` | `int` | `50` |  |
+| `lv_rule` | `enum` | `one_sd` | Choices: one_sd, minimum |
+| `cv_order` | `enum` | `sorted` | Choices: sorted, random, original |
+| `seed` | `int` | `0` | Random seed for reproducible sampling/initialization. |
+| `profile` | `enum` | `libpls` | Choices: libpls, auswahl_0_9, carsalgo_0_5 |
+| `top_k` | `int` | `0` | Number of features to retain. |
+| `scale` | `bool` | `True` |  |
+| `n_sample_runs` | `int` | `100` |  |
+| `n_cars_runs` | `int` | `20` |  |
+| `fit_samples_ratio` | `double` | `0.9` |  |
+| `max_iter` | `int` | `100` | Maximum iterations for iterative solvers. |
+| `n_monte_carlo` | `int` | `50` |  |
 
 ## Explanations
 
@@ -39,7 +47,7 @@ CARS is stochastic and keeps the subset of least RMSECV among many, so that RMSE
 
 ### Implementation
 
-`cpp/src/core/cars_selection.cpp`, the libPLS 1.95 `carspls` algorithm with `originalVersion = 1`, including the libPLS `plscv` fold layout. Primary reference: libPLS 1.95 `carspls`, run in GNU Octave with the statistics package. Secondary references, all known-divergence: auswahl CARS (different sampling and fold design, not run), R carsAlgo 0.5.0 `fit` (its own feature budget and coefficient-weighted draws) and R enpls 6.1.1 `enpls.fs` (Monte Carlo ensemble importance without the CARS elimination path). The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+`cpp/src/core/cars_selection.cpp`, the libPLS 1.95 `carspls` algorithm with `originalVersion = 1`, including the libPLS `plscv` fold layout. Primary reference: libPLS 1.95 `carspls`, run in GNU Octave with the statistics package. The explicit auswahl and carsAlgo profiles fit their own sampling and CV paths. R enpls 6.1.1 enpls.fs is an ensemble-importance selector. The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
 
 ### Sources and provenance
 
@@ -48,7 +56,7 @@ Current implementation: [cpp/src/core/cars_selection.cpp](https://github.com/GBe
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_cars_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L169) · [`n4m_feature_selection_cars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L635). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_cars_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L169) · [`n4m_feature_selection_cars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L647). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -69,6 +77,8 @@ result <- cars_select(X, Y)
 
 The source signature has additional required inputs, so no example call is fabricated.
 
+**Compatibility profiles** use the generic selector for `selection.cars`. In Python, call `n4m.roles.method_class(method_id)(profile=..., ...).fit(X, y)`. In R, call `n4m_constructor(method_id)(profile=..., ...)` and pass the result to `n4m_estimator_fit`. The stochastic selectors accept `draws` during fit.
+
 **Registry parity references** 📐
 
 :::{card}
@@ -76,11 +86,11 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **Primary** — libPLS 1.95 carspls (GNU Octave, authors-code): libPLS 1.95 (H. D. Li) carspls, originalVersion 1, GNU Octave 10.3; rand/randn/randperm/randsample recorded. Native output compared with the recorded reference draws injected.
 
-- **Secondary** — enpls 6.1.1 enpls.fs (R) · `known-divergence` · not run: enpls.fs ranks variables by Monte Carlo ensemble importance; it has no CARS elimination schedule.
+- **Secondary** — enpls 6.1.1 enpls.fs (R) · `known-divergence` · not run: enpls.fs ranks variables from Monte Carlo ensemble importance and has no CARS removal path.
 
-- **Secondary** — carsAlgo 0.5.0 fit (R) · `known-divergence` · not run: carsAlgo uses its own exponential feature budget and coefficient-weighted draws instead of the libPLS EDF schedule and adaptive reweighted sampling.
+- **Secondary** — carsAlgo 0.5.0 fit.CARSAlgorithm (R) · `equivalent-on-domain` with `profile=carsalgo_0_5`. R 4.3.3 and pls 2.8-5. Finite, single-response designs with successful, full-rank calibration and CV fits and recorded semantic sample results. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 8.88e-16, max rel 6.22e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
 
-- **Secondary** — auswahl CARS (version not pinned; not installed) (Python) · `known-divergence` · not run: auswahl CARS uses its own sampling and fold design; it is not run.
+- **Secondary** — auswahl 0.9.0 CARS (Python) · `equivalent-on-domain` with `profile=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 3.55e-15, max rel 6.9e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
 
 - **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_cars_libpls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
