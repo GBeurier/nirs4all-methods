@@ -58,17 +58,14 @@ The ABI-2 implementation is the `n4m_augmentation_mixup_*` lifecycle in libn4m.
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/mixup/mixup.h; https://arxiv.org/abs/1710.09412
 
-
 ## Qualification
 
 Primary reference: Keras MixUp 3.13.2.
-Dense float64 features and numeric targets with a beta weight per row.
-
-- Secondary: facebookresearch/mixup-cifar10 mixup_data eaff31ab397a90fbc0a4aac71fb5311144b3608b (`equivalent-on-domain`). per_batch=true, torch 2.10.0+cpu, numeric labels mixed with the returned loss coefficient.
+Dense float64 features and numeric regression targets with per_batch=false. Replay the recorded partner permutation and the per-row beta weights.
 
 - Secondary: nirs4all.operators.augmentation.spectral.MixupAugmenter 1.7.0 (`known-divergence`). The SDK transform accepts X and returns mixed spectra without targets or parent records.
 
-atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly.
+Two cells, exact transformed features, targets, weights and partner indices.
 `benchmarks/cross_binding/tests/test_stochastic_augmentation_references.py:test_mixup_published_draws`
 
 

@@ -12,7 +12,7 @@ jsonlite::write_json(
     list(records = permutations - 1L, vegan = as.character(packageVersion("vegan")),
          permute = as.character(packageVersion("permute")),
          result = list(distances = unname(model$distances),
-                       group_mean_distances = unname(tapply(model$distances, groups, mean)),
+                       group_mean_distances = unname(model$group.distances),
                        f = fields[["F"]], df_between = fields[["Df"]],
                        df_within = result$tab[2, "Df"], p_value = fields[["Pr(>F)"]])),
     args[[2]], digits = NA, auto_unbox = TRUE

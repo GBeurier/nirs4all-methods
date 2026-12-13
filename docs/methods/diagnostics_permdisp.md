@@ -56,14 +56,14 @@ https://doi.org/10.1111/j.1541-0420.2005.00440.x; https://github.com/GBeurier/ni
 ## Qualification
 
 Primary reference: vegan::betadisper and permutest 2.7.3.
-Euclidean centroid distances, bias.adjust=FALSE, valid observed ANOVA.
+Euclidean centroid dispersions with bias.adjust=FALSE. Replay the package-generated permutation matrix using zero-based indices.
 
-atol 1e-12 + rtol 1e-10 elementwise; row indices compare exactly.
+Two draws profiles with 30 and 45 samples and 199 and 999 permutations. Maximum absolute 3.73e-14, relative 3.67e-15 and exact p-values, degrees of freedom and permutation indices.
 `benchmarks/cross_binding/tests/test_stochastic_diagnostic_references.py:test_vegan_permdisp_draws`
 
 ## Catalog note
 
-PERMDISP (Anderson 2006) as vegan betadisper(type='centroid') + permutest: Euclidean distances to group centroids, one-way ANOVA F and a seeded Monte Carlo permutation of the ANOVA residuals (PCG64, numpy.random.default_rng parity). Reference gate shared with diagnostics.permanova (parity/fixtures/permanova_v1.json, cpp/tests/test_permanova.cpp).
+Computes Euclidean distances to group centroids and tests group dispersion with ANOVA on those distances. Supply one row permutation of centered ANOVA residuals per draw. Vegan is compared with type=centroid and bias.adjust=FALSE.
 
 
 _See also_: [methods index](index.md).

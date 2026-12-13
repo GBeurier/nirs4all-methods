@@ -11,7 +11,6 @@ from urllib.request import urlopen
 import numpy as np
 
 UCHIDA_REV = "656318d18c0945080c969ce2bf839760880b8d30"
-ZHANG_REV = "eaff31ab397a90fbc0a4aac71fb5311144b3608b"
 
 
 def _author_function(project, revision, path, digest, name, namespace):
@@ -89,46 +88,3 @@ def keras_mixup(x, y, alpha, seed):
         }, [partner, weights]
     finally:
         keras.config.set_floatx(old_dtype)
-
-
-def authors_mixup(x, y, alpha, seed):
-    import torch
-
-    random = np.random.RandomState(seed)
-    stream = torch.Generator().manual_seed(seed)
-    records = []
-    randperm = torch.randperm
-
-    def beta(*args, **kwargs):
-        result = random.beta(*args, **kwargs)
-        records.append([result])
-        return result
-
-    def permutation(n):
-        result = randperm(n, generator=stream)
-        records.append(result.numpy())
-        return result
-
-    source = _author_function(
-        "facebookresearch/mixup-cifar10",
-        ZHANG_REV,
-        "train.py",
-        "0d7e84c44c98dab6f6993a07d502459eca7accf35875a9f9d6c5c287eb8ff432",
-        "mixup_data",
-        {"np": np, "torch": torch},
-    )
-    with (
-        patch.object(np.random, "beta", beta),
-        patch.object(torch, "randperm", permutation),
-    ):
-        mixed, target_a, target_b, lam = source(
-            torch.from_numpy(x), torch.from_numpy(y), alpha, use_cuda=False
-        )
-    return {
-        "X": mixed.numpy(),
-        # mixup_data returns paired labels and the loss weight. Map these to
-        # interpolated numeric targets using equations 2–3 of the paper.
-        "Y": (lam * target_a + (1 - lam) * target_b).numpy(),
-        "partner_indices": records[1],
-        "primary_weights": np.full(len(x), lam),
-    }, records

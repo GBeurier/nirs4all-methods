@@ -26,6 +26,7 @@ def test_vegan_permdisp_draws(n, permutations):
         )
     except SkipCell as exc:
         pytest.skip(str(exc))
+    assert reference["vegan"] == "2.7.3"
     role = method_class("diagnostics.permdisp")(n_permutations=permutations)
     result = role.run(x, groups=groups, draws=reference["records"])
     checks = {

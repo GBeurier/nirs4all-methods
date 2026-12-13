@@ -11,8 +11,6 @@ from benchmarks.cross_binding.augmentation_spline_reference import spline_smooth
 from benchmarks.cross_binding.qualify_draws_published import band_data, numeric_check
 from benchmarks.cross_binding.stochastic_augmentation_references import (
     UCHIDA_REV,
-    ZHANG_REV,
-    authors_mixup,
     keras_mixup,
     uchida_scaling,
 )
@@ -27,23 +25,16 @@ def check(method, native, expected, version):
 
 
 @pytest.mark.parametrize(("shape", "alpha"), [((13, 30), 0.3), ((28, 12), 0.8)])
-@pytest.mark.parametrize("per_batch", [False, True])
-def test_mixup_published_draws(shape, alpha, per_batch):
-    if per_batch:
-        pytest.importorskip("torch")
-        reference = authors_mixup
-        version = ZHANG_REV
-    else:
-        pytest.importorskip("keras")
-        reference = keras_mixup
-        version = importlib.metadata.version("keras")
+def test_mixup_published_draws(shape, alpha):
+    pytest.importorskip("keras")
+    version = importlib.metadata.version("keras")
     x, y = band_data(40, *shape)
     y = np.column_stack((y, x[:, 2]))
-    expected, records = reference(x, y, alpha, 19)
+    expected, records = keras_mixup(x, y, alpha, 19)
     native = method_class("augmentation.mixup.mixup")(
-        alpha=alpha, per_batch=per_batch, return_lineage=True
+        alpha=alpha, per_batch=False, return_lineage=True
     ).run(x, y, draws=records)
-    check(f"Mixup per_batch={per_batch}", native, expected, version)
+    check("augmentation.mixup.mixup", native, expected, version)
 
 
 @pytest.mark.parametrize("sigma", [0.01, 0.4])

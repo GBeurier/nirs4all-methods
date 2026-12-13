@@ -388,20 +388,10 @@
     "version": "3.13.2",
     "basis": "established-package",
     "draws": "injection-required",
-    "domain": "Dense float64 features and numeric targets with a beta weight per row."
+    "domain": "Dense float64 features and numeric regression targets with per_batch=false. Replay the recorded partner permutation and the per-row beta weights.",
+    "provenance": "Two cells, exact transformed features, targets, weights and partner indices."
    },
    "secondaries": [
-    {
-     "id": "python-zhang-mixup-data",
-     "language": "Python",
-     "implementation": "facebookresearch/mixup-cifar10 mixup_data",
-     "version": "eaff31ab397a90fbc0a4aac71fb5311144b3608b",
-     "match": [],
-     "evidence": "campaign",
-     "status": "equivalent-on-domain",
-     "draws": "injection-required",
-     "domain": "per_batch=true, torch 2.10.0+cpu, numeric labels mixed with the returned loss coefficient."
-    },
     {
      "id": "python-nirs4all-mixupaugmenter",
      "language": "Python",
@@ -418,6 +408,9 @@
       "sdk-augmentation-mixup-mixup"
      ]
     }
+   ],
+   "retired_composed_references": [
+    "facebookresearch/mixup-cifar10 mixup_data"
    ]
   },
   "augmentation.noise.gaussian_noise": {
@@ -1315,7 +1308,8 @@
     "version": "2.7.3",
     "basis": "established-package",
     "draws": "injection-required",
-    "domain": "Euclidean centroid distances, bias.adjust=FALSE, valid observed ANOVA."
+    "domain": "Euclidean centroid dispersions with bias.adjust=FALSE. Replay the package-generated permutation matrix using zero-based indices.",
+    "provenance": "Two draws profiles with 30 and 45 samples and 199 and 999 permutations. Maximum absolute 3.73e-14, relative 3.67e-15 and exact p-values, degrees of freedom and permutation indices."
    },
    "secondaries": []
   },

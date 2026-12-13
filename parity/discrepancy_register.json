@@ -1625,10 +1625,10 @@
    "native_compatibility": {
     "per_batch": true
    },
-   "magnitude": "With the compatibility option and recorded draws, max absolute and relative differences were zero.",
-   "reproduction": "benchmarks/cross_binding/tests/test_stochastic_augmentation_references.py::test_mixup_published_draws",
+   "magnitude": "One batch-wide coefficient in the authors' source. Numeric-target parity is unqualified.",
+   "reproduction": "https://github.com/facebookresearch/mixup-cifar10/blob/eaff31ab397a90fbc0a4aac71fb5311144b3608b/train.py",
    "implementation_kind": "third-party",
-   "compatibility_status": "reproducible-on-domain"
+   "compatibility_status": "documentation-only"
   },
   {
    "id": "uve-plsvarsel-noise-and-completion",
