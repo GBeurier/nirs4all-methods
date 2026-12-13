@@ -11,12 +11,16 @@ VISSA-PLS — Variable Iterative Space Shrinkage (§49)
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `10` | current public binding signature |
-| `n_folds` | `int` | `5` | current public binding signature |
-| `pretreatment` | `str` | `'center'` | current public binding signature |
-| `n_submodels` | `int` | `5000` | current public binding signature |
-| `ratio` | `float` | `0.05` | current public binding signature |
-| `seed` | `int` | `0` | current public binding signature |
+| `n_components` | `int` | `10` | Number of latent components extracted (k). |
+| `n_folds` | `int` | `5` | Number of cross-validation folds used inside the selector. |
+| `pretreatment` | `enum` | `center` | Choices: center, autoscaling |
+| `n_submodels` | `int` | `5000` | Number of bootstrap sub-models drawn per VISSA iteration. |
+| `ratio` | `double` | `0.05` |  |
+| `seed` | `int` | `0` | Random seed for reproducible sampling/initialization. |
+| `profile` | `enum` | `libpls` | Choices: libpls, auswahl_0_9 |
+| `top_k` | `int` | `0` | Number of features to retain. |
+| `scale` | `bool` | `True` |  |
+| `max_iter` | `int` | `100` | Maximum iterations for iterative solvers. |
 
 ## Explanations
 
@@ -38,7 +42,7 @@ Thousands of sub-models per step make it costly; sampling weights are path-depen
 
 ### Implementation
 
-`cpp/src/core/vissa_selection.cpp`, a port of the authors' MATLAB code of 3 April 2014 that the paper links (`vissa.m`, `vissa_round.m`, `plscvfold.m`). Primary reference: that code (SourceForge `multivariate-analysis`, VISSA.rar), run in GNU Octave; it is not redistributed, and the harness reads it from the `N4M_SELECTOR_REFERENCES` directory, pinned by SHA-256. The later File Exchange version (BSD-2, August 2014) is a different procedure and is not ported. Secondary reference: auswahl VISSA, known-divergence (fixed `n_features_to_select`, scikit-learn PLS without component optimisation, integer-truncated frequencies). The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+`cpp/src/core/vissa_selection.cpp`, a port of the authors' MATLAB code of 3 April 2014 that the paper links (`vissa.m`, `vissa_round.m`, `plscvfold.m`). Primary reference: that code (SourceForge `multivariate-analysis`, VISSA.rar), run in GNU Octave; it is not redistributed, and the harness reads it from the `N4M_SELECTOR_REFERENCES` directory, pinned by SHA-256. The later File Exchange version (BSD-2, August 2014) is a different procedure. The auswahl profile uses fixed-cardinality ranking and an integer-truncated resampling quota. The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
 
 ### Sources and provenance
 
@@ -47,7 +51,7 @@ Current implementation: [cpp/src/core/vissa_selection.cpp](https://github.com/GB
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_vissa_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L303) · [`n4m_feature_selection_vissa_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L673). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_vissa_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L303) · [`n4m_feature_selection_vissa_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L685). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -68,6 +72,8 @@ result <- vissa_select(X, Y)
 
 The source signature has additional required inputs, so no example call is fabricated.
 
+**Compatibility profiles** use the generic selector for `selection.vissa`. In Python, call `n4m.roles.method_class(method_id)(profile=..., ...).fit(X, y)`. In R, call `n4m_constructor(method_id)(profile=..., ...)` and pass the result to `n4m_estimator_fit`. The stochastic selectors accept `draws` during fit.
+
 **Registry parity references** 📐
 
 :::{card}
@@ -75,7 +81,7 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **Primary** — Deng et al. vissa.m (2014) (GNU Octave, authors-code): The authors' VISSA code of 3 April 2014 (SourceForge VISSA.rar, the version the paper links; pinned by SHA-256, not redistributed), GNU Octave 10.3. Native output compared with the recorded reference draws injected.
 
-- **Secondary** — auswahl VISSA (version not pinned; not installed) (Python) · `known-divergence` · not run: auswahl VISSA fixes the number of returned variables, does not optimise the number of components and truncates the frequencies; it is not run.
+- **Secondary** — auswahl 0.9.0 VISSA (Python) · `equivalent-on-domain` with `profile=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. NumPy unstable argsort ties must agree with index-order ties where they affect the path or support. 2/4 ordered supports exact. Compared numeric fields across all four designs: max abs 1.78e-15, max rel 1.68e-15, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
 
 - **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_vissa_authors_code`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

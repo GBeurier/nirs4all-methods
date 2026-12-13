@@ -6956,11 +6956,19 @@ class VISSA(NativeSelector):
         "n_submodels": "int",
         "ratio": "double",
         "seed": "int",
+        "profile": "enum",
+        "top_k": "int",
+        "scale": "bool",
+        "max_iter": "int",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pretreatment": (
             "center",
             "autoscaling",
+        ),
+        "profile": (
+            "libpls",
+            "auswahl_0_9",
         ),
     }
 
@@ -6973,6 +6981,10 @@ class VISSA(NativeSelector):
         n_submodels=5000,
         ratio=0.05,
         seed=0,
+        profile="libpls",
+        top_k=0,
+        scale=True,
+        max_iter=100,
     ) -> None:
         self.n_components = n_components
         self.n_folds = n_folds
@@ -6980,6 +6992,10 @@ class VISSA(NativeSelector):
         self.n_submodels = n_submodels
         self.ratio = ratio
         self.seed = seed
+        self.profile = profile
+        self.top_k = top_k
+        self.scale = scale
+        self.max_iter = max_iter
 
 
 class WVC(NativeSelector):

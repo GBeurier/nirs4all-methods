@@ -2574,6 +2574,11 @@ const char* const kChoices_selection_vissa_pretreatment[] = {"center", "autoscal
 const std::int64_t kDefault_selection_vissa_n_submodels[] = {5000};
 const double kDefault_selection_vissa_ratio[] = {0.05};
 const std::int64_t kDefault_selection_vissa_seed[] = {0};
+const std::int64_t kDefault_selection_vissa_profile[] = {0};
+const char* const kChoices_selection_vissa_profile[] = {"libpls", "auswahl_0_9"};
+const std::int64_t kDefault_selection_vissa_top_k[] = {0};
+const std::int64_t kDefault_selection_vissa_scale[] = {1};
+const std::int64_t kDefault_selection_vissa_max_iter[] = {100};
 const ParamSpec kParams_selection_vissa[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_selection_vissa_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"n_folds", N4M_METHOD_PARAM_INT, true, kDefault_selection_vissa_n_folds, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
@@ -2581,6 +2586,10 @@ const ParamSpec kParams_selection_vissa[] = {
     {"n_submodels", N4M_METHOD_PARAM_INT, true, kDefault_selection_vissa_n_submodels, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
     {"ratio", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_selection_vissa_ratio, 1, 0.0, 1.0, nullptr, 0, false, false},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_selection_vissa_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"profile", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_vissa_profile, nullptr, 1, kNaN, kNaN, kChoices_selection_vissa_profile, 2, false, false, true},
+    {"top_k", N4M_METHOD_PARAM_INT, true, kDefault_selection_vissa_top_k, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false, true},
+    {"scale", N4M_METHOD_PARAM_BOOL, true, kDefault_selection_vissa_scale, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true},
+    {"max_iter", N4M_METHOD_PARAM_INT, true, kDefault_selection_vissa_max_iter, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true},
 };
 const std::int64_t kDefault_selection_wvc_n_components[] = {2};
 const std::int64_t kDefault_selection_wvc_normalize[] = {1};
@@ -2962,7 +2971,7 @@ const MethodSpec kMethods[] = {
     {"selection.uve", "n4m.feature_selection.wrapper.uve", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_uve, 10, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_uve, nullptr},
     {"selection.variable_select", "n4m.feature_selection.ranking.variable_select", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_variable_select, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_variable_rank, nullptr},
     {"selection.vip_spa", "n4m.feature_selection.wrapper.vip_spa", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_vip_spa, 11, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_vip_spa, nullptr},
-    {"selection.vissa", "n4m.feature_selection.wrapper.vissa", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_vissa, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_vissa, nullptr},
+    {"selection.vissa", "n4m.feature_selection.wrapper.vissa", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_vissa, 10, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_vissa, nullptr},
     {"selection.wvc", "n4m.feature_selection.wrapper.wvc", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_wvc, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_wvc, nullptr},
     {"selection.wvc_threshold", "n4m.feature_selection.wrapper.wvc_threshold", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_wvc_threshold, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_wvc_threshold, nullptr},
     {"splitters.binned_strat_group_kfold", "n4m.model_selection.splitters.binned_strat_group_kfold", N4M_METHOD_PROCEDURE, N4M_ROLE_SPLITTER, kParams_splitters_binned_strat_group_kfold, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_splitter},

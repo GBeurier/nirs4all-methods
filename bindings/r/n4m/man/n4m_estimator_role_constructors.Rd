@@ -488,7 +488,7 @@ n4m_t2(n_components = 10L, alpha_thresholds = c(0.2, 0.15, 0.1, 0.05, 0.01), rat
 n4m_uve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = -1L, cv = 0L, profile = "centner", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0)
 n4m_variable_select(top_k = NULL, n_components = 2L, rank_method = "vip")
 n4m_vip_spa(n_components = 2L, vip_threshold = 1.0, validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, profile = "vip_then_authors_spa", top_k = 0L, cv = 5L, scale = TRUE)
-n4m_vissa(n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L)
+n4m_vissa(n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L, profile = "libpls", top_k = 0L, scale = TRUE, max_iter = 100L)
 n4m_wvc(top_k = NULL, n_components = 2L, normalize = TRUE)
 n4m_wvc_threshold(n_components = 2L, normalize = TRUE, threshold = 0.5)
 n4m_binned_strat_group_kfold(n_splits = 5L, n_bins = 5L, strategy = "uniform", shuffle = TRUE, seed = NULL)

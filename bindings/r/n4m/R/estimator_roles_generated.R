@@ -1906,8 +1906,8 @@ n4m_vip_spa <- function(n_components = 2L, vip_threshold = 1.0, validation_fold 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_vissa <- function(n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L) {
-  .n4m_estimator("selection.vissa", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, n_submodels = n_submodels, ratio = ratio, seed = seed))
+n4m_vissa <- function(n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L, profile = "libpls", top_k = 0L, scale = TRUE, max_iter = 100L) {
+  .n4m_estimator("selection.vissa", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, n_submodels = n_submodels, ratio = ratio, seed = seed, profile = profile, top_k = top_k, scale = scale, max_iter = max_iter))
 }
 
 #' @rdname n4m_estimator_role_constructors

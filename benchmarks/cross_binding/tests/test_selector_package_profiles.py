@@ -34,6 +34,13 @@ METHODS = {
         "n_iterations": 45,
         "initial_intervals": 5,
     },
+    "vissa": {
+        "top_k": 3,
+        "n_folds": 4,
+        "n_submodels": 28,
+        "ratio": 0.2,
+        "max_iter": 5,
+    },
     "carsalgo": {"n_folds": 4, "max_iter": 7, "n_monte_carlo": 5},
 }
 

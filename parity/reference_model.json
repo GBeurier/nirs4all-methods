@@ -4817,18 +4817,25 @@
     {
      "id": "python-auswahl-vissa",
      "language": "Python",
-     "implementation": "auswahl VISSA (version not pinned; not installed)",
+     "implementation": "auswahl 0.9.0 VISSA",
      "match": [
       "auswahl::VISSA",
       "auswahl VISSA (version not pinned; not installed)"
      ],
      "evidence": "registry",
-     "status": "known-divergence",
-     "divergence": "auswahl fixes the selected cardinality, omits latent variable optimization and truncates sampling frequencies.",
+     "status": "equivalent-on-domain",
+     "divergence": "Initialize each feature’s mask with floor(n_submodels / 2) ones and independently permute each column. Score nonempty masks by mean fold PLS MSE and rank empty masks last. Take floor(ratio × n_submodels) elite masks clamped to [2, n_submodels]. Truncate n_submodels times their feature frequencies. Retain the previous frequencies when elite mean MSE is NumPy-isclose to the previous mean (1e-8 + 1e-5 × |current|), or when too few features remain. Stop at max_iter or convergence and return top_k by the retained frequencies.",
      "draws": "injection-required",
      "register_ids": [
-      "auswahl-vissa-procedure"
-     ]
+      "auswahl-vissa-procedure",
+      "auswahl-vissa-argsort-cutoff"
+     ],
+     "version": "0.9.0",
+     "native_compatibility": {
+      "profile": "auswahl_0_9"
+     },
+     "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. NumPy unstable argsort ties must agree with index-order ties where they affect the path or support.",
+     "note": "2/4 ordered supports exact. Compared numeric fields across all four designs: max abs 1.78e-15, max rel 1.68e-15, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py."
     }
    ],
    "selection_outputs": [

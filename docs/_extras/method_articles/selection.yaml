@@ -975,8 +975,16 @@ selection.vissa:
   mathematics: >-
     For a binary matrix of candidate masks, independently shuffle each column while preserving its prescribed
     number of ones. Evaluate the calibration prediction error row by row to update the sampling weights.
+    The auswahl profile sets the next quota for wavelength $j$ to $\lfloor
+    B\overline{m}_j\rfloor$, where $B$ is the number of masks and the mean uses the lowest-error
+    masks. Keep the previous quotas if the mean error stabilizes or the next quotas include too
+    few wavelengths. The largest retained quotas define a fixed-size support.
   quantitative: true
   parameters:
+    profile: The named procedure selects a paper default or the published package adaptation.
+    scale: Sample-standardize X and y for the auswahl PLS fit.
+    top_k: Fixed number of wavelengths in the auswahl profile. Zero takes half.
+    max_iter: Maximum rounds of mask reweighting in the auswahl profile.
     n_components: Number of latent components extracted (k).
     n_folds: Number of cross-validation folds used inside the selector.
     n_submodels: Number of fixed-column-count binary masks evaluated at each inner step.

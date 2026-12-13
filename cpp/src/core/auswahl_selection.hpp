@@ -68,4 +68,8 @@ struct CarsOptions {
 n4m_status_t cars(Context&, const Matrix&, const Matrix&, CarsOptions, DrawSource&,
                   MethodResult&);
 
+// One permutation per feature per round of weighted binary mask sampling.
+n4m_status_t vissa(Context&, const Matrix&, const Matrix&, PlsOptions, Index top_k,
+                   Index n_submodels, double ratio, Index max_iter, DrawSource&, MethodResult&);
+
 }  // namespace n4m::core::auswahl

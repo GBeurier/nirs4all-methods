@@ -919,6 +919,15 @@ std::unique_ptr<Adapter> make_select_pso(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_vissa(const MethodSpec&) {
     return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
                          core::DrawSource& draws, core::MethodResult& out) {
+        if (p.get_int("profile") == 1) {
+            core::auswahl::Matrix X, Y;
+            const auto st = core::auswahl::read_data(ctx, *in.X, *in.Y, X, Y);
+            if (st != N4M_OK) return st;
+            return core::auswahl::vissa(ctx, X, Y, auswahl_pls(p, "n_folds"),
+                                       core::auswahl::cardinality(p.get_int("top_k"), X.cols),
+                                       p.get_int("n_submodels"), p.get_double("ratio"),
+                                       p.get_int("max_iter"), draws, out);
+        }
         core::VissaParams vp;
         vp.n_components = i32(p.get_int("n_components"));
         vp.n_folds = i32(p.get_int("n_folds"));

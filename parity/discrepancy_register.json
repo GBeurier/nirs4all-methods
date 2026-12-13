@@ -2530,17 +2530,43 @@
     "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1039/C4AN00730A",
-   "aspect": "selector procedure",
+   "aspect": "Integer-frequency weighted binary masks, PLS CV and stopping",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "Checked the pinned package source and user/API documentation. The guide covers the broad selection strategy for documented selectors. https://auswahl.readthedocs.io/en/latest/point_selection.html",
+   "paper_rule": "Deng et al. optimize latent variables and use outer rounds over recursively contracted variable spaces, with a calibration-based RMSE criterion.",
+   "implemented_rule": "Initialize each feature’s mask with floor(n_submodels / 2) ones and independently permute each column. Score nonempty masks by mean fold PLS MSE and rank empty masks last. Take floor(ratio × n_submodels) elite masks clamped to [2, n_submodels]. Truncate n_submodels times their feature frequencies. Retain the previous frequencies when elite mean MSE is NumPy-isclose to the previous mean (1e-8 + 1e-5 × |current|), or when too few features remain. Stop at max_iter or convergence and return top_k by the retained frequencies.",
+   "native_compatibility": {
+    "profile": "auswahl_0_9"
+   },
+   "magnitude": "2/4 ordered supports exact. Compared numeric fields across all four designs: max abs 1.78e-15, max rel 1.68e-15, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies.",
+   "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (vissa)",
+   "reference_id": "python-auswahl-vissa",
+   "compatibility_requirement": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. NumPy unstable argsort ties must agree with index-order ties where they affect the path or support.",
+   "compatibility_status": "reproducible-on-domain"
+  },
+  {
+   "id": "auswahl-vissa-argsort-cutoff",
+   "method_id": "selection.vissa",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "auswahl",
+    "version": "0.9.0",
+    "function": "VISSA",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.1039/C4AN00730A",
+   "aspect": "Ties across an argsort cutoff",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "auswahl User Guide, Wavelength Point Selection / VISSA, and 0.9.0 _vissa.py. https://auswahl.readthedocs.io/en/latest/point_selection.html",
-   "paper_rule": "Deng et al. optimize latent variable count and progressively shrink the subspace.",
-   "implemented_rule": "auswahl fixes the selected cardinality, omits latent variable optimization and truncates sampling frequencies.",
+   "announcement": "The auswahl public API documents selection by frequency but gives no ordering for tied frequencies. NumPy documents that the default quicksort is unstable. https://numpy.org/doc/1.26/reference/generated/numpy.argsort.html",
+   "paper_rule": "The paper ranks wavelengths using visit or inclusion frequency.",
+   "implemented_rule": "The package truncates NumPy’s unstable argsort. The native implementation breaks exact score ties by input index in ascending ranking.",
    "native_compatibility": null,
-   "magnitude": "Stock support [2,6,7,15] versus native [2,7,15], symmetric difference 1 on the S10 seed-5351 design.",
-   "reproduction": "register-triage-s10-evidence/selector-stock.py (actual package calls, algorithm-level RNG streams)",
+   "magnitude": "On case 2 the symmetric difference is [2,20], and on case 3 it is [7,19,27,36]. All exchanged columns have frequency 28. Every retained frequency and iteration count agrees.",
+   "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (vissa)",
    "reference_id": "python-auswahl-vissa",
-   "compatibility_requirement": "Implement fixed-cardinality VISSA and the package's frequency and model selection rules.",
+   "compatibility_requirement": "Exact support at a cutoff tie would require the relevant NumPy version and CPU-specific ordering.",
    "compatibility_status": "not-reproducible-yet"
   },
   {

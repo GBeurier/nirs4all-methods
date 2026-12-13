@@ -40,6 +40,8 @@
 
 #include "core/vissa_selection.hpp"
 
+#include "core/auswahl_selection.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -398,3 +400,77 @@ n4m_status_t select_by_vissa(Context& ctx, const n4m_matrix_view_t& Xv,
 }
 
 }  // namespace n4m::core
+
+namespace n4m::core::auswahl {
+
+n4m_status_t vissa(Context& ctx, const Matrix& X, const Matrix& Y, PlsOptions pls, Index top_k,
+                   Index n_submodels, double ratio, Index max_iter, DrawSource& draws,
+                   MethodResult& out) {
+    if (top_k < 1 || top_k >= X.cols || ratio <= 0.0) {
+        ctx.set_error("auswahl VISSA needs top_k in [1, p - 1] and positive ratio");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    const double models = static_cast<double>(n_submodels);
+    const auto elite = std::clamp(static_cast<Index>(ratio * models), Index{2}, n_submodels);
+    std::vector<double> frequency(size(X.cols), static_cast<double>(n_submodels / 2));
+    std::vector<double> round_mse;
+    std::vector<Indices> masks(size(n_submodels));
+    std::vector<double> scores(size(n_submodels));
+    double previous = std::numeric_limits<double>::infinity();
+    for (Index iteration = 0; iteration < max_iter; ++iteration) {
+        for (auto& mask : masks) mask.clear();
+        for (Index col = 0; col < X.cols; ++col) {
+            Indices perm;
+            const auto st =
+                draws.permutation(ctx, "auswahl VISSA column permutation", size(n_submodels), perm);
+            if (st != N4M_OK) return st;
+            const auto ones = static_cast<Index>(frequency[size(col)]);
+            for (std::size_t row = 0; row < perm.size(); ++row) {
+                if (perm[row] < ones) masks[row].push_back(col);
+            }
+        }
+        for (std::size_t row = 0; row < masks.size(); ++row) {
+            if (masks[row].empty()) {
+                scores[row] = -std::numeric_limits<double>::infinity();
+                continue;
+            }
+            double mse = 0.0;
+            const auto st = cross_validate(ctx, selpls::select_columns(X, masks[row]), Y, pls, mse);
+            if (st != N4M_OK) return st;
+            scores[row] = -mse;
+        }
+        auto best = top(scores, elite);
+        std::vector<double> next(size(X.cols), 0.0);
+        double mse = 0.0;
+        for (auto row : best) {
+            mse -= scores[size(row)];
+            for (auto col : masks[size(row)]) ++next[size(col)];
+        }
+        const auto best_count = static_cast<double>(elite);
+        for (auto& count : next) count = std::trunc((count / best_count) * models);
+        const auto n_positive =
+            std::count_if(next.begin(), next.end(), [](double v) { return v > 0.0; });
+        mse /= best_count;
+        round_mse.push_back(mse);
+        // NumPy isclose(previous, mse) uses the current score as its scale.
+        const bool converged = previous == mse ||
+            (std::isfinite(mse) && std::abs(previous - mse) <= 1e-8 + 1e-5 * std::abs(mse));
+        if (converged || n_positive < top_k) {
+            break;
+        }
+        frequency = std::move(next);
+        previous = mse;
+    }
+    const auto st = draws.finish(ctx);
+    if (st != N4M_OK) return st;
+    auto selected = top(frequency, top_k);
+    std::sort(selected.begin(), selected.end());
+    out.set_int64_vector("selected_indices", std::move(selected));
+    out.set_double_matrix("frequencies", std::move(frequency), 1, X.cols);
+    out.set_scalar("n_iter", static_cast<double>(round_mse.size() - 1));
+    const auto steps = static_cast<Index>(round_mse.size());
+    out.set_double_matrix("cv_mse_by_iteration", std::move(round_mse), 1, steps);
+    return N4M_OK;
+}
+
+}  // namespace n4m::core::auswahl
