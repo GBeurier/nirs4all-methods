@@ -2617,6 +2617,8 @@ export interface LocalDensityParams {
     mode?: "training" | "novelty";
     /** Default 20. */
     n_neighbors?: number;
+    /** Default "fixed_k". */
+    profile?: "fixed_k" | "dbscan";
 }
 
 /** Native `diagnostics.local_density` (generic). */
@@ -2626,6 +2628,7 @@ export class LocalDensity extends NativeProcedure implements Procedure {
         valid_mask: "int_array",
         mode: "enum",
         n_neighbors: "int",
+        profile: "enum",
     } as const;
 
     constructor(params: LocalDensityParams = {}) {

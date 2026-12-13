@@ -523,6 +523,19 @@ def test_true_lof_reuses_native_kernel_and_matches_independent_sklearn(
     assert_array_equal(repeated["lof_status"], [0] * 5)
 
 
+def test_dbscan_lof_includes_the_entire_distance_tie():
+    grid = np.indices((3, 3)).reshape(2, -1).T.astype(float)
+    # Stock dbscan 1.3.0 lof(as.matrix(expand.grid(y=0:2, x=0:2)), minPts=5).
+    corner, edge, center = 1.05430167173365152, 1.00132034355964250, 0.90325523878396341
+    expected = [corner, edge, corner, edge, center, edge, corner, edge, corner]
+    fitted = run("local_density", grid, n_neighbors=4, profile="dbscan")
+    assert_allclose(values(fitted, "lof"), expected, atol=1e-12, rtol=1e-10)
+    identical = run("local_density", np.ones((5, 2)), profile="dbscan")
+    assert_array_equal(values(identical, "lof"), np.ones(5))
+    with pytest.raises(N4MError, match="supports training mode only"):
+        run("local_density", grid, grid, mode="novelty", profile="dbscan")
+
+
 def test_frozen_pca_reference_exports_no_truncated_full_moments(measure):
     rng = np.random.default_rng(12)
     train = rng.normal(size=(20, 8))

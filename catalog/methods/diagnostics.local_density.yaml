@@ -30,10 +30,18 @@ parity:
       operation: "diagnose"
       kind: "independent_reference"
       reference: "scikit-learn LocalOutlierFactor."
-      scenario: "Seven neighbors, separate novelty queries and training scores; identical rows test unavailability."
-      output: "Negated scikit-learn scores with an exact unavailability boundary for identical rows."
+      scenario: "Seven neighbors for training and held-out novelty queries, with a separate identical-row control."
+      output: "Negated scikit-learn scores and the identical-row score of 1."
       metric: "Absolute and relative tolerance 1e-9; exact status codes."
       test: "bindings/python/tests/test_intrinsic_diagnostics.py:test_true_lof_reuses_native_kernel_and_matches_independent_sklearn"
+    - id: "dbscan_training_ties"
+      operation: "diagnose"
+      kind: "independent_reference"
+      reference: "Stock R dbscan::lof 1.3.0 with minPts equal to n_neighbors + 1."
+      scenario: "Four complete-data training designs including a 9 by 9 tied-distance lattice."
+      output: "Local outlier factors using all observations at the k-distance."
+      metric: "All four cases met atol 1e-12 + rtol 1e-10. Maximum absolute error 6.66e-16."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "diagnostics.local_density"
   registry_entry: null
@@ -53,7 +61,8 @@ notes: >-
   Local Outlier Factor compares each row’s local reachability density with the densities of its
   nearest neighbours. Training mode excludes the row itself, and novelty mode scores separate
   queries against a frozen reference. A nonempty valid_mask must contain one entry per input cell
-  in row-major order, with every entry equal to one.
+  in row-major order, with every entry equal to one. The training-only dbscan profile includes
+  all neighbors at the k-distance and uses the package's zero-density convention.
 c_surface: "none"
 estimator:
   kind: "procedure"
@@ -76,6 +85,11 @@ estimator:
       default: 20
       min: 1
       max: 2147483647
+    - name: "profile"
+      type: "enum"
+      default: "fixed_k"
+      choices: "[fixed_k, dbscan]"
+      elided: true
 fq_name: "n4m.diagnostics.local_density"
 leaf: "local_density"
 legacy_ids:

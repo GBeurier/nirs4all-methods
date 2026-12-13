@@ -81,9 +81,8 @@ void n4m_lof_free(n4m_lof_t* lof) {
     free(lof);
 }
 
-n4m_status_t n4m_lof_fit(n4m_lof_t* lof,
-                          const double* X, int64_t rows, int64_t cols,
-                          int k) {
+static n4m_status_t fit_training(n4m_lof_t* lof, const double* X, int64_t rows,
+                                 int64_t cols, int k, int include_ties) {
     if (lof == NULL) return N4M_ERR_NULL_POINTER;
     if (rows < 2 || rows > INT32_MAX || cols < 1) return N4M_ERR_INVALID_ARGUMENT;
     if (X == NULL) return N4M_ERR_NULL_POINTER;
@@ -119,8 +118,9 @@ n4m_status_t n4m_lof_fit(n4m_lof_t* lof,
     }
     /* We store the kNN indices in a flat (rows, k) buffer so we can compute
      * lrd in two passes. */
-    int32_t* knn = (int32_t*)malloc((size_t)rows * (size_t)k * sizeof(int32_t));
-    if (knn == NULL) {
+    int32_t* knn = include_ties ? NULL :
+        (int32_t*)malloc((size_t)rows * (size_t)k * sizeof(int32_t));
+    if (!include_ties && knn == NULL) {
         free(dist_buf); free(idx_buf);
         return N4M_ERR_OUT_OF_MEMORY;
     }
@@ -136,36 +136,61 @@ n4m_status_t n4m_lof_fit(n4m_lof_t* lof,
         }
         partial_sort_k_with_indices(dist_buf, idx_buf, n_valid, k);
         lof->k_distance[i] = dist_buf[k - 1];
-        for (int t = 0; t < k; ++t) {
-            knn[(size_t)i * (size_t)k + (size_t)t] = idx_buf[t];
-        }
+        if (knn != NULL)
+            memcpy(knn + (size_t)i * (size_t)k, idx_buf, (size_t)k * sizeof(int32_t));
     }
 
     /* lrd_i = 1 / mean reach-distance(i, j) for j in N_k(i). */
+    const int64_t candidate_count = include_ties ? rows : k;
     for (int64_t i = 0; i < rows; ++i) {
         const double* xi = lof->train_X + (size_t)i * (size_t)cols;
         double sum = 0.0;
-        for (int t = 0; t < k; ++t) {
-            const int32_t j = knn[(size_t)i * (size_t)k + (size_t)t];
+        int64_t count = 0;
+        for (int64_t t = 0; t < candidate_count; ++t) {
+            const int64_t j = include_ties ? t : knn[(size_t)i * (size_t)k + (size_t)t];
             const double* xj = lof->train_X + (size_t)j * (size_t)cols;
             const double dij = sqrt(sq_eucl(xi, xj, cols));
+            if (include_ties && (j == i || dij > lof->k_distance[i])) continue;
             const double reach = (lof->k_distance[j] > dij)
                                   ? lof->k_distance[j] : dij;
             sum += reach;
+            ++count;
         }
-        const double mean = sum / (double)k;
-        lof->lrd[i] = 1.0 / (mean + 1e-10);
+        const double mean = sum / (double)count;
+        lof->lrd[i] = include_ties ? (mean == 0.0 ? INFINITY : 1.0 / mean)
+                                   : 1.0 / (mean + 1e-10);
     }
 
     for (int64_t i = 0; i < rows; ++i) {
         double sum = 0.0;
-        for (int t = 0; t < k; ++t) sum += lof->lrd[knn[(size_t)i * (size_t)k + (size_t)t]];
-        lof->training_scores[i] = (sum / (double)k) / lof->lrd[i];
+        int64_t count = 0;
+        const double* xi = lof->train_X + (size_t)i * (size_t)cols;
+        for (int64_t t = 0; t < candidate_count; ++t) {
+            const int64_t j = include_ties ? t : knn[(size_t)i * (size_t)k + (size_t)t];
+            if (include_ties) {
+                const double* xj = lof->train_X + (size_t)j * (size_t)cols;
+                if (j == i || sqrt(sq_eucl(xi, xj, cols)) > lof->k_distance[i]) continue;
+            }
+            sum += lof->lrd[j];
+            ++count;
+        }
+        const double value = (sum / (double)count) / lof->lrd[i];
+        lof->training_scores[i] = include_ties && isnan(value) ? 1.0 : value;
     }
     free(knn);
     free(dist_buf);
     free(idx_buf);
     return N4M_OK;
+}
+
+n4m_status_t n4m_lof_fit(n4m_lof_t* lof, const double* X,
+                        int64_t rows, int64_t cols, int k) {
+    return fit_training(lof, X, rows, cols, k, 0);
+}
+
+n4m_status_t n4m_lof_fit_dbscan(n4m_lof_t* lof, const double* X,
+                               int64_t rows, int64_t cols, int k) {
+    return fit_training(lof, X, rows, cols, k, 1);
 }
 
 n4m_status_t n4m_lof_score(const n4m_lof_t* lof,

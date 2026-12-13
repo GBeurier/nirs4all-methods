@@ -2305,11 +2305,16 @@ class LocalDensity(NativeProcedure):
         "valid_mask": "int_array",
         "mode": "enum",
         "n_neighbors": "int",
+        "profile": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "mode": (
             "training",
             "novelty",
+        ),
+        "profile": (
+            "fixed_k",
+            "dbscan",
         ),
     }
 
@@ -2319,10 +2324,12 @@ class LocalDensity(NativeProcedure):
         valid_mask=(),
         mode="training",
         n_neighbors=20,
+        profile="fixed_k",
     ) -> None:
         self.valid_mask = valid_mask
         self.mode = mode
         self.n_neighbors = n_neighbors
+        self.profile = profile
 
 
 class ModelSelection(NativeProcedure):

@@ -43,6 +43,10 @@ n4m_status_t n4m_lof_fit(n4m_lof_t* lof,
                           const double* X, int64_t rows, int64_t cols,
                           int k);
 
+/* Stock dbscan profile: training neighborhoods include every k-distance tie. */
+n4m_status_t n4m_lof_fit_dbscan(n4m_lof_t* lof, const double* X,
+                               int64_t rows, int64_t cols, int k);
+
 /* Score samples in ``X_new`` against the training neighbourhood, writing
  * LOF_i to ``scores[rows_new]``. Higher = more anomalous (LOF > 1 means a
  * sample is in a region less dense than its neighbours'). */

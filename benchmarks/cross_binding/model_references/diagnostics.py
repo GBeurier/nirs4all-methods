@@ -333,13 +333,6 @@ def lme4_cases():
 # ------------------------------------------------------------- dbscan::lof
 
 
-LOF_TIES = (
-    "With tied k-distances (every row of a lattice has several equidistant "
-    "neighbors) dbscan::lof and the native fixed-k neighborhood give different "
-    "factors."
-)
-
-
 def local_density_case(
     scenario, seed, columns, neighbors, rows=80, lattice=False
 ) -> Case:
@@ -351,7 +344,7 @@ def local_density_case(
     def native():
         from n4m import roles
 
-        out = roles.LocalDensity(n_neighbors=neighbors).run(X)
+        out = roles.LocalDensity(n_neighbors=neighbors, profile="dbscan").run(X)
         return {"lof": np.asarray(out["lof_values"], dtype=float).ravel()}
 
     return Case(
@@ -367,12 +360,12 @@ def local_density_case(
             "shape": list(X.shape),
             "n_neighbors": neighbors,
             "mode": "training",
+            "profile": "dbscan",
         },
-        domain_note=LOF_TIES if lattice else "",
         mapping=(
             "dbscan::lof(X, minPts = n_neighbors + 1): dbscan counts the point "
             "itself in minPts, the native n_neighbors excludes it. Native: "
-            "LocalDensity(mode = 'training', n_neighbors) lof_values."
+            "LocalDensity(mode='training', profile='dbscan', n_neighbors) lof_values."
         ),
     )
 
@@ -382,6 +375,45 @@ def local_density_cases():
     yield local_density_case("p3-k5", 8, 3, 5)
     yield local_density_case("p10-k20", 2, 10, 20)
     yield local_density_case("lattice-tied-distances", 0, 2, 5, lattice=True)
+    yield sklearn_lof_case(False)
+    yield sklearn_lof_case(True)
+
+
+def sklearn_lof_case(novelty):
+    rng = np.random.default_rng(93)
+    train = rng.normal(size=(40, 4))
+    query = rng.normal(size=(7, 4)) * 3 if novelty else train
+    params = {"n_neighbors": 7, "mode": "novelty" if novelty else "training"}
+
+    def reference():
+        from sklearn.neighbors import LocalOutlierFactor
+
+        model = LocalOutlierFactor(n_neighbors=7, novelty=novelty).fit(train)
+        score = model.score_samples(query) if novelty else model.negative_outlier_factor_
+        return {
+            "outputs": {"lof": -score},
+            "versions": {"scikit-learn": py_version("scikit-learn")},
+        }
+
+    def native():
+        from n4m import roles
+
+        role = roles.LocalDensity(**params)
+        result = role.run(query, X_target=train) if novelty else role.run(query)
+        return {"lof": np.asarray(result["lof_values"]).ravel()}
+
+    return Case(
+        "diagnostics.local_density",
+        "python-sklearn-neighbors-localoutlierfactor",
+        "primary",
+        "sklearn.neighbors.LocalOutlierFactor",
+        f"sklearn-{params['mode']}-seed93",
+        reference,
+        native,
+        {"lof": "lof"},
+        params,
+        "Both arms use seven Euclidean neighbors. Negate scikit-learn's outlier factors or scores.",
+    )
 
 
 # ---------------------------------------------------------------- hdbscan
