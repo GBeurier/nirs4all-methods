@@ -243,8 +243,23 @@ PP_SPECS: list[DonorOpSpec] = [
     _pp("pp_asls", "asls", "baseline", "AsLS", raw=dict(lam=1e5, p=0.01, max_iter=10, tol=1e-3)),
     _pp("pp_iasls", "iasls", "baseline", "IAsLS",
         raw=dict(lam=1e5, p=0.01, polyorder=2, max_iter=10, tol=1e-3)),
-    _pp("pp_modpoly", "modpoly", "baseline", "ModPoly", raw=dict(polyorder=2, max_iter=100, tol=1e-3)),
-    _pp("pp_imodpoly", "imodpoly", "baseline", "IModPoly", raw=dict(polyorder=2, max_iter=100, tol=1e-3)),
+    # The donor bench and raw functions exercise the ABI 1.0 profiles.
+    _pp(
+        "pp_modpoly", "modpoly", "baseline", "ModPoly",
+        raw={"polyorder": 2, "max_iter": 100, "tol": 1e-3},
+        idiom={
+            "polyorder": 2, "max_iter": 100, "tol": 1e-3,
+            "reference_spectrum": "previous", "stop_rule": "baseline_change",
+        },
+    ),
+    _pp(
+        "pp_imodpoly", "imodpoly", "baseline", "IModPoly",
+        raw={"polyorder": 2, "max_iter": 100, "tol": 1e-3},
+        idiom={
+            "polyorder": 2, "max_iter": 100, "tol": 1e-3,
+            "mask_initial_peaks": False, "deviation_points": "all",
+        },
+    ),
     _pp("pp_beads", "beads", "baseline", "BEADS",
         raw=dict(lam_0=0.5, lam_1=5.0, lam_2=4.0, max_iter=20, tol=1e-2)),
     _pp("pp_snip", "snip", "baseline", "SNIP", raw=dict(max_half_window=20)),
@@ -739,6 +754,8 @@ _N4_MODULE = {"pp": "transforms", "filter": "filters", "split": "splitters",
 # Per-op nirs4all ctor kwargs where the idiom kwarg names/values don't carry
 # over (signature-filtering would silently drop them — Codex's #1 risk).
 _N4_KWARGS: dict[str, dict[str, Any]] = {
+    "pp_modpoly": {"poly_order": 2, "max_iter": 100, "tol": 1e-3},
+    "pp_imodpoly": {"poly_order": 2, "max_iter": 100, "tol": 1e-3},
     "filter_x_outlier_mahalanobis": dict(method="mahalanobis", contamination=0.1),
     "filter_x_outlier_robust_mahalanobis": dict(method="robust_mahalanobis", contamination=0.1),
     "filter_x_outlier_pca_residual": dict(method="pca_residual", n_components=5, contamination=0.1),
@@ -781,8 +798,7 @@ _N4_TIMING_ONLY: dict[str, str] = {
 _N4_EXPECTED_DIVERGENCE: dict[str, str] = {
     "pp_savgol": "Savitzky-Golay edge mode differs (nirs4all uses the scipy default)",
     "pp_airpls": "airPLS iteration/lambda schedule differs from n4m",
-    "pp_modpoly": "ModPoly iteration schedule differs from n4m",
-    "pp_imodpoly": "I-ModPoly iteration schedule differs from n4m",
+    "pp_imodpoly": "The nirs4all IModPoly wrapper masks initial peaks by default",
     "pp_snip": "SNIP clipping iteration differs from n4m",
     "pp_rolling_ball": "rolling-ball window handling differs from n4m",
     "pp_wavelet_denoise": "wavelet denoise thresholding differs from n4m",
@@ -790,7 +806,6 @@ _N4_EXPECTED_DIVERGENCE: dict[str, str] = {
     # is the standard MSC and now matches. pp_haar/pp_wavelet/pp_flex_pca removed:
     # n4m is bit-exactly correct, compared convention-aware (donor_ops.cross_parity).
     # split_spxy_fold removed: real n4m binding bug (use_y) — now bit-exact.
-    "pp_emsc": "EMSC polynomial basis formulation differs from n4m",
     # split_spxy_g_fold: the per-sample SPXY fold now matches, but the GROUP
     # variant (nirs4all's grouped_wrapper aggregates samples to group level then
     # runs SPXY, assigning whole groups) still diverges from n4m's group-SPXY —
