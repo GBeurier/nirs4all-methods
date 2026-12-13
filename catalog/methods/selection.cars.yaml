@@ -9,6 +9,7 @@ abi_symbols:
   - "n4m_feature_selection_cars_select"
 tu:
   - "cpp/src/core/cars_selection.cpp"
+  - "cpp/src/core/auswahl_selection.cpp"
 headers:
   - "cpp/include/n4m/feature_selection.h"
 carry_along_tu:
@@ -24,6 +25,10 @@ parity:
       version: "1.95"
       function: "carspls (originalVersion 1), GNU Octave"
       doi_or_url: "https://doi.org/10.1016/j.chemolab.2018.03.003"
+    - library: "auswahl"
+      version: "0.9.0"
+      function: "CARS, secondary equivalent on domain"
+      doi_or_url: "https://auswahl.readthedocs.io/en/latest/point_selection.html"
   tolerances: []
   profiles:
     - id: "libpls_carspls_v1"
@@ -34,6 +39,14 @@ parity:
       output: "Selected variables, coefficients, RMSECV and retained ratio per run."
       metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
       test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_cars_libpls"
+    - id: "auswahl_0_9"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "auswahl 0.9.0 CARS run unchanged."
+      scenario: "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons."
+      output: "Ordered support, vote fractions, and CV MSE for each run."
+      metric: "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 3.55e-15, max rel 6.9e-16, within atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_selector_package_profiles.py:test_package_selector_profile"
 bench:
   bench_id: "selection.cars"
   registry_entry: null
@@ -42,7 +55,12 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Li, H., Liang, Y., Xu, Q. & Cao, D. (2009). Key wavelengths screening using competitive adaptive reweighted sampling method for multivariate calibration. Analytica Chimica Acta 648(1), 77-84. https://doi.org/10.1016/j.aca.2009.06.046"
-notes: "Exact libPLS carspls: EDF schedule, randperm Monte Carlo sampling, ARS by randsample with replacement, libPLS plscv fold layout (cv_order), one-SD or minimum LV rule, center/autoscaling pretreatment. Primary reference: libPLS 1.95 carspls in GNU Octave. Secondaries, all known-divergence: auswahl CARS (different sampling and fold design; not run), R carsAlgo 0.5.0 fit (own feature budget and coefficient-weighted draws), R enpls 6.1.1 enpls.fs (Monte Carlo ensemble importance, no CARS elimination). Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
+notes: |
+  Exact libPLS carspls: EDF schedule, randperm Monte Carlo sampling, ARS by randsample with replacement, libPLS plscv fold layout (cv_order), one-SD or minimum LV rule, center/autoscaling pretreatment.
+
+  profile=auswahl_0_9 follows auswahl 0.9.0 CARS. Draw independent integer run seeds in [0, 1000000]. Each run samples floor(n × fit_samples_ratio) distinct rows per step, assigns inactive wavelengths zero PLS coefficient weight, and truncates an exponentially decaying budget to an integer, floored at top_k. Draw a top_k weighted base without replacement, add the rest of the budget with replacement, and deduplicate. Stop the run when it reaches top_k. Select the first smallest CV MSE among final per-run supports. Feature importance is the fraction of these supports that contain each variable. Use top_k (zero takes half), n_cars_runs, n_sample_runs, fit_samples_ratio, n_components, n_folds and scale. The libPLS route takes n_runs, lv_rule, cv_order and pretreatment.
+
+  Primary reference is libPLS 1.95 carspls (originalVersion 1) in GNU Octave. enpls 6.1.1 enpls.fs is an ensemble-importance selector.
 c_surface:
   - "n4m_feature_selection_cars_select_v2"
   - "n4m_feature_selection_cars_select"
@@ -83,6 +101,36 @@ estimator:
       type: "int"
       default: 0
       min: 0
+    - name: "profile"
+      type: "enum"
+      default: "libpls"
+      choices: "[libpls, auswahl_0_9]"
+      elided: true
+    - name: "top_k"
+      type: "int"
+      default: 0
+      min: 0
+      elided: true
+    - name: "scale"
+      type: "bool"
+      default: true
+      elided: true
+    - name: "n_sample_runs"
+      type: "int"
+      default: 100
+      min: 2
+      elided: true
+    - name: "n_cars_runs"
+      type: "int"
+      default: 20
+      min: 1
+      elided: true
+    - name: "fit_samples_ratio"
+      type: "double"
+      default: 0.9
+      min: 0
+      max: 1
+      elided: true
 fq_name: "n4m.feature_selection.wrapper.cars"
 leaf: "cars"
 legacy_ids:

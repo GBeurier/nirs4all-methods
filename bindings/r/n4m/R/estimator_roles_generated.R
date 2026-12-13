@@ -1762,8 +1762,8 @@ n4m_bve <- function(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_cars <- function(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L) {
-  .n4m_estimator("selection.cars", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, n_runs = n_runs, lv_rule = lv_rule, cv_order = cv_order, seed = seed))
+n4m_cars <- function(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, profile = "libpls", top_k = 0L, scale = TRUE, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9) {
+  .n4m_estimator("selection.cars", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, n_runs = n_runs, lv_rule = lv_rule, cv_order = cv_order, seed = seed, profile = profile, top_k = top_k, scale = scale, n_sample_runs = n_sample_runs, n_cars_runs = n_cars_runs, fit_samples_ratio = fit_samples_ratio))
 }
 
 #' @rdname n4m_estimator_role_constructors

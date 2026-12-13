@@ -779,6 +779,17 @@ std::unique_ptr<Adapter> make_select_swpa_pls(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_cars(const MethodSpec&) {
     return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
                          core::DrawSource& draws, core::MethodResult& out) {
+        const auto profile = p.get_int("profile");
+        if (profile == 1) {
+            core::auswahl::Matrix X, Y;
+            const auto st = core::auswahl::read_data(ctx, *in.X, *in.Y, X, Y);
+            if (st != N4M_OK) return st;
+            const core::auswahl::CarsOptions options{
+                auswahl_pls(p, "n_folds"), core::auswahl::cardinality(p.get_int("top_k"), X.cols),
+                p.get_int("n_cars_runs"), p.get_int("n_sample_runs"),
+                p.get_double("fit_samples_ratio")};
+            return core::auswahl::cars(ctx, X, Y, options, draws, out);
+        }
         core::CarsParams cp;
         cp.n_components = i32(p.get_int("n_components"));
         cp.n_folds = i32(p.get_int("n_folds"));

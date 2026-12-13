@@ -19,8 +19,11 @@
 
 #include "core/cars_selection.hpp"
 
+#include "core/auswahl_selection.hpp"
+
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <new>
 #include <numeric>
 
@@ -143,3 +146,94 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
 }
 
 }  // namespace n4m::core
+
+namespace n4m::core::auswahl {
+
+n4m_status_t cars(Context& ctx, const Matrix& X, const Matrix& Y, CarsOptions p,
+                  DrawSource& draws, MethodResult& out) {
+    const auto calibration = static_cast<Index>(static_cast<double>(X.rows) * p.fit_ratio);
+    if (p.top_k < 1 || p.top_k >= X.cols || calibration < 2) {
+        ctx.set_error("auswahl CARS requires top_k in [1, p - 1] and at least two sampled rows");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    Indices seeds(size(p.cars_runs));
+    auto st = n4m_draws_integers(draws.c(), "auswahl CARS run seeds", 0, 1000001, seeds.data(),
+                                seeds.size());
+    if (st != N4M_OK) return st;
+
+    std::vector<double> votes(size(X.cols), 0.0);
+    std::vector<double> mse_by_run;
+    Indices best;
+    double best_mse = std::numeric_limits<double>::infinity();
+    const double exponent = std::log(static_cast<double>(X.cols) / 2.0) /
+                            static_cast<double>(p.sample_runs - 1);
+    for (auto seed : seeds) {
+        DrawSource own(static_cast<std::uint64_t>(seed));
+        auto& stream = draws.external() ? draws : own;
+        auto active = indices(X.cols);
+        for (Index step = 0; step < p.sample_runs; ++step) {
+            Indices rows;
+            st = stream.distinct(ctx, "auswahl CARS calibration choice", size(calibration),
+                                 size(X.rows), {}, rows);
+            if (st != N4M_OK) return st;
+            const auto xcal = selpls::select_columns(selpls::select_rows(X, rows), active);
+            std::unique_ptr<Model> model;
+            st = fit_pls(ctx, xcal, selpls::select_rows(Y, rows), p.pls, model);
+            if (st != N4M_OK) return st;
+
+            std::vector<double> negative_weights(size(X.cols), 0.0);
+            for (std::size_t j = 0; j < active.size(); ++j) {
+                negative_weights[size(active[j])] = -absolute_coefficient(*model, j);
+            }
+            const auto scheduled = std::max(p.top_k, static_cast<Index>(
+                std::exp(-exponent * static_cast<double>(step)) * static_cast<double>(X.cols)
+                + 1e-10));
+            auto candidates = ascending_rank(negative_weights);
+            candidates.resize(size(scheduled));
+            std::vector<double> weights;
+            for (auto j : candidates) weights.push_back(-negative_weights[size(j)]);
+            const auto positives = std::count_if(weights.begin(), weights.end(),
+                                                 [](double w) { return w > 0.0; });
+            if (positives < p.top_k) {
+                ctx.set_error("auswahl CARS has fewer positive PLS weights than top_k");
+                return N4M_ERR_NUMERICAL_FAILURE;
+            }
+            Indices base, rest;
+            st = stream.distinct(ctx, "auswahl CARS fixed support choice", size(p.top_k),
+                                 candidates.size(), weights, base);
+            if (st != N4M_OK) return st;
+            st = stream.choices(ctx, "auswahl CARS additional wavelengths", size(scheduled - p.top_k),
+                                candidates.size(), weights, rest);
+            if (st != N4M_OK) return st;
+            active.clear();
+            for (auto pos : base) active.push_back(candidates[size(pos)]);
+            for (auto pos : rest) active.push_back(candidates[size(pos)]);
+            std::sort(active.begin(), active.end());
+            active.erase(std::unique(active.begin(), active.end()), active.end());
+            if (active.size() == size(p.top_k)) break;
+        }
+        double mse = 0.0;
+        st = cross_validate(ctx, selpls::select_columns(X, active), Y, p.pls, mse);
+        if (st != N4M_OK) return st;
+        mse_by_run.push_back(mse);
+        for (auto col : active) ++votes[size(col)];
+        if (mse < best_mse) {
+            best_mse = mse;
+            best = std::move(active);
+        }
+    }
+    st = draws.finish(ctx);
+    if (st != N4M_OK) return st;
+    if (best.empty()) {
+        ctx.set_error("auswahl CARS found no finite CV score");
+        return N4M_ERR_NUMERICAL_FAILURE;
+    }
+    for (auto& vote : votes) vote /= static_cast<double>(p.cars_runs);
+    out.set_int64_vector("selected_indices", std::move(best));
+    out.set_double_matrix("feature_importance", std::move(votes), 1, X.cols);
+    out.set_double_matrix("cv_mse_by_run", std::move(mse_by_run), 1, p.cars_runs);
+    out.set_scalar("cv_mse", best_mse);
+    return N4M_OK;
+}
+
+}  // namespace n4m::core::auswahl

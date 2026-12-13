@@ -19,6 +19,7 @@ from benchmarks.cross_binding.selector_references.package_profiles import (
 METHODS = {
     "spa": {"top_k": 3, "cv": 4},
     "vip_spa": {"top_k": 2, "cv": 4},
+    "cars": {"top_k": 3, "n_folds": 4, "n_cars_runs": 4, "n_sample_runs": 8},
 }
 
 

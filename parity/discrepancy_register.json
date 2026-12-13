@@ -2300,18 +2300,20 @@
     "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1016/j.aca.2009.06.046",
-   "aspect": "selector procedure",
+   "aspect": "Fixed cardinality, coefficient sampling, run voting and CV",
    "nature": "algorithmic-choice",
-   "announced": false,
-   "announcement": "auswahl 0.9.0 CARS API, Description and Parameters. https://auswahl.readthedocs.io/en/latest/generated/auswahl.CARS.html",
-   "paper_rule": "Li et al. run the libPLS EDF and adaptive resampling procedure; CV ranks its path.",
-   "implemented_rule": "auswahl implements a different sampling and CV design.",
-   "native_compatibility": null,
-   "magnitude": "Stock support [2,7,12,15] versus native [2,7,15], symmetric difference 1 on the S10 seed-5351 design.",
-   "reproduction": "register-triage-s10-evidence/selector-stock.py (actual package calls, algorithm-level RNG streams)",
+   "announced": true,
+   "announcement": "Checked the pinned package source and user/API documentation. The guide covers the broad selection strategy for documented selectors. https://auswahl.readthedocs.io/en/latest/point_selection.html",
+   "paper_rule": "Original CARS evaluates a series of shrinking Monte Carlo models and chooses variable count and components from the path.",
+   "implemented_rule": "Draw independent integer run seeds in [0, 1000000]. Each run samples floor(n × fit_samples_ratio) distinct rows per step, assigns inactive wavelengths zero PLS coefficient weight, and truncates an exponentially decaying budget to an integer, floored at top_k. Draw a top_k weighted base without replacement, add the rest of the budget with replacement, and deduplicate. Stop the run when it reaches top_k. Select the first smallest CV MSE among final per-run supports. Feature importance is the fraction of these supports that contain each variable. With scale enabled, scikit-learn 1.4.2 exposes coefficients in standardized predictor units; the profile ranks on that scale. The mean is unweighted over contiguous folds, including when the first folds contain an extra row.",
+   "native_compatibility": {
+    "profile": "auswahl_0_9"
+   },
+   "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 3.55e-15, max rel 6.9e-16, within atol 1e-12 + rtol 1e-10.",
+   "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (cars)",
    "reference_id": "python-auswahl-cars",
-   "compatibility_requirement": "Implement auswahl's CARS proposal, resampling, CV and voting rules.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons.",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "auswahl-randomfrog-procedure",

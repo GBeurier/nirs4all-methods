@@ -38,4 +38,17 @@ n4m_status_t spa(Context&, const Matrix&, const Matrix&, const Indices& columns,
 
 n4m_status_t vip_spa(Context&, const Matrix&, const Matrix&, Index top_k, PlsOptions, MethodResult&);
 
+struct CarsOptions {
+    PlsOptions pls;
+    Index top_k;
+    Index cars_runs;
+    Index sample_runs;
+    double fit_ratio;
+};
+
+// Run seeds; each run records calibration choice, weighted distinct choice,
+// and weighted replacement choice (including a zero-length replacement call).
+n4m_status_t cars(Context&, const Matrix&, const Matrix&, CarsOptions, DrawSource&,
+                  MethodResult&);
+
 }  // namespace n4m::core::auswahl

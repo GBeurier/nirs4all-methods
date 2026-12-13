@@ -5940,6 +5940,12 @@ class CARS(NativeSelector):
         "lv_rule": "enum",
         "cv_order": "enum",
         "seed": "int",
+        "profile": "enum",
+        "top_k": "int",
+        "scale": "bool",
+        "n_sample_runs": "int",
+        "n_cars_runs": "int",
+        "fit_samples_ratio": "double",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pretreatment": (
@@ -5955,6 +5961,10 @@ class CARS(NativeSelector):
             "random",
             "original",
         ),
+        "profile": (
+            "libpls",
+            "auswahl_0_9",
+        ),
     }
 
     def __init__(
@@ -5967,6 +5977,12 @@ class CARS(NativeSelector):
         lv_rule="one_sd",
         cv_order="sorted",
         seed=0,
+        profile="libpls",
+        top_k=0,
+        scale=True,
+        n_sample_runs=100,
+        n_cars_runs=20,
+        fit_samples_ratio=0.9,
     ) -> None:
         self.n_components = n_components
         self.n_folds = n_folds
@@ -5975,6 +5991,12 @@ class CARS(NativeSelector):
         self.lv_rule = lv_rule
         self.cv_order = cv_order
         self.seed = seed
+        self.profile = profile
+        self.top_k = top_k
+        self.scale = scale
+        self.n_sample_runs = n_sample_runs
+        self.n_cars_runs = n_cars_runs
+        self.fit_samples_ratio = fit_samples_ratio
 
 
 class EMCUVE(NativeSelector):

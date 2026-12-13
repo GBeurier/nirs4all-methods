@@ -4178,18 +4178,24 @@
     {
      "id": "python-auswahl-cars",
      "language": "Python",
-     "implementation": "auswahl CARS (version not pinned; not installed)",
+     "implementation": "auswahl 0.9.0 CARS",
      "match": [
       "auswahl::CARS",
       "auswahl CARS (version not pinned; not installed)"
      ],
      "evidence": "registry",
-     "status": "known-divergence",
-     "divergence": "auswahl implements a different sampling and CV design.",
+     "status": "equivalent-on-domain",
+     "divergence": "Draw independent integer run seeds in [0, 1000000]. Each run samples floor(n × fit_samples_ratio) distinct rows per step, assigns inactive wavelengths zero PLS coefficient weight, and truncates an exponentially decaying budget to an integer, floored at top_k. Draw a top_k weighted base without replacement, add the rest of the budget with replacement, and deduplicate. Stop the run when it reaches top_k. Select the first smallest CV MSE among final per-run supports. Feature importance is the fraction of these supports that contain each variable.",
      "draws": "injection-required",
      "register_ids": [
       "auswahl-cars-procedure"
-     ]
+     ],
+     "version": "0.9.0",
+     "native_compatibility": {
+      "profile": "auswahl_0_9"
+     },
+     "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons.",
+     "note": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 3.55e-15, max rel 6.9e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py."
     }
    ],
    "selection_outputs": [
