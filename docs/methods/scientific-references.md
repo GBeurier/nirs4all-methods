@@ -8,14 +8,14 @@ This generated index covers the scientific records rendered in the method pages.
 
 ## Source inputs
 
-- `catalog/methods/selection.bipls.yaml` — SHA-256 `95eb8b348d990cd1d119b94473f714a93991de0bbdb395fcce85a2d60baecd69`
-- `catalog/methods/selection.interval_select.yaml` — SHA-256 `72e026aed921f44744e8a11f2a8fffa4c1c1ed28ce98ac35797f07666065012b`
+- `catalog/methods/selection.bipls.yaml` — SHA-256 `53a3fa42fc146341b571b8f8503b38ea3afeb87717720dee2b2852559d30a675`
+- `catalog/methods/selection.interval_select.yaml` — SHA-256 `dbfc04089edb02f2e9aa5e173bffa50f03701656fe589d8c59940797aa730da8`
 - `catalog/methods/selection.shaving.yaml` — SHA-256 `675e26ed27f745edf176c12a605494043dfdcac7bc664c039507dae045469d78`
 - `catalog/methods/selection.sipls.yaml` — SHA-256 `f66bf0d1ffe1ba60187b9739f16b39331e1a1ce12a234c3dbc27c89655a5b68d`
-- `catalog/methods/selection.spa.yaml` — SHA-256 `acde169f037feacb1ac46f3777e641ea8d49bce181448f00014663ca58730eae`
+- `catalog/methods/selection.spa.yaml` — SHA-256 `17e48db033973efa04a541d82ac8734689ac8591b4549edaa1d535fb92e82551`
 - `catalog/methods/selection.t2.yaml` — SHA-256 `7e9dab52f6c05a8a4249866b11f0e1f39342fb52e5c55b7eaaebd382edadfa3c`
 - `catalog/methods/selection.variable_select.yaml` — SHA-256 `94abc511eb3577676a7292f46e792cc65fa253e16178ee9a5f43d89fe4a8c1ce`
-- `catalog/methods/selection.vip_spa.yaml` — SHA-256 `c7e8b94d50cd0269b77dcd6cedcb0d84dca2f0fc89ea70375d5364119cc09be5`
+- `catalog/methods/selection.vip_spa.yaml` — SHA-256 `845c4345454b12efb0102edffc7540ea1bfa9f90fae033034141d8236dc48d3c`
 - `catalog/methods/selection.wvc.yaml` — SHA-256 `317e0c92492d0090c2e2001f2075363ba9878647fff4f5d2a310d6bd1402f4d4`
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b`
 - `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `9ce0325c356d2a803dd049928319ddbb99cd6e1bb61d6a707bbc903e91e27af4`

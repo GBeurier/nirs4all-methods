@@ -4,7 +4,7 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.regression_scores`
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_stats_regression_scores`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L835). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_stats_regression_scores`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L858). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):** `from n4m.metrics.diagnostics import regression_scores`
 
@@ -65,7 +65,7 @@ RMSE, MAE and residual R².
 
 ## Catalog note
 
-RMSE, MAE and R2 from explicit residuals and deviations around a double-double mean, summed in double-double. Declared numerical domain (nonzero |x| in [2^-256, 2^256], spread <= 2^32), refused outside; R2 is 1 for a perfectly predicted constant target and 0 otherwise. Select ieee for the scikit-learn force_finite=False convention or undefined for the former NaN convention. Exact dyadic, sweep, offset and boundary checks in cpp/tests/test_group_means.cpp.
+RMSE, MAE and R2 from explicit residuals and deviations around a double-double mean, summed in double-double. Binary-exponent scaling supports extreme finite values outside the ordinary accumulation range; R2 is 1 for a perfectly predicted constant target and 0 otherwise. Select ieee for the scikit-learn force_finite=False convention or undefined for the former NaN convention. Exact dyadic, sweep, offset and extreme-scale checks in cpp/tests/test_group_means.cpp.
 
 
 _See also_: [methods index](index.md).
