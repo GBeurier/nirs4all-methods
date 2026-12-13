@@ -23,7 +23,7 @@ Model-agnostic feature filter by absolute correlation to ``y``.
 from n4m.feature_selection.filter import CorrelationFilter
 ```
 
-Source signature: [`CorrelationFilter()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L503).
+Source signature: [`CorrelationFilter()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L478).
 
 **R:** no current source-verified entry point was found for this catalog method.
 

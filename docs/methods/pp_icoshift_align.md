@@ -24,7 +24,7 @@ Interval correlation shifting with fixed-size intervals.
 from n4m.transform.alignment import IcoshiftAlignment
 ```
 
-Source signature: [`IcoshiftAlignment(reference = None, interval_size: int = 32, max_shift: int = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L417).
+Source signature: [`IcoshiftAlignment(reference = None, interval_size: int = 32, max_shift: int = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L392).
 
 **R:** no current source-verified entry point was found for this catalog method.
 

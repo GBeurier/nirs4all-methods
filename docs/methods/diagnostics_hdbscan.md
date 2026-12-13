@@ -46,13 +46,13 @@ Exploratory detection of dense sample groups and outliers in spectral or score s
 
 ### Limits and validation
 
-Results depend on `min_cluster_size`, `min_samples`, `selection_method` and `allow_single_cluster`, and on the metric, here Euclidean on the supplied features. Membership is a relative strength, not a probability. Cost is quadratic in rows, and workloads above 2.5e9 distance products are refused; finite inputs with nonzero |x| in [2^-256, 2^256] and spread at most 2^32 are required. By default, equal-weight MST edges keep Prim insertion order, so row order can change tied hierarchies.
+Results depend on `min_cluster_size`, `min_samples`, `selection_method` and `allow_single_cluster`, and on the metric, here Euclidean on the supplied features. Membership is a relative strength, not a probability. Cost is quadratic in rows, and workloads above 2.5e9 distance products are refused; finite inputs with nonzero |x| in [2^-256, 2^256] and spread at most 2^32 are required. Equal-weight MST edges keep Prim insertion order, which scikit-learn leaves unspecified, so designs with tied mutual-reachability weights have a hierarchy that depends on row order.
 
-The generic hdbscan path with NumPy 2.4.6 scalar argsort qualifies eight campaign scenarios, including noise, a continuum and duplicate rows. The frozen stable-tree fixtures check native condensed-tree structure and ABI behavior.
+The hdbscan generic path qualifies four campaign scenarios. Pure noise, the continuum and duplicate rows exercise hierarchies sensitive to MST edge order. The frozen stable-tree fixtures check native condensed-tree structure and ABI behavior.
 
 ### Implementation
 
-The ABI-2 symbol `n4m_cluster_hdbscan` (`n4m/metrics.h`, since ABI 2.19.0) is a C++ port of scikit-learn 1.9.1 `sklearn.cluster.HDBSCAN` (`alpha` 1, no `cluster_selection_epsilon` or `max_cluster_size`), with GLOSH scores and persistence from scikit-learn-contrib/hdbscan 0.8.44 (BSD-3-Clause), in `cpp/src/core/clustering/_vendored/hdbscan.cpp`. Parameters of the generic procedure `diagnostics.hdbscan` (role `n4m.roles.Hdbscan`): `min_cluster_size` (default 5, at least 2), `min_samples` (unset means `min_cluster_size`, the scikit-learn convention; between 1 and the row count), `selection_method` (`eom` default, `leaf`; `selection` in the Python function), `allow_single_cluster` (default false) and `tie_order` (`stable` by default, `hdbscan_0_8` for scalar-argsort compatibility). `parity/generators/hdbscan_v1.py` writes the reference fixture `parity/fixtures/hdbscan_v1.json`, which `cpp/tests/test_hdbscan.cpp` checks. Python `n4m.metrics.diagnostics.hdbscan`, JS/WASM `clusterHdbscan`.
+The ABI-2 symbol `n4m_cluster_hdbscan` (`n4m/metrics.h`, since ABI 2.19.0) is a C++ port of scikit-learn 1.9.1 `sklearn.cluster.HDBSCAN` (`alpha` 1, no `cluster_selection_epsilon` or `max_cluster_size`), with GLOSH scores and persistence from scikit-learn-contrib/hdbscan 0.8.44 (BSD-3-Clause), in `cpp/src/core/clustering/_vendored/hdbscan.cpp`. Parameters of the generic procedure `diagnostics.hdbscan` (role `n4m.roles.Hdbscan`): `min_cluster_size` (default 5, at least 2), `min_samples` (unset means `min_cluster_size`, the scikit-learn convention; between 1 and the row count), `selection_method` (`eom` default, `leaf`; `selection` in the Python function), `allow_single_cluster` (default false). `parity/generators/hdbscan_v1.py` writes the reference fixture `parity/fixtures/hdbscan_v1.json`, which `cpp/tests/test_hdbscan.cpp` checks. Python `n4m.metrics.diagnostics.hdbscan`, JS/WASM `clusterHdbscan`.
 
 ### Sources and provenance
 
@@ -61,18 +61,18 @@ https://doi.org/10.1007/978-3-642-37456-2_14; https://doi.org/10.1145/2733381; h
 ## Qualification
 
 Primary reference: hdbscan.HDBSCAN.fit 0.8.44.
-tie_order=hdbscan_0_8 with hdbscan 0.8.44 algorithm=generic, metric=euclidean, alpha=1 and NumPy 2.4.6 scalar argsort on x86-64. Pass package min_samples = native min_samples - 1 (native count >= 2). The eight measured designs include equal-weight edges and repeated rows. This qualification is scoped to the scalar sort and distance roundoff that preserves the compared outputs.
+Generic Euclidean HDBSCAN (hdbscan 0.8.44 algorithm=generic, metric=euclidean, alpha=1) in its stock NumPy 2.4.6 runtime, with package min_samples equal to native min_samples minus one (native count >= 2). Equivalence is observed for density hierarchies insensitive to order among equal-weight mutual-reachability edges. Broad noise, continuous density gradients and repeated rows can yield order-dependent condensation or extraction.
 
 [Package source or manual](https://github.com/scikit-learn-contrib/hdbscan/tree/release-0.8.44)
 
 Partition and noise, membership, GLOSH and cluster persistence. Cluster labels are aligned by member identity.
 
-8/8 strict passes across blobs, noise, continuum and duplicates. Maximum absolute 3.35163e-13 and relative 1.41337e-11. Elementwise atol 1e-12 + rtol 1e-10.
+4/8 strict passes (maximum absolute 5.720e-14 and relative 1.323e-12 among passing cases). Two pure-noise cases, a continuum and duplicate rows retain their measured divergences, caused by the unstable NumPy sort of equal-weight edges in the stock runtime. Elementwise atol 1e-12 + rtol 1e-10.
 `benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
 
 ## Catalog note
 
-Euclidean HDBSCAN uses mutual reachability, Prim's minimum spanning tree, a condensed tree, and EOM or leaf selection. The default stable sort keeps Prim insertion order within each equal weight. The hdbscan_0_8 option reproduces the scalar NumPy edge sort used by the qualified generic route. SIMD sort or pairwise-distance roundoff can change ties. Frozen stable-tree fixtures exercise native traversal, duplicate handling and the public ABI.
+Euclidean HDBSCAN uses mutual reachability, Prim's minimum spanning tree, a condensed tree, and EOM or leaf selection. A stable sort keeps Prim insertion order within each equal weight; the order of equal-weight edges is not specified by the method, and unstable sorts in other implementations can change tied hierarchies. Frozen stable-tree fixtures exercise native traversal, duplicate handling and the public ABI.
 
 
 _See also_: [methods index](index.md).

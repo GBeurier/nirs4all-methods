@@ -64,15 +64,18 @@ measured $\kappa_2$ is the maximum over every row and update of the actual refer
 
 | Fixture | Peak reference $\kappa_2$ | Maximum absolute error | Conditioning tolerance | Verdict |
 | --- | ---: | ---: | ---: | --- |
-| Gaussian, 8 × 48 | 8.68e11 | 3.62e-7 | 6.27e-4 | Pass |
-| Laplace, 11 × 63 | 4.36e10 | 1.09e-15 | 6.28e-7 | Pass |
-| Uniform, 15 × 96 | 6.12e13 | 1.32e-3 | 7.40e-1 | Pass |
+| Gaussian, 8 × 48 | 8.68e11 | 3.62e-7 | 1.63e-6 | Pass |
+| Laplace, 11 × 63 | 4.36e10 | 1.09e-15 | 3.25e-8 | Pass |
+| Uniform, 15 × 96 | 6.12e13 | 1.32e-3 | 2.72e-5 | Fail |
 
-Laplace meets the strict elementwise budget. Gaussian and uniform pass using the
-[conditioning tolerance](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties).
-The independent 50- and 80-digit controls agree after rounding to binary64. Native
-meets the strict budget against the control on all three fixtures, with a maximum
-absolute baseline error of 7.47e-12.
+Laplace meets the strict elementwise budget. Gaussian passes using the
+[conditioning tolerance](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties),
+capped at a relative allowance of 1e-6 because $4\kappa_2 u$ exceeds it on all three
+fixtures. Uniform fails against the primary: at $\kappa_2=6.12\times10^{13}$ the reference
+normal equations cannot discriminate a rounding-limited result. The independent 50- and
+80-digit controls agree after rounding to binary64, and native meets the strict budget
+against them on all three fixtures, with a maximum absolute baseline error of 7.47e-12.
+That control is a diagnostic witness, not a published reference.
 
 ### Implementation
 
@@ -95,12 +98,12 @@ Frozen Gaussian (8 × 48), Laplace (11 × 63), and uniform (15 × 96) fixtures, 
 
 [Package source or manual](https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.beads.html)
 
-Laplace meets the strict elementwise budget. Gaussian and uniform pass the declared conditioning budget using the peak measured κ₂ over the stock normal-equation solves. The 50- and 80-digit controls agree after rounding to binary64, and native banded QR meets the strict budget against that control on all three fixtures.
+Laplace meets the strict elementwise budget. Gaussian passes the declared conditioning budget using the peak measured κ₂ over the stock normal-equation solves, capped at a relative allowance of 1e-6. Uniform (κ₂ 6.12e13) differs by 1.32e-3 and fails: the capped tolerance is 2.72e-5. The 50- and 80-digit controls agree after rounding to binary64, and native banded QR meets the strict budget against that control on all three fixtures.
 
 Qualified on the frozen Gaussian (8 × 48), Laplace (11 × 63) and uniform (15 × 96) fixtures with endpoint parabola, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0.
 Complete baseline inferred from native residual and returned directly by pybaselines.
 
-Laplace passes at elementwise atol 1e-12 + rtol 1e-10 (1.09e-15 max absolute, 1.88e-13 max relative). Gaussian (3.62e-7 absolute) and uniform (1.32e-3 absolute) pass the conditioning budget based on the peak κ₂ measured over the pybaselines normal-equation solves.
+Laplace passes at elementwise atol 1e-12 + rtol 1e-10 (1.09e-15 max absolute, 1.88e-13 max relative). Gaussian (3.62e-7 absolute) passes the conditioning budget, based on the peak κ₂ measured over the pybaselines normal-equation solves and capped at a relative allowance of 1e-6. Uniform (1.32e-3 absolute, κ₂ 6.12e13, capped tolerance 2.72e-5) fails.
 `benchmarks/cross_binding/tests/test_s20b_published.py:test_beads_baseline`
 
 

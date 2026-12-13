@@ -78,7 +78,8 @@ fits, and compare the learned weights and entire calibration and held-out spectr
 The 33-channel cubic fixture passes the conditioning budget for polynomial correction.
 Its unscaled weighted Gram matrix has 2-norm condition number $3.85\times10^9$.
 The maximum held-out difference is $1.06\times10^{-9}$, above the strict elementwise
-budget and within the case-specific conditioning tolerance of $9.45\times10^{-6}$.
+budget and within the case-specific conditioning tolerance of $5.52\times10^{-6}$
+(capped at a relative allowance of $10^{-6}$).
 Raw and effective weights agree exactly under the strict check.
 An independent weighted least squares witness checks the paper EMSC correction.
 

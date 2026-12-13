@@ -23,7 +23,7 @@ Whole-spectrum integer shift chosen by maximum correlation.
 from n4m.transform.alignment import CrossCorrelationAlignment
 ```
 
-Source signature: [`CrossCorrelationAlignment(reference = None, max_shift: int = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L406).
+Source signature: [`CrossCorrelationAlignment(reference = None, max_shift: int = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L381).
 
 **R:** no current source-verified entry point was found for this catalog method.
 

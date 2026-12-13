@@ -24,7 +24,7 @@ Apply MSC independently inside fixed wavelength intervals.
 from n4m.transform.scatter import PiecewiseMSC
 ```
 
-Source signature: [`PiecewiseMSC()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L349).
+Source signature: [`PiecewiseMSC()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L324).
 
 **R:** no current source-verified entry point was found for this catalog method.
 

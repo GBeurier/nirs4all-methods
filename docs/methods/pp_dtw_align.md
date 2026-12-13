@@ -22,7 +22,7 @@ Dynamic-time-warping alignment to a fixed-length reference.
 from n4m.transform.alignment import DynamicTimeWarpingAlignment
 ```
 
-Source signature: [`DynamicTimeWarpingAlignment(reference = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L430).
+Source signature: [`DynamicTimeWarpingAlignment(reference = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L405).
 
 **R:** no current source-verified entry point was found for this catalog method.
 

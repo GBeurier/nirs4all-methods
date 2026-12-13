@@ -23,7 +23,7 @@ Generate fixed or overlapping wavelength intervals.
 from n4m.feature_selection.interval import IntervalGenerator
 ```
 
-Source signature: [`IntervalGenerator(interval_size: int = 32, step: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L525).
+Source signature: [`IntervalGenerator(interval_size: int = 32, step: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L500).
 
 **R (source-verified):** [`interval_select(X, Y, n_components, interval_width = 10L, step = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 

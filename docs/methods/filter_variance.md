@@ -23,7 +23,7 @@ Model-agnostic feature filter by variance.
 from n4m.feature_selection.filter import VarianceFilter
 ```
 
-Source signature: [`VarianceFilter(threshold: float = 0.0, top_k: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L454).
+Source signature: [`VarianceFilter(threshold: float = 0.0, top_k: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L429).
 
 **R:** no current source-verified entry point was found for this catalog method.
 

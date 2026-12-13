@@ -24,7 +24,7 @@ Feature-wise MSC using a moving local wavelength window.
 from n4m.transform.scatter import LocalizedMSC
 ```
 
-Source signature: [`LocalizedMSC()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L355).
+Source signature: [`LocalizedMSC()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L330).
 
 **R:** no current source-verified entry point was found for this catalog method.
 

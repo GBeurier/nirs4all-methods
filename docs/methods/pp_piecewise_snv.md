@@ -24,7 +24,7 @@ Apply SNV independently inside fixed wavelength intervals.
 from n4m.transform.scatter import PiecewiseSNV
 ```
 
-Source signature: [`PiecewiseSNV(window_size: int = 32, ddof: int = 0, eps: float = 1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L280).
+Source signature: [`PiecewiseSNV(window_size: int = 32, ddof: int = 0, eps: float = 1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L255).
 
 **R:** no current source-verified entry point was found for this catalog method.
 
