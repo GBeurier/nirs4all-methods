@@ -18,19 +18,27 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
-  fixtures: []
-  divergence_id: null
   references: []
-  tolerances: []
   profiles:
+    - id: "analytic_diagnostic_v1"
+      operation: "qualify"
+      kind: "analytic_witness"
+      reference: "Binding and build agreement plus analytic witnesses."
+      scenario: "A constant row fails a positive variance minimum. Inclusive variance, range and zero-fraction cutoffs allow exact equality."
+      output: "The witness follows from the native contract."
+      metric: "Exact discrete results and the declared floating-point budget."
+      test: "bindings/python/tests/test_s17b_analytic_witnesses.py:test_spectral_quality_variance_cutoff_is_inclusive"
     - id: "live_filter_reference_v1"
       operation: "get_mask"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "NumPy 1.26.4 nanvar, nanmin, nanmax and boolean reductions."
       scenario: "Four- and twelve-channel probes with NaN, zero ratio at and above threshold, constant rows, infinity and both magnitude bounds. Uses population variance with infinity checking enabled."
       output: "Retained-row mask and sample counts."
       metric: "Exact retained-row mask and counts."
       test: "bindings/python/tests/test_live_filter_references.py:test_spectral_quality_live_numpy"
+  fixtures: []
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "filters.spectral_quality"
   registry_entry: null

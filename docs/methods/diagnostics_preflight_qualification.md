@@ -49,6 +49,16 @@ The ABI-2 symbols `n4m_preflight_{pca_compute,repeatability_compute,summary_comp
 
 https://doi.org/10.1021/ac60214a047; https://doi.org/10.1037/0033-2909.86.2.420; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_preflight.cpp
 
+## Qualification
+
+No published implementation verified. Sources checked include https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.cdist.html and https://rdrr.io/cran/mdatools/man/pca.html.
+
+Identical replicates with distinct group means give pooled within-group SD zero and ICC one. This checks the repeatability component of the preflight protocol.
+
+Exact discrete results and the declared floating-point budget.
+`bindings/python/tests/test_s17b_analytic_witnesses.py:test_identical_replicates_have_unit_icc`
+
+
 ## Catalog note
 
 Caller-buffer dataset-qualification kernels for Preflight (ABI 2.18: PCA spectral moments, repeatability/ICC(1,1), finite summary, group-excluding nearest neighbors, local target contrast; ABI 2.19: Savitzky-Golay residual noise proxy, tolerance pairs, factor-target association with seeded permutation test; ABI 2.20: SNV with per-row rounding bounds, PCA with its absolute resolution bound and per-component unresolved flags). Native contract tests in cpp/tests/test_preflight.cpp; JS/WASM wrappers in bindings/js/src/preflightDiagnostics.ts.

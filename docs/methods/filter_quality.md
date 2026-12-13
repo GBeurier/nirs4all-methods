@@ -64,4 +64,17 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/filters/spec
 
 ---
 
+## Qualification
+
+No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.nanvar.html and https://chemotools.org/api/outliers.html.
+
+A constant row fails a positive variance minimum. Inclusive variance, range and zero-fraction cutoffs allow exact equality.
+
+Exact discrete results and the declared floating-point budget.
+`bindings/python/tests/test_s17b_analytic_witnesses.py:test_spectral_quality_variance_cutoff_is_inclusive`
+
+
+---
+
+
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

@@ -54,6 +54,16 @@ The native utilities.ragged_summary procedure uses the existing n4m_procedure_ru
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/procedures.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/utilities.ragged_summary.yaml; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_ragged_summary.py
 
+## Qualification
+
+No published implementation verified. Sources checked include https://tsfresh.readthedocs.io/en/stable/api/tsfresh.feature_extraction.html and https://numpy.org/doc/1.26/reference/generated/numpy.std.html.
+
+The series [2,4] at times [1,4] gives mean 3, population SD 1, extrema 2 and 4, length 2 and duration 3. An absent series emits zeros and a zero presence flag.
+
+Exact discrete results and the declared floating-point budget.
+`bindings/python/tests/test_s17b_analytic_witnesses.py:test_two_point_series_and_explicit_absence`
+
+
 ## Catalog note
 
 Packed ragged series summary: per-channel mean/population std/min/max, length, duration and presence. Default refuses absence; explicit zero_with_indicator emits zeros for absent sequences. No resampling or learned imputation.

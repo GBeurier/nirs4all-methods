@@ -64,4 +64,17 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advan
 
 ---
 
+## Qualification
+
+No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.lib.stride_tricks.sliding_window_view.html and https://numpy.org/doc/1.26/reference/generated/numpy.concatenate.html.
+
+Width 3 and step 2 preserve repeated columns, and the final two-column interval is retained.
+
+Exact discrete results and the declared floating-point budget.
+`bindings/python/tests/test_s17b_analytic_witnesses.py:test_overlapped_intervals_truncate_the_tail`
+
+
+---
+
+
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

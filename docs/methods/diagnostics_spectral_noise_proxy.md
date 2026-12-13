@@ -51,6 +51,16 @@ One mask-aware native procedure with per-row sparse availability and native glob
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/intrinsic_diagnostics.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_intrinsic_diagnostics.py; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/intrinsic_diagnostics_contract.v1.json
 
+## Qualification
+
+No published implementation verified. Sources checked include https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html.
+
+The row [0,0,-1,-2,-2] has second differences [-1,0,1] and noise estimate 1.4826/sqrt(6).
+
+Exact discrete results and the declared floating-point budget.
+`bindings/python/tests/test_s17b_analytic_witnesses.py:test_second_difference_noise_for_three_known_residuals`
+
+
 ## Catalog note
 
 Versioned descriptive protocol with native global and bandwise aggregates and explicit availability; see docs/intrinsic_diagnostics_contract.v1.json.

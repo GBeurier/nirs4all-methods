@@ -10,20 +10,28 @@ tu:
 headers:
   - "cpp/include/n4m/estimator.h"
 parity:
-  fixtures: []
-  tolerance_row: "spectral_diagnostics_v1"
-  divergence_id: null
   references: []
-  tolerances: []
   profiles:
+    - id: "analytic_diagnostic_v1"
+      operation: "qualify"
+      kind: "analytic_witness"
+      reference: "Binding and build agreement plus analytic witnesses."
+      scenario: "An affine spectrum has no jumps or spikes."
+      output: "The witness follows from the native contract."
+      metric: "Exact discrete results and the declared floating-point budget."
+      test: "bindings/python/tests/test_s17b_analytic_witnesses.py:test_affine_spectra_have_no_derivative_events"
     - id: "independent_diagnostics_v1"
       operation: "diagnose"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "NumPy finite differences and median absolute deviations."
       scenario: "Four seeded noisy spectra with an injected spike and step."
       output: "Exact event counts and pooled rates, with unavailable clipping when sensor limits are absent."
       metric: "Exact counts and statuses; NumPy default assert_allclose for rates."
       test: "bindings/python/tests/test_intrinsic_diagnostics.py:test_events_complete_legacy_parity_and_native_pooled_denominators"
+  fixtures: []
+  tolerance_row: "spectral_diagnostics_v1"
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "diagnostics.spectral_events_qc"
   registry_entry: null

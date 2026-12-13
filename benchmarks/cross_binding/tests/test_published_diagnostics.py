@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
+"""Live stock package qualification for the diagnostic campaign fixtures."""
+
+import os
+import shutil
+import subprocess
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+
+import pytest
+
+from benchmarks.cross_binding.published_references.diagnostics_s17b import REFERENCES
+from benchmarks.cross_binding.qualify_published_diagnostics import cases, measure
+
+
+@pytest.fixture(scope="module")
+def campaign_cases():
+    return list(cases())
+
+
+@pytest.mark.parametrize("method", REFERENCES)
+def test_published_diagnostic(method, campaign_cases):
+    from n4m._ffi import lib
+
+    reference = REFERENCES[method]
+    rscript = shutil.which(os.getenv("RSCRIPT", "Rscript"))
+    if reference.language == "R":
+        if rscript is None:
+            pytest.skip("Rscript is absent")
+        check = subprocess.run(
+            [
+                rscript,
+                "--vanilla",
+                "-e",
+                "quit(status=if (nzchar(system.file(package=commandArgs(TRUE)[1]))) 0L else 2L)",
+                reference.package,
+            ],
+            check=False,
+            capture_output=True,
+            timeout=30,
+        )
+        if check.returncode == 2:
+            pytest.skip(f"{reference.package} is absent")
+        check.check_returncode()
+    else:
+        try:
+            version(reference.package)
+        except PackageNotFoundError:
+            pytest.skip(f"{reference.package} is absent")
+    results = [
+        measure(*case, Path(lib._name).resolve(), rscript)
+        for case in campaign_cases
+        if case[0] == method
+    ]
+    assert any(row["status"] == "pass" for row in results), results
+    assert all(row["status"] in {"pass", "outside-domain"} for row in results), results
+
+
+@pytest.mark.parametrize(
+    "method, pending",
+    [
+        ("diagnostics.cluster_jaccard_matrix", ["cli"]),
+        ("diagnostics.spectral_population_events_qc", None),
+    ],
+)
+def test_composed_runs_leave_the_reference_matrix(method, pending):
+    from benchmarks.cross_binding import reference_model
+
+    identity = reference_model.declaration(method)["retired_composed_references"][0]
+    native = {"id": "native", "role": "native", "mode": "cli"}
+    retired = {
+        "id": "old",
+        "role": "reference",
+        "mode": "cli",
+        "implementation": identity,
+    }
+    binding = {"id": "binding", "role": "binding", "mode": "cli"}
+    binding_edge = {
+        "left": "binding",
+        "right": "native",
+        "mode": "cli",
+        "status": "pass",
+    }
+    scope = {
+        "method": method,
+        "runs": [native, retired, binding],
+        "comparisons": [
+            {"left": "native", "right": "old", "mode": "cli", "status": "pass"},
+            binding_edge,
+        ],
+    }
+    reference_model.qualify_scope_identities(scope)
+    assert scope["runs"] == [native, binding]
+    assert scope["comparisons"] == [binding_edge]
+    assert scope["references"] == []
+    assert scope.get("requalification_modes") == pending

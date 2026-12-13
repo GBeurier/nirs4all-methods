@@ -16,15 +16,19 @@ carry_along_tu:
   - "cpp/src/core/common/distributions.cpp"
   - "cpp/src/core/common/matrix_view.cpp"
 parity:
-  fixtures: []
-  tolerance_row: "ranking_v1"
-  divergence_id: null
   references: []
-  tolerances: []
   profiles:
+    - id: "analytic_diagnostic_v1"
+      operation: "qualify"
+      kind: "analytic_witness"
+      reference: "Binding and build agreement plus analytic witnesses."
+      scenario: "Paired gains [0.5,0.25,0] have mean and sample SD 0.25. Statsmodels covers pooling of supplied effects on the positive tau² domain."
+      output: "The witness follows from the native contract."
+      metric: "Exact discrete results and the declared floating-point budget."
+      test: "bindings/python/tests/test_ranking.py:test_relative_gain_variance_units_and_dl_reference"
     - id: "statsmodels_dl_live_v1"
       operation: "score"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "Python statsmodels 0.14.6 combine_effects(method_re='dl') on precomputed paired loss gains."
       scenario: "Normal and Student-t loss ratios at 7, 37 and 128 pairs, with baseline losses spanning twelve orders of magnitude and heterogeneous known variances."
       output: "Mean, sample SD, inverse-variance pooled gain, standard error, tau squared, Q and I squared."
@@ -38,6 +42,10 @@ parity:
       output: "Mean and sample standard deviation 0.25, pooled gain 0.34741314101695414, tau² 0.023035714285714284 and standard error 0.13486320236692917."
       metric: "Exact scalar checks for raw gain and pytest.approx default tolerances for the model estimates."
       test: "bindings/python/tests/test_ranking.py:test_relative_gain_variance_units_and_dl_reference"
+  fixtures: []
+  tolerance_row: "ranking_v1"
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "model_selection.relative_gain"
   registry_entry: null

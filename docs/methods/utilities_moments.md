@@ -48,6 +48,16 @@ Moments do not retain row identities, nonlinear transformations, or arbitrary fo
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/lowlevel/moments.py; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/lowlevel.h
 
+## Qualification
+
+No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.matmul.html and https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.moment.html.
+
+Centered XX, XY and YY subtract the respective outer products of column sums divided by sample count. Raw moments add over disjoint subsets.
+
+Exact discrete results and the declared floating-point budget.
+`bindings/python/tests/test_s17b_analytic_witnesses.py:test_centered_moments_follow_raw_moments_and_raw_moments_are_additive`
+
+
 ## Catalog note
 
 Row-additive sufficient-statistics substrate returning raw and centered X'X, X'Y and Y'Y moments. Fold subtraction is exact for train-from-heldout moment screens.

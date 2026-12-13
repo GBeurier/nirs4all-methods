@@ -53,6 +53,16 @@ The ABI-2 symbol `n4m_stats_factor_association_exact` in `n4m/metrics.h` is impl
 
 https://doi.org/10.1007/b138696; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_preflight.cpp
 
+## Qualification
+
+No published implementation verified. Sources checked include https://rdrr.io/cran/coin/f/inst/doc/Implementation.pdf.
+
+The six balanced allocations give p=p_min=1/3 and maximum eta²=4/5 or V²=1.
+
+Exact discrete results and the declared floating-point budget.
+`bindings/python/tests/test_catalog_cluster_statistics.py:test_exact_factor_association_checks_known_permutation_spaces`
+
+
 ## Catalog note
 
 Exact permutation distribution of the factor-target association statistic (eta^2 or Cramer's V^2) by enumerating the distinct arrangements of the smaller side: exact p-value, minimal attainable exact p-value and maximum statistic.

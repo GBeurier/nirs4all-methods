@@ -53,6 +53,16 @@ The same dependency-free native ranking kernel supplies the n4m_ranking_relative
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ranking/ranking.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ranking.h; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_ranking.py; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_ranking.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/test/run_ranking.mjs; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/RANKING.md
 
+## Qualification
+
+No published implementation verified. Sources checked include https://www.statsmodels.org/stable/generated/statsmodels.stats.meta_analysis.combine_effects.html.
+
+Paired gains [0.5,0.25,0] have mean and sample SD 0.25. Statsmodels covers pooling of supplied effects on the positive tau² domain.
+
+Exact discrete results and the declared floating-point budget.
+`bindings/python/tests/test_ranking.py:test_relative_gain_variance_units_and_dl_reference`
+
+
 ## Catalog note
 
 Paired strictly-positive loss relative gains and optional DerSimonian-Laird random effects, only with caller-supplied sampling variances of the relative effects. No fold-derived uncertainty. The generic procedure reads baseline loss and candidate loss from the first two X columns. An optional third column holds the caller-supplied sampling variance of the relative effect. The optional labels operand is a zero-or-one presence mask aligned to sample IDs.

@@ -20,19 +20,27 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
-  fixtures: []
-  divergence_id: null
   references: []
-  tolerances: []
   profiles:
+    - id: "analytic_diagnostic_v1"
+      operation: "qualify"
+      kind: "analytic_witness"
+      reference: "Binding and build agreement plus analytic witnesses."
+      scenario: "The four Boolean keep combinations verify that any rejection intersects the keep masks, and all rejection takes their union."
+      output: "The witness follows from the native contract."
+      metric: "Exact discrete results and the declared floating-point budget."
+      test: "bindings/python/tests/test_composite_filter_binding.py:test_composite_filters_shared_closed_form_fixture"
     - id: "live_filter_reference_v1"
       operation: "get_mask"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "NumPy 1.26.4 SVD and independent boolean masks."
       scenario: "A seeded tall calibration matrix and a finite application set with separate quality-only and leverage-only exclusions. Both any and all exclusion policies are exercised."
       output: "Retained-row mask and sample counts."
       metric: "Exact retained-row mask and counts."
       test: "bindings/python/tests/test_live_filter_references.py:test_composite_filter_live_independent_masks"
+  fixtures: []
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "filters.composite"
   registry_entry: null

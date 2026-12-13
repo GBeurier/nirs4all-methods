@@ -1003,14 +1003,12 @@
   },
   "diagnostics.correlation_test": {
    "stochastic": true,
-   "primary": {
-    "id": "python-scipy-stats-pearsonr-on-raw-or-average-ranked-values-",
-    "language": "Python",
-    "implementation": "scipy.stats.pearsonr on raw or average-ranked values; NumPy PCG64 permutations",
-    "basis": "composed-primitives",
-    "draws": "shared-draws"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "scipy.stats.pearsonr on raw or average-ranked values; NumPy PCG64 permutations"
+   ],
+   "no_reference": "No published implementation verified. Sources checked include https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.pearsonr.html and https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.permutation_test.html."
   },
   "diagnostics.energy_distance": {
    "stochastic": true,
@@ -1076,14 +1074,12 @@
   },
   "diagnostics.factor_association_exact": {
    "stochastic": false,
-   "primary": {
-    "id": "python-closed-form-enumeration-of-six-balanced-factor-alloca",
-    "language": "Python",
-    "implementation": "Closed-form enumeration of six balanced factor allocations",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "Closed-form enumeration of six balanced factor allocations"
+   ],
+   "no_reference": "No published implementation verified. Sources checked include https://rdrr.io/cran/coin/f/inst/doc/Implementation.pdf."
   },
   "diagnostics.group_means": {
    "stochastic": false,
@@ -1207,14 +1203,12 @@
   },
   "diagnostics.pca_monitor": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-svd-and-fraction-exact-centering",
-    "language": "Python",
-    "implementation": "NumPy SVD and Fraction exact centering",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy SVD and Fraction exact centering"
+   ],
+   "no_reference": "No published implementation verified. Sources checked include https://rdrr.io/cran/mdatools/man/pca.html and https://christiangoueguel.com/specProc/reference/q_residuals.html."
   },
   "diagnostics.pca_reference_qc": {
    "stochastic": false,
@@ -1317,24 +1311,20 @@
   },
   "diagnostics.preflight_qualification": {
    "stochastic": false,
-   "primary": {
-    "id": "python-independent-entry-label-data-params",
-    "language": "Python · NumPy / SciPy",
-    "implementation": "independent(entry, label, data, params)",
-    "basis": "composed-primitives",
-    "draws": "deterministic",
-    "match": [
-     "NumPy centered SVD",
-     "NumPy one-way ANOVA and pooled within-unit variance",
-     "NumPy masked summary and linear quantiles",
-     "SciPy cdist and NumPy local contrast",
-     "SciPy Savitzky–Golay residual kernel and masked NumPy RMS",
-     "NumPy row SNV and group means",
-     "SciPy cdist and NumPy tolerance predicate",
-     "SciPy ANOVA or contingency test and NumPy PCG64 permutations"
-    ]
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy centered SVD",
+    "NumPy masked summary and linear quantiles",
+    "NumPy one-way ANOVA and pooled within-unit variance",
+    "NumPy row SNV and group means",
+    "SciPy ANOVA or contingency test and NumPy PCG64 permutations",
+    "SciPy Savitzky–Golay residual kernel and masked NumPy RMS",
+    "SciPy cdist and NumPy local contrast",
+    "SciPy cdist and NumPy tolerance predicate",
+    "independent(entry, label, data, params)"
+   ],
+   "no_reference": "No published implementation verified. Sources checked include https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.cdist.html and https://rdrr.io/cran/mdatools/man/pca.html."
   },
   "diagnostics.regression_metrics": {
    "stochastic": false,
@@ -1523,47 +1513,39 @@
   },
   "diagnostics.spectral_events_qc": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-differences-and-independent-robust-event-counti",
-    "language": "Python",
-    "implementation": "NumPy differences and independent robust event counting",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy differences and independent robust event counting"
+   ],
+   "no_reference": "No published implementation verified. Sources checked include https://github.com/cran/mdatools/blob/0.16.0/R/prep.R and https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html."
   },
   "diagnostics.spectral_noise_proxy": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-second-differences-and-gaussian-mad-normalizati",
-    "language": "Python",
-    "implementation": "NumPy second differences and Gaussian MAD normalization",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy second differences and Gaussian MAD normalization"
+   ],
+   "no_reference": "No published implementation verified. Sources checked include https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html."
   },
   "diagnostics.spectral_population_events_qc": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-adjacent-derivatives-and-independent-masked-pop",
-    "language": "Python",
-    "implementation": "NumPy adjacent derivatives and independent masked population MAD",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy adjacent derivatives and independent masked population MAD"
+   ],
+   "no_reference": "No published implementation verified. Sources checked include https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html and https://github.com/cran/mdatools/blob/0.16.0/R/prep.R."
   },
   "diagnostics.spectral_reference_qc": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-least-squares-quantiles-and-spectral-angle",
-    "language": "Python",
-    "implementation": "NumPy least squares, quantiles and spectral angle",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy least squares, quantiles and spectral angle"
+   ],
+   "no_reference": "No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.linalg.lstsq.html and https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.cosine.html."
   },
   "diagnostics.variance_components": {
    "stochastic": false,
@@ -1625,14 +1607,12 @@
   },
   "filters.composite": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-svd-leverage-spectral-quality-and-boolean-masks",
-    "language": "Python",
-    "implementation": "NumPy SVD leverage, spectral quality and Boolean masks",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy SVD leverage, spectral quality and Boolean masks"
+   ],
+   "no_reference": "No published implementation verified. Sources checked include https://chemotools.org/api/outliers.html and https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html."
   },
   "filters.correlation": {
    "stochastic": false,
@@ -1647,25 +1627,21 @@
   },
   "filters.high_leverage": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-svd-leverage",
-    "language": "Python",
-    "implementation": "NumPy SVD leverage",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy SVD leverage"
+   ],
+   "no_reference": "No published implementation verified. Sources checked include https://chemotools.org/_modules/chemotools/outliers/_leverage.html and https://www.statsmodels.org/stable/generated/statsmodels.stats.outliers_influence.OLSInfluence.html."
   },
   "filters.spectral_quality": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-nanvar-nanmin-nanmax",
-    "language": "Python",
-    "implementation": "NumPy nanvar/nanmin/nanmax",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy nanvar/nanmin/nanmax"
+   ],
+   "no_reference": "No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.nanvar.html and https://chemotools.org/api/outliers.html."
   },
   "filters.variance": {
    "stochastic": false,
@@ -1936,14 +1912,12 @@
   },
   "model_selection.relative_gain": {
    "stochastic": false,
-   "primary": {
-    "id": "python-statsmodels-stats-meta-analysis-combine-effects-metho",
-    "language": "Python",
-    "implementation": "statsmodels.stats.meta_analysis.combine_effects(method_re='dl') and NumPy paired gains",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "statsmodels.stats.meta_analysis.combine_effects(method_re='dl') and NumPy paired gains"
+   ],
+   "no_reference": "No published implementation verified. Sources checked include https://www.statsmodels.org/stable/generated/statsmodels.stats.meta_analysis.combine_effects.html."
   },
   "models.classification.pls_lda": {
    "stochastic": false,
@@ -4349,17 +4323,15 @@
   },
   "selection.interval": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-concatenate-ordered-interval-slices",
-    "language": "Python",
-    "implementation": "numpy.concatenate (ordered interval slices)",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
+   "primary": null,
    "secondaries": [],
    "selection_outputs": [
     "selected_set"
-   ]
+   ],
+   "retired_composed_references": [
+    "numpy.concatenate (ordered interval slices)"
+   ],
+   "no_reference": "No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.lib.stride_tricks.sliding_window_view.html and https://numpy.org/doc/1.26/reference/generated/numpy.concatenate.html."
   },
   "selection.interval_select": {
    "stochastic": false,
@@ -5141,14 +5113,12 @@
   },
   "utilities.moments": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-raw-and-centered-cross-products",
-    "language": "Python",
-    "implementation": "NumPy raw and centered cross-products",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy raw and centered cross-products"
+   ],
+   "no_reference": "No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.matmul.html and https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.moment.html."
   },
   "utilities.q_residuals": {
    "stochastic": false,
@@ -5163,14 +5133,12 @@
   },
   "utilities.ragged_summary": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-per-series-population-moments-and-endpoint-dura",
-    "language": "Python",
-    "implementation": "NumPy per-series population moments and endpoint durations",
-    "basis": "composed-primitives",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy per-series population moments and endpoint durations"
+   ],
+   "no_reference": "No published implementation verified. Sources checked include https://tsfresh.readthedocs.io/en/stable/api/tsfresh.feature_extraction.html and https://numpy.org/doc/1.26/reference/generated/numpy.std.html."
   },
   "utilities.signal_type_detector": {
    "stochastic": false,

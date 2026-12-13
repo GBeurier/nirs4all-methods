@@ -60,4 +60,17 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/filters/comp
 
 ---
 
+## Qualification
+
+No published implementation verified. Sources checked include https://chemotools.org/api/outliers.html and https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html.
+
+The four Boolean keep combinations verify that any rejection intersects the keep masks, and all rejection takes their union.
+
+Exact discrete results and the declared floating-point budget.
+`bindings/python/tests/test_composite_filter_binding.py:test_composite_filters_shared_closed_form_fixture`
+
+
+---
+
+
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

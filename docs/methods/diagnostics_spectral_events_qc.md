@@ -57,6 +57,16 @@ Native generic procedure, signed monotonic physical axis and explicit typed mask
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/intrinsic_diagnostics.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_intrinsic_diagnostics.py; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/intrinsic_diagnostics_contract.v1.json
 
+## Qualification
+
+No published implementation verified. Sources checked include https://github.com/cran/mdatools/blob/0.16.0/R/prep.R and https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html.
+
+An affine spectrum has no jumps or spikes.
+
+Exact discrete results and the declared floating-point budget.
+`bindings/python/tests/test_s17b_analytic_witnesses.py:test_affine_spectra_have_no_derivative_events`
+
+
 ## Catalog note
 
 Versioned descriptive protocol with native aggregates and explicit per-row availability; see docs/intrinsic_diagnostics_contract.v1.json.

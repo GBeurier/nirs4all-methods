@@ -10,20 +10,28 @@ tu:
 headers:
   - "cpp/include/n4m/estimator.h"
 parity:
-  fixtures: []
-  tolerance_row: "spectral_diagnostics_v1"
-  divergence_id: null
   references: []
-  tolerances: []
   profiles:
+    - id: "analytic_diagnostic_v1"
+      operation: "qualify"
+      kind: "analytic_witness"
+      reference: "Binding and build agreement plus analytic witnesses."
+      scenario: "The row [0,0,-1,-2,-2] has second differences [-1,0,1] and noise estimate 1.4826/sqrt(6)."
+      output: "The witness follows from the native contract."
+      metric: "Exact discrete results and the declared floating-point budget."
+      test: "bindings/python/tests/test_s17b_analytic_witnesses.py:test_second_difference_noise_for_three_known_residuals"
     - id: "independent_diagnostics_v1"
       operation: "diagnose"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "NumPy second differences and median absolute deviations with an explicit normalization factor."
       scenario: "Seeded spectra with stochastic additive noise."
       output: "Per-row noise sigma, global median sigma and signal-to-noise ratios."
       metric: "Relative tolerance 1e-13."
       test: "bindings/python/tests/test_intrinsic_diagnostics.py:test_noise_proxy_exact_mad_normalization_and_db"
+  fixtures: []
+  tolerance_row: "spectral_diagnostics_v1"
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "diagnostics.spectral_noise_proxy"
   registry_entry: null

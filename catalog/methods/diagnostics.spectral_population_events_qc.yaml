@@ -10,20 +10,28 @@ tu:
 headers:
   - "cpp/include/n4m/estimator.h"
 parity:
-  fixtures: []
-  tolerance_row: "spectral_diagnostics_v1"
-  divergence_id: null
   references: []
-  tolerances: []
   profiles:
+    - id: "analytic_diagnostic_v1"
+      operation: "qualify"
+      kind: "analytic_witness"
+      reference: "Binding and build agreement plus analytic witnesses."
+      scenario: "Identical ramps yield zero events at zero dispersion. Adding an isolated spike changes two first differences and three second differences in the perturbed row."
+      output: "The witness follows from the native contract."
+      metric: "Exact discrete results and the declared floating-point budget."
+      test: "bindings/python/tests/test_intrinsic_diagnostics.py:test_population_events_with_zero_dispersion"
     - id: "independent_diagnostics_v1"
       operation: "diagnose"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "Independent NumPy adjacent-band and population event calculations."
       scenario: "Masked spectra on index and physical axes with synthetic deviations."
       output: "Band-level event counts and valid support, with row and population aggregates."
       metric: "Exact discrete outputs and numeric agreement under NumPy assert_allclose."
       test: "bindings/python/tests/test_intrinsic_diagnostics.py:test_population_events_match_independent_oracle_with_masks"
+  fixtures: []
+  tolerance_row: "spectral_diagnostics_v1"
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "diagnostics.spectral_population_events_qc"
   registry_entry: null

@@ -22,9 +22,18 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
+  references: []
+  profiles:
+    - id: "analytic_diagnostic_v1"
+      operation: "qualify"
+      kind: "analytic_witness"
+      reference: "Binding and build agreement plus analytic witnesses."
+      scenario: "Width 3 and step 2 preserve repeated columns, and the final two-column interval is retained."
+      output: "The witness follows from the native contract."
+      metric: "Exact discrete results and the declared floating-point budget."
+      test: "bindings/python/tests/test_s17b_analytic_witnesses.py:test_overlapped_intervals_truncate_the_tail"
   fixtures: []
   divergence_id: null
-  references: []
   tolerances: []
 bench:
   bench_id: "selection.interval"

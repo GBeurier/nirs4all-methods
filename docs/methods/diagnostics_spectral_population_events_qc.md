@@ -45,7 +45,7 @@ Flagging narrow spikes and steps that are atypical relative to the other spectra
 
 ### Limits and validation
 
-Atypicality is relative to the supplied population: a mixture of instruments, products or acquisition settings widens the per-position scale and hides events, while a feature present in only a few spectra can be flagged. An event is not proof of cosmic rays, detector splices or any physical cause. Positions with fewer than min_spectra eligible spectra are not evaluated, and zero population spread makes the derivative order undefined rather than clean. Missing bands are not bridged.
+Atypicality is relative to the supplied population: a mixture of instruments, products or acquisition settings widens the per-position scale and hides events, while a feature present in only a few spectra can be flagged. An event is not proof of cosmic rays, detector splices or any physical cause. Positions with fewer than min_spectra eligible spectra are not evaluated. At zero effective scale, an exact match to the median is typical and a strict departure is an event. Missing bands are not bridged.
 
 ### Implementation
 
@@ -54,6 +54,16 @@ One mask-aware native generic procedure sharing the declared-axis derivative hel
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/intrinsic_diagnostics.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_intrinsic_diagnostics.py; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/intrinsic_diagnostics_contract.v1.json
+
+## Qualification
+
+No published implementation verified. Sources checked include https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html and https://github.com/cran/mdatools/blob/0.16.0/R/prep.R.
+
+Identical ramps yield zero events at zero dispersion. Adding an isolated spike changes two first differences and three second differences in the perturbed row.
+
+Exact discrete results and the declared floating-point budget.
+`bindings/python/tests/test_intrinsic_diagnostics.py:test_population_events_with_zero_dispersion`
+
 
 ## Catalog note
 

@@ -20,19 +20,27 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
-  fixtures: []
-  divergence_id: null
   references: []
-  tolerances: []
   profiles:
+    - id: "analytic_diagnostic_v1"
+      operation: "qualify"
+      kind: "analytic_witness"
+      reference: "Binding and build agreement plus analytic witnesses."
+      scenario: "The coefficient is zero for orthogonal centered vectors. All 19 randomized assignments meet the inclusive absolute-tail cutoff."
+      output: "The witness follows from the native contract."
+      metric: "Exact discrete results and the declared floating-point budget."
+      test: "bindings/python/tests/test_s17b_analytic_witnesses.py:test_zero_correlation_uses_inclusive_absolute_tail"
     - id: "tied_seeded_correlation_v1"
       operation: "test_correlation"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "SciPy 1.11.4 (registry lock) and 1.17.1 scipy.stats.pearsonr and scipy.stats.spearmanr, NumPy 1.26.4 (registry lock) and 2.4.6 Generator.permutation (BSD-3-Clause); compare coefficients independently and count two-sided Monte Carlo exceedances with the documented margin."
       scenario: "Six paired values with ties, both coefficient choices, seed 193 and 31 PCG64 permutations. NaN input must be refused."
       output: "Coefficient, distinct counts, log10 arrangement bound, exact permutation exceedances, corrected probability, and INVALID_ARGUMENT for NaN."
       metric: "Absolute tolerance 1e-14 for float values and exact permutation counts and refusal status."
       test: "bindings/python/tests/test_catalog_cluster_statistics.py:test_correlation_matches_scipy_ties_and_replays_seeded_permutations"
+  fixtures: []
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "diagnostics.correlation_test"
   registry_entry: null

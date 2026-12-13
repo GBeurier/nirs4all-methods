@@ -20,20 +20,28 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
-  fixtures:
-    - "parity/fixtures/domain_shift_v1.json"
-  divergence_id: null
   references: []
-  tolerances: []
   profiles:
+    - id: "analytic_diagnostic_v1"
+      operation: "qualify"
+      kind: "analytic_witness"
+      reference: "Binding and build agreement plus analytic witnesses."
+      scenario: "A rank-one reference line gives zero Q on the line and squared perpendicular distance off the line. The point on the limit has an undecided alarm."
+      output: "The witness follows from the native contract."
+      metric: "Exact discrete results and the declared floating-point budget."
+      test: "cpp/tests/test_domain_shift.cpp:analytic_cases"
     - id: "live_c_abi_reference_v1"
       operation: "monitor"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "NumPy 1.26.4 SVD and Python Fraction exact centering."
       scenario: "Three seeded separate calibration and monitored spectra, including a wide calibration matrix and a full-component model. Cross-fitted round-robin calibration and type-7 limits use alpha=0.1."
       output: "Effective rank, eigenvalues, calibration and monitored T² and Q, limits, traces, mean shift and exceedance/near-tie counts."
       metric: "Atol=1e-10 for floating outputs; exact rank and counts."
       test: "bindings/python/tests/test_live_diagnostic_references.py:test_pca_monitor_live_numpy_c_abi"
+  fixtures:
+    - "parity/fixtures/domain_shift_v1.json"
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "diagnostics.pca_monitor"
   registry_entry: null

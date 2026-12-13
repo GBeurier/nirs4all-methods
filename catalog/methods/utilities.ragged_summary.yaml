@@ -11,19 +11,27 @@ headers:
   - "cpp/include/n4m/estimator.h"
 carry_along_tu: []
 parity:
-  fixtures: []
-  divergence_id: null
   references: []
-  tolerances: []
   profiles:
+    - id: "analytic_diagnostic_v1"
+      operation: "qualify"
+      kind: "analytic_witness"
+      reference: "Binding and build agreement plus analytic witnesses."
+      scenario: "The series [2,4] at times [1,4] gives mean 3, population SD 1, extrema 2 and 4, length 2 and duration 3. An absent series emits zeros and a zero presence flag."
+      output: "The witness follows from the native contract."
+      metric: "Exact discrete results and the declared floating-point budget."
+      test: "bindings/python/tests/test_s17b_analytic_witnesses.py:test_two_point_series_and_explicit_absence"
     - id: "independent_utility_v1"
       operation: "summarize"
-      kind: "independent_reference"
+      kind: "self_regression"
       reference: "Per-sequence NumPy statistics and endpoint subtraction for duration."
       scenario: "Four packed sequences with unequal lengths, an absent sequence and irregular physical coordinates."
       output: "Per-channel means, population standard deviations and extrema, counts, durations and presence."
       metric: "Absolute and relative tolerance 1e-14; exact presence."
       test: "bindings/python/tests/test_ragged_summary.py:test_ragged_summary_numpy_oracle_with_presence_and_physical_time"
+  fixtures: []
+  divergence_id: null
+  tolerances: []
 bench:
   bench_id: "utilities.ragged_summary"
   registry_entry: null
