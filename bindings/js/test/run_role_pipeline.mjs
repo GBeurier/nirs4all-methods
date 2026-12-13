@@ -223,7 +223,7 @@ for (const steps of [["models.regularized.ridge"], ["preprocessing.scatter.snv",
         { externalParameter: d });
     assert.deepEqual(transformOnly.transform(xNew, undefined, { externalParameter: dNew }).data,
         withD.data);
-    assert.throws(() => transformOnly.predict(xNew), /terminal regressor or classifier/);
+    assert.throws(() => transformOnly.predict(xNew), (error) => error.status === n4m.Status.ERR_UNSUPPORTED);
     transformOnly.dispose();
     assert.throws(() => measured.transform(xNew, undefined, { externalParameter: dNew.slice(1) }),
                   /externalParameter/);

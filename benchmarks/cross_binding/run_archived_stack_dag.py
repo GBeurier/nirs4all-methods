@@ -211,6 +211,7 @@ def prepare_stack(cli, branch, folder, x, y, ids, target_names, method_id, optio
     branches = []
     full_folds = {}
     if default_ridge:
+        meta_alpha = None  # The selected ridge option is determined during execution.
         from n4m._impl.native import _AOM_STRICT_OPERATOR_KINDS
         from n4m.model_selection.aom_calibration import BANK
 
