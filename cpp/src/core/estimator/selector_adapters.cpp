@@ -493,6 +493,22 @@ core::auswahl::PlsOptions auswahl_pls(const Params& p, const char* folds = "cv")
     return {p.get_int("n_components"), p.get_int(folds), p.get_bool("scale")};
 }
 
+n4m_status_t fit_auswahl_frog(core::Context& ctx, const Params& p, const FitInputs& in,
+                               core::DrawSource& draws, core::MethodResult& out, bool interval) {
+    core::auswahl::Matrix X, Y;
+    const auto st = core::auswahl::read_data(ctx, *in.X, *in.Y, X, Y);
+    if (st != N4M_OK) return st;
+    const core::auswahl::FrogOptions options{
+        auswahl_pls(p), p.get_int("n_iterations"),
+        p.get_int(interval ? "initial_intervals" : "initial_size"),
+        p.get_int(interval ? "n_intervals_to_select" : "top_k"),
+        interval ? p.get_int("window_size") : 1,
+        p.get_double("variance_factor"), p.get_int("subset_expansion_factor"),
+        p.get_double("acceptance_factor"), !interval && p.get_bool("legacy_coefficient_order"),
+        interval};
+    return core::auswahl::frog(ctx, X, Y, options, draws, out);
+}
+
 // SPA family: validation_fold < 0 is leave-one-out cross-validation over
 // every row; k >= 0 makes the rows whose fold id is k the validation set and
 // the others the calibration set.
@@ -810,6 +826,11 @@ std::unique_ptr<Adapter> make_select_random_frog(const MethodSpec&) {
     return with_draws(
         [](core::Context& ctx, const Params& p, const FitInputs& in, core::DrawSource& draws,
            core::MethodResult& out) {
+            if (p.get_int("profile") == 1) return fit_auswahl_frog(ctx, p, in, draws, out, false);
+            if (p.get_int("initial_size") < 2) {
+                ctx.set_error("libPLS Random Frog requires initial_size >= 2");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
             core::RandomFrogParams rp;
             rp.n_components = i32(p.get_int("n_components"));
             rp.pretreatment = pretreatment(p);

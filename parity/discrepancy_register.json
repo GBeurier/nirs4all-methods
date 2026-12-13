@@ -2352,18 +2352,72 @@
     "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1016/j.aca.2012.06.031",
-   "aspect": "selector procedure",
+   "aspect": "Gaussian rounding and subset range, PLS CV, acceptance and output",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "auswahl 0.9.0 RandomFrog API, Description and Parameters. https://auswahl.readthedocs.io/en/latest/generated/auswahl.RandomFrog.html",
-   "paper_rule": "Li et al. rank variables using the published libPLS proposal chain.",
-   "implemented_rule": "auswahl has its own proposal chain and internal PLS cross-validation.",
-   "native_compatibility": null,
-   "magnitude": "Stock support [0,2,16,17] versus native [2,7,8,15], symmetric difference 6 on the S10 seed-5351 design.",
-   "reproduction": "register-triage-s10-evidence/selector-stock.py (actual package calls, algorithm-level RNG streams)",
+   "announcement": "Checked the pinned package source and user/API documentation. The guide covers the broad selection strategy for documented selectors. https://auswahl.readthedocs.io/en/latest/point_selection.html",
+   "paper_rule": "libPLS uses a minimum subset size of two, libPLS coefficient weighting, response-sorted CV and RMSECV over components. It draws an acceptance uniform on each iteration.",
+   "implemented_rule": "Draw the initial support without replacement. Round the Gaussian subset size with ties to even and clip it to the original component count and feature count. An unchanged size counts a visit without fitting or drawing an acceptance uniform. Expansion draws from the complement and sorts the union. Rank by absolute PLS coefficient and persist the component cap reduced by each fit and scored support. Accept a candidate with no greater mean fold MSE or with probability acceptance_factor × current MSE / proposed MSE. Return top_k by visit count in input-column order. With scale enabled, scikit-learn 1.4.2 exposes coefficients in standardized predictor units; the profile ranks on that scale. The mean is unweighted over contiguous folds, including when the first folds contain an extra row.",
+   "native_compatibility": {
+    "profile": "auswahl_0_9",
+    "legacy_coefficient_order": true
+   },
+   "magnitude": "3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies.",
+   "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (random_frog)",
    "reference_id": "python-auswahl-randomfrog",
-   "compatibility_requirement": "Implement the package proposal chain and CV and replay its RandomState draws.",
+   "compatibility_requirement": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. NumPy unstable argsort ties must agree with index-order ties where they affect the path or support.",
+   "compatibility_status": "reproducible-on-domain"
+  },
+  {
+   "id": "auswahl-randomfrog-argsort-cutoff",
+   "method_id": "selection.random_frog",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "auswahl",
+    "version": "0.9.0",
+    "function": "RandomFrog",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.aca.2012.06.031",
+   "aspect": "Ties across an argsort cutoff",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The auswahl public API documents selection by frequency but gives no ordering for tied frequencies. NumPy documents that the default quicksort is unstable. https://numpy.org/doc/1.26/reference/generated/numpy.argsort.html",
+   "paper_rule": "The paper ranks wavelengths using visit or inclusion frequency.",
+   "implemented_rule": "The package truncates NumPy’s unstable argsort. The native implementation breaks exact score ties by input index in ascending ranking.",
+   "native_compatibility": null,
+   "magnitude": "On the 53 × 26 design with dataset seed 5353 and RNG seed 403, native selected [11,15,17] and auswahl [5,11,17]. Columns 5 and 15 both have 37 visits. All visit counts agree.",
+   "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (random_frog)",
+   "reference_id": "python-auswahl-randomfrog",
+   "compatibility_requirement": "Exact support at a cutoff tie would require the relevant NumPy version and CPU-specific ordering.",
    "compatibility_status": "not-reproducible-yet"
+  },
+  {
+   "id": "auswahl-randomfrog-coefficient-order",
+   "method_id": "selection.random_frog",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "auswahl",
+    "version": "0.9.0",
+    "function": "RandomFrog",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.aca.2012.06.031",
+   "aspect": "Point coefficient alignment on shrinking proposals",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The public API and guide omit this failure or alignment error. https://auswahl.readthedocs.io/en/latest/point_selection.html",
+   "paper_rule": "Use wavelength-aligned coefficients by default. Explicit legacy_coefficient_order=true enables the historical permutation for replay.",
+   "implemented_rule": "The model fits ascending masked columns, but the positional coefficient scores are used directly with the active vector in its current order.",
+   "native_compatibility": {
+    "profile": "auswahl_0_9",
+    "legacy_coefficient_order": true
+   },
+   "magnitude": "3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies.",
+   "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (random_frog)",
+   "reference_id": "python-auswahl-randomfrog",
+   "compatibility_requirement": "Use wavelength-aligned coefficients by default. Explicit legacy_coefficient_order=true enables the historical permutation for replay.",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "auswahl-intervalrandomfrog-procedure",

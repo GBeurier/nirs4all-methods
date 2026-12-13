@@ -1822,8 +1822,8 @@ n4m_pso <- function(n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_random_frog <- function(top_k = NULL, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, seed = 0L) {
-  .n4m_estimator("selection.random_frog", c("selector"), list(top_k = top_k, n_components = n_components, pretreatment = pretreatment, n_iterations = n_iterations, initial_size = initial_size, seed = seed))
+n4m_random_frog <- function(top_k = NULL, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, seed = 0L, profile = "libpls", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 5L, scale = TRUE, legacy_coefficient_order = FALSE) {
+  .n4m_estimator("selection.random_frog", c("selector"), list(top_k = top_k, n_components = n_components, pretreatment = pretreatment, n_iterations = n_iterations, initial_size = initial_size, seed = seed, profile = profile, variance_factor = variance_factor, subset_expansion_factor = subset_expansion_factor, acceptance_factor = acceptance_factor, cv = cv, scale = scale, legacy_coefficient_order = legacy_coefficient_order))
 }
 
 #' @rdname n4m_estimator_role_constructors

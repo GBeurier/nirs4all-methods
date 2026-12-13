@@ -9,6 +9,8 @@ abi_symbols:
   - "n4m_feature_selection_random_frog_select"
 tu:
   - "cpp/src/core/random_frog_selection.cpp"
+  - "cpp/src/core/auswahl_selection.cpp"
+  - "cpp/src/core/irf_selection.cpp"
 headers:
   - "cpp/include/n4m/feature_selection.h"
 carry_along_tu:
@@ -24,6 +26,10 @@ parity:
       version: "1.95"
       function: "randomfrog_pls (regcoef), GNU Octave"
       doi_or_url: "https://doi.org/10.1016/j.chemolab.2018.03.003"
+    - library: "auswahl"
+      version: "0.9.0"
+      function: "RandomFrog, secondary equivalent on domain"
+      doi_or_url: "https://auswahl.readthedocs.io/en/latest/point_selection.html"
   tolerances: []
   profiles:
     - id: "libpls_randomfrog_v1"
@@ -34,6 +40,14 @@ parity:
       output: "Top-k variables, selection probability, RMSEP and subset size per iteration, variable rank."
       metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
       test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_random_frog_libpls"
+    - id: "auswahl_0_9"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "auswahl 0.9.0 RandomFrog run unchanged."
+      scenario: "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. NumPy unstable argsort ties must agree with index-order ties where they affect the path or support."
+      output: "Ordered support and all point visit counts."
+      metric: "3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies."
+      test: "benchmarks/cross_binding/tests/test_selector_package_profiles.py:test_package_selector_profile"
 bench:
   bench_id: "selection.random_frog"
   registry_entry: null
@@ -42,7 +56,10 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Li, H., Xu, Q. & Liang, Y. (2012). Random frog: an efficient reversible jump Markov chain Monte Carlo-like approach for variable selection with applications to gene selection and disease classification. Analytica Chimica Acta 740, 20-26. https://doi.org/10.1016/j.aca.2012.06.031"
-notes: "Exact libPLS randomfrog_pls reversible-jump chain; top_k is required. Primary reference: libPLS 1.95 randomfrog_pls in GNU Octave. Secondary: auswahl RandomFrog, known-divergence (own proposal chain and candidate-size policy). Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
+notes: |
+  Exact libPLS randomfrog_pls reversible-jump chain; top_k is required.
+
+  profile=auswahl_0_9 follows auswahl 0.9.0 RandomFrog. Draw the initial support without replacement. Round the Gaussian subset size with ties to even and clip it to the original component count and feature count. An unchanged size counts a visit without fitting or drawing an acceptance uniform. Expansion draws from the complement and sorts the union. Rank by absolute PLS coefficient and persist the component cap reduced by each fit and scored support. Accept a candidate with no greater mean fold MSE or with probability acceptance_factor × current MSE / proposed MSE. Return top_k by visit count in input-column order. Set initial_size, n_iterations, top_k, n_components, cv, scale, variance_factor, subset_expansion_factor and acceptance_factor. pretreatment governs libpls. Enable legacy_coefficient_order to replay the package coefficient-alignment defect.
 c_surface:
   - "n4m_feature_selection_random_frog_select_v2"
   - "n4m_feature_selection_random_frog_select"
@@ -73,11 +90,45 @@ estimator:
     - name: "initial_size"
       type: "int"
       default: 2
-      min: 2
+      min: 1
     - name: "seed"
       type: "int"
       default: 0
       min: 0
+    - name: "profile"
+      type: "enum"
+      default: "libpls"
+      choices: "[libpls, auswahl_0_9]"
+      elided: true
+    - name: "variance_factor"
+      type: "double"
+      default: 0.3
+      min: 0
+      elided: true
+    - name: "subset_expansion_factor"
+      type: "int"
+      default: 3
+      min: 1
+      elided: true
+    - name: "acceptance_factor"
+      type: "double"
+      default: 0.1
+      min: 0
+      max: 1
+      elided: true
+    - name: "cv"
+      type: "int"
+      default: 5
+      min: 2
+      elided: true
+    - name: "scale"
+      type: "bool"
+      default: true
+      elided: true
+    - name: "legacy_coefficient_order"
+      type: "bool"
+      default: false
+      elided: true
 fq_name: "n4m.feature_selection.wrapper.random_frog"
 leaf: "random_frog"
 legacy_ids:

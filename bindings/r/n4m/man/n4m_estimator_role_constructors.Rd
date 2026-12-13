@@ -474,7 +474,7 @@ n4m_ipw(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, 
 n4m_irf(n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L)
 n4m_iriv(n_components = 10L, n_folds = 5L, pretreatment = "center", seed = 0L)
 n4m_pso(n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.729, c1 = 1.494, c2 = 1.494, v_max = 4.0, cv = 3L, seed = NULL)
-n4m_random_frog(top_k = NULL, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, seed = 0L)
+n4m_random_frog(top_k = NULL, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, seed = 0L, profile = "libpls", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 5L, scale = TRUE, legacy_coefficient_order = FALSE)
 n4m_randomization(n_components = 2L, n_permutations = 200L, randomization_seed = NULL, alpha = 0.05)
 n4m_rep(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, n_repeats = 3L, seed = 0L)
 n4m_scars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)
@@ -513,6 +513,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{a_high}{Native parameter (double); defaults come from the n4m manifest.}
 \item{a_low}{Native parameter (double); defaults come from the n4m manifest.}
 \item{absolute_threshold}{Native parameter (double); defaults come from the n4m manifest.}
+\item{acceptance_factor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{active_diversity_threshold}{Native parameter (double); defaults come from the n4m manifest.}
 \item{active_max_per_family}{Native parameter (int); defaults come from the n4m manifest.}
 \item{active_score_method}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -681,6 +682,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{lam_2}{Native parameter (double); defaults come from the n4m manifest.}
 \item{learning_rate}{Native parameter (double); defaults come from the n4m manifest.}
 \item{left_edge}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{legacy_coefficient_order}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{legacy_selection}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{length_scale}{Native parameter (double); defaults come from the n4m manifest.}
 \item{level}{Native parameter (int); defaults come from the n4m manifest.}
@@ -903,6 +905,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{stray_light_fraction}{Native parameter (double); defaults come from the n4m manifest.}
 \item{stretch_hi}{Native parameter (double); defaults come from the n4m manifest.}
 \item{stretch_lo}{Native parameter (double); defaults come from the n4m manifest.}
+\item{subset_expansion_factor}{Native parameter (int); defaults come from the n4m manifest.}
 \item{tail_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{taper}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{target_unit}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -935,6 +938,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{v_max}{Native parameter (double); defaults come from the n4m manifest.}
 \item{valid_mask}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{validation_fold}{Native parameter (int); defaults come from the n4m manifest.}
+\item{variance_factor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{variation_scope}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{vip_threshold}{Native parameter (double); defaults come from the n4m manifest.}
 \item{vote_threshold}{Native parameter (double); defaults come from the n4m manifest.}

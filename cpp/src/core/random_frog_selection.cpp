@@ -20,6 +20,11 @@
 
 #include "core/random_frog_selection.hpp"
 
+#include "core/auswahl_selection.hpp"
+#include "core/irf_selection.hpp"
+
+#include <iterator>
+
 #include <algorithm>
 #include <cmath>
 #include <new>
@@ -162,3 +167,144 @@ n4m_status_t select_by_random_frog(Context& ctx, const n4m_matrix_view_t& Xv,
 }
 
 }  // namespace n4m::core
+
+namespace n4m::core::auswahl {
+namespace {
+
+std::vector<double> frog_weights(const Model& model, const Indices& columns,
+                                 const Indices& explore, const FrogOptions& p) {
+    if (!p.interval && p.legacy_coefficient_order) {
+        std::vector<double> weights(explore.size());
+        for (std::size_t j = 0; j < weights.size(); ++j) {
+            weights[j] = absolute_coefficient(model, j);
+        }
+        return weights;
+    }
+    std::vector<double> weights;
+    weights.reserve(explore.size());
+    for (auto start : explore) {
+        auto pos = std::lower_bound(columns.begin(), columns.end(), start) - columns.begin();
+        double total = 0.0;
+        for (Index j = 0; j < p.window_width; ++j) {
+            total += absolute_coefficient(model, size(pos + j));
+        }
+        weights.push_back(total);
+    }
+    return weights;
+}
+
+}  // namespace
+
+n4m_status_t frog(Context& ctx, const Matrix& X, const Matrix& Y, FrogOptions p,
+                  DrawSource& draws, MethodResult& out) {
+    const auto windows = X.cols - p.window_width + 1;
+    if (p.window_width < 1 || p.window_width >= X.cols || p.initial < 1 ||
+        p.initial > windows ||
+        p.pls.components > windows || p.top_k < 1 || p.top_k > (X.cols - 1) / p.window_width) {
+        ctx.set_error("auswahl Frog needs valid initial and final support sizes and window width");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    auto all = indices(windows);
+    Indices active;
+    auto st = draws.distinct(ctx, "auswahl Frog initial choice", size(p.initial), all.size(), {},
+                             active);
+    if (st != N4M_OK) return st;
+
+    std::vector<double> visits(all.size(), 0.0);
+    const auto lower = p.pls.components;
+    auto fit = p.pls;
+    for (Index iteration = 0; iteration < p.iterations; ++iteration) {
+        const auto count = static_cast<Index>(active.size());
+        const auto count_f = static_cast<double>(count);
+        double draw = 0.0;
+        st = n4m_draws_normal(draws.c(), "auswahl Frog proposal size", count_f,
+                              count_f * p.variance, &draw, 1);
+        if (st != N4M_OK) return st;
+        // Python round ties to even, independent of the ambient FP rounding mode.
+        const double integer = std::floor(draw);
+        const double fraction = draw - integer;
+        const double rounded = integer + ((fraction > 0.5 ||
+                                           (fraction == 0.5 && std::fmod(integer, 2.0) != 0.0))
+                                              ? 1.0 : 0.0);
+        const auto proposed = static_cast<Index>(std::clamp(
+            rounded, static_cast<double>(lower), static_cast<double>(windows)));
+        if (proposed != count) {
+            auto explore = active;
+            if (proposed > count) {
+                std::sort(explore.begin(), explore.end());
+                Indices remaining, positions;
+                std::set_difference(all.begin(), all.end(), explore.begin(), explore.end(),
+                                    std::back_inserter(remaining));
+                const auto available = static_cast<Index>(remaining.size());
+                const auto increase = proposed - count;
+                const auto sample = p.expansion > available / increase
+                                        ? available
+                                        : p.expansion * increase;
+                st = draws.distinct(ctx, "auswahl Frog expansion choice", size(sample),
+                                    remaining.size(), {}, positions);
+                if (st != N4M_OK) return st;
+                for (auto pos : positions) explore.push_back(remaining[size(pos)]);
+                std::sort(explore.begin(), explore.end());
+            }
+            const auto columns = window_union(explore, p.window_width, X.cols);
+            const auto candidate_data = selpls::select_columns(X, columns);
+            double ignored = 0.0;
+            st = cross_validate(ctx, candidate_data, Y, fit, ignored);
+            if (st != N4M_OK) return st;
+            std::unique_ptr<Model> model;
+            st = fit_pls(ctx, candidate_data, Y, fit, model);
+            if (st != N4M_OK) return st;
+            fit.components = model->n_components;
+            const auto ranking = top(frog_weights(*model, columns, explore, p), proposed);
+            Indices candidate;
+            for (auto pos : ranking) candidate.push_back(explore[size(pos)]);
+
+            double current_mse = 0.0, candidate_mse = 0.0;
+            fit.components = std::min(fit.components, count);
+            const auto current_columns = window_union(active, p.window_width, X.cols);
+            st = cross_validate(ctx, selpls::select_columns(X, current_columns), Y, fit,
+                                current_mse);
+            if (st != N4M_OK) return st;
+            fit.components = std::min(fit.components, proposed);
+            const auto next_columns = window_union(candidate, p.window_width, X.cols);
+            st = cross_validate(ctx, selpls::select_columns(X, next_columns), Y, fit,
+                                candidate_mse);
+            if (st != N4M_OK) return st;
+            bool accept = candidate_mse <= current_mse;
+            if (!accept) {
+                double uniform = 0.0;
+                st = draws.uniform(ctx, "auswahl Frog worse proposal acceptance", uniform);
+                if (st != N4M_OK) return st;
+                accept = uniform < p.acceptance * current_mse / candidate_mse;
+            }
+            if (accept) active = std::move(candidate);
+        }
+        for (auto j : active) ++visits[size(j)];
+    }
+    st = draws.finish(ctx);
+    if (st != N4M_OK) return st;
+
+    Indices chosen;
+    if (p.interval) {
+        auto available = visits;
+        for (Index pick = 0; pick < p.top_k; ++pick) {
+            auto best = std::max_element(available.begin(), available.end());
+            if (*best < 0.0) {
+                ctx.set_error("auswahl IntervalRandomFrog ran out of disjoint windows");
+                return N4M_ERR_NUMERICAL_FAILURE;
+            }
+            const Index start = best - available.begin();
+            chosen.push_back(start);
+            std::fill(available.begin() + std::max<Index>(0, start - p.window_width + 1),
+                      available.begin() + std::min(windows, start + p.window_width), -1.0);
+        }
+        out.set_int64_vector("selected_window_starts", chosen);
+    } else {
+        chosen = top(visits, p.top_k);
+    }
+    out.set_int64_vector("selected_indices", window_union(chosen, p.window_width, X.cols));
+    out.set_double_matrix("frequencies", std::move(visits), 1, windows);
+    return N4M_OK;
+}
+
+}  // namespace n4m::core::auswahl

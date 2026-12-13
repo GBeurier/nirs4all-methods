@@ -6380,11 +6380,22 @@ class RandomFrog(NativeSelector):
         "n_iterations": "int",
         "initial_size": "int",
         "seed": "int",
+        "profile": "enum",
+        "variance_factor": "double",
+        "subset_expansion_factor": "int",
+        "acceptance_factor": "double",
+        "cv": "int",
+        "scale": "bool",
+        "legacy_coefficient_order": "bool",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pretreatment": (
             "center",
             "autoscaling",
+        ),
+        "profile": (
+            "libpls",
+            "auswahl_0_9",
         ),
     }
 
@@ -6397,6 +6408,13 @@ class RandomFrog(NativeSelector):
         n_iterations=10000,
         initial_size=2,
         seed=0,
+        profile="libpls",
+        variance_factor=0.3,
+        subset_expansion_factor=3,
+        acceptance_factor=0.1,
+        cv=5,
+        scale=True,
+        legacy_coefficient_order=False,
     ) -> None:
         self.top_k = top_k
         self.n_components = n_components
@@ -6404,6 +6422,13 @@ class RandomFrog(NativeSelector):
         self.n_iterations = n_iterations
         self.initial_size = initial_size
         self.seed = seed
+        self.profile = profile
+        self.variance_factor = variance_factor
+        self.subset_expansion_factor = subset_expansion_factor
+        self.acceptance_factor = acceptance_factor
+        self.cv = cv
+        self.scale = scale
+        self.legacy_coefficient_order = legacy_coefficient_order
 
 
 class Randomization(NativeSelector):

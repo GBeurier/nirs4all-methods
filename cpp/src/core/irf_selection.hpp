@@ -24,6 +24,9 @@
 
 namespace n4m::core {
 
+std::vector<std::int64_t> window_union(const std::vector<std::int64_t>& starts,
+                                      std::int64_t width, std::int64_t n_features);
+
 struct IrfParams {
     std::int32_t n_components{10};                            // A
     selpls::Pretreat pretreatment{selpls::Pretreat::center};  // method

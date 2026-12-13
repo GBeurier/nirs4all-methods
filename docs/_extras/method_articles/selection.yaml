@@ -482,8 +482,19 @@ selection.random_frog:
     folds, rows sorted by y) is lower, otherwise with probability 0.1 RMSECV_current / RMSECV_candidate.
     Every variable of the resulting set is counted; the selection probability is the count over the iterations,
     and the selection is the `top_k` most probable variables.
+    The auswahl profile centres the proposal distribution on the current subset size and uses
+    the original PLS component cap as its lower size bound. It compares mean fold MSE, accepting
+    worsening proposals with probability proportional to the current-to-proposed error ratio.
+    Visit counts determine the fixed-size output.
   quantitative: true
   parameters:
+    profile: The named procedure selects a paper default or the published package adaptation.
+    scale: Sample-standardize X and y for the auswahl PLS fit.
+    cv: Number of contiguous cross-validation folds in the auswahl profile.
+    variance_factor: Gaussian proposal standard deviation divided by the current subset size.
+    subset_expansion_factor: Scale the increase in candidate size before ranking the expanded set.
+    acceptance_factor: Multiplier applied to the error ratio when the proposal scores worse.
+    legacy_coefficient_order: Enable the historical coefficient mapping on shrinking unsorted subsets for package replay.
     top_k: Number of features to retain.
     n_components: Number of latent components extracted (k).
     n_iterations: Number of selection iterations or Monte-Carlo passes.

@@ -4455,18 +4455,27 @@
     {
      "id": "python-auswahl-randomfrog",
      "language": "Python",
-     "implementation": "auswahl RandomFrog (version not pinned; not installed)",
+     "implementation": "auswahl 0.9.0 RandomFrog",
      "match": [
       "auswahl::RandomFrog",
       "auswahl RandomFrog (version not pinned; not installed)"
      ],
      "evidence": "registry",
-     "status": "known-divergence",
-     "divergence": "auswahl has its own proposal chain and internal PLS cross-validation.",
+     "status": "equivalent-on-domain",
+     "divergence": "Draw the initial support without replacement. Round the Gaussian subset size with ties to even and clip it to the original component count and feature count. An unchanged size counts a visit without fitting or drawing an acceptance uniform. Expansion draws from the complement and sorts the union. Rank by absolute PLS coefficient and persist the component cap reduced by each fit and scored support. Accept a candidate with no greater mean fold MSE or with probability acceptance_factor × current MSE / proposed MSE. Return top_k by visit count in input-column order.",
      "draws": "injection-required",
      "register_ids": [
-      "auswahl-randomfrog-procedure"
-     ]
+      "auswahl-randomfrog-procedure",
+      "auswahl-randomfrog-coefficient-order",
+      "auswahl-randomfrog-argsort-cutoff"
+     ],
+     "version": "0.9.0",
+     "native_compatibility": {
+      "profile": "auswahl_0_9",
+      "legacy_coefficient_order": true
+     },
+     "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. NumPy unstable argsort ties must agree with index-order ties where they affect the path or support.",
+     "note": "3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py."
     }
    ],
    "selection_outputs": [

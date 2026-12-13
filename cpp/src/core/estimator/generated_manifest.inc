@@ -2324,13 +2324,28 @@ const char* const kChoices_selection_random_frog_pretreatment[] = {"center", "au
 const std::int64_t kDefault_selection_random_frog_n_iterations[] = {10000};
 const std::int64_t kDefault_selection_random_frog_initial_size[] = {2};
 const std::int64_t kDefault_selection_random_frog_seed[] = {0};
+const std::int64_t kDefault_selection_random_frog_profile[] = {0};
+const char* const kChoices_selection_random_frog_profile[] = {"libpls", "auswahl_0_9"};
+const double kDefault_selection_random_frog_variance_factor[] = {0.3};
+const std::int64_t kDefault_selection_random_frog_subset_expansion_factor[] = {3};
+const double kDefault_selection_random_frog_acceptance_factor[] = {0.1};
+const std::int64_t kDefault_selection_random_frog_cv[] = {5};
+const std::int64_t kDefault_selection_random_frog_scale[] = {1};
+const std::int64_t kDefault_selection_random_frog_legacy_coefficient_order[] = {0};
 const ParamSpec kParams_selection_random_frog[] = {
     {"top_k", N4M_METHOD_PARAM_INT, false, nullptr, nullptr, 0, 1.0, kNaN, nullptr, 0, false, false},
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_selection_random_frog_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"pretreatment", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_random_frog_pretreatment, nullptr, 1, kNaN, kNaN, kChoices_selection_random_frog_pretreatment, 2, false, false},
     {"n_iterations", N4M_METHOD_PARAM_INT, true, kDefault_selection_random_frog_n_iterations, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
-    {"initial_size", N4M_METHOD_PARAM_INT, true, kDefault_selection_random_frog_initial_size, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
+    {"initial_size", N4M_METHOD_PARAM_INT, true, kDefault_selection_random_frog_initial_size, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_selection_random_frog_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"profile", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_random_frog_profile, nullptr, 1, kNaN, kNaN, kChoices_selection_random_frog_profile, 2, false, false, true},
+    {"variance_factor", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_selection_random_frog_variance_factor, 1, 0.0, kNaN, nullptr, 0, false, false, true},
+    {"subset_expansion_factor", N4M_METHOD_PARAM_INT, true, kDefault_selection_random_frog_subset_expansion_factor, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true},
+    {"acceptance_factor", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_selection_random_frog_acceptance_factor, 1, 0.0, 1.0, nullptr, 0, false, false, true},
+    {"cv", N4M_METHOD_PARAM_INT, true, kDefault_selection_random_frog_cv, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false, true},
+    {"scale", N4M_METHOD_PARAM_BOOL, true, kDefault_selection_random_frog_scale, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true},
+    {"legacy_coefficient_order", N4M_METHOD_PARAM_BOOL, true, kDefault_selection_random_frog_legacy_coefficient_order, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true},
 };
 const std::int64_t kDefault_selection_randomization_n_components[] = {2};
 const std::int64_t kDefault_selection_randomization_n_permutations[] = {200};
@@ -2918,7 +2933,7 @@ const MethodSpec kMethods[] = {
     {"selection.irf", "n4m.feature_selection.wrapper.irf", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_irf, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_irf, nullptr},
     {"selection.iriv", "n4m.feature_selection.wrapper.iriv", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_iriv, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_iriv, nullptr},
     {"selection.pso", "n4m.feature_selection.wrapper.pso", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_pso, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_pso, nullptr},
-    {"selection.random_frog", "n4m.feature_selection.wrapper.random_frog", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_random_frog, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_random_frog, nullptr},
+    {"selection.random_frog", "n4m.feature_selection.wrapper.random_frog", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_random_frog, 13, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_random_frog, nullptr},
     {"selection.randomization", "n4m.feature_selection.wrapper.randomization", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_randomization, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_randomization, nullptr},
     {"selection.rep", "n4m.feature_selection.wrapper.rep", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_rep, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_rep, nullptr},
     {"selection.scars", "n4m.feature_selection.wrapper.scars", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_scars, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_scars, nullptr},

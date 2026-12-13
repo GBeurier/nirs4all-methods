@@ -44,6 +44,8 @@ constexpr Index kFolds = 10;
 
 std::size_t sz(Index i) { return static_cast<std::size_t>(i); }
 
+}  // namespace
+
 // Sorted union of the windows `ids` (window j covers columns j..j+w-1).
 std::vector<Index> window_union(const std::vector<Index>& ids, Index w, Index n_features) {
     std::vector<bool> on(sz(n_features), false);
@@ -56,6 +58,8 @@ std::vector<Index> window_union(const std::vector<Index>& ids, Index w, Index n_
     }
     return cols;
 }
+
+namespace {
 
 // Sum of |b| of the libPLS fit on `cols` over the columns of each window of
 // `ids` (`cols` is their sorted union), summed in ascending column order.

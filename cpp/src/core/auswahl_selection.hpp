@@ -38,6 +38,23 @@ n4m_status_t spa(Context&, const Matrix&, const Matrix&, const Indices& columns,
 
 n4m_status_t vip_spa(Context&, const Matrix&, const Matrix&, Index top_k, PlsOptions, MethodResult&);
 
+struct FrogOptions {
+    PlsOptions pls;
+    Index iterations;
+    Index initial;
+    Index top_k;
+    Index window_width;
+    double variance;
+    Index expansion;
+    double acceptance;
+    bool legacy_coefficient_order;
+    bool interval;
+};
+
+// Initial choice; per iteration, Gaussian size, expansion choice when growing,
+// and one uniform only for a strictly worse scored proposal.
+n4m_status_t frog(Context&, const Matrix&, const Matrix&, FrogOptions, DrawSource&, MethodResult&);
+
 struct CarsOptions {
     PlsOptions pls;
     Index top_k;

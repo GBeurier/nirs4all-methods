@@ -11,12 +11,19 @@ Random Frog selection
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `top_k` | `int` | `required` | current public binding signature |
-| `n_components` | `int` | `10` | current public binding signature |
-| `pretreatment` | `str` | `'center'` | current public binding signature |
-| `n_iterations` | `int` | `10000` | current public binding signature |
-| `initial_size` | `int` | `2` | current public binding signature |
-| `seed` | `int` | `0` | current public binding signature |
+| `top_k` | `int` | `required` | Number of features to retain. |
+| `n_components` | `int` | `10` | Number of latent components extracted (k). |
+| `pretreatment` | `enum` | `center` | Choices: center, autoscaling |
+| `n_iterations` | `int` | `10000` | Number of selection iterations or Monte-Carlo passes. |
+| `initial_size` | `int` | `2` | Starting subset size for the random-frog chain. |
+| `seed` | `int` | `0` | Random seed for reproducible sampling/initialization. |
+| `profile` | `enum` | `libpls` | Choices: libpls, auswahl_0_9 |
+| `variance_factor` | `double` | `0.3` |  |
+| `subset_expansion_factor` | `int` | `3` |  |
+| `acceptance_factor` | `double` | `0.1` |  |
+| `cv` | `int` | `5` |  |
+| `scale` | `bool` | `True` |  |
+| `legacy_coefficient_order` | `bool` | `False` |  |
 
 ## Explanations
 
@@ -38,7 +45,7 @@ Finite-chain probabilities depend on the chain length, initial size and draws; t
 
 ### Implementation
 
-`cpp/src/core/random_frog_selection.cpp`, the reversible-jump chain of libPLS 1.95 `randomfrog_pls` with the regression-coefficient criterion; `top_k` is required. Primary reference: libPLS 1.95 `randomfrog_pls`, run in GNU Octave. Secondary reference: auswahl RandomFrog, known-divergence (its own proposal chain and candidate-size policy). The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+`cpp/src/core/random_frog_selection.cpp`, the reversible-jump chain of libPLS 1.95 `randomfrog_pls` with the regression-coefficient criterion; `top_k` is required. Primary reference: libPLS 1.95 `randomfrog_pls`, run in GNU Octave. The auswahl profile uses its own proposal chain and candidate-size policy. The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
 
 ### Sources and provenance
 
@@ -47,7 +54,7 @@ Current implementation: [cpp/src/core/random_frog_selection.cpp](https://github.
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_random_frog_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L186) · [`n4m_feature_selection_random_frog_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L645). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_random_frog_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L186) · [`n4m_feature_selection_random_frog_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L657). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -65,6 +72,8 @@ The source signature has additional required inputs, so no example call is fabri
 
 The source signature has additional required inputs, so no example call is fabricated.
 
+**Compatibility profiles** use the generic selector for `selection.random_frog`. In Python, call `n4m.roles.method_class(method_id)(profile=..., ...).fit(X, y)`. In R, call `n4m_constructor(method_id)(profile=..., ...)` and pass the result to `n4m_estimator_fit`. The stochastic selectors accept `draws` during fit.
+
 **Registry parity references** 📐
 
 :::{card}
@@ -72,7 +81,7 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **Primary** — libPLS 1.95 randomfrog_pls (GNU Octave, authors-code): libPLS 1.95 (H. D. Li, co-author of Random Frog) randomfrog_pls with the regression-coefficient criterion, GNU Octave 10.3. Native output compared with the recorded reference draws injected.
 
-- **Secondary** — auswahl RandomFrog (version not pinned; not installed) (Python) · `known-divergence` · not run: auswahl RandomFrog runs its own proposal chain and internal cross-validation; it is not run.
+- **Secondary** — auswahl 0.9.0 RandomFrog (Python) · `equivalent-on-domain` with `profile=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. NumPy unstable argsort ties must agree with index-order ties where they affect the path or support. 3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
 
 - **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_random_frog_libpls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
