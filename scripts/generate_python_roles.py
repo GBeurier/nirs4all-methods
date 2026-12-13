@@ -239,7 +239,10 @@ def render(manifest: dict) -> str:
         if params:
             out += ["    def __init__(", "        self,", "        *,"]
             # Array defaults are tuples: immutable, as scikit-learn expects.
-            out += [f"        {p['name']}={literal(default_value(p))}," for p in params]
+            out += [
+                f"        {p['name']}={literal(None if p.get('active_when') else default_value(p))},"
+                for p in params
+            ]
             if m["method_id"] == "preprocessing.scatter.vsn":
                 out.append("        eps=None,")
             out.append("    ) -> None:")

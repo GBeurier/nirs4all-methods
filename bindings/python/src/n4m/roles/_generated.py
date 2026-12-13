@@ -3936,7 +3936,7 @@ class WeightedPLS(NativeRegressor):
         center_y=True,
         scale_y=True,
         profile="native",
-        ddof=0,
+        ddof=None,
     ) -> None:
         self.n_components = n_components
         self.center_x = center_x
@@ -4238,8 +4238,8 @@ class DS(NativeTransformer):
         self,
         *,
         profile="native",
-        n_components=0,
-        tol=1e-08,
+        n_components=None,
+        tol=None,
     ) -> None:
         self.profile = profile
         self.n_components = n_components
@@ -4274,9 +4274,9 @@ class PDS(NativeTransformer):
         *,
         window_half_width=2,
         profile="native",
-        n_components=2,
-        scale=True,
-        blend=0,
+        n_components=None,
+        scale=None,
+        blend=None,
     ) -> None:
         self.window_half_width = window_half_width
         self.profile = profile
@@ -4645,12 +4645,12 @@ class RollingBall(NativeTransformer):
     def __init__(
         self,
         *,
-        half_window=20,
-        smooth_half_window=0,
-        edge_mode="truncate",
+        half_window=None,
+        smooth_half_window=None,
+        edge_mode=None,
         profile="fixed_width",
-        channel_half_widths=(),
-        round_background=True,
+        channel_half_widths=None,
+        round_background=None,
     ) -> None:
         self.half_window = half_window
         self.smooth_half_window = smooth_half_window
@@ -5345,8 +5345,8 @@ class LSNV(NativeTransformer):
         self,
         *,
         window=11,
-        pad_mode="reflect",
-        constant_value=0,
+        pad_mode=None,
+        constant_value=None,
         profile="native",
     ) -> None:
         self.window = window
@@ -5377,7 +5377,7 @@ class LocalizedMSC(NativeTransformer):
         *,
         window_size=32,
         reference=(),
-        eps=1e-12,
+        eps=None,
         profile="native",
     ) -> None:
         self.window_size = window_size
@@ -5469,7 +5469,7 @@ class RNV(NativeTransformer):
         *,
         with_center=True,
         with_scale=True,
-        k=1.4826,
+        k=None,
         profile="native",
     ) -> None:
         self.with_center = with_center
@@ -5549,7 +5549,7 @@ class VariableSortingNormalization(NativeTransformer):
         correction="auto",
         compat="paper",
         seed=0,
-        reference=(),
+        reference=None,
         eps=None,
     ) -> None:
         if eps is not None:
@@ -5996,10 +5996,10 @@ class WaveletDenoise(NativeTransformer):
         self,
         *,
         family="db4",
-        mode="periodization",
+        mode=None,
         level=3,
         threshold_mode="soft",
-        noise_estimator="median",
+        noise_estimator=None,
         profile="native",
     ) -> None:
         self.family = family
@@ -6161,9 +6161,9 @@ class BiPLS(NativeSelector):
         min_intervals=1,
         cv=3,
         profile="itoolbox",
-        component_selection="minimum",
-        max_steps=30,
-        full_path=False,
+        component_selection=None,
+        max_steps=None,
+        full_path=None,
     ) -> None:
         self.n_components = n_components
         self.n_intervals = n_intervals
@@ -6247,19 +6247,19 @@ class CARS(NativeSelector):
         *,
         n_components=2,
         n_folds=5,
-        pretreatment="center",
-        n_runs=50,
-        lv_rule="one_sd",
-        cv_order="sorted",
+        pretreatment=None,
+        n_runs=None,
+        lv_rule=None,
+        cv_order=None,
         seed=0,
         profile="libpls",
-        top_k=0,
-        scale=True,
-        n_sample_runs=100,
-        n_cars_runs=20,
-        fit_samples_ratio=0.9,
-        max_iter=100,
-        n_monte_carlo=50,
+        top_k=None,
+        scale=None,
+        n_sample_runs=None,
+        n_cars_runs=None,
+        fit_samples_ratio=None,
+        max_iter=None,
+        n_monte_carlo=None,
     ) -> None:
         self.n_components = n_components
         self.n_folds = n_folds
@@ -6402,23 +6402,23 @@ class GA(NativeSelector):
     def __init__(
         self,
         *,
-        autoscaling="autoscaling",
-        n_deletion_groups=5,
-        population_size=30,
-        initial_variables_mean=5,
-        max_variables=30,
-        mutation_probability=0.01,
-        crossover_probability=0.5,
-        backward_frequency=100,
-        n_runs=100,
-        max_components=15,
-        n_evaluations=200,
+        autoscaling=None,
+        n_deletion_groups=None,
+        population_size=None,
+        initial_variables_mean=None,
+        max_variables=None,
+        mutation_probability=None,
+        crossover_probability=None,
+        backward_frequency=None,
+        n_runs=None,
+        max_components=None,
+        n_evaluations=None,
         seed=0,
         profile="leardi",
-        genalg_population_size=100,
-        generations=5,
-        zero_to_one_ratio=10,
-        retain_mutated_fitness=False,
+        genalg_population_size=None,
+        generations=None,
+        zero_to_one_ratio=None,
+        retain_mutated_fitness=None,
     ) -> None:
         self.autoscaling = autoscaling
         self.n_deletion_groups = n_deletion_groups
@@ -6491,9 +6491,9 @@ class IntervalSelect(NativeSelector):
         interval_step=1,
         cv=3,
         profile="itoolbox",
-        component_selection="minimum",
-        max_steps=1,
-        full_path=False,
+        component_selection=None,
+        max_steps=None,
+        full_path=None,
     ) -> None:
         self.n_components = n_components
         self.interval_width = interval_width
@@ -6567,18 +6567,18 @@ class IRF(NativeSelector):
         self,
         *,
         n_components=10,
-        pretreatment="center",
+        pretreatment=None,
         n_iterations=1000,
         window_size=10,
         initial_intervals=20,
         seed=0,
         profile="libpls",
-        variance_factor=0.3,
-        subset_expansion_factor=3,
-        acceptance_factor=0.1,
-        cv=5,
-        scale=True,
-        n_intervals_to_select=1,
+        variance_factor=None,
+        subset_expansion_factor=None,
+        acceptance_factor=None,
+        cv=None,
+        scale=None,
+        n_intervals_to_select=None,
     ) -> None:
         self.n_components = n_components
         self.pretreatment = pretreatment
@@ -6701,17 +6701,17 @@ class RandomFrog(NativeSelector):
         *,
         top_k=None,
         n_components=10,
-        pretreatment="center",
+        pretreatment=None,
         n_iterations=10000,
         initial_size=2,
         seed=0,
         profile="libpls",
-        variance_factor=0.3,
-        subset_expansion_factor=3,
-        acceptance_factor=0.1,
-        cv=5,
-        scale=True,
-        legacy_coefficient_order=False,
+        variance_factor=None,
+        subset_expansion_factor=None,
+        acceptance_factor=None,
+        cv=None,
+        scale=None,
+        legacy_coefficient_order=None,
     ) -> None:
         self.top_k = top_k
         self.n_components = n_components
@@ -6934,16 +6934,16 @@ class SPA(NativeSelector):
     def __init__(
         self,
         *,
-        validation_fold=-1,
-        m_min=1,
-        m_max=0,
-        autoscaling=False,
-        elimination=True,
+        validation_fold=None,
+        m_min=None,
+        m_max=None,
+        autoscaling=None,
+        elimination=None,
         profile="authors",
-        top_k=0,
-        n_components=2,
-        cv=5,
-        scale=True,
+        top_k=None,
+        n_components=None,
+        cv=None,
+        scale=None,
     ) -> None:
         self.validation_fold = validation_fold
         self.m_min = m_min
@@ -7049,7 +7049,7 @@ class SwpaPLS(NativeSelector):
         ratio=0.75,
         alpha=0.05,
         profile="li",
-        legacy_selection=False,
+        legacy_selection=None,
         seed=0,
     ) -> None:
         self.n_components = n_components
@@ -7114,15 +7114,15 @@ class UVE(NativeSelector):
         self,
         *,
         n_components=2,
-        noise_features=0,
-        noise_scale=1e-10,
+        noise_features=None,
+        noise_scale=None,
         noise_seed=None,
         min_features=-1,
-        cv=0,
+        cv=None,
         profile="centner",
-        n_runs=3,
-        ratio=0.75,
-        stability_threshold=-1,
+        n_runs=None,
+        ratio=None,
+        stability_threshold=None,
     ) -> None:
         self.n_components = n_components
         self.noise_features = noise_features
@@ -7193,16 +7193,16 @@ class VIPSPA(NativeSelector):
         self,
         *,
         n_components=2,
-        vip_threshold=1,
-        validation_fold=-1,
-        m_min=1,
-        m_max=0,
-        autoscaling=False,
-        elimination=True,
+        vip_threshold=None,
+        validation_fold=None,
+        m_min=None,
+        m_max=None,
+        autoscaling=None,
+        elimination=None,
         profile="vip_then_authors_spa",
-        top_k=0,
-        cv=5,
-        scale=True,
+        top_k=None,
+        cv=None,
+        scale=None,
     ) -> None:
         self.n_components = n_components
         self.vip_threshold = vip_threshold
@@ -7249,14 +7249,14 @@ class VISSA(NativeSelector):
         *,
         n_components=10,
         n_folds=5,
-        pretreatment="center",
+        pretreatment=None,
         n_submodels=5000,
         ratio=0.05,
         seed=0,
         profile="libpls",
-        top_k=0,
-        scale=True,
-        max_iter=100,
+        top_k=None,
+        scale=None,
+        max_iter=None,
     ) -> None:
         self.n_components = n_components
         self.n_folds = n_folds

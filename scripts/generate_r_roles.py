@@ -117,7 +117,12 @@ def render_r(manifest: dict) -> str:
                 raise SystemExit(f"{m['method_id']}: no R role class for {role}")
         params = m["params"]
         args = ", ".join(f"{p['name']} = {r_literal(p)}" for p in params)
-        values = ", ".join(f"{p['name']} = {p['name']}" for p in params)
+        values = ", ".join(
+            f"{name} = if (missing({name})) NULL else {name}" if p.get("active_when")
+            else f"{name} = {name}"
+            for p in params
+            for name in (p["name"],)
+        )
         roles = ", ".join(json.dumps(r) for r in m["roles"])
         out += [
             "",
