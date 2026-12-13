@@ -55,6 +55,12 @@ function invokeWithBoundedLineage(controller) {
   };
 }
 
+function controllerCallback(controller) {
+  // Current DAG runtimes attest the controller's callback by function identity.
+  return typeof dag.attest_methods_controller_callback === "function"
+    ? controller.callback : invokeWithBoundedLineage(controller);
+}
+
 function selectMetaSteps(plan, calibration, outerFolds) {
   const steps = plan.meta_steps.map(step => ({ class: `n4m:${step.method_id}`, params: { ...step.params } }));
   if (!plan.meta_search) return steps;
@@ -74,7 +80,7 @@ function selectMetaSteps(plan, calibration, outerFolds) {
   try {
     const selection = JSON.parse(dag.select_parameters_for_full_fit_json(JSON.stringify(request),
       JSON.stringify(outerFolds), JSON.stringify([controller.manifest(dag)]), JSON.stringify(plan.envelope),
-      invokeWithBoundedLineage(controller), undefined));
+      controllerCallback(controller), undefined));
     const { params } = request.candidates.find(candidate => candidate.candidate_id === selection.decision.selected_candidate_id);
     steps[0].params = { ...steps[0].params, ...params };
     return steps;
@@ -102,7 +108,7 @@ function execute(plan) {
   });
   try {
     const runtime = [JSON.stringify([controller.manifest(dag)]), JSON.stringify(plan.envelope),
-      invokeWithBoundedLineage(controller), undefined];
+      controllerCallback(controller), undefined];
     const selection = JSON.parse(names.length === 1
       ? dag.execute_nested_stack_selection_json(JSON.stringify(request), ...runtime)
       : dag.execute_nested_response_stack_selection_json(JSON.stringify(request), JSON.stringify(names), ...runtime));

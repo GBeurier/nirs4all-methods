@@ -128,21 +128,8 @@ def worker_identity(adapter, host, expected):
     }
 
 
-def execute_stack(
-    cli,
-    dag,
-    adapter,
-    branch,
-    folder,
-    x,
-    y,
-    ids,
-    query,
-    target_names,
-    method_id,
-    options,
-):
-    """Fit the declared stack on one calibration cohort, returning OOF columns and held-out predictions."""
+def prepare_stack(cli, branch, folder, x, y, ids, target_names, method_id, options):
+    """Prepare the fold and role requests independently of the execution host."""
     default_ridge = default_ridge_options(method_id, options)
     raw = json.dumps(
         {
@@ -317,6 +304,36 @@ def execute_stack(
             inner_splits=inner_splits,
         )
     write_json(paths["request"], request)
+    plan = {
+        "dataset_sha256": dataset_sha,
+        "envelope": envelope,
+        "request": request,
+        "response_names": target_names,
+        "meta_steps": [{"method_id": RIDGE, "params": {"alpha": meta_alpha, "scale_x": False}}],
+    }
+    return plan, paths, data
+
+
+def execute_stack(
+    cli,
+    dag,
+    adapter,
+    branch,
+    folder,
+    x,
+    y,
+    ids,
+    query,
+    target_names,
+    method_id,
+    options,
+):
+    """Fit the declared stack on one calibration cohort, returning OOF columns and held-out predictions."""
+    default_ridge = default_ridge_options(method_id, options)
+    plan, paths, data = prepare_stack(cli, branch, folder, x, y, ids, target_names, method_id, options)
+    request = plan["request"]
+    envelope = plan["envelope"]
+    meta_alpha = plan["meta_steps"][0]["params"]["alpha"]
     command = [
         cli,
         ENTRYPOINT,
@@ -375,6 +392,7 @@ def execute_stack(
     if default_ridge:
         from dag_ml.nested_stack import prepare_linear_ridge_candidates
 
+        outer = request["outer_folds"]
         meta_search = branch(request["meta_node"], RIDGE, [], outer, envelope)
         meta_search["outer"]["n_splits"] = len(outer["folds"])
         concrete = deepcopy(meta_search)
@@ -402,13 +420,7 @@ def execute_stack(
         )
     meta = [{"method_id": RIDGE, "params": {"alpha": meta_alpha, "scale_x": False}}]
     prediction = adapter.fit_query(meta, features["values"], y, columns)
-    plan = {
-        "dataset_sha256": dataset_sha,
-        "envelope": envelope,
-        "request": request,
-        "response_names": target_names,
-        "meta_steps": meta,
-    }
+    plan["meta_steps"] = meta
     if meta_search is not None:
         plan["meta_search"] = meta_search
         plan["meta_alpha"] = meta_alpha
