@@ -21,13 +21,14 @@
       "name": "dev-release",
       "inherits": "_base",
       "displayName": "Local development · Release",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "N4M_BUILD_BENCH": "ON" }
     },
     {
       "name": "blas-on",
       "inherits": "_base",
       "displayName": "Release · BLAS",
       "cacheVariables": {
+        "N4M_BUILD_BENCH": "ON",
         "CMAKE_BUILD_TYPE": "Release",
         "N4M_WITH_BLAS": "ON",
         "BLAS_INCLUDE_DIRS": "$env{CONDA_PREFIX}/include",
@@ -41,6 +42,7 @@
       "inherits": "_base",
       "displayName": "Release · OpenMP",
       "cacheVariables": {
+        "N4M_BUILD_BENCH": "ON",
         "CMAKE_BUILD_TYPE": "Release",
         "N4M_WITH_OPENMP": "ON"
       }
@@ -50,6 +52,7 @@
       "inherits": "_base",
       "displayName": "Release · BLAS + OpenMP",
       "cacheVariables": {
+        "N4M_BUILD_BENCH": "ON",
         "CMAKE_BUILD_TYPE": "Release",
         "N4M_WITH_BLAS": "ON",
         "N4M_WITH_OPENMP": "ON",
@@ -64,6 +67,7 @@
       "inherits": "_base",
       "displayName": "Release · CUDA",
       "cacheVariables": {
+        "N4M_BUILD_BENCH": "ON",
         "CMAKE_BUILD_TYPE": "Release",
         "N4M_WITH_CUDA": "ON"
       }
