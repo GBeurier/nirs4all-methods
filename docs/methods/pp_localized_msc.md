@@ -65,7 +65,7 @@ Centered overlapping windows truncated at the edges, with a supplied frozen cali
 
 [Package source or manual](https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/Matlab/pmsc.m)
 
-profile=psnv and window_size=5. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.3376e-12 and relative 5.53063e-12.
+Use preset=psnv and window_size=5. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.3376e-12 and relative 5.53063e-12.
 
 Three campaign spectral widths, including uneven segments for the nonoverlapping operations.
 All transformed held-out channels, including edge windows.

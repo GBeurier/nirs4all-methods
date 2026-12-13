@@ -3956,7 +3956,7 @@
     "basis": "authors-code",
     "draws": "deterministic",
     "domain": "Odd moving windows with truncated edges and sample standard deviation.",
-    "provenance": "profile=psnv and method=simple. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.0103e-14 and relative 3.41171e-13."
+    "provenance": "Use preset=psnv for PSNV::psnv with method=simple. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.0103e-14 and relative 3.41171e-13."
    },
    "secondaries": [
     {
@@ -3968,9 +3968,9 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "The authors\u2019 MATLAB routine executes in GNU Octave 10.3.0 with the same window or segment count.",
+      "domain": "Compare Methods with `preset=psnv` against the authors' MATLAB routine in GNU Octave 10.3.0 using the same window width.",
      "native_compatibility": {
-      "profile": "psnv"
+      "preset": "psnv"
      },
      "note": "9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.07969e-14 and relative 1.39493e-12."
     }
@@ -3989,7 +3989,7 @@
     "basis": "authors-code",
     "draws": "deterministic",
     "domain": "Centered overlapping windows truncated at the edges, with a supplied frozen calibration reference.",
-    "provenance": "profile=psnv and window_size=5. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.3376e-12 and relative 5.53063e-12."
+    "provenance": "Use preset=psnv and window_size=5. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.3376e-12 and relative 5.53063e-12."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -4074,7 +4074,7 @@
     "basis": "authors-code",
     "draws": "deterministic",
     "domain": "Nonoverlapping balanced segments with sample standard deviation. The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively.",
-    "provenance": "The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.33227e-15 and relative 9.68686e-14."
+    "provenance": "Use preset=psnv with 3, 4 and 3 segments for widths 48, 63 and 96, respectively. 3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.33227e-15 and relative 9.68686e-14."
    },
    "secondaries": [
     {
@@ -4086,8 +4086,9 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "The authors' MATLAB implementation runs in GNU Octave 10.3.0. The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively.",
+     "domain": "Compare Methods with `preset=psnv` against the authors' MATLAB implementation in GNU Octave 10.3.0. The widths 48, 63 and 96 use 3, 4 and 3 segments, respectively.",
      "native_compatibility": {
+      "preset": "psnv",
       "segments": 3
      },
      "note": "3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0."
@@ -4107,7 +4108,7 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "Centered and scaled spectra with k mapped to mad_scale. Three campaign widths, a planted outlier, a constant spectrum and a nonconstant zero-MAD spectrum. The two measured factors are 1.4826 and 1.37.",
-    "provenance": "profile=mioxpektron; call the published normalization independently per spectrum. 6/6 portable CLI cells passed exactly (maximum absolute and relative differences 0)."
+    "provenance": "Use preset=mioxpektron and call the published normalization independently per spectrum. 6/6 portable CLI cells passed exactly (maximum absolute and relative differences 0)."
    },
    "secondaries": [],
    "retired_composed_references": [

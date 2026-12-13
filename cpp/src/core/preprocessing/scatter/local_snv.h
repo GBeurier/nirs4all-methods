@@ -29,7 +29,8 @@ n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new(int32_t window,
 
 void n4m_pp_lsnv_state_free(n4m_pp_lsnv_state_t* state);
 
-n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new_psnv(int32_t window);
+n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new_ex(int32_t window, int32_t pad_mode,
+                                            double constant_value, int truncate, int32_t ddof);
 
 n4m_status_t n4m_pp_lsnv_apply(const n4m_pp_lsnv_state_t* state,
                                const double* X, int64_t rows, int64_t cols,

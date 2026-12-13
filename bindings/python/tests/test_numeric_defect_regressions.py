@@ -110,8 +110,58 @@ def test_package_profiles_stay_finite_on_degenerate_rows() -> None:
     x = np.vstack([np.linspace(1.0, 2.0, 48) ** 2, np.full(48, 0.7)])
     wavelet = roles.WaveletDenoise(profile="skimage", family="haar", level=2)
     np.testing.assert_allclose(wavelet.fit_transform(x)[1], x[1], rtol=0, atol=1e-15)
-    local = roles.LSNV(profile="psnv", window=5).fit_transform(x)
+    local = roles.LSNV(preset="psnv", window=5).fit_transform(x)
     np.testing.assert_array_equal(local[1], 0.0)
-    robust = roles.RNV(profile="desctools").fit_transform(x)
+    robust = roles.RNV(k=1.4826).fit_transform(x)
     assert np.all(np.isfinite(robust))
     np.testing.assert_array_equal(robust[1], 0.0)
+
+
+def test_robust_snv_policies_are_orthogonal() -> None:
+    rng = np.random.default_rng(4)
+    steps = rng.normal(scale=0.05, size=(10, 20))
+    trend = np.outer(rng.uniform(0.5, 1.5, 10), np.linspace(0.0, 1.0, 20))
+    x = 1.0 + np.cumsum(steps, axis=1) + trend
+    missing = np.random.default_rng(2004).choice(x.size, size=10, replace=False)
+    x.flat[missing] = np.nan
+
+    omit = roles.RNV(with_center=True, nan_policy="omit").fit_transform(x)
+    median = np.nanmedian(x, axis=1, keepdims=True)
+    deviations = x - median
+    mad = np.nanmedian(np.abs(deviations), axis=1, keepdims=True)
+    np.testing.assert_array_equal(omit, deviations / (1.4826 * mad))
+
+    constant = np.full((1, 20), 2.0)
+    zero = roles.RNV(with_center=True, zero_spread="zero").fit_transform(constant)
+    np.testing.assert_array_equal(zero, 0.0)
+
+    explicit = roles.RNV(
+        with_center=True, zero_spread="zero", nan_policy="omit", nonfinite_output="zero"
+    ).fit_transform(x)
+    preset = roles.RNV(preset="mioxpektron").fit_transform(x)
+    assert np.array_equal(explicit, preset)
+
+
+def test_local_snv_sample_divisor_with_padded_windows() -> None:
+    x = np.arange(20.0)[None, :] ** 2
+    population = roles.LSNV(window=5, ddof=0, pad_mode="edge").fit_transform(x)
+    sample = roles.LSNV(window=5, ddof=1, pad_mode="edge").fit_transform(x)
+    np.testing.assert_allclose(
+        population[:, 2:-2], sample[:, 2:-2] * np.sqrt(5 / 4), rtol=1e-12, atol=0
+    )
+
+
+def test_localized_msc_exact_inverse_slope_maps_flat_windows_to_reference_mean() -> (
+    None
+):
+    rng = np.random.default_rng(2)
+    steps = rng.normal(scale=0.05, size=(12, 20))
+    trend = np.outer(rng.uniform(0.5, 1.5, 12), np.linspace(0.0, 1.0, 20))
+    x = 1.0 + np.cumsum(steps, axis=1) + trend
+    x[[0, 3], :] = x[[0, 3], :].mean(axis=1, keepdims=True)
+    reference = np.arange(20.0)
+    transformed = roles.LocalizedMSC(
+        window_size=5, reference=reference, slope_guard="none"
+    ).fit_transform(x)
+    window_means = [reference[max(0, j - 2) : j + 3].mean() for j in range(20)]
+    np.testing.assert_array_equal(transformed[[0, 3], :], [window_means, window_means])

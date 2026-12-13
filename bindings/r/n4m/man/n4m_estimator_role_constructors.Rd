@@ -436,12 +436,12 @@ n4m_area_normalization(method = "sum")
 n4m_correlation_weighted_snv(eps = 1e-12)
 n4m_emsc(degree = 2L)
 n4m_local_centering()
-n4m_local_snv(window = 11L, pad_mode = "reflect", constant_value = 0.0, profile = "native")
-n4m_localized_msc(window_size = 32L, reference = c(), eps = 1e-12, profile = "native")
+n4m_local_snv(window = 11L, pad_mode = "reflect", constant_value = 0.0, window_edges = "pad", ddof = 0L, preset = "none")
+n4m_localized_msc(window_size = 32L, reference = c(), eps = 1e-12, slope_guard = "eps_floor", preset = "none")
 n4m_msc()
 n4m_piecewise_msc(window_size = 32L, reference = c(), eps = 1e-12, segments = 0L)
-n4m_piecewise_snv(window_size = 32L, ddof = 0L, eps = 1e-12, segments = 0L)
-n4m_robust_snv(with_center = TRUE, with_scale = TRUE, k = 1.4826, profile = "native")
+n4m_piecewise_snv(window_size = 32L, ddof = 0L, eps = 1e-12, segments = 0L, preset = "none")
+n4m_robust_snv(with_center = TRUE, with_scale = TRUE, k = 1.4826, zero_spread = "unscaled", nan_policy = "propagate", nonfinite_output = "keep", preset = "none")
 n4m_snv(with_mean = TRUE, with_std = TRUE, ddof = 0L, zero_spread = "unscaled")
 n4m_vsn(n_parameters = 2L, n_pairs = 0L, n_iterations = 0L, tolerance = 0.0, weight_power = 1.0, correction = "auto", compat = "paper", seed = 0L, reference = c())
 n4m_weighted_snv(weights = c(), ddof = 0L, eps = 1e-12)
@@ -805,6 +805,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{n_unique_per_block}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{n_x_orthogonal}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_y_orthogonal}{Native parameter (int); defaults come from the n4m manifest.}
+\item{nan_policy}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{noise_amplification}{Native parameter (double); defaults come from the n4m manifest.}
 \item{noise_base}{Native parameter (double); defaults come from the n4m manifest.}
 \item{noise_estimator}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -814,6 +815,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{noise_seed}{Native parameter (int); defaults come from the n4m manifest.}
 \item{noise_signal_dep}{Native parameter (double); defaults come from the n4m manifest.}
 \item{noise_std}{Native parameter (double); defaults come from the n4m manifest.}
+\item{nonfinite_output}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{normalize}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{nu}{Native parameter (double); defaults come from the n4m manifest.}
 \item{num_samples}{Native parameter (int); defaults come from the n4m manifest.}
@@ -921,6 +923,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{size_range_high_um}{Native parameter (double); defaults come from the n4m manifest.}
 \item{size_range_low_um}{Native parameter (double); defaults come from the n4m manifest.}
 \item{size_variation_um}{Native parameter (double); defaults come from the n4m manifest.}
+\item{slope_guard}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{slope_max}{Native parameter (double); defaults come from the n4m manifest.}
 \item{slope_min}{Native parameter (double); defaults come from the n4m manifest.}
 \item{slope_std}{Native parameter (double); defaults come from the n4m manifest.}
@@ -998,6 +1001,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{width_max}{Native parameter (double); defaults come from the n4m manifest.}
 \item{width_min}{Native parameter (double); defaults come from the n4m manifest.}
 \item{window}{Native parameter (int); defaults come from the n4m manifest.}
+\item{window_edges}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{window_half_width}{Native parameter (int); defaults come from the n4m manifest.}
 \item{window_length}{Native parameter (int); defaults come from the n4m manifest.}
 \item{window_size}{Native parameter (int); defaults come from the n4m manifest.}

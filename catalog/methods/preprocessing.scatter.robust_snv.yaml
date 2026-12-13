@@ -64,17 +64,29 @@ estimator:
       type: "bool"
       default: true
     - name: "k"
-      active_when:
-        parameter: "profile"
-        values: "[native, mioxpektron]"
       type: "double"
       default: 1.4826
       min: 0.0
-    - name: "profile"
+    - name: "zero_spread"
       type: "enum"
-      choices: "[native, desctools, mioxpektron]"
-      default: "native"
+      choices: "[unscaled, zero]"
+      default: "unscaled"
       elided: true
+    - name: "nan_policy"
+      type: "enum"
+      choices: "[propagate, omit]"
+      default: "propagate"
+      elided: true
+    - name: "nonfinite_output"
+      type: "enum"
+      choices: "[keep, zero]"
+      default: "keep"
+      elided: true
+  presets:
+    - id: "mioxpektron"
+      reference: "mioXpektron 0.0.4 robust SNV"
+      fixed: "[zero_spread=zero, nan_policy=omit, nonfinite_output=zero]"
+      defaults: "[]"
 fq_name: "n4m.transform.scatter.robust_snv"
 leaf: "robust_snv"
 legacy_ids:

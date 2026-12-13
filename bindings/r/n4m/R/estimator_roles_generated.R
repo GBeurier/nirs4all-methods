@@ -1592,14 +1592,14 @@ n4m_local_centering <- function() {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_local_snv <- function(window = 11L, pad_mode = "reflect", constant_value = 0.0, profile = "native") {
-  .n4m_estimator("preprocessing.scatter.local_snv", c("transformer"), list(window = window, pad_mode = pad_mode, constant_value = constant_value, profile = profile))
+n4m_local_snv <- function(window = 11L, pad_mode = "reflect", constant_value = 0.0, window_edges = "pad", ddof = 0L, preset = "none") {
+  .n4m_estimator("preprocessing.scatter.local_snv", c("transformer"), list(window = window, pad_mode = pad_mode, constant_value = constant_value, window_edges = window_edges, ddof = ddof, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_localized_msc <- function(window_size = 32L, reference = c(), eps = 1e-12, profile = "native") {
-  .n4m_estimator("preprocessing.scatter.localized_msc", c("transformer"), list(window_size = window_size, reference = reference, eps = eps, profile = profile))
+n4m_localized_msc <- function(window_size = 32L, reference = c(), eps = 1e-12, slope_guard = "eps_floor", preset = "none") {
+  .n4m_estimator("preprocessing.scatter.localized_msc", c("transformer"), list(window_size = window_size, reference = reference, eps = eps, slope_guard = slope_guard, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1616,14 +1616,14 @@ n4m_piecewise_msc <- function(window_size = 32L, reference = c(), eps = 1e-12, s
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_piecewise_snv <- function(window_size = 32L, ddof = 0L, eps = 1e-12, segments = 0L) {
-  .n4m_estimator("preprocessing.scatter.piecewise_snv", c("transformer"), list(window_size = window_size, ddof = ddof, eps = eps, segments = segments))
+n4m_piecewise_snv <- function(window_size = 32L, ddof = 0L, eps = 1e-12, segments = 0L, preset = "none") {
+  .n4m_estimator("preprocessing.scatter.piecewise_snv", c("transformer"), list(window_size = window_size, ddof = ddof, eps = eps, segments = segments, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_robust_snv <- function(with_center = TRUE, with_scale = TRUE, k = 1.4826, profile = "native") {
-  .n4m_estimator("preprocessing.scatter.robust_snv", c("transformer"), list(with_center = with_center, with_scale = with_scale, k = k, profile = profile))
+n4m_robust_snv <- function(with_center = TRUE, with_scale = TRUE, k = 1.4826, zero_spread = "unscaled", nan_policy = "propagate", nonfinite_output = "keep", preset = "none") {
+  .n4m_estimator("preprocessing.scatter.robust_snv", c("transformer"), list(with_center = with_center, with_scale = with_scale, k = k, zero_spread = zero_spread, nan_policy = nan_policy, nonfinite_output = nonfinite_output, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

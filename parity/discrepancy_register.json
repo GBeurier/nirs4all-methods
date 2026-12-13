@@ -533,7 +533,7 @@
    "paper_rule": "The native default pads the spectrum and uses the population standard deviation.",
    "implemented_rule": "The simple PSNV variant uses truncated windows and R sample standard deviation.",
    "native_compatibility": {
-    "profile": "psnv",
+    "preset": "psnv",
     "window": 7,
     "method": "simple"
    },
@@ -560,6 +560,7 @@
    "paper_rule": "The native default starts a block after each requested width and shortens the final block.",
    "implemented_rule": "The authors choose a segment count and distribute any remainder across the leading bands.",
    "native_compatibility": {
+    "preset": "psnv",
     "segments": 4
    },
    "compatibility_status": "reproducible-on-domain",
@@ -610,7 +611,7 @@
    "paper_rule": "The native default guards its denominator and imposes a minimum absolute slope.",
    "implemented_rule": "The authors replace nonfinite inverse slopes with zero, producing the local reference mean at these positions.",
    "native_compatibility": {
-    "profile": "psnv",
+    "preset": "psnv",
     "window_size": 5
    },
    "compatibility_status": "reproducible-on-domain",
@@ -4716,7 +4717,7 @@
    "paper_rule": "The native default preserves centered values when the MAD is zero.",
    "implemented_rule": "The package uses NaN-aware medians, returns zeros for nonpositive or nonfinite scale, and replaces nonfinite normalized values with zero.",
    "native_compatibility": {
-    "profile": "mioxpektron"
+    "preset": "mioxpektron"
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "6/6 portable CLI cells passed exactly (maximum absolute and relative differences 0).",
@@ -6216,7 +6217,7 @@
    "implemented_rule": "R psnv divides 0 by a zero sample SD and returns NaN. Octave psnv subtracts a rounded window mean, so numerator and SD are rounding residuals and the result is about +-sqrt((n-1)/n) or NaN, depending on the window.",
    "native_compatibility": null,
    "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "profile=psnv returns 0 for a constant window, like the default profile; nonconstant windows follow the truncated-window sample-SD convention of local-snv-psnv-truncated-sample-windows.",
+   "compatibility_requirement": "Both preset=psnv and the default options return 0 for a constant window. For nonconstant windows the preset follows the truncated-window sample-SD convention of local-snv-psnv-truncated-sample-windows.",
    "magnitude": "On a 4 x 48 probe with a constant row and a 20-channel flat segment, R returns NaN on 64 (width 5) and 60 (width 9) cells and Octave on 62 and 14; Octave returns finite values up to 0.9428 on the remaining constant windows. Methods returns 0 on all of them. Nonconstant windows agree within 6.9e-15 with both.",
    "reproduction": "bindings/python/tests/test_numeric_defect_regressions.py::test_package_profiles_stay_finite_on_degenerate_rows; reference calls benchmarks.cross_binding.s17a_published.r_reference and octave_reference on a constant row."
   },
@@ -6239,7 +6240,7 @@
    "implemented_rule": "The documented formula divides by a zero MAD, giving Inf or NaN.",
    "native_compatibility": null,
    "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "profile=desctools leaves a zero-MAD row centered and unscaled, like the default profile.",
+   "compatibility_requirement": "The default options leave a zero-MAD row centered and unscaled. The desctools profile was removed in M3 (no reference).",
    "magnitude": "Not measured against the package: DescTools is installed in no campaign R library and has no declared reference. Methods returns finite values on the zero-MAD probe rows.",
    "reproduction": "bindings/python/tests/test_numeric_defect_regressions.py::test_package_profiles_stay_finite_on_degenerate_rows"
   },

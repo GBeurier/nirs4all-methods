@@ -959,7 +959,7 @@ struct MSCState {
     bool has_reference = false;
     std::int32_t window = 32;
     std::int32_t segments = 0;
-    bool psnv_localized = false;
+    bool exact_inverse_slope = false;
     double eps = 1e-12;
     std::int64_t features = 0;
     std::vector<double> initial_reference;
@@ -986,8 +986,7 @@ n4m_status_t msc_fit(MSCState& s, const n4m_matrix_view_t& x_v) {
         }
         for (double& v : s.reference) v /= static_cast<double>(x.rows);
     }
-    if ((s.psnv_localized && s.window > x.cols) ||
-        !scatter_bands(x.cols, s.window, s.segments, s.bands)) return N4M_ERR_INVALID_ARGUMENT;
+    if (!scatter_bands(x.cols, s.window, s.segments, s.bands)) return N4M_ERR_INVALID_ARGUMENT;
     s.fitted = true;
     return N4M_OK;
 }
@@ -1017,7 +1016,7 @@ void apply_msc_segment(const MatrixIn& x, MatrixOut& out, const MSCState& s,
         denom += rc * rc;
         numer += (at(x, row_idx, j) - row_mean) * rc;
     }
-    if (s.psnv_localized) {
+    if (s.exact_inverse_slope) {
         const double ratio = denom / numer;
         const double factor = std::isfinite(ratio) ? ratio : 0.0;
         for (std::size_t j = write_lo_sz; j < write_hi_sz; ++j) {
@@ -1079,8 +1078,7 @@ n4m_status_t msc_load(MSCState& s, n4m_state_reader_t* r, std::int64_t n_feature
         return N4M_ERR_CORRUPT_BUFFER;
     }
     s.features = n_features;
-    if ((s.psnv_localized && s.window > n_features) ||
-        !scatter_bands(n_features, s.window, s.segments, s.bands)) return N4M_ERR_CORRUPT_BUFFER;
+    if (!scatter_bands(n_features, s.window, s.segments, s.bands)) return N4M_ERR_CORRUPT_BUFFER;
     s.fitted = true;
     return N4M_OK;
 }
@@ -1689,11 +1687,11 @@ DEFINE_STATE_IO(piecewise_snv, n4m_pp_piecewise_snv_handle_t, piecewise_snv)
 DEFINE_STATE_IO(piecewise_msc, n4m_pp_piecewise_msc_handle_t, msc)
 DEFINE_STATE_IO(localized_msc, n4m_pp_localized_msc_handle_t, msc)
 
-void configure_psnv(n4m_pp_piecewise_msc_handle_t* h, int32_t segments) {
+void configure_segments(n4m_pp_piecewise_msc_handle_t* h, int32_t segments) {
     h->s.segments = segments;
 }
 
-void configure_psnv(n4m_pp_piecewise_snv_handle_t* h, int32_t segments) {
+void configure_segments(n4m_pp_piecewise_snv_handle_t* h, int32_t segments) {
     h->s.segments = segments;
     if (segments > 0) {
         h->s.ddof = 1;
@@ -1701,8 +1699,8 @@ void configure_psnv(n4m_pp_piecewise_snv_handle_t* h, int32_t segments) {
     }
 }
 
-void configure_psnv(n4m_pp_localized_msc_handle_t* h) {
-    h->s.psnv_localized = true;
+void configure_slope_guard(n4m_pp_localized_msc_handle_t* h) {
+    h->s.exact_inverse_slope = true;
 }
 
 DEFINE_STATE_IO(xcorr_align, n4m_pp_xcorr_align_handle_t, align)

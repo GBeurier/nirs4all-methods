@@ -70,9 +70,9 @@ Odd moving windows with truncated edges and sample standard deviation.
 
 [Package source or manual](https://github.com/dalcannon/PSNV-project/blob/fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc/R/R/psnv.R)
 
-profile=psnv and method=simple. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.0103e-14 and relative 3.41171e-13.
+Use preset=psnv for PSNV::psnv with method=simple. 9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.0103e-14 and relative 3.41171e-13.
 
-- Secondary: PSNV psnv fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc (`equivalent-on-domain`). The authors’ MATLAB routine executes in GNU Octave 10.3.0 with the same window or segment count.
+- Secondary: PSNV psnv fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc (`equivalent-on-domain`). Compare Methods with `preset=psnv` against the authors' MATLAB routine in GNU Octave 10.3.0 using the same window width.
   9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.07969e-14 and relative 1.39493e-12.
 
 Three campaign spectral widths, including uneven segments for the nonoverlapping operations.

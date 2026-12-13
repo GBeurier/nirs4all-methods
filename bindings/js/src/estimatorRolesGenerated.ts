@@ -6161,8 +6161,12 @@ export interface LSNVParams {
     pad_mode?: "reflect" | "edge" | "constant";
     /** Default 0. */
     constant_value?: number;
-    /** Default "native". */
-    profile?: "native" | "psnv";
+    /** Default "pad". */
+    window_edges?: "pad" | "truncate";
+    /** Default 0. */
+    ddof?: number;
+    /** Default "none". */
+    preset?: "none" | "psnv";
 }
 
 /** Native `preprocessing.scatter.local_snv` (transformer). */
@@ -6172,7 +6176,9 @@ export class LSNV extends NativeEstimator implements Transformer {
         window: "int",
         pad_mode: "enum",
         constant_value: "double",
-        profile: "enum",
+        window_edges: "enum",
+        ddof: "int",
+        preset: "enum",
     } as const;
 
     constructor(params: LSNVParams = {}) {
@@ -6194,8 +6200,10 @@ export interface LocalizedMSCParams {
     reference?: number[];
     /** Default 1e-12. */
     eps?: number;
-    /** Default "native". */
-    profile?: "native" | "psnv";
+    /** Default "eps_floor". */
+    slope_guard?: "eps_floor" | "none";
+    /** Default "none". */
+    preset?: "none" | "psnv";
 }
 
 /** Native `preprocessing.scatter.localized_msc` (transformer). */
@@ -6205,7 +6213,8 @@ export class LocalizedMSC extends NativeEstimator implements Transformer {
         window_size: "int",
         reference: "double_array",
         eps: "double",
-        profile: "enum",
+        slope_guard: "enum",
+        preset: "enum",
     } as const;
 
     constructor(params: LocalizedMSCParams = {}) {
@@ -6283,6 +6292,8 @@ export interface PiecewiseSNVParams {
     eps?: number;
     /** Default 0. */
     segments?: number;
+    /** Default "none". */
+    preset?: "none" | "psnv";
 }
 
 /** Native `preprocessing.scatter.piecewise_snv` (transformer). */
@@ -6293,6 +6304,7 @@ export class PiecewiseSNV extends NativeEstimator implements Transformer {
         ddof: "int",
         eps: "double",
         segments: "int",
+        preset: "enum",
     } as const;
 
     constructor(params: PiecewiseSNVParams = {}) {
@@ -6314,8 +6326,14 @@ export interface RNVParams {
     with_scale?: boolean;
     /** Default 1.4826. */
     k?: number;
-    /** Default "native". */
-    profile?: "native" | "desctools" | "mioxpektron";
+    /** Default "unscaled". */
+    zero_spread?: "unscaled" | "zero";
+    /** Default "propagate". */
+    nan_policy?: "propagate" | "omit";
+    /** Default "keep". */
+    nonfinite_output?: "keep" | "zero";
+    /** Default "none". */
+    preset?: "none" | "mioxpektron";
 }
 
 /** Native `preprocessing.scatter.robust_snv` (transformer). */
@@ -6325,7 +6343,10 @@ export class RNV extends NativeEstimator implements Transformer {
         with_center: "bool",
         with_scale: "bool",
         k: "double",
-        profile: "enum",
+        zero_spread: "enum",
+        nan_policy: "enum",
+        nonfinite_output: "enum",
+        preset: "enum",
     } as const;
 
     constructor(params: RNVParams = {}) {

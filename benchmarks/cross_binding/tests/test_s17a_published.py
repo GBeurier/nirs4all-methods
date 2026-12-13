@@ -68,9 +68,13 @@ def test_componentwise_paper_profile_and_archive():
     "case",
     list(
         {
-            (case.method, case.params.get("profile"), case.params.get("segments")): case
+            (
+                case.method,
+                case.params.get("preset", case.params.get("profile")),
+                case.params.get("segments"),
+            ): case
             for case in PROFILES
-            if any(name in case.params for name in ("profile", "segments"))
+            if any(name in case.params for name in ("profile", "preset", "segments"))
         }.values()
     ),
     ids=lambda case: f"{case.method}/{case.fixture}",

@@ -1111,13 +1111,14 @@ preprocessing.scatter.local_snv:
   principle: Use a moving neighbourhood to estimate the local offset and scale around each channel.
   mathematics: >-
     For each wavelength, LSNV computes the mean and standard deviation in a centered window of the same
-    spectrum and standardizes the center sample. Reflect, edge, or constant padding defines incomplete
-    boundary windows. Variance uses centered differences and the population divisor. A truly constant
-    window yields zero.
+    spectrum and standardizes the center sample. Boundary windows use padding or truncate to the
+    measured channels. Variance uses centered differences and divides by the window count minus
+    `ddof`. A truly constant window yields zero.
   quantitative: true
   parameters:
-    profile: Select the native padded windows, PSNV package windows or the published MATLAB
-      sliding-window convention.
+    window_edges: Use `pad` (the default) to extend the window, or `truncate` to use only measured channels as in PSNV.
+    ddof: Subtract this value from the window count in the variance divisor. The default `0` uses population variance, and `1` uses sample variance as in PSNV.
+    preset: '`preset="psnv"` sets `window_edges=truncate`, `ddof=1` (PSNV 0.1.0, R `psnv` with `method="simple"` and Octave `psnv.m`).'
     constant_value: Intensity used outside the axis with constant padding.
     pad_mode: Boundary extension rule for windows reaching beyond the measured axis.
     window: Width of the padded moving window used to estimate local mean and dispersion.
@@ -1150,8 +1151,8 @@ preprocessing.scatter.localized_msc:
     of 32 uses 33 interior channels.
   quantitative: true
   parameters:
-    profile: Choose the native sliding windows or the published MATLAB window and edge
-      convention.
+    slope_guard: The default `eps_floor` uses `eps` to guard the slope computation. With `none`, PSNV's `pmsc.m` uses the exact inverse slope and maps a non-finite inverse slope to the local reference mean.
+    preset: '`preset="psnv"` sets `slope_guard=none` (PSNV toolbox `pmsc.m`, revision fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc).'
     window_size: >-
       Sets the radius of the moving regression to the integer half-width. The two endpoints and the centre
       are included when available.
@@ -1238,6 +1239,7 @@ preprocessing.scatter.piecewise_snv:
     window_size: Number of consecutive channels per disjoint segment. The last segment may be shorter.
     ddof: Adjustment to the variance divisor within each segment.
     eps: Small positive floor guarding correction in near-degenerate spectra or windows.
+    preset: '`preset="psnv"` sets `ddof=1`, `eps=0.0` (PSNV toolbox `lsnv.m`, disjoint segments, revision fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc).'
   reference_notes: >-
     PSNV::lsnv 0.1.0 is the primary reference. Nonoverlapping balanced segments with sample
     standard deviation.
@@ -1262,12 +1264,15 @@ preprocessing.scatter.robust_snv:
     using unit scale if dispersion is zero. When scaling is disabled take $s=1$. Return $(x-c)/s$.
   quantitative: true
   parameters:
-    profile: Select native median deviations, the mioXpektron zero-MAD convention or the legacy desctools convention.
+    zero_spread: The default `unscaled` uses unit scale for zero MAD. With `zero`, a non-positive or non-finite scale produces a zero row as in mioXpektron 0.0.4.
+    nan_policy: The default `propagate` includes NaNs in the median inputs. Use `omit` to skip them as in mioXpektron 0.0.4.
+    nonfinite_output: The default `keep` retains non-finite normalized values. Use `zero` to replace them with zero as in mioXpektron 0.0.4.
+    preset: '`preset="mioxpektron"` sets `zero_spread=zero`, `nan_policy=omit`, `nonfinite_output=zero` (mioXpektron 0.0.4).'
     k: Multiplier on median absolute dispersion used to estimate robust scale.
     with_center: Subtract the row median before robust normalization.
     with_scale: Divide by the scaled median absolute difference or absolute intensity.
   reference_notes: >-
-    mioXpektron.normalization.robust_snv_normalization 0.0.4 is the primary reference for `profile=mioxpektron`. The profile requires centering and scaling, uses NaN-aware medians and returns zero for undefined normalized values.
+    mioXpektron.normalization.robust_snv_normalization 0.0.4 is the primary reference for `preset=mioxpektron`. The three non-default policies require centering and scaling.
   validation: >-
     Centered and scaled spectra with k mapped to mad_scale. Three campaign widths, a planted outlier, a constant spectrum and a nonconstant zero-MAD spectrum. The two measured factors are 1.4826 and 1.37. 6/6 portable CLI cells passed exactly (maximum absolute and relative differences 0).
 

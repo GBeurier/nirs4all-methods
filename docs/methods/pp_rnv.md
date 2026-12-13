@@ -70,7 +70,7 @@ Centered and scaled spectra with k mapped to mad_scale. Three campaign widths, a
 
 [Package source or manual](https://mioxpektron.readthedocs.io/en/latest/modules/normalization.html)
 
-profile=mioxpektron; call the published normalization independently per spectrum. 6/6 portable CLI cells passed exactly (maximum absolute and relative differences 0).
+Use preset=mioxpektron and call the published normalization independently per spectrum. 6/6 portable CLI cells passed exactly (maximum absolute and relative differences 0).
 
 Centered and scaled spectra with k mapped to mad_scale. Three campaign widths, a planted outlier, a constant spectrum and a nonconstant zero-MAD spectrum. The two measured factors are 1.4826 and 1.37.
 Complete normalized spectra including zero-MAD rows.

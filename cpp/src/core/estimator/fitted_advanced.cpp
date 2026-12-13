@@ -247,7 +247,7 @@ std::unique_ptr<Adapter> make_tr_piecewise_msc(const MethodSpec&) {
         n4m_transform_piecewise_msc_transform, n4m_transform_piecewise_msc_destroy,
         piecewise_msc_state_save, piecewise_msc_state_load,
         [](auto* h, const Params& p) {
-            configure_psnv(h, to_i32(p.get_int("segments")));
+            configure_segments(h, to_i32(p.get_int("segments")));
             return N4M_OK;
         }), kAligned);
 }
@@ -258,10 +258,7 @@ std::unique_ptr<Adapter> make_tr_localized_msc(const MethodSpec&) {
         n4m_transform_localized_msc_transform, n4m_transform_localized_msc_destroy,
         localized_msc_state_save, localized_msc_state_load,
         [](auto* h, const Params& p) {
-            if (p.get_int("profile") == 0) return N4M_OK;
-            const auto width = p.get_int("window_size");
-            if (width < 3 || width % 2 == 0) return N4M_ERR_INVALID_ARGUMENT;
-            configure_psnv(h);
+            if (p.get_int("slope_guard") == 1) configure_slope_guard(h);
             return N4M_OK;
         }), kAligned);
 }
@@ -273,7 +270,7 @@ std::unique_ptr<Adapter> make_tr_piecewise_snv(const MethodSpec&) {
              const auto segments = to_i32(p.get_int("segments"));
              const auto status = n4m_transform_piecewise_snv_create(
                  h, to_i32(p.get_int("window_size")), to_i32(p.get_int("ddof")), p.get_double("eps"));
-             if (status == N4M_OK) configure_psnv(*h, segments);
+             if (status == N4M_OK) configure_segments(*h, segments);
              return status;
          },
          [](n4m_context_t*, H* h, const FitInputs& in) {

@@ -446,7 +446,7 @@ def spectral_profiles() -> Iterator[Profile]:
                         "mioXpektron.normalization.robust_snv_normalization",
                         x,
                         query,
-                        {**params, "k": factor, "profile": "mioxpektron"},
+                        {**params, "k": factor, "preset": "mioxpektron"},
                         partial(mioxpektron_reference, query, factor),
                     )
             elif leaf in {
@@ -458,22 +458,20 @@ def spectral_profiles() -> Iterator[Profile]:
                 center = x.mean(axis=0)
                 if leaf == "local_snv":
                     call, value = "psnv", params["window"]
-                    native = {"profile": "psnv", "window": value}
+                    native = {"preset": "psnv", "window": value}
                 elif leaf == "localized_msc":
                     call, value = "pmsc", 5
                     native = {
                         "window_size": value,
                         "reference": center.tolist(),
-                        "profile": "psnv",
+                        "preset": "psnv",
                     }
                 else:
-                    if leaf == "piecewise_snv" and params["ddof"] != 1:
-                        continue
                     call = "lsnv" if leaf == "piecewise_snv" else "lmsc"
                     value = 4 if x.shape[1] == 63 else 3
                     native = {"segments": value}
                     native |= (
-                        {"ddof": 1}
+                        {"preset": "psnv"}
                         if leaf == "piecewise_snv"
                         else {"reference": center.tolist()}
                     )

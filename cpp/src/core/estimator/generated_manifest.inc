@@ -1947,25 +1947,37 @@ const std::int64_t kDefault_preprocessing_scatter_local_snv_window[] = {11};
 const std::int64_t kDefault_preprocessing_scatter_local_snv_pad_mode[] = {0};
 const char* const kChoices_preprocessing_scatter_local_snv_pad_mode[] = {"reflect", "edge", "constant"};
 const double kDefault_preprocessing_scatter_local_snv_constant_value[] = {0.0};
-const std::int64_t kDefault_preprocessing_scatter_local_snv_profile[] = {0};
-const char* const kChoices_preprocessing_scatter_local_snv_profile[] = {"native", "psnv"};
+const std::int64_t kDefault_preprocessing_scatter_local_snv_window_edges[] = {0};
+const char* const kChoices_preprocessing_scatter_local_snv_window_edges[] = {"pad", "truncate"};
+const std::int64_t kDefault_preprocessing_scatter_local_snv_ddof[] = {0};
+const std::int64_t kDefault_preprocessing_scatter_local_snv_preset[] = {0};
+const char* const kChoices_preprocessing_scatter_local_snv_preset[] = {"none", "psnv"};
 const ParamSpec kParams_preprocessing_scatter_local_snv[] = {
     {"window", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_scatter_local_snv_window, nullptr, 1, 3.0, kNaN, nullptr, 0, false, false},
     {"pad_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_local_snv_pad_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_local_snv_pad_mode, 3, false, false, false, 3, UINT64_C(1)},
     {"constant_value", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_scatter_local_snv_constant_value, 1, kNaN, kNaN, nullptr, 0, false, false, false, 3, UINT64_C(1)},
-    {"profile", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_local_snv_profile, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_local_snv_profile, 2, false, false, true},
+    {"window_edges", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_local_snv_window_edges, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_local_snv_window_edges, 2, false, false, true},
+    {"ddof", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_scatter_local_snv_ddof, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_local_snv_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_local_snv_preset, 2, false, false, true},
 };
+const PresetValue kPresetValues_preprocessing_scatter_local_snv_0[] = {{3, INT64_C(1), 0.0, true}, {4, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_preprocessing_scatter_local_snv[] = {{"psnv", "PSNV::psnv (R, method simple) and psnv.m (Octave)", kPresetValues_preprocessing_scatter_local_snv_0, 2}};
 const std::int64_t kDefault_preprocessing_scatter_localized_msc_window_size[] = {32};
 const double kDefault_preprocessing_scatter_localized_msc_reference[] = {0};
 const double kDefault_preprocessing_scatter_localized_msc_eps[] = {1e-12};
-const std::int64_t kDefault_preprocessing_scatter_localized_msc_profile[] = {0};
-const char* const kChoices_preprocessing_scatter_localized_msc_profile[] = {"native", "psnv"};
+const std::int64_t kDefault_preprocessing_scatter_localized_msc_slope_guard[] = {0};
+const char* const kChoices_preprocessing_scatter_localized_msc_slope_guard[] = {"eps_floor", "none"};
+const std::int64_t kDefault_preprocessing_scatter_localized_msc_preset[] = {0};
+const char* const kChoices_preprocessing_scatter_localized_msc_preset[] = {"none", "psnv"};
 const ParamSpec kParams_preprocessing_scatter_localized_msc[] = {
     {"window_size", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_scatter_localized_msc_window_size, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"reference", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_preprocessing_scatter_localized_msc_reference, 0, kNaN, kNaN, nullptr, 0, false, false},
     {"eps", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_scatter_localized_msc_eps, 1, 0.0, kNaN, nullptr, 0, false, false, false, 3, UINT64_C(1)},
-    {"profile", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_localized_msc_profile, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_localized_msc_profile, 2, false, false, true},
+    {"slope_guard", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_localized_msc_slope_guard, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_localized_msc_slope_guard, 2, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_localized_msc_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_localized_msc_preset, 2, false, false, true},
 };
+const PresetValue kPresetValues_preprocessing_scatter_localized_msc_0[] = {{3, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_preprocessing_scatter_localized_msc[] = {{"psnv", "psnv toolbox pmsc.m (Octave)", kPresetValues_preprocessing_scatter_localized_msc_0, 1}};
 const std::int64_t kDefault_preprocessing_scatter_piecewise_msc_window_size[] = {32};
 const double kDefault_preprocessing_scatter_piecewise_msc_reference[] = {0};
 const double kDefault_preprocessing_scatter_piecewise_msc_eps[] = {1e-12};
@@ -1980,23 +1992,39 @@ const std::int64_t kDefault_preprocessing_scatter_piecewise_snv_window_size[] = 
 const std::int64_t kDefault_preprocessing_scatter_piecewise_snv_ddof[] = {0};
 const double kDefault_preprocessing_scatter_piecewise_snv_eps[] = {1e-12};
 const std::int64_t kDefault_preprocessing_scatter_piecewise_snv_segments[] = {0};
+const std::int64_t kDefault_preprocessing_scatter_piecewise_snv_preset[] = {0};
+const char* const kChoices_preprocessing_scatter_piecewise_snv_preset[] = {"none", "psnv"};
 const ParamSpec kParams_preprocessing_scatter_piecewise_snv[] = {
     {"window_size", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_scatter_piecewise_snv_window_size, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"ddof", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_scatter_piecewise_snv_ddof, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"eps", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_scatter_piecewise_snv_eps, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"segments", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_scatter_piecewise_snv_segments, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_piecewise_snv_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_piecewise_snv_preset, 2, false, false, true},
 };
+const PresetValue kPresetValues_preprocessing_scatter_piecewise_snv_0[] = {{1, INT64_C(1), 0.0, true}, {2, INT64_C(0), 0.0, true}};
+const PresetSpec kPresets_preprocessing_scatter_piecewise_snv[] = {{"psnv", "PSNV toolbox lsnv.m (disjoint segments)", kPresetValues_preprocessing_scatter_piecewise_snv_0, 2}};
 const std::int64_t kDefault_preprocessing_scatter_robust_snv_with_center[] = {1};
 const std::int64_t kDefault_preprocessing_scatter_robust_snv_with_scale[] = {1};
 const double kDefault_preprocessing_scatter_robust_snv_k[] = {1.4826};
-const std::int64_t kDefault_preprocessing_scatter_robust_snv_profile[] = {0};
-const char* const kChoices_preprocessing_scatter_robust_snv_profile[] = {"native", "desctools", "mioxpektron"};
+const std::int64_t kDefault_preprocessing_scatter_robust_snv_zero_spread[] = {0};
+const char* const kChoices_preprocessing_scatter_robust_snv_zero_spread[] = {"unscaled", "zero"};
+const std::int64_t kDefault_preprocessing_scatter_robust_snv_nan_policy[] = {0};
+const char* const kChoices_preprocessing_scatter_robust_snv_nan_policy[] = {"propagate", "omit"};
+const std::int64_t kDefault_preprocessing_scatter_robust_snv_nonfinite_output[] = {0};
+const char* const kChoices_preprocessing_scatter_robust_snv_nonfinite_output[] = {"keep", "zero"};
+const std::int64_t kDefault_preprocessing_scatter_robust_snv_preset[] = {0};
+const char* const kChoices_preprocessing_scatter_robust_snv_preset[] = {"none", "mioxpektron"};
 const ParamSpec kParams_preprocessing_scatter_robust_snv[] = {
     {"with_center", N4M_METHOD_PARAM_BOOL, true, kDefault_preprocessing_scatter_robust_snv_with_center, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"with_scale", N4M_METHOD_PARAM_BOOL, true, kDefault_preprocessing_scatter_robust_snv_with_scale, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
-    {"k", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_scatter_robust_snv_k, 1, 0.0, kNaN, nullptr, 0, false, false, false, 3, UINT64_C(5)},
-    {"profile", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_robust_snv_profile, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_robust_snv_profile, 3, false, false, true},
+    {"k", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_scatter_robust_snv_k, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"zero_spread", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_robust_snv_zero_spread, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_robust_snv_zero_spread, 2, false, false, true},
+    {"nan_policy", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_robust_snv_nan_policy, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_robust_snv_nan_policy, 2, false, false, true},
+    {"nonfinite_output", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_robust_snv_nonfinite_output, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_robust_snv_nonfinite_output, 2, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_robust_snv_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_robust_snv_preset, 2, false, false, true},
 };
+const PresetValue kPresetValues_preprocessing_scatter_robust_snv_0[] = {{3, INT64_C(1), 0.0, true}, {4, INT64_C(1), 0.0, true}, {5, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_preprocessing_scatter_robust_snv[] = {{"mioxpektron", "mioXpektron 0.0.4 robust SNV", kPresetValues_preprocessing_scatter_robust_snv_0, 3}};
 const std::int64_t kDefault_preprocessing_scatter_snv_with_mean[] = {1};
 const std::int64_t kDefault_preprocessing_scatter_snv_with_std[] = {1};
 const std::int64_t kDefault_preprocessing_scatter_snv_ddof[] = {0};
@@ -3024,12 +3052,12 @@ const MethodSpec kMethods[] = {
     {"preprocessing.scatter.correlation_weighted_snv", "n4m.transform.scatter.correlation_weighted_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_correlation_weighted_snv, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "weights", &make_tr_correlation_weighted_snv, nullptr, nullptr, 0, "preprocessing.scatter.vsn"},
     {"preprocessing.scatter.emsc", "n4m.transform.scatter.emsc", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_emsc, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_emsc, nullptr},
     {"preprocessing.scatter.local_centering", "n4m.transform.scatter.local_centering", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, nullptr, 0, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "offset", &make_tr_local_centering, nullptr},
-    {"preprocessing.scatter.local_snv", "n4m.transform.scatter.local_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_local_snv, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_local_snv, nullptr},
-    {"preprocessing.scatter.localized_msc", "n4m.transform.scatter.localized_msc", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_localized_msc, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_localized_msc, nullptr},
+    {"preprocessing.scatter.local_snv", "n4m.transform.scatter.local_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_local_snv, 6, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_local_snv, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_scatter_local_snv, 1, 5},
+    {"preprocessing.scatter.localized_msc", "n4m.transform.scatter.localized_msc", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_localized_msc, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_localized_msc, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_scatter_localized_msc, 1, 4},
     {"preprocessing.scatter.msc", "n4m.transform.scatter.msc", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, nullptr, 0, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_msc, nullptr},
     {"preprocessing.scatter.piecewise_msc", "n4m.transform.scatter.piecewise_msc", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_piecewise_msc, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_piecewise_msc, nullptr},
-    {"preprocessing.scatter.piecewise_snv", "n4m.transform.scatter.piecewise_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_piecewise_snv, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_piecewise_snv, nullptr},
-    {"preprocessing.scatter.robust_snv", "n4m.transform.scatter.robust_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_robust_snv, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_robust_snv, nullptr},
+    {"preprocessing.scatter.piecewise_snv", "n4m.transform.scatter.piecewise_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_piecewise_snv, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_piecewise_snv, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_scatter_piecewise_snv, 1, 4},
+    {"preprocessing.scatter.robust_snv", "n4m.transform.scatter.robust_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_robust_snv, 7, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_robust_snv, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_scatter_robust_snv, 1, 6},
     {"preprocessing.scatter.snv", "n4m.transform.scatter.snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_snv, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_snv, nullptr},
     {"preprocessing.scatter.vsn", "n4m.transform.scatter.vsn", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_vsn, 9, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "vsn_weights_and_correction", &make_tr_vsn_v2, nullptr},
     {"preprocessing.scatter.weighted_snv", "n4m.transform.scatter.weighted_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_weighted_snv, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_weighted_snv, nullptr},

@@ -10,12 +10,18 @@ struct n4m_pp_lsnv_state_t {
     n4m_pp_lsnv_pad_mode_t  pad_mode;
     double                  constant_value;
     int                     truncate;
+    int32_t                 ddof;
 };
 
 n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new(int32_t window,
                                            n4m_pp_lsnv_pad_mode_t pad_mode,
                                            double constant_value) {
-    if (window < 3 || (window % 2) == 0) {
+    return n4m_pp_lsnv_state_new_ex(window, pad_mode, constant_value, 0, 0);
+}
+
+n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new_ex(int32_t window, int32_t pad_mode,
+                                            double constant_value, int truncate, int32_t ddof) {
+    if (window < 3 || (window % 2) == 0 || ddof < 0 || ddof >= window / 2 + 1) {
         return NULL;
     }
     if (pad_mode != N4M_PP_LSNV_PAD_REFLECT &&
@@ -30,14 +36,9 @@ n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new(int32_t window,
     s->window         = window;
     s->pad_mode       = pad_mode;
     s->constant_value = constant_value;
-    s->truncate       = 0;
+    s->truncate       = truncate;
+    s->ddof           = ddof;
     return s;
-}
-
-n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new_psnv(int32_t window) {
-    n4m_pp_lsnv_state_t* state = n4m_pp_lsnv_state_new(window, N4M_PP_LSNV_PAD_EDGE, 0.0);
-    if (state != NULL) state->truncate = 1;
-    return state;
 }
 
 void n4m_pp_lsnv_state_free(n4m_pp_lsnv_state_t* state) {
@@ -162,8 +163,8 @@ n4m_status_t n4m_pp_lsnv_apply(const n4m_pp_lsnv_state_t* state,
                 const double centered = (shrink * window[k] - origin) / scale - mean;
                 centered_sum_sq += centered * centered;
             }
-            const double std = sqrt(centered_sum_sq / (double)(count - state->truncate));
-            /* A constant window has no scatter to remove: 0 in every profile. */
+            const double std = sqrt(centered_sum_sq / (double)(count - state->ddof));
+            /* A constant window has no scatter to remove. */
             row_out[j] = std == 0.0 ? 0.0 : -mean / std;
         }
     }

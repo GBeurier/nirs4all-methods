@@ -56,9 +56,9 @@ n4m_status_t local_centering_state_load(n4m_pp_local_centering_handle_t* h, n4m_
 
 // Scatter: piecewise / localized MSC reference, VSN weights; piecewise and
 // weighted SNV store nothing beyond the width.
-void configure_psnv(n4m_pp_piecewise_msc_handle_t* h, int32_t segments);
-void configure_psnv(n4m_pp_piecewise_snv_handle_t* h, int32_t segments);
-void configure_psnv(n4m_pp_localized_msc_handle_t* h);
+void configure_segments(n4m_pp_piecewise_msc_handle_t* h, int32_t segments);
+void configure_segments(n4m_pp_piecewise_snv_handle_t* h, int32_t segments);
+void configure_slope_guard(n4m_pp_localized_msc_handle_t* h);
 
 n4m_status_t piecewise_msc_state_save(const n4m_pp_piecewise_msc_handle_t* h,
                                       n4m_state_writer_t* w);

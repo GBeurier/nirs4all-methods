@@ -92,6 +92,11 @@ estimator:
       default: 0
       min: 0
       elided: true
+  presets:
+    - id: "psnv"
+      reference: "PSNV toolbox lsnv.m (disjoint segments)"
+      fixed: "[ddof=1, eps=0.0]"
+      defaults: "[]"
 fq_name: "n4m.transform.scatter.piecewise_snv"
 leaf: "piecewise_snv"
 legacy_ids:

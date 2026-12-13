@@ -13,6 +13,7 @@
 #include <limits>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "core/estimator/generated_factories.hpp"
@@ -103,6 +104,7 @@ struct Kernel {
     bool stride_aware = false;
     n4m_status_t (*validate_input)(const n4m_matrix_view_t&) = nullptr;
     bool (*is_affine)(const H*) = nullptr;
+    n4m_status_t (*validate_params)(n4m_context_t*, const Params&) = nullptr;
 };
 
 template <typename H>
@@ -178,6 +180,10 @@ class StatelessTransformAdapter final : public Adapter {
     n4m_status_t build(n4m_context_t* ctx, const Params& params, std::int64_t width) {
         handle_.reset();
         n_features_ = 0;
+        if (kernel_.validate_params != nullptr) {
+            const auto st = kernel_.validate_params(ctx, params);
+            if (st != N4M_OK) return st;
+        }
         H* raw = nullptr;
         n4m_status_t st = kernel_.create(&raw, params);
         if (st != N4M_OK) {
@@ -491,13 +497,12 @@ std::unique_ptr<Adapter> make_tr_local_snv(const MethodSpec&) {
         {[](n4m_pp_lsnv_state_t** h, const Params& p) {
              const auto window = i32(p.get_int("window"));
              if (window < 3 || window % 2 == 0) return N4M_ERR_INVALID_ARGUMENT;
-             if (p.get_int("profile") == 1) {
-                 *h = n4m_pp_lsnv_state_new_psnv(window);
-             } else {
-                 *h = n4m_pp_lsnv_state_new(
-                     window, static_cast<n4m_pp_lsnv_pad_mode_t>(p.get_int("pad_mode")),
-                     p.get_double("constant_value"));
-             }
+             const auto ddof = i32(p.get_int("ddof"));
+             *h = n4m_pp_lsnv_state_new_ex(window, i32(p.get_int("pad_mode")),
+                                           p.get_double("constant_value"),
+                                           p.get_int("window_edges") == 1, ddof);
+             if (*h == nullptr && (ddof < 0 || ddof >= window / 2 + 1))
+                 return N4M_ERR_INVALID_ARGUMENT;
              return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
          [](const n4m_pp_lsnv_state_t* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
@@ -508,17 +513,19 @@ std::unique_ptr<Adapter> make_tr_local_snv(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_tr_robust_snv(const MethodSpec&) {
-    return with_traits(stateless<n4m_pp_rnv_state_t>(
-        {[](n4m_pp_rnv_state_t** h, const Params& p) {
+    Kernel<n4m_pp_rnv_state_t> kernel{
+         [](n4m_pp_rnv_state_t** h, const Params& p) {
              const bool center = p.get_bool("with_center");
              const bool scale = p.get_bool("with_scale");
-             const auto profile = p.get_int("profile");
-             if (profile == 2) {
-                 if (!center || !scale) return N4M_ERR_INVALID_ARGUMENT;
-                 *h = n4m_pp_rnv_state_new_mioxpektron(p.get_double("k"));
+             const double k = p.get_double("k");
+             const bool zero_spread_zero = p.get_int("zero_spread") == 1;
+             const bool nan_omit = p.get_int("nan_policy") == 1;
+             const bool nonfinite_zero = p.get_int("nonfinite_output") == 1;
+             if (zero_spread_zero || nan_omit || nonfinite_zero) {
+                 *h = n4m_pp_rnv_state_new_policies(center, scale, k, zero_spread_zero, nan_omit,
+                                                    nonfinite_zero);
              } else {
-                 *h = profile == 1 ? n4m_pp_rnv_state_new_desctools(center, scale)
-                                   : n4m_pp_rnv_state_new(center, scale, p.get_double("k"));
+                 *h = n4m_pp_rnv_state_new(center, scale, k);
              }
              return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
@@ -526,7 +533,22 @@ std::unique_ptr<Adapter> make_tr_robust_snv(const MethodSpec&) {
              return n4m_pp_rnv_apply(h, static_cast<const double*>(x.data), x.rows, x.cols,
                                     static_cast<double*>(out.data));
          },
-         n4m_pp_rnv_state_free, {}}), kAligned);
+         n4m_pp_rnv_state_free, {}};
+    kernel.validate_params = [](n4m_context_t* ctx, const Params& p) {
+        const bool center = p.get_bool("with_center");
+        const bool scale = p.get_bool("with_scale");
+        if (center && scale) return N4M_OK;
+        const char* policy = nullptr;
+        if (p.get_int("zero_spread") == 1) policy = "zero_spread=zero";
+        else if (p.get_int("nan_policy") == 1) policy = "nan_policy=omit";
+        else if (p.get_int("nonfinite_output") == 1) policy = "nonfinite_output=zero";
+        if (policy == nullptr) return N4M_OK;
+        const std::string message = std::string("preprocessing.scatter.robust_snv: ") + policy +
+            " is not implemented with " + (center ? "with_scale=false" : "with_center=false");
+        set_error(ctx, message.c_str());
+        return N4M_ERR_INVALID_ARGUMENT;
+    };
+    return with_traits(stateless(std::move(kernel)), kAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_snv(const MethodSpec&) {

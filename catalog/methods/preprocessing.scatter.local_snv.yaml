@@ -50,7 +50,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Giglio, C., Roger, J.-M. & Andries, E. (2026). Demystifying piecewise and localized scatter correction methods. Journal of Chemometrics 40(3), e70113. https://doi.org/10.1002/cem.70113"
-notes: "Subtract the local mean and divide by the population standard deviation of each padded window. The variance uses centered differences, and a truly constant window yields zero."
+notes: "Subtract the local mean and divide by the local standard deviation. The default uses padded windows and the population divisor. Variance uses centered differences, and a truly constant window yields zero."
 c_surface:
   - "n4m_transform_local_snv_create"
   - "n4m_transform_local_snv_destroy"
@@ -69,22 +69,32 @@ estimator:
       min: 3
     - name: "pad_mode"
       active_when:
-        parameter: "profile"
-        values: "[native]"
+        parameter: "window_edges"
+        values: "[pad]"
       type: "enum"
       choices: "[reflect, edge, constant]"
       default: "reflect"
     - name: "constant_value"
       active_when:
-        parameter: "profile"
-        values: "[native]"
+        parameter: "window_edges"
+        values: "[pad]"
       type: "double"
       default: 0.0
-    - name: "profile"
+    - name: "window_edges"
       type: "enum"
-      choices: "[native, psnv]"
-      default: "native"
+      choices: "[pad, truncate]"
+      default: "pad"
       elided: true
+    - name: "ddof"
+      type: "int"
+      default: 0
+      min: 0
+      elided: true
+  presets:
+    - id: "psnv"
+      reference: "PSNV::psnv (R, method simple) and psnv.m (Octave)"
+      fixed: "[window_edges=truncate, ddof=1]"
+      defaults: "[]"
 fq_name: "n4m.transform.scatter.local_snv"
 leaf: "local_snv"
 legacy_ids:

@@ -5320,7 +5320,9 @@ class LSNV(NativeTransformer):
         "window": "int",
         "pad_mode": "enum",
         "constant_value": "double",
-        "profile": "enum",
+        "window_edges": "enum",
+        "ddof": "int",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pad_mode": (
@@ -5328,8 +5330,12 @@ class LSNV(NativeTransformer):
             "edge",
             "constant",
         ),
-        "profile": (
-            "native",
+        "window_edges": (
+            "pad",
+            "truncate",
+        ),
+        "preset": (
+            "none",
             "psnv",
         ),
     }
@@ -5340,12 +5346,16 @@ class LSNV(NativeTransformer):
         window=11,
         pad_mode="reflect",
         constant_value=0,
-        profile="native",
+        window_edges="pad",
+        ddof=0,
+        preset="none",
     ) -> None:
         self.window = window
         self.pad_mode = pad_mode
         self.constant_value = constant_value
-        self.profile = profile
+        self.window_edges = window_edges
+        self.ddof = ddof
+        self.preset = preset
 
 
 class LocalizedMSC(NativeTransformer):
@@ -5356,11 +5366,16 @@ class LocalizedMSC(NativeTransformer):
         "window_size": "int",
         "reference": "double_array",
         "eps": "double",
-        "profile": "enum",
+        "slope_guard": "enum",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "native",
+        "slope_guard": (
+            "eps_floor",
+            "none",
+        ),
+        "preset": (
+            "none",
             "psnv",
         ),
     }
@@ -5371,12 +5386,14 @@ class LocalizedMSC(NativeTransformer):
         window_size=32,
         reference=(),
         eps=1e-12,
-        profile="native",
+        slope_guard="eps_floor",
+        preset="none",
     ) -> None:
         self.window_size = window_size
         self.reference = reference
         self.eps = eps
-        self.profile = profile
+        self.slope_guard = slope_guard
+        self.preset = preset
 
 
 class MSC(NativeTransformer):
@@ -5423,6 +5440,13 @@ class PiecewiseSNV(NativeTransformer):
         "ddof": "int",
         "eps": "double",
         "segments": "int",
+        "preset": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "preset": (
+            "none",
+            "psnv",
+        ),
     }
 
     def __init__(
@@ -5432,11 +5456,13 @@ class PiecewiseSNV(NativeTransformer):
         ddof=0,
         eps=1e-12,
         segments=0,
+        preset="none",
     ) -> None:
         self.window_size = window_size
         self.ddof = ddof
         self.eps = eps
         self.segments = segments
+        self.preset = preset
 
 
 class RNV(NativeTransformer):
@@ -5447,12 +5473,26 @@ class RNV(NativeTransformer):
         "with_center": "bool",
         "with_scale": "bool",
         "k": "double",
-        "profile": "enum",
+        "zero_spread": "enum",
+        "nan_policy": "enum",
+        "nonfinite_output": "enum",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "native",
-            "desctools",
+        "zero_spread": (
+            "unscaled",
+            "zero",
+        ),
+        "nan_policy": (
+            "propagate",
+            "omit",
+        ),
+        "nonfinite_output": (
+            "keep",
+            "zero",
+        ),
+        "preset": (
+            "none",
             "mioxpektron",
         ),
     }
@@ -5463,12 +5503,18 @@ class RNV(NativeTransformer):
         with_center=True,
         with_scale=True,
         k=1.4826,
-        profile="native",
+        zero_spread="unscaled",
+        nan_policy="propagate",
+        nonfinite_output="keep",
+        preset="none",
     ) -> None:
         self.with_center = with_center
         self.with_scale = with_scale
         self.k = k
-        self.profile = profile
+        self.zero_spread = zero_spread
+        self.nan_policy = nan_policy
+        self.nonfinite_output = nonfinite_output
+        self.preset = preset
 
 
 class SNV(NativeTransformer):

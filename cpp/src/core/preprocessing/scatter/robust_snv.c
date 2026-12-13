@@ -23,8 +23,9 @@ struct n4m_pp_rnv_state_t {
     int    with_center;
     int    with_scale;
     double k;
-    int    desctools;
-    int    mioxpektron;
+    int    zero_spread_zero;
+    int    nan_omit;
+    int    nonfinite_zero;
 };
 
 n4m_pp_rnv_state_t* n4m_pp_rnv_state_new(int with_center, int with_scale, double k) {
@@ -35,20 +36,24 @@ n4m_pp_rnv_state_t* n4m_pp_rnv_state_new(int with_center, int with_scale, double
     s->with_center = with_center ? 1 : 0;
     s->with_scale  = with_scale  ? 1 : 0;
     s->k           = k;
-    s->desctools   = 0;
-    s->mioxpektron = 0;
+    s->zero_spread_zero = 0;
+    s->nan_omit = 0;
+    s->nonfinite_zero = 0;
     return s;
 }
 
-n4m_pp_rnv_state_t* n4m_pp_rnv_state_new_desctools(int with_center, int with_scale) {
-    n4m_pp_rnv_state_t* state = n4m_pp_rnv_state_new(with_center, with_scale, 1.4826);
-    if (state != NULL) state->desctools = 1;
-    return state;
-}
-
-n4m_pp_rnv_state_t* n4m_pp_rnv_state_new_mioxpektron(double k) {
-    n4m_pp_rnv_state_t* state = n4m_pp_rnv_state_new(1, 1, k);
-    if (state != NULL) state->mioxpektron = 1;
+n4m_pp_rnv_state_t* n4m_pp_rnv_state_new_policies(int with_center, int with_scale, double k,
+                                                 int zero_spread_zero, int nan_omit,
+                                                 int nonfinite_zero) {
+    if ((zero_spread_zero || nan_omit || nonfinite_zero) && (!with_center || !with_scale)) {
+        return NULL;
+    }
+    n4m_pp_rnv_state_t* state = n4m_pp_rnv_state_new(with_center, with_scale, k);
+    if (state != NULL) {
+        state->zero_spread_zero = zero_spread_zero;
+        state->nan_omit = nan_omit;
+        state->nonfinite_zero = nonfinite_zero;
+    }
     return state;
 }
 
@@ -136,26 +141,27 @@ static double median_destructive(double* buf, int64_t n) {
     return (lower + upper) * 0.5;
 }
 
-static void mioxpektron_row(const double* row, int64_t cols, double k,
-                            double* scratch, double* out) {
+static void policy_row(const double* row, int64_t cols, double k, int zero_spread_zero,
+                       int nan_omit, int nonfinite_zero, double* scratch, double* out) {
     int64_t count = 0;
     for (int64_t j = 0; j < cols; ++j) {
-        if (!isnan(row[j])) scratch[count++] = row[j];
+        if (!nan_omit || !isnan(row[j])) scratch[count++] = row[j];
     }
     const double med = median_destructive(scratch, count);
     count = 0;
     for (int64_t j = 0; j < cols; ++j) {
         const double deviation = fabs(row[j] - med);
-        if (!isnan(deviation)) scratch[count++] = deviation;
+        if (!nan_omit || !isnan(deviation)) scratch[count++] = deviation;
     }
-    const double scale = k * median_destructive(scratch, count);
-    if (!isfinite(scale) || scale <= 0.0) {
+    double scale = k * median_destructive(scratch, count);
+    if (zero_spread_zero && (!isfinite(scale) || scale <= 0.0)) {
         for (int64_t j = 0; j < cols; ++j) out[j] = 0.0;
         return;
     }
+    if (scale == 0.0) scale = 1.0;
     for (int64_t j = 0; j < cols; ++j) {
         const double value = (row[j] - med) / scale;
-        out[j] = isfinite(value) ? value : 0.0;
+        out[j] = nonfinite_zero && !isfinite(value) ? 0.0 : value;
     }
 }
 
@@ -180,8 +186,9 @@ n4m_status_t n4m_pp_rnv_apply(const n4m_pp_rnv_state_t* state,
     for (int64_t i = 0; i < rows; ++i) {
         const double* row_in  = X + (size_t)i * (size_t)cols;
         double*       row_out = out + (size_t)i * (size_t)cols;
-        if (state->mioxpektron) {
-            mioxpektron_row(row_in, cols, state->k, scratch, row_out);
+        if (state->zero_spread_zero || state->nan_omit || state->nonfinite_zero) {
+            policy_row(row_in, cols, state->k, state->zero_spread_zero, state->nan_omit,
+                       state->nonfinite_zero, scratch, row_out);
             continue;
         }
 
@@ -190,14 +197,14 @@ n4m_status_t n4m_pp_rnv_apply(const n4m_pp_rnv_state_t* state,
          * first; scaling then takes the MAD of the (possibly-centered) data.
          * When `with_center=False`, MAD is computed on raw |X|. */
         double med = 0.0;
-        if (state->with_center || (state->desctools && state->with_scale)) {
+        if (state->with_center) {
             memcpy(scratch, row_in, (size_t)cols * sizeof(double));
             med = median_destructive(scratch, cols);
         }
 
         double scale = 1.0;
         if (state->with_scale) {
-            if (state->with_center || state->desctools) {
+            if (state->with_center) {
                 for (int64_t j = 0; j < cols; ++j) {
                     scratch[j] = fabs(row_in[j] - med);
                 }
@@ -208,7 +215,7 @@ n4m_status_t n4m_pp_rnv_apply(const n4m_pp_rnv_state_t* state,
             }
             const double mad = median_destructive(scratch, cols);
             const double s   = state->k * mad;
-            /* A zero MAD leaves the row unscaled in every profile. */
+            /* The default zero-MAD rule leaves the row unscaled. */
             if (s != 0.0) {
                 scale = s;
             }

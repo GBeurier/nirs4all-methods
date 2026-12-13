@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- `preprocessing.scatter.robust_snv`: `profile` is replaced by `zero_spread`,
+  `nan_policy` and `nonfinite_output`; `preset="mioxpektron"` reproduces the former
+  `profile="mioxpektron"` bit for bit on the existing fixtures. `k` is always active.
+- `preprocessing.scatter.local_snv`: `profile` is replaced by `window_edges` and
+  `ddof`; `preset="psnv"` reproduces the former `profile="psnv"` bit for bit on the
+  existing fixtures.
+- `preprocessing.scatter.localized_msc`: `profile` is replaced by `slope_guard`;
+  `preset="psnv"` reproduces the former `profile="psnv"` bit for bit on the existing
+  fixtures. It accepts even windows, width 1 and windows wider than the spectrum,
+  using the same edge truncation as the default options.
+
 - Estimator presets. A catalog `estimator.presets` entry names the
   parameter values with which a method reproduces a published package
   (`fixed` conventions and overridable package `defaults`). Every method
@@ -99,6 +110,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   must be safe integers.
 
 ### Removed
+
+- The `preprocessing.scatter.robust_snv` `profile="desctools"` is removed. With
+  centering enabled, `k=1.4826` reproduces it. With centering disabled, scaling
+  uses the median absolute intensity.
 
 - The unreleased ABI 2.29 symbols `n4m_role_pipeline_predict_with_inputs`,
   `n4m_role_pipeline_predict_labels_with_inputs`,
