@@ -603,19 +603,14 @@ diagnostics.pls_diagnostics:
       Normalize each squared score by the centred calibration variance or by its uncentred second moment.
     residual_scale: Report DModX normalized by calibration residuals or the Euclidean reconstruction distance $\sqrt Q$.
   reference_notes: |-
-    The generic n4m procedure fits regression PLS by NIPALS. The primary R mdatools 0.15.0
-    comparison uses SIMPLS via `pls` and `predict.pls`. The demonstrated agreement covers
-    single-response fits with matched components, centring and scaling. For the uncentred,
-    unscaled stock $T^2$ comparison, set `center_x=false`, `center_y=false`, `scale_x=false`,
-    `scale_y=false` and `score_scale=uncentered_second_moment`. Match its squared $Q$ directly. Choose
-    `residual_scale=orthogonal_distance` to report the square root of that $Q$ in the DModX
-    field. mdatools provides $Q$, from which the primary adapter derives default
-    calibration-normalized DModX.
+    The generic n4m procedure fits regression PLS by NIPALS. The stock R mdatools 0.15.0
+    SIMPLS statistic check extracts Q and T² from `pls` and `predict.pls` on single-response
+    data. On the uncentered, unscaled case use `score_scale=uncentered_second_moment`.
+    The calibration-normalized DModX is covered by a rank-one analytic witness.
   validation: |-
-    Five centred primary cells with one to three components and calibration or independent
-    held-out rows passed, to 1.07e-13 absolute. The uncentred $T^2$ option passed to 6.22e-15
-    absolute and 1.77e-15 relative. Held-out $Q$ and its square root matched to 3.56e-15 absolute
-    and 1.53e-14 relative. See the <a href="../divergence-register.html#diagnostics.pls_diagnostics">PLS diagnostic divergences</a>.
+    Six stock distance comparisons achieved maximum absolute difference 2.84e-14 and
+    maximum relative difference 1.52e-14. The analytic check also validates DModX against
+    an orthogonal two-channel calibration design.
   references: |-
     Hotelling, H. (1931). The generalization of Student's ratio. The Annals of Mathematical
     Statistics 2(3), 360-378. [DOI](https://doi.org/10.1214/aoms/1177732979).
@@ -659,24 +654,14 @@ diagnostics.pls_monitoring:
     score_scale: Use sample variance or the uncentred sum of squared reference scores, both with divisor $m-1$.
     limit_type: Use empirical type-7 quantiles, joint distance-distribution limits (`ddmoments` or `ddrobust`), or an F score limit with a chi-square (`chisq`) or Jackson–Mudholkar (`jm`) Q limit.
   reference_notes: |-
-    The generic n4m procedure fits by NIPALS. The primary uses the centred SIMPLS geometry
-    of R mdatools 0.15.0 `pls` and `predict.pls` and applies `stats::quantile(type=7)` to its
-    calibration distances. Use `limit_type=empirical` and match components, centring and
-    scaling for the tested single-response composition.
-
-    The four stock-limit comparisons use the default `score_scale=centered_variance` on
-    the centred, unscaled single-response fit. Match the component count and tail probability.
-    Select the same extremes-limit convention with `limit_type=ddmoments`, `ddrobust`,
-    `chisq` or `jm`. For the separate uncentred, unscaled score-distance comparison use
-    `center_x=false`, `center_y=false`, `scale_x=false`, `scale_y=false` and
-    `score_scale=uncentered_second_moment`.
+    The primary compares directly returned R mdatools 0.15.0 fit and prediction distances
+    and extremes limits. Use `score_scale=centered_variance` on the centered, unscaled
+    two-component single-response profile with `alpha=0.05`. Select `ddmoments`, `ddrobust`,
+    `chisq` or `jm` for the corresponding stock limits.
   validation: |-
-    All four empirical-primary comparisons passed on separate monitored spectra using one to
-    three components and tail probabilities of 0.01, 0.05 and 0.10 (maximum absolute difference
-    about 5e-13). The four stock-limit comparisons are equivalent on the tested centred, unscaled
-    two-component case at `alpha=0.05`. Maximum absolute and relative errors were 2.49e-14 and
-    1.04e-14, with exactly matching alarms. The uncentred score-distance comparison passed to
-    1.07e-14 absolute. See the <a href="../divergence-register.html#diagnostics.pls_monitoring">PLS monitoring divergences</a>.
+    The four stock-limit comparisons had maximum absolute error 2.49e-14 and maximum
+    relative error 1.04e-14. An analytic rank-one case verifies the default empirical
+    quantiles and the individual and combined alarm flags.
   references: |-
     Kourti, T. & MacGregor, J. F. (1996). Multivariate SPC methods for process and product
     monitoring. Journal of Quality Technology 28(4), 409-428.

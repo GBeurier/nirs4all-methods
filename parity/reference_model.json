@@ -1104,23 +1104,13 @@
     "id": "python-shap-exactexplainer-on-the-empirical-background",
     "language": "Python",
     "implementation": "SHAP ExactExplainer on the empirical background",
+    "version": "0.51.0",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "SHAP (Lundberg & Lee)"
+    "domain": "Native exact_shap with one player per feature and a fully retained empirical Independent masker, on dense, scalar prediction models with three or five features. Compare attribution, base value and predictions; predictor calls use the identical input and callable.",
+    "provenance": "Two cases, maximum absolute 1.33e-15 and relative 7.01e-15. The other native estimators have their own witnesses."
    },
-   "secondaries": [
-    {
-     "id": "python-shap-permutationexplainer-on-the-same-additive-ridge-",
-     "language": "Python",
-     "implementation": "SHAP PermutationExplainer on the same additive Ridge predictor",
-     "match": [
-      "SHAP PermutationExplainer on the same additive Ridge predictor"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
-     "draws": "deterministic"
-    }
-   ]
+   "secondaries": []
   },
   "diagnostics.explain.tree_shap": {
    "stochastic": false,
@@ -1315,62 +1305,45 @@
   },
   "diagnostics.pls_diagnostics": {
    "stochastic": false,
-   "primary": {
-    "id": "r-mdatools-pls-diagnostic",
-    "language": "R",
-    "implementation": "mdatools::pls and predict.pls (PLS diagnostics)",
-    "basis": "established-package",
-    "draws": "deterministic",
-    "domain": "Single-response fits with centered X and Y, equal scaling flags and one to three components. Calibration and independent held-out rows. DModX is derived from package Q under the Methods calibration normalization.",
-    "provenance": "R mdatools 0.15.0 SIMPLS and its X decomposition compared with native NIPALS. Max absolute 1.07e-13, max relative 1.46e-14 on named outputs."
-   },
+   "primary": null,
    "secondaries": [
     {
-     "id": "r-mdatools",
+     "id": "r-mdatools-pls-distances",
      "language": "R",
-     "implementation": "mdatools::pls",
+     "implementation": "mdatools::pls and predict.pls (direct Q and T2)",
+     "version": "0.15.0",
      "match": [],
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "Single-response native NIPALS and mdatools SIMPLS. For uncentered, unscaled T2 set center_x=false, center_y=false, scale_x=false, scale_y=false and score_scale=uncentered_second_moment. Set residual_scale=orthogonal_distance for the square root of Q on centered held-out rows.",
-     "note": "Uncentered T2 maximum absolute 6.22e-15. Both raw orthogonal-distance checks within the common budget.",
-     "version": "0.15.0",
+     "domain": "Direct mdatools Q and T2 on single-response centered/unscaled, centered/scaled and uncentered/unscaled calibration and held-out data. The uncentered profile uses score_scale=uncentered_second_moment.",
+     "note": "Six direct distance checks, maximum absolute 2.84e-14 and relative 1.52e-14.",
      "register_ids": [
       "pls-diagnostics-mdatools-uncentered-t2",
       "pls-diagnostics-mdatools-dmodx"
      ]
     }
-   ]
+   ],
+   "retired_composed_references": [
+    "mdatools::pls and predict.pls (PLS diagnostics)"
+   ],
+   "no_reference": "No published implementation verified. Direct mdatools Q and T2 are checked individually. The complete DModX diagnostics contract has an analytic witness."
   },
   "diagnostics.pls_monitoring": {
    "stochastic": false,
    "primary": {
-    "id": "r-mdatools-pls-empirical",
+    "id": "r-mdatools-pls-stock-limits",
     "language": "R",
-    "implementation": "mdatools::pls and predict.pls (empirical PLS limits)",
+    "implementation": "mdatools::pls and predict.pls (stock extremes limits)",
+    "version": "0.15.0",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Single-response fits with centered X and Y, equal scaling flags, one to three components and independent monitoring rows. Type-7 empirical limits are applied to the package calibration distances.",
-    "provenance": "R mdatools 0.15.0 SIMPLS supplies the calibration and held-out geometry for comparison with native NIPALS. stats::quantile(type=7) supplies Methods empirical phase-one limits. Four cells passed for tail probabilities 0.01, 0.05 and 0.10."
+    "domain": "Centered, unscaled single-response fits on the 40-row, 12-channel, two-component design and independent 15-row query. Compare directly returned T2, Q and stock extremes limits at alpha=0.05 for ddmoments, ddrobust, chisq and jm.",
+    "provenance": "4 stock cases, maximum absolute 2.49e-14 and relative 1.04e-14. Native empirical limits and alarm flags have independent analytic coverage."
    },
-   "secondaries": [
-    {
-     "id": "r-mdatools",
-     "language": "R",
-     "implementation": "mdatools::pls",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "domain": "Single-response native NIPALS and mdatools SIMPLS. The four stock extremes-limit types (ddmoments, ddrobust, chisq and jm) are qualified on the centered, unscaled two-component case at alpha=0.05 with score_scale=centered_variance. The separate uncentered, unscaled T2 comparison uses score_scale=uncentered_second_moment.",
-     "note": "Maximum absolute 2.49e-14 across stock limits and alarms. Uncentered T2 maximum absolute 1.07e-14.",
-     "version": "0.15.0",
-     "register_ids": [
-      "pls-monitoring-mdatools-uncentered-t2",
-      "pls-monitoring-mdatools-control-limits"
-     ]
-    }
+   "secondaries": [],
+   "retired_composed_references": [
+    "mdatools::pls and predict.pls (empirical PLS limits)"
    ]
   },
   "diagnostics.preflight_qualification": {

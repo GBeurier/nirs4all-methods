@@ -36,10 +36,7 @@ PLS_MAPPING = (
     "mdatools::pls(ncomp = n_components, center = center, scale = scale, "
     "method = 'simpls', cv = NULL); the native call uses center_x = center_y = "
     "center and scale_x = scale_y = scale (the native defaults standardize, "
-    "mdatools standardizes only when scale = TRUE). "
-    "DModX is not an mdatools output: it is computed from the package Q as "
-    "sqrt(Q (n - a - 1) / sum(Q)), the native definition with its reference "
-    "residual scale taken from the calibration rows."
+    "mdatools standardizes only when scale = TRUE). Extract package Q and T2 directly."
 )
 
 
@@ -66,15 +63,13 @@ def pls_preprocessing(center: bool, scale: bool) -> dict:
 
 
 def pls_diagnostics_case(
-    scenario, n_components, center, scale, keys, *, holdout=False, orthogonal=False
+    scenario, n_components, center, scale, keys, *, holdout=False
 ) -> Case:
     X, y = pls_data()
     Xt = monitored_rows() if holdout else None
     params = {"n_components": n_components, **pls_preprocessing(center, scale)}
     if not center:
         params["score_scale"] = "uncentered_second_moment"
-    if orthogonal:
-        params["residual_scale"] = "orthogonal_distance"
 
     def native():
         from n4m import roles
@@ -82,9 +77,9 @@ def pls_diagnostics_case(
 
     return Case(
         method="diagnostics.pls_diagnostics",
-        reference_id="r-mdatools-pls-diagnostic" if center else "r-mdatools",
-        role="primary" if center else "secondary",
-        implementation="mdatools::pls and predict.pls (PLS diagnostics)" if center else MDATOOLS,
+        reference_id="r-mdatools-pls-distances",
+        role="secondary",
+        implementation="mdatools::pls and predict.pls (direct Q and T2)",
         scenario=scenario,
         reference=lambda: run_r(
             "mdatools_pls.R",
@@ -100,136 +95,53 @@ def pls_diagnostics_case(
         compare_keys=keys,
         parameters={**params, "shape": list(X.shape)},
         mapping=PLS_MAPPING + (
-            " Compare sqrt(Q) with residual_scale=orthogonal_distance."
-            if orthogonal else ""
-        ) + (" Uncentered fits use the mdatools uncentered score eigenvalues." if not center else ""),
+            " Uncentered fits use the mdatools uncentered score eigenvalues." if not center else ""
+        ),
     )
 
 
 def pls_diagnostics_cases():
-    stat = {"q": "q", "dmodx": "dmodx", "t2": "t2"}
+    stat = {"q": "q", "t2": "t2"}
     yield pls_diagnostics_case("centered-nc2", 2, True, False, stat)
     yield pls_diagnostics_case("centered-nc1", 1, True, False, stat)
     yield pls_diagnostics_case("standardized-nc3", 3, True, True, stat)
     yield pls_diagnostics_case("centered-nc2-holdout", 2, True, False, stat, holdout=True)
     yield pls_diagnostics_case("standardized-nc3-holdout", 3, True, True, stat, holdout=True)
-    for ncomp, scale in ((2, False), (3, True)):
-        yield pls_diagnostics_case(
-            f"orthogonal-nc{ncomp}-holdout", ncomp, True, scale,
-            {"q": "q", "orthogonal": "dmodx"},
-            holdout=True, orthogonal=True,
-        )
-    yield pls_diagnostics_case(
-        "uncentered-q-dmodx", 2, False, False, {"q": "q", "dmodx": "dmodx"}
-    )
-    yield pls_diagnostics_case(
-        "uncentered-stock-t2", 2, False, False, {"t2": "t2"}
-    )
-
-
-def pls_monitoring_case(
-    scenario, n_components, center, scale, keys, *, alpha=0.05,
-    shifted_design=False, limit_type="empirical",
-) -> Case:
-    if shifted_design:
-        # New rows from the same population and two controlled shifts. One
-        # follows a calibration direction and one lies outside the signal space.
-        all_x, all_y = pls_data(rows=68, columns=16)
-        X, y = all_x[:56], all_y[:56]
-        Xt = all_x[56:].copy()
-        directions = np.linalg.svd(X - X.mean(axis=0), full_matrices=False)[2]
-        Xt[0] += 7 * directions[0]
-        Xt[1] += 3 * directions[-1]
-    else:
-        X, y = pls_data()
-        Xt = monitored_rows()
-    primary = center and limit_type == "empirical"
-    params = {
-        "n_components": n_components,
-        "alpha": alpha,
-        "limit_type": limit_type,
-        **pls_preprocessing(center, scale),
-    }
-    if not center:
-        params["score_scale"] = "uncentered_second_moment"
-
-    def native():
-        from n4m import roles
-
-        return roles.PLSMonitoring(**params).run(X, y, X_target=Xt)
-
-    return Case(
-        method="diagnostics.pls_monitoring",
-        reference_id="r-mdatools-pls-empirical" if primary else "r-mdatools",
-        role="primary" if primary else "secondary",
-        implementation="mdatools::pls and predict.pls (empirical PLS limits)" if primary else MDATOOLS,
-        scenario=scenario,
-        reference=lambda: run_r(
-            "mdatools_pls.R",
-            {"X": X, "y": y, "Xt": Xt},
-            {
-                "mode": "monitoring",
-                "n_components": n_components,
-                "alpha": alpha,
-                "center": center,
-                "scale": scale,
-                "limit_type": "ddmoments" if limit_type == "empirical" else limit_type,
-            },
-        ),
-        native=native,
-        compare_keys=keys,
-        parameters={**params, "shape": list(X.shape), "monitored": list(Xt.shape)},
-        mapping=(
-            PLS_MAPPING.split(" DModX")[0]
-            + " T2 and Q come from the package model and predict(model, Xt)$xdecomp. "
-            + ("Use stats::quantile(type=7) on calibration statistics."
-               if limit_type == "empirical" else f"Match stock lim.type={limit_type} extremes.")
-        ),
-    )
+    yield pls_diagnostics_case("uncentered-nc2", 2, False, False, stat)
 
 
 def pls_monitoring_cases():
-    statistics = {
-        "t2": "t2",
-        "q": "q",
-        "t2_reference": "t2_reference",
-        "q_reference": "q_reference",
-        "t2_threshold": "t2_threshold",
-        "q_threshold": "q_threshold",
-        "t2_alarms": "t2_alarms",
-        "q_alarms": "q_alarms",
-        "any_alarms": "any_alarms",
-    }
-    yield pls_monitoring_case("centered-nc2", 2, True, False, statistics)
-    yield pls_monitoring_case("standardized-nc3", 3, True, True, statistics)
-    yield pls_monitoring_case(
-        "holdout-leverage-and-residual-nc1", 1, True, False, statistics,
-        alpha=0.10, shifted_design=True,
-    )
-    yield pls_monitoring_case(
-        "holdout-leverage-and-residual-nc3", 3, True, True, statistics,
-        alpha=0.01, shifted_design=True,
-    )
-    stock = {
-        f"{key}_stock" if key.endswith(("threshold", "alarms")) else key: key
-        for key in statistics
-    }
+    X, y = pls_data()
+    Xt = monitored_rows()
+    keys = ("t2", "q", "t2_reference", "q_reference", "t2_threshold", "q_threshold")
+
     for limit in ("ddmoments", "ddrobust", "chisq", "jm"):
-        yield pls_monitoring_case(f"stock-limits-{limit}", 2, True, False, stock, limit_type=limit)
-    yield pls_monitoring_case(
-        "uncentered-q",
-        2,
-        False,
-        False,
-        {"q": "q", "q_reference": "q_reference"},
-    )
-    yield pls_monitoring_case(
-        "uncentered-stock-t2",
-        2,
-        False,
-        False,
-        {"t2": "t2", "t2_reference": "t2_reference"},
-    )
+        params = {
+            "n_components": 2, "alpha": 0.05, "limit_type": limit,
+            **pls_preprocessing(True, False),
+        }
+
+        def native(params=params):
+            from n4m import roles
+
+            return roles.PLSMonitoring(**params).run(X, y, X_target=Xt)
+
+        yield Case(
+            method="diagnostics.pls_monitoring",
+            reference_id="r-mdatools-pls-stock-limits",
+            role="primary",
+            implementation="mdatools::pls and predict.pls (stock extremes limits)",
+            scenario=f"stock-limits-{limit}",
+            reference=lambda limit=limit: run_r(
+                "mdatools_pls.R", {"X": X, "y": y, "Xt": Xt},
+                {"mode": "monitoring", "n_components": 2, "alpha": 0.05,
+                 "center": True, "scale": False, "limit_type": limit},
+            ),
+            native=native,
+            compare_keys={name: name for name in keys},
+            parameters={**params, "shape": list(X.shape), "monitored": list(Xt.shape)},
+            mapping=PLS_MAPPING + f" Extract model T2lim and Qlim 'Extremes limits' with lim.type={limit}.",
+        )
 
 
 # ------------------------------------------------------------- lme4 (REML / ML)

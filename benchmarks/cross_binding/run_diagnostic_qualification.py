@@ -839,6 +839,8 @@ def suite_cases(suite: str, selected: set[str]):
             else supplements.profiles()
         )
         for (entry, label), item in profiles.items():
+            if entry == supplements.SHAP and item.implementation != supplements.EXACT_SHAP_REFERENCE:
+                continue
             if not selected or entry in selected:
                 yield (
                     label,

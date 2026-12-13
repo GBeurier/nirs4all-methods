@@ -1441,7 +1441,7 @@
   },
   {
    "id": "pls-diagnostics-mdatools-uncentered-t2",
-   "reference_id": "r-mdatools",
+   "reference_id": "r-mdatools-pls-distances",
    "method_id": "diagnostics.pls_diagnostics",
    "implementation": {
     "package": "mdatools (R)",
@@ -1464,13 +1464,13 @@
     "score_scale": "uncentered_second_moment"
    },
    "magnitude": "Maximum absolute 6.22e-15 and relative 1.77e-15 on stock uncentered score distance.",
-   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_diagnostics_cases, uncentered-stock-t2",
+   "reproduction": "benchmarks/cross_binding/tests/test_mdatools_compatibility.py:test_mdatools_diagnostics_and_monitoring",
    "implementation_kind": "third-party",
    "compatibility_status": "reproducible"
   },
   {
    "id": "pls-diagnostics-mdatools-dmodx",
-   "reference_id": "r-mdatools",
+   "reference_id": "r-mdatools-pls-distances",
    "method_id": "diagnostics.pls_diagnostics",
    "implementation": {
     "package": "mdatools (R)",
@@ -1484,18 +1484,17 @@
    "announced": true,
    "announcement": "The mdatools PLS distances documentation refers to its explicit squared orthogonal Euclidean Q distance and does not report a separate DModX field. https://mda.tools/docs/pls--distances-and-outliers.html and https://mda.tools/docs/pca--distances-and-limits.html",
    "paper_rule": "The Methods DModX contract is the root residual Q normalized by the calibration residual standard deviation and residual degrees of freedom.",
-   "implemented_rule": "mdatools exposes Q as squared orthogonal Euclidean distance. The adapter computes sqrt(Q_query * (n_cal - k - 1) / sum(Q_cal)).",
-   "native_compatibility": {
-    "residual_scale": "orthogonal_distance"
-   },
-   "magnitude": "Stock Q and its square root match on both held-out cases, maximum absolute 3.56e-15 and relative 1.53e-14. The calibration-normalized default also matches the explicit conversion of package Q.",
-   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_diagnostics_cases, orthogonal-nc2-holdout and orthogonal-nc3-holdout",
+   "implemented_rule": "mdatools exposes Q as squared orthogonal Euclidean distance. Its result has no calibration-normalized DModX field.",
+   "native_compatibility": null,
+   "magnitude": "Six direct distance checks, maximum absolute 2.84e-14 and relative 1.52e-14.",
+   "reproduction": "benchmarks/cross_binding/tests/test_pls_diagnostic_witnesses.py:test_pls_dmodx_rank_one",
    "implementation_kind": "third-party",
-   "compatibility_status": "reproducible"
+   "compatibility_status": "distinct-method",
+   "compatibility_requirement": "Q and T2 are direct package fields. Calibration-normalized DModX is qualified by the rank-one analytic witness."
   },
   {
    "id": "pls-monitoring-mdatools-uncentered-t2",
-   "reference_id": "r-mdatools",
+   "reference_id": "r-mdatools-pls-stock-limits",
    "method_id": "diagnostics.pls_monitoring",
    "implementation": {
     "package": "mdatools (R)",
@@ -1517,14 +1516,14 @@
     "scale_y": false,
     "score_scale": "uncentered_second_moment"
    },
-   "magnitude": "Maximum absolute 1.07e-14 and relative 1.77e-15 for uncentered calibration and monitored T2.",
-   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_monitoring_cases, uncentered-stock-t2",
+   "magnitude": "Outside the centered stock monitoring domain. The corresponding uncentered T2 statistic is exercised by the diagnostics distance check.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mdatools_compatibility.py:test_mdatools_diagnostics_and_monitoring",
    "implementation_kind": "third-party",
    "compatibility_status": "reproducible"
   },
   {
    "id": "pls-monitoring-mdatools-control-limits",
-   "reference_id": "r-mdatools",
+   "reference_id": "r-mdatools-pls-stock-limits",
    "method_id": "diagnostics.pls_monitoring",
    "implementation": {
     "package": "mdatools (R)",
@@ -1550,8 +1549,8 @@
      ]
     }
    },
-   "magnitude": "All four centered stock extremes-limit cells passed for thresholds, distances and alarms, maximum absolute 2.49e-14 and relative 1.04e-14.",
-   "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_monitoring_cases, stock-limits",
+   "magnitude": "4 stock cases, maximum absolute 2.49e-14 and relative 1.04e-14. Native empirical limits and alarm flags have independent analytic coverage.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mdatools_compatibility.py:test_mdatools_diagnostics_and_monitoring",
    "implementation_kind": "third-party",
    "compatibility_status": "reproducible",
    "compatibility_requirement": "The four stock-limit comparisons used single-response native NIPALS and mdatools SIMPLS, with centering enabled, scaling disabled, two components and alpha=0.05."

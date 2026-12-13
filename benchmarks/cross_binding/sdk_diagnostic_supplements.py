@@ -95,7 +95,8 @@ def profile(
         reference_pins()
         if method == HDBSCAN
         else {
-            name: (CUDA_SWEEP_PINS if method == SWEEP else PINS)[name]
+            name: ("0.51.0" if method == SHAP and name == "shap"
+                   else (CUDA_SWEEP_PINS if method == SWEEP else PINS)[name])
             for name in packages
         },
         tolerance,
@@ -218,9 +219,9 @@ def cases():
                 "background": np.array([[0.5, 1.0, 0.0], [-1.0, 0.5, 2.0]]),
             },
             {"method": mode, "model": "three-feature"},
-            EXACT_SHAP_REFERENCE,
+            EXACT_SHAP_REFERENCE if mode == "exact_shap" else "Native Kernel SHAP witness",
             atol=1e-12,
-            fields={"attributions": 1e-8} if mode == "kernel_shap" else None,
+            rtol=1e-10,
             packages=("shap", "numpy"),
         )
     rng = np.random.default_rng(4)
@@ -231,9 +232,9 @@ def cases():
             f"nonlinear-{mode}",
             {"X": queries, "background": background},
             {"method": mode, "model": "nonlinear"},
-            EXACT_SHAP_REFERENCE,
-            atol=1e-10,
-            fields={"attributions": 1e-8} if mode == "kernel_shap" else None,
+            EXACT_SHAP_REFERENCE if mode == "exact_shap" else "Native Kernel SHAP witness",
+            atol=1e-12,
+            rtol=1e-10,
             packages=("shap", "numpy"),
         )
     yield profile(
@@ -246,7 +247,7 @@ def cases():
             "n_permutations": 200,
             "seed": 1,
         },
-        EXACT_SHAP_REFERENCE,
+        "Native permutation SHAP witness",
         atol=1e-10,
         packages=("shap", "numpy"),
     )
@@ -267,7 +268,7 @@ def cases():
             "n_permutations": 20,
             "seed": 0,
         },
-        EXACT_SHAP_REFERENCE,
+        PERMUTATION_SHAP_REFERENCE,
         atol=1e-9,
         packages=("shap", "scikit-learn", "numpy"),
     )
@@ -479,6 +480,8 @@ def shap_outputs(profile: Profile, data: dict, reference: bool, *, exact_referen
         if sampled:
             fields["attribution_standard_error"] = actual.std_error[:, :, 0]
         return fields
+    if exact_reference and profile.parameters["method"] != "exact_shap":
+        raise ValueError("The published SHAP reference requires exact_shap")
     if kind == "three-feature" and not exact_reference:
         delta = x[:, None, :] - background[None, :, :]
         total = x[:, None, :] + background[None, :, :]
@@ -506,8 +509,6 @@ def shap_outputs(profile: Profile, data: dict, reference: bool, *, exact_referen
         "expected": expected,
         "predictions": predictor(x),
     }
-    if sampled:
-        fields["attribution_standard_error"] = np.zeros_like(contributions)
     return fields
 
 

@@ -20,3 +20,4 @@ def test_mdatools_diagnostics_and_monitoring(case):
     if cell["status"] == "skipped":
         pytest.skip(cell["reason"])
     assert cell["status"] == "within", cell
+    assert cell["reference_versions"]["mdatools"] == "0.15.0"

@@ -62,6 +62,18 @@ A C++17 ask/tell session in the ABI 2.23 n4m/explain.h surface never calls a mod
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/explain/explain_session.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/explain/grouping.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/explain/explain_common.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_explain.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_explain.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_explain.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/test/run_explain.mjs; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/EXPLAIN.md; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/explain/explanation_v1.schema.json
 
+## Qualification
+
+Primary reference: SHAP ExactExplainer on the empirical background 0.51.0.
+Native exact_shap with one player per feature and a fully retained empirical Independent masker, on dense, scalar prediction models with three or five features. Compare attribution, base value and predictions; predictor calls use the identical input and callable.
+
+[Package source or manual](https://shap.readthedocs.io/en/stable/generated/shap.ExactExplainer.html)
+
+SHAP values, base values and predictions.
+
+Two cases, maximum absolute 1.33e-15 and relative 7.01e-15. The other native estimators have their own witnesses.
+`benchmarks/cross_binding/tests/test_shap_exact_reference.py:test_stock_exact_explainer`
+
 ## Catalog note
 
 R, Octave and Rust expose exact, permutation and Kernel SHAP via a host batch prediction function. Ask/tell session (never calls a model): exact group SHAP (G <= 16), antithetic permutation SHAP, Kernel SHAP with exact efficiency, LIME over group masks, occlusion and (ABI 2.24) local central-difference gradients against the background mean, with background, mean or spectral interpolate baselines. Groups are coalition players. Grouping, summary and standard-error helpers, coalition-row previews, and (ABI 2.24) importance-profile aggregation and comparison (Spearman, top-K Jaccard).

@@ -1,6 +1,7 @@
 # `pls_monitoring` — PLS monitoring (Hotelling T² and Q with empirical limits)
 
 _Group_: **Diagnostic** · _Registry tolerance_: `1e-08`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -42,12 +43,9 @@ The default limits are empirical reference quantiles, whose resolution depends o
 
 ### Limits and validation
 
-All four empirical-primary comparisons passed on separate monitored spectra using one to
-three components and tail probabilities of 0.01, 0.05 and 0.10 (maximum absolute difference
-about 5e-13). The four stock-limit comparisons are equivalent on the tested centred, unscaled
-two-component case at `alpha=0.05`. Maximum absolute and relative errors were 2.49e-14 and
-1.04e-14, with exactly matching alarms. The uncentred score-distance comparison passed to
-1.07e-14 absolute. See the <a href="../divergence-register.html#diagnostics.pls_monitoring">PLS monitoring divergences</a>.
+The four stock-limit comparisons had maximum absolute error 2.49e-14 and maximum
+relative error 1.04e-14. An analytic rank-one case verifies the default empirical
+quantiles and the individual and combined alarm flags.
 
 ### Implementation
 
@@ -56,21 +54,31 @@ spectra. The monitoring fit retains the score convention and thresholds when ass
 separate and combined alarms. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pls_monitoring.cpp).
 
-The generic n4m procedure fits by NIPALS. The primary uses the centred SIMPLS geometry
-of R mdatools 0.15.0 `pls` and `predict.pls` and applies `stats::quantile(type=7)` to its
-calibration distances. Use `limit_type=empirical` and match components, centring and
-scaling for the tested single-response composition.
-
-The four stock-limit comparisons use the default `score_scale=centered_variance` on
-the centred, unscaled single-response fit. Match the component count and tail probability.
-Select the same extremes-limit convention with `limit_type=ddmoments`, `ddrobust`,
-`chisq` or `jm`. For the separate uncentred, unscaled score-distance comparison use
-`center_x=false`, `center_y=false`, `scale_x=false`, `scale_y=false` and
-`score_scale=uncentered_second_moment`.
+The primary compares directly returned R mdatools 0.15.0 fit and prediction distances
+and extremes limits. Use `score_scale=centered_variance` on the centered, unscaled
+two-component single-response profile with `alpha=0.05`. Select `ddmoments`, `ddrobust`,
+`chisq` or `jm` for the corresponding stock limits.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/pls_monitoring.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pls_monitoring.cpp).
+
+## Qualification
+
+Primary reference: mdatools::pls and predict.pls (stock extremes limits) 0.15.0.
+Centered, unscaled single-response fits on the 40-row, 12-channel, two-component design and independent 15-row query. Compare directly returned T2, Q and stock extremes limits at alpha=0.05 for ddmoments, ddrobust, chisq and jm.
+
+[Package source or manual](https://rdrr.io/cran/mdatools/man/setDistanceLimits.pls.html)
+
+T2, Q, reference T2 and Q, and stock extremes limits.
+
+4 stock cases, maximum absolute 2.49e-14 and relative 1.04e-14. Native empirical limits and alarm flags have independent analytic coverage.
+`benchmarks/cross_binding/tests/test_mdatools_compatibility.py:test_mdatools_diagnostics_and_monitoring`
+
+Known calibration scores and residuals with independent query excursions.
+
+atol 1e-12 + rtol 1e-10 for distances and limits; exact alarms.
+`benchmarks/cross_binding/tests/test_pls_diagnostic_witnesses.py:test_empirical_pls_monitoring_limits_and_alarms`
 
 
 ### API and bindings
@@ -92,7 +100,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_mdatools`** (R · r) — `mdatools` 0.15.0 · strict (rmse_rel ≤ 1e-08) — R `mdatools::pls` uses its PLS score eigenvalues for T². The qualification compares this stock definition and a centered-variance, empirical-quantile profile.
+- Qualification is declared in the method's qualification section.
 
 :::
 

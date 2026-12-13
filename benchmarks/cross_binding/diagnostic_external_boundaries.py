@@ -43,11 +43,12 @@ PROFILES = {
     DENSITY: {"identical-unavailable": (LOF,)},
     PRESS: {name: (SKLEARN_PRESS, R_PRESS) for name in ("two-observations-5.0", "two-observations--7.0")},
     ONE_SE: {name: (R_ONE_SE,) for name in ("earlier-within-one-se", "best-means-tied")},
-    SHAP: {name: (EXACT_SHAP_REFERENCE,) for name in ("three-feature-exact_shap", "three-feature-kernel_shap",
-                                                      "additive-permutation")},
+    SHAP: {name: (EXACT_SHAP_REFERENCE,) for name in (
+        "three-feature-exact_shap", "nonlinear-exact_shap",
+    )},
 }
 MDATOOLS_METHODS = (mdatools_monitoring.DIAGNOSTICS, mdatools_monitoring.METHOD)
-STANDALONE_METHODS = (*PROFILES, *adjustment_evidence.ADJUSTMENTS, *MDATOOLS_METHODS)
+STANDALONE_METHODS = (*PROFILES, *adjustment_evidence.ADJUSTMENTS)
 BOUNDARY_CALLS = {LOF: f"{LOF}.fit", SKLEARN_PRESS: f"{SKLEARN_PRESS}.fit"}
 CALLS = {**BOUNDARY_CALLS, EXACT_SHAP_REFERENCE: "shap.ExactExplainer.__call__"}
 PACKAGES = {LOF: "scikit-learn", SKLEARN_PRESS: "scikit-learn", R_PRESS: "pls", R_ONE_SE: "pls",

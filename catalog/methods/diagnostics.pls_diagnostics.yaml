@@ -19,12 +19,20 @@ parity:
   fixtures: []
   divergence_id: "pls-diagnostics-mdatools-uncentered-t2"
   references:
-    - library: "R mdatools"
+    - library: "mdatools"
       version: "0.15.0"
-      function: "pls"
-      doi_or_url: "https://doi.org/10.1016/j.chemolab.2020.103937"
-      publication_ref: null
+      function: "pls and predict.pls, direct Q and T2 statistic check"
+      doi_or_url: "https://rdrr.io/cran/mdatools/man/pls.html"
   tolerances: []
+  profiles:
+    - id: "analytic_diagnostic_v1"
+      operation: "measure"
+      kind: "analytic_witness"
+      reference: "Analytic rank-one PLS decomposition."
+      scenario: "Orthogonal signal and residual columns and independent query rows."
+      output: "T2, Q and DModX."
+      metric: "atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_pls_diagnostic_witnesses.py:test_pls_dmodx_rank_one"
 bench:
   bench_id: "diagnostics.pls_diagnostics"
   registry_entry: null
@@ -35,13 +43,7 @@ publications:
   - "Hotelling, H. (1931). The generalization of Student's ratio. The Annals of Mathematical Statistics 2(3), 360-378. https://doi.org/10.1214/aoms/1177732979"
   - "Jackson, J. E., Mudholkar, G. S. (1979). Control Procedures for Residuals Associated With Principal Component Analysis. Technometrics 21(3), 341-349. https://doi.org/10.1080/00401706.1979.10489779"
   - "Wold, S., Sjöström, M., Eriksson, L. (2001). PLS-regression: a basic tool of chemometrics. Chemometrics and Intelligent Laboratory Systems 58(2), 109-130. https://doi.org/10.1016/S0169-7439(01)00155-1"
-notes: |
-  Fit PLS on calibration X and Y and score X_target when supplied. Return Hotelling T2, squared
-  predictor residual Q and DModX normalized by calibration residuals. The generic native
-  NIPALS fit was compared to mdatools 0.15.0 SIMPLS on single-response cases. For the
-  uncentred, unscaled stock T2 comparison, set center_x=false, center_y=false, scale_x=false,
-  scale_y=false and score_scale=uncentered_second_moment. Select
-  residual_scale=orthogonal_distance for the square root of Q in the DModX field.
+notes: "Fits PLS on calibration X and Y and scores X_target when supplied. Returns Hotelling T2, squared predictor residual Q and DModX normalized by calibration residuals. Direct mdatools Q and T2 on single-response centered/unscaled, centered/scaled and uncentered/unscaled calibration and held-out data. The uncentered profile uses score_scale=uncentered_second_moment. Six direct distance checks, maximum absolute 2.84e-14 and relative 1.52e-14."
 c_surface:
   - "n4m_metrics_pls_diagnostics_compute"
 estimator:

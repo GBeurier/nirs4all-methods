@@ -21,10 +21,26 @@ parity:
   references:
     - library: "mdatools"
       version: "0.15.0"
-      function: "pls (T2, Q and empirical limits compared on centred data with equal center and scale flags)"
-      doi_or_url: "https://doi.org/10.1016/j.chemolab.2020.103937"
-      publication_ref: "Kucheryavskiy 2020"
+      function: "mdatools::pls and predict.pls (stock extremes limits)"
+      doi_or_url: "https://rdrr.io/cran/mdatools/man/setDistanceLimits.pls.html"
   tolerances: []
+  profiles:
+    - id: "published_diagnostic_v1"
+      operation: "measure"
+      kind: "independent_reference"
+      reference: "mdatools::pls and predict.pls (stock extremes limits) 0.15.0."
+      scenario: "Centered, unscaled single-response fits on the 40-row, 12-channel, two-component design and independent 15-row query. Compare directly returned T2, Q and stock extremes limits at alpha=0.05 for ddmoments, ddrobust, chisq and jm."
+      output: "T2, Q, reference T2 and Q, and stock extremes limits."
+      metric: "4 stock cases, maximum absolute 2.49e-14 and relative 1.04e-14. Native empirical limits and alarm flags have independent analytic coverage."
+      test: "benchmarks/cross_binding/tests/test_mdatools_compatibility.py:test_mdatools_diagnostics_and_monitoring"
+    - id: "analytic_diagnostic_v1"
+      operation: "measure"
+      kind: "analytic_witness"
+      reference: "Analytic rank-one PLS decomposition."
+      scenario: "Known calibration scores and residuals with independent query excursions."
+      output: "Type-7 limits and alarm flags."
+      metric: "atol 1e-12 + rtol 1e-10 for distances and limits; exact alarms."
+      test: "benchmarks/cross_binding/tests/test_pls_diagnostic_witnesses.py:test_empirical_pls_monitoring_limits_and_alarms"
 bench:
   bench_id: "diagnostics.pls_monitoring"
   registry_entry: null
@@ -34,14 +50,7 @@ bindings: {}
 publications:
   - "Kourti, T. & MacGregor, J. F. (1996). Multivariate SPC methods for process and product monitoring. Journal of Quality Technology 28(4), 409-428. https://doi.org/10.1080/00224065.1996.11979699"
   - "Kucheryavskiy, S. (2020). mdatools - R package for chemometrics. Chemometrics and Intelligent Laboratory Systems 198, 103937. https://doi.org/10.1016/j.chemolab.2020.103937"
-notes: |
-  Fit PLS on reference X and Y, then score monitored X_target rows. T2 uses centred sample score
-  variance and the default limits are empirical type-7 1-alpha quantiles of T2 and Q. An alarm
-  indicates strict exceedance. The generic fit uses NIPALS. The primary single-response
-  composition uses mdatools 0.15.0 SIMPLS and R type-7 quantiles. The four stock-limit
-  cases used centred, unscaled fits with score_scale=centered_variance and limit_type set to
-  ddmoments, ddrobust, chisq or jm. The separate uncentred, unscaled score-distance case used
-  score_scale=uncentered_second_moment.
+notes: "Fits PLS on the reference rows and scores a separate monitoring cohort. The default uses centered sample score variance and type-7 empirical quantiles, with strict exceedance alarms. Centered, unscaled single-response fits on the 40-row, 12-channel, two-component design and independent 15-row query. Compare directly returned T2, Q and stock extremes limits at alpha=0.05 for ddmoments, ddrobust, chisq and jm. 4 stock cases, maximum absolute 2.49e-14 and relative 1.04e-14. Native empirical limits and alarm flags have independent analytic coverage."
 c_surface:
   - "n4m_metrics_pls_monitoring_run"
 estimator:
