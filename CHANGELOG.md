@@ -128,6 +128,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Fixed
 
+- `preprocessing.scatter.piecewise_snv` no longer ignores `ddof` and `eps`
+  when `segments > 0`; `preset="psnv"` gives the former behaviour.
+
 - Parameters whose `active_when` condition is false are accepted at their
   default value, so the resolved parameters of `n4m_estimator_get_params`
   and of an imported N4ME state recreate the estimator. A different value is

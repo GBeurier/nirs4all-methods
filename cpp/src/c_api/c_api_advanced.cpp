@@ -1693,10 +1693,6 @@ void configure_segments(n4m_pp_piecewise_msc_handle_t* h, int32_t segments) {
 
 void configure_segments(n4m_pp_piecewise_snv_handle_t* h, int32_t segments) {
     h->s.segments = segments;
-    if (segments > 0) {
-        h->s.ddof = 1;
-        h->s.eps = 0.0;
-    }
 }
 
 void configure_slope_guard(n4m_pp_localized_msc_handle_t* h) {
