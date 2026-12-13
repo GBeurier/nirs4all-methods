@@ -34,6 +34,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   typed comparators, upstream rescoring and optimizer evidence are declared
   per method in `parity/reference_model.json`.
 
+- `selection.uve` defaults to `min_features=0`: the Centner et al. (1996)
+  support is kept as the threshold decides it, possibly with fewer than
+  `n_components` variables or none. The previous default (-1) completed it
+  to `n_components` with the highest stability scores, a rule of neither the
+  paper nor plsVarSel; it stays available as `min_features=-1`, which is
+  also part of the plsVarSel compatibility (`profile="plsvarsel"`). The
+  portable `uve_select` names return the raw support again.
+
 - Bagging PLS fits and centers each member on its own bootstrap sample. The
   ensemble averages the fitted member predictions, including their intercepts.
   Newly fitted models can produce different predictions for the same seed.

@@ -56,13 +56,14 @@ notes: |
   leave-one-out when no folds are supplied. For each variable, take the maximum across
   responses of absolute mean coefficient divided by sample SD floored at machine epsilon.
   raw_selected_indices reports the threshold decision before completion, including an empty
-  support. min_features=-1 completes Centner support to n_components with the highest
-  stability scores, and min_features=0 preserves the raw support. The primary compatibility reference
+  support. The default min_features=0 preserves the raw support, as in Centner et al. (1996),
+  so it can hold fewer than n_components variables or none; min_features=-1 completes it to
+  n_components with the highest stability scores. The primary compatibility reference
   profile=plsvarsel uses unit-amplitude noise, n_runs random calibration subsets of
   floor(ratio times n) rows and LOO PRESS to choose the component count within each subset.
   stability_threshold=-1 uses the largest artificial reliability, and a nonnegative value
   supplies the cutoff directly. It
-  assigns zero stability when the sample SD is zero. When min_features is nonzero, it falls
+  assigns zero stability when the sample SD is zero. With min_features=-1 (stock mcuve_pls), it falls
   back to the top A features if the raw support has at most A+1 features, where A=min(k,n,p)
   for k requested components, n rows and p variables. The generic minimum then applies.
   This compatibility profile takes
@@ -108,7 +109,7 @@ estimator:
       min: 0
     - name: "min_features"
       type: "int"
-      default: -1
+      default: 0
       min: -1
     - name: "cv"
       active_when:

@@ -7104,7 +7104,7 @@ class UVE(NativeSelector):
         noise_features=0,
         noise_scale=1e-10,
         noise_seed=None,
-        min_features=-1,
+        min_features=0,
         cv=0,
         profile="centner",
         n_runs=3,

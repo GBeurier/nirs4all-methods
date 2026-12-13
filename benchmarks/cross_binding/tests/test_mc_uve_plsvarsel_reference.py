@@ -37,6 +37,7 @@ def test_mc_uve_plsvarsel_live_reference(
     cls = method_class("selection.uve")
     fitted = cls(
         profile="plsvarsel",
+        min_features=-1,
         n_components=n_components,
         n_runs=n_runs,
         ratio=ratio,

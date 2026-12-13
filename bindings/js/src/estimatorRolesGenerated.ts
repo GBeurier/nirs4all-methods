@@ -8141,7 +8141,7 @@ export interface UVEParams {
     noise_scale?: number;
     /** Optional: unset by default. */
     noise_seed?: number;
-    /** Default -1. */
+    /** Default 0. */
     min_features?: number;
     /** Default 0. */
     cv?: number;

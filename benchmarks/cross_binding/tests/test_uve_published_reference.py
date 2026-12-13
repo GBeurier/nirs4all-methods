@@ -73,8 +73,9 @@ def test_native_uve_preserves_empty_raw_support_after_completion():
     x = rng.normal(size=(24, 10))
     y = rng.normal(size=24)
     draws = [rng.random(x.shape).ravel()]
-    raw = constructor(min_features=0).fit(x, y, draws=draws)
-    completed = constructor().fit(x, y, draws=draws)
+    # The paper-faithful default keeps the raw support; min_features=-1 completes it.
+    raw = constructor().fit(x, y, draws=draws)
+    completed = constructor(min_features=-1).fit(x, y, draws=draws)
     assert raw.fit_result_["raw_selected_indices"].size == 0
     assert raw.selected_indices_.size == 0
     assert raw.transform(x).shape == (len(x), 0)
