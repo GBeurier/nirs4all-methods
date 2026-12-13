@@ -334,10 +334,15 @@ def lme4_cases():
 
 
 def local_density_case(
-    scenario, seed, columns, neighbors, rows=80, lattice=False
+    scenario, seed, columns, neighbors, rows=80, lattice=False, anchor=None
 ) -> Case:
     if lattice:
         X = np.array([[i, j] for i in range(9) for j in range(9)], dtype=float)
+    elif anchor:
+        from benchmarks.cross_binding.qualification_scenarios import ANCHOR_SCENARIOS, generate
+
+        design = next(case for case in ANCHOR_SCENARIOS if case.id == anchor)
+        X = np.vstack([generate(design)["x_train"], generate(design)["x_eval"]])
     else:
         X, _, _ = spectra(seed, rows, columns, k=3, noise=0.3)
 
@@ -376,6 +381,10 @@ def local_density_cases():
     yield local_density_case("p3-k5", 8, 3, 5)
     yield local_density_case("p10-k20", 2, 10, 20)
     yield local_density_case("lattice-tied-distances", 0, 2, 5, lattice=True)
+    # Realistic NIRS-domain design: 25 latent-reflectance spectra on 220 channels.
+    yield local_density_case(
+        "reflectance-wide-k5", 0, 220, 5, anchor="pls-reflectance-wide-v1"
+    )
     yield sklearn_lof_case(False)
     yield sklearn_lof_case(True)
 
