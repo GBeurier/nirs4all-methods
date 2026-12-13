@@ -1528,10 +1528,13 @@ const huge2 = statsRegressionScores(new Float64Array([2 ** -255, 2 ** -254]),
 assert.equal(huge2.rmse, 2 ** 256);
 assert.equal(huge2.r2, -0.5);
 assert.equal(huge2.r2Exponent, 1025);
-domainError(() => statsRegressionScores(new Float64Array([1, 2 ** 300]), new Float64Array([1, 1])));
-// Spread limit 2^32 (rule 15), both sides.
-assert.equal(statsRegressionScores(new Float64Array([1, 2 ** 32]), new Float64Array([1, 1])).mae, (2 ** 32 - 1) / 2);
-domainError(() => statsRegressionScores(new Float64Array([1, 2 ** 33]), new Float64Array([1, 1])));
+// Crossing the former absolute-scale and spread limits preserves the score.
+for (const magnitude of [2 ** 32, 2 ** 33, 2 ** 300]) {
+    const result = statsRegressionScores(Float64Array.of(1, magnitude), Float64Array.of(1, 1));
+    assert.equal(result.mae, (magnitude - 1) / 2);
+    assert.equal(result.r2, -1);
+    assert.equal(result.r2Exponent, 0);
+}
 // Every former automatic solver class of the PCA on analytic spectra:
 // X = [D 0; -D 0] (2q x p) has centred variances 2 d_i^2 / (2q - 1) and
 // zeros (mirrors pca_solver_class_tests in cpp/tests/test_preflight.cpp).
