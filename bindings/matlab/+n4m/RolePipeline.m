@@ -28,7 +28,8 @@ classdef RolePipeline < handle
     % (output column j is input column j) and the manifest requirement of the
     % `axis` fit input. stepFitResult(step) returns the named fit-result
     % entries that the fitted or imported state of the zero-based native
-    % transformer or selector step publishes.
+    % transformer or selector step publishes; for a selector step it also
+    % holds selected_indices (zero-based int64 column indices).
     properties (Access = private)
         NativeHandle = uint64(0)
     end
@@ -80,7 +81,8 @@ classdef RolePipeline < handle
             % step is the zero-based native step index (stepsInfo element
             % step + 1). Native code reads the entries from the step's own
             % N4ME state, identically after fit and after importStates. The
-            % struct has no fields when the method publishes no fit result.
+            % struct has no fields when the method publishes no fit result
+            % (a selector step still reports selected_indices).
             % The terminal learner and states retaining training rows are
             % refused; no state is exported with training rows.
             value = n4m.n4m_role_pipeline_mex('step_fit_result', obj.handle(), step);

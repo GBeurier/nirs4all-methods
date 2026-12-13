@@ -109,7 +109,14 @@ try
     end
   end
   if isfield(item, 'operation') && strcmp(item.operation, 'selector_fit')
-    [indices, fitted] = n4m.n4m_role_pipeline_mex('fit_selector', item.method_id, params, X, Y, aux);
+    % Shipped generic route: a one-step RolePipeline and the step fit result
+    % restored from its N4ME state. Transient fit traces are not part of the
+    % state and are therefore not reported by this host.
+    pipeline = n4m.RolePipeline({struct('method_id', item.method_id, 'params', params)});
+    pipeline.fit(X, Y, aux);
+    fitted = pipeline.stepFitResult(0);
+    indices = fitted.selected_indices;
+    fitted = rmfield(fitted, 'selected_indices');
     fields = fieldnames(fitted);
     outputs = cell(1, numel(fields));
     for j = 1:numel(fields)
