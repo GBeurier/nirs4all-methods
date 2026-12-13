@@ -4990,7 +4990,7 @@
    "implemented_rule": "pybaselines 1.2.1 forms the weighted normal equations. With Numba it uses SciPy banded pivoted LU, otherwise sparse LU. Squaring the condition number amplifies binary64 rounding in each reweighting update.",
    "native_compatibility": {"system": "beads-reference-normal", "fixtures": ["gaussian", "laplace", "uniform"]},
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Laplace passes at 1.09e-15 max absolute. Gaussian and uniform differ by 3.62e-7 and 1.32e-3 on the banded path and pass the conditioning budget from the observed reference normal matrices. Native meets the strict budget against the agreeing 50- and 80-digit controls on all three cases (max absolute 7.47e-12).",
+   "magnitude": "Laplace passes at 1.09e-15 max absolute. Gaussian differs by 3.62e-7 and passes the conditioning budget from the observed reference normal matrices (capped tolerance 1.63e-6). Uniform differs by 1.32e-3 with peak reference kappa_2 6.12e13; its 4 kappa u allowance (2.7% of the signal) exceeds the 1e-6 relative cap, so the cell fails against the capped tolerance 2.72e-5. Native meets the strict budget against the agreeing 50- and 80-digit controls on all three cases (max absolute 7.47e-12); that control is a diagnostic witness, not a reference.",
    "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_beads_baseline"
   },
   {

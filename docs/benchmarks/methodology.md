@@ -28,9 +28,14 @@ Class labels, indices, memberships and other discrete results are compared exact
 Large smoothing penalties can amplify floating-point rounding in [AsLS](../methods/pp_asls.md), [IAsLS](../methods/pp_iasls.md), [arPLS](../methods/pp_arpls.md) and [airPLS](../methods/pp_airpls.md). The weighted polynomial correction in [VSN](../methods/pp_vsn.md) can also amplify rounding. A declared primary comparison earns **Pass** if it meets the standard elementwise tolerance or its maximum absolute difference is within the scaled tolerance below. It earns **Fail** if it exceeds both applicable tolerances. Reviewed reference discrepancies retain their **Warning**.
 
 $$
-\mathrm{tol}_{\mathrm{cond}} = 4\kappa u\max(\|y\|_\infty,\|\mathrm{ref}\|_\infty),
+\mathrm{tol}_{\mathrm{cond}} = \min(4\kappa u,\,10^{-6})\max(\|y\|_\infty,\|\mathrm{ref}\|_\infty),
 \qquad u=2^{-53}.
 $$
+
+The cap of $10^{-6}$, the binary32 relative tolerance, keeps the allowance far below the signal.
+Without it, $4\kappa u$ reaches a few percent of the signal at $\kappa\approx10^{14}$, so any
+output would pass. A comparison whose difference exceeds the capped allowance fails; the reference
+cannot discriminate a rounding-limited result there.
 
 Here $y$ is the input and $\mathrm{ref}$ is the reference output. For Whittaker baselines, $\kappa$ is the largest condition number of $W+\lambda D_d^\top D_d$ across the fixture's spectra. The campaign uses native final weights when available and otherwise uses the matched reference's final weights. It computes the 2-norm condition number directly for up to 4096 channels and uses $(\max(w)+\lambda4^d)/\min(w)$ for wider systems. With only a positive weight floor from the parameters, the bound is $(1+\lambda4^d)$ divided by that floor.
 
@@ -111,7 +116,7 @@ Different output dimensions, identities or non-finite masks fail the output cont
 
 ### Tolerance for large smoothing penalties
 
-The conditioning tolerance is $4\kappa_2 u\max(\lVert X\rVert_\infty,\lVert R\rVert_\infty)$, where $u=2^{-53}$, $R$ is the reference output, and the norms are maximum entry magnitudes. Whittaker baselines use the weighted penalty system, VSN uses the weighted Gram system, and BEADS uses the largest condition number measured across the reference's normal systems over all rows and updates. Run details retain the strict comparison, condition number, $\kappa_2 u$, and conditioning tolerance.
+The conditioning tolerance is $\min(4\kappa_2 u,10^{-6})\max(\lVert X\rVert_\infty,\lVert R\rVert_\infty)$, where $u=2^{-53}$, $R$ is the reference output, and the norms are maximum entry magnitudes. Whittaker baselines use the weighted penalty system, VSN uses the weighted Gram system, and BEADS uses the largest condition number measured across the reference's normal systems over all rows and updates. Run details retain the strict comparison, condition number, $\kappa_2 u$, and conditioning tolerance.
 
 The [verification runs](../parity/campaign_divergences.md#verification-runs) measure both operands again for every previous failure. The catalog, matrix and run details use the recomputed differences and budget scores for these comparisons.
 

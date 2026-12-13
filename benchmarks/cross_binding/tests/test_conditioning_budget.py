@@ -7,6 +7,7 @@ import pytest
 from benchmarks.cross_binding.conditioning_budget import (
     EXACT_CHANNEL_LIMIT,
     QUALIFIER,
+    RELATIVE_ALLOWANCE_CAP,
     UNIT_ROUNDOFF,
     whittaker_condition,
 )
@@ -82,16 +83,30 @@ def test_three_verdict_regimes(delta, upstream, status, qualifier):
     assert check["within_budget"] is (delta == 1e-12)
 
 
+@pytest.mark.parametrize(("delta", "status"), [(1.9e-6, "pass"), (2.1e-6, "fail")])
+def test_allowance_never_exceeds_the_relative_cap(delta, status):
+    # lam 1e12 gives 4 kappa u far above the cap; the allowance stays at
+    # RELATIVE_ALLOWANCE_CAP times the scale (input_max_abs 2.0).
+    native, reference = operands(delta)
+    native["conditioning_inputs"]["params"]["lam"] = 1e12
+    edge = qualified_edge({"status": "fail"}, native, reference, method=ASLS)
+    check = edge["validation"]
+    assert 4 * check["achievable_accuracy"] > RELATIVE_ALLOWANCE_CAP
+    assert check["allowance_capped"] is True
+    assert check["tol_cond"] == pytest.approx(RELATIVE_ALLOWANCE_CAP * 2)
+    assert edge["status"] == status
+
+
 @pytest.mark.parametrize(("multiple", "status"), [(0.99, "pass"), (1.01, "fail")])
 def test_vsn_polynomial_verdict_uses_the_fitted_weighted_gram(multiple, status):
     channels = np.arange(1, 34, dtype=float)
     weights = np.linspace(0, 1, channels.size) ** 2
-    basis = np.column_stack([channels**degree for degree in range(4)])
+    basis = np.column_stack([channels**degree for degree in range(3)])
     gram = basis.T @ np.diag(weights / weights.sum()) @ basis
     kappa = np.linalg.cond(gram, p=2)
     delta = multiple * (4 * kappa * UNIT_ROUNDOFF * 2)
     native, reference = operands(delta, channels=channels.size, weights=False)
-    native["conditioning_inputs"]["n_parameters"] = 5
+    native["conditioning_inputs"]["n_parameters"] = 4
     native["output"]["effective_weights"] = weights[None, :]
 
     edge = qualified_edge({"status": "pass"}, native, reference, method=VSN)

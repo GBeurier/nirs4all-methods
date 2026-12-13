@@ -229,15 +229,18 @@ preprocessing.baselines.beads:
 
     | Fixture | Peak reference $\kappa_2$ | Maximum absolute error | Conditioning tolerance | Verdict |
     | --- | ---: | ---: | ---: | --- |
-    | Gaussian, 8 × 48 | 8.68e11 | 3.62e-7 | 6.27e-4 | Pass |
-    | Laplace, 11 × 63 | 4.36e10 | 1.09e-15 | 6.28e-7 | Pass |
-    | Uniform, 15 × 96 | 6.12e13 | 1.32e-3 | 7.40e-1 | Pass |
+    | Gaussian, 8 × 48 | 8.68e11 | 3.62e-7 | 1.63e-6 | Pass |
+    | Laplace, 11 × 63 | 4.36e10 | 1.09e-15 | 3.25e-8 | Pass |
+    | Uniform, 15 × 96 | 6.12e13 | 1.32e-3 | 2.72e-5 | Fail |
 
-    Laplace meets the strict elementwise budget. Gaussian and uniform pass using the
-    [conditioning tolerance](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties).
-    The independent 50- and 80-digit controls agree after rounding to binary64. Native
-    meets the strict budget against the control on all three fixtures, with a maximum
-    absolute baseline error of 7.47e-12.
+    Laplace meets the strict elementwise budget. Gaussian passes using the
+    [conditioning tolerance](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties),
+    capped at a relative allowance of 1e-6 because $4\kappa_2 u$ exceeds it on all three
+    fixtures. Uniform fails against the primary: at $\kappa_2=6.12\times10^{13}$ the reference
+    normal equations cannot discriminate a rounding-limited result. The independent 50- and
+    80-digit controls agree after rounding to binary64, and native meets the strict budget
+    against them on all three fixtures, with a maximum absolute baseline error of 7.47e-12.
+    That control is a diagnostic witness, not a published reference.
   reference_notes: >-
     The native banded QR profile uses lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0. The
     direct pybaselines 1.2.1 baseline comparison enables fit_parabola and uses 30 fixed updates,
@@ -1427,7 +1430,8 @@ preprocessing.scatter.vsn:
     The 33-channel cubic fixture passes the conditioning budget for polynomial correction.
     Its unscaled weighted Gram matrix has 2-norm condition number $3.85\times10^9$.
     The maximum held-out difference is $1.06\times10^{-9}$, above the strict elementwise
-    budget and within the case-specific conditioning tolerance of $9.45\times10^{-6}$.
+    budget and within the case-specific conditioning tolerance of $5.52\times10^{-6}$
+    (capped at a relative allowance of $10^{-6}$).
     Raw and effective weights agree exactly under the strict check.
     An independent weighted least squares witness checks the paper EMSC correction.
 

@@ -71,10 +71,18 @@ def test_beads_baseline(profile):
     result = qualified_edge({"status": "pass"}, native, stock, method=BEADS)
     evidence = result["validation"]
     print(evidence)
-    assert result["status"] == "pass"
     assert evidence["kappa"] == kappa > 1e9
     assert evidence["kappa_source"] == "reference_normal_matrix"
     assert evidence["within_budget"] is (profile == "laplace")
+    # 4 kappa u exceeds the relative allowance cap on every fixture.
+    assert evidence["allowance_capped"] is True
+    if profile == "uniform":
+        # The capped allowance (2.7e-5) no longer accepts the 1.32e-3
+        # difference: register entry beads-pybaselines-sparse-rounding.
+        assert result["status"] == "fail"
+        assert evidence["max_abs_diff"] <= 1.4e-3
+        return
+    assert result["status"] == "pass"
     assert evidence["qualifier"] == (None if profile == "laplace" else QUALIFIER)
 
 

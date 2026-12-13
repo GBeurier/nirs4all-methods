@@ -8,6 +8,10 @@ import numpy as np
 UNIT_ROUNDOFF = 2**-53
 EXACT_CHANNEL_LIMIT = 4096
 QUALIFIER = "conditioning-limited"
+# Largest relative allowance the conditioning budget may grant: the binary32
+# storage rtol of the strict budget. Beyond it, 4 kappa u no longer separates
+# a rounding-limited agreement from a difference of the order of the signal.
+RELATIVE_ALLOWANCE_CAP = 1e-6
 
 
 def whittaker_condition(
@@ -140,6 +144,7 @@ def conditioning_budget(
         "weights_source": "unavailable",
         "achievable_accuracy": None,
         "tol_cond": None,
+        "allowance_capped": None,
         "qualifier": None,
     }
 
@@ -179,7 +184,10 @@ def conditioning_budget(
         result["achievable_accuracy"] = accuracy
         input_norm = inputs.get("input_max_abs")
         if input_norm is not None and math.isfinite(input_norm) and input_norm >= 0:
-            tol = 4 * accuracy * max(input_norm, float(np.abs(b).max()))
+            scale = max(input_norm, float(np.abs(b).max()))
+            allowance = 4 * accuracy
+            result["allowance_capped"] = allowance > RELATIVE_ALLOWANCE_CAP
+            tol = min(allowance, RELATIVE_ALLOWANCE_CAP) * scale
             if math.isfinite(tol):
                 result["tol_cond"] = tol
     return result
