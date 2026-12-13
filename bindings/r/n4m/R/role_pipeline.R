@@ -136,9 +136,10 @@
   roles[length(roles)] == 4L
 }
 
-.n4m_role_op <- function(object, newdata, kind) {
+.n4m_role_op <- function(object, newdata, kind, external_parameter = NULL) {
   x <- .n4m_role_x(newdata)
-  .Call("r_n4m_role_pipeline_op", .n4m_role_pointer(object), x$X, x$names, kind,
+  inputs <- .n4m_fit_inputs(x$X, list(external_parameter = external_parameter))
+  .Call("r_n4m_role_pipeline_op", .n4m_role_pointer(object), x$X, x$names, kind, inputs,
         PACKAGE = "n4m")
 }
 
@@ -146,7 +147,7 @@
 #'
 #' \code{n4m_role_pipeline()} builds a trained linear recipe of catalog
 #' estimators: sample filters (training rows only), transformers and selectors,
-#' then one regressor or classifier. The recipe is validated natively (role
+#' then an optional regressor or classifier. The recipe is validated natively (role
 #' order, final step, parameters). \code{n4m_estimator_fit()} fits every step
 #' natively: \code{y} holds responses for a final regressor (a vector or a
 #' matrix, one row per sample) or class labels for a final classifier; steps
@@ -171,7 +172,7 @@
 #'   Optional fit inputs, routed natively to the steps that declare them.
 #' @param external_parameter Optional measured value per row (ABI 2.28; the
 #'   external d of EPO), routed to the steps that declare it: at fit one per
-#'   row of \code{X}; at \code{n4m_estimator_transform()} one per new row.
+#'   row of \code{X}; at transform or predict one per new row.
 #'   Regression-mode EPO applies the same fitted projection in either case.
 #' @param draws Optional recorded random draws (ABI 2.29): a list of numeric
 #'   vectors, one record per random call, routed to the one step that
@@ -269,17 +270,19 @@ n4m_estimator_fit.n4m_role_pipeline <- function(object, X, y = NULL, sample_weig
 #' @rdname n4m_role_pipeline
 #' @export
 predict.n4m_role_pipeline <- function(object, newdata, type = c("class", "prob", "decision"),
-                                      ...) {
+                                      ..., external_parameter = NULL) {
+  if (...length()) stop("unexpected prediction input", call. = FALSE)
   .n4m_role_pointer(object)
   if (!.n4m_role_classifier(object)) {
-    out <- .n4m_role_op(object, newdata, 0L)
+    out <- .n4m_role_op(object, newdata, 0L, external_parameter)
     return(if (isTRUE(object$state$y_vector) && ncol(out) == 1L) out[, 1L] else out)
   }
   type <- match.arg(type)
   if (type == "class") {
-    return(.n4m_label_values(.n4m_role_op(object, newdata, 4L), object$state$levels))
+    labels <- .n4m_role_op(object, newdata, 4L, external_parameter)
+    return(.n4m_label_values(labels, object$state$levels))
   }
-  out <- .n4m_role_op(object, newdata, if (type == "prob") 3L else 2L)
+  out <- .n4m_role_op(object, newdata, if (type == "prob") 3L else 2L, external_parameter)
   classes <- object$state$info$classes
   colnames(out) <- .n4m_label_text(
     if (is.null(object$state$levels)) classes else object$state$levels[classes + 1])
@@ -289,11 +292,8 @@ predict.n4m_role_pipeline <- function(object, newdata, type = c("class", "prob",
 #' @rdname n4m_role_pipeline
 #' @export
 n4m_estimator_transform.n4m_role_pipeline <- function(object, X, external_parameter = NULL, ...) {
-  if (is.null(external_parameter)) return(.n4m_role_op(object, X, 1L))
-  x <- .n4m_role_x(X)
-  inputs <- .n4m_fit_inputs(x$X, list(external_parameter = external_parameter))
-  .Call("r_n4m_role_pipeline_transform_inputs", .n4m_role_pointer(object), x$X, x$names, inputs,
-        PACKAGE = "n4m")
+  if (...length()) stop("unexpected transform input", call. = FALSE)
+  .n4m_role_op(object, X, 1L, external_parameter)
 }
 
 #' @rdname n4m_role_pipeline

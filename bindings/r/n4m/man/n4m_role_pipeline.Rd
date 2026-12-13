@@ -21,7 +21,8 @@ n4m_role_pipeline(steps)
   X_target = NULL, fold_ids = NULL, external_parameter = NULL, draws = NULL,
   ...)
 
-\method{predict}{n4m_role_pipeline}(object, newdata, type = c("class", "prob", "decision"), ...)
+\method{predict}{n4m_role_pipeline}(object, newdata, type = c("class", "prob", "decision"), ...,
+  external_parameter = NULL)
 
 \method{n4m_estimator_transform}{n4m_role_pipeline}(object, X, external_parameter = NULL, ...)
 
@@ -59,7 +60,7 @@ fit inputs, routed natively to the steps that declare them.}
 
 \item{external_parameter}{Optional measured value per row (ABI 2.28; the
 external d of EPO), routed to the steps that declare it: at fit one per
-row of \code{X}; at \code{n4m_estimator_transform()} one per new row.
+row of \code{X}; at transform or predict one per new row.
 Regression-mode EPO applies the same fitted projection in either case.}
 
 \item{draws}{Optional recorded random draws (ABI 2.29): a list of numeric
@@ -127,7 +128,7 @@ pipeline refuses a recipe with a non-affine predictive step.
 \description{
 \code{n4m_role_pipeline()} builds a trained linear recipe of catalog
 estimators: sample filters (training rows only), transformers and selectors,
-then one regressor or classifier. The recipe is validated natively (role
+then an optional regressor or classifier. The recipe is validated natively (role
 order, final step, parameters). \code{n4m_estimator_fit()} fits every step
 natively: \code{y} holds responses for a final regressor (a vector or a
 matrix, one row per sample) or class labels for a final classifier; steps
