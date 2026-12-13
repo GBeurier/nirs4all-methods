@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 #
-# Variable selection wrappers (tier 1). All selectors return either:
-#   - a list with `selected_indices` (1-based after the C-side conversion
-#     done here), `scores` (when applicable), `best_rmse` (when applicable)
+# Variable selection. The rankers below score an already-fitted model handle.
+# The portable *_select names (legacy_selectors_generated.R) fit their catalog
+# selector role through the generic estimator roles (.n4m_legacy_select).
 
 #' VIP (Variable Importance in Projection) ranker.
 #'
@@ -61,80 +61,48 @@ selectivity_ratio_select <- function(model, X, top_k) {
   res
 }
 
-#' SPA — Successive Projections Algorithm.
-#'
-#' The algorithm of the authors' `spa.m` (Araujo et al. 2001, with the
-#' variable elimination of Galvao et al. 2008): projection chains from every
-#' start variable, chain prefix and start chosen by the leave-one-out PRESS of
-#' an MLR, then elimination of the least relevant variables while the PRESS
-#' stays below the F-test bound (alpha = 0.25).
-#'
-#' @param X Numeric matrix of predictors (rows = samples, cols = features).
-#' @param Y Numeric vector or one-column matrix of responses.
-#' @param m_min Integer >= 1. Smallest number of variables.
-#' @param m_max Integer >= 0. Largest number of variables; 0 selects
-#'   `min(nrow(X) - 2, ncol(X))`.
-#' @param autoscaling Logical. Divide each column by its standard deviation
-#'   before the projections (the columns are always centred).
-#' @param elimination Logical. Apply the elimination phase.
-#' @return A list with `press_scree`, `press_critical`, `n_selected` and
-#'   `selected_indices` (1-based, ascending).
-#' @export
-spa_select <- function(X, Y, m_min = 1L, m_max = 0L, autoscaling = FALSE,
-                       elimination = TRUE) {
-  xy <- .coerce_xy(X, Y)
-  res <- .Call("r_n4m_spa_select",
-                xy$X, xy$Y,
-                as.integer(m_min), as.integer(m_max),
-                as.logical(autoscaling), as.logical(elimination),
-                PACKAGE = "n4m")
-  if (!is.null(res$selected_indices))
-    res$selected_indices <- as.integer(res$selected_indices) + 1L
-  res
+# Fits the catalog selector role of a portable *_select name. `values` holds
+# the entry point's arguments; NULL ones take the role default. Enumerated
+# arguments take a choice label or its integer code (zero-based position in
+# the role's choices). Returns the role fit result with 1-based
+# selected_indices.
+.n4m_legacy_select <- function(name, X, Y, values) {
+  spec <- .n4m_legacy_selectors[[name]]
+  values <- values[!vapply(values, is.null, logical(1))]
+  missing_required <- setdiff(spec$required, names(values))
+  if (length(missing_required)) {
+    stop(name, " requires explicit ", paste(missing_required, collapse = ", "), call. = FALSE)
+  }
+  X <- .n4m_as_matrix(X)
+  params <- list()
+  for (arg in names(values)) {
+    param <- spec$arguments[[arg]]
+    choices <- spec$choices[[param]]
+    params[[param]] <- if (is.null(choices)) values[[arg]] else
+      .n4m_select_label(arg, values[[arg]], choices)
+  }
+  if (spec$plan) {
+    if (nrow(X) < 4L) stop("selector validation plan requires at least 4 samples", call. = FALSE)
+    params$cv <- min(3L, nrow(X) %/% 2L)
+  }
+  fitted <- n4m_estimator_fit(
+    .n4m_estimator(spec$method_id, .n4m_method_roles[[spec$method_id]], params), X, Y)
+  out <- n4m_fit_result(fitted)
+  if (is.null(out)) out <- list()
+  for (entry in intersect(setdiff(.n4m_legacy_index_entries, "selected_indices"), names(out))) {
+    out[[entry]] <- out[[entry]] + 1L
+  }
+  out$selected_indices <- n4m_selected_indices(fitted)
+  out
 }
 
-#' CARS — Competitive Adaptive Reweighted Sampling (libPLS 1.95 carspls).
-#'
-#' @param n_components Integer. Maximum number of PLS components.
-#' @param n_folds Integer >= 2. Number of cross-validation folds.
-#' @param pretreatment \code{"center"} or \code{"autoscaling"} of X and y.
-#' @param n_runs Integer >= 2. Number of sampling runs.
-#' @param lv_rule Number of components of each subset's RMSECV:
-#'   \code{"one_sd"} (the smallest within one standard deviation of the
-#'   minimum) or \code{"minimum"}.
-#' @param cv_order Row order of the cross-validation folds: \code{"sorted"}
-#'   (by y), \code{"random"} or \code{"original"}.
-#' @param seed Non-negative integer seed of the SplitMix64 draws.
-#' @param X Numeric matrix of predictors (rows = samples, cols = features).
-#' @param Y Numeric matrix or vector of responses, with one row per sample.
-#' @return A named list of the native result entries; \code{selected_indices}
-#'   (1-based) is the selection.
-#' @export
-cars_select <- function(X, Y, n_components = 2L, n_folds = 5L,
-                         pretreatment = c("center", "autoscaling"), n_runs = 50L,
-                         lv_rule = c("one_sd", "minimum"),
-                         cv_order = c("sorted", "random", "original"), seed = 0L) {
-    n4m_method("cars_select", X, Y, n_components,
-                   params = list(n_folds = as.integer(n_folds),
-                                  pretreatment = .n4m_select_code(
-                                      pretreatment, c("center", "autoscaling")),
-                                  n_runs = as.integer(n_runs),
-                                  lv_rule = .n4m_select_code(lv_rule, c("one_sd", "minimum")),
-                                  cv_order = .n4m_select_code(
-                                      cv_order, c("sorted", "random", "original")),
-                                  seed = as.numeric(seed)))
-}
-
-# Integer code (0-based position in `choices`) of an enumerated selector
-# parameter given by name; the first element of a default vector is used.
-.n4m_select_code <- function(value, choices) {
-    name <- deparse(substitute(value))
-    if (is.numeric(value) && length(value) == 1L && value %in% (seq_along(choices) - 1L)) {
-        return(as.integer(value))
-    }
-    if (!is.character(value) || length(value) < 1L || !(value[[1L]] %in% choices)) {
-        stop(sprintf("%s must be one of %s", name,
-                     paste0('"', choices, '"', collapse = ", ")), call. = FALSE)
-    }
-    as.integer(match(value[[1L]], choices) - 1L)
+# A choice label, or the label at an integer code (zero-based position).
+.n4m_select_label <- function(name, value, choices) {
+  if (is.numeric(value) && length(value) == 1L && !is.na(value) &&
+      value %in% (seq_along(choices) - 1L)) {
+    return(choices[[value + 1L]])
+  }
+  if (is.character(value) && length(value) == 1L && value %in% choices) return(value)
+  stop(sprintf("%s must be one of %s or its integer code", name,
+               paste0('"', choices, '"', collapse = ", ")), call. = FALSE)
 }

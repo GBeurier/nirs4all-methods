@@ -35,7 +35,8 @@ y_labels, alpha_thresholds, ...).}
 }
 \value{
 A named list with the MethodResult arrays + scalars. Index
-  fields (`selected_indices`, `selected_intervals`, ...) are 1-based.
+  fields (`selected_indices`, `selected_intervals`, ...) are 1-based. A
+`*_select` name returns the value of its portable selector.
 }
 \description{
 Low-level n4m method dispatcher.
@@ -53,13 +54,12 @@ Fit/producer branches (37; not all support out-of-sample prediction):
   "missing_aware_nipals" "mb_pls" "lw_pls" "pls_lda" "pls_logistic"
   "ridge" "aom_preprocess" "aom_pls" "pop_pls"
 
-Selectors (25): "spa_select" "cars_select" "interval_select"
-  "stability_select" "uve_select" "random_frog_select" "scars_select"
-  "ga_select" "pso_select" "vissa_select" "shaving_select"
-  "bve_select" "t2_select" "wvc_select" "wvc_threshold_select"
-  "emcuve_select" "randomization_select" "bipls_select"
-  "sipls_select" "rep_select" "ipw_select" "st_select" "iriv_select"
-  "irf_select" "vip_spa_select"
+Selectors: every portable "*_select" name of
+  \code{\link{n4m_legacy_selectors}} (for example "cars_select") fits its catalog
+  selector role through the generic estimator roles. \code{params} holds the
+  arguments of that function and \code{n_components} its component count; the
+  preprocessing flags must keep their defaults (the role defines its own
+  pretreatment).
 
 Diagnostics (2 via dispatcher):
   "approximate_press_compute" "one_se_rule_compute"

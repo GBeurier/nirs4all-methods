@@ -12,15 +12,15 @@
 # irrelevant.
 
 
-#' @rdname bipls_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_bipls <- function(...) bipls_select(...)
 
-#' @rdname bve_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_bve <- function(...) bve_select(...)
 
-#' @rdname cars_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_cars <- function(...) cars_select(...)
 
@@ -28,47 +28,47 @@ n4m_feature_select_cars <- function(...) cars_select(...)
 #' @export
 n4m_feature_select_coefficient <- function(...) coefficient_select(...)
 
-#' @rdname emcuve_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_emcuve <- function(...) emcuve_select(...)
 
-#' @rdname ga_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_ga <- function(...) ga_select(...)
 
-#' @rdname interval_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_interval <- function(...) interval_select(...)
 
-#' @rdname ipw_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_ipw <- function(...) ipw_select(...)
 
-#' @rdname irf_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_irf <- function(...) irf_select(...)
 
-#' @rdname iriv_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_iriv <- function(...) iriv_select(...)
 
-#' @rdname pso_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_pso <- function(...) pso_select(...)
 
-#' @rdname random_frog_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_random_frog <- function(...) random_frog_select(...)
 
-#' @rdname randomization_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_randomization <- function(...) randomization_select(...)
 
-#' @rdname rep_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_rep <- function(...) rep_select(...)
 
-#' @rdname scars_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_scars <- function(...) scars_select(...)
 
@@ -76,31 +76,31 @@ n4m_feature_select_scars <- function(...) scars_select(...)
 #' @export
 n4m_feature_select_selectivity_ratio <- function(...) selectivity_ratio_select(...)
 
-#' @rdname shaving_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_shaving <- function(...) shaving_select(...)
 
-#' @rdname sipls_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_sipls <- function(...) sipls_select(...)
 
-#' @rdname spa_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_spa <- function(...) spa_select(...)
 
-#' @rdname st_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_st <- function(...) st_select(...)
 
-#' @rdname stability_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_stability <- function(...) stability_select(...)
 
-#' @rdname t2_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_t2 <- function(...) t2_select(...)
 
-#' @rdname uve_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_uve <- function(...) uve_select(...)
 
@@ -108,19 +108,19 @@ n4m_feature_select_uve <- function(...) uve_select(...)
 #' @export
 n4m_feature_select_vip <- function(...) vip_select(...)
 
-#' @rdname vip_spa_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_vip_spa <- function(...) vip_spa_select(...)
 
-#' @rdname vissa_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_vissa <- function(...) vissa_select(...)
 
-#' @rdname wvc_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_wvc <- function(...) wvc_select(...)
 
-#' @rdname wvc_threshold_select
+#' @rdname n4m_legacy_selectors
 #' @export
 n4m_feature_select_wvc_threshold <- function(...) wvc_threshold_select(...)
 

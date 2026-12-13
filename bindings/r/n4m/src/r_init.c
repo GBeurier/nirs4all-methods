@@ -47,19 +47,16 @@ SEXP r_n4m_mb_pls_fit(SEXP X, SEXP Y, SEXP n_components, SEXP block_sizes);
 SEXP r_n4m_pls_glm_fit(SEXP X, SEXP Y, SEXP n_components, SEXP poisson);
 SEXP r_n4m_mir_pls_fit(SEXP X, SEXP Y, SEXP n_components);
 
-/* r_methods.c — selectors */
+/* r_methods.c — fitted-model ranker */
 SEXP r_n4m_variable_select_rank(SEXP model_ptr, SEXP X, SEXP method, SEXP top_k);
-SEXP r_n4m_spa_select(SEXP X, SEXP Y, SEXP m_min, SEXP m_max, SEXP autoscaling,
-                      SEXP elimination);
-SEXP r_n4m_cars_select(SEXP X, SEXP Y, SEXP n_components, SEXP n_runs, SEXP seed);
 
 /* r_methods.c — diagnostics */
 SEXP r_n4m_pls_diagnostics_compute(SEXP model_ptr, SEXP X);
 SEXP r_n4m_approximate_press_compute(SEXP X, SEXP Y, SEXP max_components);
 SEXP r_n4m_pls_monitoring_run(SEXP model_ptr, SEXP X_ref, SEXP X_mon, SEXP alpha);
 
-/* r_dispatch.c — unified dispatcher (covers all method-result fits +
- * selectors + diagnostics by algo name + params list) */
+/* r_dispatch.c — unified dispatcher (covers the method-result fits +
+ * diagnostics by algo name + params list) */
 SEXP r_n4m_dispatch_fit(SEXP algo, SEXP X, SEXP Y, SEXP n_components,
                          SEXP params,
                          SEXP center_x, SEXP scale_x,
@@ -270,8 +267,6 @@ static const R_CallMethodDef callMethods[] = {
 
     /* selectors */
     {"r_n4m_variable_select_rank", (DL_FUNC)&r_n4m_variable_select_rank, 4},
-    {"r_n4m_spa_select",           (DL_FUNC)&r_n4m_spa_select,           6},
-    {"r_n4m_cars_select",          (DL_FUNC)&r_n4m_cars_select,          5},
 
     /* diagnostics */
     {"r_n4m_pls_diagnostics_compute",   (DL_FUNC)&r_n4m_pls_diagnostics_compute,   2},

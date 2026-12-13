@@ -1,5 +1,6 @@
-# Direct selectors over the published implementations (Methods 1.7.0): the
-# published parameters plus a SplitMix64 seed, through n4m_method().
+# Portable *_select selectors: each fits its catalog selector role through the
+# generic estimator roles (legacy_selectors_generated.R, generated from the
+# catalog and the public header by scripts/generate_r_roles.py).
 
 selector_data <- function() {
   set.seed(7)
@@ -74,4 +75,50 @@ testthat::test_that("EMCUVE's seeded direct and generic routes agree", {
                              tolerance = 0)
     }
   }
+})
+
+testthat::test_that("portable selector names fit their catalog selector roles", {
+  d <- selector_data()
+  specs <- n4m:::.n4m_legacy_selectors
+  testthat::expect_length(specs, 25L)
+  for (name in names(specs)) {
+    testthat::expect_true(is.function(getExportedValue("n4m", name)), info = name)
+    testthat::expect_true(startsWith(specs[[name]]$method_id, "selection."), info = name)
+  }
+  # The wrapper equals the role fit, with 1-based selected_indices.
+  legacy <- cars_select(d$X, d$y, 3L, n_folds = 3L, n_runs = 10L, seed = 5L,
+                        pretreatment = 1L)
+  role <- n4m_estimator_fit(n4m_cars(n_components = 3L, n_folds = 3L, n_runs = 10L,
+                                     seed = 5L, pretreatment = "autoscaling"), d$X, d$y)
+  testthat::expect_equal(legacy$selected_indices, n4m_selected_indices(role))
+  testthat::expect_equal(legacy$rmsecv_by_run, n4m_fit_result(role)$rmsecv_by_run)
+  # n4m_method() routes the portable names to the same fit.
+  routed <- n4m_method("cars_select", d$X, d$y, 3L,
+                       params = list(n_folds = 3L, n_runs = 10L, seed = 5L,
+                                     pretreatment = "autoscaling"))
+  testthat::expect_identical(routed$selected_indices, legacy$selected_indices)
+  testthat::expect_error(n4m_method("cars_select", d$X, d$y, 3L, params = list(top_k = 2L)),
+                         "unsupported")
+  testthat::expect_error(n4m_method("cars_select", d$X, d$y, 3L, scale_x = TRUE),
+                         "preprocessing")
+  # An internal-CV plan becomes the role cv = min(3, n %/% 2).
+  interval <- interval_select(d$X, d$y, interval_width = 3L)
+  plan <- n4m_estimator_fit(n4m_interval_select(interval_width = 3L, cv = 3L), d$X, d$y)
+  testthat::expect_equal(interval$selected_indices, n4m_selected_indices(plan))
+  # Position entries keep the historical 1-based convention.
+  frog <- random_frog_select(d$X, d$y, 2L, top_k = 4L, n_iterations = 50L, seed = 3L)
+  frog_role <- n4m_estimator_fit(n4m_random_frog(n_components = 2L, top_k = 4L,
+                                                 n_iterations = 50L, seed = 3L), d$X, d$y)
+  testthat::expect_equal(frog$variable_rank, n4m_fit_result(frog_role)$variable_rank + 1L)
+  testthat::expect_setequal(frog$variable_rank, seq_len(ncol(d$X)))
+})
+
+testthat::test_that("portable selectors refuse missing unpublished defaults and bad codes", {
+  d <- selector_data()
+  testthat::expect_error(wvc_select(d$X, d$y), "requires explicit top_k")
+  testthat::expect_error(uve_select(d$X, d$y), "requires explicit noise_seed")
+  testthat::expect_error(n4m_method("pso_select", d$X, d$y, 2L), "requires explicit seed")
+  testthat::expect_error(cars_select(d$X, d$y, pretreatment = 2L), "integer code")
+  testthat::expect_error(interval_select(d$X[1:3, ], d$y[1:3], interval_width = 3L),
+                         "at least 4 samples")
 })
