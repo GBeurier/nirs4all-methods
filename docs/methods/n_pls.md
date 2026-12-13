@@ -69,8 +69,8 @@ its predictions. The toolbox archive has SHA-256
 N-way Toolbox page](https://ucphchemometrics.com/n-way-toolbox/).
 
 The same n4m settings reproduce supervised TensorLy 0.10.0 `regression.CP_PLSR` on the
-single-response domain. TensorLy `decomposition.parafac` followed by OLS uses
-response-independent factors, a distinct procedure with no equivalent n4m Tensor PLS option.
+single-response domain. TensorLy `decomposition.parafac` followed by OLS is out of scope for
+equivalence because it first fits response-independent tensor factors.
 The in-tree NumPy NPLS control uses the same two-SVD construction.
 
 ### Sources and provenance
