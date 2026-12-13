@@ -176,6 +176,33 @@
    "magnitude": "The live test covers both sampling modes and the half-integer MC sample size."
   },
   {
+   "id": "uve-plsvarsel-single-pass",
+   "method_id": "selection.uve",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "plsVarSel",
+    "version": "0.10.0",
+    "function": "mcuve_pls",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1021/ac960321m",
+   "aspect": "iteration promised by the help",
+   "nature": "documentation-defect",
+   "announced": false,
+   "announcement": "The help describes repeated feature elimination until a stop criterion. https://cran.r-project.org/web/packages/plsVarSel/refman/plsVarSel.html#mcuve_pls",
+   "paper_rule": "Use artificial variables to define the elimination cutoff.",
+   "implemented_rule": "The package aggregates many coefficient fits once and performs one selection pass. MCUVE.threshold can replace the artificial cutoff.",
+   "native_compatibility": {
+    "profile": "plsvarsel",
+    "n_runs": "N",
+    "ratio": "ratio",
+    "stability_threshold": "MCUVE.threshold, or -1 for automatic"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "reproduction": "benchmarks/cross_binding/tests/test_mc_uve_plsvarsel_reference.py::test_mc_uve_plsvarsel_live_reference",
+   "magnitude": "The live test covers automatic and explicit cutoffs, with and without completion."
+  },
+  {
    "id": "modpoly-r-baseline-stop-rule",
    "method_id": "preprocessing.baselines.modpoly",
    "implementation": {
@@ -1016,7 +1043,7 @@
     "package": "plsVarSel",
     "version": "0.10.0",
     "function": "mcuve_pls",
-    "language": "Python"
+    "language": "R"
    },
    "cited_paper": "https://doi.org/10.1021/ac960321m",
    "aspect": "noise amplitude, calibration resampling and support completion",
@@ -1027,10 +1054,13 @@
    "implemented_rule": "mcuve_pls appends U(0,1) columns, samples calibration subsets, optimizes components by LOO PRESS within each subset and replaces any raw support of size at most ncomp+1 with its ncomp highest-stability predictors.",
    "native_compatibility": {
     "profile": "plsvarsel",
-    "min_features": -1
+    "min_features": -1,
+    "n_runs": "N",
+    "ratio": "ratio",
+    "stability_threshold": "MCUVE.threshold or -1"
    },
-   "magnitude": "With the compatibility profile, both support sets matched and the stability checks passed the equivalence budget.",
-   "reproduction": "benchmarks/cross_binding/tests/test_uve_published_reference.py::test_plsvarsel_raw_and_completed_uve",
+   "magnitude": "Three live cases match the exact raw and completed supports and their order. Maximum absolute and relative numeric errors are 7.82e-13 and 1.49e-14.",
+   "reproduction": "benchmarks/cross_binding/tests/test_mc_uve_plsvarsel_reference.py::test_mc_uve_plsvarsel_live_reference",
    "implementation_kind": "third-party",
    "compatibility_status": "reproducible-on-domain"
   },

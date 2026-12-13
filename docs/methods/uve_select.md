@@ -1,7 +1,7 @@
 # `uve_select` — UVE — Uninformative Variable Elimination
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · [Qualification](#qualification)
+ · _Parity reference_: **published reference, recorded draws** (plsVarSel::mcuve_pls)
 
 ## Description
 
@@ -26,9 +26,9 @@ Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, B. M. & 
 
 ### Mathematical principle
 
-The default `centner` profile appends low-amplitude uniform noise (default amplitude $10^{-10}$) and takes coefficient stabilities across training folds, using leave-one-out when `cv` is zero and no folds are supplied. The `plsvarsel` profile uses one uniform $[0,1)$ column per original feature and three random calibration subsets of $\lfloor 3n/4\rfloor$ rows, selecting the component count by leave-one-out PRESS within each subset. It requires a single response and generates its own subsets.
+The default `centner` profile appends low-amplitude uniform noise (default amplitude $10^{-10}$) and takes coefficient stabilities across training folds, using leave-one-out when `cv` is zero and no folds are supplied. The `plsvarsel` profile uses one uniform $[0,1)$ column per original feature and a configurable number of random calibration subsets of $\lfloor n\,\mathrm{ratio}\rfloor$ rows, selecting the component count by leave-one-out PRESS within each subset. It requires a single response and generates its own subsets.
 
-In `centner`, each variable's stability is the maximum across responses of $|\bar b|/\max(s,\epsilon)$, where $s$ is the sample standard deviation of the coefficient across fits and $\epsilon$ is machine epsilon. In the single-response `plsvarsel` profile, stability is $|\bar b|/s$ for positive sample SD and zero when $s=0$. Both profiles keep real wavelengths whose stability strictly exceeds the largest noise stability. Centner completion appends the highest-ranked remaining wavelengths to reach the requested minimum. When `min_features` is nonzero, plsvarsel replaces a raw subset of at most $A+1$ wavelengths with the top $A$, where $A=\min(k,n,p)$ for $k$ requested components, $n$ rows and $p$ real wavelengths. The generic minimum is applied after any replacement. Set `min_features=0` to keep the raw threshold result.
+In `centner`, each variable's stability is the maximum across responses of $|\bar b|/\max(s,\epsilon)$, where $s$ is the sample standard deviation of the coefficient across fits and $\epsilon$ is machine epsilon. In the single-response `plsvarsel` profile, stability is $|\bar b|/s$ for positive sample SD and zero when $s=0$. Both profiles keep real wavelengths whose stability strictly exceeds the cutoff. The cutoff is the largest noise stability unless supplied for the plsVarSel profile. Centner completion appends the highest-ranked remaining wavelengths to reach the requested minimum. When `min_features` is nonzero, plsvarsel replaces a raw subset of at most $A+1$ wavelengths with the top $A$, where $A=\min(k,n,p)$ for $k$ requested components, $n$ rows and $p$ real wavelengths. The generic minimum is applied after any replacement. Set `min_features=0` to keep the raw threshold result.
 
 ### Appropriate uses
 
@@ -42,9 +42,9 @@ The cutoff depends on the folds and on the number of artificial variables; UVE m
 
 ### Implementation
 
-The selector reports raw_selected_indices before any minimum-size completion. On the default profile, min_features=-1 completes short supports to n_components and min_features=0 returns the raw support. The plsvarsel profile also supports both raw and package-completed support and uses matched Monte Carlo calibration rows and unit-amplitude noise.
+The selector reports raw_selected_indices before any minimum-size completion. The default min_features=-1 completes short Centner supports to n_components. min_features=0 returns the raw support. For plsVarSel 0.10.0 mcuve_pls, use profile=plsvarsel, n_runs=N, ratio=ratio and stability_threshold=MCUVE.threshold (-1 for automatic). The profile appends unit-amplitude noise and tunes each calibration subset by LOO PRESS. With min_features=-1, a raw support of size at most A+1 is replaced by the top A features in descending absolute reliability, where A=min(n_components,n,p). The draw stream is one column-major noise matrix followed by one full row permutation per replicate. Cai’s noise-free reliability procedure is available as [selection.stability](stability_select.md).
 
-The published R `plsVarSel::mcuve_pls` 0.10.0 comparison uses `profile=plsvarsel` with matched unit-amplitude noise and calibration draws. It checks the raw and completed supports and the stability scores.
+The primary R `plsVarSel::mcuve_pls` 0.10.0 reference applies to the Monte Carlo profile. Replay shares the unit-amplitude noise and calibration draws and checks the raw and completed supports in package order. Three live comparisons of reliability and cutoff have max absolute 7.82e-13 and max relative 1.49e-14. The Centner jackknife remains the default. Cai et al.'s MC-UVE coefficient stability without artificial noise is exposed separately as `selection.stability`.
 
 ### Sources and provenance
 
@@ -52,9 +52,8 @@ Current implementation: [cpp/src/core/uve_selection.cpp](https://github.com/GBeu
 
 ## Qualification
 
-No published implementation verified for the Centner jackknife profile. plsVarSel mcuve_pls is a Monte Carlo compatibility reference.
-
-- Secondary: plsVarSel::mcuve_pls 0.10.0 (`equivalent-on-domain`). profile=plsvarsel on nondegenerate single-response fits, N=3, ratio=0.75, package-default threshold. Compare the raw support and the package's completed support separately.
+Primary reference: plsVarSel::mcuve_pls 0.10.0.
+profile=plsvarsel, nondegenerate numeric single response, at least three calibration rows and ratio below one. Matches stock N, ratio and MCUVE.threshold, including support order.
 
 Exact support sets and atol 1e-12 + rtol 1e-10 elementwise for numeric scores.
 `benchmarks/cross_binding/tests/test_uve_published_reference.py:test_plsvarsel_raw_and_completed_uve`
@@ -88,7 +87,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📐 **Primary** — plsVarSel::mcuve_pls (R, established-package): CRAN plsVarSel 0.10.0 with pls 2.8-5. Stock runif and sample draws are injected. The Centner jackknife default has no independently verified implementation.. Native output compared with the recorded reference draws injected.
+
+- **Parity evidence** — Exact selection and order; numeric atol 1e-12 plus rtol 1e-10. `benchmarks/cross_binding/tests/test_mc_uve_plsvarsel_reference.py:test_mc_uve_plsvarsel_live_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

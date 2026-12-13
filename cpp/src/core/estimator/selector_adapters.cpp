@@ -400,6 +400,7 @@ SelectionRule at_least(const char* name) {
 SelectionRule uve_minimum() {
     return {"min_features", [](const Params& p, std::int64_t n_features, const Selected& s) {
                 const std::int64_t v = p.get_int("min_features");
+                if (v < 0 && p.get_int("profile") == 1) return !s.empty();
                 return count(s) >= std::min(v < 0 ? p.get_int("n_components") : v, n_features);
             }, true};
 }
@@ -634,15 +635,27 @@ std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
         st = capi::uve_select(ctx, cfg, in.X, in.Y, plan,
                               compat ? 0 : i32(p.get_int("noise_features")),
                               compat ? 1.0 : p.get_double("noise_scale"), seed, draws,
-                              owned.get(), minimum != 0);
+                              owned.get(), !compat && minimum != 0);
         if (st == N4M_OK) st = draws.finish(core_ctx);
         if (st != N4M_OK) return st;
-        const std::int64_t min_features = p.get_int("min_features") < 0
-                                              ? p.get_int("n_components")
-                                              : p.get_int("min_features");
+        const auto requested = p.get_int("n_components");
+        const auto components = compat ? std::min({requested, in.X->rows, in.X->cols}) : requested;
+        const std::int64_t min_features = minimum < 0 ? components : minimum;
         auto& result = *owned;
         auto& selected = result.int64_arrays["selected_indices"];
-        if (static_cast<std::int64_t>(selected.size()) >= min_features) {
+        const double cutoff = p.get_double("stability_threshold");
+        if (compat && cutoff >= 0.0) {
+            const auto& scores = result.double_arrays.at("real_stability_scores");
+            selected.clear();
+            for (std::size_t j = 0; j < scores.size(); ++j) {
+                if (scores[j] > cutoff) selected.push_back(static_cast<std::int64_t>(j));
+            }
+            result.set_int64_vector("raw_selected_indices", selected);
+            result.set_scalar("noise_threshold", cutoff);
+            result.set_scalar("selected_count", static_cast<double>(selected.size()));
+        }
+        const bool package_fallback = compat && minimum != 0 && count(selected) <= components + 1;
+        if (!package_fallback && count(selected) >= min_features) {
             *out = owned.release();
             return N4M_OK;
         }
@@ -662,6 +675,9 @@ std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
         };
         std::stable_sort(order.begin(), order.end(),
                          [&](std::int64_t a, std::int64_t b) { return score(a) > score(b); });
+        if (package_fallback) {
+            selected.assign(order.begin(), order.begin() + components);
+        }
         for (std::int64_t j : order) {
             if (static_cast<std::int64_t>(selected.size()) >= min_features) break;
             if (std::find(selected.begin(), selected.end(), j) == selected.end()) {
@@ -680,8 +696,13 @@ std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
             if (status != N4M_OK) return status;
             PlanPtr plan;
             if (p.get_int("profile") == 1) {
-                if (in.fold_ids != nullptr || p.get_int("cv") != 0 || in.X->rows < 4) {
-                    set_error(ctx, "the plsvarsel profile requires at least four rows and uses its own calibration subsets");
+                const auto n = in.X->rows;
+                const auto calibration = static_cast<std::int64_t>(
+                    std::floor(static_cast<double>(n) * p.get_double("ratio")));
+                if (in.fold_ids != nullptr || p.get_int("cv") != 0 ||
+                    calibration < 3 || calibration >= n || in.Y->cols != 1) {
+                    set_error(ctx, "the plsvarsel UVE profile needs one response, at least three "
+                                   "calibration rows and its own calibration subsets");
                     return N4M_ERR_INVALID_ARGUMENT;
                 }
                 status = n4m_config_set_rng_kind(cfg.get(), N4M_RNG_MT_R);
@@ -690,14 +711,12 @@ std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
                 status = n4m_validation_plan_create(&raw);
                 if (status != N4M_OK) return status;
                 plan.reset(raw);
-                const auto n = in.X->rows;
                 status = n4m_validation_plan_set_n_samples(raw, n);
-                const auto calibration = n - (n / 4 + (n % 4 != 0));
                 // Only the fold count and calibration size are used by MCUVE;
                 // its sampled permutations supply the actual row identities.
                 std::vector<std::int64_t> rows(static_cast<std::size_t>(n));
                 std::iota(rows.begin(), rows.end(), 0);
-                for (int i = 0; i < 3 && status == N4M_OK; ++i) {
+                for (std::int64_t i = 0; i < p.get_int("n_runs") && status == N4M_OK; ++i) {
                     status = n4m_validation_plan_add_fold(raw, rows.data(), calibration,
                                                           rows.data() + calibration, n - calibration);
                 }

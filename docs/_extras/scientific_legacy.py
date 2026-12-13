@@ -1953,7 +1953,20 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                             'subset, and reports both `selected_indices_best_error` (smallest CV '
                             'RMSE) and `selected_indices_min_set` (fewest variables, then CV-RMSE '
                             'tie-break).'},
- 'uve_select': {'implementation': 'The selector reports raw_selected_indices before any minimum-size completion. On the default profile, min_features=-1 completes short supports to n_components and min_features=0 returns the raw support. The plsvarsel profile also supports both raw and package-completed support and uses matched Monte Carlo calibration rows and unit-amplitude noise.',
+ 'uve_select': {'implementation': 'The selector reports raw_selected_indices before any '
+                                  'minimum-size completion. The default min_features=-1 completes '
+                                  'short Centner supports to n_components. min_features=0 returns '
+                                  'the raw support. For plsVarSel 0.10.0 mcuve_pls, use '
+                                  'profile=plsvarsel, n_runs=N, ratio=ratio and '
+                                  'stability_threshold=MCUVE.threshold (-1 for automatic). '
+                                  'The profile appends unit-amplitude noise and tunes each '
+                                  'calibration subset by LOO PRESS. With min_features=-1, a raw '
+                                  'support of size at most A+1 is replaced by the top A features '
+                                  'in descending absolute reliability, where A=min(n_components,n,p). '
+                                  'The draw stream is one column-major noise matrix followed by '
+                                  'one full row permutation per replicate. '
+                                  'Cai’s noise-free reliability procedure is available as '
+                                  '[selection.stability](stability_select.md).',
                    'paper': 'Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, '
                          'B. M. & Sterna, C. (1996). *Elimination of uninformative variables for '
                          'multivariate calibration*. Analytical Chemistry 68(21), 3851–3858. '

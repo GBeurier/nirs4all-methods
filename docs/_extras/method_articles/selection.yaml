@@ -786,7 +786,8 @@ selection.uve:
     The default `centner` profile appends low-amplitude uniform noise (default amplitude $10^{-10}$)
     and takes coefficient stabilities across training folds, using leave-one-out when `cv` is zero
     and no folds are supplied. The `plsvarsel` profile uses one uniform $[0,1)$ column per original
-    feature and three random calibration subsets of $\lfloor 3n/4\rfloor$ rows, selecting the
+    feature and a configurable number of random calibration subsets of
+    $\lfloor n\,\mathrm{ratio}\rfloor$ rows, selecting the
     component count by leave-one-out PRESS within each subset. It requires a single response and
     generates its own subsets.
   mathematics: >-
@@ -794,8 +795,9 @@ selection.uve:
     $|\bar b|/\max(s,\epsilon)$, where $s$ is the sample standard deviation of the coefficient
     across fits and $\epsilon$ is machine epsilon. In the single-response
     `plsvarsel` profile, stability is $|\bar b|/s$ for positive sample SD and zero when $s=0$.
-    Both profiles keep real wavelengths whose stability strictly exceeds the largest noise
-    stability. Centner completion appends the highest-ranked remaining wavelengths to reach
+    Both profiles keep real wavelengths whose stability strictly exceeds the cutoff.
+    The cutoff is the largest noise stability unless supplied for the plsVarSel profile.
+    Centner completion appends the highest-ranked remaining wavelengths to reach
     the requested minimum. When `min_features` is nonzero, plsvarsel replaces a raw subset
     of at most $A+1$ wavelengths with the top $A$, where $A=\min(k,n,p)$ for $k$ requested
     components, $n$ rows and $p$ real wavelengths. The generic minimum is applied after
@@ -809,10 +811,17 @@ selection.uve:
     profile: Coefficient stability and noise-threshold convention used to screen wavelengths.
     cv: Number of folds in `centner`, with zero selecting leave-one-out in the absence of supplied folds. `plsvarsel` requires zero.
     noise_scale: Upper bound of the uniform artificial noise in `centner`. `plsvarsel` fixes the bound at one.
+    n_runs: Number of calibration resamples in the plsVarSel profile.
+    ratio: Fraction of rows drawn without replacement per plsVarSel replicate.
+    stability_threshold: In the plsVarSel profile, a nonnegative reliability cutoff or minus one for the maximum artificial stability.
   reference_notes: >-
-    The published R `plsVarSel::mcuve_pls` 0.10.0 comparison uses `profile=plsvarsel` with matched
-    unit-amplitude noise and calibration draws. It checks the raw and completed supports and
-    the stability scores.
+    The primary R `plsVarSel::mcuve_pls` 0.10.0 reference applies to the Monte Carlo profile.
+    Replay shares the unit-amplitude noise and calibration draws and checks the raw and
+    completed supports in package order. Three live comparisons of reliability and
+    cutoff have max absolute 7.82e-13 and max relative 1.49e-14. The Centner jackknife
+    remains the default.
+    Cai et al.'s MC-UVE coefficient stability without artificial noise is exposed separately
+    as `selection.stability`.
   validation: >-
     The cutoff depends on the folds and on the number of artificial variables; UVE must be rerun inside
     each validation fold.

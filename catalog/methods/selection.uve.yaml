@@ -18,9 +18,9 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
+  divergence_id: "uve-plsvarsel-noise-and-completion"
   references:
-    - library: "plsVarSel"
+    - library: "plsVarSel (primary on the Monte Carlo compatibility domain)"
       version: "0.10.0"
       function: "mcuve_pls"
       doi_or_url: "https://cran.r-project.org/package=plsVarSel"
@@ -29,11 +29,19 @@ parity:
     - id: "plsvarsel_compatibility_v1"
       operation: "fit"
       kind: "analytic_witness"
-      reference: "Secondary comparison to plsVarSel 0.10.0 mcuve_pls (profile=plsvarsel)."
+      reference: "Published comparison to plsVarSel 0.10.0 mcuve_pls (profile=plsvarsel)."
       scenario: "Nondegenerate single-response band designs with recorded unit-scale noise and calibration draws."
       output: "Raw and completed supports, stability scores and noise threshold."
       metric: "Exact support sets and atol 1e-12 + rtol 1e-10 elementwise for numeric scores."
       test: "benchmarks/cross_binding/tests/test_uve_published_reference.py:test_plsvarsel_raw_and_completed_uve"
+    - id: "plsvarsel_mc_uve_recorded_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "plsVarSel 0.10.0 mcuve_pls with stock runif and sample calls recorded."
+      scenario: "Single-response fits with different replicate counts, calibration ratios and explicit or automatic cutoffs."
+      output: "Real and artificial reliability, cutoff, raw support and completed support in package order."
+      metric: "Exact selection and order; numeric atol 1e-12 plus rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_mc_uve_plsvarsel_reference.py:test_mc_uve_plsvarsel_live_reference"
 bench:
   bench_id: "selection.uve"
   registry_entry: null
@@ -49,16 +57,19 @@ notes: |
   responses of absolute mean coefficient divided by sample SD floored at machine epsilon.
   raw_selected_indices reports the threshold decision before completion, including an empty
   support. min_features=-1 completes Centner support to n_components with the highest
-  stability scores, and min_features=0 preserves the raw support. The secondary
-  profile=plsvarsel uses unit-amplitude noise, three random calibration subsets of
-  floor(0.75 n) rows and LOO PRESS to choose the component count within each subset. It
+  stability scores, and min_features=0 preserves the raw support. The primary compatibility reference
+  profile=plsvarsel uses unit-amplitude noise, n_runs random calibration subsets of
+  floor(ratio times n) rows and LOO PRESS to choose the component count within each subset.
+  stability_threshold=-1 uses the largest artificial reliability, and a nonnegative value
+  supplies the cutoff directly. It
   assigns zero stability when the sample SD is zero. When min_features is nonzero, it falls
   back to the top A features if the raw support has at most A+1 features, where A=min(k,n,p)
   for k requested components, n rows and p variables. The generic minimum then applies.
   This compatibility profile takes
-  one column-major noise record followed by three row permutations. Both raw and
+  one column-major noise record followed by n_runs row permutations. Both raw and
   completed supports and the stability scores are compared with plsVarSel 0.10.0.
-  No published implementation has been verified for the Centner profile.
+  No published implementation has been verified for the Centner profile. Cai et al.'s
+  noise-free Monte Carlo reliability is already exposed by selection.stability.
 c_surface:
   - "n4m_feature_selection_uve_select_v2"
   - "n4m_feature_selection_uve_select"
@@ -101,6 +112,22 @@ estimator:
       type: "enum"
       default: "centner"
       choices: "[centner, plsvarsel]"
+      elided: true
+    - name: "n_runs"
+      type: "int"
+      default: 3
+      min: 2
+      elided: true
+    - name: "ratio"
+      type: "double"
+      default: 0.75
+      min: 0.0
+      max: 1.0
+      elided: true
+    - name: "stability_threshold"
+      type: "double"
+      default: -1.0
+      min: -1.0
       elided: true
 fq_name: "n4m.feature_selection.wrapper.uve"
 leaf: "uve"

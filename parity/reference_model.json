@@ -4689,25 +4689,21 @@
   },
   "selection.uve": {
    "stochastic": true,
-   "primary": null,
-   "secondaries": [
-    {
-     "id": "r-plsvarsel-uve",
-     "language": "R",
-     "implementation": "plsVarSel::mcuve_pls",
-     "version": "0.10.0",
-     "match": [],
-     "evidence": "campaign",
-     "status": "equivalent-on-domain",
-     "draws": "injection-required",
-     "domain": "profile=plsvarsel on nondegenerate single-response fits, N=3, ratio=0.75, package-default threshold. Compare the raw support and the package's completed support separately."
-    }
-   ],
+   "primary": {
+    "id": "r-plsvarsel-uve",
+    "language": "R",
+    "implementation": "plsVarSel::mcuve_pls",
+    "basis": "established-package",
+    "version": "0.10.0",
+    "draws": "injection-required",
+    "domain": "profile=plsvarsel, nondegenerate numeric single response, at least three calibration rows and ratio below one. Matches stock N, ratio and MCUVE.threshold, including support order.",
+    "provenance": "CRAN plsVarSel 0.10.0 with pls 2.8-5. Stock runif and sample draws are injected. The Centner jackknife default has no independently verified implementation."
+   },
+   "secondaries": [],
    "selection_outputs": [
     "selected_set",
     "scores"
-   ],
-   "no_reference": "No published implementation verified for the Centner jackknife profile. plsVarSel mcuve_pls is a Monte Carlo compatibility reference."
+   ]
   },
   "selection.variable_select": {
    "stochastic": false,
