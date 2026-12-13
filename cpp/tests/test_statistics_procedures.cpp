@@ -642,6 +642,7 @@ void test_hdbscan(n4m_context_t* ctx) {
     CHECK(n4m_params_set_int(params.p, "min_cluster_size", 6) == N4M_OK);
     CHECK(n4m_params_set_int(params.p, "min_samples", 4) == N4M_OK);
     CHECK(n4m_params_set_enum(params.p, "selection_method", "leaf") == N4M_OK);
+    n4m_method_result_s expected_result;
     auto direct_run = [&](int64_t min_cluster_size, int64_t min_samples, int32_t method,
                           int32_t single, Outcome& expected_out) {
         std::vector<int64_t> labels(n), parent(n), size(n), tree_label(n);
@@ -658,26 +659,25 @@ void test_hdbscan(n4m_context_t* ctx) {
         persistence.resize(static_cast<size_t>(clusters));
         for (auto* v : {&parent, &size, &tree_label}) v->resize(static_cast<size_t>(nodes));
         for (auto* v : {&birth, &death, &stability}) v->resize(static_cast<size_t>(nodes));
-        auto r = std::make_unique<n4m_method_result_s>();
-        r->set_int64_vector("labels", labels);
-        r->set_double_matrix("membership", membership, n, 1);
-        r->set_double_matrix("outlier_scores", outlier, n, 1);
-        r->set_scalar("n_clusters", static_cast<double>(clusters));
-        r->set_double_matrix("persistence", persistence, clusters, 1);
-        r->set_scalar("n_tree_nodes", static_cast<double>(nodes));
-        r->set_int64_vector("tree_parent", parent);
-        r->set_int64_vector("tree_size", size);
-        r->set_int64_vector("tree_label", tree_label);
-        r->set_double_matrix("tree_lambda_birth", birth, nodes, 1);
-        r->set_double_matrix("tree_lambda_death", death, nodes, 1);
-        r->set_double_matrix("tree_stability", stability, nodes, 1);
-        expected_out.result.reset(r.release());
+        expected_result = {};
+        expected_result.set_int64_vector("labels", labels);
+        expected_result.set_double_matrix("membership", membership, n, 1);
+        expected_result.set_double_matrix("outlier_scores", outlier, n, 1);
+        expected_result.set_scalar("n_clusters", static_cast<double>(clusters));
+        expected_result.set_double_matrix("persistence", persistence, clusters, 1);
+        expected_result.set_scalar("n_tree_nodes", static_cast<double>(nodes));
+        expected_result.set_int64_vector("tree_parent", parent);
+        expected_result.set_int64_vector("tree_size", size);
+        expected_result.set_int64_vector("tree_label", tree_label);
+        expected_result.set_double_matrix("tree_lambda_birth", birth, nodes, 1);
+        expected_result.set_double_matrix("tree_lambda_death", death, nodes, 1);
+        expected_result.set_double_matrix("tree_stability", stability, nodes, 1);
     };
     Outcome expected;
     direct_run(6, 4, 1, 0, expected);
     CHECK(expected.status == N4M_OK);
     const Outcome o = run_role(ctx, id, &params, in);
-    CHECK(o.status == N4M_OK && same_result(*expected.result, *o.result));
+    CHECK(o.status == N4M_OK && same_result(expected_result, *o.result));
     CHECK(o.result->scalars.at("n_clusters") == 2.0);
     check_repeatable(ctx, id, &params, in, points, n, 2, o);
     check_input_contract(ctx, id, &params, in, std::vector<int64_t>(n, 0));
@@ -687,11 +687,11 @@ void test_hdbscan(n4m_context_t* ctx) {
     CHECK(n4m_params_set_int(unset.p, "min_cluster_size", 7) == N4M_OK);
     direct_run(7, 7, 0, 0, expected);
     const Outcome u = run_role(ctx, id, &unset, in);
-    CHECK(u.status == N4M_OK && same_result(*expected.result, *u.result));
+    CHECK(u.status == N4M_OK && same_result(expected_result, *u.result));
     // The defaults: min_cluster_size 5, min_samples 5, EOM, no single cluster.
     direct_run(5, 5, 0, 0, expected);
     const Outcome d = run_role(ctx, id, nullptr, in);
-    CHECK(d.status == N4M_OK && same_result(*expected.result, *d.result));
+    CHECK(d.status == N4M_OK && same_result(expected_result, *d.result));
     // min_samples above the number of rows: the kernel's refusal.
     ParamsHandle many;
     make_params(ctx, id, many);
