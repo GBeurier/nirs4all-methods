@@ -1263,8 +1263,8 @@
     "implementation": "mdatools::pls and predict.pls (PLS diagnostics)",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Centered X and Y, equal scaling flags, one to three components. Calibration and independent held-out rows. DModX is derived from package Q under the Methods calibration normalization.",
-    "provenance": "mdatools 0.15.0 SIMPLS and its X decomposition. Max absolute 1.07e-13, max relative 1.46e-14 on named outputs."
+    "domain": "Single-response fits with centered X and Y, equal scaling flags and one to three components. Calibration and independent held-out rows. DModX is derived from package Q under the Methods calibration normalization.",
+    "provenance": "R mdatools 0.15.0 SIMPLS and its X decomposition compared with native NIPALS. Max absolute 1.07e-13, max relative 1.46e-14 on named outputs."
    },
    "secondaries": [
     {
@@ -1275,12 +1275,9 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "Uncentered SIMPLS score distances use the fitted score second moment divided by n-1. Set residual_scale=orthogonal_distance for the square root of Q on centered held-out rows.",
+     "domain": "Single-response native NIPALS and mdatools SIMPLS. For uncentered, unscaled T2 set center_x=false, center_y=false, scale_x=false, scale_y=false and score_scale=uncentered_second_moment. Set residual_scale=orthogonal_distance for the square root of Q on centered held-out rows.",
      "note": "Uncentered T2 maximum absolute 6.22e-15. Both raw orthogonal-distance checks within the common budget.",
      "version": "0.15.0",
-     "native_compatibility": {
-      "score_scale": "uncentered_second_moment"
-     },
      "register_ids": [
       "pls-diagnostics-mdatools-uncentered-t2",
       "pls-diagnostics-mdatools-dmodx"
@@ -1296,8 +1293,8 @@
     "implementation": "mdatools::pls and predict.pls (empirical PLS limits)",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Centered X and Y, equal scaling flags, one to three components and independent monitoring rows. Type-7 empirical limits are applied to the package calibration distances.",
-    "provenance": "mdatools 0.15.0 SIMPLS supplies the calibration and held-out geometry. stats::quantile(type=7) supplies Methods empirical phase-one limits. Four cells passed for tail probabilities 0.01, 0.05 and 0.10."
+    "domain": "Single-response fits with centered X and Y, equal scaling flags, one to three components and independent monitoring rows. Type-7 empirical limits are applied to the package calibration distances.",
+    "provenance": "R mdatools 0.15.0 SIMPLS supplies the calibration and held-out geometry for comparison with native NIPALS. stats::quantile(type=7) supplies Methods empirical phase-one limits. Four cells passed for tail probabilities 0.01, 0.05 and 0.10."
    },
    "secondaries": [
     {
@@ -1308,13 +1305,9 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "Matched SIMPLS fits and stock extremes limits. The four limit types are qualified on the centered, unscaled two-component cell at alpha=0.05.",
+     "domain": "Single-response native NIPALS and mdatools SIMPLS. The four stock extremes-limit types (ddmoments, ddrobust, chisq and jm) are qualified on the centered, unscaled two-component case at alpha=0.05 with score_scale=centered_variance. The separate uncentered, unscaled T2 comparison uses score_scale=uncentered_second_moment.",
      "note": "Maximum absolute 2.49e-14 across stock limits and alarms. Uncentered T2 maximum absolute 1.07e-14.",
      "version": "0.15.0",
-     "native_compatibility": {
-      "score_scale": "uncentered_second_moment",
-      "limit_type": "ddmoments, ddrobust, chisq or jm"
-     },
      "register_ids": [
       "pls-monitoring-mdatools-uncentered-t2",
       "pls-monitoring-mdatools-control-limits"
@@ -1783,7 +1776,7 @@
      "evidence": "registry",
      "status": "known-divergence",
      "draws": "deterministic",
-     "divergence": "MixedLM optimizes its square-root parameterization with L-BFGS; the adapter reconstructs GLS outputs at the returned components.",
+     "divergence": "The archived L-BFGS fit stops earlier than the tightened BFGS fit. The adapter reconstructs fixed-effect plug-in GLS covariance and its standard errors from the fitted variance components.",
      "note": "BFGS gtol=2e-9, maxiter=3000 converges on all four archived designs. Equivalent at the optimum with justified warnings. Stock L-BFGS remains a divergent control.",
      "register_ids": [
       "mixed-effects-statsmodels-optimizer"
@@ -2142,10 +2135,15 @@
      ],
      "version": "0.8.10",
      "native_compatibility": {
-      "block_weighting": "none or sum_squares",
+      "block_weighting": {
+       "one_of": [
+        "none",
+        "sum_squares"
+       ]
+      },
       "solver": "simpls"
      },
-     "domain": "Calibration-centered predictions with scale=FALSE and stock blockScale=none or ssq. The native profile matches held-out predictions from fitted coefficients.",
+     "domain": "Single-response, calibration-centered held-out predictions with scale=FALSE and method=simpls. Map stock blockScale=none to native none and blockScale=ssq to sum_squares.",
      "note": "Both archived seed and shape pairs pass with both weighting options, max absolute 1.16e-14 and relative 4.44e-14."
     },
     {
@@ -2908,16 +2906,13 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "note": "Zero numerical differences after matching the last-interval convention and lag range.",
+     "note": "The four explicit-window fixtures and the whole-spectrum check agree exactly.",
      "register_ids": [
-      "icoshift-pyicoshift-tail-and-shifts"
+      "icoshift-pyicoshift-tail-and-shifts",
+      "icoshift-pyicoshift-whole-spectrum"
      ],
      "version": "0.0.3",
-     "native_compatibility": {
-      "tail_mode": "keep_last",
-      "lag_bounds": "manual for explicit intervals, half_interval for the whole spectrum"
-     },
-     "domain": "Finite spectra, explicit consecutive windows with adjacent filling and integer lags, or a single whole-spectrum window. Qualified on the four archived fixtures and the whole-spectrum check."
+     "domain": "For finite spectra with explicit consecutive windows and adjacent filling, use tail_mode=keep_last and lag_bounds=manual with matching integer lags. For whole-spectrum alignment use one interval, tail_mode=align and lag_bounds=half_interval. With one interval, keep_last copies the entire input."
     }
    ]
   },

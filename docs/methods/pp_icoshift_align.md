@@ -57,8 +57,9 @@ Use for fast correction of piecewise-constant channel shifts when peak order is 
 ### Limits and validation
 
 The authors' toolbox and the independent SciPy cross-correlation composition still agree with
-the matched default. pyicoshift matched exactly on all four explicit-window fixtures and the
-whole-spectrum fixture. <a href="../divergence-register.html#icoshift-pyicoshift-tail-and-shifts">pyicoshift tail and shift convention</a>.
+the matched default. pyicoshift matched exactly on all four
+<a href="../divergence-register.html#icoshift-pyicoshift-tail-and-shifts">explicit-window fixtures</a>
+and the <a href="../divergence-register.html#icoshift-pyicoshift-whole-spectrum">whole-spectrum fixture</a>.
 
 ### Implementation
 

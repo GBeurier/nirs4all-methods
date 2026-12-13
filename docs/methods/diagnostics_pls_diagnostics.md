@@ -64,9 +64,11 @@ The generic procedure fits on calibration X and Y and applies the chosen statist
 X_target. The direct fitted-model diagnostic retains its default conventions. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/procedures.cpp).
 
-The primary uses R `mdatools::pls` and `predict.pls` 0.15.0 in regression mode with matching
-centred SIMPLS fits and scaling flags. To reproduce its stock $T^2$ on uncentred fits, use
-`score_scale=uncentered_second_moment`. Match its squared $Q$ directly. Choose
+The generic n4m procedure fits regression PLS by NIPALS. The primary R mdatools 0.15.0
+comparison uses SIMPLS via `pls` and `predict.pls`. The demonstrated agreement covers
+single-response fits with matched components, centring and scaling. For the uncentred,
+unscaled stock $T^2$ comparison, set `center_x=false`, `center_y=false`, `scale_x=false`,
+`scale_y=false` and `score_scale=uncentered_second_moment`. Match its squared $Q$ directly. Choose
 `residual_scale=orthogonal_distance` to report the square root of that $Q$ in the DModX
 field. mdatools provides $Q$, from which the primary adapter derives default
 calibration-normalized DModX.
@@ -77,7 +79,12 @@ https://doi.org/10.1214/aoms/1177732979; https://doi.org/10.1080/00401706.1979.1
 
 ## Catalog note
 
->-
+Fit PLS on calibration X and Y and score X_target when supplied. Return Hotelling T2, squared
+predictor residual Q and DModX normalized by calibration residuals. The generic native
+NIPALS fit was compared to mdatools 0.15.0 SIMPLS on single-response cases. For the
+uncentred, unscaled stock T2 comparison, set center_x=false, center_y=false, scale_x=false,
+scale_y=false and score_scale=uncentered_second_moment. Select
+residual_scale=orthogonal_distance for the square root of Q in the DModX field.
 
 
 _See also_: [methods index](index.md).

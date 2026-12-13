@@ -32,10 +32,12 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Rohart, F., Gautier, B., Singh, A. and Lê Cao, K.-A. (2017). mixOmics: An R package for 'omics feature selection and multiple data integration. PLOS Computational Biology 13(11), e1005752. https://doi.org/10.1371/journal.pcbi.1005752"
-notes: >-
+notes: |
   Unscaled regression NIPALS computes predictor statistics from observed cells and uses
-  calibration means for missing query predictors. The default drops incomplete response rows and
-  errors on exhaustion. For stock mixOmics 6.26.0 use tol=1e-6, max_iter=100 and
+  calibration means for missing query predictors. A training predictor score is zero when
+  the sum of squared weights over its observed channels is zero. tol must be strictly positive.
+  The default drop_rows policy drops incomplete response rows, and the default exhaustion policy
+  raises an error. For stock mixOmics 6.26.0 use tol=1e-6, max_iter=100 and
   on_exhaustion=mixomics to retain the last iterate after up to max_iter+1 sweeps. Use
   missing_response=observed_entries for cellwise response updates.
 c_surface:

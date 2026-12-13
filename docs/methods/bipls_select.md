@@ -43,7 +43,7 @@ Greedy deletion cannot recover removed intervals and repeated CV comparison can 
 The iToolbox primary matched exact supports and the measured traces on all 62 cases. The
 matched mdatools profile passed all 61 archived replay cells, with maxima 5.88e-15 absolute
 and 9.07e-14 relative. It also passed 16 Wold and early-stop control cells. The replay
-compares window support, component count and final predictions. See the [published selector
+compares selected variables, intervals, component counts and RMSE trajectories. See the [published selector
 protocol](../parity/selector_published_references.md#deterministic-selectors) and the
 <a href="../divergence-register.html#bipls-mdatools-backward-path">mdatools backward search convention</a>.
 

@@ -149,6 +149,7 @@ _METHOD_ARTICLE_PAGES = {
     "n_pls": "models.specialized.tensor_pls",
     "bipls_select": "selection.bipls",
     "interval_select": "selection.interval_select",
+    "uve_select": "selection.uve",
     "model_selection_mixed_effects": "model_selection.mixed_effects",
     "diagnostics_variance_components": "diagnostics.variance_components",
 }
@@ -257,13 +258,19 @@ def scientific_content() -> dict[str, dict[str, str]]:
         merged[stem] = _selector_science(merged[stem], methods[method])
     for stem, method in _METHOD_ARTICLE_PAGES.items():
         authored = article(method)
+        legacy = merged[stem]
+        implementation = (
+            authored.get("implementation", legacy["implementation"]),
+            authored.get("direct_parameters"),
+            authored.get("reference_notes"),
+        )
         merged[stem] = {
-            **merged[stem],
-            "paper": authored["references"],
+            **legacy,
+            "paper": authored.get("references", legacy["paper"]),
             "principle": authored["principle"] + "\n\n" + authored["mathematics"],
             "use_cases": authored["purpose"] + "\n\n" + authored["when_to_use"],
             "limitations": authored["validation"],
-            "implementation": authored["implementation"] + "\n\n" + authored["reference_notes"],
+            "implementation": "\n\n".join(block for block in implementation if block),
         }
     return validate_scientific_records(merged)
 

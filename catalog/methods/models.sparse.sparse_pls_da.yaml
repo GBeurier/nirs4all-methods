@@ -41,12 +41,12 @@ publications:
   - "Barker, M. & Rayens, W. (2003). Partial least squares for discrimination. Journal of Chemometrics 17(3), 166-173. https://doi.org/10.1002/cem.785"
   - "Lê Cao, K.-A., Rossouw, D., Robert-Granié, C. & Besse, P. (2008). A sparse PLS for variable selection when integrating omics data. Statistical Applications in Genetics and Molecular Biology 7(1). https://doi.org/10.2202/1544-6115.1390 (related sparse PLS, not implemented)"
   - "Lê Cao, K.-A., Boitard, S. & Besse, P. (2011). Sparse PLS discriminant analysis: biologically relevant feature selection and graphical displays for multiclass problems. BMC Bioinformatics 12, 253. https://doi.org/10.1186/1471-2105-12-253 (related, not implemented)"
-notes: >-
+notes: |
   Sparse PLS discriminant analysis thresholds the direction at each component and predicts
-  centred class indicators. The default predictor deflation projects the active predictor columns
-  away from their fitted scores and keeps the response fixed. The response-only alternative holds
-  the predictors fixed and deflates the response. Predict the class with the greatest fitted
-  indicator.
+  centred class indicators. The default SIMPLS path projects the active predictor matrix off
+  the fitted feature-space rotations and keeps the response fixed. The PLS2 alternative keeps
+  the predictor matrix fixed and uses the response residuals of the regression on the original
+  active columns. Predict the class with the greatest fitted indicator.
 c_surface:
   - "n4m_estimators_sparse_pls_da_fit"
 estimator:

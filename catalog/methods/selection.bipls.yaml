@@ -47,7 +47,7 @@ publications:
 notes: |
   The default `profile=itoolbox` partitions channels into near-equal contiguous intervals, fits NIPALS PLS with centred X and autoscaled Y, and removes the interval whose exclusion minimizes RMSECV at each step. The full model is eligible to win. In `profile=mdatools`, local models use centred, unscaled SIMPLS and the full model is a diagnostic only. The first removal is eligible to win.
 
-  The primary iToolbox `bipls.m` in GNU Octave 10.3 matched all 62 cases. For R mdatools 0.15.0 `ipls(method="backward")`, use `profile=mdatools` with one response, matched folds and explicit equal-interval boundaries. Match `component_selection` to `ncomp.selcrit`, `max_steps` to `int.niter` and `full_path` to `full`. These three controls apply only in the mdatools profile. All 61 archived cells and 16 control cells passed.
+  The primary iToolbox `bipls.m` in GNU Octave 10.3 matched all 62 cases. For R mdatools 0.15.0 `ipls(method="backward")`, use `profile=mdatools` with one response, matched folds and explicit equal-interval boundaries. Match `component_selection` to `ncomp.selcrit`, `max_steps` to `int.niter` and `full_path` to `full`. These three controls apply only in the mdatools profile. All 61 archived cells and 16 control cells passed for selected variables, intervals, component counts and RMSE trajectories.
 c_surface:
   - "n4m_feature_selection_bipls_select_v2"
   - "n4m_feature_selection_bipls_select"

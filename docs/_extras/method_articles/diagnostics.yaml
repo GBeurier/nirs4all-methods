@@ -614,9 +614,11 @@ diagnostics.pls_diagnostics:
       Normalize each squared score by the centred calibration variance or by its uncentred second moment.
     residual_scale: Report DModX normalized by calibration residuals or the Euclidean reconstruction distance $\sqrt Q$.
   reference_notes: |-
-    The primary uses R `mdatools::pls` and `predict.pls` 0.15.0 in regression mode with matching
-    centred SIMPLS fits and scaling flags. To reproduce its stock $T^2$ on uncentred fits, use
-    `score_scale=uncentered_second_moment`. Match its squared $Q$ directly. Choose
+    The generic n4m procedure fits regression PLS by NIPALS. The primary R mdatools 0.15.0
+    comparison uses SIMPLS via `pls` and `predict.pls`. The demonstrated agreement covers
+    single-response fits with matched components, centring and scaling. For the uncentred,
+    unscaled stock $T^2$ comparison, set `center_x=false`, `center_y=false`, `scale_x=false`,
+    `scale_y=false` and `score_scale=uncentered_second_moment`. Match its squared $Q$ directly. Choose
     `residual_scale=orthogonal_distance` to report the square root of that $Q$ in the DModX
     field. mdatools provides $Q$, from which the primary adapter derives default
     calibration-normalized DModX.
@@ -668,13 +670,17 @@ diagnostics.pls_monitoring:
     score_scale: Use sample variance or the uncentred sum of squared reference scores, both with divisor $m-1$.
     limit_type: Use empirical type-7 quantiles, joint distance-distribution limits (`ddmoments` or `ddrobust`), or an F score limit with a chi-square (`chisq`) or Jackson–Mudholkar (`jm`) Q limit.
   reference_notes: |-
-    The primary uses the centred SIMPLS geometry of R mdatools 0.15.0 `pls` and `predict.pls` and
-    applies `stats::quantile(type=7)` to its calibration distances. Use the n4m default
-    `limit_type=empirical` and match centring and scaling for this composition.
+    The generic n4m procedure fits by NIPALS. The primary uses the centred SIMPLS geometry
+    of R mdatools 0.15.0 `pls` and `predict.pls` and applies `stats::quantile(type=7)` to its
+    calibration distances. Use `limit_type=empirical` and match components, centring and
+    scaling for the tested single-response composition.
 
-    For stock mdatools 0.15.0, match the fit and tail probability and set
-    `score_scale=uncentered_second_moment`. Choose the same extremes-limit convention with
-    `limit_type=ddmoments`, `ddrobust`, `chisq` or `jm`.
+    The four stock-limit comparisons use the default `score_scale=centered_variance` on
+    the centred, unscaled single-response fit. Match the component count and tail probability.
+    Select the same extremes-limit convention with `limit_type=ddmoments`, `ddrobust`,
+    `chisq` or `jm`. For the separate uncentred, unscaled score-distance comparison use
+    `center_x=false`, `center_y=false`, `scale_x=false`, `scale_y=false` and
+    `score_scale=uncentered_second_moment`.
   validation: |-
     All four empirical-primary comparisons passed on separate monitored spectra using one to
     three components and tail probabilities of 0.01, 0.05 and 0.10 (maximum absolute difference
@@ -879,8 +885,10 @@ diagnostics.variance_components:
     For $x_{ij}=\mu+u_i+e_{ij}$ with $u_i\sim N(0,\sigma_b^2)$ and $e_{ij}\sim N(0,\sigma_w^2)$, REML
     maximises the restricted likelihood. With $\gamma=\sigma_b^2/\sigma_w^2$ and $a_i=\gamma+1/r_i$, $\sigma_w^2$
     profiles out as $(SSW+Q(\gamma))/(N-1)$, $Q$ the $1/a_i$-weighted sum of squares of the group means.
-    The one-dimensional criterion is gridded on $\gamma$ and its derivative bisected; $\gamma=0$ is kept
-    when the derivative there is non-negative. ICC(1) is $\sigma_b^2/(\sigma_b^2+\sigma_w^2)$. Intervals:
+    The solver searches a grid in $\gamma$ and bisects brackets where the derivative changes
+    from negative to positive. A nonnegative derivative at zero makes $\gamma=0$ a boundary
+    candidate. An interior candidate can yield a smaller criterion and a higher restricted
+    likelihood. ICC(1) is $\sigma_b^2/(\sigma_b^2+\sigma_w^2)$. Intervals:
     $\sqrt{SSW/\chi^2}$ on $N-g$ degrees of freedom for the within SD; for balanced groups, $F_L=F/F_{1-\alpha/2}(g-1,N-g)$,
     $F_U=F\,F_{1-\alpha/2}(N-g,g-1)$ and $(F_*-1)/(F_*+r-1)$; otherwise percentiles of a cluster bootstrap.
   mathematics: >-
@@ -911,7 +919,8 @@ diagnostics.variance_components:
     1.5e-14. The measured maximum absolute and relative differences were 3.416e-9 and 6.048e-10.
     <a href="../divergence-register.html#variance-components-lme4-optimizer">One-way REML optimizer comparison</a>. Measured
     bootstrap percentile coverage at 95% nominal was 0.86 to 0.94 for 20 to 60 groups, so these
-    bands are exploratory.
+    bands are exploratory. In the native unbalanced regression fixture, the derivative at zero is
+    about 24.31 and the winning interior ratio is about 2.80032.
   references: |-
     Patterson, H. D., Thompson, R. (1971). Recovery of inter-block information when block sizes
     are unequal. Biometrika 58(3), 545-554. [DOI](https://doi.org/10.1093/biomet/58.3.545).

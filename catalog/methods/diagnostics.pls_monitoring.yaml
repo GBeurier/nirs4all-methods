@@ -34,12 +34,14 @@ bindings: {}
 publications:
   - "Kourti, T. & MacGregor, J. F. (1996). Multivariate SPC methods for process and product monitoring. Journal of Quality Technology 28(4), 409-428. https://doi.org/10.1080/00224065.1996.11979699"
   - "Kucheryavskiy, S. (2020). mdatools - R package for chemometrics. Chemometrics and Intelligent Laboratory Systems 198, 103937. https://doi.org/10.1016/j.chemolab.2020.103937"
-notes: >-
+notes: |
   Fit PLS on reference X and Y, then score monitored X_target rows. T2 uses centred sample score
   variance and the default limits are empirical type-7 1-alpha quantiles of T2 and Q. An alarm
-  indicates strict exceedance. The primary composition uses mdatools 0.15.0 geometry and R type-7
-  quantiles. For stock mdatools use score_scale=uncentered_second_moment with
-  limit_type=ddmoments, ddrobust, chisq or jm to match its extremes limits.
+  indicates strict exceedance. The generic fit uses NIPALS. The primary single-response
+  composition uses mdatools 0.15.0 SIMPLS and R type-7 quantiles. The four stock-limit
+  cases used centred, unscaled fits with score_scale=centered_variance and limit_type set to
+  ddmoments, ddrobust, chisq or jm. The separate uncentred, unscaled score-distance case used
+  score_scale=uncentered_second_moment.
 c_surface:
   - "n4m_metrics_pls_monitoring_run"
 estimator:

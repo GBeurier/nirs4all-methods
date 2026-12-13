@@ -47,7 +47,7 @@ publications:
 notes: |
   The default `profile=itoolbox` scans complete contiguous windows with centred, unscaled SIMPLS at a fixed component count. The `mdatools` profile greedily adds windows and treats the full model as a diagnostic only. Local fits retain duplicate columns from overlapping windows, while exported support is unique.
 
-  The primary iToolbox `ipls.m` in GNU Octave 10.3 matched all 62 cases. For R mdatools 0.15.0 `ipls(method="forward")`, use `profile=mdatools` with one response, matched folds and explicit sliding windows. Match `component_selection` to `ncomp.selcrit`, `max_steps` to `int.niter` and `full_path` to `full`. These three controls apply only in the mdatools profile. All 62 archived cells and 16 control cells passed.
+  The primary iToolbox `ipls.m` in GNU Octave 10.3 matched all 62 cases. For R mdatools 0.15.0 `ipls(method="forward")`, use `profile=mdatools` with one response, matched folds and explicit sliding windows. Match `component_selection` to `ncomp.selcrit`, `max_steps` to `int.niter` and `full_path` to `full`. These three controls apply only in the mdatools profile. All 62 archived cells and 16 control cells passed for selected variables, intervals, component counts and RMSE trajectories.
 c_surface: "none"
 estimator:
   kind: "estimator"

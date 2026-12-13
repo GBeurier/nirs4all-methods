@@ -25,12 +25,12 @@ e1005752. [DOI](https://doi.org/10.1371/journal.pcbi.1005752).
 ### Mathematical principle
 
 Regression NIPALS uses observed predictor values for calibration means, iterative updates and
-deflation. The default fit drops rows with any missing response. The observed-entry profile
-estimates each response mean, score and loading from the available cells and uses zero for
-centred missing response entries in coefficient reconstruction. Prediction replaces missing
-predictors with their calibration means.
+deflation. The default `drop_rows` policy drops rows with any missing response. The
+`observed_entries` profile estimates each response mean, score and loading from the
+available cells and uses zero for centred missing response entries in coefficient
+reconstruction. Prediction replaces missing predictors with their calibration means.
 
-With $O_i$ the observed channels of spectrum $i$, and loading weight $w_j$, the training score is $t_i=\sum_{j\in O_i}x_{ij}w_j/\sum_{j\in O_i}w_j^2$ for the current centred residual matrix. For prediction, use calibration means for missing query predictors.
+With $O_i$ the observed channels of spectrum $i$, and loading weight $w_j$, the training score is $t_i=\sum_{j\in O_i}x_{ij}w_j/\sum_{j\in O_i}w_j^2$ for the current centred residual matrix when the denominator is positive. If no observed channel has nonzero weight, set $t_i=0$. For prediction, use calibration means for missing query predictors.
 
 ### Appropriate uses
 
@@ -83,7 +83,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-08) — NIPALS that skips missing X cells (mixOmics pls, regression mode, unscaled); rows with a missing response are not used as targets. On complete inputs it is centred, unscaled PLS, so R pls::plsr is the reference here; the missing-value scenarios use mixOmics::pls 6.26.0.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-08) — NIPALS that skips missing X cells. The legacy drop_rows policy removes rows with incomplete responses. On complete inputs the fit is centred, unscaled PLS, so R pls::plsr is the reference here. The missing-value scenarios use mixOmics::pls 6.26.0 in unscaled regression mode.
 
 :::
 

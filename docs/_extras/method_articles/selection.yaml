@@ -44,7 +44,7 @@ selection.bipls:
     The iToolbox primary matched exact supports and the measured traces on all 62 cases. The
     matched mdatools profile passed all 61 archived replay cells, with maxima 5.88e-15 absolute
     and 9.07e-14 relative. It also passed 16 Wold and early-stop control cells. The replay
-    compares window support, component count and final predictions. See the [published selector
+    compares selected variables, intervals, component counts and RMSE trajectories. See the [published selector
     protocol](../parity/selector_published_references.md#deterministic-selectors) and the
     <a href="../divergence-register.html#bipls-mdatools-backward-path">mdatools backward search convention</a>.
   references: |-
@@ -245,7 +245,7 @@ selection.interval_select:
     The iToolbox primary matched exact supports and the measured traces on all 62 cases. The
     matched mdatools profile passed all 62 archived replay cells, with maxima 3.34e-15 absolute
     and 1.39e-14 relative. It also passed 16 Wold and early-stop control cells. The replay
-    compares window support, component count and final predictions. See the [published selector
+    compares selected variables, intervals, component counts and RMSE trajectories. See the [published selector
     protocol](../parity/selector_published_references.md#deterministic-selectors) and the
     <a href="../divergence-register.html#ipls-mdatools-forward-component-path">mdatools forward search convention</a>.
   references: |-
@@ -694,12 +694,16 @@ selection.uve:
     component count by leave-one-out PRESS within each subset. It requires a single response and
     generates its own subsets.
   mathematics: >-
-    For both profiles the threshold keeps real wavelengths whose absolute mean-to-standard-deviation
-    coefficient ratio exceeds the maximum for noise columns. In `centner`, append the highest-ranked
-    remaining wavelengths if the subset is smaller than the requested minimum. In `plsvarsel`,
-    with completion enabled, a raw subset of at most $A+1$ wavelengths is replaced by the top $A$
-    real stabilities, where $A$ is the component count used for the fallback. The generic minimum
-    is applied after that replacement. Set `min_features` to zero to keep the raw threshold result.
+    In `centner`, each variable's stability is the maximum across responses of
+    $|\bar b|/\max(s,\epsilon)$, where $s$ is the sample standard deviation of the coefficient
+    across fits and $\epsilon$ is machine epsilon. In the single-response
+    `plsvarsel` profile, stability is $|\bar b|/s$ for positive sample SD and zero when $s=0$.
+    Both profiles keep real wavelengths whose stability strictly exceeds the largest noise
+    stability. Centner completion appends the highest-ranked remaining wavelengths to reach
+    the requested minimum. When `min_features` is nonzero, plsvarsel replaces a raw subset
+    of at most $A+1$ wavelengths with the top $A$, where $A=\min(k,n,p)$ for $k$ requested
+    components, $n$ rows and $p$ real wavelengths. The generic minimum is applied after
+    any replacement. Set `min_features=0` to keep the raw threshold result.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
@@ -709,6 +713,10 @@ selection.uve:
     profile: Coefficient stability and noise-threshold convention used to screen wavelengths.
     cv: Number of folds in `centner`, with zero selecting leave-one-out in the absence of supplied folds. `plsvarsel` requires zero.
     noise_scale: Upper bound of the uniform artificial noise in `centner`. `plsvarsel` fixes the bound at one.
+  reference_notes: >-
+    The published R `plsVarSel::mcuve_pls` 0.10.0 comparison uses `profile=plsvarsel` with matched
+    unit-amplitude noise and calibration draws. It checks the raw and completed supports and
+    the stability scores.
   validation: >-
     The cutoff depends on the folds and on the number of artificial variables; UVE must be rerun inside
     each validation fold.

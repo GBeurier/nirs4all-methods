@@ -665,6 +665,10 @@
    "paper_rule": "In the Methods diagnostic contract, T2 uses the sample variance of the centered calibration scores, even when model centering is disabled.",
    "implemented_rule": "mdatools computes score distance from the origin with the fitted PLS eigenvalues. The denominators agree for centered scores.",
    "native_compatibility": {
+    "center_x": false,
+    "center_y": false,
+    "scale_x": false,
+    "scale_y": false,
     "score_scale": "uncentered_second_moment"
    },
    "magnitude": "Maximum absolute 6.22e-15 and relative 1.77e-15 on stock uncentered score distance.",
@@ -715,6 +719,10 @@
    "paper_rule": "The Methods contract uses centered sample variance of reference scores for T2.",
    "implemented_rule": "mdatools uses the fitted score eigenvalue. Centering the fit makes the two denominators agree.",
    "native_compatibility": {
+    "center_x": false,
+    "center_y": false,
+    "scale_x": false,
+    "scale_y": false,
     "score_scale": "uncentered_second_moment"
    },
    "magnitude": "Maximum absolute 1.07e-14 and relative 1.77e-15 for uncentered calibration and monitored T2.",
@@ -729,7 +737,7 @@
    "implementation": {
     "package": "mdatools (R)",
     "version": "0.15.0",
-    "function": "pls(lim.type = ddmoments)",
+    "function": "pls(lim.type)",
     "language": "R"
    },
    "cited_paper": "https://doi.org/10.1016/j.chemolab.2020.103937",
@@ -740,12 +748,21 @@
    "paper_rule": "The native monitoring contract uses empirical type-7 calibration quantiles at 1 - alpha, alarming only for a strictly greater value.",
    "implemented_rule": "mdatools uses the selected parametric extremes limits. ddmoments is the default, with ddrobust, chisq and jm alternatives.",
    "native_compatibility": {
-    "limit_type": "ddmoments, ddrobust, chisq or jm"
+    "score_scale": "centered_variance",
+    "limit_type": {
+     "one_of": [
+      "ddmoments",
+      "ddrobust",
+      "chisq",
+      "jm"
+     ]
+    }
    },
-   "magnitude": "All four stock extremes-limit cells passed for thresholds, distances and alarms, maximum absolute 2.49e-14 and relative 1.04e-14.",
+   "magnitude": "All four centered stock extremes-limit cells passed for thresholds, distances and alarms, maximum absolute 2.49e-14 and relative 1.04e-14.",
    "reproduction": "benchmarks/cross_binding/model_references/diagnostics.py::pls_monitoring_cases, stock-limits",
    "implementation_kind": "third-party",
-   "compatibility_status": "reproducible"
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "The four stock-limit comparisons used single-response native NIPALS and mdatools SIMPLS, with centering enabled, scaling disabled, two components and alpha=0.05."
   },
   {
    "id": "vip-spa-auswahl-threshold-selection",
@@ -1530,13 +1547,18 @@
    "announced": true,
    "announcement": "multiblock mbpls help, Arguments (blockScale) and Details. https://search.r-project.org/CRAN/refmans/multiblock/html/mbpls.html",
    "paper_rule": "The qualified hierarchical PLS fit scales each block by the square root of its column count.",
-   "implemented_rule": "The historical adapter uses scale=FALSE, blockScale=none and method=simpls with held-out coefficients evaluated after calibration centering. The package defaults use sqrt-width weighting and kernel PLS.",
+   "implemented_rule": "The alternate comparison uses scale=FALSE and method=simpls, mapping blockScale=none to none and blockScale=ssq to sum_squares. It predicts from fitted coefficients after calibration centering. The package defaults use sqrt-width weighting and kernel PLS.",
    "native_compatibility": {
-    "block_weighting": "none",
+    "block_weighting": {
+     "one_of": [
+      "none",
+      "sum_squares"
+     ]
+    },
     "solver": "simpls"
    },
-   "magnitude": "Both archived seed/shape fixtures pass. Four total cells including the stock ssq option pass with maximum absolute 1.16e-14 and relative 4.44e-14.",
-   "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::mb_pls_block_weight_cases",
+   "magnitude": "Four single-response held-out prediction cells across two seed/shape fixtures and both block weightings pass with maximum absolute 1.16e-14 and relative 4.44e-14.",
+   "reproduction": "python -m benchmarks.cross_binding.model_references.run --only models.multiblock.mb_pls --library build/dev-release/cpp/src/libn4m.so --out /tmp/mbpls-reference",
    "reference_id": "r-multiblock-mbpls-covariance",
    "compatibility_status": "reproducible"
   },
@@ -1630,7 +1652,7 @@
    "announced": true,
    "announcement": "MixedLM.fit API method, reml and profile objective. https://www.statsmodels.org/dev/generated/statsmodels.regression.mixed_linear_model.MixedLM.fit.html",
    "paper_rule": "Compute fixed effects and variance components at the profiled ML or REML optimum.",
-   "implemented_rule": "MixedLM optimizes its square-root parameterization with L-BFGS; the adapter reconstructs GLS outputs at the returned components.",
+   "implemented_rule": "MixedLM optimizes its square-root parameterization. For both L-BFGS and tightened BFGS, the adapter reconstructs fixed-effect plug-in GLS covariance and its standard errors from the fitted residual and random-intercept variance components.",
    "native_compatibility": null,
    "magnitude": "With tightened BFGS, all four crossed/nested ML/REML fits report convergence. Maximum absolute 3.04e-7; norms <= 9.66e-5 native and 3.15e-5 statsmodels; log-likelihood difference <= 9.09e-12. Archived L-BFGS variance error 6.90e-4 and variance score norm 5.95e-2.",
    "reproduction": "benchmarks/cross_binding/tests/test_optimizer_compatibility.py::test_mixed_effects_at_the_optimum",
@@ -1750,20 +1772,48 @@
     "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1016/j.jmr.2009.11.012",
-   "aspect": "interval tail and correlation lag",
+   "aspect": "explicit-window tail and correlation lag",
    "nature": "algorithmic-choice",
    "announced": false,
    "announcement": "PyPI 0.0.3 project description and usage; upstream Icoshift interval and shift code. https://pypi.org/project/pyicoshift/0.0.3/",
    "paper_rule": "The authors' icoshift 3.0 covers the final truncated interval and uses their recorded interval/lag procedure.",
-   "implemented_rule": "The explicit end-exclusive interval adapter leaves the final interval unchanged, even if it is full width. On all other archived intervals the raw cross-product ordering is shared. Whole-spectrum correlation can use the symmetric half-width lag bound.",
+   "implemented_rule": "The explicit end-exclusive interval adapter leaves the final interval unchanged, even if it is full width. On the other archived intervals the raw cross-product ordering is shared.",
    "native_compatibility": {
     "tail_mode": "keep_last",
-    "lag_bounds": "manual for explicit intervals, half_interval for the whole spectrum"
+    "lag_bounds": "manual"
    },
-   "magnitude": "All four archived explicit-window fixtures and one whole-spectrum check agree exactly, including the final interval.",
+   "magnitude": "All four archived explicit-window fixtures agree exactly, including the final interval.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_references_alignment.py",
    "reference_id": "python-pyicoshift",
-   "compatibility_status": "reproducible"
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Use matching explicit windows and integer lags. With one interval, keep_last copies the entire input."
+  },
+  {
+   "id": "icoshift-pyicoshift-whole-spectrum",
+   "method_id": "preprocessing.alignment.icoshift_align",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "pyicoshift",
+    "version": "0.0.3",
+    "function": "Icoshift",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.1016/j.jmr.2009.11.012",
+   "aspect": "whole-spectrum correlation lag",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "PyPI 0.0.3 project description and usage; upstream Icoshift interval and shift code. https://pypi.org/project/pyicoshift/0.0.3/",
+   "paper_rule": "The authors' icoshift 3.0 covers the final truncated interval and uses their recorded interval/lag procedure.",
+   "implemented_rule": "Whole-spectrum pyicoshift correlation uses one interval with a symmetric half-width lag bound.",
+   "native_compatibility": {
+    "tail_mode": "align",
+    "lag_bounds": "half_interval"
+   },
+   "magnitude": "The archived whole-spectrum check agrees exactly.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_alignment.py::test_icoshift_pyicoshift_whole_spectrum",
+   "reference_id": "python-pyicoshift",
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Use one interval spanning all channels. The lag bound is floor(interval length/2) on each side."
   },
   {
    "id": "airpls-authors-r-endpoint-weights",
@@ -1784,13 +1834,18 @@
    "implemented_rule": "The R source overwrites both endpoint weights with exp(i * max(negative residual) / sum(abs(negative residual))) and defaults to a first-order difference penalty.",
    "native_compatibility": {
     "endpoint_mode": "authors_r",
-    "difference_order": "0 for auto (R default order 1), or 1 or 2",
-    "max_iter": "itermax - 1"
+    "difference_order": {
+     "one_of": [
+      0,
+      1,
+      2
+     ]
+    }
    },
    "magnitude": "Former native default differs by about 0.0101 on the matched-order smooth case. New profile passes all six tested comparisons at lam=10/order 1 and lam=1/order 2 (max absolute 3.308110e-11, worst budget ratio 0.0444). The lam=10/order 2 tall case still differs by 6.266632e-11, budget ratio 2.97.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_airpls_authors_r_profile; register-triage-s10.md",
    "reference_id": "r-authors-airpls-r",
-   "compatibility_requirement": "Order above 2 and strict equivalence on ill-conditioned paths would need the wider R sparse penalty and matched factorization and accumulation.",
+   "compatibility_requirement": "Use difference_order=0 for auto (the R default is order 1) and set max_iter to R's itermax minus one. Order above 2 and strict equivalence on ill-conditioned paths would need the wider R sparse penalty and matched factorization and accumulation.",
    "compatibility_status": "reproducible-on-domain"
   },
   {
@@ -1814,7 +1869,7 @@
    "magnitude": "Gaussian/Laplace/uniform maximum absolute differences: stock banded 3.616681e-7 / 1.088105e-15 / 1.324405e-3; sparse 2.706894e-7 / 1.428979e-15 / 8.003874e-4. Laplace passes strictly in both routes.",
    "reproduction": "benchmarks/cross_binding/spectral_live_evidence.py: beads_input(profile), BEADS_PARAMS, native_beads and pybaselines_beads",
    "reference_id": "python-pybaselines-baseline-beads",
-   "compatibility_requirement": "Numerically equivalent within declared warning bounds with matched fixed iterations. The high-amplitude system is ill-conditioned and additional solver rounding is amplified.",
+   "compatibility_requirement": "For the matched 30-update warning-bound comparison, use lam_0=0.15, lam_1=0.5, lam_2=0.5, max_iter=29 and tol=0. All three penalties must be strictly positive. The high-amplitude system is ill-conditioned and additional solver rounding is amplified.",
    "compatibility_status": "equivalent-within-warning-bound"
   },
   {
@@ -1836,14 +1891,18 @@
    "implemented_rule": "mdatools selects components by its own criterion and starts the final minimum after the first deletion.",
    "native_compatibility": {
     "profile": "mdatools",
-    "component_selection": "minimum or wold",
-    "max_steps": "int.niter",
-    "full_path": "full"
+    "component_selection": {
+     "one_of": [
+      "minimum",
+      "wold"
+     ]
+    }
    },
    "magnitude": "All 61 archived stock cells and 16 additional Wold/early-stop cells pass, including exact supports and removal counts. Maximum absolute RMSE difference 5.88e-15 and relative 9.07e-14.",
    "reproduction": "benchmarks/cross_binding/selector_references/mdatools_ipls.py",
    "reference_id": "r-mdatools-bipls",
-   "compatibility_status": "reproducible"
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Match component_selection minimum or wold to mdatools ncomp.selcrit min or wold, max_steps to int.niter and full_path to full."
   },
   {
    "id": "ipls-mdatools-forward-component-path",
@@ -1864,14 +1923,18 @@
    "implemented_rule": "mdatools chooses a component count for each window and can add windows by forward search.",
    "native_compatibility": {
     "profile": "mdatools",
-    "component_selection": "minimum or wold",
-    "max_steps": "int.niter",
-    "full_path": "full"
+    "component_selection": {
+     "one_of": [
+      "minimum",
+      "wold"
+     ]
+    }
    },
    "magnitude": "All 62 archived stock cells and 16 additional Wold/window-combination cells pass. Exact support, path and component choices, with maximum absolute RMSE difference 3.34e-15 and relative 1.39e-14.",
    "reproduction": "benchmarks/cross_binding/selector_references/mdatools_ipls.py",
    "reference_id": "r-mdatools-ipls",
-   "compatibility_status": "reproducible"
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Match component_selection minimum or wold to mdatools ncomp.selcrit min or wold, max_steps to int.niter and full_path to full."
   },
   {
    "id": "cars-enpls-ensemble-importance",

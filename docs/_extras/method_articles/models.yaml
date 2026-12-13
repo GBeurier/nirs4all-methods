@@ -327,14 +327,23 @@ models.multiblock.mb_pls:
     The primary and the Python mbpls and MBAnalysis secondaries agree within the strict budget on
     the equal-width cases. The primary's maximum absolute and relative differences were 2.9e-15
     and 2.1e-14. The alternate multiblock settings passed four cases at 1.16e-14 absolute and
-    4.44e-14 relative. The ade4 settings passed four cases at 8.10e-13 absolute and 4.32e-12
-    relative. The latter two equivalences cover matched calibration preprocessing and held-out
-    predictions for one or two responses.
+    4.44e-14 relative, all with one response. The default multiblock, Python mbpls, MBAnalysis
+    and ade4 comparisons covered one and two responses on the tested equal-width designs,
+    with matched calibration preprocessing and held-out predictions. The four ade4 cases
+    passed at 8.10e-13 absolute and 4.32e-12 relative.
 
     The supplementary comparison reconstructed block scores from the native PLS kernel and
     checked unit-norm superscores up to component sign. The public role exposes the affine
-    predictor. Reproduce the predictions with `python -m
-    benchmarks.cross_binding.model_references.run --only models.multiblock.mb_pls`.
+    predictor. From the repository root, reproduce the prediction comparisons with the
+    qualified reference environments and a built native library. The runner writes
+    `model-references-v1.json` in the output directory.
+
+    ```bash
+    python -m benchmarks.cross_binding.model_references.run \
+      --only models.multiblock.mb_pls \
+      --library build/dev-release/cpp/src/libn4m.so \
+      --out /tmp/mbpls-reference
+    ```
   references: |-
     Westerhuis, J. A., Kourti, T. and MacGregor, J. F. (1998). Analysis of multiblock and
     hierarchical PCA and PLS models. Journal of Chemometrics 12(5), 301-321.
@@ -1231,18 +1240,19 @@ models.specialized.missing_aware_nipals:
     response rows when each response column has observations.
   principle: |-
     Regression NIPALS uses observed predictor values for calibration means, iterative updates and
-    deflation. The default fit drops rows with any missing response. The observed-entry profile
-    estimates each response mean, score and loading from the available cells and uses zero for
-    centred missing response entries in coefficient reconstruction. Prediction replaces missing
-    predictors with their calibration means.
+    deflation. The default `drop_rows` policy drops rows with any missing response. The
+    `observed_entries` profile estimates each response mean, score and loading from the
+    available cells and uses zero for centred missing response entries in coefficient
+    reconstruction. Prediction replaces missing predictors with their calibration means.
   mathematics: >-
     With $O_i$ the observed channels of spectrum $i$, and loading weight $w_j$, the training score is
-    $t_i=\sum_{j\in O_i}x_{ij}w_j/\sum_{j\in O_i}w_j^2$ for the current centred residual matrix. For prediction,
-    use calibration means for missing query predictors.
+    $t_i=\sum_{j\in O_i}x_{ij}w_j/\sum_{j\in O_i}w_j^2$ for the current centred residual matrix
+    when the denominator is positive. If no observed channel has nonzero weight, set $t_i=0$.
+    For prediction, use calibration means for missing query predictors.
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
-    tol: Stop when both squared changes in the normalized X and Y directions are below this positive tolerance.
+    tol: Must be strictly positive. Stop when both squared changes in the normalized X and Y directions fall below it.
     max_iter: Per-component sweep budget. The mixOmics exhaustion rule allows one additional sweep.
     on_exhaustion: Use error to fail on exhaustion, or mixomics to keep the last iterate after max_iter + 1 sweeps.
     missing_response: Use drop_rows for complete response rows or observed_entries for cellwise response updates.

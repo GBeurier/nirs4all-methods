@@ -61,8 +61,10 @@ publications:
   - "Patterson, H. D., Thompson, R. (1971). Recovery of inter-block information when block sizes are unequal. Biometrika 58(3), 545-554. https://doi.org/10.1093/biomet/58.3.545"
   - "Harville, D. A. (1977). Maximum Likelihood Approaches to Variance Component Estimation and to Related Problems. Journal of the American Statistical Association 72(358), 320-338. https://doi.org/10.1080/01621459.1977.10480998"
   - "Shrout, P. E. and Fleiss, J. L. (1979). Intraclass correlations: uses in assessing rater reliability. Psychological Bulletin 86(2), 420–428. https://doi.org/10.1037/0033-2909.86.2.420"
-notes: >-
+notes: |
   Fit one-way random-effects REML per feature, with explicit boundary and convergence status.
+  A nonnegative derivative at zero makes zero a boundary candidate. An interior ratio may
+  still yield a higher restricted likelihood.
   Return chi-square within-group standard deviation intervals, balanced exact F ICC intervals and
   cluster-bootstrap percentile intervals where requested. The primary is a balanced closed form
   and SciPy chi-square quantiles. Base R balanced ANOVA and qchisq agree. lme4 2.0.1 BOBYQA is

@@ -39,6 +39,15 @@ model_selection.mixed_effects:
     random intercepts $u_g$ and independent residual $e$ have fitted Gaussian variance components.
   quantitative: true
   parameters: {}
+  direct_parameters: |-
+    The [C options structure](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h#L33-L41)
+    exposes five fit controls.
+
+    - `reml` chooses REML (1, the default) or ML (0).
+    - `max_evaluations` limits optimizer evaluations (1–100000, default 1000).
+    - `tolerance` sets the relative objective tolerance (default `1e-8`).
+    - `rank_tolerance` sets the relative singular-value cutoff for the fixed design (default `1e-10`).
+    - `boundary_tolerance` sets the random-to-residual variance ratio cutoff (default `1e-8`).
   reference_notes: |-
     The primary is R `lme4::lmer` 2.0.1 in R 4.3.3, using BOBYQA. In n4m, supply the same fixed
     design and crossed or nested random-intercept group columns and match ML or REML. The primary
@@ -50,16 +59,17 @@ model_selection.mixed_effects:
     ML or REML, and use n4m `tolerance=1e-15` and `max_evaluations=100000`. The lme4 BOBYQA
     settings are `rhobeg=0.2`, `rhoend=1e-12` and `maxfun=1e7`. For secondary statsmodels 0.15.0
     `MixedLM` with `VCSpec`, match the primary n4m settings and use BFGS with `gtol=2e-9` and
-    `maxiter=3000` in statsmodels. Native fits require a library built with the optional
-    mixeff-rs backend.
+    `maxiter=3000` in statsmodels. The reference reconstructs plug-in GLS covariance
+    $(X^\top V^{-1}X)^{-1}$ from the fitted residual and random-intercept variances.
+    Native fits require a library built with the optional mixeff-rs backend.
   validation: |-
     The four crossed and nested primary cases stayed within their optimizer warning, with maximum
     absolute difference 4.006965e-7. The one-intercept ML and REML lme4 secondary was equivalent
     at the optimum under a 2.38e-7 absolute warning, gated by score norms at most 8.3e-7 and
     likelihood difference at most 3e-14. Tightened statsmodels BFGS reached the same optimum
     within the warning on all four crossed and nested designs. Its largest absolute errors were
-    3.04e-7 for variance, 5.47e-8 for fixed-effect covariance and 6.51e-8 for standard errors,
-    with likelihood difference at most 9.09e-12. The archived L-BFGS configuration stops further
+    3.04e-7 for variance, 5.47e-8 for reconstructed plug-in GLS covariance and 6.51e-8 for its
+    standard errors, with likelihood difference at most 9.09e-12. The archived L-BFGS configuration stops further
     from the optimum. See the <a href="../divergence-register.html#model_selection.mixed_effects">mixed-effects optimizer divergences</a> and [optimizer
     comparison](../parity/mixed_effects_optimizer.md).
   references: |-
@@ -71,10 +81,6 @@ model_selection.mixed_effects:
     ID column per random-intercept term. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/mixed_effects.h).
   interface_notes: |-
-    The direct options use `reml` to choose REML (default) or ML. `max_evaluations` limits
-    optimizer evaluations and `tolerance` sets the relative objective tolerance. `rank_tolerance`
-    controls the singular-value cutoff for the supplied fixed design and `boundary_tolerance`
-    sets the random-to-residual variance ratio below which a variance is treated as a boundary.
     Include a column of ones in X to fit a fixed intercept. Nested IDs must encode the full
     parent context.
 model_selection.normalize_loss:

@@ -35,12 +35,13 @@ publications:
   - "Hotelling, H. (1931). The generalization of Student's ratio. The Annals of Mathematical Statistics 2(3), 360-378. https://doi.org/10.1214/aoms/1177732979"
   - "Jackson, J. E., Mudholkar, G. S. (1979). Control Procedures for Residuals Associated With Principal Component Analysis. Technometrics 21(3), 341-349. https://doi.org/10.1080/00401706.1979.10489779"
   - "Wold, S., Sjöström, M., Eriksson, L. (2001). PLS-regression: a basic tool of chemometrics. Chemometrics and Intelligent Laboratory Systems 58(2), 109-130. https://doi.org/10.1016/S0169-7439(01)00155-1"
-notes: >-
+notes: |
   Fit PLS on calibration X and Y and score X_target when supplied. Return Hotelling T2, squared
-  predictor residual Q and DModX normalized by calibration residuals. mdatools 0.15.0 supplies
-  the primary SIMPLS geometry. Select score_scale=uncentered_second_moment for its stock
-  uncentred T2. Select residual_scale=orthogonal_distance for the square root of its Q in the
-  DModX field.
+  predictor residual Q and DModX normalized by calibration residuals. The generic native
+  NIPALS fit was compared to mdatools 0.15.0 SIMPLS on single-response cases. For the
+  uncentred, unscaled stock T2 comparison, set center_x=false, center_y=false, scale_x=false,
+  scale_y=false and score_scale=uncentered_second_moment. Select
+  residual_scale=orthogonal_distance for the square root of Q in the DModX field.
 c_surface:
   - "n4m_metrics_pls_diagnostics_compute"
 estimator:

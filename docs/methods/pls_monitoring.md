@@ -56,13 +56,17 @@ spectra. The monitoring fit retains the score convention and thresholds when ass
 separate and combined alarms. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pls_monitoring.cpp).
 
-The primary uses the centred SIMPLS geometry of R mdatools 0.15.0 `pls` and `predict.pls` and
-applies `stats::quantile(type=7)` to its calibration distances. Use the n4m default
-`limit_type=empirical` and match centring and scaling for this composition.
+The generic n4m procedure fits by NIPALS. The primary uses the centred SIMPLS geometry
+of R mdatools 0.15.0 `pls` and `predict.pls` and applies `stats::quantile(type=7)` to its
+calibration distances. Use `limit_type=empirical` and match components, centring and
+scaling for the tested single-response composition.
 
-For stock mdatools 0.15.0, match the fit and tail probability and set
-`score_scale=uncentered_second_moment`. Choose the same extremes-limit convention with
-`limit_type=ddmoments`, `ddrobust`, `chisq` or `jm`.
+The four stock-limit comparisons use the default `score_scale=centered_variance` on
+the centred, unscaled single-response fit. Match the component count and tail probability.
+Select the same extremes-limit convention with `limit_type=ddmoments`, `ddrobust`,
+`chisq` or `jm`. For the separate uncentred, unscaled score-distance comparison use
+`center_x=false`, `center_y=false`, `scale_x=false`, `scale_y=false` and
+`score_scale=uncentered_second_moment`.
 
 ### Sources and provenance
 

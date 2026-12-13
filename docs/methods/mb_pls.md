@@ -53,14 +53,23 @@ Use for aligned spectral ranges or measurements from several instruments. Choose
 The primary and the Python mbpls and MBAnalysis secondaries agree within the strict budget on
 the equal-width cases. The primary's maximum absolute and relative differences were 2.9e-15
 and 2.1e-14. The alternate multiblock settings passed four cases at 1.16e-14 absolute and
-4.44e-14 relative. The ade4 settings passed four cases at 8.10e-13 absolute and 4.32e-12
-relative. The latter two equivalences cover matched calibration preprocessing and held-out
-predictions for one or two responses.
+4.44e-14 relative, all with one response. The default multiblock, Python mbpls, MBAnalysis
+and ade4 comparisons covered one and two responses on the tested equal-width designs,
+with matched calibration preprocessing and held-out predictions. The four ade4 cases
+passed at 8.10e-13 absolute and 4.32e-12 relative.
 
 The supplementary comparison reconstructed block scores from the native PLS kernel and
 checked unit-norm superscores up to component sign. The public role exposes the affine
-predictor. Reproduce the predictions with `python -m
-benchmarks.cross_binding.model_references.run --only models.multiblock.mb_pls`.
+predictor. From the repository root, reproduce the prediction comparisons with the
+qualified reference environments and a built native library. The runner writes
+`model-references-v1.json` in the output directory.
+
+```bash
+python -m benchmarks.cross_binding.model_references.run \
+  --only models.multiblock.mb_pls \
+  --library build/dev-release/cpp/src/libn4m.so \
+  --out /tmp/mbpls-reference
+```
 
 ### Implementation
 

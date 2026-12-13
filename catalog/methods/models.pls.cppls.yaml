@@ -31,10 +31,11 @@ bindings:
     class: "cppls"
     legacy_aliases: []
 publications: []
-notes: >-
-  Canonical powered PLS. Centre X and Y, extract each canonical direction from the current
-  predictor residual using the declared power controls, and deflate the predictor block. The
-  response block remains fixed during extraction.
+notes: |
+  Centre X and Y, then fit the default NIPALS PLS1 path with predictor-only deflation.
+  The fit records gamma without applying it. The direct legacy SIMPLS path divides centred
+  predictor columns with non-negligible spread by their population standard deviation raised
+  to gamma and maps the coefficients back to the original predictor scale.
 c_surface:
   - "n4m_estimators_cppls_fit"
 estimator:

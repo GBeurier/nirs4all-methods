@@ -42,7 +42,23 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Centner, V., Massart, D. L., de Noord, O. E., de Jong, S., Vandeginste, B. M. & Sterna, C. (1996). Elimination of uninformative variables for multivariate calibration. Analytical Chemistry 68(21), 3851-3858. https://doi.org/10.1021/ac960321m"
-notes: "No published implementation verified for the default Centner jackknife profile. Artificial variables are noise_scale times U(0, 1) (default 1e-10); noise_features=0 chooses as many artificial variables as input columns. cv=0 uses leave-one-out. raw_selected_indices reports the uncompleted threshold decision, including an empty support. min_features=-1 completes it to n_components with the highest stability scores, and min_features=0 preserves it. The secondary profile=plsvarsel uses unit-amplitude noise, three random calibration subsets of floor(0.75 n) rows and LOO PRESS to choose the component count within each subset. With min_features=-1, it applies the package's top-n_components fallback when its raw support has at most n_components+1 features. This compatibility profile takes one column-major noise record followed by three row permutations. Compare both raw and completed supports and the stability scores to plsVarSel 0.10.0."
+notes: |
+  The default Centner jackknife profile uses artificial variables equal to noise_scale times
+  U(0, 1) (default 1e-10), with one per input column when noise_features=0. cv=0 uses
+  leave-one-out when no folds are supplied. For each variable, take the maximum across
+  responses of absolute mean coefficient divided by sample SD floored at machine epsilon.
+  raw_selected_indices reports the threshold decision before completion, including an empty
+  support. min_features=-1 completes Centner support to n_components with the highest
+  stability scores, and min_features=0 preserves the raw support. The secondary
+  profile=plsvarsel uses unit-amplitude noise, three random calibration subsets of
+  floor(0.75 n) rows and LOO PRESS to choose the component count within each subset. It
+  assigns zero stability when the sample SD is zero. When min_features is nonzero, it falls
+  back to the top A features if the raw support has at most A+1 features, where A=min(k,n,p)
+  for k requested components, n rows and p variables. The generic minimum then applies.
+  This compatibility profile takes
+  one column-major noise record followed by three row permutations. Both raw and
+  completed supports and the stability scores are compared with plsVarSel 0.10.0.
+  No published implementation has been verified for the Centner profile.
 c_surface:
   - "n4m_feature_selection_uve_select_v2"
   - "n4m_feature_selection_uve_select"

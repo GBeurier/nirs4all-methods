@@ -116,14 +116,16 @@ def _implementation_references(
             label = escape(f"{implementation['package']} · {entry['aspect']}")
             link = f'<a href="../divergence-register.html#{escape(entry["id"])}">{label}</a>'
             options = entry["native_compatibility"]
-            text = (
-                ", ".join(
-                    f"`{key} = {json.dumps(value, ensure_ascii=False)}`"
-                    for key, value in options.items()
+            assignments = []
+            for key, value in (options or {}).items():
+                alternatives = value["one_of"] if isinstance(value, dict) else [value]
+                assignments.append(
+                    " or ".join(
+                        f"`{key} = {json.dumps(choice, ensure_ascii=False)}`"
+                        for choice in alternatives
+                    )
                 )
-                if options
-                else "No native compatibility option recorded."
-            )
+            text = ", ".join(assignments) or "No native compatibility option recorded."
             lines.append(f"- {link} · {text}")
     return "\n".join(lines)
 
@@ -234,7 +236,9 @@ def layout_method(
     paper = science.get("references") or sections.get("Bibliographic source", "")
     if not paper:
         paper = "\n\n".join(method.get("publications") or [])
-    parameters = parameter_table(method, science.get("parameters", {}))
+    parameters = science.get("direct_parameters") or parameter_table(
+        method, science.get("parameters", {})
+    )
     description = sections.get("Description", "")
     registry_note = "\n".join(
         line

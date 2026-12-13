@@ -72,8 +72,10 @@ implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c
 
 The primary is the authors' MATLAB BEADS toolbox dated 2014-10-29, run in GNU Octave 10.3.
 The settings to replay the comparison in n4m are `lam_0=0.15`, `lam_1=0.5`, `lam_2=0.5`,
-`max_iter=30`, and `tol=0`. The native fixed settings are filter order 1, cutoff 0.005,
-asymmetry ratio 6, L1_v2 penalties and endpoint-parabola preprocessing.
+`max_iter=29`, and `tol=0`. The solver counts from zero through `max_iter`, giving 30
+updates with early stopping disabled. All three penalties must be strictly positive.
+The native fixed settings are filter order 1, cutoff 0.005, asymmetry ratio 6,
+L1_v2 penalties and endpoint-parabola preprocessing.
 
 Use those same n4m settings for secondary pybaselines 1.2.1, with the corresponding
 penalties, cutoff and fixed-iteration controls and parabola enabled in pybaselines. The

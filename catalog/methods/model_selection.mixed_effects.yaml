@@ -20,7 +20,7 @@ parity:
   references:
     - library: "statsmodels"
       version: "0.15.0"
-      function: "regression.mixed_linear_model.MixedLM with variance-component specifications, with NumPy generalized least squares"
+      function: "regression.mixed_linear_model.MixedLM with variance-component specifications and reconstructed plug-in GLS covariance"
       doi_or_url: "https://doi.org/10.25080/Majora-92bf1922-011"
       publication_ref: "https://doi.org/10.1080/01621459.1977.10480998"
     - library: "R lme4"
@@ -66,12 +66,14 @@ bindings:
     legacy_aliases: []
 publications:
   - "Bates, D., Maechler, M., Bolker, B., Walker, S. (2015). Fitting Linear Mixed-Effects Models Using lme4. Journal of Statistical Software 67(1), 1-48. https://doi.org/10.18637/jss.v067.i01"
-notes: >-
+notes: |
   Fit Gaussian random-intercept models with an explicit fixed design and crossed or nested group
   intercepts by ML or REML using the optional mixeff-rs backend. The primary is lme4 2.0.1 with
   BOBYQA and independent conditional GLS covariance. One-intercept lme4 and crossed or nested
   statsmodels 0.15.0 with tightened BFGS are equivalent at the optimum under the registered
-  warning bounds and score and likelihood checks.
+  warning bounds and score and likelihood checks. The statsmodels comparison reconstructs
+  plug-in GLS covariance using the fitted variance components. The direct C API exposes
+  reml, max_evaluations, tolerance, rank_tolerance and boundary_tolerance.
 c_surface:
   - "n4m_mixed_effects_options_init_v1"
   - "n4m_mixed_effects_backend_available_v1"

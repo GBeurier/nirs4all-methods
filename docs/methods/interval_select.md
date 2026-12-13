@@ -42,7 +42,7 @@ Use to select contiguous bands when nearby wavelengths may share chemical inform
 The iToolbox primary matched exact supports and the measured traces on all 62 cases. The
 matched mdatools profile passed all 62 archived replay cells, with maxima 3.34e-15 absolute
 and 1.39e-14 relative. It also passed 16 Wold and early-stop control cells. The replay
-compares window support, component count and final predictions. See the [published selector
+compares selected variables, intervals, component counts and RMSE trajectories. See the [published selector
 protocol](../parity/selector_published_references.md#deterministic-selectors) and the
 <a href="../divergence-register.html#ipls-mdatools-forward-component-path">mdatools forward search convention</a>.
 

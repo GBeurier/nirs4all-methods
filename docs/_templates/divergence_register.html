@@ -44,7 +44,18 @@
             <dt>Package behaviour</dt><dd>{{ entry.implemented_rule|e }}</dd>
             {% if entry.announcement %}<dt>Package documentation</dt><dd>{{ entry.announcement|e }}</dd>{% endif %}
             <dt>Measured effect</dt><dd>{{ entry.magnitude|e }}</dd>
-            <dt>Native compatibility</dt><dd>{{ entry.compatibility_status|replace('-', ' ')|capitalize }}{% if entry.native_compatibility %}<ul>{% for key, value in entry.native_compatibility.items() %}<li><code>{{ key|e }} = {{ value|tojson }}</code></li>{% endfor %}</ul>{% endif %}{% if entry.compatibility_requirement %}<p>{{ entry.compatibility_requirement|e }}</p>{% endif %}</dd>
+            <dt>Native compatibility</dt>
+            <dd>{{ entry.compatibility_status|replace('-', ' ')|capitalize }}
+              {% if entry.native_compatibility %}
+              <ul>
+                {% for key, value in entry.native_compatibility.items() %}
+                {% set alternatives = value.one_of if value is mapping else [value] %}
+                <li>{% for choice in alternatives %}<code>{{ key|e }} = {{ choice|tojson }}</code>{% if not loop.last %} or {% endif %}{% endfor %}</li>
+                {% endfor %}
+              </ul>
+              {% endif %}
+              {% if entry.compatibility_requirement %}<p>{{ entry.compatibility_requirement|e }}</p>{% endif %}
+            </dd>
             <dt>Reproduction</dt><dd><code>{{ entry.reproduction|e }}</code></dd>
           </dl>
         </div>

@@ -65,7 +65,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Savorani, F., Tomasi, G. & Engelsen, S. B. (2010). icoshift: A versatile tool for the rapid alignment of 1D NMR spectra. Journal of Magnetic Resonance 202(2), 190-202. https://doi.org/10.1016/j.jmr.2009.11.012"
-notes: >-
+notes: |
   Score each consecutive interval by a zero-padded cross-product, using the first maximizing lag
   and endpoint replication. Match the authors’ icoshift.m 3.0 with tail_mode=align and
   lag_bounds=manual. Manual mode requires only aligned intervals to be longer than max_shift. To

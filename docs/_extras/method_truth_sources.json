@@ -340,7 +340,7 @@
         "id": "r_pls",
         "language": "R",
         "library": "pls",
-        "notes": "NIPALS that skips missing X cells (mixOmics pls, regression mode, unscaled); rows with a missing response are not used as targets. On complete inputs it is centred, unscaled PLS, so R pls::plsr is the reference here; the missing-value scenarios use mixOmics::pls 6.26.0.",
+        "notes": "NIPALS that skips missing X cells. The legacy drop_rows policy removes rows with incomplete responses. On complete inputs the fit is centred, unscaled PLS, so R pls::plsr is the reference here. The missing-value scenarios use mixOmics::pls 6.26.0 in unscaled regression mode.",
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-08,
