@@ -23,16 +23,20 @@ Predictions also check `RMS(a − b) / (atol + rms_rtol × RMS(b))`, where `rms_
 
 Class labels, indices, memberships and other discrete results are compared exactly under their declared structure. Designated deterministic binding checks can require bitwise agreement when the native library digest and storage type match. Statistical and structural protocols retain their own rules, such as Monte Carlo attribution uncertainty, HDBSCAN partition and tree equivalence, or covariance and likelihood agreement between independent mixed-effects optimizers.
 
-### Tolerance for large smoothing penalties
+### Conditioning-aware tolerance
 
-Large smoothing penalties can amplify floating-point rounding in [AsLS](../methods/pp_asls.md), [IAsLS](../methods/pp_iasls.md), [arPLS](../methods/pp_arpls.md) and [airPLS](../methods/pp_airpls.md). The primary comparison earns **Pass** if it meets the standard elementwise tolerance or its maximum absolute difference is within the scaled tolerance below. It earns **Fail** if it exceeds both applicable tolerances. Reviewed reference discrepancies retain their **Warning**.
+Large smoothing penalties can amplify floating-point rounding in [AsLS](../methods/pp_asls.md), [IAsLS](../methods/pp_iasls.md), [arPLS](../methods/pp_arpls.md) and [airPLS](../methods/pp_airpls.md). The weighted polynomial correction in [VSN](../methods/pp_vsn.md) can also amplify rounding. A declared primary comparison earns **Pass** if it meets the standard elementwise tolerance or its maximum absolute difference is within the scaled tolerance below. It earns **Fail** if it exceeds both applicable tolerances. Reviewed reference discrepancies retain their **Warning**.
 
 $$
 \mathrm{tol}_{\mathrm{cond}} = 4\kappa u\max(\|y\|_\infty,\|\mathrm{ref}\|_\infty),
 \qquad u=2^{-53}.
 $$
 
-Here $y$ is the input, $\mathrm{ref}$ is the reference output, and $\kappa$ is the largest condition number of the Whittaker system $W+\lambda D_d^\top D_d$ across the fixture's spectra. The campaign uses native final weights when available and otherwise uses the matched reference's final weights. It computes the 2-norm condition number directly for up to 4096 channels and uses $(\max(w)+\lambda4^d)/\min(w)$ for wider systems. With only a positive weight floor from the parameters, the bound is $(1+\lambda4^d)$ divided by that floor. Singular systems and unavailable or unbounded estimates use the standard tolerance. The direct computation treats $\kappa>1/u$ as singular.
+Here $y$ is the input and $\mathrm{ref}$ is the reference output. For Whittaker baselines, $\kappa$ is the largest condition number of $W+\lambda D_d^\top D_d$ across the fixture's spectra. The campaign uses native final weights when available and otherwise uses the matched reference's final weights. It computes the 2-norm condition number directly for up to 4096 channels and uses $(\max(w)+\lambda4^d)/\min(w)$ for wider systems. With only a positive weight floor from the parameters, the bound is $(1+\lambda4^d)$ divided by that floor.
+
+For VSN's polynomial replay comparisons, $\kappa$ is the 2-norm condition number of $L^\top W L$. The Vandermonde matrix $L$ uses the resolved polynomial degree and one-based channel positions. The diagonal matrix $W$ uses the native fitted effective weights normalized to sum to one. The fitted weights themselves use the strict elementwise budget.
+
+Singular systems and unavailable or unbounded estimates use the standard tolerance. The direct computation treats $\kappa>1/u$ as singular.
 
 When the scaled tolerance determines the result, the run details show it next to the measured difference. Bindings, build variants and reference equivalence use their standard tolerances.
 
@@ -103,7 +107,7 @@ Each fixture records materialized input values and precision, sample and feature
 
 The operation declares which outputs to compare. Spectral transforms can check both values and axis. Selectors can check column IDs, order and downstream predictions independently. Predictors compare held-out values and recorded calibration folds by sample identity. Stack runners reconstruct out-of-fold predictions in calibration sample order. The staged AOM drivers record three calibration folds and the held-out refit. Mixup and LocalMixup identify generated rows by ordered calibration parents and check the parent weights, spectra and mixed targets. Expected refusals have explicit evidence.
 
-Different output dimensions, identities or non-finite masks fail the output contract. Numerical warnings require a named profile, a measured difference within its declared bound and an evidence reference. For declared Whittaker baselines, the run details record the standard budget ratio and the conditioning tolerance separately. A difference within the conditioning tolerance receives Pass when the output contract holds.
+Different output dimensions, identities or non-finite masks fail the output contract. Numerical warnings require a named profile, a measured difference within its declared bound and an evidence reference. Declared conditioning comparisons record the standard budget ratio and the conditioning tolerance separately. A difference within the conditioning tolerance receives Pass when the output contract holds.
 
 The [verification runs](../parity/campaign_divergences.md#verification-runs) measure both operands again for every previous failure. The catalog, matrix and run details use the recomputed differences and budget scores for these comparisons.
 

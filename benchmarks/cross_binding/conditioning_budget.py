@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Conditioning diagnostics for declared Whittaker comparisons."""
+"""Conditioning diagnostics for declared linear-system comparisons."""
 
 import math
 
@@ -33,6 +33,89 @@ def whittaker_condition(
     return kappa
 
 
+def _whittaker_conditioning(
+    method: str,
+    declaration: dict,
+    inputs: dict,
+    actual: dict,
+    reference: dict,
+    shape: tuple[int, int],
+) -> dict:
+    params = inputs.get("params", {})
+    lam = params.get(declaration["lambda_param"])
+    order = params.get("diff_order", declaration["difference_order"])
+    if lam is None or not math.isfinite(lam) or lam < 0 or not 1 <= order < shape[-1]:
+        return {}
+
+    weight_field = actual if "final_weights" in actual else reference
+    if "final_weights" in weight_field:
+        weights = np.asarray(weight_field["final_weights"], dtype=np.float64)
+        if (
+            weights.shape != shape
+            or not np.isfinite(weights).all()
+            or (weights < 0).any()
+        ):
+            return {}
+        exact = shape[-1] <= EXACT_CHANNEL_LIMIT
+        kappa = whittaker_condition(weights, lam, order, exact=exact)
+        source = (
+            "native_final_weights"
+            if weight_field is actual
+            else "reference_final_weights"
+        )
+        return {
+            "kappa": kappa,
+            "kappa_method": "exact" if exact else "bound",
+            "kappa_source": source if exact else "analytic_bound",
+            "weights_source": "final" if weight_field is actual else "reference-final",
+        }
+
+    # AsLS uses p or 1 - p after its initial unit weights. In IAsLS
+    # the effective diagonal weights are their squares. arPLS and
+    # airPLS can use zero weights, so min(w) supplies no finite bound.
+    p = params.get("p")
+    lower = min(p, 1 - p) if p is not None else 0.0
+    if method == "preprocessing.baselines.iasls":
+        lower **= 2
+    elif method != "preprocessing.baselines.asls":
+        lower = 0.0
+    return {
+        "kappa": (1 + lam * 4**order) / lower if lower > 0 else math.inf,
+        "kappa_method": "bound",
+        "kappa_source": "analytic_bound",
+        "weights_source": "parameter-floor" if lower > 0 else "unavailable",
+    }
+
+
+def _vsn_gram_conditioning(inputs: dict, actual: dict, width: int) -> dict:
+    # The replay provides the fitted order and attaches effective weights to
+    # the corrected spectra it scores. The weight comparisons are separate.
+    order = inputs.get("n_parameters")
+    if order not in (3, 4, 5) or "effective_weights" not in actual:
+        return {}
+    weights = np.asarray(actual["effective_weights"], dtype=np.float64).ravel()
+    if weights.size != width or not np.isfinite(weights).all() or (weights < 0).any():
+        return {}
+    total = weights.sum()
+    if not math.isfinite(total) or total <= 0:
+        return {}
+
+    basis = np.vander(
+        np.arange(1, width + 1, dtype=np.float64), int(order) - 1, increasing=True
+    )
+    if np.count_nonzero(weights) < basis.shape[1]:
+        kappa = math.inf
+    else:
+        gram = (basis.T * (weights / total)) @ basis
+        kappa = float(np.linalg.cond(gram, p=2))
+    return {
+        "kappa": kappa,
+        "kappa_method": "exact",
+        "kappa_source": "native_effective_weights",
+        "weights_source": "effective",
+    }
+
+
 def conditioning_budget(
     method: str, declaration: dict, native: dict, actual: dict, reference: dict
 ) -> dict:
@@ -60,68 +143,32 @@ def conditioning_budget(
         "qualifier": None,
     }
 
-    inputs = native.get("conditioning_inputs", {})
-    params = inputs.get("params", {})
-    lam = params.get(declaration["lambda_param"])
-    order = params.get("diff_order", declaration["difference_order"])
-    input_norm = inputs.get("input_max_abs")
-    if (
-        lam is None
-        or not math.isfinite(lam)
-        or lam < 0
-        or a.ndim != 2
-        or not 1 <= order < a.shape[-1]
-        or not np.isfinite(a).all()
-        or not np.isfinite(b).all()
-    ):
+    if a.ndim != 2 or not np.isfinite(a).all() or not finite.all():
         return result
-
-    weight_field = actual if "final_weights" in actual else reference
-    if "final_weights" in weight_field:
-        weights = np.asarray(weight_field["final_weights"], dtype=np.float64)
-        if (
-            weights.shape != a.shape
-            or not np.isfinite(weights).all()
-            or (weights < 0).any()
-        ):
-            return result
-        exact = a.shape[-1] <= EXACT_CHANNEL_LIMIT
-        kappa = whittaker_condition(weights, lam, order, exact=exact)
-        source = (
-            "native_final_weights"
-            if weight_field is actual
-            else "reference_final_weights"
-        )
+    inputs = native.get("conditioning_inputs", {})
+    if declaration["system"] == "vsn-weighted-gram":
+        result.update(_vsn_gram_conditioning(inputs, actual, a.shape[-1]))
+    elif declaration["system"] == "whittaker":
         result.update(
-            kappa_method="exact" if exact else "bound",
-            kappa_source=source if exact else "analytic_bound",
-            weights_source="final" if weight_field is actual else "reference-final",
-        )
-        if exact and (not math.isfinite(kappa) or kappa > 1 / UNIT_ROUNDOFF):
-            result.update(
-                kappa=kappa if math.isfinite(kappa) else None, kappa_source="singular"
+            _whittaker_conditioning(
+                method, declaration, inputs, actual, reference, a.shape
             )
-            return result
-    else:
-        # AsLS uses p or 1 - p after its initial unit weights. In IAsLS
-        # the effective diagonal weights are their squares. arPLS and
-        # airPLS can use zero weights, so min(w) supplies no finite bound.
-        p = params.get("p")
-        lower = min(p, 1 - p) if p is not None else 0.0
-        if method == "preprocessing.baselines.iasls":
-            lower **= 2
-        elif method != "preprocessing.baselines.asls":
-            lower = 0.0
-        result.update(
-            kappa_method="bound",
-            kappa_source="analytic_bound",
-            weights_source="parameter-floor" if lower > 0 else "unavailable",
         )
-        kappa = (1 + lam * 4**order) / lower if lower > 0 else math.inf
 
-    if math.isfinite(kappa):
+    kappa = result["kappa"]
+    if kappa is None:
+        return result
+    finite_kappa = math.isfinite(kappa)
+    if not finite_kappa:
+        result["kappa"] = None
+    if result["kappa_method"] == "exact" and (
+        not finite_kappa or kappa > 1 / UNIT_ROUNDOFF
+    ):
+        result["kappa_source"] = "singular"
+    elif finite_kappa:
         accuracy = kappa * UNIT_ROUNDOFF
-        result.update(kappa=kappa, achievable_accuracy=accuracy)
+        result["achievable_accuracy"] = accuracy
+        input_norm = inputs.get("input_max_abs")
         if input_norm is not None and math.isfinite(input_norm) and input_norm >= 0:
             tol = 4 * accuracy * max(input_norm, float(np.abs(b).max()))
             if math.isfinite(tol):

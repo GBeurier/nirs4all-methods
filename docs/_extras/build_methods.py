@@ -2258,11 +2258,12 @@ def render_operator_page(spec: dict, science: dict[str, str],
         f"The ABI-2 implementation is the `{c_prefix}_*` lifecycle in libn4m."
     ).strip()
     conditioning = cat and _reference_model().get(cat["method_id"], {}).get("conditioning")
-    if conditioning and cat.get("publications"):
+    whittaker = conditioning and conditioning["system"] == "whittaker"
+    if whittaker and cat.get("publications"):
         record["paper"] = "\n".join(f"- {citation}" for citation in cat["publications"])
     _append_scientific_sections(p, record)
     p.extend(catalog_qualification(cat))
-    if conditioning:
+    if whittaker:
         p.extend(["### Agreement at large smoothing penalties\n", cat["notes"], ""])
 
     p.append("")

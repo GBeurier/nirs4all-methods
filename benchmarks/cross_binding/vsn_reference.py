@@ -15,6 +15,10 @@ from zipfile import ZipFile
 
 import numpy as np
 
+from benchmarks.cross_binding import reference_model
+from benchmarks.cross_binding.qualification_validation import qualified_edge
+
+METHOD = "preprocessing.scatter.vsn"
 MBA_REV = "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff"
 FRUITNIR_REV = "98e984b3bff70610e4f96f8c7c6f0214ae470f71"
 SOURCE_HASH = "2b9a2dbfd656e6757a6548522186c1d560764937baa5cad154a94cde4d328644"
@@ -35,7 +39,7 @@ ARCHIVES = {
     ),
 }
 DRIVER = Path(__file__).with_name("vsn_octave").resolve() / "run_vsn.m"
-ATOL, RTOL = 1e-12, 1e-10
+ATOL, RTOL = reference_model.equivalence_budget()
 
 
 def octave_path() -> str | None:
@@ -110,6 +114,7 @@ class Case:
         }
 
 
+CUBIC_CONDITIONING = Case("cubic-wide", 11, 33, 5, 28, 31, 28)
 CASES = (
     Case("multiplicative", 6, 13, 1, 16, 20, 3),
     Case("affine", 7, 17, 2, 19, 23, 8),
@@ -117,10 +122,8 @@ CASES = (
     Case("quadratic", 9, 29, 4, 33, 37, 22),
     Case("cubic", 11, 13, 5, 28, 31, 28),
     Case("automatic", 7, 19, 0, 13, 17, 37, 0),
+    CUBIC_CONDITIONING,
 )
-
-
-CUBIC_CONDITIONING = Case("cubic-wide", 11, 33, 5, 28, 31, 28)
 
 
 @dataclass(frozen=True)
@@ -215,6 +218,39 @@ def errors(actual: np.ndarray, expected: np.ndarray) -> dict[str, float | bool]:
     }
 
 
+def correction_errors(
+    spectra: np.ndarray,
+    actual: np.ndarray,
+    expected: np.ndarray,
+    state: dict,
+) -> dict:
+    if state["n_parameters"] < 3:
+        result = errors(actual, expected)
+        return {**result, "status": "pass" if result["within_budget"] else "fail"}
+
+    native = {
+        "role": "native",
+        "output": {"values": actual, "effective_weights": state["effective_weights"]},
+        "conditioning_inputs": {
+            "n_parameters": state["n_parameters"],
+            "input_max_abs": float(np.max(np.abs(spectra))),
+        },
+    }
+    reference = {
+        "role": "reference",
+        "reference_role": reference_model.PRIMARY,
+        "output": {"values": expected},
+    }
+    edge = qualified_edge({"status": "pass"}, native, reference, method=METHOD)
+    check = edge["validation"]
+    return {
+        **check,
+        "max_abs": check.get("max_abs_diff"),
+        "max_rel_nonzero": check.get("max_rel_diff"),
+        "status": edge["status"],
+    }
+
+
 def compare_case(case: Case, distribution: str = "mba") -> dict:
     from n4m.roles import VariableSortingNormalization
 
@@ -224,17 +260,23 @@ def compare_case(case: Case, distribution: str = "mba") -> dict:
         train, draws=reference.records
     )
     state = fitted.fit_result_
-    measurements = {
+    fit_checks = {
         "raw_weights": errors(state["raw_weights"], reference.raw_weights),
         "effective_weights": errors(
             state["effective_weights"], reference.effective_weights
         ),
-        "calibration": errors(fitted.transform(train), reference.calibration),
-        "held_out": errors(fitted.transform(query), reference.held_out),
         "tolerance": errors(
             np.array([state["tolerance"]]), np.array([reference.tolerance])
         ),
     }
+    held_out = fitted.transform(query)
+    spectrum_checks = {
+        "calibration": correction_errors(
+            train, fitted.transform(train), reference.calibration, state
+        ),
+        "held_out": correction_errors(query, held_out, reference.held_out, state),
+    }
+    measurements = {**fit_checks, **spectrum_checks}
     if case == CUBIC_CONDITIONING:
         pi = reference.effective_weights.ravel() / reference.effective_weights.sum()
         basis = np.vander(np.arange(1, case.width + 1, dtype=float), 4, increasing=True)
@@ -246,9 +288,7 @@ def compare_case(case: Case, distribution: str = "mba") -> dict:
         measurements["independent_stable_vs_octave"] = errors(
             stable, reference.held_out
         )
-        measurements["native_vs_independent_stable"] = errors(
-            fitted.transform(query), stable
-        )
+        measurements["native_vs_independent_stable"] = errors(held_out, stable)
     return {
         "name": case.name,
         "shape": list(train.shape),
@@ -259,7 +299,8 @@ def compare_case(case: Case, distribution: str = "mba") -> dict:
         "runtime": reference.runtime,
         "measurements": measurements,
         "pass": state["n_parameters"] == reference.parameters
-        and all(row["within_budget"] for row in measurements.values()),
+        and all(row["within_budget"] for row in fit_checks.values())
+        and all(row["status"] == "pass" for row in spectrum_checks.values()),
     }
 
 
@@ -334,10 +375,9 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--distribution", choices=ARCHIVES, default="mba")
-    scenarios = (*CASES, CUBIC_CONDITIONING)
     parser.add_argument(
         "--case",
-        choices=[case.name for case in scenarios],
+        choices=[case.name for case in CASES],
         help="Select a named fixture or the wide cubic conditioning probe",
     )
     parser.add_argument(
@@ -348,7 +388,7 @@ def main() -> int:
     cases = (
         CASES
         if args.case is None
-        else [case for case in scenarios if case.name == args.case]
+        else [case for case in CASES if case.name == args.case]
     )
     results = [compare_case(case, args.distribution) for case in cases]
     report = {

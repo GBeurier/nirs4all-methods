@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Numerical budgets and verdicts for declared Whittaker comparisons."""
+"""Numerical budgets and verdicts for declared conditioning systems."""
 
 import numpy as np
 import pytest
@@ -20,6 +20,7 @@ ASLS = "preprocessing.baselines.asls"
 AIRPLS = "preprocessing.baselines.airpls"
 ARPLS = "preprocessing.baselines.arpls"
 IASLS = "preprocessing.baselines.iasls"
+VSN = "preprocessing.scatter.vsn"
 
 
 @pytest.mark.parametrize("order", [1, 2, 3])
@@ -79,6 +80,35 @@ def test_three_verdict_regimes(delta, upstream, status, qualifier):
     assert check["achievable_accuracy"] == check["kappa"] * UNIT_ROUNDOFF
     assert check["tol_cond"] == 4 * check["achievable_accuracy"] * 2
     assert check["within_budget"] is (delta == 1e-12)
+
+
+@pytest.mark.parametrize(("multiple", "status"), [(0.99, "pass"), (1.01, "fail")])
+def test_vsn_polynomial_verdict_uses_the_fitted_weighted_gram(multiple, status):
+    channels = np.arange(1, 34, dtype=float)
+    weights = np.linspace(0, 1, channels.size) ** 2
+    basis = np.column_stack([channels**degree for degree in range(4)])
+    gram = basis.T @ np.diag(weights / weights.sum()) @ basis
+    kappa = np.linalg.cond(gram, p=2)
+    delta = multiple * (4 * kappa * UNIT_ROUNDOFF * 2)
+    native, reference = operands(delta, channels=channels.size, weights=False)
+    native["conditioning_inputs"]["n_parameters"] = 5
+    native["output"]["effective_weights"] = weights[None, :]
+
+    edge = qualified_edge({"status": "pass"}, native, reference, method=VSN)
+    check = edge["validation"]
+    assert edge["status"] == status
+    assert check["qualifier"] == (QUALIFIER if status == "pass" else None)
+    assert not check["within_budget"]
+    assert (check["atol"], check["rtol"]) == (1e-12, 1e-10)
+    assert check["kappa_method"] == "exact"
+    assert check["kappa_source"] == "native_effective_weights"
+    assert check["kappa"] == pytest.approx(kappa)
+    assert check["tol_cond"] == pytest.approx(4 * kappa * UNIT_ROUNDOFF * 2)
+
+    del native["output"]["effective_weights"]
+    edge = qualified_edge({"status": "pass"}, native, reference, method=VSN)
+    assert edge["status"] == "fail"
+    assert edge["validation"]["tol_cond"] is None
 
 
 def test_large_system_uses_bound(monkeypatch):

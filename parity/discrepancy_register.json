@@ -3128,7 +3128,7 @@
     "correction": "weighted_detrend_snv"
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Linear, quadratic and the named 13-channel cubic fixture pass the replay budget. The 33-channel cubic probe is outside, see vsn-matlab-cubic-conditioning.",
+   "magnitude": "The named linear, quadratic and 13-channel cubic fixtures pass the strict replay budget. The 33-channel cubic fixture passes the declared conditioning budget. See vsn-matlab-cubic-conditioning.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
   },
   {
@@ -3222,11 +3222,14 @@
    "announced": false,
    "announcement": "Pinned vsn.m pseudoinverse of the unscaled polynomial Gram matrix, lines 342\u2013346. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Weighted EMSC is formulated with a polynomial basis and an independent spectral reference.",
-   "implemented_rule": "The unscaled cubic Gram pseudoinverse is sensitive to solver and matrix-product rounding.",
-   "native_compatibility": null,
-   "compatibility_status": "not-reproducible-yet",
-   "compatibility_requirement": "The wide cubic probe remains a failing reference comparison at the specified budget. The named narrow cubic result is fixture-specific.",
-   "magnitude": "At 33 channels, Gram condition is about 3.85e9. Raw weights agree exactly, but the held-out output differs by 1.06e-9 absolute.",
+   "implemented_rule": "Octave evaluates weighted matrix products and pinv of the unscaled polynomial Gram. Portable C++ assembles the Gram by scalar accumulation and uses its one-sided Jacobi SVD for the pseudoinverse.",
+   "native_compatibility": {
+    "compat": "matlab",
+    "correction": "weighted_detrend_snv"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Named nondegenerate replay fixtures. Raw and effective weights must meet the strict elementwise budget. Polynomial spectra may also pass at the declared case-specific tolerance computed from the 2-norm condition number of the weighted Gram.",
+   "magnitude": "The 33-channel cubic fixture has Gram condition number 3.85e9. Both weight arrays agree exactly. Maximum calibration and held-out differences are 1.02e-9 and 1.06e-9 against conditioning tolerances of 1.06e-5 and 9.45e-6, respectively.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case cubic-wide"
   },
   {

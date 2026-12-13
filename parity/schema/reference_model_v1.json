@@ -70,15 +70,28 @@
       }
     },
     "conditioning": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["system", "difference_order", "lambda_param", "weights"],
-      "properties": {
-        "system": {"const": "whittaker"},
-        "difference_order": {"type": "integer", "minimum": 1},
-        "lambda_param": {"type": "string", "minLength": 1},
-        "weights": {"const": "final"}
-      }
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["system", "difference_order", "lambda_param", "weights"],
+          "properties": {
+            "system": {"const": "whittaker"},
+            "difference_order": {"type": "integer", "minimum": 1},
+            "lambda_param": {"type": "string", "minLength": 1},
+            "weights": {"const": "final"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["system", "weights"],
+          "properties": {
+            "system": {"const": "vsn-weighted-gram"},
+            "weights": {"const": "effective"}
+          }
+        }
+      ]
     },
     "primary": {
       "type": "object",

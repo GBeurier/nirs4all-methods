@@ -908,7 +908,7 @@
     function differenceCell(row, scaled) {
         const check = row.validation;
         if (scaled) {
-            return `<td class="n4c-num n4c-delta">difference <b>${scientific(check.max_abs_diff)}</b> · tolerance <b>${scientific(check.tol_cond)}</b> (scaled to the smoothing penalty)<small>Maximum absolute difference</small></td>`;
+            return `<td class="n4c-num n4c-delta">difference <b>${scientific(check.max_abs_diff)}</b> · conditioning tolerance <b>${scientific(check.tol_cond)}</b><small>Maximum absolute difference</small></td>`;
         }
         const relative = Number.isFinite(check?.max_rel_diff)
             ? `<small>${scientific(check.max_rel_diff)} maximum relative difference</small>`

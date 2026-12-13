@@ -15,6 +15,7 @@ from benchmarks.cross_binding.reference_model import upgrade_scope
 from benchmarks.cross_binding.vsn_reference import (
     ATOL,
     CASES,
+    CUBIC_CONDITIONING,
     RTOL,
     compare_case,
     nirapi_comparison,
@@ -33,6 +34,14 @@ def test_matlab_replay(case):
         pytest.skip("GNU Octave is absent")
     result = compare_case(case)
     assert result["pass"], result
+    if case == CUBIC_CONDITIONING:
+        checks = result["measurements"]
+        for field in ("raw_weights", "effective_weights"):
+            assert checks[field]["within_budget"]
+        for field in ("calibration", "held_out"):
+            assert checks[field]["kappa"] == pytest.approx(3.85e9, rel=0.01)
+            assert checks[field]["max_abs"] <= checks[field]["tol_cond"]
+        assert checks["native_vs_independent_stable"]["within_budget"]
 
 
 def test_nirapi_known_divergence():
