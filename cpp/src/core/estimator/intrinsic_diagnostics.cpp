@@ -459,9 +459,7 @@ n4m_status_t run_spectral_population_events_qc(n4m_context_t* ctx,
                 evaluated_scales.push_back(sc);
             }
             const double floor = evaluated_scales.empty() ? 0 : quantile(evaluated_scales, .5);
-            const auto kind_status = evaluated_scales.empty()                ? TOO_FEW
-                                     : !(floor > 0) || !std::isfinite(floor) ? UNDEFINED
-                                                                             : OK;
+            const auto kind_status = evaluated_scales.empty() ? TOO_FEW : OK;
             Signal count(kind + "_count", d.n), fraction(kind + "_fraction", d.n);
             std::vector<std::int32_t> eligible(n, 0), band_counts(p, 0), band_evaluated(p, 0);
             double total = 0, denominator = 0;
@@ -471,8 +469,6 @@ n4m_status_t run_spectral_population_events_qc(n4m_context_t* ctx,
                     if (!evaluated[k] || !defined[i * positions + k])
                         continue;
                     ++eligible[i];
-                    if (kind_status != OK)
-                        continue;
                     ++band_evaluated[k + 1];
                     if (std::abs(value[i * positions + k] - center[k])
                         > threshold * std::max(scale[k], floor)) {
@@ -483,12 +479,10 @@ n4m_status_t run_spectral_population_events_qc(n4m_context_t* ctx,
                 if (!eligible[i])
                     continue;  // no evaluated position for this row: TOO_FEW
                 const auto row = static_cast<std::int64_t>(i);
-                count.set(row, events, kind_status);
-                fraction.set(row, events / eligible[i], kind_status);
-                if (kind_status == OK) {
-                    total += events;
-                    denominator += eligible[i];
-                }
+                count.set(row, events);
+                fraction.set(row, events / eligible[i]);
+                total += events;
+                denominator += eligible[i];
             }
             count.write(*out);
             fraction.write(*out);
@@ -498,7 +492,7 @@ n4m_status_t run_spectral_population_events_qc(n4m_context_t* ctx,
             out->set_scalar(kind + "_positions_evaluated",
                             static_cast<double>(evaluated_scales.size()));
             scalar(*out, kind + "_scale_floor", floor, kind_status);
-            const auto pooled = denominator > 0 ? OK : kind_status == OK ? TOO_FEW : kind_status;
+            const auto pooled = denominator > 0 ? OK : TOO_FEW;
             scalar(*out, "global_" + kind + "_count", total, pooled);
             scalar(*out, "global_" + kind + "_eligible", denominator, pooled);
             scalar(*out,

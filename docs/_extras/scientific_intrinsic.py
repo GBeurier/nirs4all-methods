@@ -67,8 +67,9 @@ SCIENTIFIC_CONTENT = {
         "products or acquisition settings widens the per-position scale and hides events, "
         "while a feature present in only a few spectra can be flagged. An event is not proof "
         "of cosmic rays, detector splices or any physical cause. Positions with fewer than "
-        "min_spectra eligible spectra are not evaluated, and zero population spread makes the "
-        "derivative order undefined rather than clean. Missing bands are not bridged.",
+        "min_spectra eligible spectra are not evaluated. At zero effective scale, an exact "
+        "match to the median is typical and a strict departure is an event. Missing bands "
+        "are not bridged.",
         "One mask-aware native generic procedure sharing the declared-axis derivative helper "
         "of the row-local protocol, which is unchanged. Independent NumPy oracles validate "
         "masks, irregular physical axes, per-band attribution and pooled denominators; smooth "

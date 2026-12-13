@@ -415,10 +415,6 @@ def test_population_events_need_min_spectra_and_valid_parameters():
         run("spectral_population_events_qc", x, min_spectra=3)["global_spike_eligible"]
         == 4 * 28
     )
-    ramps = np.tile(np.arange(10.0), (6, 1))
-    flat = run("spectral_population_events_qc", ramps)
-    assert_array_equal(flat["jump_count_status"], [4] * 6)
-    assert_array_equal(flat["spike_scale_floor_status"], [4])
     for params in [
         {"outlier_threshold": 0.0},
         {"min_spectra": 2},
@@ -428,6 +424,21 @@ def test_population_events_need_min_spectra_and_valid_parameters():
     ]:
         with pytest.raises((N4MError, ValueError)):
             run("spectral_population_events_qc", x, **params)
+
+
+def test_population_events_with_zero_dispersion():
+    ramps = np.tile(np.arange(10.0), (6, 1))
+    flat = run("spectral_population_events_qc", ramps)
+    for kind, positions in (("jump", 9), ("spike", 8)):
+        assert_array_equal(flat[kind + "_count_status"], [0] * len(ramps))
+        assert flat[kind + "_scale_floor"] == 0
+        assert flat["global_" + kind + "_count"] == 0
+        assert flat["global_" + kind + "_eligible"] == len(ramps) * positions
+
+    ramps[-1, 4] += 1
+    spiked = run("spectral_population_events_qc", ramps)
+    assert_array_equal(values(spiked, "jump_count"), [0, 0, 0, 0, 0, 2])
+    assert_array_equal(values(spiked, "spike_count"), [0, 0, 0, 0, 0, 3])
 
 
 def test_noise_proxy_exact_mad_normalization_and_db(measure):

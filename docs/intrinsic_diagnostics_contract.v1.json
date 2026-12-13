@@ -202,7 +202,7 @@
         "derivatives": "identical to diagnostics.spectral_events_qc: index first/second differences, or physical signed slopes and 2*(slope[j+1]-slope[j])/(axis[j+2]-axis[j])",
         "position": "jump position k=(j,j+1) and spike position k=(j,j+1,j+2); a row contributes only when every band of the position is valid; never bridge masked holes",
         "position_statistics": "over contributing rows, when at least min_spectra rows and all finite: center_k=median, scale_k=1.4826*median(abs(d-center_k)); otherwise the position is not evaluated",
-        "scale_floor": "floor=median of scale_k over evaluated positions of the same derivative order; effective scale=max(scale_k,floor); floor zero or nonfinite makes that order status4 for every row with an evaluated position",
+        "scale_floor": "floor=median of scale_k over evaluated positions of the same derivative order; effective scale=max(scale_k,floor). With zero effective scale, an exact match to the median is typical and a strict departure is an event.",
         "events": "abs(d-center_k) > outlier_threshold*max(scale_k,floor)",
         "fraction": "row events divided by the row's evaluated positions; a row without any evaluated position is status1",
         "attribution": "a jump at (j,j+1) and a spike at (j,j+1,j+2) are both attributed to band j+1"

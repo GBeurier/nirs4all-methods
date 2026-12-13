@@ -1590,7 +1590,7 @@ void test_population_events(n4m_context_t* ctx) {
     CHECK(masked.ints("jump_band_evaluated")[101] == n - 1);
     CHECK(masked.scalar("global_spike_count") == 0 && masked.scalar("global_jump_count") == 0);
 
-    current_ = "population events: zero population spread is undefined, not clean";
+    current_ = "population events: zero spread and exact agreement";
     std::vector<double> ramps(static_cast<size_t>(n * p));
     for (int64_t i = 0; i < n; ++i)
         for (int64_t j = 0; j < p; ++j)
@@ -1598,12 +1598,11 @@ void test_population_events(n4m_context_t* ctx) {
     Events flat;
     run_events(ctx, kPopulation, ramps, n, p, flat);
     CHECK(flat.status == N4M_OK);
-    CHECK(flat.ints("spike_scale_floor_status")[0] == 4
-          && flat.ints("jump_scale_floor_status")[0] == 4);
-    CHECK(flat.ints("spike_count_status") == std::vector<int32_t>(n, 4));
-    CHECK(flat.ints("global_jump_fraction_status")[0] == 4);
-    CHECK(flat.r.p->scalars.count("global_jump_fraction") == 0);
-    CHECK(flat.ints("jump_band_evaluated") == std::vector<int32_t>(p, 0));
+    CHECK(flat.scalar("spike_scale_floor") == 0 && flat.scalar("jump_scale_floor") == 0);
+    CHECK(flat.ints("spike_count_status") == std::vector<int32_t>(n, 0));
+    CHECK(flat.scalar("global_jump_fraction") == 0);
+    CHECK(flat.scalar("global_jump_eligible") == n * (p - 1));
+    CHECK(flat.ints("jump_band_evaluated")[1] == n);
 
     current_ = "population events: irregular physical axis";
     std::vector<double> axis(static_cast<size_t>(p)), linear(static_cast<size_t>(n * p));
