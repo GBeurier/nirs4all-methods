@@ -60,6 +60,10 @@ struct KernelPls {
 };
 KernelPls kernelpls_fit(const Matrix& X, const Matrix& Y, std::int64_t ncomp);
 
+// Coefficient prefixes of centred, single-response SIMPLS using the
+// one-pass loading projection and score centering used by R pls.
+KernelPls simpls1_fit(const Matrix& X, const Matrix& Y, std::int64_t ncomp);
+
 // Predictions (rows x q) of a fit with `a` components (1-based).
 Matrix kernelpls_predict(const KernelPls& fit, const Matrix& X, std::int64_t a);
 
@@ -68,9 +72,12 @@ Matrix kernelpls_predict(const KernelPls& fit, const Matrix& X, std::int64_t a);
 struct MvrCv {
     std::int64_t ncomp{0};
     Matrix press;
+    Matrix adjusted_msep;
 };
 MvrCv mvr_cv(const Matrix& X, const Matrix& Y, std::int64_t ncomp,
-             const std::vector<std::vector<std::int64_t>>& segments);
+             const std::vector<std::vector<std::int64_t>>& segments,
+             bool adjust = false,
+             KernelPls (*fit_model)(const Matrix&, const Matrix&, std::int64_t) = kernelpls_fit);
 
 // pls::cvsegments(N, k, type = "random") with the permutation `perm`
 // (0-based) returned by its sample(1:N) call.

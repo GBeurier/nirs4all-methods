@@ -213,6 +213,7 @@
   "selection.bve" = c("selector"),
   "selection.cars" = c("selector"),
   "selection.emcuve" = c("selector"),
+  "selection.enpls_fs" = c("selector"),
   "selection.ga" = c("selector"),
   "selection.interval" = c("transformer"),
   "selection.interval_select" = c("selector"),
@@ -466,6 +467,7 @@
   "selection.bve" = "n4m_bve",
   "selection.cars" = "n4m_cars",
   "selection.emcuve" = "n4m_emcuve",
+  "selection.enpls_fs" = "n4m_enpls_fs",
   "selection.ga" = "n4m_ga",
   "selection.interval" = "n4m_interval",
   "selection.interval_select" = "n4m_interval_select",
@@ -1766,6 +1768,12 @@ n4m_cars <- function(n_components = 2L, n_folds = 5L, pretreatment = "center", n
 #' @export
 n4m_emcuve <- function(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, sample_size = 0L, n_runs = 100L, threshold_mode = "abs_max") {
   .n4m_estimator("selection.emcuve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed, n_ensembles = n_ensembles, vote_threshold = vote_threshold, sample_size = sample_size, n_runs = n_runs, threshold_mode = threshold_mode))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_enpls_fs <- function(top_k = NULL, max_components = 0L, cv_folds = 5L, n_runs = 500L, ratio = 0.8, resampling = "mc", seed = 0L) {
+  .n4m_estimator("selection.enpls_fs", c("selector"), list(top_k = top_k, max_components = max_components, cv_folds = cv_folds, n_runs = n_runs, ratio = ratio, resampling = resampling, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors

@@ -3,6 +3,58 @@
  "description": "Differences between published implementations, their cited procedures, and native profiles, with internal SDK entries identified separately. Announced records whether the specific behavior is disclosed at the checked documentation location. Compatibility records the tested native options or domain; a compatibility requirement describes any remaining gaps.",
  "entries": [
   {
+   "id": "enpls-fs-adjusted-cv",
+   "method_id": "selection.enpls_fs",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "enpls",
+    "version": "6.1.1",
+    "function": "enpls.fs",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1007/s10822-010-9401-1",
+   "aspect": "replicate scaling, adjusted CV and importance scale",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The help lists cvfolds, maxcomp, method and ratio without noting the adjusted RMSEP criterion or the coefficient scaling and score formula. https://nanx.me/enpls/reference/enpls.fs.html",
+   "paper_rule": "Build model coefficient distributions by resampling and use their dispersion to assess importance.",
+   "implemented_rule": "Scale X within each resample, minimize adjusted CV RMSEP excluding the intercept-only model and use abs(mean(b))/sample_sd(b) on the standardized X scale.",
+   "native_compatibility": {
+    "resampling": "mc or boot",
+    "max_components": "maxcomp",
+    "cv_folds": "cvfolds",
+    "n_runs": "reptimes",
+    "ratio": "ratio"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "reproduction": "benchmarks/cross_binding/tests/test_enpls_fs_reference.py::test_enpls_fs_live_reference",
+   "magnitude": "Three cases match on component counts and ranking. Maximum absolute/relative errors are 5.36e-12/1.17e-10 for coefficients and 2.10e-10/2.15e-11 for importance, within the combined budget."
+  },
+  {
+   "id": "enpls-fs-resample-size",
+   "method_id": "selection.enpls_fs",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "enpls",
+    "version": "6.1.1",
+    "function": "enpls.fs",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1007/s10822-010-9401-1",
+   "aspect": "sample size rounding and bootstrap size",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The help describes a ratio for MC resampling, without its rounding rule or exactly n bootstrap draws. https://nanx.me/enpls/reference/enpls.fs.html",
+   "paper_rule": "Estimate coefficients on Monte Carlo or bootstrap calibration sets.",
+   "implemented_rule": "MC selects round(n*ratio) rows without replacement using ties-to-even. Boot selects n rows with replacement and ignores ratio.",
+   "native_compatibility": {
+    "resampling": "mc or boot"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "reproduction": "benchmarks/cross_binding/tests/test_enpls_fs_reference.py::test_enpls_fs_live_reference",
+   "magnitude": "The live test covers both sampling modes and the half-integer MC sample size."
+  },
+  {
    "id": "modpoly-r-baseline-stop-rule",
    "method_id": "preprocessing.baselines.modpoly",
    "implementation": {

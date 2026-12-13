@@ -6023,6 +6023,46 @@ class EMCUVE(NativeSelector):
         self.threshold_mode = threshold_mode
 
 
+class EnplsFs(NativeSelector):
+    """Native ``selection.enpls_fs`` (selector)."""
+
+    _method_id = "selection.enpls_fs"
+    _param_types: ClassVar[dict[str, str]] = {
+        "top_k": "int",
+        "max_components": "int",
+        "cv_folds": "int",
+        "n_runs": "int",
+        "ratio": "double",
+        "resampling": "enum",
+        "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "resampling": (
+            "mc",
+            "boot",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        top_k=None,
+        max_components=0,
+        cv_folds=5,
+        n_runs=500,
+        ratio=0.8,
+        resampling="mc",
+        seed=0,
+    ) -> None:
+        self.top_k = top_k
+        self.max_components = max_components
+        self.cv_folds = cv_folds
+        self.n_runs = n_runs
+        self.ratio = ratio
+        self.resampling = resampling
+        self.seed = seed
+
+
 class GA(NativeSelector):
     """Native ``selection.ga`` (selector)."""
 
@@ -7308,6 +7348,7 @@ __all__ = [
     "EdgeArtifacts",
     "EdgeCurvature",
     "EnergyDistance",
+    "EnplsFs",
     "FCKStaticTransformer",
     "FactorAssociationExact",
     "FiniteColumnQuantiles",

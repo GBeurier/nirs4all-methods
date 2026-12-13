@@ -43,6 +43,7 @@ add_library(n4m_core OBJECT
     core/itoolbox_pls.cpp
     core/bve_selection.cpp
     core/emcuve_selection.cpp
+    core/enpls_selection.cpp
     core/sipls_selection.cpp
     core/t2_selection.cpp
     core/wvc_selection.cpp

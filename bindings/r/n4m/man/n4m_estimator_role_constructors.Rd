@@ -211,6 +211,7 @@
 \alias{n4m_bve}
 \alias{n4m_cars}
 \alias{n4m_emcuve}
+\alias{n4m_enpls_fs}
 \alias{n4m_ga}
 \alias{n4m_interval}
 \alias{n4m_interval_select}
@@ -464,6 +465,7 @@ n4m_bve(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L)
 n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)
 n4m_emcuve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, sample_size = 0L, n_runs = 100L, threshold_mode = "abs_max")
 n4m_ga(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L)
+n4m_enpls_fs(top_k = NULL, max_components = 0L, cv_folds = 5L, n_runs = 500L, ratio = 0.8, resampling = "mc", seed = 0L)
 n4m_interval(interval_size = 32L, step = 0L)
 n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, profile = "itoolbox", component_selection = "minimum", max_steps = 1L, full_path = FALSE)
 n4m_ipw(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L)
@@ -579,6 +581,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{curvature_strength}{Native parameter (double); defaults come from the n4m manifest.}
 \item{curvature_type}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{cv}{Native parameter (int); defaults come from the n4m manifest.}
+\item{cv_folds}{Native parameter (int); defaults come from the n4m manifest.}
 \item{cv_order}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{cval}{Native parameter (double); defaults come from the n4m manifest.}
 \item{dark_reference}{Native parameter (double_array); defaults come from the n4m manifest.}
@@ -833,6 +836,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{region_specific}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{regularization}{Native parameter (double); defaults come from the n4m manifest.}
 \item{regularizer}{Native parameter (double); defaults come from the n4m manifest.}
+\item{resampling}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{residual_scale}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{return_lineage}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{per_batch}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -1167,6 +1171,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_bve}: \code{selection.bve} (selector)
 \item \code{n4m_cars}: \code{selection.cars} (selector)
 \item \code{n4m_emcuve}: \code{selection.emcuve} (selector)
+\item \code{n4m_enpls_fs}: \code{selection.enpls_fs} (selector)
 \item \code{n4m_ga}: \code{selection.ga} (selector)
 \item \code{n4m_interval}: \code{selection.interval} (transformer)
 \item \code{n4m_interval_select}: \code{selection.interval_select} (selector)

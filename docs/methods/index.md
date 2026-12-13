@@ -263,6 +263,7 @@ robust_pls
 rosa
 scars_select
 scientific-references
+selection_enpls_fs
 shaving_select
 sipls_select
 so_pls
@@ -469,6 +470,7 @@ wvc_threshold_select
 | [`bve`](bve_select.md) | `n4m.feature_selection.wrapper.bve` | `n4m.feature_selection.wrapper` | C, ref |
 | [`cars`](cars_select.md) | `n4m.feature_selection.wrapper.cars` | `n4m.feature_selection.wrapper` | C, ref |
 | [`emcuve`](emcuve_select.md) | `n4m.feature_selection.wrapper.emcuve` | `n4m.feature_selection.wrapper` | C, ref |
+| [`enpls_fs`](selection_enpls_fs.md) | `n4m.feature_selection.wrapper.enpls_fs` | `n4m.feature_selection.wrapper` | ref |
 | [`ga`](ga_select.md) | `n4m.feature_selection.wrapper.ga` | `n4m.feature_selection.wrapper` | C, ref |
 | [`interval_select`](interval_select.md) | `n4m.feature_selection.wrapper.interval_select` | `n4m.feature_selection.wrapper` | ref |
 | [`ipw`](ipw_select.md) | `n4m.feature_selection.wrapper.ipw` | `n4m.feature_selection.wrapper` | C, ref |

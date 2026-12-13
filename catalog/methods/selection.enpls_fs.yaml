@@ -1,0 +1,94 @@
+catalog_version: 1
+method_id: "selection.enpls_fs"
+family: "selection.wrapper"
+category: "selection"
+subcategory: "wrapper"
+since_abi: "2.29.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/enpls_selection.cpp"
+  - "cpp/src/core/selection_pls.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: "enpls-fs-adjusted-cv"
+  references:
+    - library: "enpls (primary, equivalent on the recorded serial single-response domain)"
+      version: "6.1.1"
+      function: "enpls.fs"
+      doi_or_url: "https://doi.org/10.32614/CRAN.package.enpls"
+  tolerances: []
+  profiles:
+    - id: "enpls_fs_recorded_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "enpls 6.1.1 enpls.fs, with its sample calls recorded in serial mode."
+      scenario: "Independent row subsampling and bootstrapping with contrasting component and fold limits."
+      output: "Replicate coefficients, absolute mean/SD importance, and exact descending top-k selection."
+      metric: "Exact ranking and selected order; numeric atol 1e-12 plus rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_enpls_fs_reference.py:test_enpls_fs_live_reference"
+bench:
+  bench_id: "selection.enpls_fs"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "Cao, D.-S., Liang, Y.-Z., Xu, Q.-S., Yun, Y.-F. & Li, H.-D. (2011). Toward better QSAR/QSPR modeling: simultaneous outlier detection and variable selection using distribution of model features. Journal of Computer-Aided Molecular Design 25(1), 67-80. https://doi.org/10.1007/s10822-010-9401-1"
+  - "Xiao, N., Cao, D.-S., Li, M.-Z. & Xu, Q.-S. (2025). enpls: Ensemble Partial Least Squares Regression, R package version 6.1.1. https://doi.org/10.32614/CRAN.package.enpls"
+notes: |
+  Estimate feature importance from the distribution of PLS1 coefficients across
+  resampled calibration sets. Each replicate standardizes X with sample SD,
+  centers y and chooses the first positive component count minimizing adjusted
+  CV RMSEP. Importance is abs(mean coefficient) divided by sample SD across
+  replicates. The selector returns the first top_k features in descending score
+  order, breaking ties by input index. The primary enpls.fs returns the score
+  vector and the coefficient matrix. Its print method supplies the score order.
+  The serial CRAN implementation is the published specification for the
+  concrete defaults; the Cao et al. paper supplies the population-model basis.
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "select_enpls_fs"
+  roles: "[selector]"
+  state: "selection"
+  inputs:
+    y: "required"
+    draws: "optional"
+  params:
+    - name: "top_k"
+      type: "int"
+      min: 1
+      recorded: true
+    - name: "max_components"
+      type: "int"
+      default: 0
+      min: 0
+    - name: "cv_folds"
+      type: "int"
+      default: 5
+      min: 2
+    - name: "n_runs"
+      type: "int"
+      default: 500
+      min: 2
+    - name: "ratio"
+      type: "double"
+      default: 0.8
+      min: 0.0
+      max: 1.0
+    - name: "resampling"
+      type: "enum"
+      default: "mc"
+      choices: "[mc, boot]"
+    - name: "seed"
+      type: "int"
+      default: 0
+      min: 0
+fq_name: "n4m.feature_selection.wrapper.enpls_fs"
+leaf: "enpls_fs"
+legacy_ids:
+  - "selection.enpls_fs"
+namespace: "feature_selection.wrapper"

@@ -267,6 +267,92 @@ KernelPls kernelpls_fit(const Matrix& Xin, const Matrix& Yin, std::int64_t ncomp
     return out;
 }
 
+KernelPls simpls1_fit(const Matrix& X, const Matrix& Y, std::int64_t ncomp) {
+    KernelPls fit;
+    fit.ncomp = ncomp;
+    fit.p = X.cols;
+    fit.q = 1;
+    fit.x_means.resize(sz(X.cols));
+    Matrix x = X;
+    std::vector<double> y(sz(Y.rows));
+    long double y_sum = 0.0;
+    for (double value : Y.v) y_sum += value;
+    fit.y_means = {static_cast<double>(y_sum / Y.rows)};
+    for (Index i = 0; i < Y.rows; ++i) y[sz(i)] = Y.at(i, 0) - fit.y_means[0];
+
+    std::vector<double> covariance(sz(X.cols));
+    for (Index j = 0; j < X.cols; ++j) {
+        long double sum = 0.0;
+        for (Index i = 0; i < X.rows; ++i) sum += X.at(i, j);
+        fit.x_means[sz(j)] = static_cast<double>(sum / X.rows);
+        sum = 0.0;
+        for (Index i = 0; i < X.rows; ++i) {
+            x.at(i, j) -= fit.x_means[sz(j)];
+            sum += static_cast<long double>(x.at(i, j)) * y[sz(i)];
+        }
+        covariance[sz(j)] = static_cast<double>(sum);
+    }
+
+    auto wide_dot = [](const std::vector<double>& left, const std::vector<double>& right) {
+        long double sum = 0.0;
+        for (std::size_t i = 0; i < left.size(); ++i) {
+            sum += static_cast<long double>(left[i]) * right[i];
+        }
+        return static_cast<double>(sum);
+    };
+    std::vector<std::vector<double>> basis;
+    Matrix coefficients(X.cols, 1);
+    std::vector<double> score(sz(X.rows)), loadings(sz(X.cols));
+    for (Index a = 0; a < ncomp; ++a) {
+        long double score_sum = 0.0;
+        for (Index i = 0; i < X.rows; ++i) {
+            long double sum = 0.0;
+            for (Index j = 0; j < X.cols; ++j) {
+                sum += static_cast<long double>(x.at(i, j)) * covariance[sz(j)];
+            }
+            score[sz(i)] = static_cast<double>(sum);
+            score_sum += score[sz(i)];
+        }
+        score_sum /= X.rows;
+        for (double& value : score) value -= static_cast<double>(score_sum);
+        const double norm = std::sqrt(wide_dot(score, score));
+        if (!(norm > 0.0) || !std::isfinite(norm)) break;
+        for (double& value : score) value /= norm;
+        for (Index j = 0; j < X.cols; ++j) {
+            long double sum = 0.0;
+            for (Index i = 0; i < X.rows; ++i) {
+                sum += static_cast<long double>(x.at(i, j)) * score[sz(i)];
+            }
+            loadings[sz(j)] = static_cast<double>(sum);
+        }
+        std::vector<double> projection;
+        projection.reserve(basis.size());
+        for (const auto& v : basis) projection.push_back(wide_dot(v, loadings));
+        auto direction = loadings;
+        for (Index j = 0; j < X.cols; ++j) {
+            long double sum = 0.0;
+            for (std::size_t b = 0; b < basis.size(); ++b) {
+                sum += static_cast<long double>(basis[b][sz(j)]) * projection[b];
+            }
+            direction[sz(j)] -= static_cast<double>(sum);
+        }
+        const double direction_norm = std::sqrt(wide_dot(direction, direction));
+        if (!(direction_norm > 0.0)) break;
+        for (double& value : direction) value /= direction_norm;
+        const double cross = wide_dot(direction, covariance);
+        const double loading_y = wide_dot(y, score);
+        for (Index j = 0; j < X.cols; ++j) {
+            coefficients.at(j, 0) += (covariance[sz(j)] / norm) * loading_y;
+            covariance[sz(j)] -= direction[sz(j)] * cross;
+        }
+        basis.push_back(std::move(direction));
+        fit.coefficients.push_back(coefficients);
+    }
+    // Unresolved trailing components retain the last resolved prediction.
+    fit.coefficients.resize(sz(ncomp), coefficients);
+    return fit;
+}
+
 Matrix kernelpls_predict(const KernelPls& fit, const Matrix& X, std::int64_t a) {
     const Matrix& B = fit.coefficients[sz(a - 1)];
     Matrix out(X.rows, fit.q);
@@ -281,7 +367,8 @@ Matrix kernelpls_predict(const KernelPls& fit, const Matrix& X, std::int64_t a) 
 }
 
 MvrCv mvr_cv(const Matrix& X, const Matrix& Y, std::int64_t ncomp,
-             const std::vector<std::vector<std::int64_t>>& segments) {
+             const std::vector<std::vector<std::int64_t>>& segments, bool adjust,
+             KernelPls (*fit_model)(const Matrix&, const Matrix&, std::int64_t)) {
     const Index n = X.rows, q = Y.cols;
     Index longest = 0;
     for (const auto& s : segments) longest = std::max<Index>(longest, static_cast<Index>(s.size()));
@@ -289,6 +376,7 @@ MvrCv mvr_cv(const Matrix& X, const Matrix& Y, std::int64_t ncomp,
     out.ncomp = std::min<Index>(ncomp, n - longest - 1);
     if (out.ncomp < 1) return out;
     Matrix pred_all(n, q * out.ncomp);  // row i, column a*q + r
+    Matrix weighted_error(q, adjust ? out.ncomp : 0);
     for (const auto& seg : segments) {
         std::vector<bool> in_seg(sz(n), false);
         for (Index i : seg) in_seg[sz(i)] = true;
@@ -297,13 +385,24 @@ MvrCv mvr_cv(const Matrix& X, const Matrix& Y, std::int64_t ncomp,
             if (!in_seg[sz(i)]) train.push_back(i);
         }
         const KernelPls fit =
-            kernelpls_fit(select_rows(X, train), select_rows(Y, train), out.ncomp);
-        const Matrix Xtest = select_rows(X, seg);
+            fit_model(select_rows(X, train), select_rows(Y, train), out.ncomp);
+        const Matrix Xtest = adjust ? Matrix{} : select_rows(X, seg);
         for (Index a = 1; a <= out.ncomp; ++a) {
-            const Matrix pr = kernelpls_predict(fit, Xtest, a);
+            const Matrix pr = kernelpls_predict(fit, adjust ? X : Xtest, a);
             for (std::size_t k = 0; k < seg.size(); ++k) {
                 for (Index r = 0; r < q; ++r) {
-                    pred_all.at(seg[k], (a - 1) * q + r) = pr.at(static_cast<Index>(k), r);
+                    pred_all.at(seg[k], (a - 1) * q + r) =
+                        pr.at(adjust ? seg[k] : static_cast<Index>(k), r);
+                }
+            }
+            if (adjust) {
+                for (Index r = 0; r < q; ++r) {
+                    double squared_error = 0.0;
+                    for (Index i = 0; i < n; ++i) {
+                        const double error = pr.at(i, r) - Y.at(i, r);
+                        squared_error += error * error;
+                    }
+                    weighted_error.at(r, a - 1) += static_cast<double>(seg.size()) * squared_error;
                 }
             }
         }
@@ -317,6 +416,24 @@ MvrCv mvr_cv(const Matrix& X, const Matrix& Y, std::int64_t ncomp,
                 s += e * e;
             }
             out.press.at(r, a) = s;
+        }
+    }
+    if (adjust) {
+        const auto fit = fit_model(X, Y, out.ncomp);
+        const auto rows = static_cast<double>(n);
+        out.adjusted_msep = Matrix(q, out.ncomp);
+        for (Index a = 0; a < out.ncomp; ++a) {
+            const Matrix fitted = kernelpls_predict(fit, X, a + 1);
+            for (Index r = 0; r < q; ++r) {
+                double train_error = 0.0;
+                for (Index i = 0; i < n; ++i) {
+                    const double error = fitted.at(i, r) - Y.at(i, r);
+                    train_error += error * error;
+                }
+                out.adjusted_msep.at(r, a) =
+                    out.press.at(r, a) / rows + train_error / rows -
+                    weighted_error.at(r, a) / (rows * rows);
+            }
         }
     }
     return out;

@@ -33,6 +33,37 @@ def _entry(
 
 
 SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
+    "selection_enpls_fs": _entry(
+        "Ensemble PLS feature importance",
+        "Cao, D.-S., Liang, Y.-Z., Xu, Q.-S., Yun, Y.-F. & Li, H.-D. (2011). "
+        "*Toward better QSAR/QSPR modeling: simultaneous outlier detection and variable selection "
+        "using distribution of model features*. Journal of Computer-Aided Molecular Design "
+        "25(1), 67–80. [DOI](https://doi.org/10.1007/s10822-010-9401-1).\n\n"
+        "Xiao, N., Cao, D.-S., Li, M.-Z. & Xu, Q.-S. (2025). "
+        "*enpls: Ensemble Partial Least Squares Regression*, 6.1.1. "
+        "[Package DOI](https://doi.org/10.32614/CRAN.package.enpls).",
+        "Fit a sequence of PLS1 models on resampled rows. Autoscale each replicate's predictors "
+        "with its sample standard deviations. Choose the component count by adjusted CV RMSEP "
+        "over positive component counts. The adjusted MSEP adds the full-fit training MSE to "
+        "PRESS/n and subtracts the fold-size-weighted all-row MSE of the fold fits. Score feature "
+        "j as |mean(b_j)|/sd(b_j), with sample SD over the resampled coefficients. The coefficient "
+        "matrix is on the replicate-standardized predictor scale.",
+        "Rank bands or descriptors by the magnitude and persistence of their PLS coefficients "
+        "under row resampling. Choose top_k on training data before evaluating a new calibration.",
+        "One numeric response. Constant columns in a replicate prevent scaling. Correlated bands "
+        "can exchange importance. The serial enpls 6.1.1 enpls.fs implementation is primary. "
+        "Bootstrap and Monte Carlo comparisons cover ordered selection, tuned components, "
+        "coefficients and importance. The package returns scores in input order and ranks them "
+        "for display.",
+        "Python uses `n4m.roles.method_class('selection.enpls_fs')(top_k=...)` and "
+        "R uses `n4m::n4m_constructor('selection.enpls_fs')(top_k=...)`. Both use the "
+        "generic selector fit and transform. Set max_components=0 for the CV rank limit, "
+        "cv_folds=5 and n_runs=500 by default. resampling='mc' uses ratio=0.8 by default "
+        "and rounds ties to even, while resampling='boot' samples n rows with replacement. "
+        "seed drives the native stream. Optional draws contain all row samples, then all CV "
+        "permutations, with zero-based positions.",
+        _REPO + "cpp/src/core/enpls_selection.cpp",
+    ),
     "mb_pls_standardized_simpls": {
         "title": "Multi-block PLS with standardized SIMPLS",
         "paper": "Westerhuis, J. A., Kourti, T. & MacGregor, J. F. (1998). *Analysis of "

@@ -4224,6 +4224,26 @@
    ],
    "no_reference": "No published implementation verified for the Han et al. ensemble procedure."
   },
+  "selection.enpls_fs": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-enpls-fs",
+    "language": "R",
+    "implementation": "enpls::enpls.fs",
+    "basis": "authors-code",
+    "version": "6.1.1",
+    "draws": "injection-required",
+    "domain": "Serial numeric single-response runs with finite adjusted CV RMSEP and nondegenerate replicate columns and scores.",
+    "provenance": "CRAN enpls 6.1.1 with pls 2.8-5. Record row samples and CV segments. Compare the coefficient matrix and importance vector returned by the function, and top-k in its display order."
+   },
+   "secondaries": [],
+   "ranking_field": "variable_order",
+   "selection_outputs": [
+    "selected_set",
+    "ordered_ranking",
+    "scores"
+   ]
+  },
   "selection.ga": {
    "stochastic": true,
    "primary": {

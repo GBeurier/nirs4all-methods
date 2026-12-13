@@ -1467,6 +1467,15 @@
     "name": "EMCUVE \u2014 Ensemble MC-UVE"
   },
   {
+    "id": "selection.enpls_fs",
+    "family": "selection",
+    "page": "selection_enpls_fs",
+    "name": "enpls fs",
+    "seedParameters": [
+      "seed"
+    ]
+  },
+  {
     "id": "selection.ga",
     "family": "selection",
     "page": "ga_select",

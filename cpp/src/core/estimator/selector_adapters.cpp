@@ -23,6 +23,7 @@
 #include "core/cars_selection.hpp"
 #include "core/common/context.hpp"
 #include "core/common/draws.hpp"
+#include "core/enpls_selection.hpp"
 #include "core/ga_selection.hpp"
 #include "core/ipw_selection.hpp"
 #include "core/interval_selection.hpp"
@@ -705,6 +706,18 @@ std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
             return status != N4M_OK ? status : kernel(ctx, cfg.get(), plan.get(), p, in, out);
         },
         uve_minimum());
+}
+
+std::unique_ptr<Adapter> make_select_enpls_fs(const MethodSpec&) {
+    return with_draws(
+        [](core::Context& ctx, const Params& p, const FitInputs& in, core::DrawSource& draws,
+           core::MethodResult& out) {
+            const core::EnplsParams params{p.get_int("top_k"), p.get_int("max_components"),
+                p.get_int("cv_folds"), p.get_int("n_runs"), p.get_double("ratio"),
+                p.get_int("resampling") == 1};
+            return core::select_by_enpls(ctx, *in.X, *in.Y, params, draws, out);
+        },
+        exactly_top_k());
 }
 
 std::unique_ptr<Adapter> make_select_cars(const MethodSpec&) {

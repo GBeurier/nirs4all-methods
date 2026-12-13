@@ -151,6 +151,53 @@ selection.emcuve:
     sample_size: Number of calibration observations used in each resampled fit.
     noise_scale: Amplitude of the artificial variables used as a noise benchmark.
 
+selection.enpls_fs:
+  title: Ensemble PLS feature importance
+  purpose: >-
+    Quantify how consistently a PLS regression assigns a large coefficient to each predictor
+    when the calibration rows vary.
+  when_to_use: >-
+    Use for spectral or molecular descriptors whose importance should persist under resampling.
+    Compare correlated variables together when their regression coefficients trade off across fits.
+  principle: >-
+    Fit a PLS1 model to each Monte Carlo subset or bootstrap replicate. Autoscale the predictors
+    within the replicate and choose the component count by adjusted cross-validation prediction
+    error, excluding the intercept-only model. Rank predictors by the absolute mean of their
+    standardised coefficients divided by their sample standard deviation over the replicate fits.
+  mathematics: |-
+    For a selected component count, let $b_{rj}$ be the fitted coefficient for feature $j$ in
+    replicate $r$. The importance score is
+
+    $$
+    I_j = \frac{|\bar b_j|}{\sqrt{\sum_r (b_{rj}-\bar b_j)^2/(B-1)}}.
+    $$
+
+    For model $a$, the adjusted CV MSEP is
+    $\mathrm{PRESS}_a/n+\mathrm{SSE}_{\mathrm{full},a}/n-\sum_f n_f\mathrm{SSE}_{f,\mathrm{all},a}/n^2$.
+    The held-out fold size is $n_f$, and $\mathrm{SSE}_{f,\mathrm{all},a}$ evaluates the fold fit
+    on all replicate rows.
+  quantitative: true
+  parameters:
+    top_k: Number of predictors retained in descending importance, with ties in input order.
+    max_components: Maximum candidate rank. Zero uses the dimension and CV-fold limit.
+    cv_folds: Number of randomly assigned cross-validation folds within each replicate.
+    n_runs: Number of replicate coefficient vectors aggregated into the importance scores.
+    ratio: Row fraction for Monte Carlo sampling. The row count rounds to even at exact ties.
+    resampling: Monte Carlo samples distinct rows. Bootstrap draws the original row count with replacement.
+    seed: Seed for native row samples and CV segments.
+  interface_notes: >-
+    Python uses `n4m.roles.method_class("selection.enpls_fs")(top_k=...)`.
+    R uses `n4m::n4m_constructor("selection.enpls_fs")(top_k=...)`.
+    The draws input contains every replicate row sample before the replicate CV permutations.
+    Coefficients and scores are available in the generic fit result.
+  validation: >-
+    The published serial enpls 6.1.1 enpls.fs routine supplies the coefficients and scores.
+    The live check compares both resampling modes, component choices and the display ranking.
+    Across three live cases, max absolute and relative differences were 5.36e-12
+    and 1.17e-10 for coefficients, and 2.10e-10 and 2.15e-11 for importance. All
+    elements meet the combined equivalence budget. Constant replicate columns
+    are outside the comparison domain.
+
 selection.ga:
   purpose: Search wavelength masks for a high cross-validated fraction of explained response variance.
   when_to_use: >-
