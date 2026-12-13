@@ -69,6 +69,23 @@ using AdapterFactory = std::unique_ptr<Adapter> (*)(const MethodSpec&);
 using ProcedureRunner = n4m_status_t (*)(n4m_context_t*, const Params&, const FitInputs&,
                                          n4m_method_result_t**);
 
+// One value a catalog preset assigns (catalog estimator.presets).
+struct PresetValue {
+    std::int32_t param;      // index into MethodSpec::params
+    std::int64_t int_value;  // INT/BOOL/ENUM
+    double double_value;     // DOUBLE
+    bool fixed;              // true: the preset's convention; false: a package default
+};
+
+// A named set of parameter values that reproduces a published package. The
+// generated enum parameter `preset_param` selects one (choice 0 = none).
+struct PresetSpec {
+    const char* id;
+    const char* reference;  // catalog presets[].reference, rendered in the manifest JSON
+    const PresetValue* values;
+    std::int32_t n_values;
+};
+
 struct MethodSpec {
     const char* method_id;
     const char* fq_name;
@@ -86,6 +103,9 @@ struct MethodSpec {
     // legacy_ids): N4ME import resolves payloads of that id whose parameters
     // only this method declares to this method.
     const char* former_id = nullptr;
+    const PresetSpec* presets = nullptr;
+    std::int32_t n_presets = 0;
+    std::int32_t preset_param = -1;  // index of the generated `preset` enum, or -1
 };
 
 // Registry over the generated table.
@@ -114,13 +134,15 @@ class Params {
     n4m_status_t set_enum(const char* name, const char* choice);
 
     // Validate explicit values against the resolved parameters of a new request:
-    // required parameters are present, and a parameter inactive under the
-    // resolved value of its controlling enum is unset or at its default.
+    // required parameters are present, a value a selected preset fixes is not
+    // contradicted, and a parameter inactive under the resolved value of its
+    // controlling enum is unset, at its default or at the preset's value.
     n4m_status_t validate(n4m_context_t* ctx, const char* step = nullptr) const noexcept;
     // True when parameter `index` is unset or explicitly equal to its default.
     bool at_default(std::int32_t index) const noexcept;
 
-    // Resolved values (explicit or default). Callers use names from the spec;
+    // Resolved values: an explicit non-default value, else the selected
+    // preset's value, else the explicit or catalog default. Callers use names from the spec;
     // an unknown name or a missing required value is a programming error
     // reported as an exception caught at the C boundary.
     std::int64_t get_int(const char* name) const;
@@ -133,10 +155,10 @@ class Params {
     std::vector<std::int64_t> get_ints(const char* name) const;
     std::vector<double> get_doubles(const char* name) const;
 
-    // True when parameter `index` is an optional enum whose resolved value is
-    // its default: N4ME omits it, and import resolves a missing one to that
-    // default, so states written before the method declared it keep their
-    // bytes.
+    // True when parameter `index` is an optional enum or an elided scalar
+    // whose resolved value is its default: N4ME omits it, and import resolves
+    // a missing one to that default, so states written before the method
+    // declared it keep their bytes.
     bool elided(std::int32_t index) const noexcept;
 
     // Resolved value by index (for serialization and copies).
@@ -147,6 +169,17 @@ class Params {
 
   private:
     const ParamSpec& checked(const char* name, std::int32_t* index) const;
+    // The value the selected preset assigns to parameter `index`, or null.
+    const PresetValue* preset_value(std::int32_t index) const noexcept;
+    // Set to a value other than the catalog default (an explicit default
+    // counts as unset under a preset).
+    bool explicit_value(std::int32_t index) const noexcept {
+        return values_[static_cast<std::size_t>(index)].set && !at_default(index);
+    }
+    // Raw explicit value equal to the preset value `v`.
+    bool equals_preset(std::int32_t index, const PresetValue& v) const noexcept;
+    // Resolved value of an integer-like scalar parameter with a default.
+    std::int64_t resolved_int(std::int32_t index) const noexcept;
     const MethodSpec* spec_;
     std::vector<ParamValue> values_;
 };

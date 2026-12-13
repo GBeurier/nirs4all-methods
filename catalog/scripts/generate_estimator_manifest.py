@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import re
 import sys
 from typing import Any
 
@@ -61,6 +62,9 @@ PARAM_TYPES = {
     "double_array": "N4M_METHOD_PARAM_DOUBLE_ARRAY",
 }
 INT_TYPES = {"int", "bool", "enum", "int_array"}
+PRESET_ID = re.compile(r"^[a-z][a-z0-9_]*$")
+# The generated parameter that selects a catalog preset (Params::resolved).
+PRESET_PARAM = "preset"
 
 
 class ManifestError(ValueError):
@@ -197,6 +201,90 @@ def parse_condition(
     return {"input": INPUTS.index(name), "param": index, "values": values}
 
 
+def parse_preset_value(method_id: str, preset: str, param: dict[str, Any], text: str) -> tuple[int, float]:
+    """One `name=value` of a preset as (int_value, double_value)."""
+    where = f"{method_id}: preset {preset!r} {param['name']}={text}"
+    ptype = param["type"]
+    if ptype == "enum":
+        if text not in param["choices"]:
+            raise ManifestError(f"{where}: not one of {param['choices']}")
+        return param["choices"].index(text), 0.0
+    if ptype == "bool":
+        if text not in ("true", "false"):
+            raise ManifestError(f"{where}: a bool value is true or false")
+        return (1 if text == "true" else 0), 0.0
+    lo, hi = param["min"], param["max"]
+    if ptype == "int":
+        if not re.fullmatch(r"-?[0-9]+", text):
+            raise ManifestError(f"{where}: not an integer")
+        value: float = int(text)
+    else:
+        try:
+            value = float(text)
+        except ValueError:
+            raise ManifestError(f"{where}: not a number") from None
+        if not math.isfinite(value):
+            raise ManifestError(f"{where}: not finite")
+    if (not math.isnan(lo) and value < lo) or (not math.isnan(hi) and value > hi):
+        raise ManifestError(f"{where}: outside [{lo}, {hi}]")
+    return (int(value), 0.0) if ptype == "int" else (0, float(value))
+
+
+def parse_presets(method_id: str, raw_list: Any, params: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """`estimator.presets`: named parameter values that reproduce a published package.
+
+    Each value is `(param_index, int_value, double_value, fixed)`: enum values
+    are choice indices and bools 0/1 in `int_value`, doubles in `double_value`.
+    """
+    if raw_list is None:
+        return []
+    if not isinstance(raw_list, list):
+        raise ManifestError(f"{method_id}: estimator.presets must be a list")
+    names = [p["name"] for p in params]
+    presets: list[dict[str, Any]] = []
+    for raw in raw_list:
+        if not isinstance(raw, dict) or set(raw) != {"id", "reference", "fixed", "defaults"}:
+            raise ManifestError(f"{method_id}: a preset has exactly id, reference, fixed and defaults")
+        preset = str(raw["id"])
+        if not PRESET_ID.fullmatch(preset) or preset == "none":
+            raise ManifestError(f"{method_id}: invalid preset id {preset!r}")
+        if any(p["id"] == preset for p in presets):
+            raise ManifestError(f"{method_id}: duplicate preset id {preset!r}")
+        reference = str(raw["reference"]).strip()
+        if not reference:
+            raise ManifestError(f"{method_id}: preset {preset!r} needs a reference")
+        values: list[tuple[int, int, float, bool]] = []
+        for fixed, key in ((True, "fixed"), (False, "defaults")):
+            for item in inline_list(raw[key]):
+                name, sep, text = (part.strip() for part in item.partition("="))
+                if not sep or name not in names:
+                    raise ManifestError(f"{method_id}: preset {preset!r} entry {item!r} names no declared param")
+                index = names.index(name)
+                param = params[index]
+                if (
+                    param["type"] not in ("int", "double", "bool", "enum")
+                    or param["default"] is None
+                    or param["optional"]
+                ):
+                    raise ManifestError(
+                        f"{method_id}: preset {preset!r} sets {name!r}, which is not a scalar "
+                        "param with a default"
+                    )
+                if any(v[0] == index for v in values):
+                    raise ManifestError(f"{method_id}: preset {preset!r} sets {name!r} twice")
+                int_value, double_value = parse_preset_value(method_id, preset, param, text)
+                default = param["default"][0]
+                if (double_value if param["type"] == "double" else int_value) == default:
+                    raise ManifestError(
+                        f"{method_id}: preset {preset!r} sets {name!r} to its catalog default"
+                    )
+                values.append((index, int_value, double_value, fixed))
+        if not values:
+            raise ManifestError(f"{method_id}: preset {preset!r} sets no value")
+        presets.append({"id": preset, "reference": reference, "values": values})
+    return presets
+
+
 def flag(method_id: str, name: str, raw: dict[str, Any], key: str) -> bool:
     value = str(raw.get(key, "false"))
     if value not in ("true", "false", "True", "False"):
@@ -238,6 +326,8 @@ def load_specs() -> list[dict[str, Any]]:
         names = [p["name"] for p in params]
         if len(names) != len(set(names)):
             raise ManifestError(f"{method_id}: duplicate parameter names")
+        if PRESET_PARAM in names:
+            raise ManifestError(f"{method_id}: {PRESET_PARAM!r} is the generated preset parameter")
         for p in params:
             p["active_parameter"], p["active_choices"] = -1, 0
             condition = p["active_when"]
@@ -262,6 +352,24 @@ def load_specs() -> list[dict[str, Any]]:
             parse_condition(method_id, raw, inputs, params)
             for raw in (block.get("required_inputs_when") or [])
         ]
+        presets = parse_presets(method_id, block.get("presets"), params)
+        if presets:
+            params.append(
+                {
+                    "name": PRESET_PARAM,
+                    "type": "enum",
+                    "choices": ["none", *(p["id"] for p in presets)],
+                    "default": [0],
+                    "min": math.nan,
+                    "max": math.nan,
+                    "optional": False,
+                    "recorded": False,
+                    "elided": True,
+                    "active_when": None,
+                    "active_parameter": -1,
+                    "active_choices": 0,
+                }
+            )
         specs.append(
             {
                 "method_id": method_id,
@@ -273,6 +381,7 @@ def load_specs() -> list[dict[str, Any]]:
                 "inputs": {k: str(v) for k, v in inputs.items()},
                 "params": params,
                 "conditions": conditions,
+                "presets": presets,
                 "former_ids": [i for i in doc.get("legacy_ids") or [] if i != method_id],
             }
         )
@@ -376,6 +485,20 @@ def render(specs: list[dict[str, Any]]) -> str:
                     f"{len(c['values'])}}},"
                 )
             out.append("};")
+        for k, preset in enumerate(s["presets"]):
+            values = ", ".join(
+                f"{{{index}, INT64_C({int_value}), {c_double(double_value)}, "
+                f"{'true' if fixed else 'false'}}}"
+                for index, int_value, double_value, fixed in preset["values"]
+            )
+            out.append(f"const PresetValue kPresetValues_{ident}_{k}[] = {{{values}}};")
+        if s["presets"]:
+            entries = ", ".join(
+                f"{{{c_string(p['id'])}, {c_string(p['reference'])}, kPresetValues_{ident}_{k}, "
+                f"{len(p['values'])}}}"
+                for k, p in enumerate(s["presets"])
+            )
+            out.append(f"const PresetSpec kPresets_{ident}[] = {{{entries}}};")
     out.append("")
     out.append("const MethodSpec kMethods[] = {")
     for s in specs:
@@ -390,7 +513,7 @@ def render(specs: list[dict[str, Any]]) -> str:
             if s["kind"] == "estimator"
             else f"nullptr, &run_{s['adapter']}"
         )
-        if s["conditions"] or s["former_ids"]:
+        if s["conditions"] or s["former_ids"] or s["presets"]:
             entry += (
                 f", kConditions_{ident}, {len(s['conditions'])}"
                 if s["conditions"]
@@ -400,6 +523,10 @@ def render(specs: list[dict[str, Any]]) -> str:
             raise ManifestError(f"{s['method_id']}: at most one reused legacy id")
         if s["former_ids"]:
             entry += f", {c_string(s['former_ids'][0])}"
+        elif s["presets"]:
+            entry += ", nullptr"
+        if s["presets"]:
+            entry += f", kPresets_{ident}, {len(s['presets'])}, {len(s['params']) - 1}"
         out.append(
             f"    {{{c_string(s['method_id'])}, {c_string(s['fq_name'])}, {KINDS[s['kind']]}, {roles}, "
             f"{params}, {len(s['params'])}, {{{inputs}}}, {c_string(s['state'])}, {entry}}},"

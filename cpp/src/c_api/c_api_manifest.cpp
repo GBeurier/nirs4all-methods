@@ -104,6 +104,43 @@ n4m_status_t add_default(std::string& o, int32_t method, int32_t param,
     return N4M_OK;
 }
 
+// Catalog presets: {"id","reference","fixed":{name:value},"defaults":{...}},
+// values as labels, true/false, decimal integers or %.17g doubles.
+void add_presets(std::string& o, const n4m::estimator::MethodSpec& spec) {
+    for (std::int32_t k = 0; k < spec.n_presets; ++k) {
+        const auto& preset = spec.presets[k];
+        o += k > 0 ? ",{\"id\":" : "{\"id\":";
+        add_string(o, preset.id);
+        o += ",\"reference\":";
+        add_string(o, preset.reference);
+        for (const bool fixed : {true, false}) {
+            o += fixed ? ",\"fixed\":{" : "},\"defaults\":{";
+            bool first = true;
+            for (std::int32_t v = 0; v < preset.n_values; ++v) {
+                const auto& value = preset.values[v];
+                if (value.fixed != fixed) continue;
+                const auto& param = spec.params[value.param];
+                if (!first) o += ',';
+                first = false;
+                add_string(o, param.name);
+                o += ':';
+                if (param.type == N4M_METHOD_PARAM_ENUM) {
+                    add_string(o, param.choices[value.int_value]);
+                } else if (param.type == N4M_METHOD_PARAM_BOOL) {
+                    o += value.int_value != 0 ? "true" : "false";
+                } else if (param.type == N4M_METHOD_PARAM_INT) {
+                    char tmp[24];
+                    std::snprintf(tmp, sizeof(tmp), "%" PRId64, value.int_value);
+                    o += tmp;
+                } else {
+                    add_number(o, value.double_value);
+                }
+            }
+        }
+        o += "}}";
+    }
+}
+
 n4m_status_t render(std::string& o) {
     static const char* const kRoles[] = {"transformer", "regressor",  "classifier",
                                          "selector",    "sample_filter", "splitter",
@@ -254,6 +291,8 @@ n4m_status_t render(std::string& o) {
             }
             o += '}';
         }
+        o += "],\"presets\":[";
+        add_presets(o, *n4m::estimator::method_at(i));
         o += "]}";
     }
     o += "\n]}\n";

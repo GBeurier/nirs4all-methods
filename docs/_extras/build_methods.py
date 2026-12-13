@@ -849,11 +849,51 @@ def render_cross_binding_surfaces(cross_bindings: dict[str, dict[str, Any]]) -> 
     return "\n".join(parts)
 
 
-def _selector_package_profiles(cat: dict) -> list[dict]:
+def _catalog_presets(cat: dict | None) -> list[dict]:
+    """Catalog `estimator.presets`: named parameter values of a published package."""
+    return list(((cat or {}).get("estimator") or {}).get("presets") or [])
+
+
+# Selection methods whose catalog still selects a package through `profile`.
+# Delete once the selection batches turn these profiles into presets.
+_PACKAGE_PROFILE_IDS = {"auswahl_0_9", "carsalgo_0_5"}
+
+
+def _package_profiles(cat: dict) -> list[dict]:
     return [
         profile for profile in (cat.get("parity") or {}).get("profiles", [])
-        if profile["id"] in {"auswahl_0_9", "carsalgo_0_5"}
+        if profile["id"] in _PACKAGE_PROFILE_IDS
     ]
+
+
+def presets_section(cat: dict | None) -> str:
+    """Table of the catalog presets, or an empty string."""
+    presets = _catalog_presets(cat)
+    if not presets:
+        return ""
+
+    def assignments(text: str) -> str:
+        body = str(text).strip().strip("[]").strip()
+        items = [item.strip().strip('"') for item in body.split(",") if item.strip()]
+        return ", ".join(f"`{item}`" for item in items) or "—"
+
+    lines = [
+        "### Presets\n",
+        (
+            "`preset=\"<id>\"` applies the values below. Fixed values are the package's conventions; "
+            "an explicit other value is refused. Defaults are package argument defaults that an "
+            "explicit value overrides. An explicit value equal to the catalog default counts as unset "
+            "under a preset; use `preset=\"none\"` to run with explicit options only.\n"
+        ),
+        "| Preset | Reference | Fixed | Defaults |",
+        "|---|---|---|---|",
+    ]
+    for preset in presets:
+        lines.append("| `{}` | {} | {} | {} |".format(
+            markdown_table_cell(preset["id"]), markdown_table_cell(preset["reference"]),
+            markdown_table_cell(assignments(preset["fixed"])),
+            markdown_table_cell(assignments(preset["defaults"]))))
+    return "\n".join(lines) + "\n"
 
 
 def published_reference(spec: dict, cat: dict | None) -> dict | None:
@@ -864,7 +904,8 @@ def published_reference(spec: dict, cat: dict | None) -> dict | None:
     the declaration for the qualified route.
     """
     if not cat or not (
-        spec.get("paper_only") or _stock_selector_profile(cat) or _selector_package_profiles(cat)
+        spec.get("paper_only") or _stock_selector_profile(cat) or _package_profiles(cat)
+        or _catalog_presets(cat)
     ):
         return None
     entry = _reference_model().get(cat.get("method_id"))
@@ -898,14 +939,21 @@ def render_published_references(entry: dict, cat: dict) -> list[str]:
             f"{comparison}\n"
         )
     ]
-    live_profiles = {profile["id"] for profile in _selector_package_profiles(cat)}
+    preset_ids = {preset["id"] for preset in _catalog_presets(cat)}
+    live_profiles = {profile["id"] for profile in _package_profiles(cat)}
     for secondary in entry.get("secondaries", []):
         detail = secondary.get("domain") or secondary.get("divergence") or secondary.get("note") or ""
-        profile = (secondary.get("native_compatibility") or {}).get("profile")
-        if profile in live_profiles:
+        compatibility = secondary.get("native_compatibility") or {}
+        preset, profile = compatibility.get("preset"), compatibility.get("profile")
+        setting = (
+            f"preset={preset}" if preset in preset_ids
+            else f"profile={profile}" if profile in live_profiles
+            else None
+        )
+        if setting:
             lines.append(
                 f"- **Secondary** — {secondary['implementation']} ({secondary['language']}) · "
-                f"`{secondary['status']}` with `profile={profile}`. {detail} "
+                f"`{secondary['status']}` with `{setting}`. {detail} "
                 f"{secondary.get('note', '')}\n"
             )
             continue
@@ -915,7 +963,7 @@ def render_published_references(entry: dict, cat: dict) -> list[str]:
             f"`{secondary['status']}` · {run}: {detail}\n"
         )
     for profile in (cat.get("parity") or {}).get("profiles") or []:
-        if profile["id"] in live_profiles:
+        if profile["id"] in live_profiles | preset_ids:
             continue
         if _stock_selector_profile(cat):
             qualified = profile["id"] == "published_selector_v1"
@@ -1040,7 +1088,7 @@ def usage_section(method: str, spec: dict, cat: dict | None,
 
     parts.append(render_cross_binding_surfaces(cross_bindings))
 
-    if cat and _selector_package_profiles(cat):
+    if cat and _package_profiles(cat):
         method_id = cat["method_id"]
         parts.append(
             f"**Compatibility profiles** use the generic selector for `{method_id}`. "
@@ -1094,7 +1142,8 @@ def parameters_section(method: str, spec: dict, cat: dict | None,
             seen.add(n)
             rows.append((n, t, d, note))
 
-    for p in (cat or {}).get("estimator", {}).get("params", []) if _selector_package_profiles(cat or {}) else ():
+    for p in (cat or {}).get("estimator", {}).get("params", []) if (
+            _package_profiles(cat or {}) or _catalog_presets(cat)) else ():
         choices = str(p.get("choices", "")).strip("[]")
         add(p["name"], p["type"], str(p.get("default", "required")),
             f"Choices: {choices}" if choices else _param_doc_lookup(method, p["name"]))
@@ -1236,6 +1285,8 @@ def render_method_page(spec: dict, cat: dict | None,
     cross_bindings = cross_bindings_for_catalog(
         cat or {}, r_public_api, matlab_public_api)
     parts.append(parameters_section(name, spec, cat, py_docs, binding) + "\n")
+    if presets_section(cat):
+        parts.append(presets_section(cat))
 
     if not bib.get("implementation"):
         sym = method_c_symbol(name, old_to_new)
@@ -1675,6 +1726,8 @@ def render_catalog_stub_page(method: dict, science: dict[str, str],
                 markdown_table_cell(parameter.get("annotation") or "—"),
                 markdown_table_cell(rendered_default)))
         parts.append("")
+    if presets_section(method):
+        parts.append(presets_section(method))
     _append_scientific_sections(parts, science)
     parts.extend(catalog_qualification(method))
     if notes and not notes.startswith("Auto-discovered"):

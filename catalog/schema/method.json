@@ -249,6 +249,21 @@
               }
             }
           }
+        },
+        "presets": {
+          "type": "array",
+          "description": "Named parameter values that reproduce a published package (docs/abi/estimator_roles.md, Presets). The generator appends an enum parameter `preset` with choices [none, <ids>] and checks that ids are unique and not `none`, that the reference is non-empty, that every name is a scalar param with a default, that every value parses to its type and differs from the catalog default, and that no name repeats.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "reference", "fixed", "defaults"],
+            "properties": {
+              "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+              "reference": {"type": "string", "description": "Package, version and function the preset reproduces."},
+              "fixed": {"type": "string", "description": "Inline list of name=value: conventions the package hard-codes. An explicit other value is refused."},
+              "defaults": {"type": "string", "description": "Inline list of name=value: package argument defaults the caller may override."}
+            }
+          }
         }
       }
     },

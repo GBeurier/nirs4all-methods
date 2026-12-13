@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <limits>
 #include <stdexcept>
@@ -147,6 +148,33 @@ bool Params::at_default(std::int32_t index) const noexcept {
     return true;
 }
 
+const PresetValue* Params::preset_value(std::int32_t index) const noexcept {
+    if (spec_->preset_param < 0) return nullptr;
+    const ParamValue& choice = values_[static_cast<std::size_t>(spec_->preset_param)];
+    const std::int64_t k = choice.set ? choice.ints[0] : 0;
+    if (k <= 0 || k > spec_->n_presets) return nullptr;
+    const PresetSpec& preset = spec_->presets[k - 1];
+    for (std::int32_t v = 0; v < preset.n_values; ++v) {
+        if (preset.values[v].param == index) return &preset.values[v];
+    }
+    return nullptr;
+}
+
+bool Params::equals_preset(std::int32_t index, const PresetValue& v) const noexcept {
+    const ParamValue& raw = values_[static_cast<std::size_t>(index)];
+    if (spec_->params[index].type == N4M_METHOD_PARAM_DOUBLE) {
+        return raw.doubles.size() == 1 && raw.doubles[0] == v.double_value;
+    }
+    return raw.ints.size() == 1 && raw.ints[0] == v.int_value;
+}
+
+std::int64_t Params::resolved_int(std::int32_t index) const noexcept {
+    if (explicit_value(index)) return values_[static_cast<std::size_t>(index)].ints[0];
+    if (const PresetValue* v = preset_value(index)) return v->int_value;
+    const ParamValue& raw = values_[static_cast<std::size_t>(index)];
+    return raw.set ? raw.ints[0] : spec_->params[index].default_int[0];
+}
+
 n4m_status_t Params::validate(n4m_context_t* ctx, const char* step) const noexcept {
     const char* prefix = step == nullptr ? "" : step;
     const char* sep = step == nullptr ? "" : ": ";
@@ -157,15 +185,38 @@ n4m_status_t Params::validate(n4m_context_t* ctx, const char* step) const noexce
             if (ctx) ctx->set_errorf("%s%smissing required parameter '%s'", prefix, sep, param.name);
             return N4M_ERR_INVALID_ARGUMENT;
         }
+        // A preset's fixed value is the convention it reproduces: an explicit
+        // other value contradicts it (an explicit catalog default counts as unset).
+        const PresetValue* preset = preset_value(i);
+        if (preset != nullptr && preset->fixed && explicit_value(i) && !equals_preset(i, *preset)) {
+            if (ctx) {
+                char fixed[64];
+                if (param.type == N4M_METHOD_PARAM_ENUM) {
+                    std::snprintf(fixed, sizeof(fixed), "%s", param.choices[preset->int_value]);
+                } else if (param.type == N4M_METHOD_PARAM_BOOL) {
+                    std::snprintf(fixed, sizeof(fixed), "%s", preset->int_value != 0 ? "true" : "false");
+                } else if (param.type == N4M_METHOD_PARAM_INT) {
+                    std::snprintf(fixed, sizeof(fixed), "%lld", static_cast<long long>(preset->int_value));
+                } else {
+                    std::snprintf(fixed, sizeof(fixed), "%.17g", preset->double_value);
+                }
+                const ParamSpec& selector = spec_->params[spec_->preset_param];
+                ctx->set_errorf("%s%sparameter '%s' is fixed to %s by preset='%s'", prefix, sep,
+                                param.name, fixed, selector.choices[resolved_int(spec_->preset_param)]);
+            }
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
         // An inactive parameter at its default carries no information: the
         // resolved parameters of an estimator (n4m_estimator_get_params, N4ME
         // import) therefore round-trip through create. Only an explicit
-        // non-default value under a profile that ignores it is refused.
+        // non-default value under a profile that ignores it is refused. A
+        // preset's value is inert when the other choices make it inactive, and
+        // so is the same value sent back explicitly.
         if (param.active_parameter < 0 || at_default(i)) continue;
+        if (preset != nullptr && equals_preset(i, *preset)) continue;
         const auto control = static_cast<std::size_t>(param.active_parameter);
         const ParamSpec& controller = spec_->params[control];
-        const ParamValue& value = values_[control];
-        const std::int64_t choice = value.set ? value.ints[0] : controller.default_int[0];
+        const std::int64_t choice = resolved_int(param.active_parameter);
         if ((param.active_choices & (std::uint64_t{1} << choice)) == 0) {
             if (ctx) {
                 ctx->set_errorf("%s%sparameter '%s' is inactive when %s='%s'", prefix, sep,
@@ -180,6 +231,8 @@ n4m_status_t Params::validate(n4m_context_t* ctx, const char* step) const noexce
 bool Params::elided(std::int32_t index) const noexcept {
     const ParamSpec& p = spec_->params[index];
     if (!p.elided && (!p.optional || p.type != N4M_METHOD_PARAM_ENUM)) return false;
+    // A preset value differs from the default: the resolved value is written.
+    if (!explicit_value(index) && preset_value(index) != nullptr) return false;
     const ParamValue& v = values_[static_cast<std::size_t>(index)];
     if (p.type == N4M_METHOD_PARAM_DOUBLE)
         return !v.set || (v.doubles.size() == 1 && v.doubles[0] == p.default_double[0]);
@@ -192,6 +245,18 @@ bool Params::resolved(std::int32_t index, std::vector<std::int64_t>* ints,
                       std::vector<double>* doubles) const {
     const ParamSpec& p = spec_->params[index];
     const ParamValue& v = values_[static_cast<std::size_t>(index)];
+    if (!explicit_value(index)) {
+        if (const PresetValue* preset = preset_value(index)) {
+            if (p.type == N4M_METHOD_PARAM_DOUBLE) {
+                doubles->assign(1, preset->double_value);
+                ints->clear();
+            } else {
+                ints->assign(1, preset->int_value);
+                doubles->clear();
+            }
+            return true;
+        }
+    }
     if (v.set) {
         *ints = v.ints;
         *doubles = v.doubles;
