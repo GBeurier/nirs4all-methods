@@ -2718,6 +2718,39 @@
    "compatibility_requirement": "Use one interval spanning all channels. The lag bound is floor(interval length/2) on each side."
   },
   {
+   "id": "airpls-octave-singular-cholesky",
+   "method_id": "preprocessing.baselines.airpls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "airPLS",
+    "version": "3.0.0",
+    "function": "airPLS.m airPLS",
+    "language": "GNU Octave"
+   },
+   "reference_id": "octave-authors-airpls-m",
+   "cited_paper": "https://doi.org/10.1039/B922045C",
+   "aspect": "Cholesky acceptance of singular zero-endpoint updates",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The upstream airPLS.m implementation delegates singularity detection to chol on the assembled normal equations.",
+   "paper_rule": "A nonsingular weighted system is required for a determined baseline.",
+   "implemented_rule": "With a second difference penalty, one nonzero observation weight leaves one unconstrained affine direction. Floating-point Cholesky can accept a singular system after rounding and return a baseline determined by that rounding.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "The native kernel checks for fewer than two positive weights before solving a second-order penalized system.",
+   "magnitude": "On the 25-row tall fixture at lambda 4000 with zero endpoint weights, Octave 10.3 returns a baseline on five rows the native kernel determines to be singular. Both refuse five rows.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_airpls_refuses_every_singular_system_the_authors_refuse, and the current-airpls-singular-cholesky CLI fixture.",
+   "affected_comparisons": [
+    {
+     "mode": "cli",
+     "scenario": "current-airpls-singular-cholesky",
+     "fixture_sha256": "a22493e886d6e35188745b06edd0b4dde479fc0c694d15843fea3666aebdcf8f",
+     "metric": "rows_solved",
+     "rule": "exact"
+    }
+   ]
+  },
+  {
    "id": "airpls-authors-r-endpoint-weights",
    "method_id": "preprocessing.baselines.airpls",
    "implementation_kind": "third-party",
@@ -4915,6 +4948,11 @@
   },
   {
    "id": "icoshift-stock-octave-ifft",
+   "affected_comparisons": [
+    {"mode": "cli", "scenario": "current-icoshift-defect-campaign-220", "fixture_sha256": "eea303f444cd542f2ccabec22f2826a8b8dbcc215cb3d75a52a7c8e2b2577c88", "metric": "values", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "current-icoshift-defect-campaign-24", "fixture_sha256": "0d084365897629c9539a38c3c837aca21ecd1ebb3ddb4586f92c29a38d565472", "metric": "values", "rule": "absolute-relative"},
+    {"mode": "cli", "scenario": "current-icoshift-defect-random-walk-96-interval-12-shift-4", "fixture_sha256": "c66a1fb10d8b9eaff4247b8790dba240b0e00774003a6e1cf13f0802137665ce", "metric": "values", "rule": "absolute-relative"}
+   ],
    "method_id": "preprocessing.alignment.icoshift_align",
    "implementation_kind": "third-party",
    "implementation": {
