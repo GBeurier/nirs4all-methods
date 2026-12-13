@@ -285,7 +285,7 @@ std::unique_ptr<Adapter> make_tr_weighted_snv(const MethodSpec&) {
          weighted_snv_state_load}), kAligned);
 }
 
-std::unique_ptr<Adapter> make_tr_vsn(const MethodSpec&) {
+std::unique_ptr<Adapter> make_tr_correlation_weighted_snv(const MethodSpec&) {
     using H = n4m_pp_vsn_handle_t;
     return with_traits(fitted<H>(
         {[](H** h, const Params& p) { return n4m_transform_vsn_create(h, p.get_double("eps")); },

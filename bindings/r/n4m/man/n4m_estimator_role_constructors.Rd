@@ -177,6 +177,7 @@
 \alias{n4m_simple_scale}
 \alias{n4m_standard_scale}
 \alias{n4m_area_normalization}
+\alias{n4m_correlation_weighted_snv}
 \alias{n4m_emsc}
 \alias{n4m_local_centering}
 \alias{n4m_local_snv}
@@ -431,6 +432,7 @@ n4m_row_l2_normalize()
 n4m_simple_scale()
 n4m_standard_scale(with_mean = TRUE, with_std = TRUE, ddof = 0L)
 n4m_area_normalization(method = "sum")
+n4m_correlation_weighted_snv(eps = 1e-12)
 n4m_emsc(degree = 2L)
 n4m_local_centering()
 n4m_local_snv(window = 11L, pad_mode = "reflect", constant_value = 0.0)
@@ -440,7 +442,7 @@ n4m_piecewise_msc(window_size = 32L, reference = c(), eps = 1e-12)
 n4m_piecewise_snv(window_size = 32L, ddof = 0L, eps = 1e-12)
 n4m_robust_snv(with_center = TRUE, with_scale = TRUE, k = 1.4826)
 n4m_snv(with_mean = TRUE, with_std = TRUE, ddof = 0L, zero_spread = "unscaled")
-n4m_vsn(eps = 1e-12)
+n4m_vsn(n_parameters = 2L, n_pairs = 0L, n_iterations = 0L, tolerance = 0.0, weight_power = 1.0, correction = "auto", compat = "paper", seed = 0L, reference = c())
 n4m_weighted_snv(weights = c(), ddof = 0L, eps = 1e-12)
 n4m_fraction_to_percent()
 n4m_from_absorbance(is_percent = FALSE)
@@ -1152,6 +1154,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_simple_scale}: \code{preprocessing.scaling.simple_scale} (transformer)
 \item \code{n4m_standard_scale}: \code{preprocessing.scaling.standard_scale} (transformer)
 \item \code{n4m_area_normalization}: \code{preprocessing.scatter.area_normalization} (transformer)
+\item \code{n4m_correlation_weighted_snv}: \code{preprocessing.scatter.correlation_weighted_snv} (transformer)
 \item \code{n4m_emsc}: \code{preprocessing.scatter.emsc} (transformer)
 \item \code{n4m_local_centering}: \code{preprocessing.scatter.local_centering} (transformer)
 \item \code{n4m_local_snv}: \code{preprocessing.scatter.local_snv} (transformer)

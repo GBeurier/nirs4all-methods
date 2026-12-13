@@ -178,6 +178,7 @@
   "preprocessing.scaling.simple_scale" = c("transformer"),
   "preprocessing.scaling.standard_scale" = c("transformer"),
   "preprocessing.scatter.area_normalization" = c("transformer"),
+  "preprocessing.scatter.correlation_weighted_snv" = c("transformer"),
   "preprocessing.scatter.emsc" = c("transformer"),
   "preprocessing.scatter.local_centering" = c("transformer"),
   "preprocessing.scatter.local_snv" = c("transformer"),
@@ -433,6 +434,7 @@
   "preprocessing.scaling.simple_scale" = "n4m_simple_scale",
   "preprocessing.scaling.standard_scale" = "n4m_standard_scale",
   "preprocessing.scatter.area_normalization" = "n4m_area_normalization",
+  "preprocessing.scatter.correlation_weighted_snv" = "n4m_correlation_weighted_snv",
   "preprocessing.scatter.emsc" = "n4m_emsc",
   "preprocessing.scatter.local_centering" = "n4m_local_centering",
   "preprocessing.scatter.local_snv" = "n4m_local_snv",
@@ -1564,6 +1566,12 @@ n4m_area_normalization <- function(method = "sum") {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
+n4m_correlation_weighted_snv <- function(eps = 1e-12) {
+  .n4m_estimator("preprocessing.scatter.correlation_weighted_snv", c("transformer"), list(eps = eps))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
 n4m_emsc <- function(degree = 2L) {
   .n4m_estimator("preprocessing.scatter.emsc", c("transformer"), list(degree = degree))
 }
@@ -1618,8 +1626,8 @@ n4m_snv <- function(with_mean = TRUE, with_std = TRUE, ddof = 0L, zero_spread = 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_vsn <- function(eps = 1e-12) {
-  .n4m_estimator("preprocessing.scatter.vsn", c("transformer"), list(eps = eps))
+n4m_vsn <- function(n_parameters = 2L, n_pairs = 0L, n_iterations = 0L, tolerance = 0.0, weight_power = 1.0, correction = "auto", compat = "paper", seed = 0L, reference = c()) {
+  .n4m_estimator("preprocessing.scatter.vsn", c("transformer"), list(n_parameters = n_parameters, n_pairs = n_pairs, n_iterations = n_iterations, tolerance = tolerance, weight_power = weight_power, correction = correction, compat = compat, seed = seed, reference = reference))
 }
 
 #' @rdname n4m_estimator_role_constructors

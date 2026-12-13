@@ -1,9 +1,8 @@
 # ABI — Changes Log
 
-## 2026-12-12 — ABI 2.29.0: EPO from a difference matrix, recorded draws and the published selector algorithms (unreleased)
+## 2026-12-12 — ABI 2.29.0: EPO from a difference matrix, recorded draws, published selectors and VSN (unreleased)
 
-Thirty-one exported symbols, one new descriptor struct and one appended fit
-input. `N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings
+Thirty-eight exported symbols, new descriptors and one appended fit input. `N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings
 require 2.29. Twenty of the new symbols are the `_v2` entry points of PLS
 selectors that now implement their published algorithm: eleven stochastic
 ones and biPLS, shaving, T2, thresholded WVC, SPA, VIP-SPA, IRF, IRIV and
@@ -11,6 +10,19 @@ MC-UVE stability. Their
 ABI 2.28 entry points keep their exact 2.28 signatures and refuse, so a caller
 built on the 2.28 header gets a clean error instead of a call with the wrong
 argument list.
+
+- Seven additive VSN symbols in `n4m/transform/scatter.h` implement Rabatel
+  VSN: `n4m_transform_vsn_create_v2`, `destroy_v2`, `fit_v2`,
+  `transform_v2`, `is_fitted_v2`, `get_weights_v2`, and
+  `get_fitted_params_v2`, all with the `n4m_transform_vsn_` prefix.
+  `n4m_vsn_config_v2_t` and `n4m_vsn_fitted_params_v2_t` carry sizes.
+  Fit accepts the generic 2.29 `n4m_fit_inputs_v1_t` and uses its optional
+  semantic draws. Weight getters copy into caller buffers. The five
+  historical `n4m_transform_vsn_*` symbols keep their correlation-weighted
+  SNV behavior and belong to `preprocessing.scatter.correlation_weighted_snv`.
+  N4ME recognizes historical VSN by its lone `eps` parameter and restores
+  the correlation estimator. Re-export uses its new catalog ID. Published
+  `preprocessing.scatter.vsn` state stores a versioned correction payload.
 
 - `n4m_domain_adaptation_transfer_metrics_compute_v2` accepts an explicit
   pairing flag and writes `n4m_transfer_metrics_v2_t`, which adds

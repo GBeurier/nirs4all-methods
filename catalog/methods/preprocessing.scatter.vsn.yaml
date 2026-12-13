@@ -3,15 +3,19 @@ method_id: "preprocessing.scatter.vsn"
 family: "preprocessing.scatter"
 category: "preprocessing"
 subcategory: "scatter"
-since_abi: "1.0.0"
+since_abi: "2.29.0"
 abi_symbols:
-  - "n4m_transform_vsn_create"
-  - "n4m_transform_vsn_destroy"
-  - "n4m_transform_vsn_fit"
-  - "n4m_transform_vsn_is_fitted"
-  - "n4m_transform_vsn_transform"
+  - "n4m_transform_vsn_create_v2"
+  - "n4m_transform_vsn_destroy_v2"
+  - "n4m_transform_vsn_fit_v2"
+  - "n4m_transform_vsn_get_fitted_params_v2"
+  - "n4m_transform_vsn_get_weights_v2"
+  - "n4m_transform_vsn_is_fitted_v2"
+  - "n4m_transform_vsn_transform_v2"
 tu:
-  - "cpp/src/c_api/c_api_advanced.cpp"
+  - "cpp/src/c_api/c_api_vsn.cpp"
+  - "cpp/src/core/preprocessing/scatter/vsn.cpp"
+  - "cpp/src/core/estimator/vsn_adapter.cpp"
 headers:
   - "cpp/include/n4m/transform/scatter.h"
 carry_along_tu:
@@ -19,57 +23,116 @@ carry_along_tu:
   - "cpp/src/core/common/status.cpp"
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
+  - "cpp/src/core/common/draws.cpp"
+  - "cpp/src/core/common/svd.c"
 parity:
-  qualification:
-    category: "original"
-    reason: "This variant uses a fitted absolute Pearson correlation to each spectrum's mean as its weighting rule. The Rabatel et al. VSN algorithm supplies motivation for variable weighting."
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "vsn-matlab-polynomial-correction"
+  references:
+    - library: "MBA-GUI / FRUITNIR (MATLAB)"
+      version: "MBA-GUI 17e04f07a6a53e0600d41ae20a5c5f446b9e3aff"
+      function: "vsn"
+      doi_or_url: "https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip"
+    - library: "nirapi (Python)"
+      version: "1.0.0"
+      function: "VSN"
+      doi_or_url: "https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/tree/19dab21d87528fd3e9da4fed2c2294d882289737"
   tolerances: []
   profiles:
-    - id: "correlation_weighted_snv"
+    - id: "rabatel_matlab_replay_v1"
+      operation: "fit_transform"
+      kind: "independent_reference"
+      reference: "Unmodified MBA-GUI vsn.m run under Octave with recorded ordered randperm outputs."
+      scenario: "Multiple widths, multiplicative-only, affine, linear and quadratic corrections, and full automatic search."
+      output: "Raw and effective fitted weights, selected parameters, calibration and held-out corrected spectra."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_vsn_reference.py:test_matlab_replay"
+    - id: "rabatel_affine_consensus_v1"
       operation: "fit_transform"
       kind: "analytic_witness"
-      reference: "Closed-form weights proportional to [1, 1, eps] from two perfectly correlated columns and one constant column."
-      scenario: "Three training rows and a held-out row [1, 5, 7] with eps=0.25."
-      output: "Held-out weighted centering and rescaling with normalized weights [4, 4, 1]/9."
-      metric: "Per-element absolute and relative tolerances of 1e-14 for floating-point evaluation."
-      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_vsn_retains_training_correlation_weights"
-    - id: "scoped_numerical_reference_v1"
-      operation: "transform"
-      kind: "analytic_original"
-      reference: "NumPy correlation and weighted moments independently evaluate the shipped absolute-correlation weighting rule."
-      scenario: "Two training shapes with mixed correlation strengths and a constant column, held-out rows requiring the fitted weights."
-      output: "Entire held-out transformed spectra."
-      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
-      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_vsn_correlation_weights_numpy"
+      reference: "Closed-form affine consensus frequencies and reference-backed weighted SNV."
+      scenario: "Ordered pairs and candidate subsets identify weights [1, 1, 1, 0.5, 0] on a 3 by 5 training matrix."
+      output: "Fitted weights and corrected held-out spectrum."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_vsn_reference.py:test_paper_consensus"
+    - id: "rabatel_weighted_emsc_v1"
+      operation: "fit_transform"
+      kind: "analytic_witness"
+      reference: "Independent weighted least squares via NumPy."
+      scenario: "Quadratic baseline and a localized shape effect."
+      output: "Held-out weighted EMSC."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_vsn_reference.py:test_paper_emsc"
 bench:
   bench_id: "preprocessing.scatter.vsn"
   registry_entry: null
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
-notes: "Correlation-weighted SNV is the n4m-original profile reached through this historical ID and the existing VSN ABI. The Rabatel et al. (2020) RANSAC-like weighting rule has DOI 10.1002/cem.3164 and requires its own implementation."
+publications:
+  - "Rabatel, G., Marini, F., Walczak, B. and Roger, J.-M. (2020). VSN: Variable sorting for normalization. Journal of Chemometrics 34(2), e3164. https://doi.org/10.1002/cem.3164"
+notes: >-
+  Stochastic training-only RANSAC frequency weights. Paper defaults use a fixed affine model,
+  automatic tolerance and weighted SNV. Correction auto dispatches to weighted EMSC for paper
+  polynomial orders and weighted detrending and standardization for MATLAB. MATLAB compatibility
+  covers both explicit parameters and full automatic search, with inclusive consensus and squared
+  automatic weights. The nirapi secondary has known divergences in the candidate, voting and
+  normalization rules. Use correlation_weighted_snv for the historical correlation profile.
 c_surface:
-  - "n4m_transform_vsn_create"
-  - "n4m_transform_vsn_destroy"
-  - "n4m_transform_vsn_fit"
-  - "n4m_transform_vsn_is_fitted"
-  - "n4m_transform_vsn_transform"
+  - "n4m_transform_vsn_create_v2"
+  - "n4m_transform_vsn_destroy_v2"
+  - "n4m_transform_vsn_fit_v2"
+  - "n4m_transform_vsn_get_fitted_params_v2"
+  - "n4m_transform_vsn_get_weights_v2"
+  - "n4m_transform_vsn_is_fitted_v2"
+  - "n4m_transform_vsn_transform_v2"
 estimator:
   kind: "estimator"
-  adapter: "tr_vsn"
+  adapter: "tr_vsn_v2"
   roles: "[transformer]"
-  state: "weights"
+  state: "vsn_weights_and_correction"
   inputs:
     y: "optional"
+    draws: "optional"
   params:
-    - name: "eps"
+    - name: "n_parameters"
+      type: "int"
+      default: 2
+      min: 0
+      max: 5
+    - name: "n_pairs"
+      type: "int"
+      default: 0
+      min: 0
+      max: 2147483647
+    - name: "n_iterations"
+      type: "int"
+      default: 0
+      min: 0
+      max: 2147483647
+    - name: "tolerance"
       type: "double"
-      default: 1e-12
+      default: 0.0
       min: 0.0
+    - name: "weight_power"
+      type: "double"
+      default: 1.0
+      min: 0.0
+    - name: "correction"
+      type: "enum"
+      choices: "[auto, weighted_snv, weighted_emsc, weighted_detrend_snv]"
+      default: "auto"
+    - name: "compat"
+      type: "enum"
+      choices: "[paper, matlab]"
+      default: "paper"
+    - name: "seed"
+      type: "int"
+      default: 0
+      min: 0
+    - name: "reference"
+      type: "double_array"
+      default: "[]"
 fq_name: "n4m.transform.scatter.vsn"
 leaf: "vsn"
 legacy_ids:

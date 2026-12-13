@@ -5997,6 +5997,30 @@ export class AreaNormalization extends NativeEstimator implements Transformer {
 }
 NativeMethod.register("preprocessing.scatter.area_normalization", AreaNormalization);
 
+/** Parameters of CorrelationWeightedSNV; unset values take the native defaults. */
+export interface CorrelationWeightedSNVParams {
+    /** Default 1e-12. */
+    eps?: number;
+}
+
+/** Native `preprocessing.scatter.correlation_weighted_snv` (transformer). */
+export class CorrelationWeightedSNV extends NativeEstimator implements Transformer {
+    readonly methodId = "preprocessing.scatter.correlation_weighted_snv";
+    readonly paramTypes = {
+        eps: "double",
+    } as const;
+
+    constructor(params: CorrelationWeightedSNVParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    transform(X: Matrix): Matrix {
+        return this.transformMatrix(X);
+    }
+}
+NativeMethod.register("preprocessing.scatter.correlation_weighted_snv", CorrelationWeightedSNV);
+
 /** Parameters of EMSC; unset values take the native defaults. */
 export interface EMSCParams {
     /** Default 2. */
@@ -6248,15 +6272,39 @@ NativeMethod.register("preprocessing.scatter.snv", SNV);
 
 /** Parameters of VariableSortingNormalization; unset values take the native defaults. */
 export interface VariableSortingNormalizationParams {
-    /** Default 1e-12. */
-    eps?: number;
+    /** Default 2. */
+    n_parameters?: number;
+    /** Default 0. */
+    n_pairs?: number;
+    /** Default 0. */
+    n_iterations?: number;
+    /** Default 0. */
+    tolerance?: number;
+    /** Default 1. */
+    weight_power?: number;
+    /** Default "auto". */
+    correction?: "auto" | "weighted_snv" | "weighted_emsc" | "weighted_detrend_snv";
+    /** Default "paper". */
+    compat?: "paper" | "matlab";
+    /** Default 0. */
+    seed?: number;
+    /** Default []. */
+    reference?: number[];
 }
 
 /** Native `preprocessing.scatter.vsn` (transformer). */
 export class VariableSortingNormalization extends NativeEstimator implements Transformer {
     readonly methodId = "preprocessing.scatter.vsn";
     readonly paramTypes = {
-        eps: "double",
+        n_parameters: "int",
+        n_pairs: "int",
+        n_iterations: "int",
+        tolerance: "double",
+        weight_power: "double",
+        correction: "enum",
+        compat: "enum",
+        seed: "int",
+        reference: "double_array",
     } as const;
 
     constructor(params: VariableSortingNormalizationParams = {}) {

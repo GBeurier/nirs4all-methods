@@ -3161,6 +3161,23 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1002/cem.3164"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1002/cem.3164"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp"
+        }
+      ],
+      "page": "pp_correlation_weighted_snv"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
           "value": "10.1002/cem.859"
         },
         {
@@ -3944,12 +3961,20 @@
           "value": "10.1002/cem.3164"
         },
         {
+          "kind": "doi",
+          "value": "10.1016/j.chemolab.2020.104139"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1002/cem.3164"
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp"
+          "value": "https://doi.org/10.1016/j.chemolab.2020.104139"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/vsn.cpp"
         }
       ],
       "page": "pp_vsn"
@@ -5210,12 +5235,12 @@
     "docs/_extras/method_articles/diagnostics.yaml": "2d1018b5105367b324824916964fb20eab0391ad43fe4eabfd221774c9d8e0dd",
     "docs/_extras/method_articles/model_selection.yaml": "72132958e79c50bc1ee0dd00a7638aeebd735cabeb477f0e3230b7bd9e8abf50",
     "docs/_extras/method_articles/models.yaml": "6503e61fc246c2a49b9d5c2953222f78a7355541e3e6163500e7fd9d4e36a1a4",
-    "docs/_extras/method_articles/preprocessing.yaml": "72eb536dbba91ad8638c0dc48701aa8ffcc0f02587fec42748ebec4a3e3c427e",
+    "docs/_extras/method_articles/preprocessing.yaml": "1d50a6bb9a0753951c4438004d77f26b747119f30810047f12c77bc9e3b44cb8",
     "docs/_extras/method_articles/selection.yaml": "06da7967e384ca1d225940af15e888adb921cf611ed51c7aa983affde671637c",
     "docs/_extras/methods_bibliography.py": "6fe06d9b187e5f6a98581776bd7d419d16a8d491c245880f34e821459cb9c063",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "1d9a1a7e574b588564edf51eeceae049472aea074deb3f7b338c25039822dd23",
     "docs/_extras/scientific_legacy.py": "1d736a3ea6cda6f03adc13856cd235a1b88d163aae03c2075202c8cb2a064fa6",
-    "docs/_extras/scientific_remaining.py": "1658deb9b48dddb23ae77d20152a8949a4b3e1996d9df105c8fe7551ac364ca6"
+    "docs/_extras/scientific_remaining.py": "e4659b240117ee07969c93be20c2340280602d4c3ab81718fceb31056d762f0a"
   }
 }

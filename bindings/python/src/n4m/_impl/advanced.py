@@ -252,8 +252,8 @@ class WeightedSNV(_HandleEstimator):
         return self.fit(X, y).transform(X)
 
 
-class VariableSortingNormalization(WeightedSNV):
-    """VSN-style data-derived weighted SNV."""
+class _LegacyVariableSortingNormalization(WeightedSNV):
+    """Historical correlation-weighted SNV for private compatibility callers."""
 
     _C_PREFIX = "n4m_transform_vsn"
 
@@ -272,6 +272,9 @@ class VariableSortingNormalization(WeightedSNV):
         self.n_features_in_ = X.shape[1]
         self._fitted = True
         return self
+
+
+VariableSortingNormalization = _LegacyVariableSortingNormalization
 
 
 class PiecewiseSNV(_HandleEstimator):

@@ -8,7 +8,7 @@ A method is covered when it is reachable through the generic role surface
 *Python, R, JS/WASM* means the shared fixture replays its N4ME state in all
 three bindings and each binding's own fit reproduces the Python fit.
 
-**249 of 259 catalog entries covered.**
+**250 of 260 catalog entries covered.**
 
 | Category | Covered | Total |
 |---|---:|---:|
@@ -17,7 +17,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | diagnostics | 20 | 24 |
 | filters | 7 | 7 |
 | models | 40 | 41 |
-| preprocessing | 70 | 70 |
+| preprocessing | 71 | 71 |
 | selection | 27 | 27 |
 | splitters | 9 | 9 |
 | utilities | 17 | 19 |
@@ -208,6 +208,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `preprocessing.scaling.simple_scale` | estimator | transformer | Python, R, JS/WASM |
 | `preprocessing.scaling.standard_scale` | estimator | transformer | manifest only |
 | `preprocessing.scatter.area_normalization` | estimator | transformer | Python, R, JS/WASM |
+| `preprocessing.scatter.correlation_weighted_snv` | estimator | transformer | Python, R, JS/WASM |
 | `preprocessing.scatter.emsc` | estimator | transformer | Python, R, JS/WASM |
 | `preprocessing.scatter.local_centering` | estimator | transformer | Python, R, JS/WASM |
 | `preprocessing.scatter.local_snv` | estimator | transformer | Python, R, JS/WASM |
@@ -217,7 +218,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `preprocessing.scatter.piecewise_snv` | estimator | transformer | Python, R, JS/WASM |
 | `preprocessing.scatter.robust_snv` | estimator | transformer | Python, R, JS/WASM |
 | `preprocessing.scatter.snv` | estimator | transformer | Python, R, JS/WASM |
-| `preprocessing.scatter.vsn` | estimator | transformer | Python, R, JS/WASM |
+| `preprocessing.scatter.vsn` | estimator | transformer | manifest only |
 | `preprocessing.scatter.weighted_snv` | estimator | transformer | Python, R, JS/WASM |
 | `preprocessing.signal_conversion.fraction_to_percent` | estimator | transformer | Python, R, JS/WASM |
 | `preprocessing.signal_conversion.from_absorbance` | estimator | transformer | Python, R, JS/WASM |

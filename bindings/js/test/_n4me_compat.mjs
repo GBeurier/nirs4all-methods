@@ -74,8 +74,13 @@ export function assertN4meReexportEquivalent(api, original, current, label, writ
     assert.deepEqual(before.writerAbi, writerAbi, label);
     assert.deepEqual(after.writerAbi, api.abiVersion(), label);
     assert.deepEqual(Buffer.from(original).subarray(0, 8), Buffer.from(current).subarray(0, 8), label);
-    // The only excluded bytes are the known writer ABI and its checksums.
-    // All framing, parameters, class IDs, padding and learned bodies are exact.
+    // The historical VSN tag held the original correlation-weighted SNV state.
+    const { methodId, parameters } = before.state;
+    if (methodId.toString("utf8") === "preprocessing.scatter.vsn" && parameters.length === 1 &&
+        parameters[0][0].toString("utf8") === "eps" && parameters[0][1] === 2 &&
+        parameters[0][2] === 1) {
+        before.state.methodId = Buffer.from("preprocessing.scatter.correlation_weighted_snv");
+    }
     const oldNative = api.NativeEstimator.fromN4me(original);
     const newNative = api.NativeEstimator.fromN4me(current);
     try {

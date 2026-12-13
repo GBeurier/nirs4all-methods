@@ -2696,6 +2696,853 @@
    "compatibility_requirement": "The installed implementation returns which.max(rowSums(population)), which ranks chromosome width instead of held-out fitness.",
    "magnitude": "Seed 1 returned [0,1,4,6] in stock ga_pls and [0,1,4] for the first minimum-terminal-fitness support, using zero-based indices.",
    "reproduction": "benchmarks/cross_binding/tests/test_ga_plsvarsel_reference.py::test_ga_plsvarsel_live_reference"
+  },
+  {
+   "id": "vsn-matlab-regression-direction",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "regression direction",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Pinned vsn.m local function header and candidate solver, lines 258\u2013314. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Equation (1) predicts the second row from the first while equation (3) expresses the reverse residual.",
+   "implemented_rule": "Predicts the first row from the second in both solve and scoring. The comment describes the opposite direction.",
+   "native_compatibility": {
+    "compat": "paper or matlab",
+    "pair": "ordered first response, second predictor"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "See the raw and effective weights, calibration and held-out comparisons on the named fixtures in the replay CLI.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-inclusive-threshold",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "inclusive threshold",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Pinned vsn.m tolerance documentation and score, lines 24\u201331 and 310\u2013314. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Equations (2)\u2013(3) count residuals strictly below tolerance.",
+   "implemented_rule": "Counts residuals equal to the tolerance as inliers.",
+   "native_compatibility": {
+    "compat": "matlab"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "With residual and tolerance both 0.125, the boundary variable receives one vote under MATLAB and zero under paper.",
+   "reproduction": "benchmarks/cross_binding/tests/test_vsn_reference.py::test_exact_threshold"
+  },
+  {
+   "id": "vsn-matlab-first-maximum",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "first maximum",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Pinned vsn.m candidate score update, lines 309\u2013317. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Section 2.2 maximizes the consensus count and leaves ties unspecified.",
+   "implemented_rule": "Keeps the first candidate with the largest consensus count.",
+   "native_compatibility": {
+    "compat": "paper or matlab"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "See the raw and effective weights, calibration and held-out comparisons on the named fixtures in the replay CLI.",
+   "reproduction": "benchmarks/cross_binding/tests/test_vsn_reference.py::test_first_winner_and_rank_deficient_attempt"
+  },
+  {
+   "id": "vsn-matlab-singular-attempt",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "singular attempt",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Pinned vsn.m rank check and loop, lines 297\u2013318. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Section 2.2 requires enough independent variables to determine the candidate.",
+   "implemented_rule": "A singular draw spends an attempt and adds no replacement random call.",
+   "native_compatibility": {
+    "compat": "paper or matlab"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "See the raw and effective weights, calibration and held-out comparisons on the named fixtures in the replay CLI.",
+   "reproduction": "benchmarks/cross_binding/tests/test_vsn_reference.py::test_first_winner_and_rank_deficient_attempt"
+  },
+  {
+   "id": "vsn-matlab-empty-consensus",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "empty consensus",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Pinned vsn.m winner initialization and update, lines 291\u2013318. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "The article leaves an unsuccessful pair unspecified.",
+   "implemented_rule": "A pair without a positive consensus votes for every variable.",
+   "native_compatibility": {
+    "compat": "matlab"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "An all-singular first proposal produces all-unit weights in MATLAB mode and a numerical refusal in paper mode.",
+   "reproduction": "benchmarks/cross_binding/tests/test_vsn_reference.py::test_first_winner_and_rank_deficient_attempt"
+  },
+  {
+   "id": "vsn-matlab-iteration-defaults",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "iteration defaults",
+   "nature": "default",
+   "announced": true,
+   "announcement": "Pinned vsn.m options header and empirical iteration laws, lines 32\u201334 and 72\u201385. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Sections 2 and 5 treat the numbers of spectrum pairs and subset attempts as tunable.",
+   "implemented_rule": "Rounds 200 log10(n) for pairs and 100 log10(p) for proposals per pair.",
+   "native_compatibility": {
+    "n_pairs": 0,
+    "n_iterations": 0
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "For 30 rows and 256 variables, the formulas resolve to 295 pairs and 241 attempts.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-automatic-tolerance-grid",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "automatic tolerance grid",
+   "nature": "default",
+   "announced": false,
+   "announcement": "Pinned vsn.m automatic option and grid, lines 18\u201330 and 152\u2013171. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Section 4.1 proposes maximizing weight dispersion and leaves the grid empirical.",
+   "implemented_rule": "Evaluates nine logarithmically ranged tolerances around the sample SD of all entries divided by 100.",
+   "native_compatibility": {
+    "tolerance": 0.0
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "The named 7 by 19 full search visits all 45 configurations and selects tolerance 0.0012151529864087717.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-grid-length-comment",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "grid length comment",
+   "nature": "documentation-defect",
+   "announced": false,
+   "announcement": "Pinned vsn.m grid comment at line 155. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Section 4.1 does not specify a universal grid length.",
+   "implemented_rule": "The comment describes ten values while the executable grid has nine.",
+   "native_compatibility": {
+    "tolerance": 0.0
+   },
+   "compatibility_status": "documentation-only",
+   "magnitude": "Nine tolerances and five orders give 45 configurations.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-automatic-model-order",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "automatic model order",
+   "nature": "default",
+   "announced": true,
+   "announcement": "Pinned vsn.m options header and automatic grid, lines 10\u201322 and 157\u2013171. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "The paper's experiments use orders two through four, and Section 5 cautions against higher degrees.",
+   "implemented_rule": "Accepts a multiplicative-only model and searches orders one through five in full automatic mode.",
+   "native_compatibility": {
+    "n_parameters": 0,
+    "tolerance": 0.0,
+    "compat": "matlab"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "The automatic fixture selects order four after drawing candidates at each of the five orders.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-model-order-default-comment",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "model order default comment",
+   "nature": "documentation-defect",
+   "announced": false,
+   "announcement": "Pinned vsn.m nparameters header and parameter resolution, lines 12 and 96\u2013102. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "The main affine model has two parameters.",
+   "implemented_rule": "The option header states two as the default. The executable sets the omitted field to automatic.",
+   "native_compatibility": {
+    "n_parameters": 0,
+    "tolerance": 0.0,
+    "compat": "matlab"
+   },
+   "compatibility_status": "documentation-only",
+   "magnitude": "See the raw and effective weights, calibration and held-out comparisons on the named fixtures in the replay CLI.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-linear-baseline-comment",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "linear baseline comment",
+   "nature": "documentation-defect",
+   "announced": false,
+   "announcement": "Pinned vsn.m nparameters header and Vandermonde construction, lines 15 and 286\u2013289. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Section 2.4 assigns degree q\u22122 to a model with q parameters.",
+   "implemented_rule": "The header calls order three quadratic. The executable fits a linear baseline at order three.",
+   "native_compatibility": {
+    "n_parameters": 3
+   },
+   "compatibility_status": "documentation-only",
+   "magnitude": "See the raw and effective weights, calibration and held-out comparisons on the named fixtures in the replay CLI.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-automatic-tie-order",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "automatic tie order",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Pinned vsn.m grid evaluation and flattened maximum, lines 162\u2013181. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Section 4.1 gives a weight-dispersion maximum without a tie rule.",
+   "implemented_rule": "Draws in tolerance-first order and selects equal scores by lower order, then lower tolerance index.",
+   "native_compatibility": {
+    "n_parameters": 0,
+    "tolerance": 0.0,
+    "compat": "matlab"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "See the raw and effective weights, calibration and held-out comparisons on the named fixtures in the replay CLI.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-automatic-weight-power",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "automatic weight power",
+   "nature": "default",
+   "announced": true,
+   "announcement": "Pinned vsn.m automatic branch and squaring comment, line 205; the automatic branch explicitly documents the contrast step. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Section 4.2 illustrates squaring as an optional contrast enhancement.",
+   "implemented_rule": "Squares the weights in the full automatic branch and leaves explicit-fit weights on their original scale.",
+   "native_compatibility": {
+    "n_parameters": 0,
+    "tolerance": 0.0,
+    "compat": "matlab"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "The automatic fixture compares both sqrt(res.weights) and res.weights with the native raw and effective weights.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-mixed-automatic-mode",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "mixed automatic mode",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "Pinned vsn.m options examples and branch conditions, lines 49\u201367 and 138\u2013209. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "The discussion in Section 4.1 allows tolerance selection for a fixed order.",
+   "implemented_rule": "Exactly one explicit and one automatic argument bypass both branches and leave the weight vector undefined.",
+   "native_compatibility": null,
+   "compatibility_status": "not-reproducible-yet",
+   "compatibility_requirement": "MATLAB replay requires both fields explicit or both automatic. Paper mode implements independent automatic controls.",
+   "magnitude": "One fixed and one automatic field leave w undefined in vsn.m. The native MATLAB profile refuses that configuration.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-interactive-selection",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "interactive selection",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "Pinned vsn.m option documentation and prompt branches, lines 21\u201331 and 183\u2013203. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Section 4.1 discusses choosing tolerance using weight dispersion.",
+   "implemented_rule": "Prompt mode opens plots and reruns the fit after interactive entry.",
+   "native_compatibility": null,
+   "compatibility_status": "not-reproducible-yet",
+   "compatibility_requirement": "The native estimator accepts numeric overrides and automatic search for headless and reproducible fitting.",
+   "magnitude": "Interactive modes are outside the replay domain.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-weighted-snv-denominator",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "weighted snv denominator",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Pinned vsn.m ApplyWeightedCorrection lines 324\u2013354; the normalization comment attributes it to the paper. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Sections 3.4 and 4.1 describe weighted spectra and use binary weighting to select variables for normalization.",
+   "implemented_rule": "Uses sample SD on the weighted residual at full spectral width, including zero-weight positions, and restores the original weight scale.",
+   "native_compatibility": {
+    "correction": "weighted_snv"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "For m selected channels out of p, the scale is sqrt((m\u22121)/(p\u22121)) times selected-channel sample SD.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-polynomial-correction",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "polynomial correction",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Pinned vsn.m ApplyWeightedCorrection lines 338\u2013352; the public header only describes the effects model. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Section 3.4 specifies weighted EMSC using a reference spectrum and its fitted multiplicative coefficient.",
+   "implemented_rule": "Uses weighted polynomial detrending followed by weighted residual standardization and omits the EMSC reference.",
+   "native_compatibility": {
+    "compat": "matlab",
+    "correction": "weighted_detrend_snv"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Linear, quadratic and the named 13-channel cubic fixture pass the replay budget. The 33-channel cubic probe is outside, see vsn-matlab-cubic-conditioning.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-no-baseline-correction",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "no baseline correction",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Pinned vsn.m order-one option and ApplyWeightedCorrection branch, lines 13 and 345\u2013354. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "The paper's demonstrated correction models include a constant or polynomial baseline.",
+   "implemented_rule": "Order one estimates pure multiplicative consensus and scales the original row by the weighted sample SD.",
+   "native_compatibility": {
+    "compat": "matlab",
+    "n_parameters": 1
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "See the raw and effective weights, calibration and held-out comparisons on the named fixtures in the replay CLI.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-single-pair-reduction",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "single pair reduction",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "Pinned vsn.m processNspectra output reduction, line 254. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Each variable vote is divided by the number of sampled pairs.",
+   "implemented_rule": "The default reduction dimension collapses an indicator row to a scalar when exactly one pair is used.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "The live primary fixtures use two or more pairs. Native n_pairs=1 returns one frequency per channel.",
+   "magnitude": "One pair yields a scalar in MATLAB where the native output width equals the number of channels.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-degenerate-normalization",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "degenerate normalization",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Pinned vsn.m divisions in ApplyWeightedCorrection, lines 331\u2013352. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "The normalization formulas require a nonzero scale.",
+   "implemented_rule": "Unconditionally divides by the weight sum and residual SD and can emit nonfinite outputs.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "Replay domain requires finite rows and nondegenerate correction; native refuses zero or unusably small scale.",
+   "magnitude": "A constant affine query is refused in native; the reference can divide the zero residual by zero.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+  },
+  {
+   "id": "vsn-matlab-cubic-conditioning",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "cubic conditioning",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "Pinned vsn.m pseudoinverse of the unscaled polynomial Gram matrix, lines 342\u2013346. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Weighted EMSC is formulated with a polynomial basis and an independent spectral reference.",
+   "implemented_rule": "The unscaled cubic Gram pseudoinverse is sensitive to solver and matrix-product rounding.",
+   "native_compatibility": null,
+   "compatibility_status": "not-reproducible-yet",
+   "compatibility_requirement": "The wide cubic probe remains a failing reference comparison at the specified budget. The named narrow cubic result is fixture-specific.",
+   "magnitude": "At 33 channels, Gram condition is about 3.85e9. Raw weights agree exactly, but the held-out output differs by 1.06e-9 absolute.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case cubic-wide"
+  },
+  {
+   "id": "vsn-nirapi-candidate-direction",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "nirapi",
+    "version": "1.0.0",
+    "function": "VSN",
+    "language": "Python"
+   },
+   "reference_id": "python-nirapi-vsn",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "candidate direction",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "nirapi 1.0.0 VSN candidate comments and slope expression, lines 251\u2013260. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "paper_rule": "Solve an affine relation between the two spectra at corresponding wavelengths.",
+   "implemented_rule": "Regresses the two sampled wavelengths against each other across spectra.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "magnitude": "With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+  },
+  {
+   "id": "vsn-nirapi-residual-scoring",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "nirapi",
+    "version": "1.0.0",
+    "function": "VSN",
+    "language": "Python"
+   },
+   "reference_id": "python-nirapi-vsn",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "residual scoring",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "nirapi 1.0.0 VSN score comments and loop, lines 263\u2013269. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "paper_rule": "Score residuals from both spectra at each corresponding variable.",
+   "implemented_rule": "Scores one spectrum against a predictor value held fixed at the second sampled wavelength.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "magnitude": "With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+  },
+  {
+   "id": "vsn-nirapi-sampled-only-voting",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "nirapi",
+    "version": "1.0.0",
+    "function": "VSN",
+    "language": "Python"
+   },
+   "reference_id": "python-nirapi-vsn",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "sampled only voting",
+   "nature": "defect",
+   "announced": true,
+   "announcement": "nirapi 1.0.0 VSN Sz comment and accumulation, lines 228 and 271\u2013286. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "paper_rule": "Every variable in the winning consensus receives one vote.",
+   "implemented_rule": "Only the two proposal wavelengths receive votes.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "magnitude": "With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+  },
+  {
+   "id": "vsn-nirapi-weight-sum",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "nirapi",
+    "version": "1.0.0",
+    "function": "VSN",
+    "language": "Python"
+   },
+   "reference_id": "python-nirapi-vsn",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "weight sum",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "nirapi 1.0.0 VSN voting and normalization, lines 276\u2013286. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "paper_rule": "Weights sum to the average cardinality of the winning consensus.",
+   "implemented_rule": "Any completed multispectrum fit has total weight two, including twice-voted fallback indices.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "magnitude": "With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+  },
+  {
+   "id": "vsn-nirapi-weighted-center",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "nirapi",
+    "version": "1.0.0",
+    "function": "VSN",
+    "language": "Python"
+   },
+   "reference_id": "python-nirapi-vsn",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "weighted center",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "nirapi 1.0.0 VSN weighted normalization body, lines 299\u2013305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "paper_rule": "The reference divides the weighted sum by the total weight.",
+   "implemented_rule": "Uses the arithmetic mean of the elementwise products, so divides by the channel count.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "magnitude": "With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+  },
+  {
+   "id": "vsn-nirapi-population-scale",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "nirapi",
+    "version": "1.0.0",
+    "function": "VSN",
+    "language": "Python"
+   },
+   "reference_id": "python-nirapi-vsn",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "population scale",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "nirapi 1.0.0 VSN weighted normalization body, lines 299\u2013305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "paper_rule": "The MATLAB weighted SNV uses the full-width sample standard deviation.",
+   "implemented_rule": "Uses the NumPy default population standard deviation.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "magnitude": "With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+  },
+  {
+   "id": "vsn-nirapi-one-row-fit",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "nirapi",
+    "version": "1.0.0",
+    "function": "VSN",
+    "language": "Python"
+   },
+   "reference_id": "python-nirapi-vsn",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "one row fit",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "nirapi 1.0.0 VSN one-row branch comment, lines 221\u2013226. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "paper_rule": "Fitting requires distinct spectrum pairs. Application can use a single new spectrum.",
+   "implemented_rule": "Silently uses unit weights when asked to fit a single row.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "magnitude": "Source-level rule; the matched affine fixture exercises the aggregate divergence.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+  },
+  {
+   "id": "vsn-nirapi-singular-resampling",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "nirapi",
+    "version": "1.0.0",
+    "function": "VSN",
+    "language": "Python"
+   },
+   "reference_id": "python-nirapi-vsn",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "singular resampling",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "nirapi 1.0.0 VSN wavelength draw loop and denominator guard, lines 241\u2013252. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "paper_rule": "A reference rank-deficient proposal consumes its attempt.",
+   "implemented_rule": "Retries without spending an attempt when the second wavelength has equal values between rows.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "magnitude": "Source-level rule; the matched affine fixture exercises the aggregate divergence.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+  },
+  {
+   "id": "vsn-nirapi-default-counts-tolerance",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "nirapi",
+    "version": "1.0.0",
+    "function": "VSN",
+    "language": "Python"
+   },
+   "reference_id": "python-nirapi-vsn",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "default counts tolerance",
+   "nature": "default",
+   "announced": true,
+   "announcement": "nirapi 1.0.0 VSN signature and docstring, lines 188\u2013214. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "paper_rule": "The paper leaves counts and tolerance empirical. The MATLAB code computes counts and searches the tolerance.",
+   "implemented_rule": "Defaults to 100 pairs, 100 proposals and an explicit tolerance of 1e-5.",
+   "native_compatibility": {
+    "n_pairs": 100,
+    "n_iterations": 100,
+    "tolerance": 1e-05
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Controls can be matched numerically; the fitted weights still differ because of the recorded algorithmic defects.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+  },
+  {
+   "id": "vsn-nirapi-fixed-affine-order",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "nirapi",
+    "version": "1.0.0",
+    "function": "VSN",
+    "language": "Python"
+   },
+   "reference_id": "python-nirapi-vsn",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "fixed affine order",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "nirapi 1.0.0 VSN docstring proposal count description, lines 202\u2013206. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "paper_rule": "Section 2.4 permits polynomial baselines and MATLAB can select the model order.",
+   "implemented_rule": "Always draws two wavelengths and has no polynomial or automatic mode.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "magnitude": "Source-level rule; the matched affine fixture exercises the aggregate divergence.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+  },
+  {
+   "id": "vsn-nirapi-threshold-comparison",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "nirapi",
+    "version": "1.0.0",
+    "function": "VSN",
+    "language": "Python"
+   },
+   "reference_id": "python-nirapi-vsn",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "threshold comparison",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "nirapi 1.0.0 VSN scoring equation comment, lines 262\u2013269. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "paper_rule": "Equation (3) uses a strict threshold. The distributed MATLAB code includes equality.",
+   "implemented_rule": "Uses a strict comparison on its own residual.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "magnitude": "Source-level rule; the matched affine fixture exercises the aggregate divergence.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+  },
+  {
+   "id": "vsn-nirapi-empty-consensus",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "nirapi",
+    "version": "1.0.0",
+    "function": "VSN",
+    "language": "Python"
+   },
+   "reference_id": "python-nirapi-vsn",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "empty consensus",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "nirapi 1.0.0 VSN index initialization and vote, lines 237\u2013238 and 279\u2013285. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "paper_rule": "MATLAB votes across all variables when no positive consensus is found. The paper is silent.",
+   "implemented_rule": "Both retained indices default to index zero, which receives both votes.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "magnitude": "Source-level rule; the matched affine fixture exercises the aggregate divergence.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+  },
+  {
+   "id": "vsn-nirapi-integer-output-storage",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "nirapi",
+    "version": "1.0.0",
+    "function": "VSN",
+    "language": "Python"
+   },
+   "reference_id": "python-nirapi-vsn",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "integer output storage",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "nirapi 1.0.0 VSN input docstring and output allocation, lines 200 and 300\u2013305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "paper_rule": "VSN returns corrected real intensities.",
+   "implemented_rule": "Output inherits integer input dtype through zeros_like and can truncate corrected values.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "magnitude": "Source-level rule; the matched affine fixture exercises the aggregate divergence.",
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
   }
  ]
 }

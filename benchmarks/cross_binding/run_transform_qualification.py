@@ -41,6 +41,7 @@ from n4m.roles import (
     BaselineCenter,
     BlockRms,
     CorrelationOptimizedWarping,
+    CorrelationWeightedSNV,
     CropTransformer,
     CrossCorrelationAlignment,
     Derivate,
@@ -81,7 +82,6 @@ from n4m.roles import (
     SpliceCorrection,
     StandardScale,
     ToAbsorbance,
-    VariableSortingNormalization,
     Wavelet,
     WaveletDenoise,
     WaveletFeatures,
@@ -586,7 +586,7 @@ def weighted_snv_reference(X, *, weights, ddof=0, eps=1e-12, axis):
     return residual / np.sqrt(np.maximum(variance, eps))
 
 
-class VSNReference(TransformerMixin, BaseEstimator):
+class CorrelationWeightedSNVReference(TransformerMixin, BaseEstimator):
     """Weight bands by the magnitude of their correlation with the row mean."""
 
     def __init__(self, eps=1e-12):
@@ -1053,13 +1053,13 @@ def transform_estimator(symbol: str, params: dict):
         FITTED_LOG_REFERENCE: LogReference,
         "scipy.linalg.lstsq (windowed MSC)": WindowedMSCReference,
         "scipy.linalg.lstsq (EMSC)": EMSCReference,
-        "numpy.corrcoef+numpy.average (VSN)": VSNReference,
+        "numpy.corrcoef+numpy.average (correlation-weighted SNV)": CorrelationWeightedSNVReference,
         "n4m.roles.BlockRms": BlockRms,
         "n4m.roles.LogTransform": LogTransform,
         "n4m.roles.PiecewiseMSC": PiecewiseMSC,
         "n4m.roles.LocalizedMSC": LocalizedMSC,
         "n4m.roles.EMSC": EMSC,
-        "n4m.roles.VariableSortingNormalization": VariableSortingNormalization,
+        "n4m.roles.CorrelationWeightedSNV": CorrelationWeightedSNV,
         "n4m.roles.WeightedSNV": WeightedSNV,
         "n4m.roles.ReflectanceFromReferences": ReflectanceFromReferences,
         "n4m.roles.StandardScale": StandardScale,
@@ -2402,10 +2402,10 @@ def collect_calibration_transforms(output: Path, core_sdk: Path, node: str) -> N
             scipy_version,
         ),
         TransformProfile(
-            "preprocessing.scatter.vsn",
-            "numpy.corrcoef+numpy.average (VSN)",
+            "preprocessing.scatter.correlation_weighted_snv",
+            "numpy.corrcoef+numpy.average (correlation-weighted SNV)",
             {},
-            "n4m.roles.VariableSortingNormalization",
+            "n4m.roles.CorrelationWeightedSNV",
             {},
             numpy_version,
         ),

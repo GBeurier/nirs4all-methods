@@ -84,6 +84,8 @@ add_library(n4m_core OBJECT
     core/estimator/neural_adapters.cpp
     core/estimator/state_io.cpp
     core/estimator/fitted_scatter.cpp
+    core/estimator/vsn_adapter.cpp
+    core/preprocessing/scatter/vsn.cpp
     core/estimator/classifier_adapters.cpp
     core/estimator/fitted_advanced.cpp
     core/estimator/fitted_core.cpp

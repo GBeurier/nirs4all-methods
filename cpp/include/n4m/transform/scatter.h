@@ -177,6 +177,7 @@ N4M_API n4m_status_t n4m_transform_weighted_snv_transform(
 N4M_API n4m_status_t n4m_transform_weighted_snv_is_fitted(
     const n4m_pp_weighted_snv_handle_t* handle, int* out_fitted);
 
+/* Historical correlation-weighted SNV. eps retains its original meaning. */
 typedef struct n4m_pp_vsn_handle_t n4m_pp_vsn_handle_t;
 N4M_API n4m_status_t n4m_transform_vsn_create(n4m_pp_vsn_handle_t** out, double eps);
 N4M_API void n4m_transform_vsn_destroy(n4m_pp_vsn_handle_t* handle);
@@ -187,6 +188,74 @@ N4M_API n4m_status_t n4m_transform_vsn_transform(
     n4m_matrix_view_t out);
 N4M_API n4m_status_t n4m_transform_vsn_is_fitted(
     const n4m_pp_vsn_handle_t* handle, int* out_fitted);
+
+/* Rabatel variable sorting for normalization (ABI 2.29). */
+typedef struct n4m_pp_vsn_v2_handle_t n4m_pp_vsn_v2_handle_t;
+struct n4m_fit_inputs_v1_t; /* declared in n4m/estimator.h */
+
+typedef enum n4m_vsn_correction_t {
+    N4M_VSN_CORRECTION_AUTO = 0,
+    N4M_VSN_WEIGHTED_SNV = 1,
+    N4M_VSN_WEIGHTED_EMSC = 2,
+    N4M_VSN_WEIGHTED_DETREND_SNV = 3
+} n4m_vsn_correction_t;
+
+typedef enum n4m_vsn_compat_t {
+    N4M_VSN_PAPER = 0,
+    N4M_VSN_MATLAB = 1
+} n4m_vsn_compat_t;
+
+/* A NULL config uses the paper defaults. Set struct_size to sizeof(config).
+ * Zero q, pair count, iteration count or tolerance requests automatic
+ * selection. MATLAB mode requires q and tolerance both automatic or both
+ * explicit, and resolves weight_power=1 to 2 in the automatic case.
+ * reference is optional and copied by create. It applies only to EMSC. */
+typedef struct n4m_vsn_config_v2_t {
+    uint32_t struct_size;
+    int32_t n_parameters;
+    int32_t n_pairs;
+    int32_t n_iterations;
+    double tolerance;
+    double weight_power;
+    int32_t correction; /* n4m_vsn_correction_t */
+    int32_t compat;     /* n4m_vsn_compat_t */
+    int64_t seed;
+    const double* reference;
+    int64_t n_reference;
+} n4m_vsn_config_v2_t;
+
+typedef struct n4m_vsn_fitted_params_v2_t {
+    uint32_t struct_size;
+    int32_t n_parameters;
+    int32_t n_pairs;
+    int32_t n_iterations;
+    double tolerance;
+    double weight_power;
+    int32_t correction; /* resolved n4m_vsn_correction_t */
+    int32_t compat;     /* n4m_vsn_compat_t */
+    int64_t n_features;
+} n4m_vsn_fitted_params_v2_t;
+
+N4M_API n4m_status_t n4m_transform_vsn_create_v2(
+    n4m_context_t* ctx, n4m_pp_vsn_v2_handle_t** out, const n4m_vsn_config_v2_t* config);
+N4M_API void n4m_transform_vsn_destroy_v2(n4m_pp_vsn_v2_handle_t* handle);
+/* X is required, Y is optional and ignored, and draws are optional. A failed
+ * fit preserves the last fitted state. Replay records are ordered distinct
+ * zero-based spectrum pairs and variable subsets, in fit traversal order. */
+N4M_API n4m_status_t n4m_transform_vsn_fit_v2(
+    n4m_context_t* ctx, n4m_pp_vsn_v2_handle_t* handle, const struct n4m_fit_inputs_v1_t* inputs);
+N4M_API n4m_status_t n4m_transform_vsn_transform_v2(
+    n4m_context_t* ctx, const n4m_pp_vsn_v2_handle_t* handle,
+    n4m_matrix_view_t X, n4m_matrix_view_t out);
+N4M_API n4m_status_t n4m_transform_vsn_is_fitted_v2(
+    const n4m_pp_vsn_v2_handle_t* handle, int32_t* out_fitted);
+/* Each non-NULL buffer must have capacity >= n_features. At least one is
+ * required. Both are in feature order and retain the frequency scale. */
+N4M_API n4m_status_t n4m_transform_vsn_get_weights_v2(
+    const n4m_pp_vsn_v2_handle_t* handle, double* raw, double* effective, int64_t capacity);
+/* Set out->struct_size to sizeof(*out) before calling. */
+N4M_API n4m_status_t n4m_transform_vsn_get_fitted_params_v2(
+    const n4m_pp_vsn_v2_handle_t* handle, n4m_vsn_fitted_params_v2_t* out);
 
 typedef struct n4m_pp_piecewise_snv_handle_t n4m_pp_piecewise_snv_handle_t;
 N4M_API n4m_status_t n4m_transform_piecewise_snv_create(

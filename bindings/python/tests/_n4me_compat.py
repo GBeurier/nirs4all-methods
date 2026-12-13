@@ -97,11 +97,16 @@ def _decode(payload: bytes) -> tuple[tuple[int, int, int], dict]:
 def assert_n4me_reexport_equivalent(
     original: bytes, current: bytes, writer_abi: tuple[int, int, int] = (2, 15, 0)
 ) -> None:
-    """Allow only the known writer ABI header and its dependent checksum."""
+    """Allow known packet metadata migrations while preserving numerical state."""
     old_abi, old_state = _decode(original)
     new_abi, new_state = _decode(current)
     assert old_abi == writer_abi
     assert new_abi == abi_version()
+    if (
+        old_state["method_id"] == "preprocessing.scatter.vsn"
+        and [record[:3] for record in old_state["parameters"]] == [("eps", 2, 1)]
+    ):
+        old_state["method_id"] = "preprocessing.scatter.correlation_weighted_snv"
     assert old_state == new_state
     assert original[:8] == current[:8]
     # The decoded equality covers every outer body field and every learned

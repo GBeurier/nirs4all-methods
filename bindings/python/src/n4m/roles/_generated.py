@@ -5117,6 +5117,22 @@ class AreaNormalization(NativeTransformer):
         self.method = method
 
 
+class CorrelationWeightedSNV(NativeTransformer):
+    """Native ``preprocessing.scatter.correlation_weighted_snv`` (transformer)."""
+
+    _method_id = "preprocessing.scatter.correlation_weighted_snv"
+    _param_types: ClassVar[dict[str, str]] = {
+        "eps": "double",
+    }
+
+    def __init__(
+        self,
+        *,
+        eps=1e-12,
+    ) -> None:
+        self.eps = eps
+
+
 class EMSC(NativeTransformer):
     """Native ``preprocessing.scatter.emsc`` (transformer)."""
 
@@ -5308,16 +5324,58 @@ class VariableSortingNormalization(NativeTransformer):
     """Native ``preprocessing.scatter.vsn`` (transformer)."""
 
     _method_id = "preprocessing.scatter.vsn"
+    eps = None
     _param_types: ClassVar[dict[str, str]] = {
-        "eps": "double",
+        "n_parameters": "int",
+        "n_pairs": "int",
+        "n_iterations": "int",
+        "tolerance": "double",
+        "weight_power": "double",
+        "correction": "enum",
+        "compat": "enum",
+        "seed": "int",
+        "reference": "double_array",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "correction": (
+            "auto",
+            "weighted_snv",
+            "weighted_emsc",
+            "weighted_detrend_snv",
+        ),
+        "compat": (
+            "paper",
+            "matlab",
+        ),
     }
 
     def __init__(
         self,
         *,
-        eps=1e-12,
+        n_parameters=2,
+        n_pairs=0,
+        n_iterations=0,
+        tolerance=0,
+        weight_power=1,
+        correction="auto",
+        compat="paper",
+        seed=0,
+        reference=(),
+        eps=None,
     ) -> None:
-        self.eps = eps
+        if eps is not None:
+            raise TypeError(
+                "Use CorrelationWeightedSNV(eps=...) for the historical method."
+            )
+        self.n_parameters = n_parameters
+        self.n_pairs = n_pairs
+        self.n_iterations = n_iterations
+        self.tolerance = tolerance
+        self.weight_power = weight_power
+        self.correction = correction
+        self.compat = compat
+        self.seed = seed
+        self.reference = reference
 
 
 class WeightedSNV(NativeTransformer):
@@ -7541,6 +7599,7 @@ __all__ = [
     "CorrelationFilter",
     "CorrelationOptimizedWarping",
     "CorrelationTest",
+    "CorrelationWeightedSNV",
     "CropTransformer",
     "CrossCorrelationAlignment",
     "DeadBand",

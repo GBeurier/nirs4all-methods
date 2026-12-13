@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **265**
+- Curated records: **266**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -21,13 +21,13 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `2d1018b5105367b324824916964fb20eab0391ad43fe4eabfd221774c9d8e0dd`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `72132958e79c50bc1ee0dd00a7638aeebd735cabeb477f0e3230b7bd9e8abf50`
 - `docs/_extras/method_articles/models.yaml` — SHA-256 `6503e61fc246c2a49b9d5c2953222f78a7355541e3e6163500e7fd9d4e36a1a4`
-- `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `72eb536dbba91ad8638c0dc48701aa8ffcc0f02587fec42748ebec4a3e3c427e`
+- `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `1d50a6bb9a0753951c4438004d77f26b747119f30810047f12c77bc9e3b44cb8`
 - `docs/_extras/method_articles/selection.yaml` — SHA-256 `06da7967e384ca1d225940af15e888adb921cf611ed51c7aa983affde671637c`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `6fe06d9b187e5f6a98581776bd7d419d16a8d491c245880f34e821459cb9c063`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `1d9a1a7e574b588564edf51eeceae049472aea074deb3f7b338c25039822dd23`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `1d736a3ea6cda6f03adc13856cd235a1b88d163aae03c2075202c8cb2a064fa6`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `1658deb9b48dddb23ae77d20152a8949a4b3e1996d9df105c8fe7551ac364ca6`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `e4659b240117ee07969c93be20c2340280602d4c3ab81718fceb31056d762f0a`
 
 ## References by documentation page
 
@@ -1056,6 +1056,12 @@ denoising using sparsity (BEADS). Chemometrics and Intelligent Laboratory System
 
 **Provenance:** https://doi.org/10.1016/j.chemolab.2014.09.014; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/beads.c
 
+### [`pp_correlation_weighted_snv`](pp_correlation_weighted_snv.md) — Correlation-weighted SNV
+
+This is an original Methods weighting variant. The use of data-derived weights is motivated by Rabatel, G., Marini, F., Walczak, B. and Roger, J.-M. (2020). *VSN: Variable sorting for normalization*. Journal of Chemometrics 34(2), e3164. [DOI](https://doi.org/10.1002/cem.3164).
+
+**Provenance:** https://doi.org/10.1002/cem.3164; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+
 ### [`pp_cow_align`](pp_cow_align.md) — Correlation optimized warping (COW)
 
 Nielsen, N.-P. V., Carstensen, J. M. & Smedsgaard, J. (1998), *Aligning of single and multiple wavelength chromatographic profiles for chemometric data analysis using correlation optimised warping*, Journal of Chromatography A 805(1–2), 17–35, https://doi.org/10.1016/S0021-9673(98)00021-1. Tomasi, G., van den Berg, F. & Andersson, C. (2004), *Correlation optimized warping and dynamic time warping as preprocessing methods for chromatographic data*, Journal of Chemometrics 18(5), 231–241, https://doi.org/10.1002/cem.859, describe the authors' MATLAB implementation (cow.m) that this method follows.
@@ -1354,11 +1360,18 @@ Beer (1852), *Bestimmung der Absorption des rothen Lichts in farbigen Flüssigke
 
 **Provenance:** https://doi.org/10.1002/andp.18521620505; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/signal_conversion/to_absorbance.c
 
-### [`pp_vsn`](pp_vsn.md) — Correlation-weighted SNV
+### [`pp_vsn`](pp_vsn.md) — Variable sorting for normalization (VSN)
 
-Original n4m weighting variant motivated by Gilles Rabatel, Federico Marini, Beata Walczak and Jean-Michel Roger (2020), *VSN: Variable sorting for normalization*, Journal of Chemometrics 34(2), e3164. https://doi.org/10.1002/cem.3164.
+Rabatel, G., Marini, F., Walczak, B. and Roger, J.-M. (2020). *VSN: Variable sorting for
+normalization*. Journal of Chemometrics 34(2), e3164. [DOI](https://doi.org/10.1002/cem.3164).
 
-**Provenance:** https://doi.org/10.1002/cem.3164; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+Mishra, P., Roger, J.-M., Rutledge, D. N., Biancolillo, A., Marini, F., Nordon, A. and
+Jouan-Rimbaud Bouveresse, D. (2020). *MBA-GUI: A chemometric graphical user interface for
+multi-block data visualisation, regression, classification, variable selection and automated
+pre-processing*. Chemometrics and Intelligent Laboratory Systems 205, 104139.
+[DOI](https://doi.org/10.1016/j.chemolab.2020.104139).
+
+**Provenance:** https://doi.org/10.1002/cem.3164; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/vsn.cpp
 
 ### [`pp_wavelet`](pp_wavelet.md) — Single-level discrete wavelet coefficient transform
 

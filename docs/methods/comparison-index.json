@@ -1251,6 +1251,12 @@
     "name": "Area normalization"
   },
   {
+    "id": "preprocessing.scatter.correlation_weighted_snv",
+    "family": "preprocessing",
+    "page": "pp_correlation_weighted_snv",
+    "name": "correlation weighted snv"
+  },
+  {
     "id": "preprocessing.scatter.emsc",
     "family": "preprocessing",
     "page": "pp_emsc",
@@ -1308,7 +1314,10 @@
     "id": "preprocessing.scatter.vsn",
     "family": "preprocessing",
     "page": "pp_vsn",
-    "name": "Correlation-weighted SNV"
+    "name": "vsn",
+    "seedParameters": [
+      "seed"
+    ]
   },
   {
     "id": "preprocessing.scatter.weighted_snv",

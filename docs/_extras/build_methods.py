@@ -49,7 +49,7 @@ from public_api_docs import (
     scan_public_api,
     scan_r_public_api,
 )
-from method_article import article
+from method_article import article, parameter_table
 from method_param_docs import lookup as _param_doc_lookup
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -141,6 +141,8 @@ _METHOD_ARTICLE_PAGES = {
     "diagnostics_pls_diagnostics": "diagnostics.pls_diagnostics",
     "pls_monitoring": "diagnostics.pls_monitoring",
     "pp_snv": "preprocessing.scatter.snv",
+    "pp_vsn": "preprocessing.scatter.vsn",
+    "pp_correlation_weighted_snv": "preprocessing.scatter.correlation_weighted_snv",
     "pp_rolling_ball": "preprocessing.baselines.rolling_ball",
     "missing_aware_nipals": "models.specialized.missing_aware_nipals",
     "continuum_regression": "models.regularized.continuum_regression",
@@ -1297,6 +1299,8 @@ _SYMBOL_TAILS = (
 # rename map cannot resolve (page named after a sibling/variant), and `None`
 # for genuinely page-less methods that get a catalog stub page.
 _INDEX_PAGE_OVERRIDES: dict[str, str | None] = {
+    "preprocessing.scatter.vsn":          "pp_vsn",
+    "preprocessing.scatter.correlation_weighted_snv": "pp_correlation_weighted_snv",
     "models.pls.kernel":                "kernel_pls_rbf",
     "selection.variable_select":        "variable_select_vip",
     "utilities.sweep":                  "sweep_run",
@@ -1622,6 +1626,12 @@ def render_catalog_stub_page(method: dict, science: dict[str, str],
             "[`estimator.h`](https://github.com/GBeurier/nirs4all-methods/blob/main/"
             "cpp/include/n4m/estimator.h); Rust uses `Procedure::run`.\n"
         )
+    elif method["method_id"] in {
+        "preprocessing.scatter.vsn", "preprocessing.scatter.correlation_weighted_snv"
+    }:
+        authored = article(method["method_id"])
+        parts.append("### Parameters\n")
+        parts.append(parameter_table(method, authored["parameters"]) + "\n")
     else:
         parts.append(render_cross_binding_surfaces(
             cross_bindings_for_catalog(method, r_public_api, matlab_public_api)))

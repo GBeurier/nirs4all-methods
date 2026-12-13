@@ -34,9 +34,9 @@ def test_weighted_snv_respects_nonuniform_weights():
     )
 
 
-def test_vsn_retains_training_correlation_weights():
+def test_correlation_weighted_snv_retains_training_weights():
     train = np.array([[1.0, 2.0, 7.0], [2.0, 4.0, 7.0], [3.0, 6.0, 7.0]])
-    method = roles.VariableSortingNormalization(eps=0.25).fit(train)
+    method = roles.CorrelationWeightedSNV(eps=0.25).fit(train)
     # The first two columns are perfectly correlated with the row mean;
     # the constant column contributes the epsilon floor.
     values = np.array([[1.0, 5.0, 7.0]])

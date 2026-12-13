@@ -196,6 +196,17 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
     }
     std::string method_id;
     if (!r.str(method_id, kMaxName)) return corrupt(ctx, "truncated N4ME method id");
+    // Historical VSN exports used a single double parameter named eps and
+    // held correlation weights in their TST1 block. Decode that schema with
+    // its original adapter, including states written with unreleased 2.29.
+    if (method_id == "preprocessing.scatter.vsn") {
+        Reader legacy = r;
+        std::uint32_t count = 0;
+        std::string first;
+        if (legacy.u32(count) && count == 1 && legacy.str(first, kMaxName) && first == "eps") {
+            method_id = "preprocessing.scatter.correlation_weighted_snv";
+        }
+    }
     const std::int32_t index = method_index(method_id.c_str());
     if (index < 0 || method_at(index)->kind != N4M_METHOD_ESTIMATOR) {
         set_error_named(ctx, "N4ME payload names no estimator", method_id.c_str());

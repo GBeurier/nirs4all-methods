@@ -71,6 +71,7 @@ struct FittedKernel {
     std::function<n4m_status_t(const H*, std::int64_t, std::int64_t*)> output_cols;
     std::function<n4m_status_t(const H*, n4m_state_writer_t*)> save;
     std::function<n4m_status_t(H*, n4m_state_reader_t*, std::int64_t n_features)> load;
+    bool supports_strides = false;
 };
 
 // Optional transform of new rows with their row inputs (contiguous X), for a
@@ -113,6 +114,7 @@ class FittedTransformAdapter final : public Adapter {
     n4m_status_t transform(n4m_context_t*, const n4m_matrix_view_t& X,
                            n4m_matrix_view_t& out) const override {
         if (out.cols != out_cols_) return N4M_ERR_SHAPE_MISMATCH;
+        if (kernel_.supports_strides) return kernel_.transform(handle_.get(), X, out);
         return contiguous_call(X, out, [this](n4m_matrix_view_t x, n4m_matrix_view_t o) {
             return kernel_.transform(handle_.get(), x, o);
         });

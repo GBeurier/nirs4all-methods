@@ -294,7 +294,9 @@ def configure_site(app, docs: Path) -> None:
         if identifier == "models.pls.kernel_rosipal_trejo":
             name = "Kernel PLS (Rosipal–Trejo)"
         if identifier == "preprocessing.scatter.vsn":
-            name = "Correlation-weighted SNV (historical VSN)"
+            name = "Variable sorting for normalization (VSN)"
+        if identifier == "preprocessing.scatter.correlation_weighted_snv":
+            name = "Correlation-weighted SNV"
         entry.update(name=name, yaml_family=family, task=task, task_label=labels[task])
         index[identifier] = entry
         groups[task].append(entry)

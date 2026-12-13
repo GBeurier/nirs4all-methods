@@ -11565,7 +11565,7 @@
    ]
   },
   {
-   "method_id": "preprocessing.scatter.vsn",
+   "method_id": "preprocessing.scatter.correlation_weighted_snv",
    "fit_inputs": [],
    "params": {},
    "n4me_base64": "TjRNRQEAAAACAAAADwAAAAAAAAAZAAAAcHJlcHJvY2Vzc2luZy5zY2F0dGVyLnZzbgEAAAADAAAAZXBzAgAAAAEAAAAAAAAAEeotgZmXcT2BAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAABAAAAVFNUMXAAAAAAAAAADAAAAAAAAAAMAAAAAAAAANwsepzy1bA/Sa4z2vkBtz8z+Wl7e9S4P44j28ltS7w/pMOV0lg7vD/lkTaV+eq8P03v2Liz2bw/bzcwBo7brz/AxYgvS3u2P6l7AnpxObw/H6jLevTZnj8h4YvAGnmFP1IPMgQOQrAW",

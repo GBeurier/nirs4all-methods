@@ -110,6 +110,23 @@ def assign_reference_roles(method, runs):
             run["reference_role"], run["reference_id"] = found
 
 
+def remove_retired_composed_references(scope):
+    """Exclude superseded local calculations and every edge involving them."""
+    labels = set(declaration(scope["method"]).get("retired_composed_references", ()))
+    retired = {
+        run["id"] for run in scope["runs"]
+        if run["role"] in {"reference", LEGACY_SECONDARY_ROLE}
+        and run["implementation"] in labels
+    }
+    if not retired:
+        return
+    scope["runs"] = [run for run in scope["runs"] if run["id"] not in retired]
+    scope["comparisons"] = [
+        edge for edge in scope["comparisons"]
+        if not retired.intersection((edge["left"], edge["right"]))
+    ]
+
+
 def relation(left, right):
     """The relation of a comparison between two runs of one mode and fixture."""
     roles = {left["role"], right["role"]}
@@ -217,7 +234,15 @@ def digest_pairs(mode, runs):
 
 def qualify_scope_identities(scope, *, legacy=False):
     """Classify a scope against today’s declarations without rewriting the receipt."""
+    remove_retired_composed_references(scope)
     runs = scope["runs"]
+    # The historical NumPy witness identifies the correlation algorithm in
+    # sealed campaigns produced before the VSN catalog split.
+    if scope["method"] == "preprocessing.scatter.vsn" and any(
+        run["role"] == "reference" and run["implementation"] == "numpy.corrcoef+numpy.average (VSN)"
+        for run in runs
+    ):
+        scope["method"] = "preprocessing.scatter.correlation_weighted_snv"
     former_anchors = {
         run["id"] for run in runs
         if run["role"] == "reference" and (

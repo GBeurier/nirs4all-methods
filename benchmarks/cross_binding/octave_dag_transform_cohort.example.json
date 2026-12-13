@@ -53,7 +53,7 @@
       "case": "pls-normal-tall-v1"
     },
     {
-      "method": "preprocessing.scatter.vsn",
+      "method": "preprocessing.scatter.correlation_weighted_snv",
       "case": "pls-normal-tall-v1"
     },
     {

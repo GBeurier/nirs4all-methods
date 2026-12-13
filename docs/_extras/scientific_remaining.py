@@ -1834,21 +1834,23 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         + _REPO
         + "cpp/src/core/preprocessing/signal_conversion/to_absorbance.c",
     ),
-    "pp_vsn": _entry(
+    "pp_correlation_weighted_snv": _entry(
         "Correlation-weighted SNV",
-        "Original n4m weighting variant motivated by Gilles Rabatel, Federico Marini, Beata "
-        "Walczak and Jean-Michel Roger (2020), *VSN: Variable sorting for normalization*, "
-        "Journal of Chemometrics 34(2), e3164. https://doi.org/10.1002/cem.3164.",
-        "Fit computes each wavelength's absolute Pearson correlation across samples with "
-        "the vector of per-spectrum means, floors the weights at `eps`, then normalizes "
-        "them. Transform standardizes each row using the fitted weights.",
-        "Weighting wavelengths associated with global row-level scatter during SNV.",
-        "Fit within each training fold. Correlations can also capture chemical or batch "
-        "structure. The cited article uses a RANSAC-like procedure to learn weights.",
-        "The historical ID `preprocessing.scatter.vsn` and "
-        "`n4m_transform_vsn_*` still run correlation-weighted SNV. The published Rabatel "
-        "procedure awaits the full specification or an independently replayable implementation.",
+        "Original Methods transformation inspired by Rabatel et al. (2020).",
+        "Across-spectrum intensity correlation estimates fixed wavelength weights.",
+        "Scatter correction using wavelength correlations with spectral mean intensity.",
+        "Inspect calibration correlations for chemical or batch structure.",
+        "The generic transformer retains the historical n4m_transform_vsn_* ABI.",
         "https://doi.org/10.1002/cem.3164; " + _REPO + "cpp/src/c_api/c_api_advanced.cpp",
+    ),
+    "pp_vsn": _entry(
+        "Variable sorting for normalization (VSN)",
+        "Rabatel, Marini, Walczak and Roger (2020), Journal of Chemometrics 34(2), e3164.",
+        "Learn consensus frequencies from random pairs of calibration spectra.",
+        "Reduce baseline and scatter variation while retaining spectral shape information.",
+        "Polynomial reference compatibility depends on the conditioning of the correction.",
+        "Fit and apply this method through the generic transformer role or VSN v2 C API.",
+        "https://doi.org/10.1002/cem.3164; " + _REPO + "cpp/src/core/preprocessing/scatter/vsn.cpp",
     ),
     "pp_wavelet": _entry(
         "Single-level discrete wavelet coefficient transform",

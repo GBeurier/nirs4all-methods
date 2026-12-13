@@ -1,0 +1,77 @@
+catalog_version: 1
+method_id: "preprocessing.scatter.correlation_weighted_snv"
+family: "preprocessing.scatter"
+category: "preprocessing"
+subcategory: "scatter"
+since_abi: "1.0.0"
+abi_symbols:
+  - "n4m_transform_vsn_create"
+  - "n4m_transform_vsn_destroy"
+  - "n4m_transform_vsn_fit"
+  - "n4m_transform_vsn_is_fitted"
+  - "n4m_transform_vsn_transform"
+tu:
+  - "cpp/src/c_api/c_api_advanced.cpp"
+headers:
+  - "cpp/include/n4m/transform/scatter.h"
+carry_along_tu:
+  - "cpp/src/core/common/context.cpp"
+  - "cpp/src/core/common/status.cpp"
+  - "cpp/src/core/common/matrix_view.cpp"
+  - "cpp/src/core/common/version.cpp"
+parity:
+  qualification:
+    category: "original"
+    reason: "This variant uses a fitted absolute Pearson correlation to each spectrum's mean as its weighting rule. The Rabatel et al. VSN algorithm supplies motivation for variable weighting."
+  fixtures: []
+  divergence_id: null
+  references: []
+  tolerances: []
+  profiles:
+    - id: "correlation_weighted_snv"
+      operation: "fit_transform"
+      kind: "analytic_witness"
+      reference: "Closed-form weights proportional to [1, 1, eps] from two perfectly correlated columns and one constant column."
+      scenario: "Three training rows and a held-out row [1, 5, 7] with eps=0.25."
+      output: "Held-out weighted centering and rescaling with normalized weights [4, 4, 1]/9."
+      metric: "Per-element absolute and relative tolerances of 1e-14 for floating-point evaluation."
+      test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_correlation_weighted_snv_retains_training_weights"
+    - id: "scoped_numerical_reference_v1"
+      operation: "transform"
+      kind: "analytic_original"
+      reference: "NumPy correlation and weighted moments independently evaluate the shipped absolute-correlation weighting rule."
+      scenario: "Two training shapes with mixed correlation strengths and a constant column, held-out rows requiring the fitted weights."
+      output: "Entire held-out transformed spectra."
+      metric: "Absolute tolerance 2e-12 and relative tolerance 2e-11."
+      test: "bindings/python/tests/test_catalog_preprocessing_references.py:test_correlation_weighted_snv_numpy"
+bench:
+  bench_id: "preprocessing.scatter.correlation_weighted_snv"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications: []
+notes: "This n4m-original correlation-weighted SNV retains the historical n4m_transform_vsn_* ABI. The separate preprocessing.scatter.vsn method implements Rabatel et al. (2020)."
+c_surface:
+  - "n4m_transform_vsn_create"
+  - "n4m_transform_vsn_destroy"
+  - "n4m_transform_vsn_fit"
+  - "n4m_transform_vsn_is_fitted"
+  - "n4m_transform_vsn_transform"
+estimator:
+  kind: "estimator"
+  adapter: "tr_correlation_weighted_snv"
+  roles: "[transformer]"
+  state: "weights"
+  inputs:
+    y: "optional"
+  params:
+    - name: "eps"
+      type: "double"
+      default: 1e-12
+      min: 0.0
+fq_name: "n4m.transform.scatter.correlation_weighted_snv"
+leaf: "correlation_weighted_snv"
+legacy_ids:
+  - "preprocessing.scatter.vsn"
+namespace: "transform.scatter"

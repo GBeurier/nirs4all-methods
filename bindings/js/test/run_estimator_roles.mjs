@@ -78,6 +78,7 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
     "preprocessing.feature_selection.spectral_encoding",
     // The fixed-window selector role (ABI 2.28) uses the existing interval scan.
     "selection.interval_select",
+    "preprocessing.scatter.vsn",
     // The Rosipal–Trejo role has its own native prediction and replay tests.
     "models.pls.kernel_rosipal_trejo"];
 const newProcedures = ["aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", "utilities.finite_column_quantiles", "utilities.ragged_summary",

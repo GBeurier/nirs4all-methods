@@ -897,10 +897,17 @@ n4m_status_t n4m_transform_to_absorbance_create( n4m_pp_to_absorbance_handle_t**
 void n4m_transform_to_absorbance_destroy( n4m_pp_to_absorbance_handle_t* handle);
 n4m_status_t n4m_transform_to_absorbance_transform( const n4m_pp_to_absorbance_handle_t* handle, n4m_matrix_view_t X, n4m_matrix_view_t out);
 n4m_status_t n4m_transform_vsn_create(n4m_pp_vsn_handle_t** out, double eps);
+n4m_status_t n4m_transform_vsn_create_v2( n4m_context_t* ctx, n4m_pp_vsn_v2_handle_t** out, const n4m_vsn_config_v2_t* config);
 void n4m_transform_vsn_destroy(n4m_pp_vsn_handle_t* handle);
+void n4m_transform_vsn_destroy_v2(n4m_pp_vsn_v2_handle_t* handle);
 n4m_status_t n4m_transform_vsn_fit(n4m_pp_vsn_handle_t* handle, n4m_matrix_view_t X);
+n4m_status_t n4m_transform_vsn_fit_v2( n4m_context_t* ctx, n4m_pp_vsn_v2_handle_t* handle, const struct n4m_fit_inputs_v1_t* inputs);
+n4m_status_t n4m_transform_vsn_get_fitted_params_v2( const n4m_pp_vsn_v2_handle_t* handle, n4m_vsn_fitted_params_v2_t* out);
+n4m_status_t n4m_transform_vsn_get_weights_v2( const n4m_pp_vsn_v2_handle_t* handle, double* raw, double* effective, int64_t capacity);
 n4m_status_t n4m_transform_vsn_is_fitted( const n4m_pp_vsn_handle_t* handle, int* out_fitted);
+n4m_status_t n4m_transform_vsn_is_fitted_v2( const n4m_pp_vsn_v2_handle_t* handle, int32_t* out_fitted);
 n4m_status_t n4m_transform_vsn_transform( const n4m_pp_vsn_handle_t* handle, n4m_matrix_view_t X, n4m_matrix_view_t out);
+n4m_status_t n4m_transform_vsn_transform_v2( n4m_context_t* ctx, const n4m_pp_vsn_v2_handle_t* handle, n4m_matrix_view_t X, n4m_matrix_view_t out);
 n4m_status_t n4m_transform_wavelet_create(n4m_pp_wavelet_handle_t** out, n4m_pp_wavelet_family_t family, n4m_pp_wavelet_boundary_t mode);
 n4m_status_t n4m_transform_wavelet_denoise_create( n4m_pp_wavelet_denoise_handle_t** out, n4m_pp_wavelet_family_t family, n4m_pp_wavelet_boundary_t mode, int32_t level, n4m_pp_wavelet_threshold_t threshold_mode, n4m_pp_wavelet_noise_t noise_estimator);
 void n4m_transform_wavelet_denoise_destroy( n4m_pp_wavelet_denoise_handle_t* handle);

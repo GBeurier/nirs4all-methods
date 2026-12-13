@@ -27,6 +27,15 @@ documented in the [ABI changes log](docs/abi/changes_log.md).
 
 ### Added
 
+- Rabatel variable sorting for normalization (VSN) fits RANSAC consensus
+  weights on calibration spectra and applies weighted SNV or weighted EMSC
+  to each new row. The MATLAB profile reproduces explicit and automatic
+  `vsn.m` fitting conventions with recorded draws. The historical estimator
+  is now `preprocessing.scatter.correlation_weighted_snv` with its original
+  `n4m_transform_vsn_*` C symbols and N4ME import behavior. Users of
+  `VariableSortingNormalization(eps=...)` can select
+  `CorrelationWeightedSNV(eps=...)` to retain the correlation weighting.
+
 - Rosipal–Trejo kernel PLS in `models.pls.kernel_rosipal_trejo`. Its NIPALS
   fit deflates the centered Gram matrix on both sides. Select
   `deflation="response_only"` for the dense bigPLSR 0.7.2 convention. The

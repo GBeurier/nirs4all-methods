@@ -303,7 +303,7 @@ def test_msc_windows_numpy(heldout, localized, check):
     check(model.transform(x), expected)
 
 
-def test_vsn_correlation_weights_numpy(heldout, check):
+def test_correlation_weighted_snv_numpy(heldout, check):
     train, x = heldout
     train[:, 0] = 2.0
     eps = 0.15
@@ -311,7 +311,7 @@ def test_vsn_correlation_weights_numpy(heldout, check):
     weights = np.maximum(np.r_[0, np.abs(correlations)], eps)
     centered = x - np.average(x, weights=weights, axis=1)[:, None]
     variance = np.average(centered**2, weights=weights, axis=1)
-    model = roles.VariableSortingNormalization(eps=eps).fit(train)
+    model = roles.CorrelationWeightedSNV(eps=eps).fit(train)
     check(model.transform(x), centered / np.sqrt(np.maximum(variance, eps))[:, None])
 
 

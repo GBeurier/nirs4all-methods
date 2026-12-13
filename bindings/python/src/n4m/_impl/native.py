@@ -9922,6 +9922,7 @@ def weighted_snv(X, weights=None, ddof: int = 0, eps: float = 1e-12):
 
 
 def variable_sorting_normalization(X, eps: float = 1e-12):
+    """Historical private helper for correlation-weighted SNV."""
     return transform("n4m_transform_vsn", X, ctypes.c_double(eps), fit_X=X)
 
 

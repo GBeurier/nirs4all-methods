@@ -86,6 +86,12 @@
 
 assert_n4me_reexport_equivalent <- function(original, current, writer = c(2L, 15L, 0L)) {
   before <- .n4me_decode(original); after <- .n4me_decode(current)
+  # The historical VSN tag held the original correlation-weighted SNV state.
+  parameters <- before$state[[2L]]
+  if (identical(rawToChar(before$state[[1L]]), "preprocessing.scatter.vsn") &&
+      length(parameters) == 1L && identical(rawToChar(parameters[[1L]][[1L]]), "eps")) {
+    before$state[[1L]] <- charToRaw("preprocessing.scatter.correlation_weighted_snv")
+  }
   stopifnot(identical(before$writer, writer),
             identical(after$writer, as.integer(n4m_abi_version())),
             identical(before$framing, after$framing), identical(before$state, after$state))

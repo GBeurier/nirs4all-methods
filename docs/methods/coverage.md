@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **259**
-- Curated scientific records: **264**
-- Resolved documentation pages: **259**
+- Catalog entries: **260**
+- Curated scientific records: **265**
+- Resolved documentation pages: **260**
 
 | Catalog id | Documentation page | Scientific record |
 |---|---|---|
@@ -192,6 +192,7 @@ This generated report records the documentation source used for each catalog ent
 | `preprocessing.scaling.simple_scale` | [pp_simple_scale](pp_simple_scale.md) | curated |
 | `preprocessing.scaling.standard_scale` | [preprocessing_scaling_standard_scale](preprocessing_scaling_standard_scale.md) | curated |
 | `preprocessing.scatter.area_normalization` | [pp_area](pp_area.md) | curated |
+| `preprocessing.scatter.correlation_weighted_snv` | [pp_correlation_weighted_snv](pp_correlation_weighted_snv.md) | curated |
 | `preprocessing.scatter.emsc` | [pp_emsc](pp_emsc.md) | curated |
 | `preprocessing.scatter.local_centering` | [pp_local_centering](pp_local_centering.md) | curated |
 | `preprocessing.scatter.local_snv` | [pp_lsnv](pp_lsnv.md) | curated |

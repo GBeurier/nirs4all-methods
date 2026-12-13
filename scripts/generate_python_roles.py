@@ -83,6 +83,7 @@ CLASS_NAMES = {
     "preprocessing.alignment.dtw_align": "DynamicTimeWarpingAlignment",
     "preprocessing.alignment.cow_align": "CorrelationOptimizedWarping",
     "preprocessing.baselines.saps": "ScoreAugmentedProjectionStandardization",
+    "preprocessing.scatter.correlation_weighted_snv": "CorrelationWeightedSNV",
     "preprocessing.scatter.vsn": "VariableSortingNormalization",
     "preprocessing.resampling.kbins_discretizer": "IntegerKBinsDiscretizer",
     "preprocessing.scaling.baseline": "BaselineCenter",
@@ -214,6 +215,8 @@ def render(manifest: dict) -> str:
         out.append(doc + '"""')
         out.append("")
         out.append(f"    _method_id = {literal(m['method_id'])}")
+        if m["method_id"] == "preprocessing.scatter.vsn":
+            out.append("    eps = None")
         if params:
             out.append("    _param_types: ClassVar[dict[str, str]] = {")
             out += [
@@ -237,7 +240,16 @@ def render(manifest: dict) -> str:
             out += ["    def __init__(", "        self,", "        *,"]
             # Array defaults are tuples: immutable, as scikit-learn expects.
             out += [f"        {p['name']}={literal(default_value(p))}," for p in params]
+            if m["method_id"] == "preprocessing.scatter.vsn":
+                out.append("        eps=None,")
             out.append("    ) -> None:")
+            if m["method_id"] == "preprocessing.scatter.vsn":
+                out += [
+                    "        if eps is not None:",
+                    "            raise TypeError(",
+                    '                "Use CorrelationWeightedSNV(eps=...) for the historical method."',
+                    "            )",
+                ]
         else:
             out += ["    def __init__(self) -> None:", "        pass"]
         for p in params:

@@ -3617,6 +3617,21 @@
    },
    "secondaries": []
   },
+  "preprocessing.scatter.correlation_weighted_snv": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-numpy-correlation-weighted-snv",
+    "language": "Python",
+    "implementation": "numpy.corrcoef+numpy.average (correlation-weighted SNV)",
+    "basis": "analytic-witness",
+    "draws": "deterministic",
+    "provenance": "Original n4m correlation-weighted SNV. Historical campaign and N4ME states used the VSN method ID.",
+    "match": [
+     "numpy.corrcoef+numpy.average (VSN)"
+    ]
+   },
+   "secondaries": []
+  },
   "preprocessing.scatter.emsc": {
    "stochastic": false,
    "primary": {
@@ -3789,16 +3804,49 @@
    ]
   },
   "preprocessing.scatter.vsn": {
-   "stochastic": false,
+   "stochastic": true,
    "primary": {
-    "id": "python-numpy-corrcoef-numpy-average-vsn",
-    "language": "Python",
-    "implementation": "numpy.corrcoef+numpy.average (VSN)",
-    "basis": "analytic-witness",
-    "draws": "deterministic",
-    "provenance": "Correlation-weighted SNV is the original n4m profile under the historical VSN ID. The cited Rabatel et al. (2020) RANSAC-like method was not replayed. The existing NumPy witness only covers the n4m correlation profile."
+    "id": "matlab-mba-gui-vsn-2b9a2dbf",
+    "language": "MATLAB",
+    "implementation": "MBA-GUI vsn.m (Octave)",
+    "basis": "authors-code",
+    "draws": "injection-required",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "domain": "Named nondegenerate float64 fixtures with explicit or full automatic parameters and replayed draws. Cubic correction is sensitive to the unscaled polynomial Gram pseudoinverse. The wide cubic probe fails the numerical budget.",
+    "provenance": "https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip and the byte-identical FRUITNIR 98e984b3bff70610e4f96f8c7c6f0214ae470f71 distribution. vsn.m SHA-256 2b9a2dbfd656e6757a6548522186c1d560764937baa5cad154a94cde4d328644. Source license unverified. Executed unmodified in Octave 10.3.0."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-nirapi-vsn",
+     "language": "Python",
+     "implementation": "nirapi.preprocessing.VSN",
+     "version": "1.0.0",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "modes": [
+      "cli"
+     ],
+     "divergence": "nirapi fits the sampled wavelengths against each other, scores a fixed predictor, votes only for sampled variables and uses a different weighted center and scale.",
+     "note": "MIT, pinned at 19dab21d87528fd3e9da4fed2c2294d882289737. With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
+     "register_ids": [
+      "vsn-nirapi-candidate-direction",
+      "vsn-nirapi-residual-scoring",
+      "vsn-nirapi-sampled-only-voting",
+      "vsn-nirapi-weight-sum",
+      "vsn-nirapi-weighted-center",
+      "vsn-nirapi-population-scale",
+      "vsn-nirapi-one-row-fit",
+      "vsn-nirapi-singular-resampling",
+      "vsn-nirapi-default-counts-tolerance",
+      "vsn-nirapi-fixed-affine-order",
+      "vsn-nirapi-threshold-comparison",
+      "vsn-nirapi-empty-consensus",
+      "vsn-nirapi-integer-output-storage"
+     ]
+    }
+   ]
   },
   "preprocessing.scatter.weighted_snv": {
    "stochastic": false,

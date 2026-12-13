@@ -1,62 +1,122 @@
-# `transform_vsn` — Correlation-weighted SNV
+# `vsn` — n4m.transform.scatter.vsn
 
-_Group_: **Signal transforms** · _C ABI_: `n4m_transform_vsn_*`
+_Namespace_: **`n4m.transform.scatter`** · _Fully-qualified_: `n4m.transform.scatter.vsn` · _Catalog id_: `preprocessing.scatter.vsn`
 
-## Description
+## API surface
 
-VSN-style data-derived weighted SNV.
+**C ABI (ABI 2):** [`n4m_transform_vsn_create_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L239) · [`n4m_transform_vsn_destroy_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L241) · [`n4m_transform_vsn_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L245) · [`n4m_transform_vsn_get_fitted_params_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L257) · [`n4m_transform_vsn_get_weights_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L254) · [`n4m_transform_vsn_is_fitted_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L250) · [`n4m_transform_vsn_transform_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L247). Use the linked public header for the exact signature, configuration, and result handles.
 
-## Parameters
+### Parameters
 
-| Name | Type | Default |
-|------|------|---------|
-| `eps` | `float` | `1e-12` |
-
-## API and bindings
-
-**C ABI (ABI 2):** [`n4m_transform_vsn_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L181) · [`n4m_transform_vsn_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L182) · [`n4m_transform_vsn_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L183) · [`n4m_transform_vsn_is_fitted`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L188) · [`n4m_transform_vsn_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L185). Use the linked public header for the exact signature, configuration, and result handles.
-
-**Python (verified public re-export):**
-
-```python
-from n4m.transform.scatter import VariableSortingNormalization
-```
-
-Source signature: [`VariableSortingNormalization(eps: float = 1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L255).
-
-**R:** no current source-verified entry point was found for this catalog method.
-
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `n_parameters` | `int` | `2` | Number of coefficients including scatter gain. Two implies a constant baseline, three a linear baseline, four quadratic and five cubic. One is multiplicative only. Zero searches feasible orders. Minimum `0`. Maximum `5`. |
+| `n_pairs` | `int` | `0` | Number of calibration spectrum pairs. Zero resolves to rounded 200 log10 of the calibration row count. Minimum `0`. Maximum `2147483647`. |
+| `n_iterations` | `int` | `0` | Number of minimal wavelength proposals per pair. Zero resolves to rounded 100 log10 of the feature count. Minimum `0`. Maximum `2147483647`. |
+| `tolerance` | `double` | `0.0` | Absolute amplitude residual cutoff. Zero searches nine logarithmic tolerances about the calibration sample SD divided by 100. The winner maximizes the sample SD of the raw weights. Minimum `0.0`. |
+| `weight_power` | `double` | `1.0` | Positive exponent for contrast. The paper default is one. MATLAB uses one for explicit fitting and resolves one to two for its full automatic search. Minimum `0.0`. |
+| `correction` | `enum` | `"auto"` | Automatic correction resolves to weighted SNV at order two, paper weighted EMSC at higher orders, and weighted detrending with standardization for MATLAB polynomials and the order-one extension. Values are `auto`, `weighted_snv`, `weighted_emsc`, `weighted_detrend_snv`. |
+| `compat` | `enum` | `"paper"` | Paper uses a strict threshold and refuses a pair without a consensus. MATLAB includes threshold equality and gives a failed pair one vote per channel. MATLAB mode requires order and tolerance to be both explicit or both automatic. Values are `paper`, `matlab`. |
+| `seed` | `int` | `0` | SplitMix64 seed for fitting. A recorded draw stream overrides it. Minimum `0`. |
+| `reference` | `double_array` | `"[]"` | Optional EMSC reference with one value per wavelength. The calibration mean is used by default. |
 
 ## Explanations
 
 ### Bibliographic source
 
-Original n4m weighting variant motivated by Gilles Rabatel, Federico Marini, Beata Walczak and Jean-Michel Roger (2020), *VSN: Variable sorting for normalization*, Journal of Chemometrics 34(2), e3164. https://doi.org/10.1002/cem.3164.
+Rabatel, G., Marini, F., Walczak, B. and Roger, J.-M. (2020). *VSN: Variable sorting for
+normalization*. Journal of Chemometrics 34(2), e3164. [DOI](https://doi.org/10.1002/cem.3164).
+
+Mishra, P., Roger, J.-M., Rutledge, D. N., Biancolillo, A., Marini, F., Nordon, A. and
+Jouan-Rimbaud Bouveresse, D. (2020). *MBA-GUI: A chemometric graphical user interface for
+multi-block data visualisation, regression, classification, variable selection and automated
+pre-processing*. Chemometrics and Intelligent Laboratory Systems 205, 104139.
+[DOI](https://doi.org/10.1016/j.chemolab.2020.104139).
 
 ### Mathematical principle
 
-Fit computes each wavelength's absolute Pearson correlation across samples with the vector of per-spectrum means, floors the weights at `eps`, then normalizes them. Transform standardizes each row using the fitted weights.
+Draw ordered pairs of calibration spectra. For every pair, use ordered minimal wavelength subsets to interpolate candidate scatter models and score each on the complete spectrum. The first model with the largest consensus votes for all of its inlier wavelengths. A wavelength's fitted weight is the fraction of calibration pairs that voted for it. Apply a rowwise weighted correction using the fitted weights and preserve the original wavelength positions.
+
+For a pair $(v,u)$, solve $v_j=a u_j+\sum_{h=0}^{q-2}b_h j^h$ on a subset of $q$ distinct
+wavelengths, where $j$ is the one-based wavelength position. At $q=1$ the polynomial is empty.
+Count wavelengths with absolute residual strictly below $\varepsilon$ as inliers (Rabatel et al.,
+equations 1–3 and section 2.4). The fit and residual use the first spectrum as response, which
+follows the direction of equation 3. Let $I_s$ be the winning inliers for pair $s$. Then
+$w_j=N_s^{-1}\sum_s\mathbf{1}\{j\in I_s\}$, $h_j=w_j^\gamma$,
+$S=\sum_j h_j$ and $\pi_j=h_j/S$.
+
+Weighted SNV uses $c_j=x_j-\sum_k\pi_kx_k$ and
+$z_j=c_j/[S\operatorname{sd}_{p-1}(\pi\odot c)]$. The sample SD spans all $p$ channels,
+including zero-weight channels. Altering the common weight scale changes the corrected
+amplitude. Zero-weight wavelengths remain in the output.
+
+For polynomial weighted EMSC, fit the spectrum to $[r\;B]$ by least squares with row
+weights $h$, where $B$ has polynomial columns $1,j,\ldots,j^{q-2}$ and $r$ is a reference
+spectrum. Divide $x-B\widehat b$ by the fitted coefficient $\widehat a$ of $r$.
+The reference defaults to the calibration mean (section 3.4). In the MATLAB profile,
+weighted polynomial detrending instead projects onto $B$ using the pseudoinverse of
+$B^\mathsf{T}\operatorname{diag}(\pi)B$ and standardizes the residual using the
+weighted SNV scale. At order one it standardizes the original row.
 
 ### Appropriate uses
 
-Weighting wavelengths associated with global row-level scatter during SNV.
+Estimate which wavelengths follow a shared scatter model so that normalization preserves chemically informative variation elsewhere in the spectrum.
+
+Use when additive baselines or multiplicative scatter explain variation across some wavelengths and
+local chemical bands can dominate the ordinary SNV center and scale. The agreeing wavelengths can
+form a minority. Choose a tolerance in spectral amplitude units that admits measurement noise,
+and keep the baseline degree as low as the acquisition permits.
+
+Fit on the calibration partition of each cross-validation fold. Each held-out spectrum uses the
+calibration weights and estimates its own correction coefficients.
 
 ### Limits and validation
 
-Fit within each training fold. Correlations can also capture chemical or batch structure. The cited article uses a RANSAC-like procedure to learn weights.
+At the elementwise budget 1e-12 + 1e-10 times the absolute reference, the named fixtures
+cover multiplicative-only, affine, linear, quadratic, 13-channel cubic and full automatic
+fits, and compare the learned weights and entire calibration and held-out spectra.
+The 33-channel cubic probe exceeds the budget in the polynomial correction despite
+identical weights. Its unscaled polynomial Gram matrix has condition number about
+3.85e9. An independent weighted least squares witness checks the paper EMSC correction.
+
+Fits require at least two finite spectra with two or more wavelengths. MATLAB full automatic
+search requires at least five wavelengths. Rank-deficient proposals spend their attempt.
+A correction fails for nonfinite outputs, unavailable EMSC coefficients or a sample SD
+at or below eight machine epsilons times the input's effective weighted magnitude.
+<a href="../divergence-register.html#preprocessing.scatter.vsn">Discrepancy register</a>.
 
 ### Implementation
 
-The historical ID `preprocessing.scatter.vsn` and `n4m_transform_vsn_*` still run correlation-weighted SNV. The published Rabatel procedure awaits the full specification or an independently replayable implementation.
+Python exposes `n4m.transform.scatter.VariableSortingNormalization`, R exposes `n4m::n4m_vsn`,
+and Octave uses the generic RolePipeline transformer. Direct C callers can use
+`n4m_transform_vsn_*_v2`. Fit results expose raw and effective weights, resolved
+parameters, and the reference for weighted EMSC. Export retains only fitted state and
+configured parameters.
 
-The ABI-2 implementation is the `n4m_transform_vsn_*` lifecycle in libn4m.
+Supply `draws` as ordered zero-based indices. Each spectrum pair record is followed by
+the requested number of distinct wavelength subset records. A grid fit visits tolerances
+first and orders second, with independent draws at each cell. Equal scores prefer the
+smaller order and then the earlier tolerance. Prediction consumes no draws.
+[Native implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/vsn.cpp).
+
+Primary replay uses the unchanged MBA-GUI `vsn.m` pinned at
+`17e04f07a6a53e0600d41ae20a5c5f446b9e3aff` in GNU Octave 10.3.0. FRUITNIR revision
+`98e984b3bff70610e4f96f8c7c6f0214ae470f71` has the same source. The adapter verifies the
+archive and function SHA-256 before use. The MATLAB source license is unverified.
+[Pinned archive](https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip).
+
+Secondary `nirapi.preprocessing.VSN` 1.0.0 (MIT) has known divergences in the fitted
+model, residual scoring, inlier votes and normalization. With matching recorded draws,
+its affine weight sum is 2 versus 12, and the maximum held-out error is 9.62.
+[Pinned source](https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/tree/19dab21d87528fd3e9da4fed2c2294d882289737).
 
 ### Sources and provenance
 
-https://doi.org/10.1002/cem.3164; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp
+https://doi.org/10.1002/cem.3164; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/vsn.cpp
+
+## Catalog note
+
+>-
 
 
----
-
-_See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)
+_See also_: [methods index](index.md).
