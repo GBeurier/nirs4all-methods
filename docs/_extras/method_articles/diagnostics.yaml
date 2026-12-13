@@ -415,7 +415,7 @@ diagnostics.local_density:
   when_to_use: |-
     Comparing local density under an explicit representation, population and Euclidean distance protocol; exposing genuine LOF separately from kNN distance-ratio proxies.
 
-    Fixed-k tie breaking is not an all-distance-tie expansion. Duplicate or degenerate density neighborhoods can be undefined and are reported unavailable rather than clean. Complete data are required; distance over differing masked coordinate subsets is not inferred. LOF is neither a calibrated anomaly probability nor a physical cause label.
+    The fixed-k profile resolves distance ties by row index and reports undefined densities as unavailable. The training-only dbscan profile includes all neighbours tied at the k-distance and assigns a score of one where both local densities are infinite. Complete data are required. Interpret LOF as a relative density score.
 
     No decision is pending for this method.
   principle: >-
@@ -428,13 +428,14 @@ diagnostics.local_density:
     reachability distance. LOF is the mean of the neighbouring densities divided by the query density.
   quantitative: true
   parameters:
-    n_neighbors: Fixed neighbourhood size for LOF, capped at the reference population size minus one.
+    n_neighbors: Neighbour rank for LOF, capped at the reference population size minus one.
     valid_mask: Optional completeness mask. Every supplied entry must be one.
     mode: Training scores the calibration population against itself. Novelty scores new spectra against a frozen reference.
+    profile: Fixed-k uses exactly the requested number of neighbours. The dbscan training profile includes every neighbour at the k-distance.
   reference_notes: |-
-    Primary: scikit-learn 1.9.1 `LocalOutlierFactor` (established package, deterministic), compared on negated scores in training and novelty mode with an exact unavailability boundary for identical rows (absolute and relative tolerance 1e-9, catalog profile `independent_diagnostics_v1`); the reference lane measured no new cell against it.
+    Primary scikit-learn 1.9.1 `LocalOutlierFactor` produced negated scores for both training and novelty mode. The largest absolute error in S24 was 8.88e-16.
 
-    Secondary: R `dbscan::lof` 1.3.0 (`minPts` equal to `n_neighbors` + 1, Euclidean), equivalent-on-domain: training-mode LOF on three designs without tied k-distances agrees to 8.9e-16 absolute (6.5e-16 relative, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|), and on a 9 x 9 lattice with tied k-distances the two differ by up to 4.4e-2. `dbscan::lof` has no novelty mode, so novelty scoring has no second reference.
+    Secondary R `dbscan::lof` 1.3.0 uses Euclidean distance and `minPts` equal to `n_neighbors` + 1. Four training cases with `profile: dbscan` agreed within 6.66e-16 absolute. The default fixed-k profile differed by up to 0.04358 on a 9 × 9 lattice with tied distances.
   validation: |-
     Reference implementations and parity.
 

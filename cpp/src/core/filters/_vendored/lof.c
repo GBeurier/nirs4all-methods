@@ -157,7 +157,7 @@ static n4m_status_t fit_training(n4m_lof_t* lof, const double* X, int64_t rows,
             ++count;
         }
         const double mean = sum / (double)count;
-        lof->lrd[i] = include_ties ? (mean == 0.0 ? INFINITY : 1.0 / mean)
+        lof->lrd[i] = include_ties ? (mean == 0.0 ? (double)INFINITY : 1.0 / mean)
                                    : 1.0 / (mean + 1e-10);
     }
 
