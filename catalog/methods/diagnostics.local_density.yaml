@@ -61,8 +61,10 @@ notes: >-
   Local Outlier Factor compares each row’s local reachability density with the densities of its
   nearest neighbours. Training mode excludes the row itself, and novelty mode scores separate
   queries against a frozen reference. A nonempty valid_mask must contain one entry per input cell
-  in row-major order, with every entry equal to one. The training-only dbscan profile includes
-  all neighbors at the k-distance and uses the package's zero-density convention.
+  in row-major order, with every entry equal to one. The default fixed_k profile follows
+  scikit-learn (exactly k neighbors, 1e-10 added to the mean reachability distance). The
+  training-only dbscan profile is the paper's neighborhood: all neighbors at the k-distance, no
+  additive constant, and the package's zero-density convention.
 c_surface: "none"
 estimator:
   kind: "procedure"

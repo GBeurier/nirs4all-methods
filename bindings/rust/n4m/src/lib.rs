@@ -25,7 +25,7 @@ compile_error!("n4m requires exactly one runtime feature: `linked` or `dynamic`"
 compile_error!(
     "n4m features `linked` and `dynamic` are mutually exclusive, but both are enabled. \
      `linked` is a default feature: a dependent that wants `dynamic` must declare \
-     `n4m = { version = \"0.6\", default-features = false, features = [\"dynamic\"] }`. \
+     `n4m = { version = \"0.7\", default-features = false, features = [\"dynamic\"] }`. \
      If every direct dependent already does so, another crate in the graph enables the \
      other feature; locate it with `cargo tree -e features -i n4m`."
 );

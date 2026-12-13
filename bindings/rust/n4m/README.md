@@ -247,7 +247,7 @@ Each build uses exactly one runtime feature. `linked` (the default) and
 `dynamic` are mutually exclusive, and enabling both is a compile error. Cargo
 unifies features across the dependency graph, so a dependent that wants
 `dynamic` declares
-`n4m = { version = "0.6", default-features = false, features = ["dynamic"] }`.
+`n4m = { version = "0.7", default-features = false, features = ["dynamic"] }`.
 If the error still appears, run `cargo tree -e features -i n4m` to find the
 crate that enables the other feature.
 

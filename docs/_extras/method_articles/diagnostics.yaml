@@ -409,9 +409,9 @@ diagnostics.local_density:
   when_to_use: |-
     Comparing local density under an explicit representation, population and Euclidean distance protocol; exposing genuine LOF separately from kNN distance-ratio proxies.
 
-    The fixed-k profile resolves distance ties by row index and reports undefined densities as unavailable. The training-only dbscan profile includes all neighbours tied at the k-distance and assigns a score of one where both local densities are infinite. Complete data are required. Interpret LOF as a relative density score.
+    The default fixed-k profile follows scikit-learn: exactly k neighbours with distance ties resolved by row index, a 1e-10 constant added to the mean reachability distance, and undefined densities reported as unavailable. Breunig et al. define the k-distance neighbourhood with every tie and no additive constant; that definition is the training-only dbscan profile, which also assigns a score of one where both local densities are infinite. Complete data are required. Interpret LOF as a relative density score.
 
-    No decision is pending for this method.
+    Pending maintainer decision: the default follows the scikit-learn primary rather than the paper, because the paper's neighbourhood is implemented for training mode only.
   principle: >-
     Local outlier factor compares each observation's local reachability density with the densities of
     its neighbours. For training rows, exclude the query itself by row identity. In novelty mode, compare
