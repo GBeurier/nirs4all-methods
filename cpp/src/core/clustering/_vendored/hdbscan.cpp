@@ -110,10 +110,89 @@ std::vector<Edge> prim_mst(const double* x, std::size_t n, std::size_t p,
     return mst;
 }
 
-// Sorted MST -> scipy-style linkage (`make_single_linkage`).
-std::vector<Merge> single_linkage(std::vector<Edge> mst, std::size_t n) {
-    std::stable_sort(mst.begin(), mst.end(),
-                     [](const Edge& a, const Edge& b) { return a.distance < b.distance; });
+// NumPy 2.4.6 scalar argsort (BSD-3-Clause, see THIRD_PARTY_LICENSES.md).
+// hdbscan 0.8.44 sorts the Prim edges with this unstable weight-only sort.
+// The heap fallback also preserves NumPy's choices when its children tie.
+void numpy_edge_heapsort(Edge* edges, std::size_t count) {
+    const auto sift = [edges](std::size_t root, std::size_t size) {
+        const Edge value = edges[root];
+        for (std::size_t child = 2 * root + 1; child < size; child = 2 * root + 1) {
+            if (child + 1 < size && edges[child].distance < edges[child + 1].distance) ++child;
+            if (value.distance >= edges[child].distance) break;
+            edges[root] = edges[child];
+            root = child;
+        }
+        edges[root] = value;
+    };
+    for (std::size_t root = count / 2; root-- > 0;) sift(root, count);
+    for (std::size_t last = count; --last > 0;) {
+        std::swap(edges[0], edges[last]);
+        sift(0, last);
+    }
+}
+
+void numpy_edge_sort(Edge* first_edge, Edge* last_edge, int depth_limit) {
+    struct Partition {
+        Edge* first;
+        Edge* last;
+        int depth;
+    };
+    std::vector<Partition> pending{{first_edge, last_edge, depth_limit}};
+    while (!pending.empty()) {
+        auto [first, last, depth] = pending.back();
+        pending.pop_back();
+        if (depth < 0) {
+            numpy_edge_heapsort(first, static_cast<std::size_t>(last - first));
+            continue;
+        }
+        while (last - first > 16) {
+            Edge* const end = last - 1;
+            Edge* const middle = first + (end - first) / 2;
+            if (middle->distance < first->distance) std::swap(*middle, *first);
+            if (end->distance < middle->distance) std::swap(*end, *middle);
+            if (middle->distance < first->distance) std::swap(*middle, *first);
+            const double pivot = middle->distance;
+            Edge* left = first;
+            Edge* right = end - 1;
+            std::swap(*middle, *right);
+            for (;;) {
+                do { ++left; } while (left->distance < pivot);
+                do { --right; } while (pivot < right->distance);
+                if (left >= right) break;
+                std::swap(*left, *right);
+            }
+            std::swap(*left, *(end - 1));
+            --depth;
+            if (left - first < end - left) {
+                pending.push_back({left + 1, last, depth});
+                last = left;
+            } else {
+                pending.push_back({first, left, depth});
+                first = left + 1;
+            }
+        }
+        for (Edge* next = first; next != last; ++next) {
+            const Edge edge = *next;
+            Edge* spot = next;
+            while (spot != first && edge.distance < (spot - 1)->distance) {
+                *spot = *(spot - 1);
+                --spot;
+            }
+            *spot = edge;
+        }
+    }
+}
+
+// Sorted MST -> scipy-style linkage.
+std::vector<Merge> single_linkage(std::vector<Edge> mst, std::size_t n, TieOrder tie_order) {
+    if (tie_order == TieOrder::hdbscan_0_8) {
+        int depth = 0;
+        for (std::size_t length = mst.size(); length > 1; length /= 2) depth += 2;
+        numpy_edge_sort(mst.data(), mst.data() + mst.size(), depth);
+    } else {
+        std::stable_sort(mst.begin(), mst.end(),
+                         [](const Edge& a, const Edge& b) { return a.distance < b.distance; });
+    }
     std::vector<std::size_t> parent(2 * n - 1, SIZE_MAX), size(2 * n - 1, 0);
     std::fill(size.begin(), size.begin() + static_cast<std::ptrdiff_t>(n), std::size_t{1});
     auto find = [&parent](std::size_t v) {
@@ -215,7 +294,7 @@ Result fit(const double* data, std::int64_t n_rows, std::int64_t n_cols, const P
         if (e.current >= n || e.next >= n || e.current == e.next)
             return failure(Error::invalid_tree);
     }
-    const std::vector<Merge> merges = single_linkage(std::move(mst), n);
+    const std::vector<Merge> merges = single_linkage(std::move(mst), n, params.tie_order);
     if (merges.size() != n - 1) return failure(Error::invalid_tree);
     std::size_t k = 0;
     const std::vector<Row> rows = condense(merges, n, min_size, k);

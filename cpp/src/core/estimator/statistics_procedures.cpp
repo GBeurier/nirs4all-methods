@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "c_api/permutation_draws.hpp"
+#include "core/clustering/_vendored/hdbscan.hpp"
 #include "core/estimator/fit_draws.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
@@ -276,40 +277,40 @@ n4m_status_t run_linear_sum_assignment(n4m_context_t* ctx, const Params& params,
 // scikit-learn convention.
 n4m_status_t run_hdbscan(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                          n4m_method_result_t** out) {
-    std::vector<double> storage;
-    const n4m_matrix_view_t X = contiguous_view(*in.X, storage);
-    const auto n = static_cast<std::size_t>(X.rows);
+    using namespace core::hdbscan;
     const std::int64_t min_cluster_size = params.get_int("min_cluster_size");
     const bool min_samples_set =
         params.raw(param_index(params.spec(), "min_samples")).set;
+    const auto tie_order = static_cast<TieOrder>(params.get_int("tie_order"));
     const std::int64_t min_samples =
         min_samples_set ? params.get_int("min_samples") : min_cluster_size;
-    std::vector<std::int64_t> labels(n), tree_parent(n), tree_size(n), tree_label(n);
-    std::vector<double> membership(n), outlier_scores(n), persistence(n), lambda_birth(n),
-        lambda_death(n), stability(n);
-    std::int64_t n_clusters = 0, n_tree_nodes = 0;
-    const n4m_status_t st = n4m_cluster_hdbscan(
-        ctx, &X, min_cluster_size, min_samples, static_cast<std::int32_t>(params.get_int("selection_method")),
-        params.get_bool("allow_single_cluster") ? 1 : 0, labels.data(), membership.data(),
-        outlier_scores.data(), &n_clusters, persistence.data(), &n_tree_nodes, tree_parent.data(),
-        tree_size.data(), tree_label.data(), lambda_birth.data(), lambda_death.data(),
-        stability.data());
-    if (st != N4M_OK) return st;
-    const auto clusters = static_cast<std::size_t>(n_clusters);
-    const auto nodes = static_cast<std::size_t>(n_tree_nodes);
-    persistence.resize(clusters);
-    tree_parent.resize(nodes);
-    tree_size.resize(nodes);
-    tree_label.resize(nodes);
-    lambda_birth.resize(nodes);
-    lambda_death.resize(nodes);
-    stability.resize(nodes);
+    const core::hdbscan::Params options{
+        min_cluster_size, min_samples, static_cast<Selection>(params.get_int("selection_method")),
+        params.get_bool("allow_single_cluster"), tie_order};
+    Result cluster;
+    const auto status = fit_view(ctx, in.X, options, cluster);
+    if (status != N4M_OK) return status;
+
+    const auto n_clusters = static_cast<std::int64_t>(cluster.persistence.size());
+    const auto n_tree_nodes = static_cast<std::int64_t>(cluster.tree.size());
+    const auto nodes = cluster.tree.size();
+    std::vector<std::int64_t> tree_parent(nodes), tree_size(nodes), tree_label(nodes);
+    std::vector<double> lambda_birth(nodes), lambda_death(nodes), stability(nodes);
+    for (std::size_t i = 0; i < nodes; ++i) {
+        const auto& node = cluster.tree[i];
+        tree_parent[i] = node.parent;
+        tree_size[i] = node.size;
+        tree_label[i] = node.label;
+        lambda_birth[i] = node.lambda_birth;
+        lambda_death[i] = node.lambda_death;
+        stability[i] = node.stability;
+    }
     auto result = std::make_unique<n4m_method_result_s>();
-    result->set_int64_vector("labels", std::move(labels));
-    result->set_double_matrix("membership", std::move(membership), X.rows, 1);
-    result->set_double_matrix("outlier_scores", std::move(outlier_scores), X.rows, 1);
+    result->set_int64_vector("labels", std::move(cluster.labels));
+    result->set_double_matrix("membership", std::move(cluster.membership), in.X->rows, 1);
+    result->set_double_matrix("outlier_scores", std::move(cluster.outlier_scores), in.X->rows, 1);
     result->set_scalar("n_clusters", static_cast<double>(n_clusters));
-    result->set_double_matrix("persistence", std::move(persistence), n_clusters, 1);
+    result->set_double_matrix("persistence", std::move(cluster.persistence), n_clusters, 1);
     result->set_scalar("n_tree_nodes", static_cast<double>(n_tree_nodes));
     result->set_int64_vector("tree_parent", std::move(tree_parent));
     result->set_int64_vector("tree_size", std::move(tree_size));

@@ -13,7 +13,7 @@ it. Candidates were checked for semantic fidelity to the reference (scikit-learn
 | Candidate | Licence | Finding |
 | --- | --- | --- |
 | scikit-learn 1.9.1 `sklearn/cluster/_hdbscan` (Cython) | BSD-3-Clause | This is the reference itself. Prim on implicit mutual reachability, condensed tree, EOM/leaf, `allow_single_cluster` and membership are all available. It has no outlier scores. It is about 600 lines of Cython that map directly to C++. **Chosen**, as a port. |
-| scikit-learn-contrib/hdbscan 0.8.44 | BSD-3-Clause | The same tree algorithms with GLOSH `outlier_scores_` and `cluster_persistence_`. **Ported only for these two outputs**. Its Boruvka/KD-tree MST is not needed at Preflight sizes. |
+| scikit-learn-contrib/hdbscan 0.8.44 | BSD-3-Clause | Supplies GLOSH, persistence and the generic compatibility profile. The generic dense path uses Prim. The package also offers accelerated Prim and Boruvka paths. |
 | HDBSCAN-CPP (rohanmohapatra) | MIT | Inactive since 2019. It copies a dense `vector<vector<double>>` distance matrix, has EOM only, no leaf mode and no `allow_single_cluster`, and uses its own membership formula. It is not reference-compatible. |
 | `petal-clustering` 0.14 | Apache-2.0 | Rust, so it cannot be linked. It needs ndarray, rayon and petal-neighbors, has EOM only, and has no leaf mode, membership or `allow_single_cluster`. |
 | `hdbscan` crate 0.12 | MIT/Apache-2.0 | Rust, so it cannot be linked. It has no leaf mode, membership or outlier scores. |
@@ -38,8 +38,9 @@ The ARI is new native code, about 30 lines.
 - MST: Prim's algorithm on the implicit mutual-reachability graph, exactly as in
   `mst_from_data_matrix`. It starts at row 0, and on equal weights the first index wins.
 - Tie rule: the MST edges are sorted with a **stable** sort, so equal weights keep Prim
-  insertion order. This is the only intentional difference from scikit-learn, which uses
-  the default `np.argsort`. That order is unspecified and depends on NumPy's CPU dispatch.
+  insertion order. The generic procedure also offers `tie_order=hdbscan_0_8` for the
+  scalar NumPy 2.4.6 weight-only introsort used by the qualified hdbscan 0.8.44
+  `algorithm="generic"` route. NumPy's SIMD dispatch can reorder equal weights.
 - Condensed tree: lambda = 1/distance (+inf at distance 0). Stability is the excess of
   mass, `sum (lambda_p - lambda_birth) * size`. EOM replaces a node by its children only
   when their summed stability is strictly larger. In leaf mode, a tree without splits
@@ -91,6 +92,12 @@ and `2^-225`) checked against scikit-learn `HDBSCAN(metric="precomputed")` on ex
 `math.dist` distances. The JS/WASM test checks the same boundaries and status codes.
 
 ## Tie order matters, including in the reference
+
+The eight stock-package comparisons pin scalar x86-64 argsort by setting
+`NPY_DISABLE_CPU_FEATURES=X86_V3,X86_V4,AVX512_ICL,AVX512_SPR` before NumPy import.
+They compare partitions, membership, GLOSH and persistence. Rounding in the package's
+Gram-based Euclidean distances can change near ties relative to native direct Euclidean
+distances. The archived stable-order coverage below also compares condensed trees.
 
 Mutual-reachability weights tie structurally, even on continuous data, because an edge
 weight is often a core distance. The order in which equal edges are merged decides which

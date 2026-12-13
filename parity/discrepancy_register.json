@@ -70,19 +70,19 @@
    },
    "reference_id": "r-rchemo-dkplsr",
    "cited_paper": null,
-   "aspect": "Gram centering and PLS extraction",
+   "aspect": "Gram centering, PLS extraction and intercept evaluation",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "The dkplsr help describes PLS on the kernel Gram matrix. It gives the fit and prediction kernel arguments without explaining column-only centering. https://rdrr.io/cran/rchemo/man/dkplsr.html",
+   "announcement": "The dkplsr help describes PLS on the kernel Gram matrix. The source delegates to plskern, coef.Plsr and predict.Plsr. https://github.com/cran/rchemo/blob/0.1-4/R/dkplsr.R",
    "paper_rule": "The published native profile fits SIMPLS on a doubly centered Gram matrix.",
-   "implemented_rule": "rchemo fits PLS2 on the Gram columns, which are centered from calibration as ordinary predictors.",
+   "implemented_rule": "rchemo fits column-centered Gram PLS2 with uniform weights and deflates the cross-covariance. It evaluates mean(Y) - mean(K) B separately, then adds it to the raw query Gram matrix product.",
    "native_compatibility": {
     "profile": "rchemo"
    },
-   "compatibility_status": "not-reproducible-yet",
-   "magnitude": "22/24 strict passes. Seed-91 sigmoid k=2/k=3 max absolute 2.2110e-12 and 1.1724e-11. Reference intercept cancellation. No conditioning allowance.",
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "24/24 strict portable CLI passes, maximum absolute 8.41283e-12 and relative 1.91210e-10. The separately rounded intercept and query product reproduce dkplsr's evaluation order for saturated sigmoid cases.",
    "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.pls.kernel --implementation rchemo::dkplsr --output report.jsonl",
-   "compatibility_requirement": "profile=rchemo only. It uses column-centered Gram PLS2. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary."
+   "compatibility_requirement": "profile=rchemo. Uniform-weight, column-centered Gram PLS2 with rchemo's cross-covariance deflation and raw cross-Gram prediction plus the separately computed intercept. Two 50 x 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary."
   },
   {
    "id": "weighted-pls-ikpls-scaling-and-zero-weights",
@@ -4056,10 +4056,11 @@
    "implemented_rule": "hdbscan counts other rows.",
    "native_compatibility": {
     "native_min_samples": "package_min_samples + 1",
-    "package_algorithm": "generic"
+    "package_algorithm": "generic",
+    "tie_order": "hdbscan_0_8"
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Four campaign scenarios agree on partition and within 5.72e-14 on shared numeric outputs.",
+   "magnitude": "All eight scalar-argsort campaign fixtures agree on partition and within 3.35163e-13 on shared numeric outputs.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.hdbscan]"
   },
   {
@@ -4077,14 +4078,16 @@
    "aspect": "Equal-weight MST ordering",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "The API describes generic and other MST algorithms without specifying equal-weight edge ordering. https://hdbscan.readthedocs.io/en/latest/api.html",
+   "announcement": "The API exposes generic, Prim and Boruvka paths. The 0.8.44 generic source calls NumPy argsort without a stable sort flag. https://github.com/scikit-learn-contrib/hdbscan/blob/release-0.8.44/hdbscan/hdbscan_.py",
    "paper_rule": "Methods uses stable insertion order for equal-weight MST edges.",
-   "implemented_rule": "The generic implementation orders linkage edges using the default NumPy argsort and may select a different tie hierarchy.",
-   "native_compatibility": null,
-   "compatibility_status": "not-reproducible-yet",
-   "magnitude": "Two pure-noise fixtures differ by up to 1.0 in membership and 0.118896 in GLOSH. Continuum membership differs by 0.215092. The duplicate-row fixture differs in partition labels.",
+   "implemented_rule": "The dense generic path starts Prim at row zero, visits candidates in ascending row order with strict improvements, then calls NumPy's default unstable argsort before building single linkage. Its CPU-dispatched sort can change equal-weight order.",
+   "native_compatibility": {
+    "tie_order": "hdbscan_0_8"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "8/8 strict passes for NumPy 2.4.6 scalar argsort (max absolute 3.35163e-13, max relative 1.41337e-11). The X86_V3 sort differs from the scalar ordering on tied weights; four fixtures fail against the scalar native profile with that dispatch enabled.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.hdbscan]",
-   "compatibility_requirement": "An explicit compatible MST and tie-order profile is needed for the tied hierarchy cases."
+   "compatibility_requirement": "tie_order=hdbscan_0_8 with hdbscan 0.8.44 algorithm=generic, metric=euclidean, alpha=1 and NumPy 2.4.6 scalar argsort on x86-64. Pass package min_samples = native min_samples - 1 (native count >= 2). The eight measured designs include equal-weight edges and repeated rows. This qualification is scoped to the scalar sort and distance roundoff that preserves the compared outputs."
   },
   {
    "id": "specproc-jackson-near-zero-power",
@@ -4385,12 +4388,12 @@
    "announced": false,
    "announcement": "The manual identifies lmer REML. Source selects BOBYQA with default control values. https://rdrr.io/cran/VCA/man/remlVCA.html",
    "paper_rule": "Balanced one-way REML has a closed-form optimum.",
-   "implemented_rule": "remlVCA fits the model through lmer with the default BOBYQA stopping settings.",
+   "implemented_rule": "VCA fixes lmerControl(optimizer='bobyqa'). All eight combinations of VarVC, quiet, and order.data gave identical point estimates on the 17 bands. remlVCA rejects an explicit optimizer control.",
    "native_compatibility": null,
-   "compatibility_status": "not-reproducible-yet",
-   "magnitude": "0/3 strict passes. Maximum absolute 3.12516e-5 and relative 4.86364e-7 across the measured fields.",
+   "compatibility_status": "equivalent-at-optimum",
+   "magnitude": "0/3 strict passes, 3/3 equivalent-at-optimum warnings. Maximum absolute 3.12516e-5 and relative 4.86364e-7 across the measured fields. Stock lme4 2.0.1 and minqa 1.2.8 BOBYQA (maxfun=10000, npt=3, rhobeg=min(0.95, 0.2*abs(theta_start)), rhoend=1e-6*rhobeg) gives a maximum variance score infinity norm of 1.64101e-4 and log-likelihood difference of 4.63630e-13. VCA exposes no optimizer tolerance.",
    "reproduction": "python -m benchmarks.cross_binding.qualify_published_diagnostics --method diagnostics.variance_components --out report.json",
-   "compatibility_requirement": "One-way random groups, residual SD interval from the same package at 95%. Three measured balanced interior designs with 6, 8 and 13 groups."
+   "compatibility_requirement": "Balanced one-way random-intercept profiles with positive between- and within-group estimates (6x4x3, 8x7x9 and 13x3x5), matching 95% residual SD limits from VCAinference. Every band must satisfy an interior variance score infinity norm of at most 1.65e-4 on both arms and a restricted log-likelihood difference of at most 4.7e-13, with field-specific absolute bounds. The strict field comparisons stay visible."
   },
   {
    "id": "variance-components-vca-anova-estimator",

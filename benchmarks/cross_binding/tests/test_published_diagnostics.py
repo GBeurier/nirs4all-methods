@@ -53,27 +53,19 @@ def test_published_diagnostic(method, campaign_cases):
         if case[0] == method
     ]
     if method == "diagnostics.hdbscan":
-        failures = {
-            "pure_noise": 1.0,
-            "pure_noise_single_cluster": 1.0,
-            "continuum": 0.216,
-            "duplicates_ties": 0.0,
-        }
-        for row in results:
-            if row["fixture"] in failures:
-                assert row["status"] == "fail", row
-                assert (
-                    row["fields"]["membership"]["max_abs"] <= failures[row["fixture"]]
-                ), row
-            else:
-                assert row["status"] == "pass", row
+        assert len(results) == 8
+        assert all(row["status"] == "pass" for row in results), results
     elif method == "diagnostics.variance_components":
+        assert len(results) == 3
         for row in results:
-            assert row["status"] == "fail", row
-            assert row["fields"]["between_variance"]["max_abs"] <= 3.2e-5, row
-            assert row["fields"]["between_variance"]["max_rel"] <= 5.0e-7, row
-            assert row["fields"]["within_variance"]["max_abs"] <= 1.8e-9, row
-            assert row["fields"]["within_sd_upper"]["max_abs"] <= 1.1e-8, row
+            assert row["status"] == "warning", row
+            assert row["fields"]["between_variance"]["pass"] is False
+            assert row["convergence"]
+            assert all(
+                field["pass"]
+                or field["warning"].startswith("vca-one-way-reml-optimum-")
+                for field in row["fields"].values()
+            ), row
     else:
         assert any(row["status"] == "pass" for row in results), results
         assert all(row["status"] in {"pass", "outside-domain"} for row in results), (

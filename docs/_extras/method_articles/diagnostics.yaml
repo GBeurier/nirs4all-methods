@@ -337,14 +337,20 @@ diagnostics.hdbscan:
     selection_method: Select clusters by excess of mass or by extracting leaves of the density hierarchy.
     min_samples: Number of neighbours used to estimate local density.
     min_cluster_size: Smallest number of spectra accepted as a cluster.
+    tie_order: Keep Prim insertion order with stable or reproduce the NumPy 2.4.6 scalar edge sort with hdbscan_0_8.
   reference_notes: |-
     The result has labels (-1 for noise, clusters numbered by increasing condensed-tree node), membership strengths (scikit-learn `probabilities_`), GLOSH outlier scores in $[0,1]$, cluster persistence and the condensed tree (parent, size, label, birth and death $\lambda$, stability).
 
-    Equal-weight MST edges keep Prim insertion order, which scikit-learn leaves unspecified, so designs with tied mutual-reachability weights have a hierarchy that depends on row order.
-
-    The published reference uses the generic path of `hdbscan.HDBSCAN` 0.8.44. The native count includes the row itself, so the package receives a count one lower.
+    The default keeps Prim insertion order within each equal weight. The generic `hdbscan.HDBSCAN`
+    0.8.44 reference also starts Prim at row zero and keeps the first candidate on exact ties.
+    It then calls the default unstable NumPy argsort. The `hdbscan_0_8` option reproduces the
+    scalar NumPy 2.4.6 sort. NumPy's SIMD dispatch and roundoff in Euclidean distances can
+    change tie hierarchies. The package uses one fewer neighbour than the native inclusive
+    count, which must be at least two for this comparison.
   validation: >-
-    4/8 strict passes (maximum absolute 5.720e-14 and relative 1.323e-12 among passing cases). Two pure-noise cases, a continuum and duplicate rows retain their measured divergences. Pure-noise membership differs by 1.0 and GLOSH by up to 0.118896. The continuum membership differs by up to 0.215092. The duplicate-row case differs in partition labels.
+    All eight campaign cases pass with the scalar sort, including pure noise, a continuum and
+    duplicate rows. Maximum absolute difference 3.35163e-13 and maximum relative difference
+    1.41337e-11 at elementwise atol 1e-12 + rtol 1e-10.
 
 diagnostics.holm_adjust:
   purpose: Control the probability of any false rejection across a family of tests.
@@ -877,9 +883,29 @@ diagnostics.variance_components:
     within_sd_confidence: >-
       Confidence level for the interval around the within-specimen standard deviation, or zero to omit
       it.
-  reference_notes: >-
-    VCA 1.5.2 remlVCA fits the one-way random-effects model with lme4 BOBYQA and VCAinference supplies residual SD intervals. The ANOVA secondary agrees for balanced interior designs, where its estimates equal exact REML. The separately tuned lme4 optimizer control retains its documented equivalent-at-optimum warning.
+  reference_notes: |-
+    VCA 1.5.2 `remlVCA` uses BOBYQA through lme4 2.0.1 and minqa 1.2.8. Its interface
+    exposes no optimizer tolerance. All eight combinations of `VarVC`, `quiet` and
+    `order.data` gave identical point estimates on the 17 bands. The primary uses
+    `VarVC=TRUE`, `quiet=FALSE`, `order.data=TRUE` and 95% residual SD limits from
+    `VCAinference`. BOBYQA takes lme4's data-dependent starting theta, npt=3, maxfun=10000,
+    rhobeg=min(0.95, 0.2 abs(theta_start)) and rhoend=1e-6 rhobeg.
+
+    With equal group sizes $r$ and an interior solution, the within and between contrast
+    variances are $\sigma_w^2$ and $\sigma_w^2+r\sigma_b^2$. The corresponding mean squares
+    maximize the restricted likelihood independently, so the VCA 1.5.2 `anovaVCA` secondary
+    estimates the same optimum. It passes all three balanced fixtures at the strict budget,
+    with maximum absolute and relative differences of 4.948e-13 and 6.467e-12.
   validation: |-
+    The primary records zero strict passes and three equivalent-at-optimum warnings.
+    For every band both variance score infinity norms must stay within 1.65e-4 and the
+    restricted log-likelihood difference within 4.7e-13. Observed maxima are 8.04e-13 for
+    the native score, 1.64101e-4 for the VCA score and 4.63630e-13 for the log-likelihood
+    difference. The field-specific absolute bounds are 3.13e-5 for between variance,
+    1.68e-9 for within variance, 2.06e-9 for ICC and 5.92e-9 and 1.03e-8 for the lower
+    and upper residual SD endpoints. These checks cover the three named balanced interior
+    fixtures. <a href="../divergence-register.html#variance-components-vca-reml-optimizer">VCA optimizer comparison</a>.
+
     The two lme4 fixtures are
     equivalent at the optimum within a 3.42e-9 absolute warning. Both dense variance-score
     infinity norms were at most 1.7e-9 and the restricted log-likelihood difference was at most

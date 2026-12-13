@@ -1641,29 +1641,20 @@ N4M_API n4m_status_t n4m_preflight_local_contrast(
         return fail(ctx, N4M_ERR_OUT_OF_MEMORY, "local contrast allocation failed");
     } catch (...) { return fail(ctx, N4M_ERR_INTERNAL, "local contrast internal error"); }
 }
-N4M_API n4m_status_t n4m_cluster_hdbscan(
-    n4m_context_t* ctx, const n4m_matrix_view_t* X, int64_t min_cluster_size,
-    int64_t min_samples, int32_t selection_method, int32_t allow_single_cluster,
-    int64_t* labels, double* membership, double* outlier_scores, int64_t* n_clusters,
-    double* cluster_persistence, int64_t* n_tree_nodes, int64_t* tree_parent,
-    int64_t* tree_size, int64_t* tree_label, double* tree_lambda_birth,
-    double* tree_lambda_death, double* tree_stability) {
-    if (!ctx) return N4M_ERR_NULL_POINTER;
+}  // extern "C"
+
+namespace n4m::core::hdbscan {
+
+n4m_status_t fit_view(n4m_context_t* ctx, const n4m_matrix_view_t* X,
+                      const Params& params, Result& result) noexcept {
     const auto st = check_view(ctx, X);
     if (st != N4M_OK) return st;
-    if (!labels || !membership || !outlier_scores || !n_clusters || !cluster_persistence ||
-        !n_tree_nodes || !tree_parent || !tree_size || !tree_label || !tree_lambda_birth ||
-        !tree_lambda_death || !tree_stability)
-        return fail(ctx, N4M_ERR_NULL_POINTER, "null HDBSCAN output");
     const int64_t n = X->rows, p = X->cols;
     if (n < 2 || p < 1)
         return fail(ctx, N4M_ERR_INVALID_ARGUMENT, "HDBSCAN needs at least two rows and one column");
-    if (min_cluster_size < 2 || min_samples < 1 || min_samples > n)
+    if (params.min_cluster_size < 2 || params.min_samples < 1 || params.min_samples > n)
         return fail(ctx, N4M_ERR_INVALID_ARGUMENT,
                     "HDBSCAN needs min_cluster_size>=2 and 1<=min_samples<=rows");
-    if ((selection_method != 0 && selection_method != 1) ||
-        (allow_single_cluster != 0 && allow_single_cluster != 1))
-        return fail(ctx, N4M_ERR_INVALID_ARGUMENT, "invalid HDBSCAN selection flags");
     // Working memory: the data copy plus about 512 bytes per row of
     // distances, MST, linkage, condensed tree and per-point bookkeeping.
     if (static_cast<long double>(n) * n * p > max_hdbscan_products ||
@@ -1683,12 +1674,7 @@ N4M_API n4m_status_t n4m_cluster_hdbscan(
         for (int64_t i = 0; i < n; ++i) for (int64_t j = 0; j < p; ++j)
             data[static_cast<size_t>(i) * static_cast<size_t>(p) + static_cast<size_t>(j)] =
                 at(*X, i, j);
-        ::n4m::core::hdbscan::Params params;
-        params.min_cluster_size = min_cluster_size;
-        params.min_samples = min_samples;
-        params.selection = static_cast<::n4m::core::hdbscan::Selection>(selection_method);
-        params.allow_single_cluster = allow_single_cluster != 0;
-        const auto result = ::n4m::core::hdbscan::fit(data.data(), n, p, params);
+        result = fit(data.data(), n, p, params);
         // Every output has X.rows capacity; check before writing anything.
         const auto rows = static_cast<size_t>(n);
         if (result.error != ::n4m::core::hdbscan::Error::none || result.labels.size() != rows || result.membership.size() != rows ||
@@ -1700,27 +1686,57 @@ N4M_API n4m_status_t n4m_cluster_hdbscan(
             if ((k == 0) != (parent < 0) || parent >= static_cast<int64_t>(k))
                 return fail(ctx, N4M_ERR_INTERNAL, "HDBSCAN condensed tree is not ordered");
         }
-        for (size_t i = 0; i < result.labels.size(); ++i) {
-            labels[i] = result.labels[i];
-            membership[i] = result.membership[i];
-            outlier_scores[i] = result.outlier_scores[i];
-        }
-        *n_clusters = static_cast<int64_t>(result.persistence.size());
-        std::copy(result.persistence.begin(), result.persistence.end(), cluster_persistence);
-        *n_tree_nodes = static_cast<int64_t>(result.tree.size());
-        for (size_t k = 0; k < result.tree.size(); ++k) {
-            const auto& node = result.tree[k];
-            tree_parent[k] = node.parent;
-            tree_size[k] = node.size;
-            tree_label[k] = node.label;
-            tree_lambda_birth[k] = node.lambda_birth;
-            tree_lambda_death[k] = node.lambda_death;
-            tree_stability[k] = node.stability;
-        }
         return N4M_OK;
     } catch (const std::bad_alloc&) {
         return fail(ctx, N4M_ERR_OUT_OF_MEMORY, "HDBSCAN allocation failed");
     } catch (...) { return fail(ctx, N4M_ERR_INTERNAL, "HDBSCAN internal error"); }
+}
+
+}  // namespace n4m::core::hdbscan
+
+extern "C" {
+
+N4M_API n4m_status_t n4m_cluster_hdbscan(
+    n4m_context_t* ctx, const n4m_matrix_view_t* X, int64_t min_cluster_size,
+    int64_t min_samples, int32_t selection_method, int32_t allow_single_cluster,
+    int64_t* labels, double* membership, double* outlier_scores, int64_t* n_clusters,
+    double* cluster_persistence, int64_t* n_tree_nodes, int64_t* tree_parent,
+    int64_t* tree_size, int64_t* tree_label, double* tree_lambda_birth,
+    double* tree_lambda_death, double* tree_stability) {
+    if (!ctx) return N4M_ERR_NULL_POINTER;
+    const auto st = check_view(ctx, X);
+    if (st != N4M_OK) return st;
+    if (!labels || !membership || !outlier_scores || !n_clusters || !cluster_persistence ||
+        !n_tree_nodes || !tree_parent || !tree_size || !tree_label || !tree_lambda_birth ||
+        !tree_lambda_death || !tree_stability)
+        return fail(ctx, N4M_ERR_NULL_POINTER, "null HDBSCAN output");
+    if ((selection_method != 0 && selection_method != 1) ||
+        (allow_single_cluster != 0 && allow_single_cluster != 1))
+        return fail(ctx, N4M_ERR_INVALID_ARGUMENT, "invalid HDBSCAN selection flags");
+    using namespace n4m::core::hdbscan;
+    const Params params{min_cluster_size, min_samples, static_cast<Selection>(selection_method),
+                        allow_single_cluster != 0};
+    Result result;
+    const auto status = fit_view(ctx, X, params, result);
+    if (status != N4M_OK) return status;
+    for (size_t i = 0; i < result.labels.size(); ++i) {
+        labels[i] = result.labels[i];
+        membership[i] = result.membership[i];
+        outlier_scores[i] = result.outlier_scores[i];
+    }
+    *n_clusters = static_cast<int64_t>(result.persistence.size());
+    std::copy(result.persistence.begin(), result.persistence.end(), cluster_persistence);
+    *n_tree_nodes = static_cast<int64_t>(result.tree.size());
+    for (size_t k = 0; k < result.tree.size(); ++k) {
+        const auto& node = result.tree[k];
+        tree_parent[k] = node.parent;
+        tree_size[k] = node.size;
+        tree_label[k] = node.label;
+        tree_lambda_birth[k] = node.lambda_birth;
+        tree_lambda_death[k] = node.lambda_death;
+        tree_stability[k] = node.stability;
+    }
+    return N4M_OK;
 }
 
 N4M_API n4m_status_t n4m_preflight_adjusted_rand_index(

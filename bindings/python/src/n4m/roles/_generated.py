@@ -2235,11 +2235,16 @@ class Hdbscan(NativeProcedure):
         "min_samples": "int",
         "selection_method": "enum",
         "allow_single_cluster": "bool",
+        "tie_order": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "selection_method": (
             "eom",
             "leaf",
+        ),
+        "tie_order": (
+            "stable",
+            "hdbscan_0_8",
         ),
     }
 
@@ -2250,11 +2255,13 @@ class Hdbscan(NativeProcedure):
         min_samples=None,
         selection_method="eom",
         allow_single_cluster=False,
+        tie_order="stable",
     ) -> None:
         self.min_cluster_size = min_cluster_size
         self.min_samples = min_samples
         self.selection_method = selection_method
         self.allow_single_cluster = allow_single_cluster
+        self.tie_order = tie_order
 
 
 class HolmAdjust(NativeProcedure):

@@ -30,15 +30,19 @@
 #include <cstdint>
 #include <vector>
 
+#include "n4m/n4m.h"
+
 namespace n4m::core::hdbscan {
 
 enum class Selection : std::int32_t { eom = 0, leaf = 1 };
+enum class TieOrder : std::int32_t { stable = 0, hdbscan_0_8 = 1 };
 
 struct Params {
     std::int64_t min_cluster_size = 5;
     std::int64_t min_samples = 5;
     Selection selection = Selection::eom;
     bool allow_single_cluster = false;
+    TieOrder tie_order = TieOrder::stable;
 };
 
 // One condensed-tree cluster node. Node 0 is the root.
@@ -67,5 +71,9 @@ struct Result {
 // `data` is a row-major, contiguous, finite n x p block with n >= 2,
 // 1 <= min_samples <= n and min_cluster_size >= 2 (validated by the caller).
 Result fit(const double* data, std::int64_t n, std::int64_t p, const Params& params);
+
+// Shared validation and exception translation for the direct ABI and procedure.
+n4m_status_t fit_view(n4m_context_t* ctx, const n4m_matrix_view_t* view,
+                      const Params& params, Result& result) noexcept;
 
 }  // namespace n4m::core::hdbscan

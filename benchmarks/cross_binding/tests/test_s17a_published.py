@@ -10,7 +10,6 @@ pytestmark = pytest.mark.skipif(
     not CLI.is_file(), reason="build the portable role runner first"
 )
 
-KERNEL_FAILURES = {"seed-91-sigmoid-k2": 2.5e-12, "seed-91-sigmoid-k3": 1.3e-11}
 PROFILES = list(cases())
 
 
@@ -23,13 +22,6 @@ def test_published_profile(case):
     result = measure(case)
     if "unavailable" in result:
         pytest.skip(result["unavailable"])
-    if (
-        case.method == "models.pls.kernel"
-        and case.fixture in KERNEL_FAILURES
-        and not result["within_budget"]
-    ):
-        assert 0 < result["max_abs_diff"] <= KERNEL_FAILURES[case.fixture], result
-        pytest.xfail(f"Measured rchemo sigmoid disagreement: {result}")
     assert result["within_budget"], result
 
 
@@ -68,7 +60,15 @@ def test_componentwise_paper_profile_and_archive():
     "case",
     list(
         {
-            (case.method, case.params.get("profile"), case.params.get("segments")): case
+            (
+                case.method,
+                case.params.get("profile"),
+                case.params.get("segments"),
+                case.fixture
+                if case.method == "models.pls.kernel"
+                and case.fixture.startswith("seed-91-sigmoid")
+                else None,
+            ): case
             for case in PROFILES
             if any(name in case.params for name in ("profile", "segments"))
         }.values()

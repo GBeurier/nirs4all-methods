@@ -756,8 +756,10 @@ models.pls.kernel:
 
     The 2.2e-7 case is a saturated RBF Gram matrix, where the two estimators coincide.
   principle: >-
-    Form the linear, RBF, polynomial or sigmoid Gram matrix of calibration rows, centre it, and fit SIMPLS
-    in Gram coordinates. Predict from each query's kernel similarities to the retained calibration rows.
+    By default, form the linear, RBF, polynomial or sigmoid Gram matrix of calibration rows, centre it,
+    and fit SIMPLS in Gram coordinates. Predict from each query's kernel similarities to the retained
+    calibration rows. The rchemo profile instead fits PLS2 to the column-centred Gram matrix and deflates
+    its cross-covariance with the response.
   mathematics: >-
     For $n$ training rows and $K_{ij}=k(x_i,x_j)$, set $H=I-\mathbf1\mathbf1^\top/n$ and fit the dual
     coefficient matrix $A$ to $K_c=HKH$. Add the training response mean to the training-centred cross-kernel
@@ -766,8 +768,7 @@ models.pls.kernel:
     respectively. Here $c_0$ is the kernel offset and $d$ the polynomial degree.
   quantitative: true
   parameters:
-    profile: Use the native double-centered Gram matrix or the rchemo column-centered Gram
-      matrix with an SVD PLS2 score fit.
+    profile: Use the native double-centred Gram SIMPLS fit or the rchemo column-centred Gram PLS2 fit.
     n_components: Number of latent components extracted (k).
     gamma: >-
       Kernel coefficient used by the nonlinear kernels. A zero value uses the reciprocal predictor count.
@@ -778,9 +779,16 @@ models.pls.kernel:
     Sijmen de Jong (1993). *SIMPLS: An alternative approach to partial least squares regression*. Chemometrics
     and Intelligent Laboratory Systems 18(3), 251–263. https://doi.org/10.1016/0169-7439(93)85002-X.
   reference_notes: >-
-    profile=rchemo only. It uses column-centered Gram PLS2. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.
+    The primary comparison uses R rchemo 0.1-4 `dkplsr` with uniform weights and `profile=rchemo`
+    on the generic `models.pls.kernel` regressor, exposed as `n4m.roles.KernelPLS` in Python.
+    Compute $b_0=\bar{Y}-\bar{K}B$ first and add it after computing $K_{query}B$ on the uncentred
+    query Gram matrix. Keeping the two products separate reproduces the package's cancellation
+    in the saturated sigmoid cases. The double-centred SIMPLS default has no directly verified
+    primary. The fastpls 0.1.0 secondary is unqualified because its source build failed.
   validation: >-
-    22/24 strict passes. Saturated seed-91 sigmoid k=2/k=3 have maximum absolute discrepancies 2.2110e-12 and 1.1724e-11. The reference forms an intercept separately and subtracts large terms in prediction. Native predictions agree with the extended-precision PLS2 control within budget. The design-Gram conditioning rule does not apply to truncated supervised latent scores.
+    All 24 held-out CLI cells pass at elementwise atol 1e-12 + rtol 1e-10. Across two
+    50 × 14 calibration designs, four kernels and one to three components, the maximum
+    absolute difference is 8.41283e-12 and maximum relative difference is 1.91210e-10.
 
 models.pls.kernel_rosipal_trejo:
   purpose: Calibrate possibly nonlinear spectral responses using iterated latent scores in kernel space.

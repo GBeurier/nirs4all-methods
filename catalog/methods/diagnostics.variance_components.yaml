@@ -44,10 +44,18 @@ parity:
       operation: "qualify"
       kind: "independent_reference"
       reference: "VCA::remlVCA 1.5.2."
-      scenario: "One-way random groups, residual SD interval from the same package at 95%. Three measured balanced interior designs with 6, 8 and 13 groups."
-      output: "Between- and within-group variance, ICC and residual SD limits. The published BOBYQA fit differs from native REML."
-      metric: "0/3 strict passes. Maximum absolute 3.12516e-5 and relative 4.86364e-7 across the measured fields. Elementwise atol 1e-12 + rtol 1e-10."
+      scenario: "Three balanced interior random-intercept designs with 6, 8 and 13 groups. VCA 1.5.2 uses stock BOBYQA through lme4 2.0.1 and minqa 1.2.8."
+      output: "Between- and within-group variance, ICC and 95% residual SD limits from VCAinference."
+      metric: "0/3 strict passes and 3/3 equivalent-at-optimum warnings at the unchanged elementwise budget of atol 1e-12 + rtol 1e-10. Maximum absolute 3.12516e-5, relative 4.86364e-7, variance score infinity norm 1.64101e-4 and log-likelihood difference 4.63630e-13."
       test: "benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic"
+    - id: "vca_balanced_anova_secondary"
+      operation: "qualify"
+      kind: "independent_reference"
+      reference: "VCA::anovaVCA and VCAinference 1.5.2."
+      scenario: "The same three balanced one-way designs, with both variance estimates positive."
+      output: "Between- and within-group variance, ICC and 95% residual SD limits."
+      metric: "3/3 strict passes within atol 1e-12 + rtol 1e-10. Maximum absolute 4.948e-13 and relative 6.467e-12."
+      test: "benchmarks/cross_binding/tests/test_published_diagnostics.py:test_anova_balanced_secondary"
   fixtures: []
   divergence_id: null
   tolerances: []
@@ -70,9 +78,10 @@ notes: |
   A nonnegative derivative at zero makes zero a boundary candidate. An interior ratio may
   still yield a higher restricted likelihood.
   Return chi-square within-group standard deviation intervals, balanced exact F ICC intervals and
-  cluster-bootstrap percentile intervals where requested. VCA REML exceeds the strict budget on the balanced fixtures. VCA ANOVA agrees on balanced interior groups. lme4 2.0.1 BOBYQA is
-  equivalent at the optimum on two REML fixtures under the declared 3.42e-9 absolute warning,
-  gated by score and likelihood checks.
+  cluster-bootstrap percentile intervals where requested. VCA REML is equivalent at the optimum on three
+  balanced interior fixtures under declared field bounds and per-band score and likelihood checks.
+  VCA ANOVA agrees at the strict budget on those fixtures. The tuned lme4 2.0.1 BOBYQA secondary
+  has its own two-fixture optimum warning.
 c_surface:
   - "n4m_stats_variance_components_intervals"
   - "n4m_stats_variance_components_reml"

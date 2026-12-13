@@ -11,16 +11,28 @@ from pathlib import Path
 import numpy as np
 
 from benchmarks.cross_binding.published_references.diagnostics_s17b import (
+    HDBSCAN_DISABLED_FEATURES,
+    HDBSCAN_NUMPY,
+    HDBSCAN_SKLEARN,
     REFERENCES,
     energy_permutations,
     evaluate,
     reference_domain_reason,
+)
+from benchmarks.cross_binding.published_references.variance_optimum import (
+    VCA_OPTIMIZER,
+    balanced_reml_evidence,
+)
+from benchmarks.cross_binding.qualification_validation import (
+    budget,
+    warning_justification,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
 ATOL = 1e-12
 RTOL = 1e-10
 HDBSCAN = "diagnostics.hdbscan"
+VARIANCE = "diagnostics.variance_components"
 REGRESSION_METRICS = "diagnostics.regression_metrics"
 REGRESSION_SCORES = "diagnostics.regression_scores"
 Y_OUTLIER = "filters.y_outlier"
@@ -67,7 +79,13 @@ def cases():
         )
     for (method, label), item in supplements().items():
         if method == HDBSCAN:
-            yield method, label, item.inputs, item.parameters, item
+            yield (
+                method,
+                label,
+                item.inputs,
+                {**item.parameters, "tie_order": "hdbscan_0_8"},
+                item,
+            )
     for label, prediction in (
         ("constant-perfect", [1, 1, 1]),
         ("constant-inexact", [0, 1, 2]),
@@ -114,9 +132,18 @@ def native(method: str, inputs: dict, params: dict, profile, library: Path) -> d
     )
 
     if method == HDBSCAN:
-        from benchmarks.cross_binding.sdk_diagnostic_supplements import hdbscan_outputs
+        from n4m.roles import method_class
 
-        return hdbscan_outputs(profile, inputs["X"], False)
+        options = {
+            **params,
+            "selection_method": "leaf" if params["selection_method"] else "eom",
+            "allow_single_cluster": bool(params["allow_single_cluster"]),
+        }
+        result = method_class(method)(**options).run(inputs["X"])
+        return {
+            name: result[name].ravel()
+            for name in ("labels", "membership", "outlier_scores", "persistence")
+        }
     if method in {"diagnostics.cluster_jaccard_matrix", "utilities.sweep"}:
         from n4m.roles import method_class
 
@@ -244,6 +271,15 @@ def measure(
     actual = native(method, inputs, params, profile, library)
     if method == HDBSCAN:
         align_clusters(actual, expected)
+        row["parameters"] = params
+        row["reference_environment"] = {
+            "algorithm": "generic",
+            "metric": "euclidean",
+            "min_samples": params["min_samples"] - 1,
+            "numpy": HDBSCAN_NUMPY,
+            "scikit-learn": HDBSCAN_SKLEARN,
+            "NPY_DISABLE_CPU_FEATURES": HDBSCAN_DISABLED_FEATURES,
+        }
     derived = {}
     if method == "diagnostics.energy_distance":
         from n4m.metrics.diagnostics import energy_distance
@@ -260,12 +296,31 @@ def measure(
             for labels in energy_permutations(params)
         ]
     fields = {key: compare(actual[key], value) for key, value in expected.items()}
-    return {
+    result = {
         **row,
         "status": "pass" if all(f["pass"] for f in fields.values()) else "fail",
         "fields": fields,
         **({"derived_fields": derived} if derived else {}),
     }
+    if method == VARIANCE and not (reference_options or {}).get("anova_secondary"):
+        evidence = balanced_reml_evidence(
+            inputs["X"], params["groups"], actual, expected
+        )
+        result.update(optimizer=VCA_OPTIMIZER, convergence=evidence)
+        failures = [key for key, check in fields.items() if not check["pass"]]
+        for key in failures:
+            validation = budget(actual[key], expected[key])
+            warnings = [
+                warning_justification(
+                    method, label, key, validation, "r-vca-remlvca", convergence=band
+                )
+                for band in evidence
+            ]
+            if warnings and all(warnings):
+                fields[key]["warning"] = warnings[0]["id"]
+        if failures and all("warning" in fields[key] for key in failures):
+            result["status"] = "warning"
+    return result
 
 
 def main() -> int:

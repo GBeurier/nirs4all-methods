@@ -6,11 +6,16 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
+
+HDBSCAN_NUMPY = "2.4.6"
+HDBSCAN_SKLEARN = "1.9.1"
+HDBSCAN_DISABLED_FEATURES = "X86_V3,X86_V4,AVX512_ICL,AVX512_SPR"
 
 
 @dataclass(frozen=True)
@@ -76,10 +81,50 @@ def group_means(x: np.ndarray, params: dict) -> dict:
 
 
 def hdbscan(x: np.ndarray, params: dict) -> dict:
+    # NumPy dispatches its unstable argsort at import time. Use the published
+    # package in a fresh process with its scalar sort selected explicitly.
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from benchmarks.cross_binding.published_references.diagnostics_s17b "
+                "import hdbscan_scalar_worker; hdbscan_scalar_worker()"
+            ),
+        ],
+        input=json.dumps({"x": x.tolist(), "params": params}),
+        text=True,
+        capture_output=True,
+        timeout=120,
+        check=False,
+        env={**os.environ, "NPY_DISABLE_CPU_FEATURES": HDBSCAN_DISABLED_FEATURES},
+    )
+    if result.returncode:
+        raise RuntimeError(f"hdbscan scalar reference failed: {result.stderr.strip()}")
+    return {key: np.asarray(value) for key, value in json.loads(result.stdout).items()}
+
+
+def hdbscan_scalar_worker() -> None:
+    from numpy._core._multiarray_umath import __cpu_features__
+
+    if np.__version__ != HDBSCAN_NUMPY or __cpu_features__.get("X86_V3", True):
+        raise RuntimeError(
+            f"The reference requires NumPy {HDBSCAN_NUMPY} with scalar x86 argsort"
+        )
+    if version("scikit-learn") != HDBSCAN_SKLEARN:
+        raise RuntimeError(f"The reference requires scikit-learn {HDBSCAN_SKLEARN}")
+    request = json.load(sys.stdin)
+    output = hdbscan_fit(np.asarray(request["x"]), request["params"])
+    # Preserve the dtype of nonempty cluster labels across transport.
+    json.dump({key: value.tolist() for key, value in output.items()}, sys.stdout)
+
+
+def hdbscan_fit(x: np.ndarray, params: dict) -> dict:
     from hdbscan import HDBSCAN
 
     fit = HDBSCAN(
         algorithm="generic",
+        metric="euclidean",
         min_cluster_size=params["min_cluster_size"],
         min_samples=params["min_samples"] - 1,
         cluster_selection_method="leaf" if params["selection_method"] else "eom",
@@ -160,6 +205,8 @@ def r_reference(method: str, inputs: dict, params: dict, *, rscript: str) -> dic
 
 
 def reference_domain_reason(method: str, params: dict) -> str | None:
+    if method == "diagnostics.hdbscan" and params["min_samples"] < 2:
+        return "hdbscan requires at least one other row in the core-distance count"
     if method == "diagnostics.cluster_jaccard_matrix" and any(
         set(params[f"labels_{side}"]) != set(range(params[f"clusters_{side}"]))
         for side in ("a", "b")

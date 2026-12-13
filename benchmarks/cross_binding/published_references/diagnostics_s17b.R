@@ -45,11 +45,16 @@ result <- switch(request$method,
              t2 = prediction$T2[, k])
     },
     "diagnostics.variance_components" = {
+        if (!isTRUE(p$anova_secondary) &&
+            (packageVersion("lme4") != "2.0.1" || packageVersion("minqa") != "1.2.8")) {
+            stop("The VCA REML reference requires lme4 2.0.1 and minqa 1.2.8")
+        }
         group <- factor(p$groups)
         bands <- apply(X, 2L, function(y) {
             fit <- if (isTRUE(p$anova_secondary)) VCA::anovaVCA(y ~ group, data.frame(y, group))
-                   else VCA::remlVCA(y ~ group, data.frame(y, group))
-            intervals <- VCA::VCAinference(fit)
+                   else VCA::remlVCA(y ~ group, data.frame(y, group), VarVC = TRUE,
+                                     quiet = FALSE, order.data = TRUE)
+            intervals <- VCA::VCAinference(fit, alpha = 0.05)
             c(fit$aov.tab[c("group", "error"), "VC"],
               fit$aov.tab["group", "%Total"] / 100,
               as.numeric(intervals$ConfInt$SD$TwoSided["error", c("LCL", "UCL")]))

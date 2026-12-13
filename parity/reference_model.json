@@ -1160,8 +1160,8 @@
     "basis": "authors-code",
     "version": "0.8.44",
     "draws": "deterministic",
-    "domain": "Generic Euclidean HDBSCAN, with min_samples equal to native min_samples minus one. Equivalence is observed for density hierarchies insensitive to order among equal-weight mutual-reachability edges. Broad noise, continuous density gradients and repeated rows can yield order-dependent condensation or extraction.",
-    "provenance": "4/8 strict passes (maximum absolute 5.720e-14 and relative 1.323e-12 among passing cases). Two pure-noise cases, a continuum and duplicate rows retain their measured divergences."
+    "domain": "tie_order=hdbscan_0_8 with hdbscan 0.8.44 algorithm=generic, metric=euclidean, alpha=1 and NumPy 2.4.6 scalar argsort on x86-64. Pass package min_samples = native min_samples - 1 (native count >= 2). The eight measured designs include equal-weight edges and repeated rows. This qualification is scoped to the scalar sort and distance roundoff that preserves the compared outputs.",
+    "provenance": "8/8 strict passes. Maximum absolute 3.35163e-13 and relative 1.41337e-11. Prim starts at row zero and keeps the first candidate on exact ties. NumPy's scalar weight-only indirect introsort orders the resulting edges. SIMD argsort can produce a different permutation of equal weights."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -1591,8 +1591,8 @@
     "version": "1.5.2",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "One-way random groups, residual SD interval from the same package at 95%. Three measured balanced interior designs with 6, 8 and 13 groups.",
-    "provenance": "The published function performs REML through lme4 BOBYQA. The three strict failures remain visible. 0/3 strict passes. Maximum absolute 3.12516e-5 and relative 4.86364e-7 across the measured fields."
+    "domain": "Balanced one-way random-intercept profiles with positive between- and within-group estimates (6x4x3, 8x7x9 and 13x3x5), matching 95% residual SD limits from VCAinference.",
+    "provenance": "0/3 strict passes, 3/3 equivalent-at-optimum warnings. Maximum absolute 3.12516e-5 and relative 4.86364e-7 across the measured fields. Stock lme4 2.0.1 and minqa 1.2.8 BOBYQA (maxfun=10000, npt=3, rhobeg=min(0.95, 0.2*abs(theta_start)), rhoend=1e-6*rhobeg) gives a maximum variance score infinity norm of 1.64101e-4 and log-likelihood difference of 4.63630e-13. VCA exposes no optimizer tolerance."
    },
    "secondaries": [
     {
@@ -1607,7 +1607,8 @@
      "note": "Equivalent at the optimum on the two one-way REML fixtures, with a justified variance/ICC warning, max absolute 3.416e-9. BOBYQA rhobeg=0.2, rhoend=1e-12, maxfun=1e7. Both dense variance score norms <= 1.7e-9; log-likelihood difference <= 1.5e-14.",
      "register_ids": [
       "variance-components-lme4-optimizer"
-     ]
+     ],
+     "version": "2.0.1"
     },
     {
      "id": "r-vca-anovavca-and-vcainference",
@@ -1643,6 +1644,96 @@
      "convergence_limits": {
       "variance_score_inf": 1.7e-09,
       "log_likelihood_delta": 1.5e-14
+     }
+    },
+    {
+     "id": "vca-one-way-reml-optimum-between",
+     "reference_id": "r-vca-remlvca",
+     "profiles": [
+      "balanced-6x4x3",
+      "balanced-8x7x9",
+      "balanced-13x3x5"
+     ],
+     "metrics": [
+      "between_variance"
+     ],
+     "max_abs_diff": 3.13e-05,
+     "evidence": "benchmarks/cross_binding/tests/test_published_diagnostics.py",
+     "convergence_limits": {
+      "variance_score_inf": 0.000165,
+      "log_likelihood_delta": 4.7e-13
+     }
+    },
+    {
+     "id": "vca-one-way-reml-optimum-within",
+     "reference_id": "r-vca-remlvca",
+     "profiles": [
+      "balanced-6x4x3",
+      "balanced-8x7x9",
+      "balanced-13x3x5"
+     ],
+     "metrics": [
+      "within_variance"
+     ],
+     "max_abs_diff": 1.68e-09,
+     "evidence": "benchmarks/cross_binding/tests/test_published_diagnostics.py",
+     "convergence_limits": {
+      "variance_score_inf": 0.000165,
+      "log_likelihood_delta": 4.7e-13
+     }
+    },
+    {
+     "id": "vca-one-way-reml-optimum-icc",
+     "reference_id": "r-vca-remlvca",
+     "profiles": [
+      "balanced-6x4x3",
+      "balanced-8x7x9",
+      "balanced-13x3x5"
+     ],
+     "metrics": [
+      "icc"
+     ],
+     "max_abs_diff": 2.06e-09,
+     "evidence": "benchmarks/cross_binding/tests/test_published_diagnostics.py",
+     "convergence_limits": {
+      "variance_score_inf": 0.000165,
+      "log_likelihood_delta": 4.7e-13
+     }
+    },
+    {
+     "id": "vca-one-way-reml-optimum-sd-lower",
+     "reference_id": "r-vca-remlvca",
+     "profiles": [
+      "balanced-6x4x3",
+      "balanced-8x7x9",
+      "balanced-13x3x5"
+     ],
+     "metrics": [
+      "within_sd_lower"
+     ],
+     "max_abs_diff": 5.92e-09,
+     "evidence": "benchmarks/cross_binding/tests/test_published_diagnostics.py",
+     "convergence_limits": {
+      "variance_score_inf": 0.000165,
+      "log_likelihood_delta": 4.7e-13
+     }
+    },
+    {
+     "id": "vca-one-way-reml-optimum-sd-upper",
+     "reference_id": "r-vca-remlvca",
+     "profiles": [
+      "balanced-6x4x3",
+      "balanced-8x7x9",
+      "balanced-13x3x5"
+     ],
+     "metrics": [
+      "within_sd_upper"
+     ],
+     "max_abs_diff": 1.03e-08,
+     "evidence": "benchmarks/cross_binding/tests/test_published_diagnostics.py",
+     "convergence_limits": {
+      "variance_score_inf": 0.000165,
+      "log_likelihood_delta": 4.7e-13
      }
     }
    ],
@@ -2334,8 +2425,8 @@
     "version": "0.1-4",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "profile=rchemo only. It uses column-centered Gram PLS2. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.",
-    "provenance": "profile=rchemo; nlv=n_components; krbf, kpol or ktanh; match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. The saturated seed-91 sigmoid k=2/k=3 comparisons exceed the strict budget by prediction cancellation in K_query B + intercept. Centered native prediction agrees with the independent long-double PLS2 control within the strict budget."
+    "domain": "profile=rchemo. Uniform-weight, column-centered Gram PLS2 with rchemo's cross-covariance deflation and raw cross-Gram prediction plus the separately computed intercept. Two 50 x 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.",
+    "provenance": "nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpol for polynomial, ktanh for sigmoid. Match gamma, coef0 and degree where applicable. 24/24 strict portable CLI passes, maximum absolute 8.41283e-12 and relative 1.91210e-10. The separately rounded intercept and query product reproduce dkplsr's evaluation order for saturated sigmoid cases."
    },
    "secondaries": [
     {

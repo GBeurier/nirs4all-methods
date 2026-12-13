@@ -52,19 +52,19 @@ Current implementation: [cpp/src/core/kernel_pls.cpp](https://github.com/GBeurie
 ## Qualification
 
 Primary reference: rchemo::dkplsr 0.1-4.
-profile=rchemo only. It uses column-centered Gram PLS2. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.
+profile=rchemo. Uniform-weight, column-centered Gram PLS2 with rchemo's cross-covariance deflation and raw cross-Gram prediction plus the separately computed intercept. Two 50 x 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.
 
 [Package source or manual](https://github.com/cran/rchemo/blob/0.1-4/R/dkplsr.R)
 
-profile=rchemo; nlv=n_components; krbf, kpol or ktanh; match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. The saturated seed-91 sigmoid k=2/k=3 comparisons exceed the strict budget by prediction cancellation in K_query B + intercept. Centered native prediction agrees with the independent long-double PLS2 control within the strict budget.
+nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpol for polynomial, ktanh for sigmoid. Match gamma, coef0 and degree where applicable. 24/24 strict portable CLI passes, maximum absolute 8.41283e-12 and relative 1.91210e-10. The separately rounded intercept and query product reproduce dkplsr's evaluation order for saturated sigmoid cases.
 
 - Secondary: fastpls.PLS(method='kernelpls') 0.1.0 (`unqualified`).
   The PyPI source uses SIMPLS on the centered Gram design for nonlinear kernels. The linear branch fits SIMPLS directly on predictors. The Python 0.1.0 source build failed while compiling ambiguous reference_gemm overloads; no numerical comparison was executed.
 
-profile=rchemo only. It uses column-centered Gram PLS2. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.
-Held-out predictions. Retain all measured failures.
+profile=rchemo fits uniform-weight, column-centered Gram PLS2 by cross-covariance deflation. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families.
+Held-out predictions using the raw query Gram matrix product plus the separately computed intercept.
 
-22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10.
+24/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.41283e-12 and relative 1.91210e-10.
 `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
 
 
