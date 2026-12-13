@@ -714,6 +714,7 @@ def configure_comparison(app, docs):
             raise ValueError(f"{len(routes)} standalone route comparisons remain open on the shared fixtures")
     inventory = validation_inventory(views.get("predict", {"methods": []}), reports, matrix, routes)
     anchor_details = None
+    landing_details = None
     campaign_recipes = {}
     timing_reviews = {}
     recipe_root = os.environ.get("N4M_CAMPAIGN_RECIPE_DIR")
@@ -724,6 +725,20 @@ def configure_comparison(app, docs):
         if campaign.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
             timing_reviews = read_reviews(docs / "benchmarks" / CATEGORY_TIMINGS)
         cards, anchor_details = build_catalog(docs, methods.values(), timing_reviews, sdk_pending=True)
+        if campaign.is_file():
+            # The catalogue browses the archived campaign in both modes. Keep the
+            # current qualification views on their existing SDK update policy.
+            landing_cards, landing_details = build_catalog(docs, methods.values(), {}, browse_archive=True)
+            verdict_fields = ("status", "evidence", "notes", "study", "verdict_summary", "reference_discrepancy_ids")
+            for card in cards:
+                archived_card = landing_details[card["id"]]["method"]
+                for field in verdict_fields:
+                    if field in card:
+                        archived_card[field] = card[field]
+                    else:
+                        archived_card.pop(field, None)
+            app.config.html_context["landing_catalog"] = landing_cards
+            app.config.html_context["landing_families"] = catalog_families(landing_cards)
         if recipe_root:
             campaign_recipes = _link_campaign_recipes(anchor_details, Path(recipe_root))
         app.config.html_context["anchored_catalog"] = cards
@@ -818,6 +833,8 @@ def configure_comparison(app, docs):
         _stage_ui(package, out)
         if anchor_details is not None:
             publish_details(out, anchor_details)
+            if landing_details is not None:
+                publish_details(out, landing_details, directory_name="catalogue-campaign")
             if campaign_recipes:
                 recipe_dir = out / "anchored-campaign" / "recipes"
                 recipe_dir.mkdir(exist_ok=True)

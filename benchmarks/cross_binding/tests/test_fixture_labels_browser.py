@@ -53,6 +53,48 @@ def open_method(browser, published, method, **options):
     return page
 
 
+def test_catalogue_scores_open_run_charts_and_tables(browser, published):
+    from playwright.sync_api import expect
+
+    page = browser.new_page(viewport={"width": 1280, "height": 900})
+    try:
+        page.goto(f"{published}/")
+        expect(page).to_have_title("Method catalog · nirs4all-methods")
+        expect(page.get_by_role("navigation", name="Primary").get_by_role("link")).to_have_text(
+            ["Catalogue", "Matrix", "Reference problems", "Protocol", "Documentation"]
+        )
+        page.get_by_label("Sort", exact=True).select_option("speed-cli")
+        ratios = page.locator(".n4c-family").first.locator('article[data-speed-cli]:not([data-speed-cli=""])').evaluate_all(
+            "cards => cards.map(card => Number(card.dataset.speedCli))"
+        )
+        assert len(ratios) > 1 and ratios == sorted(ratios, reverse=True)
+        page.get_by_role("searchbox", name="Search methods").fill("preprocessing.scatter.snv")
+        card = page.locator('[data-algo="preprocessing.scatter.snv"]')
+        expect(card).to_be_visible()
+        dialog = page.locator("#catalog-results")
+        details = dialog.frame_locator("iframe")
+        for mode, label in (("cli", "CLI"), ("sdk", "n4a")):
+            score = card.locator(f'[data-catalog-score][href$="mode={mode}"]')
+            score.focus()
+            page.keyboard.press("Enter")
+            expect(dialog).to_be_visible()
+            expect(details.locator(".method-result-chart")).to_be_visible()
+            expect(details.locator("#method-result-comparison-table table")).to_be_visible()
+            mode_filter = details.locator(f'#method-result-mode button[data-value="{mode}"]')
+            expect(mode_filter).to_have_attribute("aria-pressed", "true")
+            expect(dialog.get_by_role("heading")).to_contain_text(f"{label} run comparisons")
+            mode_filter.press("Escape")
+            expect(dialog).to_be_hidden()
+            expect(score).to_be_focused()
+
+        documentation = card.locator(".method-link")
+        destination = documentation.get_attribute("href")
+        documentation.click()
+        expect(page).to_have_url(f"{published}/{destination}")
+    finally:
+        page.close()
+
+
 @pytest.mark.parametrize("method", [
     "preprocessing.scatter.snv",
     "models.pls.pls_regression",

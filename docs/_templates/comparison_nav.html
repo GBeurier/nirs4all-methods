@@ -1,8 +1,7 @@
-<nav class="methods-nav" aria-label="Primary">
-  <a href="{{ pathto('methods/index') }}"{% if catalogue_article or method_article %} aria-current="{{ 'page' if catalogue_article else 'true' }}"{% endif %}>Catalogue</a>
+<nav class="{{ 'site-nav' if is_landing else 'methods-nav' }}" aria-label="Primary">
+  <a href="{{ pathto('index') }}"{% if pagename == 'index' %} aria-current="page"{% elif catalogue_article or method_article %} aria-current="true"{% endif %}>Catalogue</a>
   <a href="{{ pathto('validation') }}"{% if pagename == 'validation' %} aria-current="page"{% elif nav_active in ['catalog', 'details', 'replay'] %} aria-current="true"{% endif %}>Matrix</a>
+  <a href="{{ pathto('divergence-register') }}"{% if pagename == 'divergence-register' %} aria-current="page"{% endif %}>Reference problems</a>
   <a href="{{ pathto('benchmarks/protocol') }}"{% if pagename == 'benchmarks/protocol' %} aria-current="page"{% endif %}>Protocol</a>
-  <a href="{{ pathto('divergence-register') }}"{% if pagename == 'divergence-register' %} aria-current="page"{% endif %}>Divergences</a>
   <a href="{{ pathto('about') }}"{% if pagename == 'about' %} aria-current="page"{% elif pagename and pagename.startswith('intro/') %} aria-current="true"{% endif %}>Documentation</a>
-  <a href="{{ pathto('developer') }}"{% if developer_article %} aria-current="{{ 'page' if pagename == 'developer' else 'true' }}"{% endif %}>Developer</a>
 </nav>

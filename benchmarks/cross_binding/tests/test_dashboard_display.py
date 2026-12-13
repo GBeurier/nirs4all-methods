@@ -46,7 +46,8 @@ def test_served_comparison_browser(published):
         home = response.read()
     with urlopen(f"{published}/matrix.html") as response:
         catalog_page = response.read()
-    has_campaign = b'id="method-comparison"' in home
+    # Older published snapshots use their own campaign controls and qualification data.
+    has_campaign = b'id="method-comparison"' in home and b'id="catalog-results"' not in home
     has_receipts = b'value="predict"' in home
     for path in ("bench-data.json", "comparison-archive.json"):
         with pytest.raises(HTTPError, match="404"):

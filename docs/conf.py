@@ -140,7 +140,7 @@ templates_path = ["_templates"]
 
 
 html_additional_pages = {
-    "index": "home.html",
+    "index": "comparison.html",
     "divergence-register": "divergence_register.html",
     "benchmarks/methodology": "protocol_redirect.html",
     "matrix": "comparison.html",

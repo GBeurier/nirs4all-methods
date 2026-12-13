@@ -16,6 +16,9 @@
     const selectionBar = root.querySelector("#method-result-selection");
     const assets = root.dataset.assets;
     const query = new URL(location.href).searchParams;
+    const fromCatalogue = query.get("view") === "catalogue" && root.dataset.catalogueRoot;
+    const embedded = fromCatalogue && query.get("embedded") === "1" && window.parent !== window;
+    document.body.classList.toggle("n4c-embedded-results", Boolean(embedded));
     const method = query.get("method");
     const MODES = { cli: "CLI", sdk: "n4a" };
     let chart;
@@ -104,12 +107,13 @@
 
     try {
         if (!method || !/^[a-z0-9_.-]+$/i.test(method)) throw new Error("Choose a method from the catalog.");
-        const evidence = `${root.dataset.root}${encodeURIComponent(method)}.json?v=${root.dataset.revision}`;
+        const evidenceRoot = fromCatalogue || root.dataset.root;
+        const evidence = `${evidenceRoot}${encodeURIComponent(method)}.json?v=${root.dataset.revision}`;
         const response = await fetch(evidence);
         if (!response.ok) throw new Error("No current campaign record was found for this method.");
         const data = await response.json();
         const card = data.method;
-        if (card.timing_review === "sampled") {
+        if (card.timing_review === "sampled" || fromCatalogue) {
             const download = root.querySelector("#method-result-timing-download");
             download.href = evidence;
             download.hidden = false;
@@ -134,7 +138,7 @@
             pairsByReference.get(key).push(pair);
         }
         for (const row of rows) {
-            if (row.type !== "reference") continue;
+            if (row.type !== "reference" && !(fromCatalogue && row.implementation.role === "reference")) continue;
             row.pairs = pairsByReference.get(JSON.stringify([row.mode, row.fixture, row.fixture_sha256, row.implementation.id])) || [];
             row.hasTimingPair = row.pairs.length > 0;
         }
@@ -309,7 +313,8 @@
         content.hidden = false;
         render();
         if (!rows.length && !unpaired.length) status.textContent = "Matched C++ runs are pending for this method.";
-        if (mode.value) runSection.scrollIntoView({ block: "start" });
+        if (fromCatalogue) root.querySelector("#method-result-comparison-table").open = true;
+        if (mode.value && !embedded) runSection.scrollIntoView({ block: "start" });
 
         function select(ids, fromChart) {
             picked = new Set(ids);
@@ -751,7 +756,7 @@
         const reference = root.querySelector("#method-result-reference");
         const ref = card.reference_display;
         if (ref) {
-            const description = tip(`Primary reference, which gives the verdict: ${ref.full}`);
+            const description = tip(`${card.archived_reference ? "Archived reference" : "Primary reference, which gives the verdict"}: ${ref.full}`);
             const library = [ref.icon ? null : ref.language, ref.library].filter(Boolean).join(" · ");
             reference.innerHTML = `<span class="n4c-vs">vs</span>${icon(ref.icon, ref.language)}<span class="n4c-ident-text">`
                 + (library ? `<span class="n4c-pkg">${escape(library)}</span>` : "")
@@ -805,12 +810,12 @@
             }
             return `<div class="n4c-mode${empty}">`
                 + `<span class="n4c-mode-label">${modeIcon}${label}</span>`
-                + (card.original ? '<span class="n4c-mode-none">No published reference</span>'
+                + (card.original && !card.archived_reference ? '<span class="n4c-mode-none">No published reference</span>'
                     : `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>${escape(score.relative_display ?? score.delta_display ?? "—")}</b></span>`
                     + `<span class="n4c-time">${HOURGLASS}<span class="n4c-sr">Time ratio</span> ${escape(timingRatio + timingLabel)}</span>`)
                 + (operator && score.speed_display ? `<small class="n4c-mode-metric">${escape(score.speed_display)} pipeline</small>` : "")
                 + (operator && !score.speed_display && score.reference_calls_only ? '<small class="n4c-mode-metric">Absolute pipeline times</small>' : "")
-                + (card.timing_review === "historical" && score.count ? '<small class="n4c-mode-metric">Timing review pending</small>' : "")
+                + (!fromCatalogue && card.timing_review === "historical" && score.count ? '<small class="n4c-mode-metric">Timing review pending</small>' : "")
                 + (score.timing_reference ? `<small class="n4c-mode-metric">Timed against ${escape(score.timing_reference)}</small>` : "")
                 + (score.metric ? `<small class="n4c-mode-metric">${escape(score.relative_metric ?? score.metric)} · ${score.count} fixture${score.count === 1 ? "" : "s"}</small>` : "")
                 + (score.relative_excluded ? `<small class="n4c-mode-metric">${score.relative_excluded} near-zero reference${score.relative_excluded === 1 ? "" : "s"}${score.relative_display ? " excluded" : ""}</small>` : "")

@@ -16,6 +16,7 @@ from comparison_inventory import BINDING_VALIDATION_ROUTES
 
 from benchmarks.cross_binding import fixture_domain, method_verdict, reference_model
 from benchmarks.cross_binding.campaign_binding_matrix import MATRIX_SCHEMA
+from benchmarks.cross_binding.category_timing_receipts import ABSOLUTE_QUALIFICATION_REFERENCES
 from benchmarks.cross_binding.category_timing_receipts import (
     cli_spread as reviewed_cli_spread,
 )
@@ -446,13 +447,20 @@ def _historical_verdicts(scope):
     return scope
 
 
-def _load_campaign(path):
+def _load_campaign(path, *, browse_archive=False):
     """Scopes in the reference model, and the modes published as pending."""
     if not path.is_file():
         return [], {}
     raw = gzip.decompress(path.read_bytes()) if path.suffix == ".gz" else path.read_bytes()
     data = json.loads(raw)
     if data["schema"] in LEGACY_VERSIONS:
+        if browse_archive:
+            return [
+                _historical_verdicts(reference_model.qualify_scope_identities(
+                    scope, legacy=True, preserve_retired_controls=True,
+                ))
+                for scope in data["scopes"]
+            ], {}
         return [_historical_verdicts(reference_model.upgrade_scope(scope)) for scope in data["scopes"]], {}
     if data["schema"] != VERSION:
         raise ValueError(f"Unsupported measurement schema in {path}")
@@ -1082,7 +1090,7 @@ def _coverage_gaps(rows, cases, original, method, pending=()):
                 }
 
 
-def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
+def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_archive=False):
     from catalog_loader import load_methods
     from validation_panels import reference_results
 
@@ -1097,7 +1105,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
             timing_reviews, campaign.read_bytes(), (docs / "benchmarks" / SDK_TIMINGS).read_bytes(),
         )
     groups = defaultdict(list)
-    scopes, pending = _load_campaign(campaign)
+    scopes, pending = _load_campaign(campaign, browse_archive=browse_archive)
     if sdk_pending:
         pending = {**pending, "sdk": "SDK update"}
     for case in scopes:
@@ -1120,12 +1128,16 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
         identifier = method["id"]
         declaration = declarations[identifier]
         cases = groups[identifier]
+        cli_runs = [run for case in cases for run in case["runs"] if run["mode"] == "cli"]
         counts = Counter(
             _reference(run, identifier)
-            for case in cases
-            for run in case["runs"]
-            if run["mode"] == "cli" and run.get("reference_role") == "primary"
+            for run in cli_runs if run.get("reference_role") == reference_model.PRIMARY
         )
+        if browse_archive:
+            counts = Counter(
+                _reference(run, identifier)
+                for run in cli_runs if run.get("recorded_reference_role") == "reference"
+            ) or counts
         canonical = (
             REFERENCE_CHOICES.get(identifier)
             if len(counts) > 1
@@ -1177,8 +1189,31 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
                 if row["status"] == "warning" and row.get("reason") in WARNING_EXPLANATIONS:
                     row["explanation"] = WARNING_EXPLANATIONS[row["reason"]]
                 rows.append(row)
+        score_rows = [row for row in rows if row["relation"] == reference_model.PRIMARY]
         matched_review = identifier.partition(".")[0] in reviewed
-        if matched_review:
+        if browse_archive and canonical:
+            # Use the archived operand for the headline measurement. Its current
+            # classification stays on the detailed row and never supplies a verdict.
+            archived_rows = [
+                {**row, "left": row["right"], "right": row["left"], "relation": reference_model.PRIMARY,
+                 "status": row.get("recorded_status", row["status"])}
+                for row in rows if row["relation"] in {reference_model.SECONDARY, reference_model.UNQUALIFIED}
+                and row["left"].get("recorded_reference_role") == "reference"
+            ]
+            timing_rows = score_rows + archived_rows
+            score_rows = [row for row in timing_rows if _reference(row["right"], identifier) == canonical]
+            absolute_reference = ABSOLUTE_QUALIFICATION_REFERENCES.get(identifier)
+            if absolute_reference and canonical[1] == absolute_reference[0]:
+                sdk_pairs, cli_pairs = [], {}
+            else:
+                sdk_pairs = _sdk_timing_pairs(identifier, cases, canonical, timings, operator_timings, augmentation_timings)
+                cli_pairs = _cli_timing_pairs(identifier, timing_rows, cli_timings, cases=cases)
+                selected_pairs = {
+                    (row["fixture"], row["fixture_sha256"], row["left"]["id"], row["right"]["id"])
+                    for row in score_rows if row["mode"] == "cli"
+                }
+                cli_pairs = {key: pair for key, pair in cli_pairs.items() if key in selected_pairs}
+        elif matched_review:
             sdk_pairs = _reviewed_sdk_pairs(identifier, cases, canonical, reviewed_sdk)
             cli_pairs = _cli_timing_pairs(identifier, rows, reviewed_cli, reviewed=True, cases=cases)
         elif identifier.startswith("augmentation."):
@@ -1193,8 +1228,8 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
             mode: _stats(
                 [
                     row
-                    for row in rows
-                    if row["mode"] == mode and row["relation"] == "primary"
+                    for row in score_rows
+                    if row["mode"] == mode
                 ],
                 identifier,
                 [pair["ratio"] for pair in sdk_pairs if pair["ratio"] is not None] if mode == "sdk" else cli_ratios,
@@ -1257,8 +1292,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
         for mode, reason in pending.items():
             modes[mode] = {**modes[mode], "pending": PENDING_LABEL.format(reason=reason)}
         versions = sorted({
-            row["right"]["version"] for row in rows
-            if row["relation"] == "primary" and row["right"].get("version")
+            row["right"]["version"] for row in score_rows if row["right"].get("version")
         })
         card = {
             **method,
@@ -1278,6 +1312,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
             )),
             "study": None,
             "reference": canonical,
+            **({"archived_reference": True} if browse_archive and canonical else {}),
             "status": status,
             "evidence": evidence if declared_primary else None,
             "original": original,
@@ -1405,8 +1440,8 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False):
     return catalog, details
 
 
-def publish_details(out, details):
-    directory = out / "anchored-campaign"
+def publish_details(out, details, *, directory_name="anchored-campaign"):
+    directory = out / directory_name
     directory.mkdir(exist_ok=True)
     for method, data in details.items():
         (directory / f"{method}.json").write_text(

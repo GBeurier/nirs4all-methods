@@ -17,7 +17,7 @@
 </head><body>
 <a class="skip" href="#method-results">Skip to the run details</a>
 {% set nav_active = 'details' %}{% include 'site_header.html' %}
-<main class="shell n4c-details" id="method-results" data-root="{{ pathto('_static', 1) }}/anchored-campaign/" data-revision="{{ anchored_cache_key }}" data-assets="{{ pathto('_static/comparison-ui', 1) }}/" data-catalog="{{ pathto('matrix') }}" data-matrix="{{ pathto('validation') }}"{% if anchored_download %} data-download="{{ pathto('_static/anchored-campaign/measurements.json.gz', 1) }}"{% endif %}>
+<main class="shell n4c-details" id="method-results" data-root="{{ pathto('_static', 1) }}/anchored-campaign/"{% if landing_catalog %} data-catalogue-root="{{ pathto('_static', 1) }}/catalogue-campaign/"{% endif %} data-revision="{{ anchored_cache_key }}" data-assets="{{ pathto('_static/comparison-ui', 1) }}/" data-catalog="{{ pathto('index') }}" data-matrix="{{ pathto('validation') }}"{% if anchored_download %} data-download="{{ pathto('_static/anchored-campaign/measurements.json.gz', 1) }}"{% endif %}>
   <nav class="n4c-crumbs" aria-label="Breadcrumb"><a href="{{ pathto('methods/index') }}">Catalog</a><span aria-hidden="true">›</span><a id="method-result-family" href="{{ pathto('methods/index') }}">Method</a><span aria-hidden="true">›</span><span id="method-result-crumb" aria-current="page">Run details</span></nav>
   <section class="n4c-hero n4c-method-hero" aria-labelledby="method-result-title">
     <div class="n4c-method-main">
