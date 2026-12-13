@@ -79,7 +79,7 @@ One-dimensional VisuShrink with symmetric extension, an explicit feasible level 
 
 profile=skimage; method=VisuShrink; level=wavelet_levels; family=wavelet; matched threshold mode. 12/12 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 7.10543e-15 and relative 5.44398e-16.
 
-- Secondary: wden R2026b (`unqualified`). Universal soft threshold with the finest detail noise estimate. MATLAB Wavelet Toolbox was not available for execution.
+- Secondary: wden R2026b (`unqualified`). Universal soft threshold with the finest detail noise estimate. Measurement gap on the S24 host because MATLAB R2026b with Wavelet Toolbox is unavailable.
   No live numerical comparison recorded.
 
 Three spectral widths, Haar, db4, sym4 and coif1, two decomposition levels and soft thresholding.

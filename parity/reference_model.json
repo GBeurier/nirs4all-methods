@@ -1226,7 +1226,8 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "Training-set LOF on data without tied k-distances (n_neighbors = minPts - 1): three designs agree to 9e-16. With tied k-distances (a 9 x 9 lattice) the factors differ by up to 4e-2; dbscan::lof has no novelty mode, so novelty scoring is not covered.",
+     "domain": "Training profile dbscan, complete finite rows, Euclidean distance, and n_neighbors = minPts - 1. The neighborhood includes every k-distance tie.",
+     "register_ids": ["lof-dbscan-k-distance-ties"],
      "note": "dbscan 1.3.0, lof(X, minPts = n_neighbors + 1), Euclidean. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
     }
    ]
@@ -4274,8 +4275,9 @@
      "evidence": "registry",
      "status": "unqualified",
      "draws": "deterministic",
-     "domain": "Universal soft threshold with the finest detail noise estimate. MATLAB Wavelet Toolbox was not available for execution.",
-     "note": "No live numerical comparison recorded."
+     "domain": "Universal soft threshold with the finest detail noise estimate. Measurement gap on the S24 host because MATLAB R2026b with Wavelet Toolbox is unavailable.",
+     "note": "No live numerical comparison recorded.",
+     "register_ids": ["wavelet-wden-matlab-runtime-gap"]
     }
    ],
    "retired_composed_references": [
@@ -5131,7 +5133,7 @@
    "stochastic": false,
    "primary": {
     "id": "python-prospectr-kenstone-with-canonicalized-initial-pair",
-    "language": "Python",
+    "language": "R",
     "implementation": "prospectr::kenStone with canonicalized initial pair",
     "basis": "established-package",
     "draws": "deterministic"
@@ -5178,6 +5180,7 @@
     "id": "r-twinning-twin",
     "language": "R",
     "implementation": "twinning::twin",
+    "match": ["twinning::twin with shared starting row"],
     "version": "1.1",
     "basis": "authors-code",
     "draws": "injection-required",

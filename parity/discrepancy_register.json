@@ -2,6 +2,108 @@
  "schema": "nirs4all-methods.discrepancy-register.v1",
  "description": "Differences between published implementations, their cited procedures, and native profiles, with internal SDK entries identified separately. Announced records whether the specific behavior is disclosed at the checked documentation location. Compatibility records the tested native options or domain; a compatibility requirement describes any remaining gaps.",
  "entries": [
+ {
+  "id": "lof-dbscan-k-distance-ties",
+  "method_id": "diagnostics.local_density",
+  "implementation_kind": "third-party",
+  "implementation": {
+   "package": "dbscan",
+   "version": "1.3.0",
+   "function": "dbscan::lof",
+   "language": "R"
+  },
+  "reference_id": "r-dbscan-lof",
+  "cited_paper": "https://doi.org/10.1145/335191.335388",
+  "aspect": "Neighbor selection at the k-distance boundary",
+  "nature": "algorithmic-choice",
+  "announced": false,
+  "announcement": "The lof help documents that minPts includes the point itself and that duplicate points with an undefined density ratio receive 1. The tied-boundary behavior follows the LOF implementation. https://search.r-project.org/CRAN/refmans/dbscan/html/lof.html",
+  "paper_rule": "The LOF neighborhood includes all non-self observations at or within the k-distance.",
+  "implemented_rule": "The dbscan matrix route agrees with its distance-matrix route, which includes all ties. The fixed-k scikit-learn profile uses exactly k neighbors.",
+  "native_compatibility": {
+   "profile": "dbscan",
+   "mode": "training"
+  },
+  "compatibility_status": "reproducible-on-domain",
+  "compatibility_requirement": "Complete finite training rows, Euclidean distance, and n_neighbors = minPts - 1. The generic result uses its numerical-status field for nonfinite outputs.",
+   "magnitude": "The fixed-k profile differs by up to 0.04357526277857815 on the 81-row lattice at k=5. The package's matrix and distance-matrix calls are identical on this fixture. All four training cases pass with the dbscan profile, maximum absolute error 6.66e-16.",
+  "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <directory> --only diagnostics.local_density"
+ },
+ {
+  "id": "linear-shap-conditional-background",
+  "method_id": "diagnostics.explain.linear_shap",
+  "implementation_kind": "third-party",
+  "implementation": {
+   "package": "shap",
+   "version": "0.51.0",
+   "function": "LinearExplainer(feature_perturbation='correlation_dependent')",
+   "language": "Python"
+  },
+  "cited_paper": "https://doi.org/10.48550/arXiv.1705.07874",
+  "aspect": "Conditional and interventional background models",
+  "nature": "algorithmic-choice",
+  "announced": true,
+  "announcement": "The LinearExplainer API documents both background models and describes sampling for conditional attributions. https://shap.readthedocs.io/en/latest/generated/shap.LinearExplainer.html",
+  "paper_rule": "Interventional linear SHAP uses each coefficient times its feature's displacement from the background mean.",
+  "implemented_rule": "The correlation-dependent option distributes attribution using conditional background expectations and estimates that transform by sampling.",
+  "native_compatibility": null,
+  "compatibility_status": "distinct-method",
+  "compatibility_requirement": "The declared primary uses the package's interventional option. Conditional attribution uses a different background model.",
+  "magnitude": "On the S24 correlation-dependent probe, the attribution maximum absolute difference was 0.9974584792184008 and relative RMS difference was 0.29710297556609816. Expected values agreed exactly.",
+  "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <directory> --only diagnostics.explain.linear_shap"
+ },
+ {
+  "id": "wavelet-wden-matlab-runtime-gap",
+  "method_id": "preprocessing.wavelets.wavelet_denoise",
+  "implementation_kind": "third-party",
+  "implementation": {
+   "package": "Wavelet Toolbox",
+   "version": "R2026b",
+   "function": "wden",
+   "language": "MATLAB"
+  },
+  "reference_id": "matlab-wden",
+  "cited_paper": "https://doi.org/10.1093/biomet/81.3.425",
+  "aspect": "Live measurement of the universal soft-threshold profile",
+  "nature": "measurement-gap",
+  "announced": true,
+  "announcement": "The Wavelet Toolbox reference documents wden and the sqtwolog, s and sln arguments. https://www.mathworks.com/help/wavelet/ref/wden.html",
+  "paper_rule": "The measured profile calls for universal soft thresholding with a noise estimate from the finest detail coefficients.",
+  "implemented_rule": "MATLAB wden exposes the threshold selector, soft or hard thresholding, and the noise rescaling mode as separate arguments.",
+  "native_compatibility": null,
+  "compatibility_status": "measurement-gap",
+  "compatibility_requirement": "Run the stock MATLAB R2026b Wavelet Toolbox callable on the matched campaign fixture with CAMPAIGN_MATLAB configured.",
+  "magnitude": "The required MATLAB runtime was unavailable on the S24 host. No discrepancy magnitude was measured.",
+  "reproduction": "campaign-v2/run_cli.sh --full --lane current-matlab --samples 5 --jobs 6"
+ },
+ {
+  "id": "airpls-pybaselines-endpoint-profile",
+  "method_id": "preprocessing.baselines.airpls",
+  "implementation_kind": "third-party",
+  "implementation": {
+   "package": "pybaselines",
+   "version": "1.2.1",
+   "function": "Baseline.airpls",
+   "language": "Python"
+  },
+  "reference_id": "python-pybaselines-baseline-airpls",
+  "cited_paper": "https://doi.org/10.1039/B922045C",
+  "aspect": "Endpoint weights and early termination",
+  "nature": "algorithmic-choice",
+  "announced": false,
+  "announcement": "The public API documents normalize_weights and cites Zhang et al. It does not specify the exponent cap or early return on fewer than two negative residuals. https://pybaselines.readthedocs.io/en/stable/generated/api/pybaselines.Baseline.airpls.html",
+  "paper_rule": "The authors' MATLAB implementation exposes an endpoint override through wep and p. The positive-weight support controls whether the updated Whittaker system has sufficient rank.",
+  "implemented_rule": "pybaselines uses negative-residual weights without the MATLAB endpoint override, caps the iteration multiplier at 50, and returns the last fitted baseline if fewer than two negative residuals remain.",
+  "native_compatibility": {
+   "edge_fraction": 0.0,
+   "edge_weight": 0.0,
+   "difference_order": 2
+  },
+  "compatibility_status": "reproducible-on-domain",
+  "compatibility_requirement": "Use the declared zero-endpoint profile on converging rows with nonsingular systems. The last-baseline fallback on underdetermined systems is specific to the secondary.",
+  "magnitude": "On the three S24 archived scenarios with the native default endpoint weights, matched lambda 4000, 50 iterations and tolerance 0.001, maximum absolute errors were 2.284930691444801 (normal tall), 0.005437543985728377 (reflectance wide), and 2.3301951927409035 (heavy square).",
+  "reproduction": "campaign-v2/run_cli.sh --full --lane archived-spectra --samples 5 --jobs 6"
+ },
   {
    "id": "boosting-pls-mboost-weak-learner",
    "method_id": "models.ensembles.componentwise_boosting",
