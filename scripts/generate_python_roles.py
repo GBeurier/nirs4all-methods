@@ -21,6 +21,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Importable as scripts.generate_python_roles (tests) and runnable as a script.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from legacy_selectors import legacy_selectors
 
 REPO = Path(__file__).resolve().parents[1]
