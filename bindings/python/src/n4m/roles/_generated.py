@@ -6628,6 +6628,49 @@ class Stability(NativeSelector):
         self.seed = seed
 
 
+class SwpaPLS(NativeSelector):
+    """Native ``selection.swpa_pls`` (selector)."""
+
+    _method_id = "selection.swpa_pls"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_components": "int",
+        "n_runs": "int",
+        "window_size": "int",
+        "ratio": "double",
+        "alpha": "double",
+        "profile": "enum",
+        "legacy_selection": "bool",
+        "seed": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "li",
+            "plsvarsel",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        n_components=2,
+        n_runs=1000,
+        window_size=0,
+        ratio=0.75,
+        alpha=0.05,
+        profile="li",
+        legacy_selection=False,
+        seed=0,
+    ) -> None:
+        self.n_components = n_components
+        self.n_runs = n_runs
+        self.window_size = window_size
+        self.ratio = ratio
+        self.alpha = alpha
+        self.profile = profile
+        self.legacy_selection = legacy_selection
+        self.seed = seed
+
+
 class T2(NativeSelector):
     """Native ``selection.t2`` (selector)."""
 
@@ -7478,6 +7521,7 @@ __all__ = [
     "StandardScale",
     "StrayLight",
     "Sweep",
+    "SwpaPLS",
     "SystematicCircular",
     "Temperature",
     "ToAbsorbance",

@@ -264,6 +264,7 @@ rosa
 scars_select
 scientific-references
 selection_enpls_fs
+selection_swpa_pls
 shaving_select
 sipls_select
 so_pls
@@ -486,6 +487,7 @@ wvc_threshold_select
 | [`spa`](spa_select.md) | `n4m.feature_selection.wrapper.spa` | `n4m.feature_selection.wrapper` | C, ref |
 | [`st`](st_select.md) | `n4m.feature_selection.wrapper.st` | `n4m.feature_selection.wrapper` | C, ref |
 | [`stability`](stability_select.md) | `n4m.feature_selection.wrapper.stability` | `n4m.feature_selection.wrapper` | C, ref |
+| [`swpa_pls`](selection_swpa_pls.md) | `n4m.feature_selection.wrapper.swpa_pls` | `n4m.feature_selection.wrapper` | ref |
 | [`t2`](t2_select.md) | `n4m.feature_selection.wrapper.t2` | `n4m.feature_selection.wrapper` | C, ref |
 | [`uve`](uve_select.md) | `n4m.feature_selection.wrapper.uve` | `n4m.feature_selection.wrapper` | C, ref |
 | [`vip_spa`](vip_spa_select.md) | `n4m.feature_selection.wrapper.vip_spa` | `n4m.feature_selection.wrapper` | C, ref |

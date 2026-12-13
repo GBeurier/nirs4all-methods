@@ -64,6 +64,34 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "permutations, with zero-based positions.",
         _REPO + "cpp/src/core/enpls_selection.cpp",
     ),
+    "selection_swpa_pls": _entry(
+        "Subwindow permutation analysis with PLS",
+        "Li, H.-D., Zeng, M.-M., Tan, B.-B., Liang, Y.-Z., Xu, Q.-S. & Cao, D.-S. "
+        "(2010). *Recipe for revealing informative metabolites based on model population analysis*. "
+        "Metabolomics 6(3), 353–361. [DOI](https://doi.org/10.1007/s11306-010-0213-z).",
+        "Sample calibration rows and a feature subwindow independently in each replicate. "
+        "Tune PLS by calibration LOO PRESS, then predict the complementary rows. For each "
+        "sampled feature, shuffle its validation values and record the changed error. "
+        "The Li regression profile uses validation RMSE and a two-sided Mann–Whitney rank-sum "
+        "test with tie and continuity corrections. A selected feature has a positive mean "
+        "error increase and a p-value below alpha.",
+        "Identify predictors whose perturbation repeatedly worsens predictions across sampled "
+        "combinations of bands. Run selection inside training folds.",
+        "One numeric response. The paper demonstrates classification with PLS-LDA. "
+        "The native regression default applies the same screening idea with PLS1 and RMSE. "
+        "plsVarSel 0.10.0 spa_pls is the primary regression reference, with known divergences "
+        "from the Li profile. The authors' libPLS 1.95 spa.m uses PLS-LDA classification "
+        "and is a known-divergence secondary. Features absent from all draws have no evidence.",
+        "Python uses `n4m.roles.method_class('selection.swpa_pls')(...)` and R uses "
+        "`n4m::n4m_constructor('selection.swpa_pls')(...)`. n_components caps latent variables, "
+        "n_runs sets the replicate count, ratio sets the calibration share, window_size sets "
+        "the number of predictors (0 means min(10, p)), alpha sets the strict cutoff and seed "
+        "controls the native stream. profile='plsvarsel' uses paired signed ranks. "
+        "legacy_selection=true additionally replays the package's tail, loss aggregation, "
+        "unvisited p-value and fallback decisions. Each draw group contains row and feature "
+        "permutations followed by one validation-row permutation per sampled column.",
+        _REPO + "cpp/src/core/swpa_selection.cpp",
+    ),
     "mb_pls_standardized_simpls": {
         "title": "Multi-block PLS with standardized SIMPLS",
         "paper": "Westerhuis, J. A., Kourti, T. & MacGregor, J. F. (1998). *Analysis of "

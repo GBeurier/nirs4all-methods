@@ -3,6 +3,127 @@
  "description": "Differences between published implementations, their cited procedures, and native profiles, with internal SDK entries identified separately. Announced records whether the specific behavior is disclosed at the checked documentation location. Compatibility records the tested native options or domain; a compatibility requirement describes any remaining gaps.",
  "entries": [
   {
+   "id": "swpa-plsvarsel-permutation-loss",
+   "method_id": "selection.swpa_pls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "plsVarSel",
+    "version": "0.10.0",
+    "function": "spa_pls",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1007/s11306-010-0213-z",
+   "aspect": "inconsistent baseline and permuted loss",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The help describes variable influence and a threshold. It does not disclose cumulative prediction across component counts. https://cran.r-project.org/web/packages/plsVarSel/refman/plsVarSel.html#spa_pls",
+   "paper_rule": "Compare the original and permuted error of the same model.",
+   "implemented_rule": "The original error uses the selected PLS model; the permuted error sums squares over all coefficient prefixes up to that count. Both are root sums of squares.",
+   "native_compatibility": {
+    "profile": "plsvarsel",
+    "legacy_selection": true
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "reproduction": "benchmarks/cross_binding/tests/test_swpa_pls_reference.py::test_swpa_pls_live_reference",
+   "magnitude": "Three cases match within the combined budget, with maximum absolute error 5.33e-14 and maximum relative error 4.90e-15."
+  },
+  {
+   "id": "swpa-plsvarsel-test-and-direction",
+   "method_id": "selection.swpa_pls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "plsVarSel",
+    "version": "0.10.0",
+    "function": "spa_pls",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1007/s11306-010-0213-z",
+   "aspect": "rank test and reversed alternative",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The help does not specify the test or its tail. https://cran.r-project.org/web/packages/plsVarSel/refman/plsVarSel.html#spa_pls",
+   "paper_rule": "Positive permutation loss is evidence that a feature contributes to prediction. The Li formulation compares the two error distributions.",
+   "implemented_rule": "Wilcoxon signed-rank paired on each fit uses alternative=greater for original minus permuted loss. A small p-value favors a larger original error.",
+   "native_compatibility": {
+    "profile": "plsvarsel",
+    "legacy_selection": true
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "reproduction": "benchmarks/cross_binding/tests/test_swpa_pls_reference.py::test_swpa_pls_live_reference",
+   "magnitude": "Three cases, with maximum absolute p-value error 5.56e-16 and maximum relative p-value error 3.86e-15."
+  },
+  {
+   "id": "swpa-plsvarsel-unvisited-and-fallback",
+   "method_id": "selection.swpa_pls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "plsVarSel",
+    "version": "0.10.0",
+    "function": "spa_pls",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1007/s11306-010-0213-z",
+   "aspect": "zero scores for unsampled variables and decreasing-p fallback",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The help documents a threshold for removing unimportant variables and does not describe the fallback or the initial p-values. https://cran.r-project.org/web/packages/plsVarSel/refman/plsVarSel.html#spa_pls",
+   "paper_rule": "Require evidence that permutation increases prediction error.",
+   "implemented_rule": "Unvisited variables keep p=0; a threshold result of size at most ncomp+1 is replaced by ncomp variables of largest p-value, in decreasing p-value order.",
+   "native_compatibility": {
+    "profile": "plsvarsel",
+    "legacy_selection": true
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "reproduction": "benchmarks/cross_binding/tests/test_swpa_pls_reference.py::test_swpa_pls_live_reference",
+   "magnitude": "The returned supports and their order match in all three live cases."
+  },
+  {
+   "id": "swpa-plsvarsel-loo",
+   "method_id": "selection.swpa_pls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "plsVarSel",
+    "version": "0.10.0",
+    "function": "spa_pls",
+    "language": "R"
+   },
+   "cited_paper": "https://doi.org/10.1007/s11306-010-0213-z",
+   "aspect": "per-window latent component selection",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The package help calls ncomp the number of components without documenting per-window LOO and the window-width cap. https://cran.r-project.org/web/packages/plsVarSel/refman/plsVarSel.html#spa_pls",
+   "paper_rule": "Use a calibrated submodel to compare prediction before and after permutation.",
+   "implemented_rule": "Minimize calibration LOO PRESS over up to min(ncomp, Qv-1) components, also bounded by training-fold size.",
+   "native_compatibility": {
+    "profile": "plsvarsel"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "reproduction": "benchmarks/cross_binding/tests/test_swpa_pls_reference.py::test_swpa_pls_live_reference",
+   "magnitude": "The live test compares the latent component count of each fit."
+  },
+  {
+   "id": "swpa-libpls-classification",
+   "method_id": "selection.swpa_pls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "libPLS",
+    "version": "1.95",
+    "function": "spa.m",
+    "language": "MATLAB / GNU Octave"
+   },
+   "cited_paper": "https://doi.org/10.1007/s11306-010-0213-z",
+   "aspect": "classification objective",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The libPLS PLS-LDA help documents the classification workflow. https://www.libpls.net/help/help_plslda.html",
+   "paper_rule": "Li et al. demonstrate SwPA for class discrimination with PLS-LDA.",
+   "implemented_rule": "spa.m tunes PLS-LDA by CV and evaluates misclassification rates.",
+   "native_compatibility": null,
+   "compatibility_status": "distinct-method",
+   "reproduction": "bindings/octave/libPLS_1.95/spa.m",
+   "magnitude": "Source-level scope difference. The native regression API accepts numeric targets."
+  },
+  {
    "id": "enpls-fs-adjusted-cv",
    "method_id": "selection.enpls_fs",
    "implementation_kind": "third-party",

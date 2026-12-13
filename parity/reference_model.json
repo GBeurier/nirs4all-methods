@@ -4636,6 +4636,39 @@
     "scores"
    ]
   },
+  "selection.swpa_pls": {
+   "stochastic": true,
+   "primary": {
+    "id": "r-plsvarsel-swpa-pls",
+    "language": "R",
+    "implementation": "plsVarSel::spa_pls",
+    "basis": "established-package",
+    "version": "0.10.0",
+    "draws": "injection-required",
+    "domain": "Regression only. Known divergence from the Li default. Stock replay uses profile=plsvarsel and legacy_selection=true.",
+    "provenance": "CRAN plsVarSel 0.10.0 with pls 2.8-5. Record sample() in stock spa_pls and compare support in package order, p-values, component choices and error traces."
+   },
+   "secondaries": [
+    {
+     "id": "octave-libpls-swpa-plslda",
+     "language": "GNU Octave",
+     "implementation": "libPLS::spa.m",
+     "version": "1.95",
+     "match": [],
+     "evidence": "registry",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "divergence": "The authors' libPLS implementation uses PLS-LDA classification error, while selection.swpa_pls fits numeric PLS1 regression.",
+     "register_ids": [
+      "swpa-libpls-classification"
+     ]
+    }
+   ],
+   "selection_outputs": [
+    "selected_set",
+    "scores"
+   ]
+  },
   "selection.t2": {
    "stochastic": false,
    "primary": {

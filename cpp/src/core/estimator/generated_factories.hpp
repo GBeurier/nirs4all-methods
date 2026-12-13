@@ -140,6 +140,7 @@ std::unique_ptr<Adapter> make_select_sipls(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_spa(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_st(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_stability(const MethodSpec& spec);
+std::unique_ptr<Adapter> make_select_swpa_pls(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_t2(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_uve(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_select_variable_rank(const MethodSpec& spec);

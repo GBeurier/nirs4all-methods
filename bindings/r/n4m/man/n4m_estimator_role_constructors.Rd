@@ -228,6 +228,7 @@
 \alias{n4m_spa}
 \alias{n4m_st}
 \alias{n4m_stability}
+\alias{n4m_swpa_pls}
 \alias{n4m_t2}
 \alias{n4m_uve}
 \alias{n4m_variable_select}
@@ -481,6 +482,7 @@ n4m_sipls(n_components = 2L, interval_width = 10L, combination_size = 2L, cv = 3
 n4m_spa(validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE)
 n4m_st(n_components = 5L, shrink = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_segments = 10L, seed = 0L)
 n4m_stability(top_k = NULL, n_components = 2L, pretreatment = "center", n_runs = 1000L, ratio = 0.75, seed = 0L)
+n4m_swpa_pls(n_components = 2L, n_runs = 1000L, window_size = 0L, ratio = 0.75, alpha = 0.05, profile = "li", legacy_selection = FALSE, seed = 0L)
 n4m_t2(n_components = 10L, alpha_thresholds = c(0.2, 0.15, 0.1, 0.05, 0.01), ratio = 0.75, seed = 0L)
 n4m_uve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = -1L, cv = 0L, profile = "centner")
 n4m_variable_select(top_k = NULL, n_components = 2L, rank_method = "vip")
@@ -675,6 +677,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{lam_2}{Native parameter (double); defaults come from the n4m manifest.}
 \item{learning_rate}{Native parameter (double); defaults come from the n4m manifest.}
 \item{left_edge}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{legacy_selection}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{length_scale}{Native parameter (double); defaults come from the n4m manifest.}
 \item{level}{Native parameter (int); defaults come from the n4m manifest.}
 \item{leverage_absolute_threshold}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1188,6 +1191,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_spa}: \code{selection.spa} (selector)
 \item \code{n4m_st}: \code{selection.st} (selector)
 \item \code{n4m_stability}: \code{selection.stability} (selector)
+\item \code{n4m_swpa_pls}: \code{selection.swpa_pls} (selector)
 \item \code{n4m_t2}: \code{selection.t2} (selector)
 \item \code{n4m_uve}: \code{selection.uve} (selector)
 \item \code{n4m_variable_select}: \code{selection.variable_select} (selector)

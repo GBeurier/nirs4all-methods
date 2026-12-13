@@ -42,6 +42,7 @@
 #include "core/vip_spa_selection.hpp"
 #include "core/selection_pls.hpp"
 #include "core/st_selection.hpp"
+#include "core/swpa_selection.hpp"
 #include "core/t2_selection.hpp"
 #include "core/vissa_selection.hpp"
 
@@ -718,6 +719,18 @@ std::unique_ptr<Adapter> make_select_enpls_fs(const MethodSpec&) {
             return core::select_by_enpls(ctx, *in.X, *in.Y, params, draws, out);
         },
         exactly_top_k());
+}
+
+std::unique_ptr<Adapter> make_select_swpa_pls(const MethodSpec&) {
+    return with_draws(
+        [](core::Context& ctx, const Params& p, const FitInputs& in, core::DrawSource& draws,
+           core::MethodResult& out) {
+            const core::SwpaParams params{p.get_int("n_components"), p.get_int("n_runs"),
+                p.get_int("window_size"), p.get_double("ratio"), p.get_double("alpha"),
+                p.get_int("profile") == 1, p.get_bool("legacy_selection")};
+            return core::select_by_swpa(ctx, *in.X, *in.Y, params, draws, out);
+        },
+        {nullptr, {}, true});
 }
 
 std::unique_ptr<Adapter> make_select_cars(const MethodSpec&) {

@@ -1605,6 +1605,15 @@
     ]
   },
   {
+    "id": "selection.swpa_pls",
+    "family": "selection",
+    "page": "selection_swpa_pls",
+    "name": "swpa pls",
+    "seedParameters": [
+      "seed"
+    ]
+  },
+  {
     "id": "selection.t2",
     "family": "selection",
     "page": "t2_select",

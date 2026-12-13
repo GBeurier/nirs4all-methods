@@ -230,6 +230,7 @@
   "selection.spa" = c("selector"),
   "selection.st" = c("selector"),
   "selection.stability" = c("selector"),
+  "selection.swpa_pls" = c("selector"),
   "selection.t2" = c("selector"),
   "selection.uve" = c("selector"),
   "selection.variable_select" = c("selector"),
@@ -484,6 +485,7 @@
   "selection.spa" = "n4m_spa",
   "selection.st" = "n4m_st",
   "selection.stability" = "n4m_stability",
+  "selection.swpa_pls" = "n4m_swpa_pls",
   "selection.t2" = "n4m_t2",
   "selection.uve" = "n4m_uve",
   "selection.variable_select" = "n4m_variable_select",
@@ -1870,6 +1872,12 @@ n4m_st <- function(n_components = 5L, shrink = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0
 #' @export
 n4m_stability <- function(top_k = NULL, n_components = 2L, pretreatment = "center", n_runs = 1000L, ratio = 0.75, seed = 0L) {
   .n4m_estimator("selection.stability", c("selector"), list(top_k = top_k, n_components = n_components, pretreatment = pretreatment, n_runs = n_runs, ratio = ratio, seed = seed))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_swpa_pls <- function(n_components = 2L, n_runs = 1000L, window_size = 0L, ratio = 0.75, alpha = 0.05, profile = "li", legacy_selection = FALSE, seed = 0L) {
+  .n4m_estimator("selection.swpa_pls", c("selector"), list(n_components = n_components, n_runs = n_runs, window_size = window_size, ratio = ratio, alpha = alpha, profile = profile, legacy_selection = legacy_selection, seed = seed))
 }
 
 #' @rdname n4m_estimator_role_constructors

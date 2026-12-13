@@ -46,6 +46,7 @@ add_library(n4m_core OBJECT
     core/enpls_selection.cpp
     core/sipls_selection.cpp
     core/t2_selection.cpp
+    core/swpa_selection.cpp
     core/wvc_selection.cpp
     core/cars_selection.cpp
     core/classification_metrics.cpp

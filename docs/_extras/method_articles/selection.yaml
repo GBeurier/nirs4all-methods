@@ -698,6 +698,55 @@ selection.stability:
 
     The paper eliminates low-stability variables, but no published package implements its cutoff: libPLS returns a ranking only, so the native method keeps a declared `top_k` of the largest |mean/sd| rather than a threshold.
 
+selection.swpa_pls:
+  title: Subwindow permutation analysis with PLS
+  purpose: >-
+    Find predictors whose permutation consistently worsens held-out calibration predictions.
+  when_to_use: >-
+    Use for spectra with multiple predictive or interfering bands. Sampling feature
+    subwindows repeatedly lets the same feature compete in different contexts.
+  principle: >-
+    Independently sample a calibration subset and a feature subwindow in each replicate.
+    Use leave-one-out PRESS to tune PLS1 and predict the complementary rows. Permute one
+    included feature at a time in the validation set and predict again. The Li regression
+    adaptation uses a two-sided rank-sum test and requires an increase in mean error.
+    The plsVarSel profile can use paired ranks or replay the package's specific one-sided
+    tail, cumulative permuted loss and selection fallback.
+  mathematics: |-
+    For a validation set $V_r$ in replicate $r$, record
+
+    $$
+    e_r = \sqrt{\frac{1}{|V_r|}\sum_{i\in V_r}(y_i-\widehat y_i)^2}.
+    $$
+
+    Compare $e_r$ with the permuted error $e_{rj}$ across replicates that contain
+    feature $j$. The default uses the continuity-corrected rank sum with ties averaged.
+    Retain $j$ when the rank-sum p-value is below $\alpha$ and $\overline{e_{rj}-e_r}>0$.
+  quantitative: true
+  parameters:
+    n_components: Maximum number of latent components tried per subwindow.
+    n_runs: Number of independently sampled submodels.
+    window_size: Number of sampled features per fit. Zero uses the smaller of ten and the input width.
+    ratio: Fraction of rows sampled for calibration, rounded down.
+    alpha: Strict significance cutoff.
+    profile: Li's comparison of two error distributions or paired signed ranks.
+    legacy_selection: Enable the stock plsVarSel loss, tail, unvisited scores and fallback.
+    seed: Seed for native row, feature and validation permutations.
+  reference_notes: >-
+    Li et al. demonstrate SwPA for class discrimination. The Li default adapts
+    that procedure to numeric PLS1. The primary regression reference is plsVarSel
+    0.10.0 spa_pls, with known divergences reproduced by legacy_selection.
+    The libPLS 1.95 classification implementation is secondary with known divergence.
+  interface_notes: >-
+    Python uses `n4m.roles.method_class("selection.swpa_pls")(...)`.
+    R uses `n4m::n4m_constructor("selection.swpa_pls")(...)`.
+    Each draw group contains row and feature permutations followed by one validation
+    permutation per sampled feature.
+  validation: >-
+    Recorded stock draws qualify the ordered support, component counts, p-values
+    and prediction error traces of the legacy regression profile. Three live cases
+    match with max absolute 5.33e-14 and max relative 4.90e-15.
+
 selection.t2:
   purpose: >-
     Select wavelengths with large score-space contributions while tuning the cutoff by prediction error.

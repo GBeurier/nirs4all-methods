@@ -1,0 +1,100 @@
+catalog_version: 1
+method_id: "selection.swpa_pls"
+family: "selection.wrapper"
+category: "selection"
+subcategory: "wrapper"
+since_abi: "2.29.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/swpa_selection.cpp"
+  - "cpp/src/core/selection_pls.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: "swpa-plsvarsel-permutation-loss"
+  references:
+    - library: "plsVarSel (primary, known divergence from the Li default)"
+      version: "0.10.0"
+      function: "spa_pls"
+      doi_or_url: "https://cran.r-project.org/package=plsVarSel"
+    - library: "libPLS (secondary, known divergence, PLS-LDA)"
+      version: "1.95"
+      function: "spa.m"
+      doi_or_url: "https://doi.org/10.1016/j.chemolab.2018.03.003"
+  tolerances: []
+  profiles:
+    - id: "swpa_plsvarsel_recorded_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "plsVarSel 0.10.0 spa_pls with stock sampled rows, features and validation permutations recorded."
+      scenario: "Numeric responses, perturbed validation columns and both asymptotic and exact signed-rank calculations."
+      output: "Ordered support, p-values, component choices, baseline and perturbed errors."
+      metric: "Exact support order and component choices; floating-point atol 1e-12 plus rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_swpa_pls_reference.py:test_swpa_pls_live_reference"
+bench:
+  bench_id: "selection.swpa_pls"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "Li, H.-D., Zeng, M.-M., Tan, B.-B., Liang, Y.-Z., Xu, Q.-S. & Cao, D.-S. (2010). Recipe for revealing informative metabolites based on model population analysis. Metabolomics 6(3), 353-361. https://doi.org/10.1007/s11306-010-0213-z"
+notes: |
+  Sample rows and feature subwindows repeatedly. Fit a PLS1 calibration on each
+  subwindow and compare held-out prediction errors before and after independently
+  permuting each sampled feature. The Li profile uses the two-sample rank-sum
+  test and requires a positive mean loss increase. This is the regression
+  adaptation of the paper's PLS-LDA procedure. The plsvarsel profile uses
+  paired signed ranks. Setting legacy_selection=true additionally matches
+  plsVarSel's cumulative permuted loss, reverse one-sided alternative, unvisited
+  p-values of zero and decreasing-p fallback. Use this flag for stock replay.
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "select_swpa_pls"
+  roles: "[selector]"
+  state: "selection"
+  inputs:
+    y: "required"
+    draws: "optional"
+  params:
+    - name: "n_components"
+      type: "int"
+      default: 2
+      min: 1
+    - name: "n_runs"
+      type: "int"
+      default: 1000
+      min: 1
+    - name: "window_size"
+      type: "int"
+      default: 0
+      min: 0
+    - name: "ratio"
+      type: "double"
+      default: 0.75
+      min: 0.0
+      max: 1.0
+    - name: "alpha"
+      type: "double"
+      default: 0.05
+      min: 0.0
+      max: 1.0
+    - name: "profile"
+      type: "enum"
+      default: "li"
+      choices: "[li, plsvarsel]"
+    - name: "legacy_selection"
+      type: "bool"
+      default: false
+    - name: "seed"
+      type: "int"
+      default: 0
+      min: 0
+fq_name: "n4m.feature_selection.wrapper.swpa_pls"
+leaf: "swpa_pls"
+legacy_ids:
+  - "selection.swpa_pls"
+namespace: "feature_selection.wrapper"
