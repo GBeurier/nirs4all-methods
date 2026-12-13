@@ -12,30 +12,22 @@ headers:
   - "cpp/include/n4m/feature_selection.h"
 parity:
   fixtures: []
-  divergence_id: null
+  divergence_id: "ipls-mdatools-forward-component-path"
   references:
-    - library: "iToolbox (Nørgaard)"
-      version: "ucph-chemometrics/iToolbox 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, SHA-256 pinned"
-      function: "ipls.m, GNU Octave 10.3"
-      doi_or_url: "https://github.com/ucph-chemometrics/iToolbox"
+    - library: "mdatools"
+      version: "0.15.0"
+      function: "mdatools::ipls(method='forward')"
+      doi_or_url: "https://mda.tools/docs/ipls.html"
   tolerances: []
   profiles:
-    - id: "itoolbox_ipls_v1"
-      operation: "fit"
-      kind: "independent_reference"
-      reference: "Nørgaard's published iToolbox ipls.m (commit 6ee2d3f0, files pinned by SHA-256, read locally because the repository carries no license) in GNU Octave 10.3, mean-centred X, manual contiguous segments."
-      scenario: "All 31 seeded band designs of the selector lane, two profiles each: 1 or 2 fixed components, 3 or 4 contiguous folds, windows of 5 or 8 columns at a step equal to the component count, passed to ipls.m as manual interval limits."
-      output: "Selected variables, RMSECV of every window at the fixed component count, best RMSECV, window start and index."
-      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
-      test: "benchmarks/cross_binding/tests/test_selector_itoolbox_published.py:test_itoolbox_primary"
-    - id: "live_exhaustive_oracle_v1"
+    - id: "audited_published_v1"
       operation: "select"
       kind: "independent_reference"
-      reference: "Independent exhaustive NumPy and scikit-learn PLSRegression window scan with calibration-fold centering."
-      scenario: "Seeded binary64 designs scan every fixed-width window with a step of one and two. One uses the default contiguous three-fold plan, one an explicit array-split plan with unequal folds and one two components over wide windows."
-      output: "Selected window start, selected column indices and the pooled held-out RMSE of every window."
-      metric: "Exact indices and window start; each pooled RMSE has atol=1e-8 and rtol=1e-8."
-      test: "bindings/python/tests/test_selection_interval_select_role.py:test_interval_select_role_matches_exhaustive_sklearn_window_scan"
+      reference: "mdatools::ipls(method='forward')"
+      scenario: "profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options."
+      output: "Selected variables, interval path and CV outputs."
+      metric: "64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14. Elementwise atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_mdatools_intervals.py:test_mdatools_interval_search"
 bench:
   bench_id: "selection.interval_select"
   registry_entry: null
@@ -44,10 +36,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000). *Interval Partial Least-Squares Regression (iPLS): A Comparative Chemometric Study with an Example from Near-Infrared Spectroscopy*. Applied Spectroscopy 54(3), 413–419. DOI [10.1366/0003702001949500](https://doi.org/10.1366/0003702001949500)."
-notes: |
-  The default `profile=itoolbox` scans complete contiguous windows with centred, unscaled SIMPLS at a fixed component count. The `mdatools` profile greedily adds windows and treats the full model as a diagnostic only. Local fits retain duplicate columns from overlapping windows, while exported support is unique.
-
-  The primary iToolbox `ipls.m` in GNU Octave 10.3 matched all 62 cases. For R mdatools 0.15.0 `ipls(method="forward")`, use `profile=mdatools` with one response, matched folds and explicit sliding windows. Match `component_selection` to `ncomp.selcrit`, `max_steps` to `int.niter` and `full_path` to `full`. These three controls apply only in the mdatools profile. All 62 archived cells and 16 control cells passed for selected variables, intervals, component counts and RMSE trajectories.
+notes: "Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.\n\n64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14."
 c_surface: "none"
 estimator:
   kind: "estimator"

@@ -1,7 +1,7 @@
 # `pso_select` — PSO-PLS — Particle Swarm Optimisation
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (pyswarms 1.3.0 BinaryPSO)
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -41,11 +41,21 @@ Binary PSO has no global-optimum guarantee and can overfit the queried folds; ma
 
 ### Implementation
 
-`cpp/src/core/pso_selection.cpp`. Primary reference: PySwarms 1.3.0 `discrete.BinaryPSO` with a ring neighbourhood spanning the swarm. Its recorded draws are replayed through the `draws` fit input, broadcasting position uniforms across particles. Selected variables and RMSECV agree within the budget on masks that never trigger repair. The n4m repair extension reports `n_repairs` and has a separate test.
+The selector scores each mask by PLS CV RMSE. The fitted result exposes the count of minimum-size repairs.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/pso_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pso_selection.cpp).
+
+## Qualification
+
+No published implementation verified. BinaryPSO supplies an optimizer. The former adapter implements the PLS cross-validation objective, mask scoring and penalties.
+
+Two particles, zero inertia and acceleration, with injected draws forcing empty masks.
+Exact repaired support [1, 4] and four repairs.
+
+The native witness checks the stated analytic or limiting prediction through the public binding.
+`benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_pso_minimum_size_repair`
 
 
 ### API and bindings
@@ -73,9 +83,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — pyswarms 1.3.0 BinaryPSO (Python, established-package): PySwarms 1.3.0 discrete.BinaryPSO (Ring neighbourhood spanning the swarm). Qualification covers masks with at least n_components active features throughout; the n4m minimum-size repair is tested separately. The package position uniforms are repeated per particle when replaying the recorded draws.. Native output compared with the recorded reference draws injected.
-
-- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_pso_pyswarms`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- Qualification is declared in the method's qualification section.
 
 :::
 

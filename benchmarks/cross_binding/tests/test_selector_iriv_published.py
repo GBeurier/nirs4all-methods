@@ -1,10 +1,4 @@
-"""IRIV against the authors' libPLS 1.95 iriv.m, with its draws injected.
-
-Every harness cell runs the traced iriv.m in Octave with randperm recorded and
-the native fit on the same records; the selection and every trace must agree
-within atol 1e-12 + rtol 1e-10. Skips when Octave or the native library is
-absent.
-"""
+"""Live IRIV qualification against public outputs of unchanged libPLS 1.95."""
 
 from __future__ import annotations
 
@@ -31,14 +25,6 @@ def _native() -> None:
         pytest.skip(f"native library {LIBRARY} not built")
     os.environ["N4M_LIB_PATH"] = str(LIBRARY.resolve())
     sys.path.insert(0, str(q.REPO / "bindings" / "python" / "src"))
-
-
-def test_traced_source_only_adds_statements() -> None:
-    original = (q.LIBPLS / "iriv.m").read_text().split("\n")
-    traced = libpls_iriv.traced_source(q.LIBPLS).split("\n")
-    renamed = [line.replace("iriv_traced(", "iriv(", 1) for line in traced]
-    it = iter(renamed)
-    assert all(any(line == other for other in it) for line in original)
 
 
 @pytest.mark.skipif(shutil.which(q.OCTAVE) is None, reason="Octave not installed")

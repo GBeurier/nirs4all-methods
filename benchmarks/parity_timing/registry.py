@@ -6206,13 +6206,7 @@ METHODS: list[MethodSpec] = [
                       "n_iterations": 12, "w": 0.729,
                       "c1": 1.494, "c2": 1.494, "v_max": 4.0,
                       "seed": 42},
-        python_reference=None,
-        r_reference=None,
-        paper_only=(
-            "Qualified out of band against PySwarms 1.3.0 BinaryPSO with recorded draws on the domain without repair: "
-            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
-            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
-        ),
+        paper_only="No published implementation verified for the PLS selector. Native fixed draws exercise minimum-size repair.",
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -6539,13 +6533,7 @@ METHODS: list[MethodSpec] = [
                 rank_method=0, top_k=kw["top_k"])),
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "top_k": 10},
-        python_reference=None,
-        # Wold VIP on the loading weights W, for every solver (the SIMPLS
-        # selector role included).
-        r_reference=lambda **kw: _VipKernelRankReference(kw["n_components"], kw["top_k"]),
-        extra_references=(("plsvarsel", (lambda **kw: _PlsVipRankReference(
-            n_components=kw["n_components"], top_k=kw["top_k"])
-            if _R_HAS.get("plsVarSel", False) else None)),),
+        paper_only="Stock auswahl.VIP is qualified by the direct selector harness.",
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -6559,11 +6547,7 @@ METHODS: list[MethodSpec] = [
                 rank_method=1, top_k=kw["top_k"])),
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "top_k": 10},
-        python_reference=None,
-        r_reference=lambda **kw: _PlsCoefRankReference(kw["n_components"], kw["top_k"]),
-        extra_references=(("plsvarsel", lambda **kw: _PlsRcRankReference(
-            n_components=kw["n_components"], top_k=kw["top_k"])
-            if _R_HAS.get("plsVarSel", False) else None),),
+        paper_only="No published implementation verified for coefficient-based top-k selection.",
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -6577,11 +6561,7 @@ METHODS: list[MethodSpec] = [
                 rank_method=2, top_k=kw["top_k"])),
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "top_k": 10},
-        python_reference=None,
-        r_reference=lambda **kw: _SelectivityRatioPlsReference(kw["n_components"], kw["top_k"]),
-        extra_references=(("plsvarsel", lambda **kw: _PlsSrRankReference(
-            n_components=kw["n_components"], top_k=kw["top_k"])
-            if _R_HAS.get("plsVarSel", False) else None),),
+        paper_only="No published implementation verified for selectivity-ratio top-k selection.",
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -6592,20 +6572,9 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "interval_width": 5,
                       "interval_step": 2},
-        python_reference=None,
-        r_reference=lambda **kw: _FixedWindowPlsReference(
-            n_components=kw["n_components"],
-            interval_width=kw["interval_width"],
-            interval_step=kw["interval_step"]),
-        extra_references=(("mdatools", lambda **kw: _IplsForwardReference(
-            n_components=kw["n_components"],
-            interval_width=kw["interval_width"],
-            interval_step=kw["interval_step"])
-            if _R_HAS.get("mdatools", False) else None),),
+        paper_only="Stock mdatools::ipls forward selection is qualified by selector_references.mdatools_ipls.",
         prediction_key="mask",
         rmse_rel_tol=1e-6,
-        notes=("Select one fixed-width window by pooled CV prediction error. "
-               "R pls supplies independent SIMPLS fits on the same folds."),
     ),
     MethodSpec(
         name="bipls_select",
@@ -6614,13 +6583,7 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "n_intervals": 8,
                       "min_intervals": 1},
-        python_reference=None,
-        r_reference=None,
-        paper_only=(
-            "Qualified out of band against the authors' MATLAB iToolbox bipls.m under Octave "
-            "(benchmarks/cross_binding/selector_references/itoolbox.py); parity and timings in the "
-            "anchored campaign through benchmarks/cross_binding/selector_published_campaign.py."
-        ),
+        paper_only="Stock mdatools::ipls backward selection is qualified by selector_references.mdatools_ipls.",
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -6819,12 +6782,7 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_wvc_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "top_k": 10},
-        python_reference=None,
-        r_reference=lambda **kw: _WvcScoresPlsReference(
-            kw["n_components"], kw.get("normalize", True), top_k=kw["top_k"]),
-        extra_references=(("plsvarsel", lambda **kw: _WvcPlsReference(
-            n_components=kw["n_components"], top_k=kw["top_k"])
-            if _R_HAS.get("plsVarSel", False) else None),),
+        paper_only="No published implementation verified for the top-k selector. A closed-form one-component WVC fit qualifies native selection.",
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -6913,13 +6871,7 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4,
                       "shrink": np.arange(1, 10) / 10.0,
                       "n_segments": 10, "seed": 11},
-        python_reference=None,
-        r_reference=None,
-        paper_only=(
-            "Qualified out of band against R plsVarSel 0.10 stpls with recorded draws: "
-            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
-            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
-        ),
+        paper_only="No published implementation verified for the joint PRESS grid minimizer and final support.",
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),

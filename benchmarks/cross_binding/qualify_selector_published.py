@@ -35,7 +35,6 @@ seeded band designs. These fits do not use draw injection.
 from __future__ import annotations
 
 import argparse
-import contextlib
 import json
 import os
 import shutil
@@ -220,6 +219,7 @@ def run_octave(
     prepare=None,
     *,
     stock_vissa=False,
+    timeout=None,
 ) -> dict:
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -254,6 +254,7 @@ def run_octave(
             capture_output=True,
             text=True,
             env=_octave_env(),
+            timeout=timeout,
         )
         out = json.loads(dst.read_text())
         if TIME_REPEATS:
@@ -279,6 +280,7 @@ def run_octave(
                 capture_output=True,
                 text=True,
                 env=_octave_env(),
+                timeout=timeout,
             )
             out["elapsed_ms"] = json.loads(dst.read_text())["elapsed_ms"]
         else:
@@ -381,140 +383,11 @@ def run_vissa(X, y, params, seed):
     return out
 
 
-@contextlib.contextmanager
-def numpy_recorder():
-    """Wrap numpy.random's legacy functions; record their return values."""
-    calls: list[tuple[str, np.ndarray]] = []
-    names = (
-        "randint",
-        "random_sample",
-        "uniform",
-        "rand",
-        "randn",
-        "normal",
-        "permutation",
-    )
-    saved = {name: getattr(np.random, name) for name in names}
-    depth = [0]
-
-    def wrap(name, fn):
-        def inner(*args, **kwargs):
-            depth[0] += 1
-            try:
-                value = fn(*args, **kwargs)
-            finally:
-                depth[0] -= 1
-            if depth[0] == 0:
-                calls.append((name, np.asarray(value, float).reshape(-1)))
-            return value
-
-        return inner
-
-    for name, fn in saved.items():
-        setattr(np.random, name, wrap(name, fn))
-    try:
-        yield calls
-    finally:
-        for name, fn in saved.items():
-            setattr(np.random, name, fn)
-
-
 def contiguous_folds(n: int, k: int) -> np.ndarray:
     """The role layer's fold rule: fold of row i is min(i // max(1, n // k), k - 1)."""
     k = n if k == 0 else k
     size = max(1, n // k)
     return np.minimum(np.arange(n) // size, k - 1)
-
-
-def pls_cv_rmse(X, y, folds, n_components) -> float:
-    """CV RMSE of centred PLS1 (scikit-learn NIPALS, unscaled) over the folds."""
-    from sklearn.cross_decomposition import PLSRegression
-
-    pred = np.zeros_like(y, dtype=float)
-    for f in np.unique(folds):
-        te, tr = folds == f, folds != f
-        model = PLSRegression(n_components=n_components, scale=False).fit(X[tr], y[tr])
-        pred[te] = model.predict(X[te]).reshape(-1)
-    return float(np.sqrt(np.mean((pred - y) ** 2)))
-
-
-def run_pyswarms(X, y, params: dict, seed: int) -> dict:
-    """pyswarms.discrete.BinaryPSO, global best (Ring over the whole swarm)."""
-    import pyswarms
-    import pyswarms.discrete as ps
-
-    folds = contiguous_folds(len(y), params["cv"])
-    k = params["n_components"]
-
-    short_position = False
-
-    def cost(particles):
-        nonlocal short_position
-        out = np.empty(len(particles))
-        for i, mask in enumerate(particles):
-            idx = np.flatnonzero(mask)
-            short_position |= idx.size < k
-            out[i] = 1e300 if idx.size < k else pls_cv_rmse(X[:, idx], y, folds, k)
-        return out
-
-    np.random.seed(seed)
-    vmax = params["v_max"]
-    with numpy_recorder() as calls:
-        opt = ps.BinaryPSO(
-            n_particles=params["n_swarm"],
-            dimensions=X.shape[1],
-            options={
-                "c1": params["c1"],
-                "c2": params["c2"],
-                "w": params["w"],
-                "k": params["n_swarm"],
-                "p": 2,
-            },
-            velocity_clamp=(-vmax, vmax),
-        )
-        _best_cost, best_pos = opt.optimize(
-            cost, iters=params["n_iterations"] + 1, verbose=False
-        )
-    n, d = params["n_swarm"], X.shape[1]
-    # The base and BinaryPSO constructors both reset the swarm: the second
-    # create_swarm (randint positions, random_sample velocities) is the one used.
-    calls = calls[2:]
-    kinds = [c[0] for c in calls]
-    # create_swarm: randint (positions), random_sample (velocities); each
-    # iteration: uniform r1, uniform r2, random_sample (d values shared by all
-    # particles, broadcast to the native per-particle record); the update
-    # after the last evaluation is not used.
-    expected = ["randint", "random_sample"] + [
-        "uniform",
-        "uniform",
-        "random_sample",
-    ] * (params["n_iterations"] + 1)
-    if kinds != expected:
-        raise RuntimeError(f"unexpected pyswarms random calls: {kinds[:8]}...")
-    records = [calls[0][1], calls[1][1]]
-    for t in range(params["n_iterations"]):
-        r1, r2, u = (calls[2 + 3 * t + j][1] for j in range(3))
-        records += [r1, r2, np.tile(u, n)]
-    costs = np.asarray(opt.cost_history, float)
-    if short_position:
-        raise RuntimeError(
-            "a pyswarms position fell below n_components (outside the domain)"
-        )
-    return {
-        "result": {
-            "selected": np.flatnonzero(best_pos).tolist(),
-            "best_rmse": costs.tolist(),
-        },
-        "records": records,
-        "versions": {"pyswarms": pyswarms.__version__},
-        "n_particles": n,
-        "dimensions": d,
-    }
-
-
-# --------------------------------------------------------------------------
-# Native side
-# --------------------------------------------------------------------------
 
 
 def fit_selector(role: str, params: dict, X, y, **fit_params):
@@ -668,28 +541,6 @@ def plsvarsel_cases():
         {"n_components": 4, "n_iterations": 10, "threshold": 0.4, "scale": True},
         ipw,
         [(30, 20)],
-    )
-    st = [("press", "cv_press"), ("coef", "coefficients")]
-    yield from mk(
-        "st",
-        "ST",
-        {"n_components": 4, "shrink": [0.1, 0.3, 0.5, 0.7], "n_segments": 5},
-        st,
-        [(40, 30)],
-    )
-    yield from mk(
-        "st",
-        "ST",
-        {"n_components": 2, "shrink": [0.0, 0.5, 0.95], "n_segments": 10},
-        st,
-        [(40, 30)],
-    )
-    yield from mk(
-        "st",
-        "ST",
-        {"n_components": 8, "shrink": [0.2], "n_segments": 3},
-        st,
-        [(25, 40)],
     )
 
 
@@ -846,31 +697,6 @@ def mcuve_cases():
         )
 
 
-def pso_cases():
-    base = {
-        "n_components": 2,
-        "n_swarm": 8,
-        "n_iterations": 8,
-        "w": 0.729,
-        "c1": 1.494,
-        "c2": 1.494,
-        "v_max": 4.0,
-        "cv": 3,
-    }
-    for i, shape in enumerate([(40, 30), (36, 24)]):
-        yield Case(
-            "selection.pso",
-            "pyswarms 1.3.0 BinaryPSO (primary)",
-            "PSO",
-            base,
-            base,
-            run_pyswarms,
-            [("best_rmse", "best_rmse_by_iteration")],
-            300 + i,
-            shape,
-        )
-
-
 def published_octave_cases():
     ga = {
         "autoscaling": 2,
@@ -968,7 +794,6 @@ def all_cases():
     from benchmarks.cross_binding.selector_references import libpls_iriv
 
     yield from libpls_iriv.cases(sys.modules[__name__])
-    yield from pso_cases()
 
 
 def _values(value) -> list:
@@ -1139,6 +964,7 @@ def main() -> int:
             deterministic,
             itoolbox,
             libpls_irf,
+            mdatools_ipls,
             plsvarsel_selectors,
             spa,
         )
@@ -1146,7 +972,8 @@ def main() -> int:
         lane = sys.modules[__name__]
         selected_cases = [
             *deterministic.cases(lane),
-            *itoolbox.cases(lane),
+            *(case for case in itoolbox.cases(lane) if case.method == "selection.sipls"),
+            *mdatools_ipls.campaign_cases(lane),
             *libpls_irf.cases(lane),
             *plsvarsel_selectors.cases(lane),
             *spa.cases(lane),

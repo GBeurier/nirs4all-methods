@@ -54,14 +54,7 @@ run_once <- function() switch(d$method,
     dd$X <- I(X)
     m <- stpls(y ~ X, data = dd, ncomp = p$n_components, shrink = p$shrink,
                validation = "CV", segments = p$n_segments)
-    press <- m$validation$PRESS  # response x component x shrinkage
-    tot <- apply(press, c(2, 3), sum)
-    k <- which.min(tot)
-    a <- (k - 1) %% dim(tot)[1] + 1
-    s <- (k - 1) %/% dim(tot)[1] + 1
-    B <- matrix(m$coefficients[, , a, s], nrow = ncol(X))
-    list(selected = which(apply(B != 0, 1, any)) - 1, press = as.numeric(press),
-         coef = as.numeric(t(B)))
+    list(press = as.numeric(m$validation$PRESS), coef = as.numeric(m$coefficients))
   },
   shaving = {
     # Integer segments: random cvsegments, or the "consecutive" ones when the
@@ -84,18 +77,10 @@ run_once <- function() switch(d$method,
     # the first floor(n ratio) rows of sample(n) calibrate, the others test.
     K <- floor(nrow(X) * p$ratio)
     cal <- sample(nrow(X))[seq_len(K)]
-    .state$charts <- list()
     r <- T2_pls(y[cal], X[cal, , drop = FALSE], y[-cal], X[-cal, , drop = FALSE],
                 ncomp = p$n_components, alpha = p$alpha_thresholds)
-    R <- .state$R
     list(selected = sort(r$mv[["min. error"]]) - 1,
          selected_indices_min_set = sort(r$mv[["min. set"]]) - 1,
-         t2_scores = if (length(.state$charts)) as.numeric(.state$charts[[1]]$t2),
-         ucl_by_alpha = vapply(.state$charts, function(ch) ch$ucl, numeric(1)),
-         rmse_train_by_alpha = if (!is.null(R)) unname(R[, "RMSE train"]),
-         rmse_by_alpha = if (!is.null(R)) unname(R[, "RMSE test"]),
-         components_by_alpha = if (!is.null(R)) unname(R[, "ncomp"]),
-         selected_counts = if (!is.null(R)) unname(R[, "nvar"]),
          best_rmse = r$mR["min. error", "RMSE test"],
          min_set_rmse = r$mR["min. set", "RMSE test"])
   },
@@ -140,9 +125,7 @@ suppressMessages({
         where = asNamespace("stats"))
   trace("bve_pls", exit = quote(.grab(Pg = Pg)), print = FALSE)
   trace("rep_pls", exit = quote(.grab(prob = selection.prob)), print = FALSE)
-  trace("T2_pls", exit = quote(.grab(R = R)), print = FALSE)
-  trace("t2_calc", exit = quote(.state$charts[[length(.state$charts) + 1L]] <- returnValue()),
-        print = FALSE, where = asNamespace("plsVarSel"))
+
 })
 
 set.seed(d$seed)

@@ -1,7 +1,7 @@
 # `bipls_select` — biPLS — Backward Interval PLS
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (iToolbox bipls.m)
+ · _Parity reference_: **published reference, recorded draws** (mdatools::ipls(method='backward'))
 
 ## Description
 
@@ -40,12 +40,7 @@ Greedy deletion cannot recover removed intervals and repeated CV comparison can 
 
 ### Limits and validation
 
-The iToolbox primary matched exact supports and the measured traces on all 62 cases. The
-matched mdatools profile passed all 61 archived replay cells, with maxima 5.88e-15 absolute
-and 9.07e-14 relative. It also passed 16 Wold and early-stop control cells. The replay
-compares selected variables, intervals, component counts and RMSE trajectories. See the [published selector
-protocol](../parity/selector_published_references.md#deterministic-selectors) and the
-<a href="../divergence-register.html#bipls-mdatools-backward-path">mdatools backward search convention</a>.
+64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14.
 
 ### Implementation
 
@@ -53,20 +48,24 @@ The generic selector exposes both profiles. The direct n4m_feature_selection_bip
 entry point exposes the iToolbox path and its removal trace. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/interval_selection.cpp).
 
-To reproduce the primary iToolbox `bipls.m` in GNU Octave 10.3, use `profile=itoolbox`, one
-response, identical folds and explicit equal-interval boundaries and the same minimum
-retained interval count.
-
-To reproduce the R mdatools 0.15.0 `ipls(method='backward')` secondary, use
-`profile=mdatools`, one response, identical folds and explicit matching interval boundaries.
-Match `n_components` to the component cap, `component_selection=minimum` to `ncomp.selcrit='min'`
-or `wold` to `ncomp.selcrit='wold'`, `max_steps` to `int.niter` and `full_path` to `full`. The
-extra controls apply only in the mdatools profile. The full model is a diagnostic only, and
-the first actual removal can win.
+mdatools::ipls(method='backward') 0.15.0. profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options. Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/bipls_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/bipls_selection.cpp).
+
+## Qualification
+
+Primary reference: mdatools::ipls(method='backward') 0.15.0.
+profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.
+
+[Package source or manual](https://mda.tools/docs/ipls.html)
+
+profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.
+Selected variables, interval path and CV outputs.
+
+64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_mdatools_intervals.py:test_mdatools_interval_search`
 
 
 ### API and bindings
@@ -94,11 +93,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — iToolbox bipls.m (GNU Octave, authors-code): Nørgaard's iToolbox bipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3. The native and published calls use the same calibration matrix.
+- 📐 **Primary** — mdatools::ipls(method='backward') (R, established-package): 64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14.. The native and published calls use the same calibration matrix.
 
-- **Secondary** — mdatools 0.15.0 ipls(method = 'backward') (R) · `equivalent-on-domain` · measured in the campaign: Matched folds and explicit equal-interval limits; one response, component rules min and wold, with full traversal or early stopping.
-
-- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_selector_itoolbox_published.py:test_itoolbox_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- **Parity evidence** — 64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_mdatools_intervals.py:test_mdatools_interval_search`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

@@ -4254,40 +4254,28 @@
   "selection.bipls": {
    "stochastic": false,
    "primary": {
-    "id": "matlab-itoolbox-bipls",
-    "language": "GNU Octave",
-    "implementation": "iToolbox bipls.m",
-    "basis": "authors-code",
+    "id": "r-mdatools-bipls",
+    "language": "R",
+    "implementation": "mdatools::ipls(method='backward')",
+    "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "N\u00f8rgaard's iToolbox bipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3"
+    "version": "0.15.0",
+    "domain": "profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.",
+    "provenance": "64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14.",
+    "match": [
+     "mdatools \u00b7 bipls"
+    ]
    },
-   "secondaries": [
-    {
-     "id": "r-mdatools-bipls",
-     "language": "R",
-     "implementation": "mdatools 0.15.0 ipls(method = 'backward')",
-     "match": [
-      "mdatools \u00b7 bipls",
-      "mdatools::ipls(backward) (secondary)"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "register_ids": [
-      "bipls-mdatools-backward-path"
-     ],
-     "version": "0.15.0",
-     "native_compatibility": {
-      "profile": "mdatools"
-     },
-     "domain": "Matched folds and explicit equal-interval limits; one response, component rules min and wold, with full traversal or early stopping.",
-     "note": "All 61 archived cases and 16 additional Wold/early-stop cells pass including support, removal order, components and RMSE path."
-    }
-   ],
+   "secondaries": [],
    "selection_outputs": [
     "selected_set",
     "selection_path",
     "optimal_step"
+   ],
+   "retired_composed_references": [
+    "itoolbox::bipls",
+    "iToolbox bipls.m",
+    "pls::simpls.fit (_BackwardPlsReference)"
    ]
   },
   "selection.bve": {
@@ -4493,41 +4481,29 @@
   "selection.interval_select": {
    "stochastic": false,
    "primary": {
-    "id": "matlab-itoolbox-ipls",
-    "language": "GNU Octave",
-    "implementation": "iToolbox ipls.m",
-    "basis": "authors-code",
+    "id": "r-mdatools-ipls",
+    "language": "R",
+    "implementation": "mdatools::ipls(method='forward')",
+    "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "N\u00f8rgaard's iToolbox ipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3"
+    "version": "0.15.0",
+    "domain": "profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.",
+    "provenance": "64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14.",
+    "match": [
+     "mdatools::ipls"
+    ]
    },
-   "secondaries": [
-    {
-     "id": "r-mdatools-ipls",
-     "language": "R",
-     "implementation": "mdatools 0.15.0 ipls(method = 'forward')",
-     "match": [
-      "mdatools::ipls",
-      "mdatools::ipls(forward) (secondary)"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "register_ids": [
-      "ipls-mdatools-forward-component-path"
-     ],
-     "version": "0.15.0",
-     "native_compatibility": {
-      "profile": "mdatools"
-     },
-     "domain": "Matched explicit folds and sliding windows, one response. Greedy forward combination can reuse a feature in multiple candidate windows. Exported feature support is the unique union.",
-     "note": "All 62 archived cases and 16 additional Wold/window-combination cells pass including support, component choices and RMSE path."
-    }
-   ],
+   "secondaries": [],
    "selection_outputs": [
     "selected_set",
     "scores",
     "optimal_step",
     "selection_path"
+   ],
+   "retired_composed_references": [
+    "itoolbox::ipls",
+    "iToolbox ipls.m",
+    "pls::simpls.fit (_FixedWindowPlsReference)"
    ]
   },
   "selection.ipw": {
@@ -4593,39 +4569,41 @@
   "selection.iriv": {
    "stochastic": true,
    "primary": {
-    "id": "gnu-octave-libpls-1-95-iriv",
+    "id": "gnu-octave-libpls-1-95-iriv-stock",
     "language": "GNU Octave",
-    "implementation": "libPLS 1.95 iriv",
+    "implementation": "libPLS::iriv (stock)",
     "basis": "authors-code",
     "draws": "injection-required",
-    "provenance": "libPLS 1.95 iriv.m (Y.-H. Yun, first author of Yun et al. 2014), GNU Octave 10.3 with statistics 1.7.7 ranksum; randperm recorded"
+    "version": "1.95",
+    "domain": "GNU Octave 10.3 statistics ranksum. Replay the package's randperm outputs with matching center or autoscaling pretreatment, component cap and fold count.",
+    "provenance": "Three cases pass with max absolute and relative difference zero using binary64 round-trip p-value serialization."
    },
    "secondaries": [],
    "selection_outputs": [
     "selected_set",
     "scores",
     "selection_path"
+   ],
+   "retired_composed_references": [
+    "libPLS::iriv",
+    "libPLS 1.95 iriv",
+    "pls::simpls.fit (_IrivPathPlsReference)"
    ]
   },
   "selection.pso": {
    "stochastic": true,
-   "primary": {
-    "id": "python-pyswarms-binarypso",
-    "language": "Python",
-    "implementation": "pyswarms 1.3.0 BinaryPSO",
-    "match": [
-     "pyswarms::BinaryPSO",
-     "pyswarms 1.3.0 BinaryPSO"
-    ],
-    "draws": "injection-required",
-    "basis": "established-package",
-    "provenance": "PySwarms 1.3.0 discrete.BinaryPSO (Ring neighbourhood spanning the swarm). Qualification covers masks with at least n_components active features throughout; the n4m minimum-size repair is tested separately. The package position uniforms are repeated per particle when replaying the recorded draws."
-   },
+   "primary": null,
    "secondaries": [],
    "selection_outputs": [
     "selected_set",
     "selection_path"
-   ]
+   ],
+   "retired_composed_references": [
+    "pyswarms::BinaryPSO",
+    "pyswarms 1.3.0 BinaryPSO",
+    "pls::simpls.fit (_PsoPathPlsReference)"
+   ],
+   "no_reference": "No published implementation verified. BinaryPSO supplies an optimizer. The former adapter implements the PLS cross-validation objective, mask scoring and penalties."
   },
   "selection.random_frog": {
    "stochastic": true,
@@ -4736,13 +4714,18 @@
     "implementation": "iToolbox sipls.m",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "N\u00f8rgaard's iToolbox sipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3"
+    "version": "6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba",
+    "domain": "One response, explicit interval boundaries and matching CV segments. The tested designs have at least ten candidate combinations.",
+    "provenance": "50 cases pass for the winning fields and exact support, maximum absolute 1.39e-16 and relative 9.52e-16."
    },
    "secondaries": [],
    "selection_outputs": [
     "selected_set",
     "selection_path",
     "optimal_step"
+   ],
+   "retired_composed_references": [
+    "pls::simpls.fit (_SynergyPlsReference)"
    ]
   },
   "selection.spa": {
@@ -4807,20 +4790,20 @@
   },
   "selection.st": {
    "stochastic": false,
-   "primary": {
-    "id": "r-plsvarsel-stpls",
-    "language": "R",
-    "implementation": "plsVarSel::stpls",
-    "basis": "authors-code",
-    "draws": "injection-required",
-    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Saebo) on pls 2.8-5: stpls (Saebo et al. 2008), CV segment draws recorded"
-   },
+   "primary": null,
    "secondaries": [],
    "selection_outputs": [
     "selected_set",
     "selection_path",
     "optimal_step"
-   ]
+   ],
+   "retired_composed_references": [
+    "plsVarSel \u00b7 st",
+    "plsVarSel::stpls",
+    "plsVarSel::st_pls",
+    "pls::simpls.fit (_StThresholdPlsReference)"
+   ],
+   "no_reference": "No published implementation verified. plsVarSel::stpls returns PRESS and coefficient arrays. The winning grid point and variable support of the former adapter were selected locally."
   },
   "selection.stability": {
    "stochastic": true,
@@ -4893,21 +4876,25 @@
    ]
   },
   "selection.t2": {
-   "stochastic": false,
+   "stochastic": true,
    "primary": {
     "id": "r-plsvarsel-t2",
     "language": "R",
-    "implementation": "plsVarSel 0.10.0 T2_pls",
-    "basis": "established-package",
+    "implementation": "plsVarSel::T2_pls",
+    "basis": "authors-code",
     "draws": "injection-required",
-    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, S\u00e6b\u00f8) on pls 2.8-5, R 4.3.3: T2_pls, its random calibration/test split and segments (base::sample) recorded and injected"
+    "version": "0.10.0",
+    "domain": "Selection conditional on identical, harness-supplied calibration and test sets. The package's internal CV draws are replayed.",
+    "provenance": "50 cases pass with exact selected sets, maximum absolute 6.38e-16 and relative 4.56e-15 on RMSE."
    },
    "secondaries": [],
    "selection_outputs": [
     "selected_set",
-    "scores",
-    "selection_path",
     "optimal_step"
+   ],
+   "retired_composed_references": [
+    "plsVarSel \u00b7 t2",
+    "pls::simpls.fit (_T2WeightPlsReference)"
    ]
   },
   "selection.uve": {
@@ -4931,18 +4918,26 @@
   "selection.variable_select": {
    "stochastic": false,
    "primary": {
-    "id": "r-plsvarsel-variable-select",
-    "language": "R",
-    "implementation": "plsVarSel 0.10.0 RC / SR / VIP",
+    "id": "python-auswahl-vip",
+    "language": "Python",
+    "implementation": "auswahl.VIP",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "R 4.3.3, pls 2.8-5. Stock filter scores followed by top-k on single-response, centred and unscaled band designs. The 186 comparisons cover one and two components, with exact support and all scores within budget."
+    "version": "0.9.0",
+    "domain": "VIP ranking, one response, centered unscaled PLS1, matched PLS component count and top_k. Compare support as a set.",
+    "provenance": "50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores."
    },
    "secondaries": [],
    "selection_outputs": [
     "selected_set",
-    "ordered_ranking",
     "scores"
+   ],
+   "retired_composed_references": [
+    "plsVarSel \u00b7 variable_select",
+    "plsVarSel 0.10.0 RC / SR / VIP",
+    "pls::kernelpls.fit (_VipKernelRankReference)",
+    "pls::simpls.fit (_PlsCoefRankReference)",
+    "pls::simpls.fit (_SelectivityRatioPlsReference)"
    ]
   },
   "selection.vip_spa": {
@@ -5012,20 +5007,19 @@
   },
   "selection.wvc": {
    "stochastic": false,
-   "primary": {
-    "id": "r-plsvarsel-wvc",
-    "language": "R",
-    "implementation": "plsVarSel 0.10.0 WVC_pls",
-    "basis": "established-package",
-    "draws": "deterministic",
-    "provenance": "R 4.3.3, pls 2.8-5. Threshold unset. Rank the final cumulative WVC2 score on sample-standardized X. The 62 single-response band fits cover one and two components with exact support and numeric parity after latent-sign alignment."
-   },
+   "primary": null,
    "secondaries": [],
    "selection_outputs": [
     "selected_set",
     "ordered_ranking",
     "scores"
-   ]
+   ],
+   "retired_composed_references": [
+    "plsVarSel \u00b7 wvc",
+    "plsVarSel::WVC_pls",
+    "pls::oscorespls.fit (_WvcScoresPlsReference)"
+   ],
+   "no_reference": "No published implementation verified. plsVarSel::WVC_pls returns cumulative scores. The former adapter applies its own top-k rule."
   },
   "selection.wvc_threshold": {
    "stochastic": false,

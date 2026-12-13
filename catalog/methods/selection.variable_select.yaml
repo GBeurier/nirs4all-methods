@@ -18,24 +18,20 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "auswahl"
+      version: "0.9.0"
+      function: "auswahl.VIP"
+      doi_or_url: "https://auswahl.readthedocs.io/en/latest/generated/auswahl.VIP.html"
   tolerances: []
   profiles:
-    - id: "plsvarsel_vip_sr_scores_v1"
-      operation: "variable_select_rank"
-      kind: "independent_reference"
-      reference: "R 4.3.3 plsVarSel 0.10.0 VIP(fit, A) and SR(fit, A, X) on pls 2.8.5 plsr(method = 'kernelpls'), centred X: Wold VIP on the loading weights and the target-projection selectivity ratio of Rajalahti et al. (2009)."
-      scenario: "Four centred rows, three columns, PLS1 with one and two components, for the NIPALS, SIMPLS, orthogonal-scores, kernel and wide-kernel solvers."
-      output: "VIP and selectivity-ratio scores of every column."
-      metric: "Relative 1e-12 and absolute 1e-12 on each score."
-      test: "cpp/tests/test_pls_null_components.cpp:test_vip_sr_plsvarsel"
-    - id: "published_selector_v1"
+    - id: "audited_published_v1"
       operation: "select"
       kind: "independent_reference"
-      reference: "R plsVarSel 0.10.0 RC, SR and VIP."
-      scenario: "186 single-response cases on the 31 seeded band designs, with one and two components."
-      output: "Exact selected indices and every per-column score."
-      metric: "Exact selected indices and elementwise atol=1e-12 + rtol=1e-10 on numeric fields."
+      reference: "auswahl.VIP"
+      scenario: "VIP ranking, one response, centered unscaled PLS1, matched PLS component count and top_k. Compare support as a set."
+      output: "Selected-variable set and direct VIP scores."
+      metric: "50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_selector_deterministic_published.py:test_deterministic_published_primary"
 bench:
   bench_id: "selection.variable_select"
@@ -47,10 +43,7 @@ publications:
   - "Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selection methods in partial least squares regression*. Journal of Chemometrics 34(6), e3226. DOI [10.1002/cem.3226](https://doi.org/10.1002/cem.3226)."
   - "Wold, S., Sjöström, M. & Eriksson, L. (2001). *PLS-regression: a basic tool of chemometrics*. Chemometrics and Intelligent Laboratory Systems 58(2), 109–130. DOI [10.1016/s0169-7439(01)00155-1](https://doi.org/10.1016/s0169-7439(01)00155-1)."
   - "Rajalahti, T., Arneberg, R., Berven, F. S., Myhr, K. M., Ulvik, R. J. & Kvalheim, O. M. (2009). *Biomarker discovery in mass spectral profiles by means of selectivity ratio plot*. Chemometrics and Intelligent Laboratory Systems 95(1), 35–48. DOI [10.1016/j.chemolab.2008.08.004](https://doi.org/10.1016/j.chemolab.2008.08.004)."
-notes: |
-  Fit centred, unscaled SIMPLS and select the top-ranked variables. Coefficient ranking uses the largest absolute regression coefficient across responses. Selectivity ratio ranks each variable by explained over residual energy after target projection onto the normalized coefficient direction. VIP combines squared normalized loading weights with explained response energy across components.
-
-  The primary on the measured single-response domain is R `plsVarSel::RC`, `SR` and `VIP` 0.10.0 with `pls` 2.8-5. All 186 cases matched the exact support and every score at atol 1e-12 + rtol 1e-10 (maximum absolute 3.18e-13, relative 4.10e-11). The former R `pls` 2.8-5 campaign harness remains an equivalent-on-domain secondary for the selected mask. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+notes: "Rank features by VIP, coefficient magnitudes or selectivity ratio. The published selector covers VIP. No published implementation verified for the full multi-criterion selector.\n\n50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores."
 c_surface:
   - "n4m_feature_selection_variable_select_rank"
 estimator:

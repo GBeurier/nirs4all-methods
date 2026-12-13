@@ -4,7 +4,7 @@
 The three selectors follow plsVarSel 0.10 ``shaving``, ``T2_pls`` and
 ``WVC_pls(threshold)``. The R calls run in ``record_plsvarsel.R``. Their
 ``sample()`` calls (the random CV segments and the T2 calibration split) are
-recorded and replayed through the native ``draws`` fit input, as for the
+recorded by the harness and replayed through the native ``draws`` fit input, as for the
 stochastic plsVarSel selectors.
 """
 
@@ -67,12 +67,6 @@ def cases(lane):
         "best_rmse",
     )
     t2_fields = (
-        "t2_scores",
-        "ucl_by_alpha",
-        "rmse_train_by_alpha",
-        "rmse_by_alpha",
-        "components_by_alpha",
-        "selected_counts",
         "selected_indices_min_set",
         "best_rmse",
         "min_set_rmse",

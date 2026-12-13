@@ -1,7 +1,7 @@
 # `wvc_select` — WVC — Weighted Variable Contribution
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference** (plsVarSel 0.10.0 WVC_pls)
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -25,7 +25,7 @@ Mehmood, T., Sæbø, S. & Liland, K. H. (2020). *Comparison of variable selectio
 
 ### Mathematical principle
 
-Centre and sample-standardize X. For the single response, normalize each residual cross-covariance vector into the next PLS weight and deflate X and y. Pool squared weights with the WVC2 component energy factors and optionally divide each component's score column by its maximum. Rank variables using the final component's cumulative WVC2 scores. No singular-value decomposition or cross-validation occurs in this selector.
+Rank variables using the final component's cumulative WVC2 scores. The native top-k selection can normalize each component's score column by its maximum. No singular-value decomposition or cross-validation occurs in this selector.
 
 ### Appropriate uses
 
@@ -35,7 +35,7 @@ Ranking wavelengths by the shipped weighted variable-contribution score across s
 
 The implementation uses PLS weights, score energy, and residual energy; it performs no SVD and should not be interpreted as a singular-value criterion.
 
-The primary is R `plsVarSel::WVC_pls` 0.10.0 with threshold unset. All 62 cases matched exact support, the final scores, the exposed cumulative score entries, and sign-aligned W, P and Q at atol 1e-12 + rtol 1e-10 (maximum absolute 6.67e-15, relative 7.25e-12). The current ABI exposes the first p entries of the row-major p-by-A cumulative score buffer. The former `pls` 2.8-5 `_WvcScoresPlsReference` remains an equivalent-on-domain secondary for the selected mask. The older plsVarSel-based registry comparison that sums the score columns has known divergence. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+No published implementation verified. plsVarSel::WVC_pls returns cumulative scores. The former adapter applies its own top-k rule.
 
 ### Implementation
 
@@ -44,6 +44,16 @@ The native implementation is in `cpp/src/core/wvc_selection.cpp`.
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/wvc_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/wvc_selection.cpp).
+
+## Qualification
+
+No published implementation verified. plsVarSel::WVC_pls returns cumulative scores. The former adapter applies its own top-k rule.
+
+One component and two equal-variance orthogonal predictors, with and without normalization.
+Closed-form scores from the 3:4 covariance ratio and exact support [1].
+
+The native witness checks the stated analytic or limiting prediction through the public binding.
+`bindings/python/tests/test_reference_selection_witnesses.py:test_wvc_top_k_single_component`
 
 
 ### API and bindings
@@ -71,13 +81,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — plsVarSel 0.10.0 WVC_pls (R, established-package): R 4.3.3, pls 2.8-5. Threshold unset. Rank the final cumulative WVC2 score on sample-standardized X. The 62 single-response band fits cover one and two components with exact support and numeric parity after latent-sign alignment.. The native and published calls use the same calibration matrix.
-
-- **Secondary** — pls 2.8-5 oscorespls.fit (_WvcScoresPlsReference) (R) · `equivalent-on-domain` · measured in the campaign: Exact selected mask in 62 single-response band cases with one and two components. This adapter emits only the mask.
-
-- **Secondary** — plsVarSel 0.10.0 WVC_pls with summed score columns (R) · `known-divergence` · measured in the campaign: The historical secondary adapter sums cumulative score columns before ranking. Native ranks only the final cumulative score column.
-
-- **Parity evidence** — Exact selected indices and elementwise atol=1e-12 + rtol=1e-10 on numeric fields. `benchmarks/cross_binding/tests/test_selector_deterministic_published.py:test_deterministic_published_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- Qualification is declared in the method's qualification section.
 
 :::
 

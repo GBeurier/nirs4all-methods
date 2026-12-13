@@ -168,12 +168,10 @@
     },
     {
       "name": "interval_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "mdatools"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 1e-06,
       "prediction_key": "mask"
     },
@@ -615,34 +613,28 @@
     },
     {
       "name": "variable_select_coef",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "plsvarsel"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
     {
       "name": "variable_select_sr",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "plsvarsel"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
     {
       "name": "variable_select_vip",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "plsvarsel"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },
@@ -675,12 +667,10 @@
     },
     {
       "name": "wvc_select",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "plsvarsel"
-      ],
+      "has_r_reference": false,
+      "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"
     },

@@ -10,10 +10,7 @@ from benchmarks.cross_binding.selector_references.deterministic import cases
 
 def stock_cases():
     for cell in cases(lane):
-        if (cell.data_seed, cell.shape) == (100, (40, 30)) and cell.method in {
-            "selection.variable_select",
-            "selection.wvc",
-        }:
+        if (cell.data_seed, cell.shape) == (100, (40, 30)):
             yield pytest.param(cell, id=cell.id)
 
 

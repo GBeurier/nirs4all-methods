@@ -75,88 +75,15 @@ def run_auswahl(lane, X, y, params, seed, *, operation="vip_spa"):
 
 
 def cases(lane):
-    """Two profiles on each distinct seeded band design in the stochastic lane."""
+    """Qualify the VIP profile with the package's own fitted selector."""
     designs = sorted({(case.data_seed, case.shape) for case in lane.all_cases()})
-
-    def case(
-        method,
-        role,
-        package,
-        function,
-        params,
-        reference,
-        fields=(),
-        project_native=None,
-    ):
-        runner = (
-            partial(run_auswahl, lane)
-            if package == "auswahl"
-            else partial(run_r, lane, method, package)
-        )
-        identifier = {
-            "wvc": "r-plsvarsel-wvc",
-            "variable_select": "r-plsvarsel-variable-select",
-        }.get(method)
-        return lane.Case(
-            f"selection.{method}",
-            f"{package}::{function}",
-            role,
-            params,
-            reference,
-            runner,
-            [(name, name) for name in fields],
-            seed,
-            shape,
-            uses_draws=False,
-            deterministic=True,
-            reference_id=identifier,
-            project_native=project_native,
-        )
-
     for seed, shape in designs:
-        for ncomp, cv, width, top_k, normalize in [
-            (1, 3, 5, 2, False),
-            (2, 4, 8, 3, True),
-        ]:
-            # biPLS, iPLS and siPLS run against the iToolbox in itoolbox.py.
-            # Shaving, T2 and thresholded WVC run in plsvarsel_selectors.py.
-            # SPA and VIP-SPA run against the authors' spa.m in spa.py.
-            for criterion, function, solver in [
-                ("coefficient", "RC", "simpls"),
-                ("selectivity_ratio", "SR", "simpls"),
-                ("vip", "VIP", "kernelpls"),
-            ]:
-                yield case(
-                    "variable_select",
-                    "VariableSelect",
-                    "plsVarSel",
-                    function,
-                    {"n_components": ncomp, "rank_method": criterion, "top_k": top_k},
-                    {
-                        "ncomp": ncomp,
-                        "criterion": criterion,
-                        "solver": solver,
-                        "top_k": top_k,
-                    },
-                    ("scores",),
-                )
-            yield case(
-                "wvc",
-                "WVC",
-                "plsVarSel",
-                "WVC_pls",
-                {"n_components": ncomp, "top_k": top_k, "normalize": normalize},
-                {
-                    "ncomp": ncomp,
-                    "top_k": top_k,
-                    "normalize": normalize,
-                    "threshold": None,
-                },
-                (
-                    "weights_w",
-                    "loadings_p",
-                    "y_loadings_q",
-                    "wvc_scores",
-                    "final_scores",
-                ),
+        for ncomp, top_k in ((1, 2), (2, 3)):
+            params = {"n_components": ncomp, "rank_method": "vip", "top_k": top_k}
+            yield lane.Case(
+                "selection.variable_select", "auswahl::VIP", "VariableSelect", params,
+                {"ncomp": ncomp, "top_k": top_k, "cv": 5},
+                partial(run_auswahl, lane, operation="vip"),
+                [("scores", "scores")], seed, shape,
+                uses_draws=False, deterministic=True, reference_id="python-auswahl-vip",
             )

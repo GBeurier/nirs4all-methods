@@ -5410,6 +5410,55 @@
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "Three direct held-out predictions pass, maximum absolute 5.92e-11 and relative 4.92e-11.",
    "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.specialized.ecr"
+  },
+  {
+   "id": "libpls-iriv-small-round",
+   "method_id": "selection.iriv",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "libPLS",
+    "version": "1.95",
+    "function": "iriv",
+    "language": "GNU Octave"
+   },
+   "reference_id": "gnu-octave-libpls-1-95-iriv-stock",
+   "cited_paper": "https://doi.org/10.1016/j.aca.2013.11.032",
+   "aspect": "binary matrix redraw",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The package manual does not describe this behavior. https://www.libpls.net/",
+   "paper_rule": "Native refuses rounds below five retained variables.",
+   "implemented_rule": "Stock code continues drawing until every matrix row has at least two active variables. At three variables or fewer the construction cannot succeed.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "magnitude": "Three feasible runs pass. The harness limits runtime externally.",
+   "reproduction": "python -m pytest benchmarks/cross_binding/tests/test_selector_iriv_published.py::test_iriv_libpls",
+   "compatibility_requirement": "Qualification requires a feasible round and an external execution deadline."
+  },
+  {
+   "id": "t2-plsvarsel-calibration-partition",
+   "method_id": "selection.t2",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "plsVarSel",
+    "version": "0.10.0",
+    "function": "T2_pls",
+    "language": "R"
+   },
+   "reference_id": "r-plsvarsel-t2",
+   "cited_paper": "https://doi.org/10.1016/j.chemolab.2016.03.001",
+   "aspect": "calibration and test partition",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "Checked the package documentation and source. https://rdrr.io/cran/plsVarSel/man/T2_pls.html",
+   "paper_rule": "Native ratio and seed choose the calibration and test rows.",
+   "implemented_rule": "T2_pls accepts calibration and test data as four already-partitioned arguments.",
+   "native_compatibility": {
+    "draws": "same split followed by CV draws"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "50 cells pass conditional on the supplied split, maximum absolute RMSE delta 6.38e-16.",
+   "reproduction": "python -m pytest benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py::test_plsvarsel_primary"
   }
  ]
 }

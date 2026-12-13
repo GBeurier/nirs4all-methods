@@ -29,24 +29,6 @@ selection.bipls:
     min_intervals: Minimum number of intervals retained by biPLS backward elimination.
     cv: Number of cross-validation folds used for comparing candidate calibrations.
     n_intervals: Number of wavelength intervals into which the predictor matrix is partitioned.
-  reference_notes: |-
-    To reproduce the primary iToolbox `bipls.m` in GNU Octave 10.3, use `profile=itoolbox`, one
-    response, identical folds and explicit equal-interval boundaries and the same minimum
-    retained interval count.
-
-    To reproduce the R mdatools 0.15.0 `ipls(method='backward')` secondary, use
-    `profile=mdatools`, one response, identical folds and explicit matching interval boundaries.
-    Match `n_components` to the component cap, `component_selection=minimum` to `ncomp.selcrit='min'`
-    or `wold` to `ncomp.selcrit='wold'`, `max_steps` to `int.niter` and `full_path` to `full`. The
-    extra controls apply only in the mdatools profile. The full model is a diagnostic only, and
-    the first actual removal can win.
-  validation: |-
-    The iToolbox primary matched exact supports and the measured traces on all 62 cases. The
-    matched mdatools profile passed all 61 archived replay cells, with maxima 5.88e-15 absolute
-    and 9.07e-14 relative. It also passed 16 Wold and early-stop control cells. The replay
-    compares selected variables, intervals, component counts and RMSE trajectories. See the [published selector
-    protocol](../parity/selector_published_references.md#deterministic-selectors) and the
-    <a href="../divergence-register.html#bipls-mdatools-backward-path">mdatools backward search convention</a>.
   references: |-
     Leardi, R. & Nørgaard, L. (2004). *Sequential application of backward interval partial least
     squares and genetic algorithms for the selection of relevant spectral regions*. Journal of
@@ -55,6 +37,11 @@ selection.bipls:
     The generic selector exposes both profiles. The direct n4m_feature_selection_bipls_select_v2
     entry point exposes the iToolbox path and its removal trace. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/interval_selection.cpp).
+  reference_notes: |-
+    mdatools::ipls(method='backward') 0.15.0. profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options. Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.
+  validation: |-
+    64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14.
+
 selection.bve:
   purpose: Remove wavelengths by VIP while tracking how elimination affects PLS validation error.
   when_to_use: |-
@@ -307,24 +294,6 @@ selection.interval_select:
     interval_width: Width (in variables) of each contiguous spectral interval.
     cv: Number of cross-validation folds used for comparing candidate calibrations.
     interval_step: Distance in channels between successive candidate window starts.
-  reference_notes: |-
-    To reproduce the primary iToolbox `ipls.m` in GNU Octave 10.3, use `profile=itoolbox`, one
-    response, identical folds and explicit candidate windows and a fixed component count.
-
-    To reproduce the R mdatools 0.15.0 `ipls(method='forward')` secondary, use
-    `profile=mdatools`, one response, identical folds and explicit matching interval boundaries.
-    Match `n_components` to the component cap, `component_selection=minimum` to `ncomp.selcrit='min'`
-    or `wold` to `ncomp.selcrit='wold'`, `max_steps` to `int.niter` and `full_path` to `full`. The
-    extra controls apply only in the mdatools profile. The full model is a diagnostic. When added
-    windows overlap, the local fit uses their concatenated columns and the exported support is
-    their unique union.
-  validation: |-
-    The iToolbox primary matched exact supports and the measured traces on all 62 cases. The
-    matched mdatools profile passed all 62 archived replay cells, with maxima 3.34e-15 absolute
-    and 1.39e-14 relative. It also passed 16 Wold and early-stop control cells. The replay
-    compares selected variables, intervals, component counts and RMSE trajectories. See the [published selector
-    protocol](../parity/selector_published_references.md#deterministic-selectors) and the
-    <a href="../divergence-register.html#ipls-mdatools-forward-component-path">mdatools forward search convention</a>.
   references: |-
     Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000).
     *Interval Partial Least-Squares Regression (iPLS): A Comparative Chemometric Study with an
@@ -333,6 +302,11 @@ selection.interval_select:
   implementation: |-
     The generic selector exposes both profiles and the selected feature support. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/interval_selection.cpp).
+  reference_notes: |-
+    mdatools::ipls(method='forward') 0.15.0. profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options. Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.
+  validation: |-
+    64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14.
+
 selection.ipw:
   purpose: Prune wavelengths iteratively using the importance of their PLS regression coefficients.
   when_to_use: |-
@@ -434,13 +408,9 @@ selection.iriv:
     multivariate calibration*. Analytica Chimica Acta 807, 36–43. Verified primary link: [https://doi.org/10.1016/j.aca.2013.11.032](https://doi.org/10.1016/j.aca.2013.11.032).
   implementation: '`n4m_feature_selection_iriv_select_v2`.'
   reference_notes: |-
-    Iteratively Retaining Informative Variables as the authors' libPLS 1.95 iriv.m (Yun et al. 2014).
-
-    The component count A is the global RMSECV minimum of the libPLS plscv over 1..n_components (rows sorted by y, the pretreatment), clamped to min(rows, variables).
-
-    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/selection.iriv.yaml) · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
-  validation: |
-    The primary is libPLS 1.95 iriv.m, the code of the paper's authors, in GNU Octave. Exact against it on the three lane cells, with its recorded randperm draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; maximum absolute 3.3e-16, maximum relative 1.8e-11). iriv.m cannot draw a binary matrix for three or fewer retained variables and almost never for four (probability 2.2e-8 per draw); the native refuses a round with fewer than five retained variables, and refuses a round that removes every variable, where iriv.m errors. The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md).
+    libPLS::iriv (stock) 1.95. GNU Octave 10.3 statistics ranksum. Replay the package's randperm outputs with matching center or autoscaling pretreatment, component cap and fold count.
+  validation: |-
+    Three cases pass with max absolute and relative difference zero using binary64 round-trip p-value serialization.
 
 selection.pso:
   purpose: >-
@@ -471,6 +441,10 @@ selection.pso:
     v_max: Velocity clipping bound for binary PSO.
     seed: Seed that makes random draws reproducible.
     cv: Number of cross-validation folds used for comparing candidate calibrations.
+  reference_notes: |-
+    No published implementation verified. BinaryPSO supplies an optimizer. The former adapter implements the PLS cross-validation objective, mask scoring and penalties.
+  validation: |-
+    The native witness checks the stated analytic or limiting prediction through the public binding.
 
 selection.random_frog:
   purpose: Rank wavelengths by how often they occur in a stochastic search for useful subsets.
@@ -643,11 +617,10 @@ selection.sipls:
     interval_width: Width (in variables) of each contiguous spectral interval.
     combination_size: Number of intervals combined into the synergistic siPLS subset.
     cv: Number of cross-validation folds used for comparing candidate calibrations.
-  reference_notes: R `mdatools` 0.15.0 has no siPLS.
+  reference_notes: |-
+    iToolbox sipls.m 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba. One response, explicit interval boundaries and matching CV segments. The tested designs have at least ten candidate combinations.
   validation: |-
-    See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
-
-    The primary is the authors' iToolbox `sipls.m` in GNU Octave 10.3, files pinned by SHA-256 and never redistributed: all 62 lane cases match exact supports and every trace within atol 1e-12 + rtol 1e-10. `sipls.m` lists its ten best models, so the comparison uses designs with at least ten combinations.
+    50 cases pass for the winning fields and exact support, maximum absolute 1.39e-16 and relative 9.52e-16.
 
 selection.spa:
   purpose: >-
@@ -724,6 +697,10 @@ selection.st:
     seed: Seed that makes random draws reproducible.
     shrink: Candidate thresholds applied to the maximum-normalized component weights.
     n_segments: Number of cross-validation segments used to compare PLS calibrations.
+  reference_notes: |-
+    No published implementation verified. plsVarSel::stpls returns PRESS and coefficient arrays. The winning grid point and variable support of the former adapter were selected locally.
+  validation: |-
+    The native witness checks the stated analytic or limiting prediction through the public binding.
 
 selection.stability:
   purpose: >-
@@ -825,15 +802,9 @@ selection.t2:
     seed: Seed that makes random draws reproducible.
     ratio: Calibration fraction used for each candidate split or resampling run.
   reference_notes: |-
-    Hotelling T² selection (Mehmood 2016), as R plsVarSel `T2_pls`.
-
-    The cutoff uses a Beta quantile with an implementation-specific weight-based statistic, not the archived F-limit/top-k algorithm; min_selected may add variables.
-
-    The primary is R plsVarSel 0.10.0 `T2_pls` (pls 2.8-5), written by the method author; there is no secondary.
-
-    The ABI 2.28 symbol refuses.
-  validation: >-
-    See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+    plsVarSel::T2_pls 0.10.0. Selection conditional on identical, harness-supplied calibration and test sets. The package's internal CV draws are replayed.
+  validation: |-
+    50 cases pass with exact selected sets, maximum absolute 6.38e-16 and relative 4.56e-15 on RMSE.
 
 selection.uve:
   purpose: >-
@@ -892,9 +863,6 @@ selection.variable_select:
 
     VIP is model-dependent and correlated variables can share or exchange importance; a threshold of one is heuristic.
 
-    All 186 cases matched the exact support and every score at atol 1e-12 + rtol 1e-10 (maximum absolute 3.18e-13, relative 4.10e-11).
-
-    The former R `pls` 2.8-5 campaign harness remains an equivalent-on-domain secondary for the selected mask.
   principle: >-
     Fit centred, unscaled SIMPLS and select the top-ranked variables. Coefficient ranking uses the largest
     absolute regression coefficient across responses. Selectivity ratio ranks each variable by explained
@@ -911,11 +879,10 @@ selection.variable_select:
     top_k: Number of features to retain.
     n_components: Number of latent components extracted (k).
     rank_method: Use VIP, largest regression coefficient or selectivity ratio to rank wavelengths.
-  reference_notes: >-
-    The primary on the measured single-response domain is R `plsVarSel::RC`, `SR` and `VIP` 0.10.0 with
-    `pls` 2.8-5.
-  validation: >-
-    See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+  reference_notes: |-
+    auswahl.VIP 0.9.0. VIP ranking, one response, centered unscaled PLS1, matched PLS component count and top_k. Compare support as a set. Rank features by VIP, coefficient magnitudes or selectivity ratio. The published selector covers VIP. No published implementation verified for the full multi-criterion selector.
+  validation: |-
+    50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores.
 
 selection.vip_spa:
   purpose: >-
@@ -1015,13 +982,9 @@ selection.wvc:
     normalize: >-
       Divide each cumulative component-score column by its maximum when the maximum is appreciably positive.
   reference_notes: |-
-    The primary is R `plsVarSel::WVC_pls` 0.10.0 with threshold unset.
-
-    The current ABI exposes the first p entries of the row-major p-by-A cumulative score buffer.
-
-    The older plsVarSel-based registry comparison that sums the score columns has known divergence.
-  validation: >-
-    See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+    No published implementation verified. plsVarSel::WVC_pls returns cumulative scores. The former adapter applies its own top-k rule.
+  validation: |-
+    The native witness checks the stated analytic or limiting prediction through the public binding.
 
 selection.wvc_threshold:
   purpose: Discard weak wavelengths as each latent direction is fitted and recomputed.

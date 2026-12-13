@@ -11,7 +11,6 @@ package <- request$package
 if (!length(find.package(package, quiet = TRUE))) quit(status = 77)
 loadNamespace(package)
 
-top <- function(scores, k) head(order(scores, decreasing = TRUE), k) - 1L
 native_intervals <- function(limits) as.vector(t(cbind(limits[, 1] - 1L,
                                                       limits[, 2] - limits[, 1] + 1L)))
 fit <- switch(method,
@@ -25,17 +24,6 @@ fit <- switch(method,
   spa = function() {
     plsVarSel::spa_pls(y, x, ncomp = p$ncomp, N = p$replicates,
                       ratio = p$ratio, Qv = p$qv, SPA.threshold = p$threshold)
-  },
-  variable_select = function() {
-    model <- pls::plsr(y ~ x, ncomp = p$ncomp, method = p$solver, scale = FALSE)
-    switch(p$criterion,
-      coefficient = plsVarSel::RC(model, p$ncomp),
-      selectivity_ratio = plsVarSel::SR(model, p$ncomp, scale(x, scale = FALSE)),
-      vip = plsVarSel::VIP(model, p$ncomp))
-  },
-  wvc = function() {
-    plsVarSel::WVC_pls(y, x, ncomp = p$ncomp, normalize = p$normalize,
-                       threshold = p$threshold)
   }
 )
 
@@ -64,23 +52,12 @@ fields <- switch(method,
                          best_interval_index = r$int.selected - 1L,
                          best_rmse = r$int.stat$RMSE[2],
                          best_start = min(r$var.selected) - 1L),
-  spa = list(selected = r$spa.selection - 1L),
-  variable_select = list(selected = top(r, p$top_k), scores = as.numeric(r)),
-  wvc = {
-    # Fix the arbitrary joint sign of W, P and Q using the largest weight.
-    signs <- sign(r$W[cbind(apply(abs(r$W), 2, which.max), seq_len(p$ncomp))])
-    list(selected = top(r$WVC[, p$ncomp], p$top_k),
-         weights_w = sweep(r$W, 2, signs, "*"),
-         loadings_p = sweep(r$P, 2, signs, "*"),
-         y_loadings_q = sweep(r$Q, 2, signs, "*"),
-         final_scores = r$WVC[, p$ncomp],
-         # The current ABI exposes the first p entries of the row-major p x A buffer.
-         wvc_scores = head(as.vector(t(r$WVC)), ncol(x)))
-  }
+  spa = list(selected = r$spa.selection - 1L)
 )
 versions <- setNames(list(as.character(packageVersion(package))), package)
 if (package == "plsVarSel") versions$pls <- as.character(packageVersion("pls"))
 versions$R <- as.character(getRversion())
+versions <- lapply(versions, jsonlite::unbox)
 details <- switch(method,
   bipls = list(path_components = r$int.stat$nComp),
   interval_select = list(window_components = r$glob.stat$nComp[-1],

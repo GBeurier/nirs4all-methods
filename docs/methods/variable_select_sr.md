@@ -1,7 +1,7 @@
 # `variable_select_sr` — Selectivity Ratio
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference** (plsVarSel 0.10.0 RC / SR / VIP)
+ · _Parity reference_: **published reference, recorded draws** (auswahl.VIP)
 
 ## Description
 
@@ -27,7 +27,7 @@ Rajalahti, T., Arneberg, R., Berven, F. S., Myhr, K. M., Ulvik, R. J. & Kvalheim
 
 ### Mathematical principle
 
-Fit centred, unscaled SIMPLS and select the top-ranked variables. Coefficient ranking uses the largest absolute regression coefficient across responses. Selectivity ratio ranks each variable by explained over residual energy after target projection onto the normalized coefficient direction. VIP combines squared normalized loading weights with explained response energy across components.
+Rank features by VIP, coefficient magnitudes or selectivity ratio. The published selector covers VIP. No published implementation verified for the full multi-criterion selector.
 
 ### Appropriate uses
 
@@ -37,7 +37,7 @@ Ranking variables by selectivity ratio to favour explained target-related varian
 
 Scores depend on the fitted latent model and preprocessing; collinearity can distribute signal over neighbouring bands.
 
-The primary on the measured single-response domain is R `plsVarSel::RC`, `SR` and `VIP` 0.10.0 with `pls` 2.8-5. All 186 cases matched the exact support and every score at atol 1e-12 + rtol 1e-10 (maximum absolute 3.18e-13, relative 4.10e-11). The former R `pls` 2.8-5 campaign harness remains an equivalent-on-domain secondary for the selected mask. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores.
 
 ### Implementation
 
@@ -46,6 +46,19 @@ The native implementation is in `cpp/src/core/variable_selection.cpp`.
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/variable_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/variable_selection.cpp).
+
+## Qualification
+
+Primary reference: auswahl.VIP 0.9.0.
+VIP ranking, one response, centered unscaled PLS1, matched PLS component count and top_k. Compare support as a set.
+
+[Package source or manual](https://auswahl.readthedocs.io/en/latest/generated/auswahl.VIP.html)
+
+VIP ranking, one response, centered unscaled PLS1, matched PLS component count and top_k. Compare support as a set.
+Selected-variable set and direct VIP scores.
+
+50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_selector_deterministic_published.py:test_deterministic_published_primary`
 
 
 ### API and bindings
@@ -69,11 +82,9 @@ Source signature: `VariableSelect(top_k: int, *, n_components: int = 2, rank_met
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — plsVarSel 0.10.0 RC / SR / VIP (R, established-package): R 4.3.3, pls 2.8-5. Stock filter scores followed by top-k on single-response, centred and unscaled band designs. The 186 comparisons cover one and two components, with exact support and all scores within budget.. The native and published calls use the same calibration matrix.
+- 📐 **Primary** — auswahl.VIP (Python, established-package): 50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores.. The native and published calls use the same calibration matrix.
 
-- **Secondary** — pls 2.8-5 PLS coefficient, SR or VIP harness (R) · `equivalent-on-domain` · measured in the campaign: Exact selected mask in 186 single-response, centred, unscaled band cases with one and two components. This adapter emits only the mask.
-
-- **Parity evidence** — Exact selected indices and elementwise atol=1e-12 + rtol=1e-10 on numeric fields. `benchmarks/cross_binding/tests/test_selector_deterministic_published.py:test_deterministic_published_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- **Parity evidence** — 50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_selector_deterministic_published.py:test_deterministic_published_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

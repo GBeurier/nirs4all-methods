@@ -41,8 +41,6 @@ NATIVE_ID = "cli-cpp-dev-release"
 PRIMARY_ID = "cli-reference"
 # Harness reference labels of the secondaries; every other cell runs the primary.
 SECONDARIES = {
-    "mdatools::ipls(backward) (secondary)": "r-mdatools-bipls",
-    "mdatools::ipls(forward) (secondary)": "r-mdatools-ipls",
     "plsVarSel::spa_pls": "r-plsvarsel-spa",
     "auswahl::SPA": "python-auswahl-spa",
     "auswahl::VIP_SPA": "python-auswahl-vip-spa",
@@ -99,8 +97,8 @@ def reference_run(method: str, cell: dict, scope: str) -> dict:
         "versions": recorded_versions,
         "output": output(cell["outputs"]["reference"]),
     }
-    if secondary_id in {"r-mdatools-bipls", "r-mdatools-ipls"} and "mdatools" in recorded_versions:
-        run["version"] = recorded_versions["mdatools"]
+    if entry.get("version") in recorded_versions.values():
+        run["version"] = entry["version"]
     return run
 
 

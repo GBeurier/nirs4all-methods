@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Live qualification of biPLS, iPLS and siPLS against the authors' iToolbox."""
+"""Live qualification of siPLS against the authors' iToolbox."""
 
 import pytest
 
@@ -48,10 +48,7 @@ def test_equal_intervals_follow_the_itoolbox_partition():
 
 def test_pinned_sources_cover_every_called_file():
     assert set(itoolbox.PINNED) == {
-        "ipls.m",
-        "bipls.m",
         "sipls.m",
-        "sub_iplsreverse.m",
         "sub_pls_val.m",
         "sub_pls.m",
         "sub_pls_pre.m",

@@ -9,7 +9,7 @@ from benchmarks.cross_binding.selector_references.mdatools_ipls import cases
 
 @pytest.mark.parametrize(
     "case",
-    [case for case in cases() if case.scenario.startswith("seed100-25x40-")],
+    [case for case in cases() if case.scenario.startswith("seed100-40x30-")],
     ids=lambda case: case.id,
 )
 def test_mdatools_interval_search(case, monkeypatch):

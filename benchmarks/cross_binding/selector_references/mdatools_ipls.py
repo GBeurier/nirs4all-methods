@@ -10,12 +10,18 @@ from benchmarks.cross_binding.selector_references import deterministic, itoolbox
 
 def cases():
     for cell in itoolbox.cases(lane):
-        if not cell.reference.startswith("mdatools::ipls"):
-            continue
-        yield from compatible_cases(cell)
+        if cell.reference.startswith("mdatools::ipls"):
+            yield from compatible_cases(cell)
 
 
-def compatible_cases(cell):
+def campaign_cases(runtime):
+    for cell in itoolbox.cases(runtime):
+        if cell.reference.startswith("mdatools::ipls"):
+            yield from compatible_cases(cell, runtime=runtime)
+
+
+def compatible_cases(cell, *, runtime=None):
+    runner = runtime or lane
     x, y = lane.band_data(cell.data_seed, *cell.shape)
     backward = cell.method == "selection.bipls"
     reference_id = "r-mdatools-bipls" if backward else "r-mdatools-ipls"
@@ -32,15 +38,18 @@ def compatible_cases(cell):
             component_selection="wold" if mode == "wold-early-stop" else "minimum",
         )
 
+        def package_fit(x, y, p, seed):
+            fit = deterministic.run_r(runner, cell.method.split(".")[-1], "mdatools", x, y, p, seed)
+            fit["result"]["selected"] = np.unique(fit["result"]["selected"])
+            fit["result"].update(fit["details"])
+            return fit
+
         def reference(p=reference_params):
             try:
-                fit = deterministic.run_r(lane, cell.method.split(".")[-1], "mdatools", x, y, p, cell.data_seed)
+                fit = package_fit(x, y, p, cell.data_seed)
             except lane.SkipCell as error:
                 raise SkipCell(str(error)) from error
-            result = fit["result"]
-            result["selected"] = np.unique(result["selected"])
-            result.update(fit["details"])
-            return {"outputs": result, "versions": fit["versions"]}
+            return {"outputs": fit["result"], "versions": fit["versions"]}
 
         def native(p=options):
             _, result = lane.native_fit(cell.role, dict(p), x, y, None)
@@ -53,11 +62,20 @@ def compatible_cases(cell):
             "path_components": "components_path",
         }
         if backward:
-            keys.update(removed_intervals="removed_intervals", active_counts="active_counts")
+            keys["removed_intervals"] = "removed_intervals"
         else:
             keys.update(rmse="rmse", window_components="window_components", added_intervals="added_intervals")
+        implementation = f"mdatools::ipls({reference_params['direction']})"
+        if runtime is not None:
+            yield runtime.Case(
+                cell.method, implementation, cell.role, options, reference_params,
+                package_fit, [(ref, native) for ref, native in keys.items() if ref != "selected"],
+                cell.data_seed, cell.shape, uses_draws=False, deterministic=True,
+                reference_id=reference_id,
+            )
+            continue
         yield Case(
-            cell.method, reference_id, "secondary", cell.reference,
+            cell.method, reference_id, "primary", implementation,
             f"seed{cell.data_seed}-{cell.shape[0]}x{cell.shape[1]}-"
             f"k{options['n_components']}-{mode}",
             reference, native, keys, options,

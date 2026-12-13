@@ -117,30 +117,7 @@
         "version": "1.8.1"
       }
     },
-    "interval_select": {
-      "ref.r_mdatools": {
-        "comparison": "diagnostic",
-        "id": "r_mdatools",
-        "language": "R",
-        "library": "mdatools",
-        "notes": "Related R mdatools forward iPLS. It uses Venetian blinds and can select a union of several windows.",
-        "quality": "strict",
-        "role": "mdatools",
-        "tolerance": 1e-06,
-        "version": "0.15.0"
-      },
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "Independent R pls SIMPLS fits on identical contiguous folds. The first minimum of pooled held-out error selects one fixed-width band.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
-        "version": "2.8.5"
-      }
-    },
+    "interval_select": {},
     "ipw_select": {},
     "irf_select": {},
     "iriv_select": {},
@@ -633,78 +610,9 @@
     "stability_select": {},
     "t2_select": {},
     "uve_select": {},
-    "variable_select_coef": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit; rank each feature by its largest absolute coefficient across the target columns.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_plsvarsel": {
-        "comparison": "diagnostic",
-        "id": "r_plsvarsel",
-        "language": "R",
-        "library": "plsVarSel",
-        "notes": "R `plsVarSel::RC` (absolute regression coefficient of the first response) on the matched `pls::simpls.fit` of the canonical coefficient ranking; top k and tie-break are shared harness code.",
-        "quality": "strict",
-        "role": "plsvarsel",
-        "tolerance": 0.0,
-        "version": "0.10.0"
-      }
-    },
-    "variable_select_sr": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit regression vector b: the centred X is projected on w = b / ||b||, and SR is the explained over the residual column energy of that one-component target projection (largest over target columns).",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_plsvarsel": {
-        "comparison": "diagnostic",
-        "id": "r_plsvarsel",
-        "language": "R",
-        "library": "plsVarSel",
-        "notes": "R `plsVarSel::SR` target-projection selectivity ratio (Rajalahti et al. 2009) on a fitted `pls::plsr` model and the column-centred X it was fitted on. Top-k indices.",
-        "quality": "strict",
-        "role": "plsvarsel",
-        "tolerance": 0.0,
-        "version": "0.10.0"
-      }
-    },
-    "variable_select_vip": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::kernelpls.fit loading weights normalized by component, pooled across response variables using explained response energy.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_plsvarsel": {
-        "comparison": "diagnostic",
-        "id": "r_plsvarsel",
-        "language": "R",
-        "library": "plsVarSel",
-        "notes": "R `plsVarSel::VIP` ranking on `pls::plsr(method='kernelpls', scale=FALSE)` — matches the pls4all kernel-PLS path used by `_variable_select_rank_pls4all(rank_method=0)`. The top-k indices are returned (1-based -> 0-based in the loader).",
-        "quality": "strict",
-        "role": "plsvarsel",
-        "tolerance": 0.0,
-        "version": "0.10.0"
-      }
-    },
+    "variable_select_coef": {},
+    "variable_select_sr": {},
+    "variable_select_vip": {},
     "vip_spa_select": {},
     "vissa_select": {},
     "weighted_pls": {
@@ -719,30 +627,7 @@
         "version": "1.4.2"
       }
     },
-    "wvc_select": {
-      "ref.r_pls": {
-        "comparison": "exact_mask",
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::oscorespls.fit on standardized X. The squared loading weights are pooled with each component's score energy times its fourth-power Y loading.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 0.0,
-        "version": "2.8.5"
-      },
-      "ref.r_plsvarsel": {
-        "comparison": "diagnostic",
-        "id": "r_plsvarsel",
-        "language": "R",
-        "library": "plsVarSel",
-        "notes": "R `plsVarSel::WVC_pls` — weighted-variable-component scoring.",
-        "quality": "strict",
-        "role": "plsvarsel",
-        "tolerance": 0.0,
-        "version": "0.10.0"
-      }
-    },
+    "wvc_select": {},
     "wvc_threshold_select": {}
   },
   "schema": 1,
@@ -751,6 +636,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "fa04660cb4b4df3449faea93519a1f19c089c99c40b9732b99ae9ac755e1fb5b"
+    "sha256": "539370a18cc158908ead71d3ff699b6f16fe0f5ae2e65770304b167a3146804e"
   }
 }

@@ -19,21 +19,17 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references:
-    - library: "plsVarSel"
-      version: "0.10.0"
-      function: "stpls"
-      doi_or_url: "https://cran.r-project.org/package=plsVarSel"
+  references: []
   tolerances: []
   profiles:
-    - id: "plsvarsel_stpls_v1"
-      operation: "fit"
-      kind: "independent_reference"
-      reference: "R plsVarSel 0.10 stpls (pls 2.8-5), with its sample() calls recorded and replayed."
-      scenario: "Three shrink grids and segment counts."
-      output: "Selected variables, PRESS per shrink and the regression coefficients."
-      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
-      test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_st_plsvarsel"
+    - id: "audited_analytic_v1"
+      operation: "select"
+      kind: "analytic_witness"
+      reference: "No published implementation verified. plsVarSel::stpls returns PRESS and coefficient arrays. The winning grid point and variable support of the former adapter were selected locally."
+      scenario: "Orthogonal predictors, one component and shrink=0."
+      output: "Exact support [0] and coefficients [3, 0]."
+      metric: "The native witness checks the stated analytic or limiting prediction through the public binding."
+      test: "bindings/python/tests/test_reference_selection_witnesses.py:test_st_select_unshrunk_orthogonal_single_component"
 bench:
   bench_id: "selection.st"
   registry_entry: null
@@ -42,7 +38,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Saebo, S., Almoy, T., Aaroe, J. & Aastveit, A. H. (2008). ST-PLS: a multi-directional nearest shrunken centroid type classifier via PLS. Journal of Chemometrics 22(1), 54-62. https://doi.org/10.1002/cem.1101"
-notes: "Soft-threshold PLS over a shrink grid; the (components, shrinkage) pair of least n_segments-fold CV PRESS selects the variables of nonzero coefficient, as R plsVarSel stpls. Primary reference: R plsVarSel 0.10 stpls; no secondary reference. Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md)."
+notes: "Choose the component count and shrinkage pair by minimum cross-validation PRESS. The final support contains the nonzero fitted coefficients.\n\nNo published implementation verified. plsVarSel::stpls returns PRESS and coefficient arrays. The winning grid point and variable support of the former adapter were selected locally."
 c_surface:
   - "n4m_feature_selection_st_select_v2"
   - "n4m_feature_selection_st_select"

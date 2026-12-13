@@ -7,7 +7,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
-from auswahl import SPA, VIP_SPA
+from auswahl import SPA, VIP, VIP_SPA
 from sklearn.cross_decomposition import PLSRegression
 
 VERSIONS = {
@@ -30,7 +30,7 @@ def main() -> None:
     )
     if y.size != x.shape[0]:
         raise ValueError("auswahl selection requires one response per calibration row")
-    selector = {"spa": SPA, "vip_spa": VIP_SPA}[operation]
+    selector = {"spa": SPA, "vip": VIP, "vip_spa": VIP_SPA}[operation]
     model = selector(
         n_features_to_select=params["top_k"],
         n_cv_folds=params["cv"],
@@ -39,6 +39,8 @@ def main() -> None:
         ),
     ).fit(x, y.ravel())
     outputs = {"selected": model.get_support(indices=True)}
+    if operation == "vip":
+        outputs["scores"] = model.vips_
     if operation == "vip_spa":
         vip = model.vip.vips_
         outputs.update(vip_scores=vip, vip_mask=vip > params["threshold"])

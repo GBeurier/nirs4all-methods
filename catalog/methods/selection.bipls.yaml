@@ -19,22 +19,22 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
+  divergence_id: "bipls-mdatools-backward-path"
   references:
-    - library: "iToolbox (Nørgaard)"
-      version: "ucph-chemometrics/iToolbox 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, SHA-256 pinned"
-      function: "bipls.m, GNU Octave 10.3"
-      doi_or_url: "https://github.com/ucph-chemometrics/iToolbox"
+    - library: "mdatools"
+      version: "0.15.0"
+      function: "mdatools::ipls(method='backward')"
+      doi_or_url: "https://mda.tools/docs/ipls.html"
   tolerances: []
   profiles:
-    - id: "itoolbox_bipls_v1"
-      operation: "fit"
+    - id: "audited_published_v1"
+      operation: "select"
       kind: "independent_reference"
-      reference: "Nørgaard's published iToolbox bipls.m (commit 6ee2d3f0, files pinned by SHA-256, read locally because the repository carries no license) in GNU Octave 10.3, mean-centred X, manual contiguous segments."
-      scenario: "All 31 seeded band designs of the selector lane, two profiles each: 2 or 3 maximum components, 3 or 4 contiguous folds, 5 or 6 equidistant intervals with the remainder in the first ones, elimination down to 1 or 2 intervals."
-      output: "Selected variables, kept interval bounds, RMSECV path from the full model, removed interval order and best step."
-      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
-      test: "benchmarks/cross_binding/tests/test_selector_itoolbox_published.py:test_itoolbox_primary"
+      reference: "mdatools::ipls(method='backward')"
+      scenario: "profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options."
+      output: "Selected variables, interval path and CV outputs."
+      metric: "64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14. Elementwise atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_mdatools_intervals.py:test_mdatools_interval_search"
 bench:
 bench:
   bench_id: "selection.bipls"
@@ -44,10 +44,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Leardi, R. & Nørgaard, L. (2004). *Sequential application of backward interval partial least squares and genetic algorithms for the selection of relevant spectral regions*. Journal of Chemometrics 18(11), 486–497. DOI [10.1002/cem.893](https://doi.org/10.1002/cem.893)."
-notes: |
-  The default `profile=itoolbox` partitions channels into near-equal contiguous intervals, fits NIPALS PLS with centred X and autoscaled Y, and removes the interval whose exclusion minimizes RMSECV at each step. The full model is eligible to win. In `profile=mdatools`, local models use centred, unscaled SIMPLS and the full model is a diagnostic only. The first removal is eligible to win.
-
-  The primary iToolbox `bipls.m` in GNU Octave 10.3 matched all 62 cases. For R mdatools 0.15.0 `ipls(method="backward")`, use `profile=mdatools` with one response, matched folds and explicit equal-interval boundaries. Match `component_selection` to `ncomp.selcrit`, `max_steps` to `int.niter` and `full_path` to `full`. These three controls apply only in the mdatools profile. All 61 archived cells and 16 control cells passed for selected variables, intervals, component counts and RMSE trajectories.
+notes: "Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.\n\n64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14."
 c_surface:
   - "n4m_feature_selection_bipls_select_v2"
   - "n4m_feature_selection_bipls_select"

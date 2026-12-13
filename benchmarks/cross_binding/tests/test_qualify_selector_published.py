@@ -8,7 +8,6 @@ unredistributable authors' sources are absent.
 
 from __future__ import annotations
 
-import importlib.util
 import os
 import shutil
 import subprocess
@@ -56,9 +55,6 @@ needs_plsvarsel = pytest.mark.skipif(
 needs_octave = pytest.mark.skipif(
     shutil.which(q.OCTAVE) is None, reason="Octave not installed"
 )
-needs_pyswarms = pytest.mark.skipif(
-    importlib.util.find_spec("pyswarms") is None, reason="pyswarms not installed"
-)
 
 
 def published_cases(method: str):
@@ -91,12 +87,6 @@ def test_rep_plsvarsel(case: q.Case) -> None:
 @needs_plsvarsel
 @published_cases("selection.ipw")
 def test_ipw_plsvarsel(case: q.Case) -> None:
-    _assert_replay(case)
-
-
-@needs_plsvarsel
-@published_cases("selection.st")
-def test_st_plsvarsel(case: q.Case) -> None:
     _assert_replay(case)
 
 
@@ -145,7 +135,6 @@ def test_vissa_instrumentation_matches_stock():
     assert instrumented["rounds"]
 
 
-@needs_octave
 def test_pso_minimum_size_repair():
     X, y = q.band_data(310, 30, 6)
     params = {
@@ -172,15 +161,6 @@ def test_pso_minimum_size_repair():
     selected, fit = q.native_fit("PSO", params, X, y, records)
     np.testing.assert_array_equal(selected, [1, 4])
     assert np.asarray(fit["n_repairs"]).item() == 4
-
-
-@needs_pyswarms
-@pytest.mark.parametrize("case", list(q.pso_cases()), ids=lambda case: case.data_seed)
-def test_pso_pyswarms(case) -> None:
-    cell = q.run_case(case)
-    assert cell["status"] == "pass", cell
-    assert cell["n_draw_records"] > 0
-    assert cell["native_scalars"]["n_repairs"] == 0
 
 
 def test_external_source_is_pinned(

@@ -1,7 +1,7 @@
 # `t2_select` — Hotelling T² loading selection
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (plsVarSel 0.10.0 T2_pls)
+ · _Parity reference_: **published reference, recorded draws** (plsVarSel::T2_pls)
 
 ## Description
 
@@ -24,7 +24,7 @@ Mehmood, T. (2016). *Hotelling T² based variable selection in partial least squ
 
 ### Mathematical principle
 
-Hotelling T² selection (Mehmood 2016), as R plsVarSel `T2_pls`. The first floor(n · ratio) rows of a random permutation calibrate and the rest test. PLS components are chosen by 10-segment random CV. Each variable's T² on its loading-weight row is compared with the beta limit, both rounded to two decimals, keeping at least the five largest. A refitted CV PLS per alpha is scored on the test rows, and the alpha with the minimum test RMSE gives the selection. The direct C signature is (X, Y, n_components, alpha_thresholds, n_alphas, ratio, seed): the seed draws the split and the CV segments.
+The native uses a seeded permutation to define calibration and test rows. T2-based variable screening and validation are compared conditional on that partition.
 
 ### Appropriate uses
 
@@ -34,7 +34,7 @@ Screening variables by their contribution to leverage in the implemented PLS wei
 
 The cutoff uses a Beta quantile with an implementation-specific weight-based statistic, not the archived F-limit/top-k algorithm; min_selected may add variables.
 
-The primary is R plsVarSel 0.10.0 `T2_pls` (pls 2.8-5), written by the method author; there is no secondary. All 62 deterministic lane cases match exact supports and traces with the reference's recorded draws injected through the `draws` fit input (atol 1e-12 + rtol 1e-10; maximum absolute 7.22e-16). The ABI 2.28 symbol refuses. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+50 cases pass with exact selected sets, maximum absolute 6.38e-16 and relative 4.56e-15 on RMSE.
 
 ### Implementation
 
@@ -44,10 +44,23 @@ The native implementation is in `cpp/src/core/t2_selection.cpp`.
 
 Current implementation: [cpp/src/core/t2_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/t2_selection.cpp).
 
+## Qualification
+
+Primary reference: plsVarSel::T2_pls 0.10.0.
+Selection conditional on identical, harness-supplied calibration and test sets. The package's internal CV draws are replayed.
+
+[Package source or manual](https://rdrr.io/cran/plsVarSel/man/T2_pls.html)
+
+Selection conditional on identical, harness-supplied calibration and test sets. The package's internal CV draws are replayed.
+Minimum-error and minimum-set variable indices and their reported test RMSE.
+
+50 cases pass with exact selected sets, maximum absolute 6.38e-16 and relative 4.56e-15 on RMSE. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py:test_plsvarsel_primary`
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_t2_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L359) · [`n4m_feature_selection_t2_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L766). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_t2_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L359) · [`n4m_feature_selection_t2_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L778). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -73,9 +86,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — plsVarSel 0.10.0 T2_pls (R, established-package): R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: T2_pls, its random calibration/test split and segments (base::sample) recorded and injected. Native output compared with the recorded reference draws injected.
+- 📐 **Primary** — plsVarSel::T2_pls (R, authors-code): 50 cases pass with exact selected sets, maximum absolute 6.38e-16 and relative 4.56e-15 on RMSE.. Native output compared with the recorded reference draws injected.
 
-- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py:test_plsvarsel_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- **Parity evidence** — 50 cases pass with exact selected sets, maximum absolute 6.38e-16 and relative 4.56e-15 on RMSE. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py:test_plsvarsel_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

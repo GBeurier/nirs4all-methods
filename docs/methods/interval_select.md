@@ -1,12 +1,11 @@
 # `interval_select` — iPLS — Interval PLS (moving-window)
 
 _Group_: **Variable selector** · _Registry tolerance_: `1e-06`
+ · _Parity reference_: **published reference, recorded draws** (mdatools::ipls(method='forward'))
 
 ## Description
 
 Interval/iPLS forward selection
-
-> **Registry note** — Select one fixed-width window by pooled CV prediction error. R pls supplies independent SIMPLS fits on the same folds.
 
 ### Parameters
 
@@ -39,32 +38,31 @@ Use to select contiguous bands when nearby wavelengths may share chemical inform
 
 ### Limits and validation
 
-The iToolbox primary matched exact supports and the measured traces on all 62 cases. The
-matched mdatools profile passed all 62 archived replay cells, with maxima 3.34e-15 absolute
-and 1.39e-14 relative. It also passed 16 Wold and early-stop control cells. The replay
-compares selected variables, intervals, component counts and RMSE trajectories. See the [published selector
-protocol](../parity/selector_published_references.md#deterministic-selectors) and the
-<a href="../divergence-register.html#ipls-mdatools-forward-component-path">mdatools forward search convention</a>.
+64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14.
 
 ### Implementation
 
 The generic selector exposes both profiles and the selected feature support. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/interval_selection.cpp).
 
-To reproduce the primary iToolbox `ipls.m` in GNU Octave 10.3, use `profile=itoolbox`, one
-response, identical folds and explicit candidate windows and a fixed component count.
-
-To reproduce the R mdatools 0.15.0 `ipls(method='forward')` secondary, use
-`profile=mdatools`, one response, identical folds and explicit matching interval boundaries.
-Match `n_components` to the component cap, `component_selection=minimum` to `ncomp.selcrit='min'`
-or `wold` to `ncomp.selcrit='wold'`, `max_steps` to `int.niter` and `full_path` to `full`. The
-extra controls apply only in the mdatools profile. The full model is a diagnostic. When added
-windows overlap, the local fit uses their concatenated columns and the exported support is
-their unique union.
+mdatools::ipls(method='forward') 0.15.0. profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options. Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/interval_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/interval_selection.cpp).
+
+## Qualification
+
+Primary reference: mdatools::ipls(method='forward') 0.15.0.
+profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.
+
+[Package source or manual](https://mda.tools/docs/ipls.html)
+
+profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.
+Selected variables, interval path and CV outputs.
+
+64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_mdatools_intervals.py:test_mdatools_interval_search`
 
 
 ### API and bindings
@@ -86,9 +84,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_mdatools`** (R · mdatools) — `mdatools` 0.15.0 · diagnostic comparison — Related R mdatools forward iPLS. It uses Venetian blinds and can select a union of several windows.
+- 📐 **Primary** — mdatools::ipls(method='forward') (R, established-package): 64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14.. The native and published calls use the same calibration matrix.
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · exact selected-variable set (Jaccard = 1) — Independent R pls SIMPLS fits on identical contiguous folds. The first minimum of pooled held-out error selects one fixed-width band.
+- **Parity evidence** — 64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_mdatools_intervals.py:test_mdatools_interval_search`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

@@ -20,19 +20,19 @@ parity:
   fixtures: []
   divergence_id: null
   references:
-    - library: "iToolbox (Nørgaard)"
-      version: "ucph-chemometrics/iToolbox 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, SHA-256 pinned"
-      function: "sipls.m, GNU Octave 10.3"
-      doi_or_url: "https://github.com/ucph-chemometrics/iToolbox"
+    - library: "iToolbox"
+      version: "6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba"
+      function: "iToolbox sipls.m"
+      doi_or_url: "https://github.com/ucph-chemometrics/iToolbox/blob/6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba/iToolbox/sipls.m"
   tolerances: []
   profiles:
-    - id: "itoolbox_sipls_v1"
-      operation: "fit"
+    - id: "audited_published_v1"
+      operation: "select"
       kind: "independent_reference"
-      reference: "Nørgaard's published iToolbox sipls.m (commit 6ee2d3f0, files pinned by SHA-256, read locally because the repository carries no license) in GNU Octave 10.3, mean-centred X, manual contiguous segments."
-      scenario: "All 31 seeded band designs of the selector lane, two profiles each: 2 or 3 maximum components, 3 or 4 contiguous folds, pairs or triples of intervals of width p/5 or p/7 with a short tail, so that at least ten combinations exist."
-      output: "Selected variables, RMSECV and component count of every combination, candidate intervals, best RMSECV and components."
-      metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
+      reference: "iToolbox sipls.m"
+      scenario: "One response, explicit interval boundaries and matching CV segments. The tested designs have at least ten candidate combinations."
+      output: "Selected variables and direct IntComb, minComb, minRMSE and minPLSC fields."
+      metric: "50 cases pass for the winning fields and exact support, maximum absolute 1.39e-16 and relative 9.52e-16. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_selector_itoolbox_published.py:test_itoolbox_primary"
 bench:
 bench:
@@ -44,10 +44,7 @@ bindings: {}
 publications:
   - "Munck, L., Pram Nielsen, J., Møller, B., Jacobsen, S., Søndergaard, I., Engelsen, S. B., Nørgaard, L. & Bro, R. (2001). *Exploring the phenotypic expression of a regulatory proteome-altering gene by spectroscopy and chemometrics*. Analytica Chimica Acta 446(1-2), 169–184. DOI [10.1016/S0003-2670(01)01056-X](https://doi.org/10.1016/S0003-2670(01)01056-X)."
   - "Nørgaard, L., Saudland, A., Wagner, J., Nielsen, J. P., Munck, L. & Engelsen, S. B. (2000). *Interval Partial Least-Squares Regression (iPLS): A Comparative Chemometric Study with an Example from Near-Infrared Spectroscopy*. Applied Spectroscopy 54(3), 413–419. DOI [10.1366/0003702001949500](https://doi.org/10.1366/0003702001949500)."
-notes: |
-  Implements Nørgaard's iToolbox `sipls.m`. Partition the columns into disjoint intervals of `interval_width`, with a shorter tail when needed. Enumerate every combination of `combination_size` intervals in lexicographic order. Each model mean-centres X and autoscales Y within each calibration segment, fits NIPALS PLS with 1 to `n_components` components and is scored at the first local minimum of its pooled RMSECV. The combination with the lowest score wins, the first one on ties. `rmse_by_combination` and `components_by_combination` give the score and component count of every combination.
-
-  The primary is the authors' iToolbox `sipls.m` in GNU Octave 10.3, files pinned by SHA-256 and never redistributed: all 62 lane cases match exact supports and every trace within atol 1e-12 + rtol 1e-10. `sipls.m` lists its ten best models, so the comparison uses designs with at least ten combinations. R `mdatools` 0.15.0 has no siPLS. See the [published selector protocol](../parity/selector_published_references.md#deterministic-selectors).
+notes: "Enumerate combinations of spectral intervals and choose the combination giving the lowest cross-validation error at its selected PLS component count.\n\n50 cases pass for the winning fields and exact support, maximum absolute 1.39e-16 and relative 9.52e-16."
 c_surface:
   - "n4m_feature_selection_sipls_select"
 estimator:

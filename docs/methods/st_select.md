@@ -1,7 +1,7 @@
 # `st_select` — ST-PLS — Soft-threshold PLS
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (plsVarSel::stpls)
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -36,16 +36,26 @@ The variables kept depend on the shrinkage grid and the random CV segments; the 
 
 ### Implementation
 
-`cpp/src/core/st_selection.cpp`. Primary reference: R plsVarSel 0.10 `stpls` (`stpls.fit` with CV PRESS; pls 2.8-5); no secondary reference. The direct C function takes `n_components`, the `shrink` array, `n_segments` and the `seed` of the CV segments. The native result is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+The direct function takes n_components, a shrink grid, n_segments and the seed used to generate CV segments.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/st_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/st_selection.cpp).
 
+## Qualification
+
+No published implementation verified. plsVarSel::stpls returns PRESS and coefficient arrays. The winning grid point and variable support of the former adapter were selected locally.
+
+Orthogonal predictors, one component and shrink=0.
+Exact support [0] and coefficients [3, 0].
+
+The native witness checks the stated analytic or limiting prediction through the public binding.
+`bindings/python/tests/test_reference_selection_witnesses.py:test_st_select_unshrunk_orthogonal_single_component`
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_st_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L487) · [`n4m_feature_selection_st_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L624). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_st_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L499) · [`n4m_feature_selection_st_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L636). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -71,9 +81,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — plsVarSel::stpls (R, authors-code): R plsVarSel 0.10.0 (Liland, Mehmood, Saebo) on pls 2.8-5: stpls (Saebo et al. 2008), CV segment draws recorded. Native output compared with the recorded reference draws injected.
-
-- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_st_plsvarsel`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- Qualification is declared in the method's qualification section.
 
 :::
 
