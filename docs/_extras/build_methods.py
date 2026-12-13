@@ -938,7 +938,8 @@ def catalog_qualification(cat: dict | None) -> list[str]:
     profiles = [
         profile for profile in cat.get("parity", {}).get("profiles", [])
         if profile["id"] in {"published_stochastic_v1", "draws_published_reference_v1",
-                             "plsvarsel_compatibility_v1", "emcuve_plsvarsel_loo_v1"}
+                             "plsvarsel_compatibility_v1", "emcuve_plsvarsel_loo_v1",
+                             "published_diagnostic_v1", "analytic_diagnostic_v1"}
     ]
     reason = entry.get("no_reference", "")
     if not profiles and not reason.startswith("No published implementation verified"):
@@ -949,6 +950,9 @@ def catalog_qualification(cat: dict | None) -> list[str]:
         lines.append(f"Primary reference: {primary['implementation']} {primary.get('version', '')}.")
         if primary.get("domain"):
             lines.append(primary["domain"])
+        if any(profile["id"] == "published_diagnostic_v1" for profile in profiles):
+            reference = cat["parity"]["references"][0]
+            lines.extend(["", f"[Package source or manual]({reference['doi_or_url']})"])
     else:
         lines.append(reason)
     for secondary in entry.get("secondaries", []):
@@ -957,6 +961,10 @@ def catalog_qualification(cat: dict | None) -> list[str]:
         lines.extend(["", f"- Secondary: {secondary['implementation']} {version} "
                           f"(`{secondary['status']}`). {detail}".rstrip()])
     for profile in profiles:
+        if profile["id"] == "published_diagnostic_v1":
+            lines.extend(["", profile["output"]])
+        if profile["id"] == "analytic_diagnostic_v1":
+            lines.extend(["", profile["scenario"]])
         lines.extend(["", profile["metric"], f"`{profile['test']}`"])
     return [*lines, ""]
 
@@ -2391,6 +2399,8 @@ def main() -> None:
                      help="compatibility flag for source-only generation")
     ap.add_argument("--strict", action="store_true",
                      help="require complete scientific inputs and validate generated pages")
+    ap.add_argument("--method", action="append", default=[],
+                    help="render the page for a catalog method ID, without the site indexes")
     args = ap.parse_args()
 
     out_dir = Path(args.out)
@@ -2430,6 +2440,9 @@ def main() -> None:
     # binding metadata, and detailed parameter declarations.
     method_to_cat: dict[str, dict] = {}
     catalog_by_id = {cat["method_id"]: cat for cat in catalog_methods}
+    selected = set(args.method)
+    if unknown := selected - catalog_by_id.keys():
+        ap.error(f"unknown catalog method IDs: {', '.join(sorted(unknown))}")
     registry_source_pages = set(science) | {method["name"] for method in methods}
     registry_page_rename_map = _load_symbol_rename_map(RENAME_MAP_TSV)
     for m in methods:
@@ -2464,15 +2477,20 @@ def main() -> None:
 
     # Render registry methods
     method_names = {m["name"] for m in methods}
+    written = set()
     for m in methods:
+        cat = method_to_cat.get(m["name"])
+        if selected and (not cat or cat["method_id"] not in selected):
+            continue
         page = render_method_page(
-            m, method_to_cat.get(m["name"]),
+            m, cat,
             py_docs, r_docs, m_docs, public_api,
             r_public_api, matlab_public_api,
             truth_sources=truth_sources.get(m["name"], {}),
             old_to_new=old_to_new, rename_pattern=rename_pattern,
             scientific_record=science[m["name"]] if m["name"] in _METHOD_ARTICLE_PAGES else None)
         (out_dir / f"{m['name']}.md").write_text(page, encoding="utf-8")
+        written.add(m["name"])
 
     # Render C++ operator pages from the current ABI-2 implementation layer.
     # The rename map retains the historical file stem so existing public URLs
@@ -2500,13 +2518,15 @@ def main() -> None:
         catalog_by_page[page].append(catalog_method)
 
     for op in operators:
+        matching_catalog = catalog_by_page.get(op["name"], [])
+        if selected and not any(cat["method_id"] in selected for cat in matching_catalog):
+            continue
         record = science.get(op["name"]) or OPERATOR_BIB.get(op["name"], {})
         if not record:
             if args.strict:
                 raise SystemExit(
                     f"missing scientific record for operator page: {op['name']}")
             continue
-        matching_catalog = catalog_by_page.get(op["name"], [])
         if args.strict and len(matching_catalog) != 1:
             raise SystemExit(
                 "operator page must resolve to exactly one catalog entry: "
@@ -2516,6 +2536,7 @@ def main() -> None:
                                     public_api, r_public_api, matlab_public_api,
                                     prefix_old_to_new=prefix_old_to_new)
         (out_dir / f"{op['name']}.md").write_text(page, encoding="utf-8")
+        written.add(op["name"])
 
     # Catalog-driven index over the full 209-method namespace surface. The
     # catalog is the single source of truth for `namespace` / `leaf` /
@@ -2539,6 +2560,8 @@ def main() -> None:
     existing_pages = set(preexisting_pages)
     catalog_pages = 0
     for m in catalog_methods:
+        if selected and m["method_id"] not in selected:
+            continue
         page = page_for[m["method_id"]]
 
         # Registry and operator pages have their own richer renderer. Every
@@ -2559,7 +2582,14 @@ def main() -> None:
                     m, record, public_api, r_public_api, matlab_public_api),
                 encoding="utf-8")
             existing_pages.add(page)
+            written.add(page)
             catalog_pages += 1
+
+    if selected:
+        missing = {method for method in selected if page_for[method] not in written}
+        if missing:
+            raise SystemExit(f"no method page generated for {', '.join(sorted(missing))}")
+        return
 
     (out_dir / "index.md").write_text(
         render_catalog_index(

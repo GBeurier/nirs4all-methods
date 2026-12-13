@@ -29,6 +29,11 @@
         "stochastic": {"type": "boolean"},
         "primary": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/primary"}]},
         "no_reference": {"type": "string", "minLength": 1},
+        "retired_composed_references": {
+          "description": "Historical run labels used by local development checks that are excluded from the reference matrix.",
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
         "secondaries": {"type": "array", "items": {"$ref": "#/$defs/secondary"}},
         "conditioning": {"$ref": "#/$defs/conditioning"},
         "additional_primaries": {"type": "array", "items": {"$ref": "#/$defs/primary"}},

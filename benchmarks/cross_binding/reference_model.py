@@ -119,12 +119,14 @@ def remove_retired_composed_references(scope):
         and run["implementation"] in labels
     }
     if not retired:
-        return
+        return set()
+    modes = {run["mode"] for run in scope["runs"] if run["id"] in retired}
     scope["runs"] = [run for run in scope["runs"] if run["id"] not in retired]
     scope["comparisons"] = [
         edge for edge in scope["comparisons"]
         if not retired.intersection((edge["left"], edge["right"]))
     ]
+    return modes
 
 
 def relation(left, right):
@@ -234,7 +236,7 @@ def digest_pairs(mode, runs):
 
 def qualify_scope_identities(scope, *, legacy=False):
     """Classify a scope against today’s declarations without rewriting the receipt."""
-    remove_retired_composed_references(scope)
+    retired_modes = remove_retired_composed_references(scope)
     runs = scope["runs"]
     # The historical NumPy witness identifies the correlation algorithm in
     # sealed campaigns produced before the VSN catalog split.
@@ -263,6 +265,10 @@ def qualify_scope_identities(scope, *, legacy=False):
         if relation(by_id[edge["left"]], by_id[edge["right"]]) == PRIMARY
     }
     pending_modes = set()
+    if declaration(method)["primary"]:
+        executed_modes = {run["mode"] for run in runs}
+        prior_pending = set(scope.get("requalification_modes", ())) & executed_modes
+        pending_modes = (retired_modes | prior_pending) - primary_modes
     for edge in scope["comparisons"]:
         left, right = by_id[edge["left"]], by_id[edge["right"]]
         kind = relation(left, right)
