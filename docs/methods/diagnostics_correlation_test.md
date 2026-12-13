@@ -59,7 +59,8 @@ https://doi.org/10.1098/rspl.1895.0041; https://doi.org/10.2307/1412159; https:/
 
 ## Qualification
 
-No published implementation verified. Sources checked include https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.pearsonr.html and https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.permutation_test.html.
+Primary reference: scipy.stats.pearsonr/spearmanr statistic and permutation_test exact |r| tail 1.11.4.
+Partial output: coefficient for method=pearson and spearman (average ranks, ties included). For n4m_stats_correlation_exact, the exact p-value and maximum statistic against permutation_test((x,), |r(x, y)|, permutation_type='pairings', n_resamples=inf, alternative='greater'). The seeded Monte Carlo p-value has no published counterpart with the same draws; SciPy's own two-sided permutation p-value doubles the smaller tail (register correlation-test-scipy-two-sided-doubling).
 
 The coefficient is zero for orthogonal centered vectors. All 19 randomized assignments meet the inclusive absolute-tail cutoff.
 

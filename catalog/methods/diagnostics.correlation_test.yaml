@@ -20,8 +20,20 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
-  references: []
+  references:
+    - library: "SciPy"
+      version: "1.11.4"
+      function: "stats.pearsonr, stats.spearmanr and stats.permutation_test"
+      doi_or_url: "https://docs.scipy.org/doc/scipy-1.11.4/reference/generated/scipy.stats.permutation_test.html"
   profiles:
+    - id: "partial_output_reference_v1"
+      operation: "test_correlation"
+      kind: "independent_reference"
+      reference: "SciPy 1.11.4 pearsonr and spearmanr statistics; permutation_test of |r| with permutation_type='pairings', n_resamples=inf and alternative='greater' for the exact distribution."
+      scenario: "A tied 6-pair fixture, latent-reflectance channels with n=7 and n=40 and a band channel with n=40; Pearson and Spearman."
+      output: "Coefficient; exact p-value and maximum statistic of n4m_stats_correlation_exact for n <= 7."
+      metric: "Within atol 1e-12 + rtol 1e-10 (maximum 3.3e-16). SciPy's doubled two-sided p-value is a distinct convention (register correlation-test-scipy-two-sided-doubling)."
+      test: "benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference"
     - id: "analytic_diagnostic_v1"
       operation: "qualify"
       kind: "analytic_witness"

@@ -74,9 +74,8 @@ https://doi.org/10.1214/aoms/1177732979; https://doi.org/10.1080/00401706.1979.1
 
 ## Qualification
 
-No published implementation verified. Direct mdatools Q and T2 are checked individually. The complete DModX diagnostics contract has an analytic witness.
-
-- Secondary: mdatools::pls and predict.pls (direct Q and T2) 0.15.0 (`equivalent-on-domain`). Direct mdatools Q and T2 on single-response centered/unscaled, centered/scaled and uncentered/unscaled calibration and held-out data. The uncentered profile uses score_scale=uncentered_second_moment.
+Primary reference: mdatools::pls and predict.pls (direct Q and T2) 0.15.0.
+Direct mdatools Q and T2 on single-response centered/unscaled, centered/scaled and uncentered/unscaled calibration and held-out data. The uncentered profile uses score_scale=uncentered_second_moment. Partial output: Q and T2 only. Calibration-normalized DModX has no mdatools field (register pls-diagnostics-mdatools-dmodx).
 
 Orthogonal signal and residual columns and independent query rows.
 

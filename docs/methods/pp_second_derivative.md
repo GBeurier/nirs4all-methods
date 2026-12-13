@@ -59,7 +59,8 @@ https://numpy.org/doc/stable/reference/generated/numpy.gradient.html; https://gi
 
 ## Qualification
 
-No published implementation verified. Searched NumPy gradient, SciPy Laplace and finite-difference operators. The native contract applies the same first-gradient rule twice, including the selected boundary scheme at each pass.
+Primary reference: prospectr::gapDer(m=2, w=1, s=1) 0.2.8.
+Partial output: the interior columns 2..p-3 (zero-based), where both gradient passes are central differences, for any delta and edge_order. gapDer(X, m=2, w=1, s=1, delta.wav=delta) applies the filter (1, 0, -2, 0, 1)/4 divided by delta^2. The two edge columns per side follow the edge_order rule of the repeated gradient and are outside this reference.
 
 For a quadratic with order-two edges and uniform spacing, every second derivative equals twice the quadratic coefficient.
 The complete analytic invariant of the fixture.

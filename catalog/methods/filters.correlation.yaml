@@ -23,9 +23,21 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "scikit-learn"
+      version: "1.4.2"
+      function: "feature_selection.SelectKBest(f_regression)"
+      doi_or_url: "https://scikit-learn.org/1.4/modules/generated/sklearn.feature_selection.f_regression.html"
   tolerances: []
   profiles:
+    - id: "partial_output_reference_v1"
+      operation: "select"
+      kind: "independent_reference"
+      reference: "scikit-learn 1.4.2 SelectKBest with f_regression, whose F statistic increases with |r|."
+      scenario: "Latent-reflectance 40 x 120 and band 40 x 30; top_k 1, 5 and 17."
+      output: "The selected feature set."
+      metric: "Exact set equality."
+      test: "benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference"
     - id: "linear_witness_v1"
       operation: "select"
       kind: "analytic_witness"

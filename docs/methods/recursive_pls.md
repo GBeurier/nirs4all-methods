@@ -48,6 +48,8 @@ Current implementation: [cpp/src/core/recursive_pls.cpp](https://github.com/GBeu
 
 No published implementation verified. Searched scikit-learn PLSRegression, R pls::plsr and the literature on Qin’s recursive PLS. Batch calls compare the fit on a presliced final window without exercising the ordered update schedule.
 
+- Secondary: pls::plsr(method='simpls', scale=FALSE) on the final window 2.8.5 (`equivalent-on-domain`). Partial output: the fit/predict estimator with scale_x=scale_y=false and one response. Predictions equal the stock fit on the last window_size calibration rows. The chronological per-row C procedure is outside.
+
 The final window recovers a known affine calibration independently of the dropped prefix.
 The complete analytic invariant of the fixture.
 

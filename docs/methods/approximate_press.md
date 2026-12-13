@@ -1,7 +1,6 @@
 # `approximate_press` — PRESS by leave-one-out refitting
 
 _Group_: **Diagnostic** · _Registry tolerance_: `1e-10`
- · [Qualification](#qualification)
 
 ## Description
 
@@ -41,10 +40,6 @@ Cost scales with n refits per component count. The compatibility-only legacy bra
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
-## Qualification
-
-No published implementation verified. Stock pls supplies response-wise leave-one-out PRESS. The complete pooled scoring and component-selection contract is qualified by an analytic witness.
-
 
 ### API and bindings
 
@@ -65,7 +60,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-10) — Independent scalar-response leave-one-out PRESS using unscaled PLSRegression and predictions from each latent prefix.
+
+- 📐 **`ref.r_pls`** (R · pls_loo) — `pls` 2.8.5 · diagnostic comparison — R pls::plsr with SIMPLS and validation='LOO'. Near-collinear predictors can amplify roundoff in this donor's PRESS curve.
 
 :::
 

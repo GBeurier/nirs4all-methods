@@ -46,10 +46,6 @@ The registered utilities.finite_column_quantiles procedure calls run_finite_colu
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/procedures.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/utilities.finite_column_quantiles.yaml; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_finite_column_quantiles.c
 
-## Qualification
-
-No published implementation verified. Finite counts, nonfinite filtering, and exact Type-7 endpoints form an analytic witness.
-
 ## Catalog note
 
 Per-column type-7 quantiles of finite X entries only. Required non-empty probabilities in [0,1], in caller order. Outputs: quantiles (probabilities x columns, F64), finite_counts (one int64 per column). Empty finite columns return NaN and count zero. No fitted state or imputation.

@@ -19,9 +19,25 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "FactoMineR"
+      version: "2.14"
+      function: "coeffRV"
+      doi_or_url: "https://cran.r-project.org/package=FactoMineR"
+    - library: "scikit-learn"
+      version: "1.4.2"
+      function: "decomposition.PCA explained_variance_ratio_"
+      doi_or_url: "https://scikit-learn.org/1.4/modules/generated/sklearn.decomposition.PCA.html"
   tolerances: []
   profiles:
+    - id: "partial_output_reference_v1"
+      operation: "measure"
+      kind: "independent_reference"
+      reference: "R FactoMineR 2.14 coeffRV (primary) and scikit-learn 1.4.2 PCA explained-variance ratios (secondary), run unchanged."
+      scenario: "Two paired latent-reflectance 40 x 120 domains and two paired band 40 x 30 domains; 3 components."
+      output: "cka_similarity (linear CKA equals the RV coefficient) and evr_source and evr_target."
+      metric: "Within atol 1e-12 + rtol 1e-10 (maximum 3.1e-16)."
+      test: "benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference"
     - id: "rotated_pca_subspace_v1"
       operation: "measure"
       kind: "analytic_witness"

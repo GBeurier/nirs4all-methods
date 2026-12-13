@@ -56,7 +56,8 @@ https://doi.org/10.1002/0471725331; https://doi.org/10.1080/00401706.1995.104858
 
 ## Qualification
 
-No published implementation verified. Sources checked include https://rdrr.io/cran/mdatools/man/pca.html and https://christiangoueguel.com/specProc/reference/q_residuals.html.
+Primary reference: mdatools::pca and predict.pca (T2, Q, eigenvalues) 0.15.0.
+Partial output: monitored_t2, monitored_q and eigenvalues of the full reference fit at the effective component count (pca(center=TRUE, scale=FALSE, method='svd'), predict on the monitored rows). Out-of-fold reference statistics, limits, counts and centroid statistics are outside.
 
 A rank-one reference line gives zero Q on the line and squared perpendicular distance off the line. The point on the limit has an undecided alarm.
 

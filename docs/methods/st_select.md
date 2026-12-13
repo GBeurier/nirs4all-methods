@@ -1,7 +1,7 @@
 # `st_select` — ST-PLS — Soft-threshold PLS
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · [Qualification](#qualification)
+ · _Parity reference_: **published reference, recorded draws** (plsVarSel::stpls (validation='CV') PRESS and coefficients)
 
 ## Description
 
@@ -44,7 +44,8 @@ Current implementation: [cpp/src/core/st_selection.cpp](https://github.com/GBeur
 
 ## Qualification
 
-No published implementation verified. plsVarSel::stpls returns PRESS and coefficient arrays. The winning grid point and variable support of the former adapter were selected locally.
+Primary reference: plsVarSel::stpls (validation='CV') PRESS and coefficients 0.10.0.
+Partial output, single response. stpls(y ~ X, ncomp=n_components, shrink, validation='CV', segments=n_segments) with the recorded pls::cvsegments permutation injected through draws: cv_press over the whole (shrink, component) grid, and coefficients and selected_indices (nonzero coefficients) of the stpls fit at the first minimum of that PRESS (component varying fastest). The minimum search is the ST-PLS selection rule applied to the package PRESS.
 
 Orthogonal predictors, one component and shrink=0.
 Exact support [0] and coefficients [3, 0].
@@ -84,7 +85,9 @@ result = n4m.st_select(X, Y);
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📐 **Primary** — plsVarSel::stpls (validation='CV') PRESS and coefficients (R, established-package): 4 cells on the band 40 x 30 and latent-reflectance 40 x 120 designs, two grids each: maximum absolute 6.22e-15, maximum budget ratio 0.00121. CRAN plsVarSel 0.10.0 on pls 2.8-5, R 4.3.3. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference. Native output compared with the recorded reference draws injected.
+
+- **Parity evidence** — Every element within atol 1e-12 + rtol 1e-10 (maximum 6.2e-15); exact support. `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

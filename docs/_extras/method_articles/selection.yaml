@@ -698,7 +698,7 @@ selection.st:
     shrink: Candidate thresholds applied to the maximum-normalized component weights.
     n_segments: Number of cross-validation segments used to compare PLS calibrations.
   reference_notes: |-
-    No published implementation verified. plsVarSel::stpls returns PRESS and coefficient arrays. The winning grid point and variable support of the former adapter were selected locally.
+    plsVarSel 0.10.0 `stpls` is the partial-output primary: its cross-validated PRESS grid, and the coefficients and support at the first PRESS minimum, with the recorded cross-validation segments injected.
   validation: |-
     The native witness checks the stated analytic or limiting prediction through the public binding.
 
@@ -982,7 +982,7 @@ selection.wvc:
     normalize: >-
       Divide each cumulative component-score column by its maximum when the maximum is appreciably positive.
   reference_notes: |-
-    No published implementation verified. plsVarSel::WVC_pls returns cumulative scores. The former adapter applies its own top-k rule.
+    plsVarSel 0.10.0 `WVC_pls` is the partial-output primary for the WVC scores, W, P and Q. The native top-k ranking is outside its output.
   validation: |-
     The native witness checks the stated analytic or limiting prediction through the public binding.
 

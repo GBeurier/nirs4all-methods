@@ -16,7 +16,11 @@ carry_along_tu:
   - "cpp/src/core/common/distributions.cpp"
   - "cpp/src/core/common/matrix_view.cpp"
 parity:
-  references: []
+  references:
+    - library: "statsmodels"
+      version: "0.14.6"
+      function: "stats.meta_analysis.combine_effects(method_re='dl')"
+      doi_or_url: "https://www.statsmodels.org/stable/generated/statsmodels.stats.meta_analysis.combine_effects.html"
   profiles:
     - id: "analytic_diagnostic_v1"
       operation: "qualify"
@@ -28,7 +32,7 @@ parity:
       test: "bindings/python/tests/test_ranking.py:test_relative_gain_variance_units_and_dl_reference"
     - id: "statsmodels_dl_live_v1"
       operation: "score"
-      kind: "self_regression"
+      kind: "independent_reference"
       reference: "Python statsmodels 0.14.6 combine_effects(method_re='dl') on precomputed paired loss gains."
       scenario: "Normal and Student-t loss ratios at 7, 37 and 128 pairs, with baseline losses spanning twelve orders of magnitude and heterogeneous known variances."
       output: "Mean, sample SD, inverse-variance pooled gain, standard error, tau squared, Q and I squared."

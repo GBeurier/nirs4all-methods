@@ -1,7 +1,7 @@
 # `continuum_regression` — Continuum regression (Stone and Brooks 1990)
 
 _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-06`
- · [Qualification](#qualification)
+ · _Parity reference_: **published reference, recorded draws** (JICO::continuum (direction C, om=1))
 
 ## Description
 
@@ -62,7 +62,7 @@ The native witness checks the stated analytic or limiting prediction through the
 The generic continuum regressor exposes root_stop and exports the fitted predictor. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
-No published implementation verified. JICO::continuum returns directions. The retired harness called an internal coefficient helper and constructed held-out predictions. The jico_0_1 option retains the package's root stopping convention.
+JICO 0.1 `continuum` is the partial-output primary: it returns the first direction, compared as a unit vector with `root_stop=jico_0_1` (one component). Held-out predictions and further components are outside its output. The jico_0_1 option retains the package's root stopping convention.
 
 ### Sources and provenance
 
@@ -70,7 +70,8 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ## Qualification
 
-No published implementation verified. JICO::continuum returns directions. The retired harness called an internal coefficient helper and constructed held-out predictions.
+Primary reference: JICO::continuum (direction C, om=1) 0.1.
+Partial output, single response, n_components=1, root_stop=jico_0_1: continuum(X, Y, lambda=0, gam=alpha/(1-alpha), om=1) on caller-centred X and y returns the unit direction C, compared with the unit-normalized native coefficient vector (the one-component coefficient is a scalar multiple of the direction). Later directions are not in the native result.
 
 Test OLS at alpha=0, PLS at alpha=0.5 and the PCR limit on held-out rows.
 Analytic OLS and limiting-profile predictions.
@@ -105,7 +106,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📐 **Primary** — JICO::continuum (direction C, om=1) (R, established-package): 10 cells on common.spectra 45 x 8 and latent-reflectance 40 x 60, alpha in {0, 0.25, 0.5, 0.75, 0.9}: maximum absolute 3.86e-13, maximum budget ratio 0.176. JICO 0.1 with nleqslv 3.3.7, R 4.3.3. The default root_stop=roundoff differs by up to 4.54e-11 at alpha 0.9 (register continuum-jico-root-stopping). benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference. The native and published calls use the same calibration matrix.
+
+- **Parity evidence** — Within atol 1e-12 + rtol 1e-10 (maximum 3.9e-13). `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

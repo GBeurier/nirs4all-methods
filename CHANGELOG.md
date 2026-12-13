@@ -125,6 +125,19 @@ advances to `n4m` 0.7.0 for ABI 2.29, including the updated `MethodInfo` and
 
 ### Added
 
+- Partial-output references for 16 methods previously declared without a
+  published implementation (`benchmarks/cross_binding/tests/test_partial_output_references.py`,
+  69 cells, stock packages run unchanged). Twelve become primaries on the
+  outputs the package computes: `selection.st` and `selection.wvc`
+  (plsVarSel), `continuum_regression` (JICO), `second_derivative`
+  (prospectr gapDer), `correlation_test` (SciPy), `pls_diagnostics` and
+  `pca_monitor` (mdatools), `approximate_press` (pls), `filters.correlation`
+  (scikit-learn), `finite_column_quantiles` (NumPy), `transfer_metrics`
+  (FactoMineR) and `relative_gain` (statsmodels). Ridge PLS at lambda 0,
+  one-stage boosting PLS, the recursive PLS final window and uniform-weight
+  SNV reduce to plain published calls and are secondaries without a
+  verdict. Three register entries document the measured differences.
+
 - Rabatel variable sorting for normalization (VSN) fits RANSAC consensus
   weights on calibration spectra and applies weighted SNV or weighted EMSC
   to each new row. The MATLAB profile reproduces explicit and automatic

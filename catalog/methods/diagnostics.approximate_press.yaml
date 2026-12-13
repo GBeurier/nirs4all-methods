@@ -18,9 +18,21 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "pls"
+      version: "2.8-5"
+      function: "plsr(validation='LOO', method='simpls')"
+      doi_or_url: "https://cran.r-project.org/package=pls"
   tolerances: []
   profiles:
+    - id: "partial_output_reference_v1"
+      operation: "score"
+      kind: "independent_reference"
+      reference: "R pls 2.8-5 plsr with leave-one-out validation, run unchanged."
+      scenario: "Latent-reflectance 40 x 60 with 4 components and band 40 x 30 with 3 components."
+      output: "press_per_component."
+      metric: "Within atol 1e-12 + rtol 1e-10 except rank 4 of the reflectance design (8.54e-12, register approximate-press-pls-simpls-residual-rank-rounding), asserted against its measured bound."
+      test: "benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference"
     - id: "two_row_loo_mean_v1"
       operation: "score"
       kind: "analytic_witness"

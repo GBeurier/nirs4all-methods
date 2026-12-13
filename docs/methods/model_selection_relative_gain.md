@@ -55,7 +55,8 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ranking/rank
 
 ## Qualification
 
-No published implementation verified. Sources checked include https://www.statsmodels.org/stable/generated/statsmodels.stats.meta_analysis.combine_effects.html.
+Primary reference: statsmodels.stats.meta_analysis.combine_effects(method_re='dl') 0.14.6.
+Partial output with caller-supplied sampling variances: pooled_gain (mean_effect_re), standard_error (sd_eff_w_re), tau_squared, q and i_squared for the per-pair relative effects (baseline - candidate)/baseline. mean_gain and sample_sd are NumPy moments of the same effects.
 
 Paired gains [0.5,0.25,0] have mean and sample SD 0.25. Statsmodels covers pooling of supplied effects on the positive tau² domain.
 

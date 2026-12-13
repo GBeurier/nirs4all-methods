@@ -52,6 +52,8 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 No published implementation verified. Searched scikit-learn PLSRegression, plsgenomics rpls and dual.spls. The augmented design, zero-augmented target and rank-truncated SIMPLS fit form this method.
 
+- Secondary: pls::plsr(method='simpls', scale=FALSE) 2.8.5 (`equivalent-on-domain`). Parameter subdomain ridge_lambda=0, center_x=center_y=true, scale_x=scale_y=false, one response: predictions equal stock centred unscaled SIMPLS (the zero augmentation rows leave X'X and X'y unchanged). The ridge augmentation itself (ridge_lambda>0) is outside.
+
 A centered rank-one design yields slope xᵀy/(xᵀx + λ).
 The complete analytic invariant of the fixture.
 

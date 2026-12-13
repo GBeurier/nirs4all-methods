@@ -1049,12 +1049,17 @@
   },
   "diagnostics.approximate_press": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "retired_composed_references": [
-    "pls::plsr(validation='LOO', method='simpls')"
-   ],
-   "no_reference": "No published implementation verified. Stock pls supplies response-wise leave-one-out PRESS. The complete pooled scoring and component-selection contract is qualified by an analytic witness."
+   "primary": {
+    "id": "r-pls-simpls-loo",
+    "language": "R",
+    "implementation": "pls::plsr(validation='LOO', method='simpls')",
+    "basis": "established-package",
+    "version": "2.8.5",
+    "draws": "deterministic",
+    "domain": "Partial output, single response, unscaled SIMPLS with fold-local centering: press_per_component for ranks 1..max_components. Pooled RMSE, multi-response pooling and the selected component count are outside. Ranks fitted to the post-signal residual of a low-rank design are rounding-limited in the reference (register approximate-press-pls-simpls-residual-rank-rounding).",
+    "provenance": "2 cells on latent-reflectance 40 x 60 (k=4) and band 40 x 30 (k=3): maximum absolute 8.54e-12, maximum budget ratio 1.27. The reflectance rank-4 PRESS differs by 8.54e-12 (budget ratio 1.27), an expected failure. Plus the four probe cells of model_references/press.py (maximum absolute 4.83e-13). benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+   },
+   "secondaries": []
   },
   "diagnostics.bh_adjust": {
    "stochastic": false,
@@ -1105,12 +1110,20 @@
   },
   "diagnostics.correlation_test": {
    "stochastic": true,
-   "primary": null,
+   "primary": {
+    "id": "python-scipy-correlation-statistics",
+    "language": "Python",
+    "implementation": "scipy.stats.pearsonr/spearmanr statistic and permutation_test exact |r| tail",
+    "basis": "established-package",
+    "version": "1.11.4",
+    "draws": "deterministic",
+    "domain": "Partial output: coefficient for method=pearson and spearman (average ranks, ties included). For n4m_stats_correlation_exact, the exact p-value and maximum statistic against permutation_test((x,), |r(x, y)|, permutation_type='pairings', n_resamples=inf, alternative='greater'). The seeded Monte Carlo p-value has no published counterpart with the same draws; SciPy's own two-sided permutation p-value doubles the smaller tail (register correlation-test-scipy-two-sided-doubling).",
+    "provenance": "8 cells on a tied 6-pair fixture, latent-reflectance channels (n=7 exact, n=40) and a band channel (n=40), both coefficients: maximum absolute 3.33e-16, maximum budget ratio 3.84e-06. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+   },
    "secondaries": [],
    "retired_composed_references": [
     "scipy.stats.pearsonr on raw or average-ranked values; NumPy PCG64 permutations"
-   ],
-   "no_reference": "No published implementation verified. Sources checked include https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.pearsonr.html and https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.permutation_test.html."
+   ]
   },
   "diagnostics.energy_distance": {
    "stochastic": true,
@@ -1338,12 +1351,20 @@
   },
   "diagnostics.pca_monitor": {
    "stochastic": false,
-   "primary": null,
+   "primary": {
+    "id": "r-mdatools-pca",
+    "language": "R",
+    "implementation": "mdatools::pca and predict.pca (T2, Q, eigenvalues)",
+    "basis": "established-package",
+    "version": "0.15.0",
+    "draws": "deterministic",
+    "domain": "Partial output: monitored_t2, monitored_q and eigenvalues of the full reference fit at the effective component count (pca(center=TRUE, scale=FALSE, method='svd'), predict on the monitored rows). Out-of-fold reference statistics, limits, counts and centroid statistics are outside.",
+    "provenance": "3 cells on latent-reflectance 40 x 120 (k=2, 3) and band 40 x 30 with 10 monitored rows (k=3): maximum absolute 4.49e-14, maximum budget ratio 0.000181. Identical results with mdatools 0.15.0 and 0.16.0. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+   },
    "secondaries": [],
    "retired_composed_references": [
     "NumPy SVD and Fraction exact centering"
-   ],
-   "no_reference": "No published implementation verified. Sources checked include https://rdrr.io/cran/mdatools/man/pca.html and https://christiangoueguel.com/specProc/reference/q_residuals.html."
+   ]
   },
   "diagnostics.pca_reference_qc": {
    "stochastic": false,
@@ -1399,29 +1420,20 @@
   },
   "diagnostics.pls_diagnostics": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [
-    {
-     "id": "r-mdatools-pls-distances",
-     "language": "R",
-     "implementation": "mdatools::pls and predict.pls (direct Q and T2)",
-     "version": "0.15.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "domain": "Direct mdatools Q and T2 on single-response centered/unscaled, centered/scaled and uncentered/unscaled calibration and held-out data. The uncentered profile uses score_scale=uncentered_second_moment.",
-     "note": "Six direct distance checks, maximum absolute 2.84e-14 and relative 1.52e-14.",
-     "register_ids": [
-      "pls-diagnostics-mdatools-uncentered-t2",
-      "pls-diagnostics-mdatools-dmodx"
-     ]
-    }
-   ],
+   "primary": {
+    "id": "r-mdatools-pls-distances",
+    "language": "R",
+    "implementation": "mdatools::pls and predict.pls (direct Q and T2)",
+    "basis": "established-package",
+    "version": "0.15.0",
+    "draws": "deterministic",
+    "domain": "Direct mdatools Q and T2 on single-response centered/unscaled, centered/scaled and uncentered/unscaled calibration and held-out data. The uncentered profile uses score_scale=uncentered_second_moment. Partial output: Q and T2 only. Calibration-normalized DModX has no mdatools field (register pls-diagnostics-mdatools-dmodx).",
+    "provenance": "2 cells on latent-reflectance 40 x 120 (centered, standardized held-out): maximum absolute 1.76e-13, maximum budget ratio 0.000289. Plus the six stock checks of benchmarks/cross_binding/tests/test_mdatools_compatibility.py (maximum absolute 2.84e-14). Identical results with mdatools 0.15.0 and 0.16.0. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+   },
+   "secondaries": [],
    "retired_composed_references": [
     "mdatools::pls and predict.pls (PLS diagnostics)"
-   ],
-   "no_reference": "No published implementation verified. Direct mdatools Q and T2 are checked individually. The complete DModX diagnostics contract has an analytic witness."
+   ]
   },
   "diagnostics.pls_monitoring": {
    "stochastic": false,
@@ -1854,12 +1866,20 @@
   },
   "filters.correlation": {
    "stochastic": false,
-   "primary": null,
+   "primary": {
+    "id": "python-sklearn-selectkbest-f-regression",
+    "language": "Python",
+    "implementation": "sklearn.feature_selection.SelectKBest(f_regression)",
+    "basis": "established-package",
+    "version": "1.4.2",
+    "draws": "deterministic",
+    "domain": "Partial output: the top_k mode with threshold=0. f_regression's F = r^2 (n-2)/(1-r^2) increases with |r|, so SelectKBest(f_regression, k=top_k) keeps the same support, compared as a set. The threshold mode is outside.",
+    "provenance": "6 cells on latent-reflectance 40 x 120 and band 40 x 30, k in {1, 5, 17}: maximum absolute 0, maximum budget ratio 0. Exact supports. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+   },
    "secondaries": [],
    "retired_composed_references": [
     "scipy.stats.pearsonr"
-   ],
-   "no_reference": "No published implementation verified. Pearson correlation is a published statistic. The complete fitted feature selection rule is qualified by analytic witnesses."
+   ]
   },
   "filters.high_leverage": {
    "stochastic": false,
@@ -2144,12 +2164,17 @@
   },
   "model_selection.relative_gain": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "retired_composed_references": [
-    "statsmodels.stats.meta_analysis.combine_effects(method_re='dl') and NumPy paired gains"
-   ],
-   "no_reference": "No published implementation verified. Sources checked include https://www.statsmodels.org/stable/generated/statsmodels.stats.meta_analysis.combine_effects.html."
+   "primary": {
+    "id": "python-statsmodels-combine-effects-dl",
+    "language": "Python",
+    "implementation": "statsmodels.stats.meta_analysis.combine_effects(method_re='dl')",
+    "basis": "established-package",
+    "version": "0.14.6",
+    "draws": "deterministic",
+    "domain": "Partial output with caller-supplied sampling variances: pooled_gain (mean_effect_re), standard_error (sd_eff_w_re), tau_squared, q and i_squared for the per-pair relative effects (baseline - candidate)/baseline. mean_gain and sample_sd are NumPy moments of the same effects.",
+    "provenance": "6 cells (7, 37 and 128 pairs, normal and Student-t gains): every output within atol 1e-14 + rtol 1e-12. bindings/python/tests/test_ranking.py::test_relative_gain_against_statsmodels (needs statsmodels 0.14.6; run with the campaign interpreter)."
+   },
+   "secondaries": []
   },
   "models.classification.pls_lda": {
    "stochastic": false,
@@ -2216,8 +2241,21 @@
   "models.ensembles.boosting_pls": {
    "stochastic": false,
    "primary": null,
-   "secondaries": [],
-   "no_reference": "No published implementation verified. Searched the Zhang\u2013Xu\u2013Massart paper and its supporting material, libPLS, mdatools and mboost. The latter is verified under the separate componentwise boosting method.",
+   "secondaries": [
+    {
+     "id": "r-pls-simpls-single-stage",
+     "language": "R",
+     "implementation": "pls::plsr(method='simpls', scale=FALSE)",
+     "match": [],
+     "version": "2.8.5",
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Parameter subdomain n_estimators=1, learning_rate=1, one response: predictions equal stock centred unscaled SIMPLS with n_components. Successive shrunken stages are outside.",
+     "note": "Partial-output check on a parameter setting that reduces the method to a plain published call; it gives no verdict on the method itself. 4 cells on latent-reflectance 40 x 120 and common.spectra 35 x 20, 2 and 3 components: maximum absolute 1.03e-12, maximum budget ratio 0.00603. R pls 2.8-5, R 4.3.3. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+    }
+   ],
+   "no_reference": "No published implementation verified. Searched the Zhang–Xu–Massart paper and its supporting material, libPLS, mdatools and mboost. The latter is verified under the separate componentwise boosting method.",
    "retired_composed_references": [
     "R mboost::glmboost (Gaussian, center=TRUE)",
     "R pls::simpls.fit on centered successive residuals",
@@ -2771,13 +2809,21 @@
   },
   "models.regularized.continuum_regression": {
    "stochastic": false,
-   "primary": null,
+   "primary": {
+    "id": "r-jico-continuum",
+    "language": "R",
+    "implementation": "JICO::continuum (direction C, om=1)",
+    "basis": "established-package",
+    "version": "0.1",
+    "draws": "deterministic",
+    "domain": "Partial output, single response, n_components=1, root_stop=jico_0_1: continuum(X, Y, lambda=0, gam=alpha/(1-alpha), om=1) on caller-centred X and y returns the unit direction C, compared with the unit-normalized native coefficient vector (the one-component coefficient is a scalar multiple of the direction). Later directions are not in the native result.",
+    "provenance": "10 cells on common.spectra 45 x 8 and latent-reflectance 40 x 60, alpha in {0, 0.25, 0.5, 0.75, 0.9}: maximum absolute 3.86e-13, maximum budget ratio 0.176. JICO 0.1 with nleqslv 3.3.7, R 4.3.3. The default root_stop=roundoff differs by up to 4.54e-11 at alpha 0.9 (register continuum-jico-root-stopping). benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+   },
    "secondaries": [],
    "retired_composed_references": [
     "numpy_reference.ContinuumRegression",
     "JICO::continuum"
-   ],
-   "no_reference": "No published implementation verified. JICO::continuum returns directions. The retired harness called an internal coefficient helper and constructed held-out predictions."
+   ]
   },
   "models.regularized.ridge": {
    "stochastic": false,
@@ -2793,7 +2839,20 @@
   "models.regularized.ridge_pls": {
    "stochastic": false,
    "primary": null,
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "r-pls-simpls-ridge-zero",
+     "language": "R",
+     "implementation": "pls::plsr(method='simpls', scale=FALSE)",
+     "match": [],
+     "version": "2.8.5",
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Parameter subdomain ridge_lambda=0, center_x=center_y=true, scale_x=scale_y=false, one response: predictions equal stock centred unscaled SIMPLS (the zero augmentation rows leave X'X and X'y unchanged). The ridge augmentation itself (ridge_lambda>0) is outside.",
+     "note": "Partial-output check on a parameter setting that reduces the method to a plain published call; it gives no verdict on the method itself. 4 cells on latent-reflectance 40 x 120 and common.spectra 35 x 20, 2 and 3 components: maximum absolute 1.03e-12, maximum budget ratio 0.00503. R pls 2.8-5, R 4.3.3. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+    }
+   ],
    "no_reference": "No published implementation verified. Searched scikit-learn PLSRegression, plsgenomics rpls and dual.spls. The augmented design, zero-augmented target and rank-truncated SIMPLS fit form this method.",
    "retired_composed_references": [
     "sklearn_reference.RidgePLS"
@@ -2933,8 +2992,21 @@
   "models.specialized.recursive": {
    "stochastic": false,
    "primary": null,
-   "secondaries": [],
-   "no_reference": "No published implementation verified. Searched scikit-learn PLSRegression, R pls::plsr and the literature on Qin\u2019s recursive PLS. Batch calls compare the fit on a presliced final window without exercising the ordered update schedule.",
+   "secondaries": [
+    {
+     "id": "r-pls-simpls-window",
+     "language": "R",
+     "implementation": "pls::plsr(method='simpls', scale=FALSE) on the final window",
+     "match": [],
+     "version": "2.8.5",
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Partial output: the fit/predict estimator with scale_x=scale_y=false and one response. Predictions equal the stock fit on the last window_size calibration rows. The chronological per-row C procedure is outside.",
+     "note": "Partial-output check on a parameter setting that reduces the method to a plain published call; it gives no verdict on the method itself. 4 cells on latent-reflectance 40 x 120 and common.spectra 35 x 20, full and 25-row windows: maximum absolute 6.57e-14, maximum budget ratio 0.00133. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+    }
+   ],
+   "no_reference": "No published implementation verified. Searched scikit-learn PLSRegression, R pls::plsr and the literature on Qin’s recursive PLS. Batch calls compare the fit on a presliced final window without exercising the ordered update schedule.",
    "retired_composed_references": [
     "R pls::plsr (method=simpls)",
     "pls::plsr",
@@ -3547,9 +3619,17 @@
   },
   "preprocessing.derivatives.second_derivative": {
    "stochastic": false,
-   "primary": null,
+   "primary": {
+    "id": "r-prospectr-gapder",
+    "language": "R",
+    "implementation": "prospectr::gapDer(m=2, w=1, s=1)",
+    "basis": "established-package",
+    "version": "0.2.8",
+    "draws": "deterministic",
+    "domain": "Partial output: the interior columns 2..p-3 (zero-based), where both gradient passes are central differences, for any delta and edge_order. gapDer(X, m=2, w=1, s=1, delta.wav=delta) applies the filter (1, 0, -2, 0, 1)/4 divided by delta^2. The two edge columns per side follow the edge_order rule of the repeated gradient and are outside this reference.",
+    "provenance": "8 cells on latent-reflectance 40 x 120 and common.spectra 30 x 64, delta in {1, 2}, edge_order in {1, 2}: maximum absolute 1.11e-16, maximum budget ratio 5.15e-05. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+   },
    "secondaries": [],
-   "no_reference": "No published implementation verified. Searched NumPy gradient, SciPy Laplace and finite-difference operators. The native contract applies the same first-gradient rule twice, including the selected boundary scheme at each pass.",
    "retired_composed_references": [
     "numpy.gradient"
    ]
@@ -4134,7 +4214,20 @@
   "preprocessing.scatter.weighted_snv": {
    "stochastic": false,
    "primary": null,
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "r-prospectr-snv",
+     "language": "R",
+     "implementation": "prospectr::standardNormalVariate",
+     "match": [],
+     "version": "0.2.8",
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Parameter subdomain: uniform weights and ddof=1, rows with variance above eps. The weighted moments reduce to the row mean and the n-1 sample variance. Unequal weights are outside.",
+     "note": "Partial-output check on a parameter setting that reduces the method to a plain published call; it gives no verdict on the method itself. 2 cells on latent-reflectance 40 x 120 and common.spectra 30 x 64: maximum absolute 1.58e-14, maximum budget ratio 0.00832. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+    }
+   ],
    "retired_composed_references": [
     "numpy.average (weighted SNV)",
     "sklearn.preprocessing.StandardScaler"
@@ -4965,7 +5058,16 @@
   },
   "selection.st": {
    "stochastic": false,
-   "primary": null,
+   "primary": {
+    "id": "r-plsvarsel-stpls",
+    "language": "R",
+    "implementation": "plsVarSel::stpls (validation='CV') PRESS and coefficients",
+    "basis": "established-package",
+    "version": "0.10.0",
+    "draws": "injection-required",
+    "domain": "Partial output, single response. stpls(y ~ X, ncomp=n_components, shrink, validation='CV', segments=n_segments) with the recorded pls::cvsegments permutation injected through draws: cv_press over the whole (shrink, component) grid, and coefficients and selected_indices (nonzero coefficients) of the stpls fit at the first minimum of that PRESS (component varying fastest). The minimum search is the ST-PLS selection rule applied to the package PRESS.",
+    "provenance": "4 cells on the band 40 x 30 and latent-reflectance 40 x 120 designs, two grids each: maximum absolute 6.22e-15, maximum budget ratio 0.00121. CRAN plsVarSel 0.10.0 on pls 2.8-5, R 4.3.3. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+   },
    "secondaries": [],
    "selection_outputs": [
     "selected_set",
@@ -4973,12 +5075,11 @@
     "optimal_step"
    ],
    "retired_composed_references": [
-    "plsVarSel \u00b7 st",
+    "plsVarSel · st",
     "plsVarSel::stpls",
     "plsVarSel::st_pls",
     "pls::simpls.fit (_StThresholdPlsReference)"
-   ],
-   "no_reference": "No published implementation verified. plsVarSel::stpls returns PRESS and coefficient arrays. The winning grid point and variable support of the former adapter were selected locally."
+   ]
   },
   "selection.stability": {
    "stochastic": true,
@@ -5182,7 +5283,16 @@
   },
   "selection.wvc": {
    "stochastic": false,
-   "primary": null,
+   "primary": {
+    "id": "r-plsvarsel-wvc-pls",
+    "language": "R",
+    "implementation": "plsVarSel::WVC_pls (threshold=NULL)",
+    "basis": "established-package",
+    "version": "0.10.0",
+    "draws": "deterministic",
+    "domain": "Partial output, numeric single response, no threshold, n_components and normalize as given: final_scores (last WVC column), weights_w, loadings_p and y_loadings_q, with the largest |W| entry of each component made positive on both sides. The top_k ranking is outside the package output. Components fitted to the post-signal residual of a low-rank design are rounding-limited (register wvc-plsvarsel-residual-component-rounding).",
+    "provenance": "6 cells on the band 40 x 30 and latent-reflectance 40 x 120 designs, three profiles each: maximum absolute 1.1e-11, maximum budget ratio 2.25. The two reflectance cells with 3 and 5 components exceed the budget only in components 3 to 5 (maximum absolute 1.10e-11, budget ratio 2.25), an expected failure of the test. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+   },
    "secondaries": [],
    "selection_outputs": [
     "selected_set",
@@ -5190,11 +5300,10 @@
     "scores"
    ],
    "retired_composed_references": [
-    "plsVarSel \u00b7 wvc",
+    "plsVarSel · wvc",
     "plsVarSel::WVC_pls",
     "pls::oscorespls.fit (_WvcScoresPlsReference)"
-   ],
-   "no_reference": "No published implementation verified. plsVarSel::WVC_pls returns cumulative scores. The former adapter applies its own top-k rule."
+   ]
   },
   "selection.wvc_threshold": {
    "stochastic": false,
@@ -5417,12 +5526,20 @@
   },
   "utilities.finite_column_quantiles": {
    "stochastic": false,
-   "primary": null,
+   "primary": {
+    "id": "python-numpy-nanquantile",
+    "language": "Python",
+    "implementation": "numpy.nanquantile(method='linear')",
+    "basis": "established-package",
+    "version": "1.26.4",
+    "draws": "deterministic",
+    "domain": "Inputs whose non-finite values are NaN only: quantiles (Hyndman-Fan type 7, probabilities including 0 and 1) and finite_counts (non-NaN count per column). Infinite values are outside.",
+    "provenance": "2 cells on latent-reflectance 40 x 120 and band 40 x 30 with 10% NaN: maximum absolute 1.39e-17, maximum budget ratio 1.67e-06. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+   },
    "secondaries": [],
    "retired_composed_references": [
     "NumPy finite-only Type-7 quantiles and exact endpoints"
-   ],
-   "no_reference": "No published implementation verified. Finite counts, nonfinite filtering, and exact Type-7 endpoints form an analytic witness."
+   ]
   },
   "utilities.hotelling_t2": {
    "stochastic": false,
@@ -5505,12 +5622,33 @@
   },
   "utilities.transfer_metrics": {
    "stochastic": true,
-   "primary": null,
-   "secondaries": [],
+   "primary": {
+    "id": "r-factominer-coeffrv",
+    "language": "R",
+    "implementation": "FactoMineR::coeffRV",
+    "basis": "established-package",
+    "version": "2.14",
+    "draws": "deterministic",
+    "domain": "Partial output, paired=true: cka_similarity. Linear CKA of the centred representations equals the RV coefficient of the column-centred configurations (Kornblith et al. 2019, Section 3). The PCA-score metrics are outside.",
+    "provenance": "2 cells on two latent-reflectance 40 x 120 domains and two band 40 x 30 domains: maximum absolute 3.05e-16, maximum budget ratio 1.93e-05. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+   },
+   "secondaries": [
+    {
+     "id": "python-sklearn-pca-evr",
+     "language": "Python",
+     "implementation": "sklearn.decomposition.PCA explained_variance_ratio_",
+     "match": [],
+     "version": "1.4.2",
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "evr_source and evr_target: the sum of the first n_components ratios of each domain's own PCA.",
+     "note": "2 cells, maximum absolute 2.22e-16. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+    }
+   ],
    "retired_composed_references": [
     "Kornblith et al. feature_space_linear_cka and sklearn.manifold.trustworthiness"
-   ],
-   "no_reference": "No published implementation verified. The composite is qualified by an analytic witness. Published implementations cover individual metrics only."
+   ]
   }
  }
 }

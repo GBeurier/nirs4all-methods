@@ -18,9 +18,21 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "pls"
+      version: "2.8-5"
+      function: "plsr(method='simpls', scale=FALSE)"
+      doi_or_url: "https://cran.r-project.org/package=pls"
   tolerances: []
   profiles:
+    - id: "partial_output_reference_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "R pls 2.8-5 plsr(method='simpls', scale=FALSE), run unchanged, on the parameter subdomain that reduces to SIMPLS."
+      scenario: "Latent-reflectance 40 x 120 and common.spectra 35 x 20 with 2 and 3 components; n_estimators=1, learning_rate=1."
+      output: "Held-out predictions."
+      metric: "Within atol 1e-12 + rtol 1e-10 (maximum 1.03e-12, budget ratio 6.0e-3)."
+      test: "benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference"
     - id: "s17a_analytic_v1"
       operation: "fit_predict"
       kind: "analytic_witness"

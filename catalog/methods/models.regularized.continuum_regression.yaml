@@ -19,13 +19,25 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references: []
+  references:
+    - library: "JICO"
+      version: "0.1"
+      function: "continuum (direction C, om=1)"
+      doi_or_url: "https://cran.r-project.org/package=JICO"
   tolerances: []
   profiles:
+    - id: "partial_output_reference_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "R JICO 0.1 continuum with nleqslv 3.3.7, run unchanged on caller-centred data."
+      scenario: "common.spectra 45 x 8 and latent-reflectance 40 x 60; one component, root_stop=jico_0_1, alpha 0, 0.25, 0.5, 0.75 and 0.9 (gam = alpha/(1-alpha))."
+      output: "The unit direction C against the unit-normalized native coefficient vector."
+      metric: "Within atol 1e-12 + rtol 1e-10 (maximum 3.9e-13)."
+      test: "benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference"
     - id: "audited_analytic_v1"
       operation: "fit_predict"
       kind: "analytic_witness"
-      reference: "No published implementation verified. JICO::continuum returns directions. The retired harness called an internal coefficient helper and constructed held-out predictions."
+      reference: "Analytic OLS, PLS and PCR limits. JICO::continuum is the partial-output primary for the one-component direction."
       scenario: "Test OLS at alpha=0, PLS at alpha=0.5 and the PCR limit on held-out rows."
       output: "Analytic OLS and limiting-profile predictions."
       metric: "The native witness checks the stated analytic or limiting prediction through the public binding."

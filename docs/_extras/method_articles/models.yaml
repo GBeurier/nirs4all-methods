@@ -960,7 +960,7 @@ models.regularized.continuum_regression:
     The generic continuum regressor exposes root_stop and exports the fitted predictor. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
   reference_notes: |-
-    No published implementation verified. JICO::continuum returns directions. The retired harness called an internal coefficient helper and constructed held-out predictions. The jico_0_1 option retains the package's root stopping convention.
+    JICO 0.1 `continuum` is the partial-output primary: it returns the first direction, compared as a unit vector with `root_stop=jico_0_1` (one component). Held-out predictions and further components are outside its output. The jico_0_1 option retains the package's root stopping convention.
   validation: |-
     The native witness checks the stated analytic or limiting prediction through the public binding.
 

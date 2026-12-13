@@ -57,10 +57,6 @@ The ABI-2 implementation is the `n4m_feature_selection_correlation_*` lifecycle 
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L1138
 
-## Qualification
-
-No published implementation verified. Pearson correlation is a published statistic. The complete fitted feature selection rule is qualified by analytic witnesses.
-
 
 ---
 

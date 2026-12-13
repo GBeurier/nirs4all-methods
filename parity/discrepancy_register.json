@@ -6242,6 +6242,78 @@
    "compatibility_requirement": "profile=desctools leaves a zero-MAD row centered and unscaled, like the default profile.",
    "magnitude": "Not measured against the package: DescTools is installed in no campaign R library and has no declared reference. Methods returns finite values on the zero-MAD probe rows.",
    "reproduction": "bindings/python/tests/test_numeric_defect_regressions.py::test_package_profiles_stay_finite_on_degenerate_rows"
+  },
+  {
+   "id": "wvc-plsvarsel-residual-component-rounding",
+   "method_id": "selection.wvc",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "plsVarSel",
+    "version": "0.10.0",
+    "function": "WVC_pls",
+    "language": "R"
+   },
+   "reference_id": "r-plsvarsel-wvc-pls",
+   "cited_paper": "https://doi.org/10.1016/j.chemolab.2018.11.003",
+   "aspect": "binary64 rounding of components fitted to the post-signal residual",
+   "nature": "reference-numerical-precision",
+   "announced": false,
+   "announcement": "plsVarSel 0.10.0 WVC_pls (deparse lines 19-53) computes each weight as svd(crossprod(X, y), 1, 0)$u on the deflated X and y and deflates with X - s %*% t(p); neither the package nor the paper states the accuracy of components beyond the rank of the signal. https://cran.r-project.org/package=plsVarSel",
+   "paper_rule": "Lin et al. (2018): sequential PLS weights w_a, loadings p_a, q_a and the weighted variable contribution of every component in exact arithmetic.",
+   "implemented_rule": "Methods evaluates the same recursion in binary64 with a different operation order. Once the deflated X holds only noise (components 3 and later of the rank-2 latent-reflectance design), both evaluations lose accuracy comparably: an 80-bit long double replay of WVC_pls, used only as a diagnostic, differs from R by 2.2e-12 to 4.4e-12 and from Methods by 3.9e-12 to 7.8e-12 on those components.",
+   "native_compatibility": null,
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Repository fixtures: final WVC scores and Q within budget on all six cells; W and P within budget on the band design and on components 1-2 of the reflectance design. Reflectance 40 x 120 k3-normalize1 differs by 8.14e-12 (budget ratio 1.01, loadings_p) and k5-normalize0 by 1.10e-11 (budget ratio 2.25), only in components 3-5.",
+   "reproduction": "benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference (the two over-budget cells are expected failures with their measured bounds)",
+   "compatibility_requirement": "W, P, Q and WVC scores within atol 1e-12 + rtol 1e-10 for components that carry signal; components fitted to a noise residual are bounded by their measured rounding."
+  },
+  {
+   "id": "approximate-press-pls-simpls-residual-rank-rounding",
+   "method_id": "diagnostics.approximate_press",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "pls",
+    "version": "2.8-5",
+    "function": "plsr(validation='LOO', method='simpls')",
+    "language": "R"
+   },
+   "reference_id": "r-pls-simpls-loo",
+   "cited_paper": "https://doi.org/10.18637/jss.v018.i02",
+   "aspect": "single classical Gram-Schmidt in SIMPLS at a noise rank",
+   "nature": "reference-numerical-precision",
+   "announced": false,
+   "announcement": "pls 2.8-5 simpls.fit (deparse lines 56-61) orthogonalises each loading once: v.a <- p.a - V %*% crossprod(V, p.a), then deflates S <- S - v.a %*% crossprod(v.a, S), without reorthogonalisation. The package does not state the resulting accuracy.",
+   "paper_rule": "de Jong (1993) SIMPLS: v_a orthogonal to all previous v in exact arithmetic; leave-one-out PRESS per component.",
+   "implemented_rule": "Methods' fold-local SIMPLS keeps the basis orthogonal to binary64 accuracy. At a rank that fits only the residual noise, the reference loses orthogonality: an 80-bit long double replay of the stock simpls.fit algorithm, used only as a diagnostic, differs from R by 8.5e-12 and from Methods by at most 4e-15.",
+   "native_compatibility": null,
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Repository fixtures: band 40 x 30 (k=3) within (7.8e-15) and the four press.py probe cells within (4.8e-13). Latent-reflectance 40 x 60 differs by 8.54e-12 at rank 4 only (budget ratio 1.27); ranks 1-3 are within budget.",
+   "reproduction": "benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference (the over-budget cell is an expected failure with its measured bound)",
+   "compatibility_requirement": "press_per_component within atol 1e-12 + rtol 1e-10 for ranks that carry signal; noise ranks are bounded by the measured reference rounding."
+  },
+  {
+   "id": "correlation-test-scipy-two-sided-doubling",
+   "method_id": "diagnostics.correlation_test",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "SciPy",
+    "version": "1.11.4",
+    "function": "scipy.stats.permutation_test(alternative='two-sided')",
+    "language": "Python"
+   },
+   "reference_id": "python-scipy-correlation-statistics",
+   "cited_paper": null,
+   "aspect": "two-sided permutation p-value convention",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "SciPy 1.11.4 scipy/stats/_resampling.py documents the two-sided p-value as 'twice the smaller of the p-values above' (line 1315) and implements it as np.minimum(pvalues_less, pvalues_greater) * 2 (two_sided, lines 1694-1697), noting that the convention is not universal. pearsonr's analytic p-value is 2*dist.cdf(-abs(r)) (scipy/stats/_stats_py.py line 4657).",
+   "paper_rule": "A two-sided permutation test of zero correlation rejects for large |r|: p = #{pi : |r(x, y_pi)| >= |r_obs|} / #arrangements.",
+   "implemented_rule": "Methods counts the arrangements with |r| >= |r_obs| - sqrt(eps) (cpp/src/c_api/c_api_preflight.cpp, n4m_stats_correlation_exact, lines 2545-2568, and the seeded test at lines 2526-2533). SciPy's default doubles the smaller one-sided tail, which differs when the null distribution of r is asymmetric.",
+   "native_compatibility": null,
+   "compatibility_status": "distinct-method",
+   "magnitude": "Latent-reflectance channel 30, n=7, Pearson: native and permutation_test of |r| with alternative='greater' both give 0.016468 (5040 arrangements); SciPy's two-sided default gives 0.024603.",
+   "reproduction": "benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference compares the native exact p-value with permutation_test of the absolute statistic; the doubling value is reported here only.",
+   "compatibility_requirement": "Exact p-values are compared against SciPy's permutation_test of the absolute statistic with alternative='greater'; the doubled two-sided convention is not offered."
   }
  ]
 }

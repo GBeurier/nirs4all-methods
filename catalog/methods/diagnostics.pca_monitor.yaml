@@ -20,8 +20,20 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
-  references: []
+  references:
+    - library: "mdatools"
+      version: "0.15.0"
+      function: "pca and predict.pca"
+      doi_or_url: "https://rdrr.io/cran/mdatools/man/pca.html"
   profiles:
+    - id: "partial_output_reference_v1"
+      operation: "monitor"
+      kind: "independent_reference"
+      reference: "R mdatools 0.15.0 (also 0.16.0) pca(center=TRUE, scale=FALSE, method='svd') and predict.pca, run unchanged."
+      scenario: "Latent-reflectance 40 x 120 with 2 and 3 components, and band 40 x 30 with 10 monitored rows and 3 components."
+      output: "Monitored T2 and Q and the eigenvalues of the full reference fit."
+      metric: "Within atol 1e-12 + rtol 1e-10 (maximum 4.5e-14)."
+      test: "benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference"
     - id: "analytic_diagnostic_v1"
       operation: "qualify"
       kind: "analytic_witness"

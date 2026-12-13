@@ -51,6 +51,8 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 No published implementation verified. Searched the Zhang–Xu–Massart paper and its supporting material, libPLS, mdatools and mboost. The latter is verified under the separate componentwise boosting method.
 
+- Secondary: pls::plsr(method='simpls', scale=FALSE) 2.8.5 (`equivalent-on-domain`). Parameter subdomain n_estimators=1, learning_rate=1, one response: predictions equal stock centred unscaled SIMPLS with n_components. Successive shrunken stages are outside.
+
 On a centered rank-one calibration, the residual slope after M updates is β(1−ν)^M.
 The complete analytic invariant of the fixture.
 

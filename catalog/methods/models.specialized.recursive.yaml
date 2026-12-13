@@ -18,9 +18,21 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: "recursive-pls-full-calibration"
-  references: []
+  references:
+    - library: "pls"
+      version: "2.8-5"
+      function: "plsr(method='simpls', scale=FALSE)"
+      doi_or_url: "https://cran.r-project.org/package=pls"
   tolerances: []
   profiles:
+    - id: "partial_output_reference_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "R pls 2.8-5 plsr on the last window_size calibration rows, run unchanged."
+      scenario: "Latent-reflectance 40 x 120 and common.spectra 35 x 20; 2 components; full and 25-row windows."
+      output: "Held-out predictions."
+      metric: "Within atol 1e-12 + rtol 1e-10 (maximum 6.6e-14)."
+      test: "benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference"
     - id: "s17a_analytic_v1"
       operation: "fit_predict"
       kind: "analytic_witness"

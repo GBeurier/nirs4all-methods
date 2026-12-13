@@ -62,6 +62,8 @@ https://doi.org/10.1366/0003702894202201; https://github.com/GBeurier/nirs4all-m
 
 No published implementation verified. nirapi weighted_SNV and MBA-GUI VSN use different weighted moments. A closed-form unequal-weight witness covers the native formula.
 
+- Secondary: prospectr::standardNormalVariate 0.2.8 (`equivalent-on-domain`). Parameter subdomain: uniform weights and ddof=1, rows with variance above eps. The weighted moments reduce to the row mean and the n-1 sample variance. Unequal weights are outside.
+
 
 ---
 

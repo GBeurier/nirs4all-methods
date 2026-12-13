@@ -16,13 +16,13 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.t2.yaml` — SHA-256 `7e9dab52f6c05a8a4249866b11f0e1f39342fb52e5c55b7eaaebd382edadfa3c`
 - `catalog/methods/selection.variable_select.yaml` — SHA-256 `94abc511eb3577676a7292f46e792cc65fa253e16178ee9a5f43d89fe4a8c1ce`
 - `catalog/methods/selection.vip_spa.yaml` — SHA-256 `845c4345454b12efb0102edffc7540ea1bfa9f90fae033034141d8236dc48d3c`
-- `catalog/methods/selection.wvc.yaml` — SHA-256 `317e0c92492d0090c2e2001f2075363ba9878647fff4f5d2a310d6bd1402f4d4`
+- `catalog/methods/selection.wvc.yaml` — SHA-256 `1dfb73ef9a44967b3cfa98730c898205c581614313bfd2acb5d3bf2a0f175efb`
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b`
 - `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `4f06559689eb45fb258121a9e885cae2ca21209cc73be12e6fa9779394b3bb8d`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1`
-- `docs/_extras/method_articles/models.yaml` — SHA-256 `ef25b03333da77f48fc5f7d1d65532dc24c07c5955198c914f4818bd73059944`
+- `docs/_extras/method_articles/models.yaml` — SHA-256 `ef3b360515e52697cf530a0f121e23531fad9e08f916fb21970f25a6208e3c3d`
 - `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `240e89b14a5f83ec1f8a84555029a92876f6e85c68da323945f73dad25924da0`
-- `docs/_extras/method_articles/selection.yaml` — SHA-256 `cc2bf8ad1b43e8e0a59edf35bb78b5893520d6ab3ba25a7cb2e259eeeae803a7`
+- `docs/_extras/method_articles/selection.yaml` — SHA-256 `0714724797798fbbc9cebff32714ae1d0169e4f1300e28d8737d7b18093de473`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `84ce7cb17e85e1090f6eddb2342972277baa4d6fb75a7a7ec074fc422509b763`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `a4c7d3f197ba7accb94fbda05cf7671de3077ff7c24bfe2fee1f3d8907d9b8c7`

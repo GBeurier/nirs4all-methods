@@ -1,7 +1,7 @@
 # `wvc_select` — WVC — Weighted Variable Contribution
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · [Qualification](#qualification)
+ · _Parity reference_: **published reference, recorded draws** (plsVarSel::WVC_pls (threshold=NULL))
 
 ## Description
 
@@ -35,7 +35,7 @@ Ranking wavelengths by the shipped weighted variable-contribution score across s
 
 The implementation uses PLS weights, score energy, and residual energy; it performs no SVD and should not be interpreted as a singular-value criterion.
 
-No published implementation verified. plsVarSel::WVC_pls returns cumulative scores. The former adapter applies its own top-k rule.
+plsVarSel::WVC_pls is the partial-output primary for the WVC scores, W, P and Q; the top-k ranking is outside its output.
 
 ### Implementation
 
@@ -47,7 +47,8 @@ Current implementation: [cpp/src/core/wvc_selection.cpp](https://github.com/GBeu
 
 ## Qualification
 
-No published implementation verified. plsVarSel::WVC_pls returns cumulative scores. The former adapter applies its own top-k rule.
+Primary reference: plsVarSel::WVC_pls (threshold=NULL) 0.10.0.
+Partial output, numeric single response, no threshold, n_components and normalize as given: final_scores (last WVC column), weights_w, loadings_p and y_loadings_q, with the largest |W| entry of each component made positive on both sides. The top_k ranking is outside the package output. Components fitted to the post-signal residual of a low-rank design are rounding-limited (register wvc-plsvarsel-residual-component-rounding).
 
 One component and two equal-variance orthogonal predictors, with and without normalization.
 Closed-form scores from the 3:4 covariance ratio and exact support [1].
@@ -84,7 +85,9 @@ result = n4m.wvc_select(X, Y);
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📐 **Primary** — plsVarSel::WVC_pls (threshold=NULL) (R, established-package): 6 cells on the band 40 x 30 and latent-reflectance 40 x 120 designs, three profiles each: maximum absolute 1.1e-11, maximum budget ratio 2.25. The two reflectance cells with 3 and 5 components exceed the budget only in components 3 to 5 (maximum absolute 1.10e-11, budget ratio 2.25), an expected failure of the test. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference. The native and published calls use the same calibration matrix.
+
+- **Parity evidence** — Within atol 1e-12 + rtol 1e-10 except components 3-5 of the reflectance design (up to 1.10e-11, register wvc-plsvarsel-residual-component-rounding), asserted against their measured bound. `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 
