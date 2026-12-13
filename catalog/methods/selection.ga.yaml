@@ -9,6 +9,7 @@ abi_symbols:
   - "n4m_feature_selection_ga_select"
 tu:
   - "cpp/src/core/ga_selection.cpp"
+  - "cpp/src/core/genalg_selection.cpp"
 headers:
   - "cpp/include/n4m/feature_selection.h"
 carry_along_tu:
@@ -18,12 +19,16 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
+  divergence_id: "ga-plsvarsel-genalg"
   references:
     - library: "PLS-Genetic Algorithm toolbox (Leardi)"
       version: "genpls.zip, SHA-256 pinned"
       function: "gapls.m, GNU Octave"
       doi_or_url: "https://ucphchemometrics.com/pls-genetic/"
+    - library: "plsVarSel (secondary, known divergence in returned support)"
+      version: "0.10.0"
+      function: "ga_pls via genalg 0.2.1"
+      doi_or_url: "https://cran.r-project.org/web/packages/plsVarSel/refman/plsVarSel.html#ga_pls"
   tolerances: []
   profiles:
     - id: "leardi_gapls_v1"
@@ -34,6 +39,14 @@ parity:
       output: "Selected variables, selection frequency, variable order, final stepwise table and per-run responses, components, evaluations and best chromosomes."
       metric: "Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
       test: "benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_ga_leardi_gapls"
+    - id: "plsvarsel_genalg_search_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "Stock plsVarSel 0.10.0 ga_pls and its genalg 0.2.1 monitor with recorded draws."
+      scenario: "Numeric responses, multiple population sizes, generations and initial selection pressure."
+      output: "Population and PRESS trajectory, and the first minimum-fitness final chromosome observed by the monitor."
+      metric: "Exact chromosomes and selections; fitness atol 1e-12 plus rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_ga_plsvarsel_reference.py:test_ga_plsvarsel_live_reference"
 bench:
   bench_id: "selection.ga"
   registry_entry: null
@@ -43,7 +56,20 @@ bindings: {}
 publications:
   - "Leardi, R. (2000). Application of genetic algorithm-PLS for feature selection in spectral data sets. Journal of Chemometrics 14(5-6), 643-655. https://doi.org/10.1002/1099-128X(200009/12)14:5/6<643::AID-CEM621>3.0.CO;2-E"
   - "Leardi, R. & Lupianez Gonzalez, A. (1998). Genetic algorithms applied to feature selection in PLS regression: how and when to use them. Chemometrics and Intelligent Laboratory Systems 41(2), 195-207. https://doi.org/10.1016/S0169-7439(98)00051-3"
-notes: "Faithful port of Leardi's gapls.m: 30 chromosomes, 5 deletion groups, backward stepwise every 100 evaluations, 100 runs, final stepwise on selection frequency. Primary reference: Leardi's gapls.m (genpls.zip), never redistributed (no license); the harness reads it from $N4M_SELECTOR_REFERENCES, pinned by SHA-256. Secondary: R plsVarSel ga_pls via genalg, known-divergence (different GA design). Exact against the primary reference with its recorded draws injected through the draws fit input (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md). plsVarSel 0.10.0 ga_pls returns the widest final chromosome. The package defect is not reproduced."
+  - "Hasegawa, K., Miyashita, Y. & Funatsu, K. (1997). GA strategy for variable selection in QSAR studies: GA-based PLS analysis of calcium channel antagonists. Journal of Chemical Information and Computer Sciences 37(2), 306-310. https://doi.org/10.1021/ci960047x"
+notes: |
+  The Leardi default follows gapls.m with 30 chromosomes, five deletion groups,
+  backward stepwise every 100 evaluations, 100 runs and a final stepwise based
+  on selection frequency. Leardi's published MATLAB source is the primary
+  reference, run in Octave from the SHA-256-pinned genpls.zip provided locally.
+  profile=plsvarsel runs the binary genalg search of plsVarSel ga_pls. Fitness is
+  10-fold PRESS at the penultimate fitted component, with 100 for support
+  below two. Population initialization and mutation use zero_to_one_ratio,
+  each generation keeps floor(population/5) elites, and crossover uses
+  rank-weighted distinct parents. retain_mutated_fitness=true reproduces the
+  package's inherited endpoint cache for search replay. The native result is
+  the first terminal minimum-fitness chromosome. Stock ga_pls picks the
+  widest terminal chromosome, so its reported support can diverge.
 c_surface:
   - "n4m_feature_selection_ga_select_v2"
   - "n4m_feature_selection_ga_select"
@@ -106,6 +132,30 @@ estimator:
       type: "int"
       default: 0
       min: 0
+    - name: "profile"
+      type: "enum"
+      default: "leardi"
+      choices: "[leardi, plsvarsel]"
+      elided: true
+    - name: "genalg_population_size"
+      type: "int"
+      default: 100
+      min: 5
+      elided: true
+    - name: "generations"
+      type: "int"
+      default: 5
+      min: 1
+      elided: true
+    - name: "zero_to_one_ratio"
+      type: "int"
+      default: 10
+      min: 1
+      elided: true
+    - name: "retain_mutated_fitness"
+      type: "bool"
+      default: false
+      elided: true
 fq_name: "n4m.feature_selection.wrapper.ga"
 leaf: "ga"
 legacy_ids:

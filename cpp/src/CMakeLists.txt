@@ -53,6 +53,7 @@ add_library(n4m_core OBJECT
     core/component_coefficients.cpp
     core/ecr.cpp
     core/ga_selection.cpp
+    core/genalg_selection.cpp
     core/gpr_pls.cpp
     core/ipw_selection.cpp
     core/irf_selection.cpp

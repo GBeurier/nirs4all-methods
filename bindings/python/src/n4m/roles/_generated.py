@@ -6080,12 +6080,21 @@ class GA(NativeSelector):
         "max_components": "int",
         "n_evaluations": "int",
         "seed": "int",
+        "profile": "enum",
+        "genalg_population_size": "int",
+        "generations": "int",
+        "zero_to_one_ratio": "int",
+        "retain_mutated_fitness": "bool",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "autoscaling": (
             "raw",
             "center",
             "autoscaling",
+        ),
+        "profile": (
+            "leardi",
+            "plsvarsel",
         ),
     }
 
@@ -6104,6 +6113,11 @@ class GA(NativeSelector):
         max_components=15,
         n_evaluations=200,
         seed=0,
+        profile="leardi",
+        genalg_population_size=100,
+        generations=5,
+        zero_to_one_ratio=10,
+        retain_mutated_fitness=False,
     ) -> None:
         self.autoscaling = autoscaling
         self.n_deletion_groups = n_deletion_groups
@@ -6117,6 +6131,11 @@ class GA(NativeSelector):
         self.max_components = max_components
         self.n_evaluations = n_evaluations
         self.seed = seed
+        self.profile = profile
+        self.genalg_population_size = genalg_population_size
+        self.generations = generations
+        self.zero_to_one_ratio = zero_to_one_ratio
+        self.retain_mutated_fitness = retain_mutated_fitness
 
 
 class IntervalGenerator(NativeTransformer):

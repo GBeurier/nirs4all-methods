@@ -25,6 +25,7 @@
 #include "core/common/draws.hpp"
 #include "core/enpls_selection.hpp"
 #include "core/ga_selection.hpp"
+#include "core/genalg_selection.hpp"
 #include "core/ipw_selection.hpp"
 #include "core/interval_selection.hpp"
 #include "core/method_result.hpp"
@@ -800,6 +801,12 @@ std::unique_ptr<Adapter> make_select_scars(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_ga(const MethodSpec&) {
     return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
                          core::DrawSource& draws, core::MethodResult& out) {
+        if (p.get_int("profile") == 1) {
+            const auto population = p.get_int("genalg_population_size");
+            const core::GenalgParams params{population, p.get_int("generations"),
+                p.get_int("zero_to_one_ratio"), p.get_bool("retain_mutated_fitness")};
+            return core::select_by_genalg(ctx, *in.X, *in.Y, params, draws, out);
+        }
         core::GaParams gp;
         gp.autoscaling = i32(p.get_int("autoscaling"));
         gp.n_deletion_groups = i32(p.get_int("n_deletion_groups"));
@@ -812,8 +819,15 @@ std::unique_ptr<Adapter> make_select_ga(const MethodSpec&) {
         gp.n_runs = i32(p.get_int("n_runs"));
         gp.max_components = i32(p.get_int("max_components"));
         gp.n_evaluations = i32(p.get_int("n_evaluations"));
-        return core::select_by_ga(ctx, *in.X, *in.Y, gp, draws, out);
-    });
+        const auto status = core::select_by_ga(ctx, *in.X, *in.Y, gp, draws, out);
+        if (status == N4M_OK && out.int64_arrays.at("selected_indices").empty()) {
+            ctx.set_error("selector returned no selected_indices");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        return status;
+    }, {"profile", [](const Params& p, std::int64_t, const Selected& s) {
+            return p.get_int("profile") == 1 || !s.empty();
+        }, true});
 }
 
 std::unique_ptr<Adapter> make_select_pso(const MethodSpec&) {

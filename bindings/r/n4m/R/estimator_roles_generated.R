@@ -1780,8 +1780,8 @@ n4m_enpls_fs <- function(top_k = NULL, max_components = 0L, cv_folds = 5L, n_run
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_ga <- function(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L) {
-  .n4m_estimator("selection.ga", c("selector"), list(autoscaling = autoscaling, n_deletion_groups = n_deletion_groups, population_size = population_size, initial_variables_mean = initial_variables_mean, max_variables = max_variables, mutation_probability = mutation_probability, crossover_probability = crossover_probability, backward_frequency = backward_frequency, n_runs = n_runs, max_components = max_components, n_evaluations = n_evaluations, seed = seed))
+n4m_ga <- function(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L, profile = "leardi", genalg_population_size = 100L, generations = 5L, zero_to_one_ratio = 10L, retain_mutated_fitness = FALSE) {
+  .n4m_estimator("selection.ga", c("selector"), list(autoscaling = autoscaling, n_deletion_groups = n_deletion_groups, population_size = population_size, initial_variables_mean = initial_variables_mean, max_variables = max_variables, mutation_probability = mutation_probability, crossover_probability = crossover_probability, backward_frequency = backward_frequency, n_runs = n_runs, max_components = max_components, n_evaluations = n_evaluations, seed = seed, profile = profile, genalg_population_size = genalg_population_size, generations = generations, zero_to_one_ratio = zero_to_one_ratio, retain_mutated_fitness = retain_mutated_fitness))
 }
 
 #' @rdname n4m_estimator_role_constructors

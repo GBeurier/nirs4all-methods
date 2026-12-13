@@ -211,10 +211,15 @@ selection.ga:
     new chromosomes, and a backward stepwise elimination runs every `backward_frequency` evaluations (100)
     until `n_evaluations` evaluations. The variables are then ranked by how many runs select them, and
     a final stepwise over that ranking selects the prefix of maximum cross-validated variance.
+    The plsVarSel search instead keeps the best fifth of a generation, samples two parents
+    with rank-based weights for crossover and resets individual bits with a width-dependent
+    probability. It keeps the best terminal fitness.
   mathematics: >-
     Maximize the cross-validated fraction of response variance explained by a mask at its selected PLS
     rank. Rank wavelengths by how often they enter the best masks in independent runs. The final subset
-    is the leading prefix of this ranking whose validation score is highest.
+    is the leading prefix of this ranking whose validation score is highest. In the plsVarSel
+    profile, minimize ten-fold PRESS at $A-1$ components, where $Aleq 5$ is the fitted rank.
+    A chromosome with fewer than two variables has preset fitness 100.
   quantitative: true
   parameters:
     population_size: Number of candidate feature subsets per generation.
@@ -229,6 +234,22 @@ selection.ga:
     initial_variables_mean: Expected number of active wavelengths in the initial candidate masks.
     n_evaluations: Budget of candidate evaluations for the genetic search.
     backward_frequency: Frequency of attempts to prune variables by backward elimination.
+    profile: Leardi's stepwise GA or the plsVarSel binary genetic search.
+    genalg_population_size: Number of chromosomes per generation in the plsVarSel profile.
+    generations: Number of scored generations in the plsVarSel profile.
+    zero_to_one_ratio: Relative weight of zero versus one in initial and replacement bits.
+    retain_mutated_fitness: Keep the parent fitness even after mutating an endpoint crossover for legacy genalg replay.
+  reference_notes: >-
+    Leardi's gapls.m in GNU Octave remains primary for the default. The secondary uses
+    plsVarSel 0.10.0 ga_pls and genalg 0.2.1. Its stock monitor provides the population
+    and fitness trajectory. Stock ga_pls returns the widest final mask, a documented
+    discrepancy from the minimum-fitness result.
+  validation: >-
+    Paired recorded draws verify the genalg population and fitness trajectory with
+    retain_mutated_fitness enabled. The four live trajectories match at max absolute
+    5.12e-13 and max relative 2.20e-15. The native selector returns the first terminal
+    minimum. In one case genalg's best support is [0, 1, 4], and the package returns
+    [0, 1, 4, 6] (zero-based).
 
 selection.interval:
   purpose: Generate fixed or overlapping wavelength intervals.

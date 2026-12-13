@@ -4265,11 +4265,14 @@
      ],
      "evidence": "registry",
      "status": "known-divergence",
-     "divergence": "ga_pls calls genalg 0.2.1 with distinct population generation, fitness and stopping rules.",
+     "divergence": "Stock ga_pls returns the widest final chromosome. The optional profile replays its search and chooses the first terminal minimum fitness.",
      "draws": "injection-required",
      "register_ids": [
-      "ga-plsvarsel-genalg"
-     ]
+      "ga-plsvarsel-genalg",
+      "ga-genalg-stale-mutated-fitness",
+      "ga-plsvarsel-reports-largest-chromosome"
+     ],
+     "note": "Search-only parity uses retain_mutated_fitness=true to match genalg 0.2.1's cache behavior. Population and PRESS trajectories are compared with the stock monitor."
     }
    ],
    "ranking_field": "variable_order",
