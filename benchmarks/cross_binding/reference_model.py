@@ -258,7 +258,7 @@ def document_reference_defects(scope):
         reason = check.get("reason") if rule == "output-contract" else None
         key = (
             scope["method"], reference.get("reference_id"), row["mode"], scope.get("scenario"),
-            scope.get("fixture_sha256"), row["metric"], rule, reason,
+            scope.get("fixture_sha256"), row.get("metric"), rule, reason,
         )
         if defects := _defect_attributions().get(key):
             row["status"] = REFERENCE_DEFECT
