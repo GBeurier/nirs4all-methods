@@ -51,6 +51,10 @@ ABI 2.29 adds `n4m_domain_adaptation_transfer_metrics_compute_v2` and `n4m_trans
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/transfer_metrics.c
 
+## Qualification
+
+No published implementation verified. The composite is qualified by an analytic witness. Published implementations cover individual metrics only.
+
 ## Catalog note
 
 Declare paired rows explicitly with `paired=true`. Equal row counts and corresponding sample order are required. Linear CKA compares the centered input representations, including representations of different feature widths. A constant representation or an unpaired domain yields NaN for CKA.

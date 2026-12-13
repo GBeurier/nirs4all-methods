@@ -20,14 +20,12 @@
   },
   "aom_pop.aom_chain_scores": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-fold-local-centered-ridge-and-explicit-finite-d",
-    "language": "Python",
-    "implementation": "NumPy fold-local centered Ridge and explicit finite difference",
-    "basis": "analytic-witness",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy fold-local centered Ridge and explicit finite difference"
+   ],
+   "no_reference": "No published implementation verified. Fold-local scoring of explicit AOM chains is qualified by analytic witnesses."
   },
   "aom_pop.aom_chain_screen_refit": {
    "stochastic": false,
@@ -85,14 +83,12 @@
   },
   "aom_pop.linear_ridge_grid": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-population-variance-and-logspace",
-    "language": "Python",
-    "implementation": "NumPy population variance and logspace",
-    "basis": "analytic-witness",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy population variance and logspace"
+   ],
+   "no_reference": "No published implementation verified. The variance floor and fixed grid are qualified by an analytic witness."
   },
   "aom_pop.linear_ridge_stack": {
    "stochastic": false,
@@ -953,16 +949,12 @@
   },
   "diagnostics.approximate_press": {
    "stochastic": false,
-   "primary": {
-    "id": "r-pls-simpls-loo",
-    "language": "R",
-    "implementation": "pls::plsr(validation='LOO', method='simpls')",
-    "basis": "established-package",
-    "draws": "deterministic",
-    "domain": "Centered, unscaled SIMPLS where each calibration fold supports the requested ranks.",
-    "provenance": "R pls 2.8-5. Sum response-wise validation PRESS, convert to pooled RMSE and take the first minimum. Reproduce with benchmarks/cross_binding/model_references/press.py."
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "pls::plsr(validation='LOO', method='simpls')"
+   ],
+   "no_reference": "No published implementation verified. Stock pls supplies response-wise leave-one-out PRESS. The complete pooled scoring and component-selection contract is qualified by an analytic witness."
   },
   "diagnostics.bh_adjust": {
    "stochastic": false,
@@ -1639,14 +1631,12 @@
   },
   "filters.correlation": {
    "stochastic": false,
-   "primary": {
-    "id": "python-scipy-stats-pearsonr",
-    "language": "Python",
-    "implementation": "scipy.stats.pearsonr",
-    "basis": "established-package",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "scipy.stats.pearsonr"
+   ],
+   "no_reference": "No published implementation verified. Pearson correlation is a published statistic. The complete fitted feature selection rule is qualified by analytic witnesses."
   },
   "filters.high_leverage": {
    "stochastic": false,
@@ -1907,14 +1897,12 @@
   },
   "model_selection.normalize_loss": {
    "stochastic": false,
-   "primary": {
-    "id": "python-independent-positive-baseline-division-and-domain-che",
-    "language": "Python",
-    "implementation": "Independent positive baseline division and domain checks",
-    "basis": "analytic-witness",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "Independent positive baseline division and domain checks"
+   ],
+   "no_reference": "No published implementation verified. The positive-baseline ratio and refusal contract are qualified by an analytic witness."
   },
   "model_selection.ranking": {
    "stochastic": false,
@@ -5299,14 +5287,12 @@
   },
   "utilities.finite_column_quantiles": {
    "stochastic": false,
-   "primary": {
-    "id": "python-numpy-finite-only-type-7-quantiles-and-exact-endpoint",
-    "language": "Python",
-    "implementation": "NumPy finite-only Type-7 quantiles and exact endpoints",
-    "basis": "analytic-witness",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy finite-only Type-7 quantiles and exact endpoints"
+   ],
+   "no_reference": "No published implementation verified. Finite counts, nonfinite filtering, and exact Type-7 endpoints form an analytic witness."
   },
   "utilities.hotelling_t2": {
    "stochastic": false,
@@ -5362,14 +5348,12 @@
   },
   "utilities.signal_type_detector": {
    "stochastic": false,
-   "primary": {
-    "id": "python-closed-form-score-confidence-and-threshold-equations",
-    "language": "Python",
-    "implementation": "Closed-form score, confidence and threshold equations",
-    "basis": "analytic-witness",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "Closed-form score, confidence and threshold equations"
+   ],
+   "no_reference": "No published implementation verified. The original scoring protocol has hand-calculated analytic witnesses."
   },
   "utilities.sweep": {
    "stochastic": false,
@@ -5391,15 +5375,12 @@
   },
   "utilities.transfer_metrics": {
    "stochastic": true,
-   "primary": {
-    "id": "python-kornblith-sklearn-paired-transfer",
-    "language": "Python",
-    "implementation": "Kornblith et al. feature_space_linear_cka and sklearn.manifold.trustworthiness",
-    "basis": "authors-code",
-    "draws": "deterministic",
-    "provenance": "Google Research notebook at 4f8b1d34ffe4f6440b4ed5a14af16b22699e8546 and scikit-learn 1.9.1 on the paired-metric profile."
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "Kornblith et al. feature_space_linear_cka and sklearn.manifold.trustworthiness"
+   ],
+   "no_reference": "No published implementation verified. The composite is qualified by an analytic witness. Published implementations cover individual metrics only."
   }
  }
 }

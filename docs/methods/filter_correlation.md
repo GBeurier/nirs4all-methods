@@ -23,7 +23,7 @@ Model-agnostic feature filter by absolute correlation to ``y``.
 from n4m.feature_selection.filter import CorrelationFilter
 ```
 
-Source signature: [`CorrelationFilter()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L500).
+Source signature: [`CorrelationFilter()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L503).
 
 **R:** no current source-verified entry point was found for this catalog method.
 
@@ -56,6 +56,10 @@ The ABI-2 implementation is the `n4m_feature_selection_correlation_*` lifecycle 
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L1138
+
+## Qualification
+
+No published implementation verified. Pearson correlation is a published statistic. The complete fitted feature selection rule is qualified by analytic witnesses.
 
 
 ---

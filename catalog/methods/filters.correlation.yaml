@@ -36,7 +36,7 @@ parity:
       test: "bindings/python/tests/test_catalog_linear_profiles.py:test_correlation_filter_selects_a_negative_unit_correlation"
     - id: "independent_holdout_v1"
       operation: "select"
-      kind: "independent_reference"
+      kind: "analytic_witness"
       reference: "SciPy 1.11.4 scipy.stats.pearsonr per nonconstant training column."
       scenario: "Normal, shifted heavy-tailed and bounded spectra in tall, square and wide matrices with a constant channel and two absolute correlation thresholds."
       output: "The same feature indices in input order and the same transformed held-out values."

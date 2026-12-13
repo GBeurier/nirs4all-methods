@@ -8,7 +8,7 @@ _Namespace_: **`n4m.utilities`** · _Fully-qualified_: `n4m.utilities.finite_col
 
 **Python (verified public re-export):** `from n4m.roles import FiniteColumnQuantiles`
 
-**Signature:** [`FiniteColumnQuantiles(*, probabilities = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6561)
+**Signature:** [`FiniteColumnQuantiles(*, probabilities = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7505)
 
 **R:** no current source-verified entry point was found for this catalog method.
 
@@ -45,6 +45,10 @@ The registered utilities.finite_column_quantiles procedure calls run_finite_colu
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/procedures.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/utilities.finite_column_quantiles.yaml; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_finite_column_quantiles.c
+
+## Qualification
+
+No published implementation verified. Finite counts, nonfinite filtering, and exact Type-7 endpoints form an analytic witness.
 
 ## Catalog note
 

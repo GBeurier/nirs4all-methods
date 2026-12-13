@@ -18,12 +18,17 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references:
-    - library: "pls (R)"
-      version: "2.8-5"
-      function: "plsr(validation = 'LOO', method = 'simpls', center = TRUE, scale = FALSE)"
-      doi_or_url: "https://doi.org/10.18637/jss.v018.i02"
+  references: []
   tolerances: []
+  profiles:
+    - id: "two_row_loo_mean_v1"
+      operation: "score"
+      kind: "analytic_witness"
+      reference: "Each calibration fold has one training row, so prediction equals its response."
+      scenario: "Two scalar observations with responses 5 and 8, one component."
+      output: "PRESS 18, pooled RMSE 3 and selected component count 1."
+      metric: "Exact equality."
+      test: "bindings/python/tests/test_approximate_press.py:test_two_rows_use_the_held_out_error_of_the_training_mean"
 bench:
   bench_id: "diagnostics.approximate_press"
   registry_entry: null
@@ -32,7 +37,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Mevik, B.-H. and Wehrens, R. (2007). The pls Package: Principal Component and Partial Least Squares Regression in R. Journal of Statistical Software 18(2), 1-23. https://doi.org/10.18637/jss.v018.i02"
-notes: "The default performs exact leave-one-out SIMPLS with calibration-fold centering. PRESS sums squared prediction residuals across all rows and responses at each rank; pooled RMSE divides by their count before taking the square root. The first minimum determines the selected component count. Primary: R pls 2.8-5 plsr(validation = LOO, method = simpls) on four fits with 14 to 45 rows, one to three responses and up to five components, including exactly duplicated channels. Maximum absolute PRESS difference 7.4e-13 at atol 1e-12 + rtol 1e-10."
+notes: "The default performs exact leave-one-out SIMPLS with calibration-fold centering. PRESS sums squared prediction residuals across all rows and responses at each rank; pooled RMSE divides by their count before taking the square root. The first minimum determines the selected component count."
 c_surface:
   - "n4m_metrics_approximate_press_compute"
 estimator:

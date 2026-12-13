@@ -59,6 +59,10 @@ Generic role `aom_pop.aom_chain_scores` through C `n4m_procedure_run`, Python `n
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_sweep.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/aom_adapters.cpp
 
+## Qualification
+
+No published implementation verified. Fold-local scoring of explicit AOM chains is qualified by analytic witnesses.
+
 ## Catalog note
 
 Score-only transport for exact or proxy-ranked explicit AOM chain batches. Fold IDs address the calibration population. This procedure never fits or returns a selected model.

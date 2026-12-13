@@ -28,7 +28,10 @@ def test_original_families_have_no_published_reference():
     methods = reference_model.load()["methods"]
     for method in ("aom_pop.aom_pls", "models.ensembles.moment_stack", "models.neural.multibranch_regressor"):
         assert methods[method]["primary"] is None and methods[method]["no_reference"]
-    assert methods["aom_pop.aom_chain_scores"]["primary"]["basis"] == "analytic-witness"
+    assert methods["aom_pop.aom_chain_scores"]["primary"] is None
+    assert methods["aom_pop.aom_chain_scores"]["no_reference"].startswith(
+        "No published implementation verified."
+    )
 
 
 def test_existing_evidence_migrates_into_secondary_statuses():

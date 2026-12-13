@@ -8,7 +8,7 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **Python (verified public re-export):** `from n4m.transform.signal_conversion import signal_type_detector`
 
-**Signature:** [`signal_type_detector(X, wavelengths = None, confidence_threshold: float = 0.7)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L10790)
+**Signature:** [`signal_type_detector(X, wavelengths = None, confidence_threshold: float = 0.7)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L10793)
 
 **R:** no current source-verified entry point was found for this catalog method.
 
@@ -47,6 +47,10 @@ Reflectance and transmittance ranges overlap, so classification is inherently am
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/signal_type_detector.c
+
+## Qualification
+
+No published implementation verified. The original scoring protocol has hand-calculated analytic witnesses.
 
 ## Catalog note
 

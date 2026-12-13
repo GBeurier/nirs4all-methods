@@ -40,6 +40,10 @@ Generic role `aom_pop.linear_ridge_grid` through `n4m_procedure_run` and the pub
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_calibration.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/procedures.cpp
 
+## Qualification
+
+No published implementation verified. The variance floor and fixed grid are qualified by an analytic witness.
+
 ## Catalog note
 
 Fit-scope preparation on raw feature rows or aligned meta OOF rows, with O(p) workspace. Caller declares the training cohort.

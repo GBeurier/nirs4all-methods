@@ -51,6 +51,10 @@ ABI 2.22 computes ratios natively into a temporary buffer and commits all output
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_component_analysis.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/component_analysis.h; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_component_analysis.py
 
+## Qualification
+
+No published implementation verified. The positive-baseline ratio and refusal contract are qualified by an analytic witness.
+
 ## Catalog note
 
 Finite nonnegative loss divided by a finite strictly-positive matched baseline. Native calculation, atomic output, no inferred matching or uncertainty. The generic procedure accepts one loss column in X and one baseline column in y. It returns loss_ratios in sample order. An invalid loss, baseline or quotient returns an explicit refusal.

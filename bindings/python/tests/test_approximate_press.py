@@ -10,3 +10,5 @@ def test_two_rows_use_the_held_out_error_of_the_training_mean():
     with pls4all.Context() as ctx, pls4all.Config() as cfg:
         with pls4all.approximate_press_compute(ctx, cfg, x, y, max_components=1) as result:
             np.testing.assert_array_equal(result.matrix("press_per_component"), [[18.0]])
+            np.testing.assert_array_equal(result.matrix("rmse_per_component"), [[3.0]])
+            assert result.scalar("selected_n_components_d") == 1.0

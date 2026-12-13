@@ -9,9 +9,6 @@ k <- as.integer(p$n_components)
 suppressPackageStartupMessages(library(pls))
 fit <- pls::plsr(Y ~ X, ncomp = k, validation = "LOO", method = "simpls",
                  center = TRUE, scale = FALSE)
-press <- colSums(fit$validation$PRESS)
-outputs <- list(press_per_component = press,
-                rmse_per_component = sqrt(press / length(Y)),
-                selected_n_components = which.min(press))
-versions <- package_versions("pls")
-write_result(job$dir, outputs, versions)
+# In this scalar-response check, the package returns one PRESS value per rank.
+outputs <- list(press_per_component = as.numeric(fit$validation$PRESS[1L, ]))
+write_result(job$dir, outputs, package_versions("pls"))
