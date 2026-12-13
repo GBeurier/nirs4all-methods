@@ -277,7 +277,7 @@ def main():
     for path in ("rust-linked", "rust-dynamic", "core-sdk"):
         parser.add_argument(f"--{path}", type=Path)
     parser.add_argument(
-        "--family", action="append", default=[], choices=tuple(hosts.ROUTES.values())
+        "--family", action="append", default=[], choices=("python", *hosts.ROUTES.values())
     )
     parser.add_argument(
         "--r-sdk",

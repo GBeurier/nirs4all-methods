@@ -275,7 +275,8 @@ struct FitData {
     Matrix x, y, x_target;
     n4m_matrix_view_t x_view{}, y_view{}, x_target_view{};
     std::vector<int64_t> labels, groups, feature_groups, blocks, fold_ids;
-    std::vector<double> sample_weight, axis;
+    std::vector<double> sample_weight, axis, draws;
+    std::vector<int64_t> draw_lengths;
     n4m_fit_inputs_v1_t inputs{};
 };
 
@@ -309,6 +310,18 @@ void read_fit(const json::Value& object, FitData& fit) {
          fit.inputs.n_feature_groups);
     ints("blocks", fit.blocks, fit.inputs.block_sizes, fit.inputs.n_blocks);
     ints("fold_ids", fit.fold_ids, fit.inputs.fold_ids, fit.inputs.n_fold_ids);
+    if (const auto* records = member(object, "draws")) {
+        if (!records->IsArray()) throw std::runtime_error("expected a draw record array");
+        for (const auto& record : records->GetArray()) {
+            const auto values = read_doubles(record);
+            fit.draws.insert(fit.draws.end(), values.begin(), values.end());
+            fit.draw_lengths.push_back(static_cast<int64_t>(values.size()));
+        }
+        fit.inputs.draws = fit.draws.data();
+        fit.inputs.n_draws = static_cast<int64_t>(fit.draws.size());
+        fit.inputs.draw_lengths = fit.draw_lengths.data();
+        fit.inputs.n_draw_calls = static_cast<int64_t>(fit.draw_lengths.size());
+    }
     if (const auto* weights = member(object, "sample_weight")) {
         fit.sample_weight = read_doubles(*weights);
         fit.inputs.sample_weight = fit.sample_weight.data();

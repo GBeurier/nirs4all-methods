@@ -81,9 +81,9 @@ run_case <- function(item) {
                      list(r.qualification.augmentation = factory))
     nirs4all::nirs4all_fit(pipeline, x, as.vector(y))$state
   }
+  bits <- function(value) paste(sprintf("%02x", as.integer(
+    writeBin(as.double(value), raw(), size = 8L, endian = "big"))), collapse = "")
   if (operation == "procedure") {
-    bits <- function(value) paste(sprintf("%02x", as.integer(
-      writeBin(as.double(value), raw(), size = 8L, endian = "big"))), collapse = "")
     if (inherits(model, "n4m_augmenter")) {
       augmented <- augment()
       raw <- list(list(name = "X", kind = "double_matrix", value = augmented$X),
@@ -147,10 +147,29 @@ run_case <- function(item) {
       out <- as.matrix(predict(fitted, evaluation, type = type))
     }
   } else {
+    draws <- item$fit_inputs$draws
+    if (!is.null(draws)) draws <- lapply(draws, function(record) as.double(unlist(record$values)))
     fitted <- n4m_estimator_fit(model, x, y, axis = axis, X_target = target, sample_weight = weights,
                                 blocks = unlist(item$fit_inputs$blocks),
                                 feature_groups = unlist(item$fit_inputs$feature_groups),
-                                fold_ids = unlist(item$fit_inputs$fold_ids))
+                                fold_ids = unlist(item$fit_inputs$fold_ids),
+                                groups = unlist(item$category_inputs$groups), draws = draws)
+    if (operation == "selector_fit") {
+      fit <- n4m_fit_result(fitted)
+      outputs <- lapply(names(fit), function(name) {
+        value <- fit[[name]]
+        if (is.matrix(value)) {
+          values <- lapply(seq_len(nrow(value)), function(row) as.list(vapply(value[row, ], bits, character(1))))
+          return(list(name = name, kind = "double_matrix", values = values))
+        }
+        if (is.numeric(value)) {
+          return(list(name = name, kind = "double_matrix", values = list(as.list(vapply(value, bits, character(1))))))
+        }
+        list(name = name, kind = "string_vector", values = as.list(value))
+      })
+      return(list(status = "ok", selected_indices = as.list(n4m_selected_indices(fitted) - 1),
+                  outputs = outputs, numeric_encoding = "f64be-hex"))
+    }
     out <- switch(operation,
       predict = predict(fitted, evaluation),
       retention = matrix(as.double(n4m_sample_mask(fitted, evaluation, y)), ncol = 1L),

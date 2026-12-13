@@ -841,8 +841,9 @@ def run_case(case: Case) -> dict:
         cell["reference_id"] = case.reference_id
     try:
         ref = case.runner(X, y, case.reference_params, case.data_seed)
+        records = ref.get("records")
         if case.uses_draws or case.deterministic:
-            sel, fit = native_fit(case.role, case.params, X, y, ref.get("records"))
+            sel, fit = native_fit(case.role, case.params, X, y, records)
             if case.project_native is not None:
                 fit = case.project_native(fit)
         reference_ms = list(ref.get("elapsed_ms") or [])
@@ -933,7 +934,12 @@ def run_case(case: Case) -> dict:
     return {
         **cell,
         "status": "pass" if ok else "fail",
-        "n_draw_records": len(ref.get("records", ())),
+        "n_draw_records": len(records) if records is not None else 0,
+        **(
+            {"draw_records": [_values(record) for record in records]}
+            if records is not None
+            else {}
+        ),
         "reference_versions": ref.get("versions", {}),
         "checks": checks,
         "native_scalars": scalars,
@@ -957,7 +963,11 @@ def planned_cases(deterministic_only, only):
         lane = sys.modules[__name__]
         selected_cases = [
             *deterministic.cases(lane),
-            *(case for case in itoolbox.cases(lane) if case.method == "selection.sipls"),
+            *(
+                case
+                for case in itoolbox.cases(lane)
+                if case.method == "selection.sipls"
+            ),
             *mdatools_ipls.campaign_cases(lane),
             *libpls_irf.cases(lane),
             *plsvarsel_selectors.cases(lane),

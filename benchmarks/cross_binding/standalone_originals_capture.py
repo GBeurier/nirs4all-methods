@@ -17,6 +17,7 @@ from __future__ import annotations
 import ctypes
 import json
 import os
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -153,7 +154,7 @@ def _record(event: dict) -> None:
     EVENTS.append({"test": STATE["test"], "seq": STATE["seq"], **event})
 
 
-def install(lib, targets: set[str]) -> None:
+def install(lib, targets: set[str]) -> Callable[[], None]:
     manifest = Manifest(lib)
     original = {name: getattr(lib, name) for name in (
         "n4m_estimator_create", "n4m_estimator_fit", "n4m_estimator_import_from_buffer",
@@ -265,6 +266,12 @@ def install(lib, targets: set[str]) -> None:
     }
     for name, replacement in replacements.items():
         setattr(lib, name, replacement)
+
+    def restore() -> None:
+        for name, function in original.items():
+            setattr(lib, name, function)
+
+    return restore
 
 
 KINDS = {0: "double_matrix", 1: "int_vector", 2: "int64_vector", 3: "scalar", 4: "string_vector"}

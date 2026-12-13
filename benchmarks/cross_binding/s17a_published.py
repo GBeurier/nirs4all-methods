@@ -912,8 +912,8 @@ def matrix(values: np.ndarray) -> dict:
     }
 
 
-def native(case: Profile, cli: Path) -> np.ndarray:
-    request = {
+def native_request(case: Profile) -> dict:
+    return {
         "id": case.fixture,
         "op": "fit",
         "method_id": case.method,
@@ -928,6 +928,10 @@ def native(case: Profile, cli: Path) -> np.ndarray:
         "eval": {"X": matrix(case.query)},
         "roles": [case.role],
     }
+
+
+def native(case: Profile, cli: Path) -> np.ndarray:
+    request = native_request(case)
     completed = subprocess.run(
         [str(cli)],
         input=json.dumps(request) + "\n",

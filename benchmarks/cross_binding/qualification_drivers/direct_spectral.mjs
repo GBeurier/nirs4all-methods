@@ -62,6 +62,7 @@ function run(item) {
     if (item.fit_inputs?.blocks) inputs.blocks = item.fit_inputs.blocks;
     if (item.fit_inputs?.feature_groups) inputs.featureGroups = item.fit_inputs.feature_groups;
     if (item.fit_inputs?.fold_ids) inputs.foldIds = item.fit_inputs.fold_ids;
+    if (item.fit_inputs?.draws) inputs.draws = item.fit_inputs.draws.map(record => record.values);
     for (const [name, values] of Object.entries(item.category_inputs ?? {})) {
         inputs[name] = BigInt64Array.from(values, BigInt);
     }
@@ -114,6 +115,17 @@ function run(item) {
         } else {
             const classifier = ["predict_labels", "decision_scores", "predict_probabilities"].includes(item.operation);
             model.fit(x, classifier ? y.data : y, inputs);
+            if (item.operation === "selector_fit") {
+                const encodeNumber = value => Number.isFinite(value) ? value : String(value);
+                const outputs = Object.entries(model.fitResult() ?? {}).map(([name, value]) => {
+                    if (typeof value === "number") return { name, kind: "scalar", value: encodeNumber(value) };
+                    if (Array.isArray(value)) return { name, kind: "vector", values: value.map(encodeNumber) };
+                    const values = Array.from({ length: value.rows }, (_, row) =>
+                        Array.from(value.data.subarray(row * value.cols, (row + 1) * value.cols), encodeNumber));
+                    return { name, kind: "double_matrix", values };
+                });
+                return { status: "ok", selected_indices: model.selectedIndices(), outputs };
+            }
             switch (item.operation) {
                 case "predict": output = model.predict(evaluation); break;
                 case "predict_labels":

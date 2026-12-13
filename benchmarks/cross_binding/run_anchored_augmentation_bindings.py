@@ -437,7 +437,7 @@ def main():
         "--r-sdk", action="store_true", help="Use nirs4all installed in --r-library"
     )
     parser.add_argument(
-        "--family", action="append", choices=tuple(hosts.ROUTES.values()), default=[]
+        "--family", action="append", choices=("python", *hosts.ROUTES.values()), default=[]
     )
     parser.add_argument("--revision", required=True)
     parser.add_argument("--build", default="dev-release")

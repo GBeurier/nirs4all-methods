@@ -73,7 +73,17 @@ try
     if isfield(item.fit_inputs, 'blocks'), aux.block_sizes = int64(item.fit_inputs.blocks(:)); end
     if isfield(item.fit_inputs, 'feature_groups'), aux.feature_groups = int64(item.fit_inputs.feature_groups(:)); end
     if isfield(item.fit_inputs, 'fold_ids'), aux.fold_ids = int64(item.fit_inputs.fold_ids(:)); end
+    if isfield(item.fit_inputs, 'draws')
+      records = item.fit_inputs.draws;
+      aux.draws = cell(1, numel(records));
+      for j = 1:numel(records)
+        record = at(records, j);
+        aux.draws{j} = double(record.values(:));
+      end
+    end
   end
+  if isfield(item.files, 'labels'), aux.labels = read_categories(item.files.labels); end
+  if isfield(item.files, 'groups'), aux.groups = read_categories(item.files.groups); end
   params = struct();
   for j = 1:numel(item.params)
     p = at(item.params, j);
@@ -98,10 +108,31 @@ try
         error('direct_spectral:parameter', 'unsupported parameter type %s', p.type);
     end
   end
+  if isfield(item, 'operation') && strcmp(item.operation, 'selector_fit')
+    [indices, fitted] = n4m.n4m_role_pipeline_mex('fit_selector', item.method_id, params, X, Y, aux);
+    fields = fieldnames(fitted);
+    outputs = cell(1, numel(fields));
+    for j = 1:numel(fields)
+      name = fields{j};
+      value = fitted.(name);
+      field = struct('name', name, 'kind', 'string_vector');
+      if isnumeric(value)
+        field.kind = 'double_matrix';
+        field.values = arrayfun(@(k) cellstr(num2hex(double(value(k, :).'))), ...
+                                1:size(value, 1), 'UniformOutput', false);
+      else
+        field.values = value;
+      end
+      outputs{j} = field;
+    end
+    result.status = 'ok';
+    result.selected_indices = num2cell(indices(:));
+    result.outputs = outputs;
+    result.numeric_encoding = 'f64be-hex';
+    return;
+  end
   if isfield(item, 'operation') && strcmp(item.operation, 'procedure')
     if isempty(item.files.y), Y = []; end
-    if isfield(item.files, 'labels'), aux.labels = read_categories(item.files.labels); end
-    if isfield(item.files, 'groups'), aux.groups = read_categories(item.files.groups); end
     if isfield(item.files, 'fold_ids'), aux.fold_ids = read_categories(item.files.fold_ids); end
     if isfield(item, 'sdk_recipe')
       addpath(item.sdk_path);

@@ -509,6 +509,40 @@ const char* axis_input(Entry& entry, const char* method_id) {
     default: throw std::runtime_error("unknown native axis input requirement");
     }
 }
+// Read transient selector diagnostics from the live standalone estimator.
+void fit_selector(mxArray** outputs, const mxArray* method_arg, const mxArray* param_arg,
+                  const mxArray* x, const mxArray* y, const mxArray* aux) {
+    Entry entry;
+    check(n4m_context_create(&entry.context), nullptr, "context_create");
+    check(n4m_context_set_num_threads(entry.context, 1), entry.context, "set_num_threads");
+    const auto method = text(method_arg);
+    const auto params = parameters(entry, method, param_arg);
+    n4m_estimator_t* raw = nullptr;
+    check(n4m_estimator_create(entry.context, method.c_str(), params.get(), &raw),
+          entry.context, "estimator_create");
+    std::unique_ptr<n4m_estimator_t, EstimatorDeleter> estimator(raw);
+    const FitStorage fit(x, y, aux);
+    check(n4m_estimator_fit(entry.context, estimator.get(), &fit.inputs),
+          entry.context, "estimator_fit");
+    int64_t count = 0;
+    check(n4m_estimator_selected_indices(estimator.get(), nullptr, 0, &count),
+          entry.context, "estimator_selected_indices");
+    MxOwner indices(mxCreateNumericMatrix(static_cast<mwSize>(count), 1, mxINT64_CLASS, mxREAL));
+    check(n4m_estimator_selected_indices(estimator.get(),
+          static_cast<int64_t*>(mxGetData(indices.get())), count, &count),
+          entry.context, "estimator_selected_indices");
+    const n4m_method_result_t* result = nullptr;
+    const auto status = n4m_estimator_fit_result(estimator.get(), &result);
+    MxOwner fitted;
+    if (status == N4M_ERR_UNSUPPORTED) {
+        fitted.reset(mxCreateStructMatrix(1, 1, 0, nullptr));
+    } else {
+        check(status, entry.context, "estimator_fit_result");
+        fitted.reset(result_struct(result, entry.context));
+    }
+    outputs[0] = indices.release();
+    outputs[1] = fitted.release();
+}
 mxArray* steps_info(Entry& entry) {
     int32_t count = 0;
     check(n4m_role_pipeline_n_steps(entry.pipeline.get(), &count), entry.context, "n_steps");
@@ -715,6 +749,11 @@ void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
         entries.emplace(next_id++, std::move(entry));
         mexLock();
         plhs[0] = id.release();
+        return;
+    }
+    if (command == "fit_selector") {
+        require(nrhs == 6 && nlhs == 2, "fit_selector(method, params, X, Y, aux) requires two outputs");
+        fit_selector(plhs, prhs[1], prhs[2], prhs[3], prhs[4], prhs[5]);
         return;
     }
     require(nrhs >= 2, "RolePipeline registry handle is required");

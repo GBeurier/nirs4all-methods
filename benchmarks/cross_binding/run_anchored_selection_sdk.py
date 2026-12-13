@@ -324,7 +324,7 @@ def main():
         "--cli-family",
         action="append",
         default=[],
-        choices=tuple(direct.ROUTES.values()),
+        choices=("python", *direct.ROUTES.values()),
     )
     for option in (
         "cli-rust-linked",

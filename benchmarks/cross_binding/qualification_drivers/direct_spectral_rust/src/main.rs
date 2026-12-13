@@ -62,7 +62,7 @@ fn value_for_json(value: f64) -> Value {
     }
 }
 
-fn procedure_outputs(result: MethodResult) -> Result<Value, Box<dyn Error>> {
+fn procedure_outputs(result: &MethodResult) -> Result<Value, Box<dyn Error>> {
     let mut outputs = Vec::new();
     for entry in result.entries()? {
         let name = &entry.name;
@@ -224,6 +224,28 @@ fn run_case(ctx: &Context, case: &Value, terminal: &Value) -> Result<Value, Box<
     if let Some(values) = &fold_ids {
         inputs = inputs.fold_ids(values);
     }
+    let draws = case["fit_inputs"]["draws"]
+        .as_array()
+        .map(|records| {
+            records
+                .iter()
+                .map(|record| {
+                    record["values"]
+                        .as_array()
+                        .ok_or("draw record")?
+                        .iter()
+                        .map(|value| value.as_f64().ok_or("draw value"))
+                        .collect::<Result<Vec<_>, _>>()
+                })
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .transpose()?;
+    let draw_slices = draws
+        .as_ref()
+        .map(|records| records.iter().map(Vec::as_slice).collect::<Vec<_>>());
+    if let Some(records) = &draw_slices {
+        inputs = inputs.draws(records);
+    }
     let category_codes = |name| -> Result<Option<Vec<i64>>, Box<dyn Error>> {
         case["category_inputs"][name]
             .as_array()
@@ -245,7 +267,7 @@ fn run_case(ctx: &Context, case: &Value, terminal: &Value) -> Result<Value, Box<
     }
     if case["operation"] == "procedure" {
         return match run_procedure(ctx, method, Some(&params), &inputs) {
-            Ok(result) => procedure_outputs(result),
+            Ok(result) => procedure_outputs(&result),
             Err(error) => Ok(refusal(&error)),
         };
     }
@@ -300,6 +322,14 @@ fn run_case(ctx: &Context, case: &Value, terminal: &Value) -> Result<Value, Box<
         };
         if let Err(error) = estimator.fit(ctx, &inputs) {
             return Ok(refusal(&error));
+        }
+        if case["operation"] == "selector_fit" {
+            let mut observed = match estimator.fit_result()? {
+                Some(fitted) => procedure_outputs(&fitted)?,
+                None => json!({"status": "ok", "outputs": []}),
+            };
+            observed["selected_indices"] = json!(estimator.selected_indices()?);
+            return Ok(observed);
         }
         if case["observe_calibration"] == true {
             let calibrated = estimator.transform(ctx, x)?;

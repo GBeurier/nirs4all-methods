@@ -42,7 +42,7 @@ def main():
     parser.add_argument(
         "--family",
         action="append",
-        choices=tuple(family for family, _ in ROUTES.values()),
+        choices=("python", *(family for family, _ in ROUTES.values())),
     )
     parser.add_argument(
         "--r-sdk", action="store_true", help="Run JSON splitter recipes in the R SDK"
@@ -131,8 +131,8 @@ def main():
             node.update(workflow="recipe_split", pipeline_source=str(path))
             r_jobs.append((label, dataset, workflow))
     observations = []
-    drivers = {**hosts.SPLITTER_DRIVERS, "r": "direct_spectral.R"}
-    for route, (family, role) in ROUTES.items():
+    drivers = {**hosts.SPLITTER_DRIVERS, "r": "direct_spectral.R", "python": "direct_spectral.py"}
+    for route, (family, role) in {**ROUTES, "python": ("python", "python")}.items():
         if family not in (args.family or ()):
             continue
         try:
