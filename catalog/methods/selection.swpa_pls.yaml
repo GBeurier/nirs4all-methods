@@ -87,6 +87,9 @@ estimator:
       default: "li"
       choices: "[li, plsvarsel]"
     - name: "legacy_selection"
+      active_when:
+        parameter: "profile"
+        values: "[plsvarsel]"
       type: "bool"
       default: false
     - name: "seed"

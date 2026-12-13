@@ -80,6 +80,9 @@ estimator:
       default: 10
       min: 1
     - name: "pretreatment"
+      active_when:
+        parameter: "profile"
+        values: "[libpls]"
       type: "enum"
       default: "center"
       choices: "[center, autoscaling]"
@@ -101,31 +104,49 @@ estimator:
       choices: "[libpls, auswahl_0_9]"
       elided: true
     - name: "variance_factor"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "double"
       default: 0.3
       min: 0
       elided: true
     - name: "subset_expansion_factor"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "int"
       default: 3
       min: 1
       elided: true
     - name: "acceptance_factor"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "double"
       default: 0.1
       min: 0
       max: 1
       elided: true
     - name: "cv"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "int"
       default: 5
       min: 2
       elided: true
     - name: "scale"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "bool"
       default: true
       elided: true
     - name: "legacy_coefficient_order"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "bool"
       default: false
       elided: true

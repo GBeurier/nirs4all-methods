@@ -96,18 +96,30 @@ estimator:
       default: 5
       min: 2
     - name: "pretreatment"
+      active_when:
+        parameter: "profile"
+        values: "[libpls]"
       type: "enum"
       default: "center"
       choices: "[center, autoscaling]"
     - name: "n_runs"
+      active_when:
+        parameter: "profile"
+        values: "[libpls]"
       type: "int"
       default: 50
       min: 2
     - name: "lv_rule"
+      active_when:
+        parameter: "profile"
+        values: "[libpls]"
       type: "enum"
       default: "one_sd"
       choices: "[one_sd, minimum]"
     - name: "cv_order"
+      active_when:
+        parameter: "profile"
+        values: "[libpls]"
       type: "enum"
       default: "sorted"
       choices: "[sorted, random, original]"
@@ -121,36 +133,57 @@ estimator:
       choices: "[libpls, auswahl_0_9, carsalgo_0_5]"
       elided: true
     - name: "top_k"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "int"
       default: 0
       min: 0
       elided: true
     - name: "scale"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "bool"
       default: true
       elided: true
     - name: "n_sample_runs"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "int"
       default: 100
       min: 2
       elided: true
     - name: "n_cars_runs"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "int"
       default: 20
       min: 1
       elided: true
     - name: "fit_samples_ratio"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "double"
       default: 0.9
       min: 0
       max: 1
       elided: true
     - name: "max_iter"
+      active_when:
+        parameter: "profile"
+        values: "[carsalgo_0_5]"
       type: "int"
       default: 100
       min: 1
       elided: true
     - name: "n_monte_carlo"
+      active_when:
+        parameter: "profile"
+        values: "[carsalgo_0_5]"
       type: "int"
       default: 50
       min: 1

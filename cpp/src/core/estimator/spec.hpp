@@ -46,6 +46,8 @@ struct ParamSpec {
     // its default, so states written before it existed import with that
     // default and keep their bytes on re-export (Params::elided).
     bool elided = false;
+    std::int32_t active_parameter = -1;  // Controlling enum index, or -1.
+    std::uint64_t active_choices = 0;    // One bit per active enum choice.
 };
 
 // An optional fit input that becomes required when a parameter's resolved
@@ -107,8 +109,8 @@ class Params {
                              std::int64_t n);
     n4m_status_t set_enum(const char* name, const char* choice);
 
-    // First missing required parameter, or nullptr.
-    const char* missing_required() const noexcept;
+    // Validate explicit values against the resolved parameters of a new request.
+    n4m_status_t validate(n4m_context_t* ctx, const char* step = nullptr) const noexcept;
 
     // Resolved values (explicit or default). Callers use names from the spec;
     // an unknown name or a missing required value is a programming error

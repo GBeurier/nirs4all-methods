@@ -88,10 +88,16 @@ estimator:
       default: 2
       min: 1
     - name: "noise_features"
+      active_when:
+        parameter: "profile"
+        values: "[centner]"
       type: "int"
       default: 0
       min: 0
     - name: "noise_scale"
+      active_when:
+        parameter: "profile"
+        values: "[centner]"
       type: "double"
       default: 1e-10
       min: 0.0
@@ -105,6 +111,9 @@ estimator:
       default: -1
       min: -1
     - name: "cv"
+      active_when:
+        parameter: "profile"
+        values: "[centner]"
       type: "int"
       default: 0
       min: 0
@@ -114,17 +123,26 @@ estimator:
       choices: "[centner, plsvarsel]"
       elided: true
     - name: "n_runs"
+      active_when:
+        parameter: "profile"
+        values: "[plsvarsel]"
       type: "int"
       default: 3
       min: 2
       elided: true
     - name: "ratio"
+      active_when:
+        parameter: "profile"
+        values: "[plsvarsel]"
       type: "double"
       default: 0.75
       min: 0.0
       max: 1.0
       elided: true
     - name: "stability_threshold"
+      active_when:
+        parameter: "profile"
+        values: "[plsvarsel]"
       type: "double"
       default: -1.0
       min: -1.0

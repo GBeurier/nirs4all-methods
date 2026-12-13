@@ -390,10 +390,9 @@ n4m_status_t pipeline_create(n4m_context_t* ctx, std::int32_t n_steps,
             return N4M_ERR_INVALID_ARGUMENT;
         }
         Params values = given != nullptr ? given->params : Params(spec);
-        if (const char* missing = values.missing_required()) {
-            ctx->set_errorf("step %d (%s): missing required parameter '%s'", s, id, missing);
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
+        const std::string label = "step " + std::to_string(s) + " (" + id + ")";
+        const n4m_status_t param_status = values.validate(ctx, label.c_str());
+        if (param_status != N4M_OK) return param_status;
         const bool last = s + 1 == n_steps;
         std::uint32_t role = 0;
         if (last && (spec.roles & kTerminalRoles) != 0) {

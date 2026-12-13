@@ -79,16 +79,25 @@ estimator:
       default: "itoolbox"
       elided: true
     - name: "component_selection"
+      active_when:
+        parameter: "profile"
+        values: "[mdatools]"
       type: "enum"
       choices: "[minimum, wold]"
       default: "minimum"
       elided: true
     - name: "max_steps"
+      active_when:
+        parameter: "profile"
+        values: "[mdatools]"
       type: "int"
       default: 30
       min: 1
       elided: true
     - name: "full_path"
+      active_when:
+        parameter: "profile"
+        values: "[mdatools]"
       type: "bool"
       default: false
       elided: true

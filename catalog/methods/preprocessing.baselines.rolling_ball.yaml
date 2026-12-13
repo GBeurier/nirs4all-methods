@@ -90,14 +90,23 @@ estimator:
     y: "optional"
   params:
     - name: "half_window"
+      active_when:
+        parameter: "profile"
+        values: "[fixed_width, liland_2010]"
       type: "int"
       default: 20
       min: 1
     - name: "smooth_half_window"
+      active_when:
+        parameter: "profile"
+        values: "[fixed_width, liland_2010]"
       type: "int"
       default: 0
       min: 0
     - name: "edge_mode"
+      active_when:
+        parameter: "profile"
+        values: "[fixed_width]"
       type: "enum"
       choices: "[truncate, linear_extrapolate]"
       default: "truncate"
@@ -108,12 +117,18 @@ estimator:
       default: "fixed_width"
       elided: true
     - name: "channel_half_widths"
+      active_when:
+        parameter: "profile"
+        values: "[kneen_1996]"
       type: "int_array"
       default: []
       min: 0
       max: 2147483647
       elided: true
     - name: "round_background"
+      active_when:
+        parameter: "profile"
+        values: "[kneen_1996]"
       type: "bool"
       default: true
       elided: true

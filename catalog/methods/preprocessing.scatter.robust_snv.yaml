@@ -64,6 +64,9 @@ estimator:
       type: "bool"
       default: true
     - name: "k"
+      active_when:
+        parameter: "profile"
+        values: "[native, mioxpektron]"
       type: "double"
       default: 1.4826
       min: 0.0

@@ -129,11 +129,30 @@ n4m_status_t Params::set_enum(const char* name, const char* choice) {
     return N4M_ERR_INVALID_ARGUMENT;
 }
 
-const char* Params::missing_required() const noexcept {
+n4m_status_t Params::validate(n4m_context_t* ctx, const char* step) const noexcept {
+    const char* prefix = step == nullptr ? "" : step;
+    const char* sep = step == nullptr ? "" : ": ";
     for (std::int32_t i = 0; i < spec_->n_params; ++i) {
-        if (!values_[static_cast<std::size_t>(i)].set && !spec_->params[i].has_default) return spec_->params[i].name;
+        const ParamSpec& param = spec_->params[i];
+        if (!values_[static_cast<std::size_t>(i)].set) {
+            if (param.has_default) continue;
+            if (ctx) ctx->set_errorf("%s%smissing required parameter '%s'", prefix, sep, param.name);
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        if (param.active_parameter < 0) continue;
+        const auto control = static_cast<std::size_t>(param.active_parameter);
+        const ParamSpec& controller = spec_->params[control];
+        const ParamValue& value = values_[control];
+        const std::int64_t choice = value.set ? value.ints[0] : controller.default_int[0];
+        if ((param.active_choices & (std::uint64_t{1} << choice)) == 0) {
+            if (ctx) {
+                ctx->set_errorf("%s%sparameter '%s' is inactive when %s='%s'", prefix, sep,
+                                param.name, controller.name, controller.choices[choice]);
+            }
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
     }
-    return nullptr;
+    return N4M_OK;
 }
 
 bool Params::elided(std::int32_t index) const noexcept {

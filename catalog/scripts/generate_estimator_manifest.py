@@ -157,6 +157,7 @@ def parse_param(method_id: str, raw: dict[str, Any]) -> dict[str, Any]:
         "optional": optional,
         "recorded": flag(method_id, name, raw, "recorded"),
         "elided": elided,
+        "active_when": raw.get("active_when"),
     }
 
 
@@ -237,6 +238,26 @@ def load_specs() -> list[dict[str, Any]]:
         names = [p["name"] for p in params]
         if len(names) != len(set(names)):
             raise ManifestError(f"{method_id}: duplicate parameter names")
+        for p in params:
+            p["active_parameter"], p["active_choices"] = -1, 0
+            condition = p["active_when"]
+            if condition is None:
+                continue
+            if not isinstance(condition, dict) or set(condition) != {"parameter", "values"}:
+                raise ManifestError(f"{method_id}.{p['name']}: active_when needs parameter and values")
+            control = condition["parameter"]
+            if control not in names or control == p["name"]:
+                raise ManifestError(f"{method_id}.{p['name']}: invalid active_when parameter {control!r}")
+            index = names.index(control)
+            controlling = params[index]
+            values = inline_list(condition["values"])
+            choices = controlling["choices"]
+            if (not choices or len(choices) > 64 or not values or len(set(values)) != len(values)
+                or set(values) - set(choices) or controlling["default"] is None
+                or controlling["active_when"] is not None or p["default"] is None):
+                raise ManifestError(f"{method_id}.{p['name']}: invalid active_when choice list {values!r}")
+            p["active_parameter"] = index
+            p["active_choices"] = sum(1 << choices.index(v) for v in values)
         conditions = [
             parse_condition(method_id, raw, inputs, params)
             for raw in (block.get("required_inputs_when") or [])
@@ -337,7 +358,10 @@ def render(specs: list[dict[str, Any]]) -> str:
                     f"{d_int}, {d_dbl}, {len(d) if d is not None else 0}, {c_double(p['min'])}, "
                     f"{c_double(p['max'])}, {choices}, {len(p['choices'])}, "
                     f"{'true' if p['optional'] else 'false'}, {'true' if p['recorded'] else 'false'}"
-                    f"{', true' if p['elided'] else ''}}},"
+                    f"{', true' if p['elided'] and not p['active_choices'] else ''}"
+                    + (f", {'true' if p['elided'] else 'false'}, {p['active_parameter']}, "
+                       f"UINT64_C({p['active_choices']})" if p["active_choices"] else "")
+                    + "},"
                 )
             out.append("};")
         if s["conditions"]:

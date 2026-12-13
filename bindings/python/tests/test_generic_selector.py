@@ -123,6 +123,34 @@ def test_every_catalog_selector_routes_all_manifest_parameter_names():
         assert not abi_args and not buffers
 
 
+
+@pytest.mark.parametrize(("method", "params", "inactive"), [
+    ("selection.spa", {"top_k": 0}, "top_k"),
+    ("selection.spa", {"profile": "auswahl_0_9", "elimination": True}, "elimination"),
+    ("selection.vip_spa", {"cv": 5}, "cv"),
+    ("selection.vip_spa", {"profile": "auswahl_0_9", "vip_threshold": 1.0}, "vip_threshold"),
+    ("selection.cars", {"profile": "carsalgo_0_5", "scale": True}, "scale"),
+])
+def test_catalog_profile_rejects_explicit_inactive_params(method, params, inactive, samples):
+    from n4m import roles
+    from n4m._errors import N4MError
+
+    profile = next(p["active_when"] for m in roles.manifest()["methods"] if m["method_id"] == method
+                   for p in m["params"] if p["name"] == inactive)
+    assert profile["parameter"] == "profile"
+    assert params.get("profile") not in profile["values"]
+    with pytest.raises(N4MError, match=rf"'{inactive}' is inactive"):
+        Selector(method, method_params=params).fit(*samples)
+
+
+@pytest.mark.parametrize("method", ["selection.spa", "selection.vip_spa"])
+def test_catalog_spa_requires_active_validation_fold_for_fold_ids(method, samples):
+    from n4m._errors import N4MError
+
+    x, y = samples
+    with pytest.raises(N4MError, match="fold_ids is inactive"):
+        Selector(method).fit(x, y, fold_ids=np.arange(x.shape[0]) % 3)
+
 @pytest.mark.parametrize(
     "method,params,pattern",
     [

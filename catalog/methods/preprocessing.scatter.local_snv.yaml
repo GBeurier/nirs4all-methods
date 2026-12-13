@@ -68,10 +68,16 @@ estimator:
       default: 11
       min: 3
     - name: "pad_mode"
+      active_when:
+        parameter: "profile"
+        values: "[native]"
       type: "enum"
       choices: "[reflect, edge, constant]"
       default: "reflect"
     - name: "constant_value"
+      active_when:
+        parameter: "profile"
+        values: "[native]"
       type: "double"
       default: 0.0
     - name: "profile"

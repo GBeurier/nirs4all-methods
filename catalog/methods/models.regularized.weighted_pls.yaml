@@ -81,6 +81,9 @@ estimator:
       default: "native"
       elided: true
     - name: "ddof"
+      active_when:
+        parameter: "profile"
+        values: "[ikpls]"
       type: "int"
       default: 0
       min: 0

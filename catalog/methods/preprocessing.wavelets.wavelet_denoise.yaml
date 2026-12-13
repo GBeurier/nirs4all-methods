@@ -68,6 +68,9 @@ estimator:
       choices: "[haar, db4, sym4, coif1]"
       default: "db4"
     - name: "mode"
+      active_when:
+        parameter: "profile"
+        values: "[native]"
       type: "enum"
       choices: "[periodization, symmetric, zero]"
       default: "periodization"
@@ -80,6 +83,9 @@ estimator:
       choices: "[soft, hard]"
       default: "soft"
     - name: "noise_estimator"
+      active_when:
+        parameter: "profile"
+        values: "[native]"
       type: "enum"
       choices: "[median, std]"
       default: "median"

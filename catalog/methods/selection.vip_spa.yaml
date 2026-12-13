@@ -70,25 +70,43 @@ estimator:
       default: 2
       min: 1
     - name: "vip_threshold"
+      active_when:
+        parameter: "profile"
+        values: "[vip_then_authors_spa]"
       type: "double"
       default: 1.0
       min: 0.0
     - name: "validation_fold"
+      active_when:
+        parameter: "profile"
+        values: "[vip_then_authors_spa]"
       type: "int"
       default: -1
       min: -1
     - name: "m_min"
+      active_when:
+        parameter: "profile"
+        values: "[vip_then_authors_spa]"
       type: "int"
       default: 1
       min: 1
     - name: "m_max"
+      active_when:
+        parameter: "profile"
+        values: "[vip_then_authors_spa]"
       type: "int"
       default: 0
       min: 0
     - name: "autoscaling"
+      active_when:
+        parameter: "profile"
+        values: "[vip_then_authors_spa]"
       type: "bool"
       default: false
     - name: "elimination"
+      active_when:
+        parameter: "profile"
+        values: "[vip_then_authors_spa]"
       type: "bool"
       default: true
     - name: "profile"
@@ -97,16 +115,25 @@ estimator:
       choices: "[vip_then_authors_spa, auswahl_0_9]"
       elided: true
     - name: "top_k"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "int"
       default: 0
       min: 0
       elided: true
     - name: "cv"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "int"
       default: 5
       min: 2
       elided: true
     - name: "scale"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "bool"
       default: true
       elided: true

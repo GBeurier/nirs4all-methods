@@ -131,6 +131,9 @@ estimator:
       default: 0
       min: 0
     - name: "reference"
+      active_when:
+        parameter: "compat"
+        values: "[paper]"
       type: "double_array"
       default: "[]"
 fq_name: "n4m.transform.scatter.vsn"

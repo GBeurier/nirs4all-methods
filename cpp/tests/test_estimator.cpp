@@ -1475,6 +1475,44 @@ void test_bounded_parameters(n4m_context_t* ctx, Inputs& in) {
 
 // ABI 2.14 parameter descriptors: the 2.13 layout stays accepted, recorded
 // parameters are flagged, and seeds are optional (no published default).
+void test_profile_activity(n4m_context_t* ctx, const Inputs& inputs) {
+    for (const char* id : {"selection.spa", "selection.vip_spa"}) {
+        current_ = id;
+        std::int32_t index = 0;
+        CHECK(n4m_method_find(id, &index) == N4M_OK);
+        n4m_params_t* raw = nullptr;
+        CHECK(n4m_params_create(ctx, index, &raw) == N4M_OK);
+        std::unique_ptr<n4m_params_t, decltype(&n4m_params_destroy)> params(raw, n4m_params_destroy);
+        CHECK(n4m_params_set_int(params.get(), "top_k", 0) == N4M_OK);
+        CHECK(n4m_params_validate(ctx, params.get()) == N4M_ERR_INVALID_ARGUMENT);
+        CHECK(std::string(n4m_context_last_error(ctx)).find("'top_k' is inactive") != std::string::npos);
+
+        CHECK(n4m_params_set_enum(params.get(), "profile", "auswahl_0_9") == N4M_OK);
+        CHECK(n4m_params_validate(ctx, params.get()) == N4M_OK);
+        CHECK(n4m_params_set_int(params.get(), "validation_fold", -1) == N4M_OK);
+        n4m_estimator_t* invalid = nullptr;
+        CHECK(n4m_estimator_create(ctx, id, params.get(), &invalid) == N4M_ERR_INVALID_ARGUMENT);
+        CHECK(invalid == nullptr);
+        CHECK(std::string(n4m_context_last_error(ctx)).find("'validation_fold' is inactive") !=
+              std::string::npos);
+
+        n4m_estimator_t* valid = nullptr;
+        CHECK(n4m_estimator_create(ctx, id, nullptr, &valid) == N4M_OK);
+        std::vector<std::int64_t> folds(static_cast<std::size_t>(inputs.X.rows), 0);
+        n4m_fit_inputs_v1_t with_folds{};
+        with_folds.struct_size = sizeof(with_folds);
+        with_folds.X = &inputs.X;
+        with_folds.Y = &inputs.Y;
+        with_folds.fold_ids = folds.data();
+        with_folds.n_fold_ids = inputs.X.rows;
+        const auto status = n4m_estimator_fit(ctx, valid, &with_folds);
+        n4m_estimator_destroy(valid);
+        CHECK(status == N4M_ERR_INVALID_ARGUMENT);
+        CHECK(std::string(n4m_context_last_error(ctx)).find("fold_ids is inactive") !=
+              std::string::npos);
+    }
+}
+
 void test_param_descriptors() {
     current_ = "param descriptors";
     int32_t index = -1;
@@ -2799,6 +2837,7 @@ int main() {
     run([&] { test_refit_and_input_lengths(ctx, in); });
     run([&] { test_input_views(ctx, in); });
     run([&] { test_param_descriptors(); });
+    run([&] { test_profile_activity(ctx, in); });
     run([&] { test_bounded_parameters(ctx, in); });
     run([&] { test_mb_pls_role_is_canonical(ctx); });
     run([&] { test_kernel_pls_saturated_sigmoid(ctx); });

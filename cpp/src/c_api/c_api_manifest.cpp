@@ -13,6 +13,8 @@
 
 #include "n4m/n4m.h"
 
+#include "core/estimator/spec.hpp"
+
 namespace {
 
 void add_string(std::string& o, const char* s) {
@@ -233,7 +235,24 @@ n4m_status_t render(std::string& o) {
                 if (c > 0) o += ',';
                 add_string(o, pi.choices[c]);
             }
-            o += pi.recorded != 0 ? "],\"recorded\":true}" : "],\"recorded\":false}";
+            o += pi.recorded != 0 ? "],\"recorded\":true" : "],\"recorded\":false";
+            const auto* spec = n4m::estimator::method_at(i);
+            const auto& param = spec->params[p];
+            if (param.active_parameter >= 0) {
+                const auto& control = spec->params[param.active_parameter];
+                o += ",\"active_when\":{\"parameter\":";
+                add_string(o, control.name);
+                o += ",\"values\":[";
+                bool first_choice = true;
+                for (int32_t c = 0; c < control.n_choices; ++c) {
+                    if ((param.active_choices & (std::uint64_t{1} << c)) == 0) continue;
+                    if (!first_choice) o += ',';
+                    add_string(o, control.choices[c]);
+                    first_choice = false;
+                }
+                o += "]}";
+            }
+            o += '}';
         }
         o += "]}";
     }

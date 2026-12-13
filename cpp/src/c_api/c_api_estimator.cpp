@@ -446,11 +446,7 @@ N4M_API n4m_status_t n4m_params_validate(n4m_context_t* ctx, const n4m_params_t*
         set_error(ctx, "params is NULL");
         return N4M_ERR_NULL_POINTER;
     }
-    if (const char* missing = params->params.missing_required()) {
-        set_error_named(ctx, "missing required parameter", missing);
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
-    return N4M_OK;
+    return params->params.validate(ctx);
 }
 
 N4M_API n4m_status_t n4m_params_get_int(const n4m_params_t* p, const char* name, int64_t* out,
@@ -512,10 +508,8 @@ N4M_API n4m_status_t n4m_estimator_create(n4m_context_t* ctx, const char* method
     }
     return guarded(ctx, [&]() {
         Params resolved = params != nullptr ? params->params : Params(spec);
-        if (const char* missing = resolved.missing_required()) {
-            set_error_named(ctx, "missing required parameter", missing);
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
+        const n4m_status_t param_status = resolved.validate(ctx);
+        if (param_status != N4M_OK) return param_status;
         *out = new n4m_estimator_s(index, resolved, spec.factory(spec));
         return N4M_OK;
     });
@@ -720,10 +714,8 @@ N4M_API n4m_status_t n4m_procedure_run(n4m_context_t* ctx, int32_t method_index,
     return guarded(ctx, [&]() {
         const Params defaults(*spec);
         const Params& resolved = params != nullptr ? params->params : defaults;
-        if (const char* missing = resolved.missing_required()) {
-            set_error_named(ctx, "missing required parameter", missing);
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
+        const n4m_status_t param_status = resolved.validate(ctx);
+        if (param_status != N4M_OK) return param_status;
         FitInputs in;
         const n4m_status_t st = normalize_inputs(ctx, resolved, inputs, in);
         if (st != N4M_OK) return st;

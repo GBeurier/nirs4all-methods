@@ -550,6 +550,10 @@ std::unique_ptr<Adapter> with_spa_split(SpaKernel kernel,
             auto result = std::make_unique<n4m_method_result_s>();
             n4m_status_t st = N4M_OK;
             if (fold < 0) {
+                if (in.fold_ids != nullptr) {
+                    set_error(ctx, "fold_ids is inactive when validation_fold < 0");
+                    return N4M_ERR_INVALID_ARGUMENT;
+                }
                 st = kernel(core_ctx, p, *in.X, *in.Y, nullptr, nullptr, sp, *result);
             } else {
                 if (in.fold_ids == nullptr) {

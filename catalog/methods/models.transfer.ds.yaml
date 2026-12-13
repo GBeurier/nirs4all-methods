@@ -69,11 +69,17 @@ estimator:
       default: "native"
       elided: true
     - name: "n_components"
+      active_when:
+        parameter: "profile"
+        values: "[specproc]"
       type: "int"
       default: 0
       min: 0
       elided: true
     - name: "tol"
+      active_when:
+        parameter: "profile"
+        values: "[specproc]"
       type: "double"
       default: 1e-8
       min: 0.0

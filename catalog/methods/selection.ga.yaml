@@ -83,48 +83,81 @@ estimator:
     draws: "optional"
   params:
     - name: "autoscaling"
+      active_when:
+        parameter: "profile"
+        values: "[leardi]"
       type: "enum"
       default: "autoscaling"
       choices: "[raw, center, autoscaling]"
     - name: "n_deletion_groups"
+      active_when:
+        parameter: "profile"
+        values: "[leardi]"
       type: "int"
       default: 5
       min: 2
     - name: "population_size"
+      active_when:
+        parameter: "profile"
+        values: "[leardi]"
       type: "int"
       default: 30
       min: 2
     - name: "initial_variables_mean"
+      active_when:
+        parameter: "profile"
+        values: "[leardi]"
       type: "double"
       default: 5.0
       min: 0.0
     - name: "max_variables"
+      active_when:
+        parameter: "profile"
+        values: "[leardi]"
       type: "int"
       default: 30
       min: 1
     - name: "mutation_probability"
+      active_when:
+        parameter: "profile"
+        values: "[leardi]"
       type: "double"
       default: 0.01
       min: 0.0
       max: 1.0
     - name: "crossover_probability"
+      active_when:
+        parameter: "profile"
+        values: "[leardi]"
       type: "double"
       default: 0.5
       min: 0.0
       max: 1.0
     - name: "backward_frequency"
+      active_when:
+        parameter: "profile"
+        values: "[leardi]"
       type: "int"
       default: 100
       min: 1
     - name: "n_runs"
+      active_when:
+        parameter: "profile"
+        values: "[leardi]"
       type: "int"
       default: 100
       min: 1
     - name: "max_components"
+      active_when:
+        parameter: "profile"
+        values: "[leardi]"
       type: "int"
       default: 15
       min: 1
     - name: "n_evaluations"
+      active_when:
+        parameter: "profile"
+        values: "[leardi]"
       type: "int"
       default: 200
       min: 1
@@ -138,21 +171,33 @@ estimator:
       choices: "[leardi, plsvarsel]"
       elided: true
     - name: "genalg_population_size"
+      active_when:
+        parameter: "profile"
+        values: "[plsvarsel]"
       type: "int"
       default: 100
       min: 5
       elided: true
     - name: "generations"
+      active_when:
+        parameter: "profile"
+        values: "[plsvarsel]"
       type: "int"
       default: 5
       min: 1
       elided: true
     - name: "zero_to_one_ratio"
+      active_when:
+        parameter: "profile"
+        values: "[plsvarsel]"
       type: "int"
       default: 10
       min: 1
       elided: true
     - name: "retain_mutated_fitness"
+      active_when:
+        parameter: "profile"
+        values: "[plsvarsel]"
       type: "bool"
       default: false
       elided: true

@@ -82,6 +82,9 @@ estimator:
       default: 5
       min: 2
     - name: "pretreatment"
+      active_when:
+        parameter: "profile"
+        values: "[libpls]"
       type: "enum"
       default: "center"
       choices: "[center, autoscaling]"
@@ -104,15 +107,24 @@ estimator:
       choices: "[libpls, auswahl_0_9]"
       elided: true
     - name: "top_k"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "int"
       default: 0
       min: 0
       elided: true
     - name: "scale"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "bool"
       default: true
       elided: true
     - name: "max_iter"
+      active_when:
+        parameter: "profile"
+        values: "[auswahl_0_9]"
       type: "int"
       default: 100
       min: 1

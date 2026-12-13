@@ -78,15 +78,24 @@ estimator:
       default: "native"
       elided: true
     - name: "n_components"
+      active_when:
+        parameter: "profile"
+        values: "[chemotools, specproc]"
       type: "int"
       default: 2
       min: 1
       elided: true
     - name: "scale"
+      active_when:
+        parameter: "profile"
+        values: "[chemotools]"
       type: "bool"
       default: true
       elided: true
     - name: "blend"
+      active_when:
+        parameter: "profile"
+        values: "[specproc]"
       type: "double"
       default: 0.0
       min: 0.0
