@@ -4751,13 +4751,18 @@
       "auswahl::VIP_SPA"
      ],
      "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "auswahl VIP_SPA masks the columns whose VIP is not above a hard-coded 0.3 and runs its fixed-length PLS-scored SPA; it cites no paper, and its SPA has no MLR PRESS over the chain length and no elimination.",
+     "status": "equivalent-on-domain",
+     "divergence": "Compute VIP on the full calibration fit, retain only VIP > 0.3, and apply fixed-length auswahl SPA to the surviving raw columns. Re-resolve unspecified cardinality on the screened matrix and require at least one unused screened column. No dedicated paper defines the composition.",
      "draws": "deterministic",
-     "note": "auswahl 0.9.0 with scikit-learn 1.4.2. Two fixed-cardinality designs had VIP scores within the budget (max abs 1.78e-15), but different masks and selected sets in both. See benchmarks/cross_binding/model_references/vip_spa.py.",
+     "note": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 1.35e-14, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.",
      "register_ids": [
       "vip-spa-auswahl-threshold-selection"
-     ]
+     ],
+     "version": "0.9.0",
+     "native_compatibility": {
+      "profile": "auswahl_0_9"
+     },
+     "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons."
     }
    ],
    "ranking_field": "elimination_order",

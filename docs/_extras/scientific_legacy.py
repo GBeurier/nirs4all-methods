@@ -549,9 +549,8 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         "Seeding a low-collinearity SPA wavelength sequence from a response-aware VIP ranking.",
         "Apply VIP and SPA tuning inside each validation fold. The primary composes "
         "R plsVarSel 0.10.0 VIP with the authors' SPA code in GNU Octave 10.3. "
-        "All 68 current campaign cases pass. auswahl 0.9.0 is a secondary with known "
-        "divergence: its fixed VIP threshold and PLS CV criterion produce different masks "
-        "and selected sets although matched scalar VIP scores agree.",
+        "All 68 primary campaign cases pass. The auswahl 0.9.0 profile uses a fixed VIP threshold "
+        "of 0.3 followed by fixed-length chains scored by PLS cross-validation.",
         _src("cpp/src/core/vip_spa_selection.cpp"),
     ),
 }

@@ -9,6 +9,8 @@ abi_symbols:
   - "n4m_feature_selection_vip_spa_select"
 tu:
   - "cpp/src/core/vip_spa_selection.cpp"
+  - "cpp/src/core/auswahl_selection.cpp"
+  - "cpp/src/core/spa_selection.cpp"
 headers:
   - "cpp/include/n4m/feature_selection.h"
 carry_along_tu:
@@ -24,10 +26,10 @@ parity:
       version: "plsVarSel 0.10.0 VIP; gui_spa.zip previous version, SHA-256 pinned"
       function: "VIP, then spa.m in GNU Octave 10.3"
       doi_or_url: "https://www.ele.ita.br/~kawakami/spa/"
-    - library: "auswahl (Python)"
+    - library: "auswahl"
       version: "0.9.0"
-      function: "VIP_SPA, secondary with known divergence"
-      doi_or_url: "https://auswahl.readthedocs.io/en/latest/api.html"
+      function: "VIP_SPA, secondary equivalent on domain"
+      doi_or_url: "https://auswahl.readthedocs.io/en/latest/point_selection.html"
   tolerances: []
   profiles:
     - id: "plsvarsel_vip_authors_spa_m_v1"
@@ -38,6 +40,14 @@ parity:
       output: "VIP scores and mask, selected variables, projection chains, PRESS, phase-2 support, elimination PRESS scree and critical PRESS."
       metric: "VIP mask, selected variables and chains equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10."
       test: "benchmarks/cross_binding/tests/test_selector_spa_published.py:test_spa_primary"
+    - id: "auswahl_0_9"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "auswahl 0.9.0 VIP_SPA run unchanged."
+      scenario: "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons."
+      output: "Ordered support, VIP values and mask, and CV MSE per start."
+      metric: "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 1.35e-14, within atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_selector_package_profiles.py:test_package_selector_profile"
 bench:
   bench_id: "selection.vip_spa"
   registry_entry: null
@@ -51,7 +61,9 @@ publications:
 notes: |
   A composition of VIP (Wold et al. 2001) and SPA (Araújo et al. 2001, Galvão et al. 2008). No paper defines a VIP-SPA procedure: auswahl's VIP_SPA carries no reference, and a literature search found none. The VIP scores of the `n_components` centred, unscaled PLS fit of the calibration rows keep the columns with VIP > `vip_threshold`, with a default of 1, the usual VIP cut. If no column passes, the column with the largest VIP is kept alone. The SPA of selection.spa (the authors' spa.m) then runs on those columns with the same calibration/validation rows and options. `m_max` is capped at the SPA limit on the candidates, because the candidate count depends on the data.
 
-  Primary: R `plsVarSel::VIP` 0.10.0 (kernel PLS) on the calibration rows, followed by the authors' spa.m (gui_spa.zip, same pins as selection.spa) in GNU Octave on the VIP-selected columns. Secondary, known-divergence and measured only: Python `auswahl::VIP_SPA` 0.9.0. It has no paper citation and the public documentation omits the combined selector. Its fixed threshold of 0.3 and PLS CV scoring produce different selected sets in both fixed-cardinality designs even though the VIP scores agree to 1.78e-15. Exact against the primary on the 68 deterministic lane cases, covering VIP scores and mask, selection, chains, PRESS, phase-2 support, PRESS scree and critical PRESS (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md).
+  profile=auswahl_0_9 follows auswahl 0.9.0 VIP_SPA. Compute VIP on the full calibration fit, retain only VIP > 0.3, and apply fixed-length auswahl SPA to the surviving raw columns. Re-resolve unspecified cardinality on the screened matrix and require at least one unused screened column. No dedicated paper defines the composition. Set top_k (zero takes half of the survivors), n_components, cv and scale. The VIP threshold and MLR and elimination parameters govern vip_then_authors_spa.
+
+  The primary reference composes R plsVarSel 0.10.0 VIP with the authors’ SPA GUI in GNU Octave. The primary evidence covers 68 calibration cases.
 c_surface:
   - "n4m_feature_selection_vip_spa_select_v2"
   - "n4m_feature_selection_vip_spa_select"
@@ -90,6 +102,25 @@ estimator:
     - name: "elimination"
       type: "bool"
       default: true
+    - name: "profile"
+      type: "enum"
+      default: "vip_then_authors_spa"
+      choices: "[vip_then_authors_spa, auswahl_0_9]"
+      elided: true
+    - name: "top_k"
+      type: "int"
+      default: 0
+      min: 0
+      elided: true
+    - name: "cv"
+      type: "int"
+      default: 5
+      min: 2
+      elided: true
+    - name: "scale"
+      type: "bool"
+      default: true
+      elided: true
 fq_name: "n4m.feature_selection.wrapper.vip_spa"
 leaf: "vip_spa"
 legacy_ids:

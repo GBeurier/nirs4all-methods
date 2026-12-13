@@ -6826,6 +6826,16 @@ class VIPSPA(NativeSelector):
         "m_max": "int",
         "autoscaling": "bool",
         "elimination": "bool",
+        "profile": "enum",
+        "top_k": "int",
+        "cv": "int",
+        "scale": "bool",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "profile": (
+            "vip_then_authors_spa",
+            "auswahl_0_9",
+        ),
     }
 
     def __init__(
@@ -6838,6 +6848,10 @@ class VIPSPA(NativeSelector):
         m_max=0,
         autoscaling=False,
         elimination=True,
+        profile="vip_then_authors_spa",
+        top_k=0,
+        cv=5,
+        scale=True,
     ) -> None:
         self.n_components = n_components
         self.vip_threshold = vip_threshold
@@ -6846,6 +6860,10 @@ class VIPSPA(NativeSelector):
         self.m_max = m_max
         self.autoscaling = autoscaling
         self.elimination = elimination
+        self.profile = profile
+        self.top_k = top_k
+        self.cv = cv
+        self.scale = scale
 
 
 class VISSA(NativeSelector):

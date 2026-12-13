@@ -903,8 +903,16 @@ selection.vip_spa:
     Form the candidate set $\{j:\mathrm{VIP}_j>\tau\}$ with prescreening cutoff $\tau$. Use the projection
     search and validation stopping on those candidate columns. If the set is empty, use the first
     wavelength attaining the maximum VIP.
+    The auswahl profile sets $\tau=0.3$ and scores fixed-length raw projection chains by PLS
+    cross-validation. It requires the screened data to contain more columns than the requested
+    budget. Use this profile to reproduce the package’s unpublished composition of the two
+    published methods.
   quantitative: true
   parameters:
+    profile: The named procedure selects a paper default or the published package adaptation.
+    scale: Sample-standardize X and y for the auswahl PLS fit.
+    cv: Number of contiguous cross-validation folds in the auswahl profile.
+    top_k: Fixed number of screened columns retained by the auswahl profile. Zero takes half.
     n_components: Number of latent components extracted (k).
     vip_threshold: Wavelengths must exceed this VIP value to enter the subsequent projections.
     m_max: Largest permitted number of selected wavelengths.
@@ -912,16 +920,10 @@ selection.vip_spa:
     validation_fold: Fold used as the independent validation subset for comparing projection subsets.
     autoscaling: Standardize wavelength columns using their calibration variability.
     elimination: Apply the final backward deletion step after the projection search.
-  reference_notes: |-
+  reference_notes: >-
     The primary composes R plsVarSel 0.10.0 VIP with the authors' SPA code in GNU Octave 10.3.
-
-    All 68 current campaign cases pass. auswahl 0.9.0 is a secondary with known divergence: its fixed VIP threshold and PLS CV criterion produce different masks and selected sets although matched scalar VIP scores agree.
-
-    Primary: R `plsVarSel::VIP` 0.10.0 (kernel PLS) on the calibration rows, followed by the authors' spa.m (gui_spa.zip, same pins as selection.spa) in GNU Octave on the VIP-selected columns.
-
-    Secondary, known-divergence and measured only: Python `auswahl::VIP_SPA` 0.9.0.
-
-    The external comparison with auswahl uses its fixed VIP cutoff of 0.3 and PLS CV scoring. Those settings produce different selected sets in both fixed-cardinality designs despite VIP agreement to 1.78e-15. The combined selector has no paper citation and the auswahl documentation omits it.
+    The separate auswahl profile matches the fixed 0.3 screening rule and PLS CV. The combined
+    selector has no dedicated paper citation.
   validation: >-
     Exact against the primary on the 68 deterministic lane cases, covering VIP scores and mask, selection,
     chains, PRESS, phase-2 support, PRESS scree and critical PRESS (atol 1e-12 + rtol 1e-10; docs/parity/selector_published_references.md).

@@ -1900,8 +1900,8 @@ n4m_variable_select <- function(top_k = NULL, n_components = 2L, rank_method = "
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_vip_spa <- function(n_components = 2L, vip_threshold = 1.0, validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE) {
-  .n4m_estimator("selection.vip_spa", c("selector"), list(n_components = n_components, vip_threshold = vip_threshold, validation_fold = validation_fold, m_min = m_min, m_max = m_max, autoscaling = autoscaling, elimination = elimination))
+n4m_vip_spa <- function(n_components = 2L, vip_threshold = 1.0, validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, profile = "vip_then_authors_spa", top_k = 0L, cv = 5L, scale = TRUE) {
+  .n4m_estimator("selection.vip_spa", c("selector"), list(n_components = n_components, vip_threshold = vip_threshold, validation_fold = validation_fold, m_min = m_min, m_max = m_max, autoscaling = autoscaling, elimination = elimination, profile = profile, top_k = top_k, cv = cv, scale = scale))
 }
 
 #' @rdname n4m_estimator_role_constructors

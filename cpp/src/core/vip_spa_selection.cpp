@@ -2,6 +2,8 @@
 
 #include "core/vip_spa_selection.hpp"
 
+#include "core/auswahl_selection.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -88,3 +90,36 @@ n4m_status_t select_by_vip_spa(Context& ctx,
 }
 
 }  // namespace n4m::core
+
+namespace n4m::core::auswahl {
+
+n4m_status_t vip_spa(Context& ctx, const Matrix& X, const Matrix& Y, Index top_k,
+                     PlsOptions options, MethodResult& out) {
+    constexpr double threshold = 0.3;
+    std::unique_ptr<Model> model;
+    auto status = fit_pls(ctx, X, Y, options, model, true);
+    if (status != N4M_OK) return status;
+    std::vector<double> vip;
+    status = compute_vip_scores(ctx, *model, vip);
+    if (status != N4M_OK) return status;
+    Indices columns;
+    std::vector<double> mask(size(X.cols), 0.0);
+    for (Index j = 0; j < X.cols; ++j) {
+        if (vip[size(j)] > threshold) {
+            columns.push_back(j);
+            mask[size(j)] = 1.0;
+        }
+    }
+    // When the package receives a null cardinality, its inner SPA re-resolves
+    // it on the screened matrix.
+    status = spa(ctx, X, Y, columns, cardinality(top_k, static_cast<Index>(columns.size())),
+                 options, out);
+    if (status != N4M_OK) return status;
+    out.set_double_matrix("vip_scores", std::move(vip), 1, X.cols);
+    out.set_double_matrix("vip_mask", std::move(mask), 1, X.cols);
+    out.set_scalar("n_candidates", static_cast<double>(columns.size()));
+    out.set_scalar("vip_threshold", threshold);
+    return N4M_OK;
+}
+
+}  // namespace n4m::core::auswahl

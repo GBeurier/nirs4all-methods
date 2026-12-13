@@ -36,4 +36,6 @@ Index cardinality(Index requested, Index width);
 n4m_status_t spa(Context&, const Matrix&, const Matrix&, const Indices& columns, Index top_k,
                  PlsOptions, MethodResult&);
 
+n4m_status_t vip_spa(Context&, const Matrix&, const Matrix&, Index top_k, PlsOptions, MethodResult&);
+
 }  // namespace n4m::core::auswahl

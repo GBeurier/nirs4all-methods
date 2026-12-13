@@ -999,19 +999,21 @@
     "language": "Python"
    },
    "cited_paper": "https://doi.org/10.1016/S0169-7439(01)00119-8",
-   "aspect": "VIP screening threshold and SPA model selection",
+   "aspect": "Fixed 0.3 VIP mask and composition with PLS-scored SPA",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Checked auswahl 0.9.0 public API and Wavelength Point Selection docs and the installed VIP_SPA docstring. VIP_SPA is absent from the docs and the docstring is a TODO. https://auswahl.readthedocs.io/en/latest/api.html; https://auswahl.readthedocs.io/en/latest/point_selection.html",
-   "paper_rule": "The catalog composes VIP (Wold et al.) with the SPA projection search and MLR PRESS (Araújo et al.) and optional elimination (Galvão et al.). Native VIP screening has a configurable threshold of 1 by default.",
-   "implemented_rule": "auswahl VIP_SPA fixes the VIP threshold at 0.3 and evaluates fixed-length SPA chains by cross-validated PLS, without the catalog MLR PRESS or elimination procedure.",
-   "native_compatibility": null,
-   "magnitude": "60/62 support differences in Lane C. Both S10 fixed-cardinality cells disagree on the VIP mask and selected set. VIP scores agree to max 1.776357e-15 absolute and 1.335618e-15 relative.",
-   "reproduction": "benchmarks/cross_binding/model_references/vip_spa.py::cases; scikit-learn 1.4.2 dependency overlay.",
+   "announcement": "Checked the pinned package source and user/API documentation. The guide covers the broad selection strategy for documented selectors. https://auswahl.readthedocs.io/en/latest/point_selection.html",
+   "paper_rule": "The default composed procedure uses unscaled PLS VIP with a configurable threshold of 1, a maximum-score fallback, and MLR PRESS with optional SPA elimination.",
+   "implemented_rule": "Compute VIP on the full calibration fit, retain only VIP > 0.3, and apply fixed-length auswahl SPA to the surviving raw columns. Re-resolve unspecified cardinality on the screened matrix and require at least one unused screened column. No dedicated paper defines the composition.",
+   "native_compatibility": {
+    "profile": "auswahl_0_9"
+   },
+   "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 1.35e-14, within atol 1e-12 + rtol 1e-10.",
+   "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (vip_spa)",
    "reference_id": "python-auswahl-vip-spa",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "Implement the fixed 0.3 VIP mask and auswahl's fixed-cardinality PLS-scored SPA search.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons.",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "pso-pyswarms-shared-position-uniforms",

@@ -615,7 +615,7 @@ std::unique_ptr<Adapter> make_select_vip_spa(const MethodSpec&) {
                              core::MethodResult& out) {
         return core::select_by_vip_spa(ctx, X, Y, Xv, Yv, i32(p.get_int("n_components")),
                                        p.get_double("vip_threshold"), sp, out);
-    });
+    }, core::auswahl::vip_spa, true);
 }
 
 std::unique_ptr<Adapter> make_select_randomization(const MethodSpec&) {
