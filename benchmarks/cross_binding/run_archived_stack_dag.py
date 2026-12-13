@@ -52,6 +52,9 @@ def moment_heads(options: dict):
     }
     shared = {key: value for key, value in shared.items() if value is not None}
     components = int(options["n_components"])
+    if "continuum_tau" in options and "continuum_alpha" in options:
+        raise ValueError("The MomentStack recipe supplies two continuum parameters")
+    continuum_alpha = options.get("continuum_alpha", options.get("continuum_tau", 0.5))
     definitions = {
         "ridge": (
             RIDGE,
@@ -71,7 +74,7 @@ def moment_heads(options: dict):
         ),
         "continuum": (
             "models.regularized.continuum_regression",
-            {"n_components": components, "tau": options.get("continuum_tau", 0.5)},
+            {"n_components": components, "alpha": continuum_alpha},
         ),
         "ecr": (
             "models.specialized.ecr",
