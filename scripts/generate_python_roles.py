@@ -6,7 +6,8 @@ The manifest is the JSON printed by the built library's CLI
 compiled table: parameters, defaults and roles are never written by hand.
 It also writes ``n4m/feature_selection/_legacy_generated.py``: the portable
 ``*_select`` names of the historical selector C entry points, resolved to
-their catalog selector role from the catalog and the public header.
+their catalog selector role by ``legacy_selectors.py`` (shared with the R,
+JS and MATLAB generators).
 
     python scripts/generate_python_roles.py --cli build/dev-release/cpp/cli/n4m_cli
     python scripts/generate_python_roles.py --cli ... --check
@@ -16,10 +17,11 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import subprocess
 import sys
 from pathlib import Path
+
+from legacy_selectors import legacy_selectors
 
 REPO = Path(__file__).resolve().parents[1]
 ROLES = REPO / "bindings" / "python" / "src" / "n4m" / "roles"
@@ -34,8 +36,6 @@ LEGACY = (
     / "feature_selection"
     / "_legacy_generated.py"
 )
-SELECTOR_HEADER = REPO / "cpp" / "include" / "n4m" / "feature_selection.h"
-sys.path.insert(0, str(REPO / "catalog" / "scripts"))
 
 ACRONYMS = {
     "osc",
@@ -336,99 +336,6 @@ def render_init(manifest: dict) -> str:
         "",
     ]
     return "\n".join(out)
-
-
-# Arguments of a historical selector entry point that are not role parameters:
-# the call context, data views, validation rows, result and array counts.
-_LEGACY_SKIP = {"ctx", "X", "Y", "X_val", "Y_val", "out_result"}
-
-
-def legacy_signatures() -> dict[str, list[tuple[str, str]]]:
-    """(type, name) arguments of each n4m_feature_selection_*_select entry point.
-
-    The ABI 2.29 ``_v2`` declaration is used when the header declares one.
-    """
-    header = re.sub(
-        r"/\*.*?\*/", "", SELECTOR_HEADER.read_text(encoding="utf-8"), flags=re.DOTALL
-    )
-    found: dict[str, list[tuple[str, str]]] = {}
-    pattern = r"n4m_feature_selection_(\w+?_select)(_v2)?\s*\(([^;]*?)\)\s*;"
-    for name, v2, body in re.findall(pattern, header, flags=re.DOTALL):
-        if name in found and not v2:
-            continue
-        args = []
-        for raw in body.split(","):
-            words = raw.replace("*", " * ").split()
-            args.append((" ".join(words[:-1]), words[-1]))
-        found[name] = args
-    return found
-
-
-def legacy_selectors(manifest: dict) -> dict[str, dict]:
-    """Portable ``*_select`` name -> catalog selector role and argument mapping.
-
-    A name resolves to the selector role whose catalog entry lists its C
-    entry point, else to the selector whose catalog leaf is the name. Each C
-    argument maps to the role parameter of the same name, or to the unique
-    role parameter ending in ``_<name>``; a config or a leading
-    n_components/max_components argument receives the ``n_components``
-    convenience argument; an internal-CV plan becomes the role's ``cv``.
-    """
-    from catalog_loader import METHODS_DIR, load_yaml_file
-
-    methods = {
-        m["method_id"]: m for m in manifest["methods"] if "selector" in m["roles"]
-    }
-    by_symbol: dict[str, str] = {}
-    by_leaf: dict[str, str] = {}
-    for path in sorted(METHODS_DIR.glob("*.yaml")):
-        doc = load_yaml_file(path)
-        if doc["method_id"] not in methods:
-            continue
-        by_leaf[str(doc.get("leaf", ""))] = doc["method_id"]
-        for symbol in [*(doc.get("abi_symbols") or []), *(doc.get("c_surface") or [])]:
-            by_symbol.setdefault(str(symbol), doc["method_id"])
-    out: dict[str, dict] = {}
-    for name, args in sorted(legacy_signatures().items()):
-        method_id = by_symbol.get(f"n4m_feature_selection_{name}") or by_leaf.get(name)
-        if method_id is None:
-            raise SystemExit(f"{name}: no catalog selector role")
-        params = {p["name"]: p for p in methods[method_id]["params"]}
-        names = [arg for _, arg in args]
-        first = next(i for i, (_, arg) in enumerate(args) if arg not in _LEGACY_SKIP)
-        leading = args[first][1] in {"n_components", "max_components"}
-        components = "cfg" in names or leading
-        arguments: dict[str, str] = {}
-        required: list[str] = []
-        for i, (ctype, arg) in enumerate(args):
-            if arg in _LEGACY_SKIP or arg in {"cfg", "plan"}:
-                continue
-            if i == first and leading:
-                continue
-            if i > 0 and args[i - 1][0].endswith("*") and "double" in args[i - 1][0]:
-                continue  # element count of the preceding array argument
-            matches = (
-                [arg] if arg in params else [p for p in params if p.endswith("_" + arg)]
-            )
-            if len(matches) != 1:
-                raise SystemExit(
-                    f"{name}: argument {arg} has no unique {method_id} parameter"
-                )
-            arguments[arg] = matches[0]
-            if params[matches[0]].get("default") is None:
-                required.append(arg)
-        if components and "n_components" not in params:
-            raise SystemExit(f"{name}: {method_id} has no n_components parameter")
-        if "plan" in names and "cv" not in params:
-            raise SystemExit(f"{name}: {method_id} has no cv parameter for the plan")
-        out[name] = {
-            "method": method_id,
-            "arguments": arguments,
-            "required": tuple(required),
-            "components": components,
-            "plan": "plan" in names,
-        }
-    return out
 
 
 def render_legacy(manifest: dict) -> str:
