@@ -12,7 +12,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   ensemble averages the fitted member predictions, including their intercepts.
   Newly fitted models can produce different predictions for the same seed.
 
+- Package compatibility profiles no longer emulate floating-point or tie
+  order of one installation. Kernel PLS `profile=rchemo` fits column-centred
+  Gram PLS2 without the transcribed BLAS summation order. HDBSCAN loses the
+  `tie_order` parameter (`hdbscan_0_8`, a transcription of NumPy's scalar
+  unstable argsort) and keeps Prim insertion order for equal weights. EnPLS
+  fits each run with binary64 kernel PLS instead of a long double SIMPLS.
+  Results of these profiles can change in the last digits; the measured
+  residuals against the references are in the discrepancy register.
+
+- Python `n4m.feature_selection.Selector` resolves the portable `*_select`
+  names to their catalog selector roles from a generated table. Omitted
+  parameters take the role defaults (for example 200 randomization
+  permutations); `n_components` keeps the historical default 2.
+
+### Removed
+
+- The unreleased ABI 2.29 symbols `n4m_role_pipeline_predict_with_inputs`,
+  `n4m_role_pipeline_predict_labels_with_inputs`,
+  `n4m_role_pipeline_decision_function_with_inputs` and
+  `n4m_role_pipeline_predict_proba_with_inputs`. R `predict()` on a role
+  pipeline no longer accepts `external_parameter`; transforms still do.
+
+- The private `n4m._impl.VariableSortingNormalization` alias of the
+  correlation-weighted SNV, and the benchmark-only `fit_selector` command of
+  the MATLAB/Octave role-pipeline mex. Selector steps report
+  `selected_indices` through `RolePipeline.stepFitResult`.
+
 ### Fixed
+
+- Parameters whose `active_when` condition is false are accepted at their
+  default value, so the resolved parameters of `n4m_estimator_get_params`
+  and of an imported N4ME state recreate the estimator. A different value is
+  still refused as inactive.
+
+- N4ME import resolves a former method ID through the catalog `legacy_ids`
+  of the method that declares the payload parameters, replacing the
+  VSN-specific decoder branch.
+
+- The skimage wavelet-denoise, psnv local SNV and desctools robust SNV
+  profiles return finite values on rows without detail coefficients, window
+  spread or MAD instead of reproducing the packages' NaN.
 
 - Regression R² and related diagnostics preserve squared moments at extreme
   finite magnitudes, including subnormal observations.
