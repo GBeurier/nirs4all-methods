@@ -5664,11 +5664,16 @@ class ReflectanceFromReferences(NativeTransformer):
         "white_reference": "double_array",
         "dark_reference": "double_array",
         "as_percent": "bool",
-        "profile": "enum",
+        "clip": "enum",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "native",
+        "clip": (
+            "none",
+            "unit_interval",
+        ),
+        "preset": (
+            "none",
             "plantcv",
         ),
     }
@@ -5679,12 +5684,14 @@ class ReflectanceFromReferences(NativeTransformer):
         white_reference=None,
         dark_reference=(),
         as_percent=False,
-        profile="native",
+        clip="none",
+        preset="none",
     ) -> None:
         self.white_reference = white_reference
         self.dark_reference = dark_reference
         self.as_percent = as_percent
-        self.profile = profile
+        self.clip = clip
+        self.preset = preset
 
 
 class SpliceCorrection(NativeTransformer):

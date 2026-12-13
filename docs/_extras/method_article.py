@@ -37,8 +37,17 @@ def article(method_id: str) -> dict[str, Any]:
 
 
 def parameters(method: dict) -> list[dict]:
-    """Read the public role controls, or the direct controls when no role exists."""
-    return (method.get("estimator") or {}).get("params") or method.get("params") or []
+    """Read the public role controls, or the direct controls when no role exists.
+
+    Catalog presets add the generated `preset` enum (catalog/scripts/generate_estimator_manifest.py).
+    """
+    estimator = method.get("estimator") or {}
+    params = estimator.get("params") or method.get("params") or []
+    presets = estimator.get("presets") or []
+    if presets:
+        choices = ["none", *(preset["id"] for preset in presets)]
+        params = [*params, {"name": "preset", "type": "enum", "choices": choices, "default": "none"}]
+    return params
 
 
 def default_text(value: Any) -> str:

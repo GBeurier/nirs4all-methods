@@ -142,6 +142,32 @@ bool third_value(const ParamSpec& p, Scalar a, Scalar b, Scalar* out) {
     return false;
 }
 
+// Required parameters (no catalog default) get an admissible placeholder, so
+// validation reaches the preset rules.
+void fill_required(Params& params) {
+    const MethodSpec& spec = params.spec();
+    for (std::int32_t i = 0; i < spec.n_params; ++i) {
+        const ParamSpec& p = spec.params[i];
+        if (p.has_default) continue;
+        const double lo = std::isnan(p.min_value) ? 1.0 : std::fmax(p.min_value, 1.0);
+        const double value = std::isnan(p.max_value) ? lo : std::fmin(lo, p.max_value);
+        const auto as_int = static_cast<std::int64_t>(std::ceil(value));
+        n4m_status_t st = N4M_OK;
+        switch (p.type) {
+            case N4M_METHOD_PARAM_DOUBLE:
+            case N4M_METHOD_PARAM_DOUBLE_ARRAY: st = params.set_doubles(p.name, p.type, &value, 1); break;
+            case N4M_METHOD_PARAM_ENUM:
+            case N4M_METHOD_PARAM_BOOL: {
+                const std::int64_t zero = 0;
+                st = params.set_ints(p.name, p.type, &zero, 1);
+                break;
+            }
+            default: st = params.set_ints(p.name, p.type, &as_int, 1);
+        }
+        expect(st == N4M_OK, "fill a required parameter");
+    }
+}
+
 // Every preset of the compiled registry: (i) the preset alone validates and
 // resolves its values (catalog defaults elsewhere); (ii) the same values sent
 // explicitly resolve identically; (iii) another value of a fixed entry is
@@ -161,6 +187,7 @@ void test_preset_resolution(n4m_context_t* ctx) {
             const auto base = [&]() {
                 Params params(spec);
                 expect(params.set_enum("preset", preset.id) == N4M_OK, where.c_str());
+                fill_required(params);
                 return params;
             };
             const auto check_resolved = [&](const Params& params, const char* what) {
@@ -177,15 +204,18 @@ void test_preset_resolution(n4m_context_t* ctx) {
                     }
                 }
             };
+            const auto validates = [&](const Params& params) {
+                return params.validate(ctx) == N4M_OK;
+            };
             Params alone = base();
-            expect(alone.validate(ctx) == N4M_OK, (where + " (i) validates").c_str());
+            expect(validates(alone), (where + " (i) validates").c_str());
             check_resolved(alone, "(i)");
             Params explicit_values = base();
             for (std::int32_t v = 0; v < preset.n_values; ++v) {
                 const ParamSpec& p = spec.params[preset.values[v].param];
                 set_scalar(explicit_values, p, value_of(preset.values[v]));
             }
-            expect(explicit_values.validate(ctx) == N4M_OK, (where + " (ii) validates").c_str());
+            expect(validates(explicit_values), (where + " (ii) validates").c_str());
             check_resolved(explicit_values, "(ii)");
             for (std::int32_t v = 0; v < preset.n_values; ++v) {
                 const PresetValue& value = preset.values[v];

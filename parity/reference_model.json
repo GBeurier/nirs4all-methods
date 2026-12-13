@@ -4317,7 +4317,7 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "Finite spectra and finite positive white-minus-dark spans. One across-track sample per scan line and one line per supplied reference. Both output units and out-of-range clipping are tested.",
-    "provenance": "profile=plantcv; use the unmodified calibrate function with line \u00d7 sample \u00d7 band data. The package averages reference lines and clips to [0,1]. Percent output is a unit conversion. Altair 5.5.0. 9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0)."
+    "provenance": "preset=plantcv; use the unmodified calibrate function with line \u00d7 sample \u00d7 band data. The package averages reference lines and clips to [0,1]. Percent output is a unit conversion. Altair 5.5.0. 9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0)."
    },
    "secondaries": [],
    "retired_composed_references": [

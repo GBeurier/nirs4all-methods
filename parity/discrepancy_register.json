@@ -4741,7 +4741,7 @@
    "paper_rule": "The native default consumes one user-supplied reference vector per standard and evaluates an unclipped ratio.",
    "implemented_rule": "PlantCV averages the dark and white images independently over the scan-line axis and clips the calibrated fraction to [0,1].",
    "native_compatibility": {
-    "profile": "plantcv"
+    "preset": "plantcv"
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0).",

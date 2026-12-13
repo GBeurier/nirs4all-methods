@@ -1332,3 +1332,30 @@ fn linear_ridge_grid_uses_only_the_supplied_training_trace() {
         ErrorKind::InvalidArgument,
     );
 }
+
+/// A catalog preset resolves in the core: reflectance_from_references
+/// preset "plantcv" equals the explicit clip="unit_interval".
+#[test]
+fn preset_reproduces_the_explicit_option() {
+    let ctx = Context::new().unwrap();
+    let id = "preprocessing.signal_conversion.reflectance_from_references";
+    let x = [-0.5, 1.0, 2.0, 3.0, 9.0, 0.5, 1.25, 2.0, 2.75, 3.5, 1.2, 2.9, 3.4, 4.5, 1.0];
+    let view = MatrixRef::row_major(&x, 3, 5).unwrap();
+    let run = |name: &str, value: &str| {
+        let mut params = Params::new(&ctx, id).unwrap();
+        params
+            .set_double_array("white_reference", &[1.0, 2.0, 3.0, 4.0, 5.0])
+            .unwrap()
+            .set_double_array("dark_reference", &[0.0, 0.5, 1.0, 1.5, 2.0])
+            .unwrap()
+            .set_enum(name, value)
+            .unwrap();
+        let mut est = Estimator::new(&ctx, id, Some(&params)).unwrap();
+        est.fit(&ctx, &FitInputs::new(view)).unwrap();
+        est.transform(&ctx, view).unwrap()
+    };
+    let clipped = run("clip", "unit_interval");
+    assert!(clipped.data.iter().all(|v| (0.0..=1.0).contains(v)));
+    assert!(clipped.data.contains(&0.0) && clipped.data.contains(&1.0));
+    assert_eq!(run("preset", "plantcv"), clipped);
+}

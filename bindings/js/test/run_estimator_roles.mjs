@@ -108,6 +108,22 @@ checkRowL2Normalize();
 checkSpectralConversions();
 checkFiniteColumnQuantiles();
 
+// A catalog preset resolves in the core: reflectance_from_references
+// preset "plantcv" equals the explicit clip="unit_interval".
+{
+    const references = { white_reference: [1, 2, 3, 4, 5], dark_reference: [0, 0.5, 1, 1.5, 2] };
+    const X = { data: Float64Array.from([-0.5, 1, 2, 3, 9, 0.5, 1.25, 2, 2.75, 3.5, 1.2, 2.9, 3.4, 4.5, 1]),
+                rows: 3, cols: 5 };
+    const run = (params) => {
+        const est = new n4m.ReflectanceFromReferences({ ...references, ...params });
+        try { return Array.from(est.fit(X).transform(X).data); } finally { est.dispose(); }
+    };
+    const clipped = run({ clip: "unit_interval" });
+    assert.equal(Math.min(...clipped), 0);
+    assert.equal(Math.max(...clipped), 1);
+    assert.deepEqual(run({ preset: "plantcv" }), clipped);
+}
+
 const yTest = Float64Array.from(fixture.y_test);
 const checkMask = (est, c, label) => {
     if (c.mask) close(est.getMask(xTest, yTest).map(Number), c.mask, 0, `${label} mask`);

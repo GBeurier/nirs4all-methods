@@ -538,7 +538,7 @@ def spectral_profiles() -> Iterator[Profile]:
                 "dark_reference": dark.tolist(),
                 "white_reference": white.tolist(),
                 "as_percent": as_percent,
-                "profile": "plantcv",
+                "preset": "plantcv",
             }
             yield Profile(
                 "preprocessing.signal_conversion.reflectance_from_references",

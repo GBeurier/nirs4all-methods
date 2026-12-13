@@ -450,7 +450,7 @@ n4m_from_absorbance(is_percent = FALSE)
 n4m_from_kubelka_munk(is_percent = FALSE, profile = "native")
 n4m_kubelka_munk(is_percent = FALSE, epsilon = 1e-10)
 n4m_percent_to_fraction()
-n4m_reflectance_from_references(white_reference = NULL, dark_reference = c(), as_percent = FALSE, profile = "native")
+n4m_reflectance_from_references(white_reference = NULL, dark_reference = c(), as_percent = FALSE, clip = "none", preset = "none")
 n4m_splice_correction(splices = NULL, reference_segment = 1L, method = "multiplicative", window = 0.0, taper = FALSE, axis_unit = NULL)
 n4m_to_absorbance(is_percent = FALSE, epsilon = 1e-10, clip_negative = TRUE)
 n4m_gaussian(sigma = 1.0, order = 0L, mode = "reflect", cval = 0.0, truncate = 4.0)
@@ -570,6 +570,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{channel_half_widths}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{check_inf}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{classifier}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{clip}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{clip_lower}{Native parameter (double); defaults come from the n4m manifest.}
 \item{clip_negative}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{clip_tolerance}{Native parameter (double); defaults come from the n4m manifest.}
@@ -855,6 +856,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{pool_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{population_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{presence}{Native parameter (int_array); defaults come from the n4m manifest.}
+\item{preset}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{pretreatment}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{prior_sigma}{Native parameter (double); defaults come from the n4m manifest.}
 \item{probabilities}{Native parameter (double_array); defaults come from the n4m manifest.}

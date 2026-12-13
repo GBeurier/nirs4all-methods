@@ -1584,12 +1584,16 @@ preprocessing.signal_conversion.reflectance_from_references:
     The denominator requires a usable dark-to-white span.
   quantitative: true
   parameters:
-    profile: Use the native ratio or PlantCV clipping to the reflectance interval.
+    clip: >-
+      `none` (default) returns the unclipped ratio of Milton et al. (2009); `unit_interval` clips the
+      fractional result to [0, 1] before the unit conversion, as PlantCV 4.7 `calibrate` does.
+    preset: >-
+      `preset="plantcv"` sets clip=unit_interval (PlantCV 4.7).
     white_reference: Detector signal for the white standard at the measured wavelengths.
     as_percent: Return reflectance on a 0 to 100 scale instead of as a fraction.
     dark_reference: Detector signal at the measured wavelengths in the absence of incident light.
   reference_notes: >-
-    `profile=plantcv` uses the PlantCV 4.7 clipping convention. One reference line with one across-track sample supplies each standard spectrum. The native default evaluates the unclipped ratio.
+    `preset="plantcv"` sets clip=unit_interval (PlantCV 4.7). One reference line with one across-track sample supplies each standard spectrum. The native default evaluates the unclipped ratio.
   validation: >-
     Finite spectra and finite positive white-minus-dark spans. One across-track sample per scan line and one line per supplied reference. Both output units and out-of-range clipping are tested. 9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0).
 

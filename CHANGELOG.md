@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- `preprocessing.signal_conversion.reflectance_from_references`: `profile`
+  is replaced by `clip` (`none`, the default unclipped ratio, or
+  `unit_interval`, which clips the fractional result to [0, 1] before the
+  unit conversion); `preset="plantcv"` reproduces the former
+  `profile="plantcv"` bit for bit on the existing fixtures. A state that
+  stored `profile="plantcv"` no longer imports (the method's options are
+  unreleased).
+
 - `diagnostics.local_density` (LOF) defaults to the paper's neighbourhood
   (Breunig et al. 2000): profile `k_distance` keeps every neighbour at or
   within the k-distance and adds no constant to the mean reachability

@@ -2292,6 +2292,48 @@ void test_spectral_conversions(n4m_context_t* ctx) {
     }
 }
 
+// A catalog preset (preprocessing.signal_conversion.reflectance_from_references
+// preset=plantcv fixes clip=unit_interval): it reproduces the explicit option,
+// N4ME writes the fixed value explicitly and imports it under the preset, and
+// the resolved parameters of the imported estimator create and fit again.
+void test_preset_n4me_round_trip(n4m_context_t* ctx) {
+    current_ = "preset/n4me round trip";
+    const char* id = "preprocessing.signal_conversion.reflectance_from_references";
+    const double white[] = {1.0, 2.0, 3.0, 4.0, 5.0}, dark[] = {0.0, 0.5, 1.0, 1.5, 2.0};
+    // Reflectances on both sides of [0, 1].
+    std::vector<double> X{-0.5, 1.0, 2.0, 3.0, 9.0, 0.5, 1.25, 2.0, 2.75, 3.5,
+                          1.2,  2.9, 3.4, 4.5, 1.0};
+    const auto make = [&](const char* name, const char* value) {
+        auto params = method_params(ctx, id);
+        CHECK(n4m_params_set_double_array(params.get(), "white_reference", white, 5) == N4M_OK);
+        CHECK(n4m_params_set_double_array(params.get(), "dark_reference", dark, 5) == N4M_OK);
+        CHECK(n4m_params_set_enum(params.get(), name, value) == N4M_OK);
+        return params;
+    };
+    auto preset_params = make("preset", "plantcv");
+    auto explicit_params = make("clip", "unit_interval");
+    auto est = fit_with(ctx, id, preset_params.get(), X, 3, 5);
+    auto out = transform_with(ctx, est.get(), X, 3, 5);
+    auto clipped = transform_with(ctx, fit_with(ctx, id, explicit_params.get(), X, 3, 5).get(), X,
+                                  3, 5);
+    CHECK(std::memcmp(out.data(), clipped.data(), out.size() * sizeof(double)) == 0);
+    CHECK(out[0] == 0.0 && out[4] == 1.0 && out[5] == 0.5);
+    const auto bytes = export_bytes(ctx, est.get());
+    n4m_estimator_t* raw = nullptr;
+    CHECK(n4m_estimator_import_from_buffer(ctx, bytes.data(), bytes.size(), &raw) == N4M_OK);
+    EstimatorPtr imported(raw, n4m_estimator_destroy);
+    auto again = transform_with(ctx, imported.get(), X, 3, 5);
+    CHECK(std::memcmp(again.data(), out.data(), out.size() * sizeof(double)) == 0);
+    CHECK(export_bytes(ctx, imported.get()) == bytes);
+    n4m_params_t* copy = nullptr;
+    CHECK(n4m_estimator_get_params(ctx, imported.get(), &copy) == N4M_OK);
+    ParamsPtr resolved(copy, n4m_params_destroy);
+    int64_t clip = -1, count = 0;
+    CHECK(n4m_params_get_int(resolved.get(), "clip", &clip, 1, &count) == N4M_OK && clip == 1);
+    auto refit = transform_with(ctx, fit_with(ctx, id, resolved.get(), X, 3, 5).get(), X, 3, 5);
+    CHECK(std::memcmp(refit.data(), out.data(), out.size() * sizeof(double)) == 0);
+}
+
 void test_splice_correction(n4m_context_t* ctx) {
     current_ = "splice_correction/analytic";
     const char* id = "preprocessing.signal_conversion.splice_correction";
@@ -2944,6 +2986,7 @@ int main() {
         test_simple_scale_zero_range(ctx);
         test_row_l2_normalize(ctx);
         test_spectral_conversions(ctx);
+        test_preset_n4me_round_trip(ctx);
         test_splice_correction(ctx);
         test_spectral_coordinates(ctx);
         test_declared_axis_unit(ctx);

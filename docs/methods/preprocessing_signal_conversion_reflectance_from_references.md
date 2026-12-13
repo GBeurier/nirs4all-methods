@@ -8,9 +8,9 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **Python (verified public re-export):** `from n4m.roles import ReflectanceFromReferences`
 
-**Signature:** [`ReflectanceFromReferences(*, white_reference = None, dark_reference = (), as_percent = False, profile = 'native')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5659)
+**Signature:** [`ReflectanceFromReferences(*, white_reference = None, dark_reference = (), as_percent = False, clip = 'none', preset = 'none')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5659)
 
-**R (source-verified):** [`n4m_reflectance_from_references(white_reference = NULL, dark_reference = c(), as_percent = FALSE, profile = "native")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+**R (source-verified):** [`n4m_reflectance_from_references(white_reference = NULL, dark_reference = c(), as_percent = FALSE, clip = "none", preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 
 ```r
 library(n4m)
@@ -26,7 +26,16 @@ result <- n4m_reflectance_from_references()
 | `white_reference` | `—` | `None` |
 | `dark_reference` | `—` | `()` |
 | `as_percent` | `—` | `False` |
-| `profile` | `—` | `'native'` |
+| `clip` | `—` | `'none'` |
+| `preset` | `—` | `'none'` |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `plantcv` | PlantCV 4.7 reflectance (clipped to [0, 1]; one line per reference averaged upstream) | `clip=unit_interval` | — |
 
 ## Explanations
 
@@ -61,7 +70,7 @@ Finite spectra and finite positive white-minus-dark spans. One across-track samp
 
 [Package source or manual](https://docs.plantcv.org/en/v4.7/calibrate/)
 
-profile=plantcv; use the unmodified calibrate function with line × sample × band data. The package averages reference lines and clips to [0,1]. Percent output is a unit conversion. Altair 5.5.0. 9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0).
+preset=plantcv; use the unmodified calibrate function with line × sample × band data. The package averages reference lines and clips to [0,1]. Percent output is a unit conversion. Altair 5.5.0. 9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0).
 
 Finite spectra and finite positive white-minus-dark spans. One across-track sample per scan line and one line per supplied reference. Both output units and out-of-range clipping are tested.
 Complete calibrated spectra including clipping on both ends.
@@ -71,7 +80,7 @@ Complete calibrated spectra including clipping on both ends.
 
 ## Catalog note
 
-Reflectance or transmittance from raw references through the shared n4m_estimator_* role API, available since project 1.5.2 with ABI 2.24.0 unchanged: R = scale (X - D) / (W - D) per column, with W the white (or reference radiance) spectrum and D the optional dark spectrum, both parameters of the input width. as_percent sets scale = 100. Columns whose W - D is not finite and positive give NaN. profile=plantcv clips the fractional result to [0,1] before unit conversion. Width-only WTD1 state; N4ME replays the references.
+Reflectance or transmittance from raw references through the shared n4m_estimator_* role API, available since project 1.5.2 with ABI 2.24.0 unchanged: R = scale (X - D) / (W - D) per column, with W the white (or reference radiance) spectrum and D the optional dark spectrum, both parameters of the input width. as_percent sets scale = 100. Columns whose W - D is not finite and positive give NaN. clip=unit_interval clips the fractional result to [0,1] before unit conversion (default none: the unclipped ratio); preset=plantcv sets it (PlantCV 4.7 calibrate). Width-only WTD1 state; N4ME replays the references.
 
 
 _See also_: [methods index](index.md).

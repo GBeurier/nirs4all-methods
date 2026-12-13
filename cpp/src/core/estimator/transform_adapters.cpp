@@ -623,7 +623,7 @@ std::unique_ptr<Adapter> make_tr_reflectance_from_references(const MethodSpec&) 
              auto refs = std::make_unique<References>(
                  References{p.get_doubles("white_reference"), p.get_doubles("dark_reference"),
                             p.get_bool("as_percent") ? 100.0 : 1.0,
-                            p.get_int("profile") == 1});
+                            p.get_int("clip") == 1});
              if (refs->white.empty() ||
                  (!refs->dark.empty() && refs->dark.size() != refs->white.size())) {
                  return N4M_ERR_INVALID_ARGUMENT;
