@@ -94,3 +94,18 @@ def test_composed_runs_leave_the_reference_matrix(method, pending):
     assert scope["comparisons"] == [binding_edge]
     assert scope["references"] == []
     assert scope.get("requalification_modes") == pending
+
+
+def test_population_events_zero_dispersion_campaign_adapter():
+    import numpy as np
+
+    from benchmarks.cross_binding.diagnostic_live_cases import binding
+
+    method = "diagnostics.spectral_population_events_qc"
+    data = np.tile(np.arange(10.0), (6, 1))
+    output = binding(method, data, None, {})
+    # The final three fields are the pooled spike count, support and fraction.
+    np.testing.assert_array_equal(output[0, -3:], [0, 48, 0])
+    data[-1, 4] += 1
+    output = binding(method, data, None, {})
+    np.testing.assert_array_equal(output[0, -3:], [3, 48, 3 / 48])

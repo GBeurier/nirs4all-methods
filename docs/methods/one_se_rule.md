@@ -46,6 +46,19 @@ The result depends on fold construction and on how the standard error is compute
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
 
+## Qualification
+
+Primary reference: caret::oneSE 7.0-1.
+Order candidates by increasing complexity. Supply per-candidate means and sample SDs to oneSE with metric=RMSE, maximize=FALSE and num equal to the number of folds.
+
+[Package source or manual](https://github.com/cran/caret/blob/7.0-1/R/selection.R)
+
+Index of the first candidate within one standard error of the minimum mean loss.
+
+2 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
+`benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
+
+
 ### API and bindings
 
 **C ABI (ABI 2):** [`n4m_metrics_one_se_rule_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L943). Use the linked public header for the exact signature, configuration, and result handles.
@@ -74,48 +87,5 @@ The source signature has additional required inputs, so no example call is fabri
 _This source page has no benchmark results. Qualified documentation builds add the recorded scenarios here._
 
 ---
-
-## Qualification
-
-Primary reference: caret::oneSE 7.0-1.
-Order candidates by increasing complexity. Supply per-candidate means and sample SDs to oneSE with metric=RMSE, maximize=FALSE and num equal to the number of folds.
-
-[Package source or manual](https://github.com/cran/caret/blob/7.0-1/R/selection.R)
-
-Index of the first candidate within one standard error of the minimum mean loss.
-
-2 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
-`benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
-
-
-### API and bindings
-
-**C ABI (ABI 2):** [`n4m_metrics_one_se_rule_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L948). Use the linked public header for the exact signature, configuration, and result handles.
-
-**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
-
-**R (source-verified):** [`one_se_rule(fold_rmse_matrix)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
-
-The source signature has additional required inputs, so no example call is fabricated.
-
-**MATLAB / Octave (source-verified):** [`one_se_rule(fold_rmse_matrix)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/one_se_rule.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
-
-**Registry parity references** 📐
-
-:::{card}
-:class-card: external-refs
-
-- Qualification is declared in the method's qualification section.
-
-:::
-
-### Benchmarks
-
-_This source page has no benchmark results. Qualified documentation builds add the recorded scenarios here._
-
----
-
 
 _See also_: [benchmark overview](../benchmarks/overview.md) · [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)
