@@ -324,7 +324,7 @@ n4m_correlation_test(method = "pearson", n_permutations = 999L, seed = NULL)
 n4m_energy_distance(n_permutations = 999L, seed = NULL)
 n4m_factor_association_exact(categorical = FALSE, max_arrangements = 1000000L)
 n4m_group_means()
-n4m_hdbscan(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE, tie_order = "stable")
+n4m_hdbscan(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE)
 n4m_holm_adjust()
 n4m_linear_sum_assignment(maximize = FALSE)
 n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L, profile = "fixed_k")
@@ -957,7 +957,6 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{threshold}{Native parameter (double); defaults come from the n4m manifest.}
 \item{threshold_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{threshold_multiplier}{Native parameter (double); defaults come from the n4m manifest.}
-\item{tie_order}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{tie_tolerance}{Native parameter (double); defaults come from the n4m manifest.}
 \item{time_coordinates}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{tol}{Native parameter (double); defaults come from the n4m manifest.}

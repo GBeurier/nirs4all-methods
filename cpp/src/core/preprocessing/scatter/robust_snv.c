@@ -208,7 +208,8 @@ n4m_status_t n4m_pp_rnv_apply(const n4m_pp_rnv_state_t* state,
             }
             const double mad = median_destructive(scratch, cols);
             const double s   = state->k * mad;
-            if (s != 0.0 || state->desctools) {
+            /* A zero MAD leaves the row unscaled in every profile. */
+            if (s != 0.0) {
                 scale = s;
             }
         }

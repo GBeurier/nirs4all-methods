@@ -11,7 +11,6 @@ from pathlib import Path
 import numpy as np
 
 from benchmarks.cross_binding.published_references.diagnostics_s17b import (
-    HDBSCAN_DISABLED_FEATURES,
     HDBSCAN_NUMPY,
     HDBSCAN_SKLEARN,
     REFERENCES,
@@ -79,13 +78,7 @@ def cases():
         )
     for (method, label), item in supplements().items():
         if method == HDBSCAN:
-            yield (
-                method,
-                label,
-                item.inputs,
-                {**item.parameters, "tie_order": "hdbscan_0_8"},
-                item,
-            )
+            yield method, label, item.inputs, item.parameters, item
     for label, prediction in (
         ("constant-perfect", [1, 1, 1]),
         ("constant-inexact", [0, 1, 2]),
@@ -278,7 +271,6 @@ def measure(
             "min_samples": params["min_samples"] - 1,
             "numpy": HDBSCAN_NUMPY,
             "scikit-learn": HDBSCAN_SKLEARN,
-            "NPY_DISABLE_CPU_FEATURES": HDBSCAN_DISABLED_FEATURES,
         }
     derived = {}
     if method == "diagnostics.energy_distance":

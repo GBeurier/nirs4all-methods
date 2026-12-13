@@ -153,7 +153,7 @@ class CoreRegressor : public Adapter {
     std::int64_t n_outputs_ = 0;
 };
 
-// Kernel PLS predictions use the retained training rows and the fit's centering profile.
+// Both kernel PLS fits predict with a centered kernel against the retained training rows.
 class KernelPlsRegressor final : public CoreRegressor {
   public:
     explicit KernelPlsRegressor(bool rosipal_trejo)

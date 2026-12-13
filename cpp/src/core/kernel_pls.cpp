@@ -14,7 +14,7 @@
 #include "core/common/linalg.h"
 #include "core/common/linalg.hpp"
 #include "core/common/matrix_view.hpp"
-#include "core/common/svd.h"
+#include "core/model.hpp"
 
 namespace n4m::core {
 
@@ -145,150 +145,6 @@ double squared_norm(const std::vector<double>& v) {
     double s = 0.0;
     for (double x : v) s += x * x;
     return s;
-}
-
-// rchemo normalizes uniform observation weights before colSums(w * X).
-std::vector<double> rchemo_center(std::vector<double>& matrix, std::size_t rows,
-                                  std::size_t cols) {
-    const double weight = 1.0 / static_cast<double>(rows);
-    std::vector<double> means(cols);
-    for (std::size_t j = 0; j < cols; ++j) {
-        long double sum = 0.0L;
-        for (std::size_t i = 0; i < rows; ++i) {
-            const double weighted = weight * matrix[i * cols + j];
-            sum += weighted;
-        }
-        means[j] = static_cast<double>(sum);
-        for (std::size_t i = 0; i < rows; ++i) matrix[i * cols + j] -= means[j];
-    }
-    return means;
-}
-
-double rchemo_dot(const double* x, std::size_t x_stride, const double* y,
-                  std::size_t y_stride, std::size_t count) {
-    double product = 0.0;
-    for (std::size_t i = 0; i < count; ++i) {
-        product = std::fma(x[i * x_stride], y[i * y_stride], product);
-    }
-    return product;
-}
-
-// Keep the row-vector reduction separate from the query matrix product.
-// The reference BLAS reduces pairs of binary64 products before adding the
-// short tail in the two-target intercept product.
-double rchemo_mean_product(const double* means, const double* coefficients,
-                            std::size_t stride, std::size_t count) {
-    const std::size_t bulk = count - count % 4;
-    double even = 0.0, odd = 0.0;
-    for (std::size_t i = 0; i < bulk; i += 2) {
-        even += means[i] * coefficients[i * stride];
-        odd += means[i + 1] * coefficients[(i + 1) * stride];
-    }
-    double tail = 0.0;
-    for (std::size_t i = bulk; i < count; ++i) tail += means[i] * coefficients[i * stride];
-    return (even + odd) + tail;
-}
-
-// rchemo::plskern deflates X'WY directly and keeps scores on the original
-// centered design using the recursively orthogonalized rotations.
-n4m_status_t rchemo_coefficients(Context& ctx, const std::vector<double>& gram,
-                                  const std::vector<double>& response, std::size_t n,
-                                  std::size_t q, std::size_t count,
-                                  std::vector<double>& coefficients) {
-    const double weight = 1.0 / static_cast<double>(n);
-    auto weighted = gram;
-    for (double& value : weighted) value *= weight;
-    std::vector<double> covariance(n * q);
-    double scale = 0.0;
-    for (std::size_t i = 0; i < n; ++i) {
-        for (std::size_t j = 0; j < q; ++j) {
-            const double entry = rchemo_dot(weighted.data() + i, n, response.data() + j, q, n);
-            if (!std::isfinite(entry)) {
-                ctx.set_error("rchemo kernel PLS cross-product overflow");
-                return N4M_ERR_NUMERICAL_FAILURE;
-            }
-            covariance[i * q + j] = entry;
-            scale = std::max(scale, std::abs(entry));
-        }
-    }
-    const double resolution = scale * static_cast<double>(n) *
-                              std::numeric_limits<double>::epsilon();
-
-    std::vector<double> loadings(n * count), rotations(n * count), responses(q * count);
-    std::vector<double> direction(n), score(n), target(q);
-    const std::size_t rank = std::min(n, q);
-    std::vector<double> transposed(n * q), left(q * rank), right(rank * n), singular(rank);
-    for (std::size_t a = 0; a < count; ++a) {
-        double remaining = 0.0;
-        for (double entry : covariance) remaining = std::max(remaining, std::abs(entry));
-        if (remaining <= resolution) break;
-        if (q == 1) {
-            direction = covariance;
-        } else {
-            for (std::size_t j = 0; j < q; ++j) {
-                for (std::size_t i = 0; i < n; ++i) transposed[j * n + i] = covariance[i * q + j];
-            }
-            const auto status = n4m_svd_compact(transposed.data(), static_cast<std::int64_t>(q),
-                                                static_cast<std::int64_t>(n), left.data(),
-                                                singular.data(), right.data());
-            if (status != N4M_OK) {
-                ctx.set_error("rchemo kernel PLS covariance SVD failed");
-                return status;
-            }
-            for (std::size_t i = 0; i < n; ++i) {
-                direction[i] = rchemo_dot(covariance.data() + i * q, 1, left.data(), rank, q);
-            }
-        }
-        long double norm_squared = 0.0L;
-        for (double value : direction) {
-            const double square = value * value;
-            norm_squared += square;
-        }
-        const double norm_direction = std::sqrt(static_cast<double>(norm_squared));
-        if (norm_direction == 0.0) break;
-        for (double& value : direction) value /= norm_direction;
-        auto rotation = direction;
-        for (std::size_t j = 0; j < a; ++j) {
-            long double product = 0.0L;
-            for (std::size_t i = 0; i < n; ++i) {
-                const double term = loadings[i * count + j] * direction[i];
-                product += term;
-            }
-            const double projection = static_cast<double>(product);
-            for (std::size_t i = 0; i < n; ++i) rotation[i] -= projection * rotations[i * count + j];
-        }
-        for (std::size_t i = 0; i < n; ++i) {
-            score[i] = rchemo_dot(gram.data() + i * n, 1, rotation.data(), 1, n);
-        }
-        long double norm = 0.0L;
-        for (double value : score) {
-            const double term = (weight * value) * value;
-            norm += term;
-        }
-        const double tt = static_cast<double>(norm);
-        if (tt == 0.0) break;
-        for (std::size_t j = 0; j < q; ++j) {
-            target[j] = rchemo_dot(covariance.data() + j, q, rotation.data(), 1, n) / tt;
-            responses[j * count + a] = target[j];
-        }
-        for (std::size_t i = 0; i < n; ++i) {
-            const double loading = rchemo_dot(weighted.data() + i, n, score.data(), 1, n) / tt;
-            loadings[i * count + a] = loading;
-            rotations[i * count + a] = rotation[i];
-            for (std::size_t j = 0; j < q; ++j) {
-                covariance[i * q + j] -= (loading * target[j]) * tt;
-            }
-        }
-    }
-    coefficients.assign(n * q, 0.0);
-    for (std::size_t i = 0; i < n; ++i) {
-        for (std::size_t j = 0; j < q; ++j) {
-            coefficients[i * q + j] =
-                rchemo_dot(rotations.data() + i * count, 1, responses.data() + j * count, 1, count);
-        }
-    }
-    ctx.clear_error();
-    return N4M_OK;
 }
 
 // SIMPLS regression on the centered Gram matrix `K_c` (n x n, symmetric,
@@ -729,10 +585,6 @@ n4m_status_t fit_kernel_pls(Context& ctx,
         ctx.set_error("kernel PLS requires at least 2 rows and 1 feature");
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    if (fit == KernelPlsFit::ColumnCenteredPls2 && cfg.n_components > X.rows) {
-        ctx.set_error("rchemo kernel PLS n_components must not exceed the training row count");
-        return N4M_ERR_INVALID_ARGUMENT;
-    }
 
     if (gamma <= 0.0) {
         gamma = 1.0 / static_cast<double>(p);
@@ -751,9 +603,7 @@ n4m_status_t fit_kernel_pls(Context& ctx,
 
     // Center Y.
     out.y_mean.assign(q, 0.0);
-    if (cfg.center_y != 0 && out.column_centered_only) {
-        out.y_mean = rchemo_center(Y_buf, n, q);
-    } else if (cfg.center_y != 0) {
+    if (cfg.center_y != 0) {
         for (std::size_t r = 0; r < n; ++r) {
             for (std::size_t target = 0; target < q; ++target) {
                 out.y_mean[target] += Y_buf[r * q + target];
@@ -773,10 +623,21 @@ n4m_status_t fit_kernel_pls(Context& ctx,
     compute_gram(kernel, gamma, coef0, degree, X_buf, n, X_buf, n, p, false,
                  out.column_centered_only, K);
     if (out.column_centered_only) {
-        out.K_train_row_means = rchemo_center(K, n, n);
-        return rchemo_coefficients(ctx, K, Y_buf, n, q,
-                                   std::min(static_cast<std::size_t>(cfg.n_components), n - 1),
-                                   out.alpha);
+        // Treat each Gram column as an ordinary PLS2 predictor.
+        n4m_matrix_view_t gram{}, target{};
+        n4m_matrix_view_init_rowmajor(&gram, K.data(), X.rows, X.rows, N4M_DTYPE_F64);
+        n4m_matrix_view_init_rowmajor(&target, Y_buf.data(), Y.rows, Y.cols, N4M_DTYPE_F64);
+        Config pls;
+        pls.n_components = cfg.n_components;
+        pls.solver = N4M_SOLVER_SVD;
+        pls.tol = 1e-14;
+        pls.scale_x = pls.scale_y = pls.center_y = 0;
+        std::unique_ptr<Model> fitted;
+        status = fit_model(ctx, pls, gram, target, fitted);
+        if (status != N4M_OK) return status;
+        out.alpha = std::move(fitted->coefficients);
+        out.K_train_row_means = std::move(fitted->x_mean);
+        return N4M_OK;
     }
     // Centering of K: K_c = K - 1_n K - K 1_n + 1_n K 1_n  (== H K H with
     // H = I - 11'/n). Row & column means of K_c are zero by construction, and
@@ -841,26 +702,6 @@ n4m_status_t predict_kernel_pls(Context& ctx,
     compute_gram(model.kernel_type, model.gamma, model.coef0, model.degree,
                  X_buf, n_test, model.x_train, n_train, p, true,
                  model.column_centered_only, K_test);
-    if (model.column_centered_only) {
-        // dkplsr predicts on the raw cross-Gram and adds the fitted intercept
-        // after the matrix product. Centering first changes rounding.
-        std::vector<double> intercept(q);
-        for (std::size_t target = 0; target < q; ++target) {
-            const double offset = rchemo_mean_product(model.K_train_row_means.data(),
-                                                      model.alpha.data() + target, q, n_train);
-            intercept[target] = model.y_mean[target] - offset;
-        }
-        out_predictions.assign(n_test * q, 0.0);
-        for (std::size_t i = 0; i < n_test; ++i) {
-            for (std::size_t target = 0; target < q; ++target) {
-                const double prediction = rchemo_dot(K_test.data() + i * n_train, 1,
-                                                     model.alpha.data() + target, q, n_train);
-                out_predictions[i * q + target] = prediction + intercept[target];
-            }
-        }
-        ctx.clear_error();
-        return N4M_OK;
-    }
     // Center K_test using training means:
     //   K_c[i,j] = K_test[i,j] - row_mean_test[i] - col_mean_train[j] +
     //              global_mean_train
@@ -872,7 +713,7 @@ n4m_status_t predict_kernel_pls(Context& ctx,
     for (std::size_t i = 0; i < n_test; ++i) {
         double s = 0.0;
         for (std::size_t j = 0; j < n_train; ++j) s += K_test[i * n_train + j];
-        row_mean_test[i] = s / static_cast<double>(n_train);
+        row_mean_test[i] = model.column_centered_only ? 0.0 : s / static_cast<double>(n_train);
     }
     for (std::size_t i = 0; i < n_test; ++i) {
         for (std::size_t j = 0; j < n_train; ++j) {

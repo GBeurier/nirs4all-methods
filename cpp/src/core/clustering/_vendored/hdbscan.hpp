@@ -35,14 +35,12 @@
 namespace n4m::core::hdbscan {
 
 enum class Selection : std::int32_t { eom = 0, leaf = 1 };
-enum class TieOrder : std::int32_t { stable = 0, hdbscan_0_8 = 1 };
 
 struct Params {
     std::int64_t min_cluster_size = 5;
     std::int64_t min_samples = 5;
     Selection selection = Selection::eom;
     bool allow_single_cluster = false;
-    TieOrder tie_order = TieOrder::stable;
 };
 
 // One condensed-tree cluster node. Node 0 is the root.

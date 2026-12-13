@@ -259,19 +259,19 @@
    },
    "reference_id": "r-rchemo-dkplsr",
    "cited_paper": null,
-   "aspect": "Gram centering, PLS extraction and intercept evaluation",
+   "aspect": "Gram centering and PLS extraction",
    "nature": "algorithmic-choice",
    "announced": false,
    "announcement": "The dkplsr help describes PLS on the kernel Gram matrix. The source delegates to plskern, coef.Plsr and predict.Plsr. https://github.com/cran/rchemo/blob/0.1-4/R/dkplsr.R",
    "paper_rule": "The published native profile fits SIMPLS on a doubly centered Gram matrix.",
-   "implemented_rule": "rchemo fits column-centered Gram PLS2 with uniform weights and deflates the cross-covariance. It evaluates mean(Y) - mean(K) B separately, then adds it to the raw query Gram matrix product.",
+   "implemented_rule": "rchemo fits PLS2 on the Gram columns, which are centered from calibration as ordinary predictors (plskern), and evaluates mean(Y) - mean(K) B separately from the raw query Gram product.",
    "native_compatibility": {
     "profile": "rchemo"
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "24/24 strict portable CLI passes, maximum absolute 8.41283e-12 and relative 1.91210e-10. The separately rounded intercept and query product reproduce dkplsr's evaluation order for saturated sigmoid cases.",
+   "magnitude": "22/24 strict portable CLI passes. The two saturated-sigmoid cells seed-91-sigmoid-k2 and k3 differ by 2.2110e-12 (relative 2.065e-10, budget ratio 1.07) and 1.1724e-11 (relative 1.772e-10, ratio 1.48). Mechanism: the saturated sigmoid Gram entries cancel in the intercept, so the result depends on the floating-point evaluation order of the reference BLAS products. That order is not a published convention and is not reproduced. No conditioning allowance.",
    "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.pls.kernel --implementation rchemo::dkplsr --output report.jsonl",
-   "compatibility_requirement": "profile=rchemo. Uniform-weight, column-centered Gram PLS2 with rchemo's cross-covariance deflation and raw cross-Gram prediction plus the separately computed intercept. Two 50 x 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary."
+   "compatibility_requirement": "profile=rchemo fits PLS2 to the column-centered Gram design. Two 50 x 14 calibration designs, 15 held-out rows each, one to three components and four kernel families; the domain excludes saturated-sigmoid designs whose intercept cancellation is rounding-order dependent. The default double-centered SIMPLS has no directly verified primary."
   },
   {
    "id": "weighted-pls-ikpls-scaling-and-zero-weights",
@@ -4279,11 +4279,10 @@
    "implemented_rule": "hdbscan counts other rows.",
    "native_compatibility": {
     "native_min_samples": "package_min_samples + 1",
-    "package_algorithm": "generic",
-    "tie_order": "hdbscan_0_8"
+    "package_algorithm": "generic"
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "All eight scalar-argsort campaign fixtures agree on partition and within 3.35163e-13 on shared numeric outputs.",
+   "magnitude": "Four campaign fixtures without order-sensitive equal-weight ties (separated blobs, varying density with EOM and leaf selection, min_samples above min_cluster_size) agree on partition and within 5.72e-14 on shared numeric outputs, with stock hdbscan 0.8.44 in its default NumPy 2.4.6 runtime.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.hdbscan]"
   },
   {
@@ -4301,16 +4300,14 @@
    "aspect": "Equal-weight MST ordering",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "The API exposes generic, Prim and Boruvka paths. The 0.8.44 generic source calls NumPy argsort without a stable sort flag. https://github.com/scikit-learn-contrib/hdbscan/blob/release-0.8.44/hdbscan/hdbscan_.py",
-   "paper_rule": "Methods uses stable insertion order for equal-weight MST edges.",
-   "implemented_rule": "The dense generic path starts Prim at row zero, visits candidates in ascending row order with strict improvements, then calls NumPy's default unstable argsort before building single linkage. Its CPU-dispatched sort can change equal-weight order.",
-   "native_compatibility": {
-    "tie_order": "hdbscan_0_8"
-   },
+   "announcement": "The API exposes generic, Prim and Boruvka paths without specifying equal-weight edge ordering. The 0.8.44 generic source calls NumPy argsort without a stable sort flag. https://github.com/scikit-learn-contrib/hdbscan/blob/release-0.8.44/hdbscan/hdbscan_.py",
+   "paper_rule": "HDBSCAN does not specify the order of equal-weight minimum spanning tree edges. Methods uses a stable sort, which keeps Prim insertion order.",
+   "implemented_rule": "The generic path sorts the Prim edges with NumPy's default unstable argsort. Its permutation of equal weights depends on the NumPy version and on the CPU-dispatched sort kernel (scalar introsort or SIMD), so it is a runtime property of the installation, not of the method.",
+   "native_compatibility": null,
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "8/8 strict passes for NumPy 2.4.6 scalar argsort (max absolute 3.35163e-13, max relative 1.41337e-11). The X86_V3 sort differs from the scalar ordering on tied weights; four fixtures fail against the scalar native profile with that dispatch enabled.",
+   "magnitude": "Stock runtime: 4/8 fixtures strict. Two pure-noise fixtures differ by up to 1.0 in membership and 0.118896 in GLOSH, continuum membership differs by 0.215092 and the duplicate-row fixture differs in partition labels with identical numeric outputs. A transcription of one NumPy sort kernel would reproduce one CPU's tie order only; it was removed and is not reproduced.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.hdbscan]",
-   "compatibility_requirement": "tie_order=hdbscan_0_8 with hdbscan 0.8.44 algorithm=generic, metric=euclidean, alpha=1 and NumPy 2.4.6 scalar argsort on x86-64. Pass package min_samples = native min_samples - 1 (native count >= 2). The eight measured designs include equal-weight edges and repeated rows. This qualification is scoped to the scalar sort and distance roundoff that preserves the compared outputs."
+   "compatibility_requirement": "Qualified on hierarchies whose condensation and selection do not depend on the order of equal-weight mutual-reachability edges. Tied hierarchies (pure noise, continuous density, repeated rows) are outside the domain."
   },
   {
    "id": "specproc-jackson-near-zero-power",
@@ -5712,6 +5709,102 @@
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "Three direct held-out predictions pass, maximum absolute 5.92e-11 and relative 4.92e-11.",
    "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.specialized.ecr"
+  },
+  {
+   "id": "enpls-fs-accumulation-order",
+   "method_id": "selection.enpls_fs",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "enpls",
+    "version": "6.1.1",
+    "function": "enpls.fs",
+    "language": "R"
+   },
+   "reference_id": "r-enpls-fs",
+   "cited_paper": "https://doi.org/10.1007/s10822-010-9401-1",
+   "aspect": "floating-point accumulation of per-run PLS coefficients",
+   "nature": "reference-numerical-precision",
+   "announced": false,
+   "announcement": "enpls fits pls::plsr(method = 'simpls') on each resample. R accumulates sum and mean in extended precision where the platform provides it; neither package documents the effect on coefficients. https://nanx.me/enpls/reference/enpls.fs.html",
+   "paper_rule": "Per-run PLS coefficients on standardized resamples; single-response SIMPLS, NIPALS and kernel PLS give the same coefficients in exact arithmetic.",
+   "implemented_rule": "Methods fits the per-run models with its binary64 kernel PLS. The package's SIMPLS and R's long double mean accumulation round differently; coefficients of ill-conditioned standardized resamples amplify the difference.",
+   "native_compatibility": null,
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Repository fixtures: component counts, variable order and selected variables are identical on all three; coefficients agree within budget on two and differ on mc-maxcomp0-cv7-n42x8-seed531 by 1.11e-11 (relative 2.95e-10, budget ratio 1.90). Near-collinear stress designs (60 x 30 and 50 x 40, rank about 3) differ by up to 5.8e-8 in coefficients with identical selection. A second long double SIMPLS that imitated R's accumulation was removed: it is platform dependent (80-bit on x86, 64-bit in WASM and MSVC) and still failed the stress designs.",
+   "reproduction": "benchmarks/cross_binding/tests/test_enpls_fs_reference.py::test_enpls_fs_live_reference (the over-budget cell is an expected failure with its measured bound)",
+   "compatibility_requirement": "Selections, component counts and importance order are compared exactly; coefficients and importance within atol 1e-12 + rtol 1e-10 only on well-conditioned standardized resamples."
+  },
+  {
+   "id": "wavelet-denoise-skimage-zero-detail-nan",
+   "method_id": "preprocessing.wavelets.wavelet_denoise",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "scikit-image",
+    "version": "0.25.2",
+    "function": "skimage.restoration.denoise_wavelet",
+    "language": "Python"
+   },
+   "reference_id": "python-skimage-restoration-denoise-wavelet",
+   "cited_paper": "https://doi.org/10.1093/biomet/81.3.425",
+   "aspect": "noise estimate when every finest detail coefficient is zero",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The estimate_sigma help describes the median absolute deviation of nonzero detail coefficients; it does not state the result when none is nonzero. https://scikit-image.org/docs/stable/api/skimage.restoration.html#skimage.restoration.estimate_sigma",
+   "paper_rule": "The universal threshold scales a noise estimate; a signal whose finest details vanish has no detectable noise.",
+   "implemented_rule": "_sigma_est_dwt takes the median of an empty set of nonzero coefficients, returns NaN and the soft threshold turns the row into NaN.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "profile=skimage keeps the nonzero-coefficient estimate; with no nonzero finest detail it uses sigma = 0 and leaves the coefficients unchanged, as the default estimator does.",
+   "magnitude": "On a 4 x 48 probe with one constant row (haar, level 2, soft), stock skimage returns 48 NaN on that row; Methods returns the row unchanged. All finite cells agree within 4.4e-16, and the db4 probe agrees on every cell.",
+   "reproduction": "bindings/python/tests/test_numeric_defect_regressions.py::test_package_profiles_stay_finite_on_degenerate_rows; reference call benchmarks.cross_binding.s17a_published.skimage_reference on a constant row."
+  },
+  {
+   "id": "local-snv-psnv-constant-window",
+   "method_id": "preprocessing.scatter.local_snv",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "PSNV",
+    "version": "0.1.0 (R) and fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc (Octave)",
+    "function": "psnv",
+    "language": "R and GNU Octave"
+   },
+   "reference_id": "r-psnv-psnv",
+   "cited_paper": null,
+   "aspect": "constant window",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The PSNV documentation describes (x - mean) / sd per window without the constant-window case.",
+   "paper_rule": "A constant window has no scatter to remove.",
+   "implemented_rule": "R psnv divides 0 by a zero sample SD and returns NaN. Octave psnv subtracts a rounded window mean, so numerator and SD are rounding residuals and the result is about +-sqrt((n-1)/n) or NaN, depending on the window.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "profile=psnv returns 0 for a constant window, like the default profile; nonconstant windows follow the truncated-window sample-SD convention of local-snv-psnv-truncated-sample-windows.",
+   "magnitude": "On a 4 x 48 probe with a constant row and a 20-channel flat segment, R returns NaN on 64 (width 5) and 60 (width 9) cells and Octave on 62 and 14; Octave returns finite values up to 0.9428 on the remaining constant windows. Methods returns 0 on all of them. Nonconstant windows agree within 6.9e-15 with both.",
+   "reproduction": "bindings/python/tests/test_numeric_defect_regressions.py::test_package_profiles_stay_finite_on_degenerate_rows; reference calls benchmarks.cross_binding.s17a_published.r_reference and octave_reference on a constant row."
+  },
+  {
+   "id": "robust-snv-desctools-zero-mad",
+   "method_id": "preprocessing.scatter.robust_snv",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "DescTools",
+    "version": "not installed",
+    "function": "RobScale",
+    "language": "R"
+   },
+   "reference_id": null,
+   "cited_paper": null,
+   "aspect": "zero median absolute deviation",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "RobScale documents (x - median(x)) / mad(x) without the zero-MAD case. https://andrisignorell.github.io/DescTools/reference/RobScale.html",
+   "paper_rule": "A row whose median absolute deviation is zero has no robust scale to remove.",
+   "implemented_rule": "The documented formula divides by a zero MAD, giving Inf or NaN.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "profile=desctools leaves a zero-MAD row centered and unscaled, like the default profile.",
+   "magnitude": "Not measured against the package: DescTools is installed in no campaign R library and has no declared reference. Methods returns finite values on the zero-MAD probe rows.",
+   "reproduction": "bindings/python/tests/test_numeric_defect_regressions.py::test_package_profiles_stay_finite_on_degenerate_rows"
   }
  ]
 }

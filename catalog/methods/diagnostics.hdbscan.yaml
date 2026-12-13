@@ -30,9 +30,9 @@ parity:
       operation: "qualify"
       kind: "independent_reference"
       reference: "hdbscan 0.8.44 hdbscan.HDBSCAN.fit."
-      scenario: "tie_order=hdbscan_0_8 with hdbscan algorithm=generic, metric=euclidean and min_samples equal to native min_samples minus one. NumPy 2.4.6 scalar argsort on x86-64."
+      scenario: "Generic Euclidean HDBSCAN, with min_samples equal to native min_samples minus one. Equivalence is observed for density hierarchies insensitive to order among equal-weight mutual-reachability edges. Broad noise, continuous density gradients and repeated rows can yield order-dependent condensation or extraction."
       output: "Partition and noise, membership, GLOSH and cluster persistence. Cluster labels are aligned by member identity."
-      metric: "8/8 strict passes across blobs, noise, continuum and duplicates. Maximum absolute 3.35163e-13 and relative 1.41337e-11. Elementwise atol 1e-12 + rtol 1e-10."
+      metric: "4/8 strict passes (maximum absolute 5.720e-14 and relative 1.323e-12 among passing cases). Two pure-noise cases, a continuum and duplicate rows retain their measured divergences, caused by the unstable NumPy sort of equal-weight edges in the stock runtime. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic"
     - id: "stable_tree_external_v1"
       operation: "fit_cluster"
@@ -60,7 +60,6 @@ bench:
 feature_flags: []
 vendored_licenses:
   - "scikit-learn-hdbscan (BSD-3-Clause)"
-  - "NumPy scalar argsort (BSD-3-Clause)"
 bindings:
   python:
     module: "n4m.metrics.diagnostics"
@@ -71,7 +70,7 @@ publications:
   - "Campello, R. J. G. B., Moulavi, D., Zimek, A., Sander, J. (2015). Hierarchical Density Estimates for Data Clustering, Visualization, and Outlier Detection. ACM Transactions on Knowledge Discovery from Data 10(1), 1-51. https://doi.org/10.1145/2733381"
   - "McInnes, L., Healy, J. (2017). Accelerated Hierarchical Density Based Clustering. 2017 IEEE International Conference on Data Mining Workshops (ICDMW), 33-42. https://doi.org/10.1109/ICDMW.2017.12"
   - "McInnes, L., Healy, J. and Astels, S. (2017). hdbscan: Hierarchical density based clustering. Journal of Open Source Software 2(11), 205. https://doi.org/10.21105/joss.00205"
-notes: "Euclidean HDBSCAN uses mutual reachability, Prim's minimum spanning tree, a condensed tree, and EOM or leaf selection. The default stable sort keeps Prim insertion order within each equal weight. The hdbscan_0_8 option reproduces the scalar NumPy edge sort used by the qualified generic route. SIMD sort or pairwise-distance roundoff can change ties. Frozen stable-tree fixtures exercise native traversal, duplicate handling and the public ABI."
+notes: "Euclidean HDBSCAN uses mutual reachability, Prim's minimum spanning tree, a condensed tree, and EOM or leaf selection. A stable sort keeps Prim insertion order within each equal weight; the order of equal-weight edges is not specified by the method, and unstable sorts in other implementations can change tied hierarchies. Frozen stable-tree fixtures exercise native traversal, duplicate handling and the public ABI."
 c_surface:
   - "n4m_cluster_hdbscan"
 estimator:
@@ -95,11 +94,6 @@ estimator:
     - name: "allow_single_cluster"
       type: "bool"
       default: false
-    - name: "tie_order"
-      type: "enum"
-      default: "stable"
-      choices: "[stable, hdbscan_0_8]"
-      elided: true
 fq_name: "n4m.cluster.hdbscan"
 leaf: "hdbscan"
 legacy_ids:

@@ -100,3 +100,18 @@ def test_binned_strat_group_kfold_fills_every_fold_with_sparse_strata(
     np.testing.assert_array_equal(
         np.sort(np.concatenate([test for _, test in folds])), np.arange(n_groups)
     )
+
+
+def test_package_profiles_stay_finite_on_degenerate_rows() -> None:
+    # Package profiles keep their conventions on regular rows only. A constant
+    # row has no detail coefficients, window spread or MAD; the packages return
+    # NaN or rounding residuals there, which the register documents as defects
+    # that Methods does not reproduce.
+    x = np.vstack([np.linspace(1.0, 2.0, 48) ** 2, np.full(48, 0.7)])
+    wavelet = roles.WaveletDenoise(profile="skimage", family="haar", level=2)
+    np.testing.assert_allclose(wavelet.fit_transform(x)[1], x[1], rtol=0, atol=1e-15)
+    local = roles.LSNV(profile="psnv", window=5).fit_transform(x)
+    np.testing.assert_array_equal(local[1], 0.0)
+    robust = roles.RNV(profile="desctools").fit_transform(x)
+    assert np.all(np.isfinite(robust))
+    np.testing.assert_array_equal(robust[1], 0.0)

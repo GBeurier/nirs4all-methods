@@ -337,20 +337,14 @@ diagnostics.hdbscan:
     selection_method: Select clusters by excess of mass or by extracting leaves of the density hierarchy.
     min_samples: Number of neighbours used to estimate local density.
     min_cluster_size: Smallest number of spectra accepted as a cluster.
-    tie_order: Keep Prim insertion order with stable or reproduce the NumPy 2.4.6 scalar edge sort with hdbscan_0_8.
   reference_notes: |-
     The result has labels (-1 for noise, clusters numbered by increasing condensed-tree node), membership strengths (scikit-learn `probabilities_`), GLOSH outlier scores in $[0,1]$, cluster persistence and the condensed tree (parent, size, label, birth and death $\lambda$, stability).
 
-    The default keeps Prim insertion order within each equal weight. The generic `hdbscan.HDBSCAN`
-    0.8.44 reference also starts Prim at row zero and keeps the first candidate on exact ties.
-    It then calls the default unstable NumPy argsort. The `hdbscan_0_8` option reproduces the
-    scalar NumPy 2.4.6 sort. NumPy's SIMD dispatch and roundoff in Euclidean distances can
-    change tie hierarchies. The package uses one fewer neighbour than the native inclusive
-    count, which must be at least two for this comparison.
+    Equal-weight MST edges keep Prim insertion order, which scikit-learn leaves unspecified, so designs with tied mutual-reachability weights have a hierarchy that depends on row order.
+
+    The published reference uses the generic path of `hdbscan.HDBSCAN` 0.8.44. The native count includes the row itself, so the package receives a count one lower.
   validation: >-
-    All eight campaign cases pass with the scalar sort, including pure noise, a continuum and
-    duplicate rows. Maximum absolute difference 3.35163e-13 and maximum relative difference
-    1.41337e-11 at elementwise atol 1e-12 + rtol 1e-10.
+    4/8 strict passes (maximum absolute 5.720e-14 and relative 1.323e-12 among passing cases). Two pure-noise cases, a continuum and duplicate rows retain their measured divergences. Pure-noise membership differs by 1.0 and GLOSH by up to 0.118896. The continuum membership differs by up to 0.215092. The duplicate-row case differs in partition labels.
 
 diagnostics.holm_adjust:
   purpose: Control the probability of any false rejection across a family of tests.

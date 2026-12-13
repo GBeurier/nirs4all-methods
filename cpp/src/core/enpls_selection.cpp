@@ -28,16 +28,15 @@ Index round_sample_size(double n) {
 
 bool standardize(Matrix& x) {
     for (Index j = 0; j < x.cols; ++j) {
-        long double sum = 0.0;
+        double sum = 0.0;
         for (Index i = 0; i < x.rows; ++i) sum += x.at(i, j);
-        const double mean = static_cast<double>(sum / x.rows);
-        long double squares = 0.0;
+        const double mean = sum / static_cast<double>(x.rows);
+        double squares = 0.0;
         for (Index i = 0; i < x.rows; ++i) {
             x.at(i, j) -= mean;
             squares += x.at(i, j) * x.at(i, j);
         }
-        const double sd = std::sqrt(static_cast<double>(squares) /
-                                    static_cast<double>(x.rows - 1));
+        const double sd = std::sqrt(squares / static_cast<double>(x.rows - 1));
         if (!(sd > 0.0) || !std::isfinite(sd)) return false;
         for (Index i = 0; i < x.rows; ++i) x.at(i, j) /= sd;
     }
@@ -105,7 +104,7 @@ n4m_status_t select_by_enpls(Context& ctx, const n4m_matrix_view_t& X,
         status = draws.permutation(ctx, "enpls.cv_segments", size(n), perm);
         if (status != N4M_OK) return status;
         const auto segments = selpls::random_segments(n, params.cv_folds, perm);
-        const auto cv = selpls::mvr_cv(xs, ys, max_components, segments, true, selpls::simpls1_fit);
+        const auto cv = selpls::mvr_cv(xs, ys, max_components, segments, true);
         Index best = -1;
         double best_msep = std::numeric_limits<double>::infinity();
         for (Index a = 0; a < cv.ncomp; ++a) {
@@ -121,7 +120,7 @@ n4m_status_t select_by_enpls(Context& ctx, const n4m_matrix_view_t& X,
             return N4M_ERR_NUMERICAL_FAILURE;
         }
         components[size(k)] = static_cast<double>(best + 1);
-        const auto fit = selpls::simpls1_fit(xs, ys, best + 1);
+        const auto fit = selpls::kernelpls_fit(xs, ys, best + 1);
         for (Index j = 0; j < x.cols; ++j) {
             coefficients.at(k, j) = fit.coefficients[size(best)].at(j, 0);
         }

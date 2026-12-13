@@ -163,7 +163,8 @@ n4m_status_t n4m_pp_lsnv_apply(const n4m_pp_lsnv_state_t* state,
                 centered_sum_sq += centered * centered;
             }
             const double std = sqrt(centered_sum_sq / (double)(count - state->truncate));
-            row_out[j] = std == 0.0 && !state->truncate ? 0.0 : -mean / std;
+            /* A constant window has no scatter to remove: 0 in every profile. */
+            row_out[j] = std == 0.0 ? 0.0 : -mean / std;
         }
     }
 

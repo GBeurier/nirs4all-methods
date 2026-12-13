@@ -30,9 +30,9 @@ parity:
       operation: "fit_predict"
       kind: "independent_reference"
       reference: "rchemo::dkplsr 0.1-4 (R)."
-      scenario: "profile=rchemo fits uniform-weight, column-centered Gram PLS2 by cross-covariance deflation. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families."
-      output: "Held-out predictions using the raw query Gram matrix product plus the separately computed intercept."
-      metric: "24/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.41283e-12 and relative 1.91210e-10."
+      scenario: "profile=rchemo only. It uses column-centered Gram PLS2. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary."
+      output: "Held-out predictions. Retain all measured failures."
+      metric: "22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10."
       test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
 
 bench:
@@ -42,12 +42,11 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications:
-  - "de Jong, S. (1993). SIMPLS: An alternative approach to partial least squares regression. Chemometrics and Intelligent Laboratory Systems 18(3), 251–263. https://doi.org/10.1016/0169-7439(93)85002-X"
+  - "https://doi.org/10.1016/0169-7439(93)85002-X"
 notes: >-
   Centred-Gram SIMPLS kernel regression. Fit SIMPLS using the centred training Gram matrix as the
   design, then predict with the training-centred cross-Gram. Single-response plsr solvers agree
-  when centring, scaling and effective rank match. The rchemo profile fits PLS2 to the column-centered
-  Gram design and adds mean(Y) minus mean(K) times B after multiplying the raw query Gram by B.
+  on the qualified domain when centring, scaling and effective rank match. The separate rchemo profile fits PLS2 to the column-centered Gram design. Its two sigmoid failures remain strict failures.
 c_surface:
   - "n4m_estimators_kernel_pls_fit"
 estimator:

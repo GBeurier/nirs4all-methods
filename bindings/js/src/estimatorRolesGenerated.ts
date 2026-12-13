@@ -2538,8 +2538,6 @@ export interface HdbscanParams {
     selection_method?: "eom" | "leaf";
     /** Default false. */
     allow_single_cluster?: boolean;
-    /** Default "stable". */
-    tie_order?: "stable" | "hdbscan_0_8";
 }
 
 /** Native `diagnostics.hdbscan` (generic). */
@@ -2550,7 +2548,6 @@ export class Hdbscan extends NativeProcedure implements Procedure {
         min_samples: "int",
         selection_method: "enum",
         allow_single_cluster: "bool",
-        tie_order: "enum",
     } as const;
 
     constructor(params: HdbscanParams = {}) {

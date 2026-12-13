@@ -99,9 +99,7 @@ static void apply_threshold(double* buf, int64_t n, double thr,
         for (int64_t i = 0; i < n; ++i) {
             const double v = buf[i];
             const double a = fabs(v);
-            if (skimage && isnan(thr)) {
-                buf[i] = NAN;
-            } else if (a <= thr) {
+            if (a <= thr) {
                 buf[i] = 0.0;
             } else {
                 /* Sign preserved; (a - thr) magnitude. */
@@ -208,7 +206,9 @@ n4m_status_t n4m_pp_wavelet_denoise_state_apply(
             for (int64_t j = 0; j < fd_len; ++j) {
                 if (fd[j] != 0.0) mscratch[n_detail++] = fabs(fd[j]);
             }
-            sigma = n_detail == 0 ? (double)NAN : median_inplace(mscratch, n_detail) / 0.6744897501960817;
+            /* All-zero finest details estimate no noise: sigma 0 leaves
+             * the coefficients unchanged, as the default estimator does. */
+            sigma = n_detail == 0 ? 0.0 : median_inplace(mscratch, n_detail) / 0.6744897501960817;
         } else if (state->noise_estimator == N4M_PP_WD_NOISE_MEDIAN) {
             for (int64_t j = 0; j < fd_len; ++j) mscratch[j] = fabs(fd[j]);
             sigma = median_inplace(mscratch, fd_len) / 0.6745;

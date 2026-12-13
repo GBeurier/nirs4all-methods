@@ -281,12 +281,11 @@ n4m_status_t run_hdbscan(n4m_context_t* ctx, const Params& params, const FitInpu
     const std::int64_t min_cluster_size = params.get_int("min_cluster_size");
     const bool min_samples_set =
         params.raw(param_index(params.spec(), "min_samples")).set;
-    const auto tie_order = static_cast<TieOrder>(params.get_int("tie_order"));
     const std::int64_t min_samples =
         min_samples_set ? params.get_int("min_samples") : min_cluster_size;
     const core::hdbscan::Params options{
         min_cluster_size, min_samples, static_cast<Selection>(params.get_int("selection_method")),
-        params.get_bool("allow_single_cluster"), tie_order};
+        params.get_bool("allow_single_cluster")};
     Result cluster;
     const auto status = fit_view(ctx, in.X, options, cluster);
     if (status != N4M_OK) return status;

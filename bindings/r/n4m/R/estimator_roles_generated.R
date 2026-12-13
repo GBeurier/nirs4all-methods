@@ -920,8 +920,8 @@ n4m_group_means <- function() {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_hdbscan <- function(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE, tie_order = "stable") {
-  .n4m_estimator("diagnostics.hdbscan", c("generic"), list(min_cluster_size = min_cluster_size, min_samples = min_samples, selection_method = selection_method, allow_single_cluster = allow_single_cluster, tie_order = tie_order))
+n4m_hdbscan <- function(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE) {
+  .n4m_estimator("diagnostics.hdbscan", c("generic"), list(min_cluster_size = min_cluster_size, min_samples = min_samples, selection_method = selection_method, allow_single_cluster = allow_single_cluster))
 }
 
 #' @rdname n4m_estimator_role_constructors
