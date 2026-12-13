@@ -39,6 +39,7 @@ _ROLE_NAMES = {
     1 << 3: "selector",
     1 << 4: "sample_filter",
 }
+_ROLE_REGRESSOR = 1 << 1
 _ROLE_CLASSIFIER = 1 << 2
 _ROLE_SAMPLE_FILTER = 1 << 4
 _EXPORT_ALLOW_TRAINING_ROWS = 1
@@ -290,8 +291,8 @@ class RolePipeline(BaseEstimator):
             "n_features_in",
         )
         self.n_features_in_ = int(n.value)
-        if self._terminal_role(handle) == _ROLE_SAMPLE_FILTER:
-            # A retention recipe: no regressor or classifier, no outputs.
+        if self._terminal_role(handle) not in {_ROLE_REGRESSOR, _ROLE_CLASSIFIER}:
+            # Transform-only and retention recipes do not report a prediction width.
             self._y_1d_ = False
             return
         check(lib.n4m_role_pipeline_n_outputs(handle, ctypes.byref(n)), "n_outputs")
