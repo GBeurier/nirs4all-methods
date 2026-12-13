@@ -428,6 +428,7 @@ class NativeMethod(BaseEstimator):
     _method_id: ClassVar[str] = ""
     _param_types: ClassVar[dict[str, str]] = {}
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {}
+    _conditional_defaults: ClassVar[dict[str, object]] = {}
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -896,6 +897,14 @@ def _native_param_values(
                 values[name] = None  # NaN marks an unused optional value
             else:
                 values[name] = vals[0]
+            # Fitted state records resolved values, so a conditional default
+            # is restored as omitted. Refitting or changing profile then lets
+            # the owner choose the default for the current profile.
+            if (
+                name in cls._conditional_defaults
+                and values[name] == cls._conditional_defaults[name]
+            ):
+                values[name] = None
         return values
     finally:
         lib.n4m_params_destroy(params)

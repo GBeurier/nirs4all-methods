@@ -225,6 +225,14 @@ def render(manifest: dict) -> str:
             out.append("    }")
         else:
             out.append("    _param_types: ClassVar[dict[str, str]] = {}")
+        conditional = [p for p in params if p.get("active_when")]
+        if conditional:
+            out.append("    _conditional_defaults: ClassVar[dict[str, object]] = {")
+            out += [
+                f"        {literal(p['name'])}: {literal(default_value(p))},"
+                for p in conditional
+            ]
+            out.append("    }")
         enums = [
             (p["name"], tuple(p["choices"])) for p in params if p["type"] == "enum"
         ]

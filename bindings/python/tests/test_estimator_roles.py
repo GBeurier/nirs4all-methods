@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ctypes
 import pickle
+from functools import cache
 from itertools import pairwise
 
 import numpy as np
@@ -75,6 +76,35 @@ REQUIRED_MODEL_PARAMS = {
 def effective(params: dict) -> dict:
     """Parameters as the native state records them: an unset seed runs as 0."""
     return {k: 0 if v is None and k.endswith("seed") else v for k, v in params.items()}
+
+
+@cache
+def activity(method_id):
+    method = next(
+        item for item in roles.manifest()["methods"] if item["method_id"] == method_id
+    )
+    return {
+        param["name"]: param["active_when"]
+        for param in method["params"]
+        if param.get("active_when")
+    }
+
+
+def active_params(cls, params):
+    return {
+        key: value
+        for key, value in params.items()
+        if (condition := activity(cls._method_id).get(key)) is None
+        or params[condition["parameter"]] in condition["values"]
+    }
+
+
+def reference_params(est):
+    params = est.get_params()
+    for key, default in est._conditional_defaults.items():
+        if params[key] is None:
+            params[key] = default
+    return active_params(type(est), effective(params))
 
 
 def build(cls):
@@ -477,7 +507,14 @@ def selector(cls):
     if cls is roles.IRF:
         # irf.m's windows of 10 and 20 initial windows exceed the 12 columns.
         params.update(window_size=3, initial_intervals=4, n_iterations=20)
-    return cls(**params)
+    defaults = cls().get_params()
+    return cls(
+        **{
+            k: v
+            for k, v in active_params(cls, {**defaults, **params}).items()
+            if k in params
+        }
+    )
 
 
 @pytest.mark.parametrize("cls", SELECTORS, ids=lambda c: c.__name__)
@@ -522,7 +559,7 @@ def reference_selector(cls, est):
 
     accepted = inspect.signature(ref_cls.__init__).parameters
     kwargs = {}
-    for name, value in effective(est.get_params()).items():
+    for name, value in reference_params(est).items():
         if name == "cv":
             if "n_folds" in accepted:
                 kwargs["n_folds"] = value
@@ -956,7 +993,7 @@ def reference_transformer(cls, est):
         if ref_cls is not None:
             break
     accepted = inspect.signature(ref_cls.__init__).parameters
-    return ref_cls(**{k: v for k, v in est.get_params().items() if k in accepted})
+    return ref_cls(**{k: v for k, v in reference_params(est).items() if k in accepted})
 
 
 # Role-only methods without a legacy n4m.transform class; their external-reference

@@ -3920,6 +3920,9 @@ class WeightedPLS(NativeRegressor):
         "profile": "enum",
         "ddof": "int",
     }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "ddof": 0,
+    }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "profile": (
             "native",
@@ -4226,6 +4229,10 @@ class DS(NativeTransformer):
         "n_components": "int",
         "tol": "double",
     }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "n_components": 0,
+        "tol": 1e-08,
+    }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "profile": (
             "native",
@@ -4259,6 +4266,11 @@ class PDS(NativeTransformer):
         "n_components": "int",
         "scale": "bool",
         "blend": "double",
+    }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "n_components": 2,
+        "scale": True,
+        "blend": 0,
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "profile": (
@@ -4629,6 +4641,13 @@ class RollingBall(NativeTransformer):
         "profile": "enum",
         "channel_half_widths": "int_array",
         "round_background": "bool",
+    }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "half_window": 20,
+        "smooth_half_window": 0,
+        "edge_mode": "truncate",
+        "channel_half_widths": (),
+        "round_background": True,
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "edge_mode": (
@@ -5329,6 +5348,10 @@ class LSNV(NativeTransformer):
         "constant_value": "double",
         "profile": "enum",
     }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "pad_mode": "reflect",
+        "constant_value": 0,
+    }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pad_mode": (
             "reflect",
@@ -5364,6 +5387,9 @@ class LocalizedMSC(NativeTransformer):
         "reference": "double_array",
         "eps": "double",
         "profile": "enum",
+    }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "eps": 1e-12,
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "profile": (
@@ -5456,6 +5482,9 @@ class RNV(NativeTransformer):
         "k": "double",
         "profile": "enum",
     }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "k": 1.4826,
+    }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "profile": (
             "native",
@@ -5524,6 +5553,9 @@ class VariableSortingNormalization(NativeTransformer):
         "compat": "enum",
         "seed": "int",
         "reference": "double_array",
+    }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "reference": (),
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "correction": (
@@ -5966,6 +5998,10 @@ class WaveletDenoise(NativeTransformer):
         "noise_estimator": "enum",
         "profile": "enum",
     }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "mode": "periodization",
+        "noise_estimator": "median",
+    }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "family": (
             "haar",
@@ -6142,6 +6178,11 @@ class BiPLS(NativeSelector):
         "max_steps": "int",
         "full_path": "bool",
     }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "component_selection": "minimum",
+        "max_steps": 30,
+        "full_path": False,
+    }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "profile": (
             "itoolbox",
@@ -6220,6 +6261,19 @@ class CARS(NativeSelector):
         "fit_samples_ratio": "double",
         "max_iter": "int",
         "n_monte_carlo": "int",
+    }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "pretreatment": "center",
+        "n_runs": 50,
+        "lv_rule": "one_sd",
+        "cv_order": "sorted",
+        "top_k": 0,
+        "scale": True,
+        "n_sample_runs": 100,
+        "n_cars_runs": 20,
+        "fit_samples_ratio": 0.9,
+        "max_iter": 100,
+        "n_monte_carlo": 50,
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pretreatment": (
@@ -6387,6 +6441,23 @@ class GA(NativeSelector):
         "zero_to_one_ratio": "int",
         "retain_mutated_fitness": "bool",
     }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "autoscaling": "autoscaling",
+        "n_deletion_groups": 5,
+        "population_size": 30,
+        "initial_variables_mean": 5,
+        "max_variables": 30,
+        "mutation_probability": 0.01,
+        "crossover_probability": 0.5,
+        "backward_frequency": 100,
+        "n_runs": 100,
+        "max_components": 15,
+        "n_evaluations": 200,
+        "genalg_population_size": 100,
+        "generations": 5,
+        "zero_to_one_ratio": 10,
+        "retain_mutated_fitness": False,
+    }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "autoscaling": (
             "raw",
@@ -6472,6 +6543,11 @@ class IntervalSelect(NativeSelector):
         "max_steps": "int",
         "full_path": "bool",
     }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "component_selection": "minimum",
+        "max_steps": 1,
+        "full_path": False,
+    }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "profile": (
             "itoolbox",
@@ -6551,6 +6627,15 @@ class IRF(NativeSelector):
         "cv": "int",
         "scale": "bool",
         "n_intervals_to_select": "int",
+    }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "pretreatment": "center",
+        "variance_factor": 0.3,
+        "subset_expansion_factor": 3,
+        "acceptance_factor": 0.1,
+        "cv": 5,
+        "scale": True,
+        "n_intervals_to_select": 1,
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pretreatment": (
@@ -6684,6 +6769,15 @@ class RandomFrog(NativeSelector):
         "cv": "int",
         "scale": "bool",
         "legacy_coefficient_order": "bool",
+    }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "pretreatment": "center",
+        "variance_factor": 0.3,
+        "subset_expansion_factor": 3,
+        "acceptance_factor": 0.1,
+        "cv": 5,
+        "scale": True,
+        "legacy_coefficient_order": False,
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pretreatment": (
@@ -6924,6 +7018,17 @@ class SPA(NativeSelector):
         "cv": "int",
         "scale": "bool",
     }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "validation_fold": -1,
+        "m_min": 1,
+        "m_max": 0,
+        "autoscaling": False,
+        "elimination": True,
+        "top_k": 0,
+        "n_components": 2,
+        "cv": 5,
+        "scale": True,
+    }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "profile": (
             "authors",
@@ -7033,6 +7138,9 @@ class SwpaPLS(NativeSelector):
         "legacy_selection": "bool",
         "seed": "int",
     }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "legacy_selection": False,
+    }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "profile": (
             "li",
@@ -7102,6 +7210,14 @@ class UVE(NativeSelector):
         "n_runs": "int",
         "ratio": "double",
         "stability_threshold": "double",
+    }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "noise_features": 0,
+        "noise_scale": 1e-10,
+        "cv": 0,
+        "n_runs": 3,
+        "ratio": 0.75,
+        "stability_threshold": -1,
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "profile": (
@@ -7182,6 +7298,17 @@ class VIPSPA(NativeSelector):
         "cv": "int",
         "scale": "bool",
     }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "vip_threshold": 1,
+        "validation_fold": -1,
+        "m_min": 1,
+        "m_max": 0,
+        "autoscaling": False,
+        "elimination": True,
+        "top_k": 0,
+        "cv": 5,
+        "scale": True,
+    }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "profile": (
             "vip_then_authors_spa",
@@ -7232,6 +7359,12 @@ class VISSA(NativeSelector):
         "top_k": "int",
         "scale": "bool",
         "max_iter": "int",
+    }
+    _conditional_defaults: ClassVar[dict[str, object]] = {
+        "pretreatment": "center",
+        "top_k": 0,
+        "scale": True,
+        "max_iter": 100,
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pretreatment": (
