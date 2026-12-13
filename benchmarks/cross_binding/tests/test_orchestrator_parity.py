@@ -135,7 +135,7 @@ def test_failed_live_oracle_cannot_pass_via_old_cache(tmp_path, monkeypatch):
     assert native["reference_parity_note"] == "reference execution failed: controlled oracle error"
 
 
-def test_matched_random_ensembles_fail_when_exact_donors_disagree(tmp_path):
+def test_draw_replayed_ensembles_have_no_registry_donor_verdict(tmp_path):
     for method in ("bagging_pls", "random_subspace_pls"):
         native = _record(tmp_path, "cpp", "n4m_core", np.array([3.0, 4.0, 5.0]))
         reference = _record(tmp_path, "ref_python_scikit_learn", "external",
@@ -146,7 +146,7 @@ def test_matched_random_ensembles_fail_when_exact_donors_disagree(tmp_path):
 
         orchestrator.compute_parity([native, reference], allow_stored=False)
 
-        assert native["reference_parity_rmse_rel"] > 0
+        assert np.isnan(native["reference_parity_rmse_rel"])
         assert native["reference_parity_ok"] is False
 
 
@@ -175,10 +175,11 @@ def test_registry_shape_preserves_valid_windows_and_balanced_r_folds():
         np.testing.assert_array_equal(np.concatenate(segments), np.arange(rows))
 
 
-def test_interval_selection_uses_single_window_reference():
+def test_interval_selection_uses_the_published_single_window_reference():
+    from benchmarks.cross_binding import reference_model
     from benchmarks.parity_timing.registry import canonical_reference_for_method, get_method
 
     method = get_method("interval_select")
-    reference = canonical_reference_for_method(method)
-    assert reference["id"] == "r_pls"
-    assert method.extra_references[0][0] == "mdatools"
+    assert canonical_reference_for_method(method) is None
+    primary = reference_model.declaration("selection.interval_select")["primary"]
+    assert primary["implementation"] == "mdatools::ipls(method='forward')"

@@ -60,9 +60,6 @@ The ABI-2 implementation is the `n4m_outlier_detection_high_leverage_*` lifecycl
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/filters/high_leverage.h; https://doi.org/10.1080/01621459.1990.10474920
 
-
----
-
 ## Qualification
 
 No published implementation verified. Sources checked include https://chemotools.org/_modules/chemotools/outliers/_leverage.html and https://www.statsmodels.org/stable/generated/statsmodels.stats.outliers_influence.OLSInfluence.html.
@@ -74,6 +71,5 @@ Exact discrete results and the declared floating-point budget.
 
 
 ---
-
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

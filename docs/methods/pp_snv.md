@@ -86,7 +86,7 @@ The ABI-2 implementation is the `n4m_transform_snv_*` lifecycle in libn4m.
 
 ### Sources and provenance
 
-https://doi.org/10.1366/0003702894202201; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/snv.c
+https://doi.org/10.1366/0003702894202201; https://CRAN.R-project.org/package=prospectr; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/snv.c
 
 
 ---

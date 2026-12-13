@@ -60,7 +60,6 @@ The ABI-2 implementation is the `n4m_augmentation_wavelength_shift_*` lifecycle 
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/wavelength/wavelength_shift.h
 
-
 ## Qualification
 
 No published implementation verified.

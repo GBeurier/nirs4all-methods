@@ -58,7 +58,6 @@ Identical replicates with distinct group means give pooled within-group SD zero 
 Exact discrete results and the declared floating-point budget.
 `bindings/python/tests/test_s17b_analytic_witnesses.py:test_identical_replicates_have_unit_icc`
 
-
 ## Catalog note
 
 Caller-buffer dataset-qualification kernels for Preflight (ABI 2.18: PCA spectral moments, repeatability/ICC(1,1), finite summary, group-excluding nearest neighbors, local target contrast; ABI 2.19: Savitzky-Golay residual noise proxy, tolerance pairs, factor-target association with seeded permutation test; ABI 2.20: SNV with per-row rounding bounds, PCA with its absolute resolution bound and per-component unresolved flags). Native contract tests in cpp/tests/test_preflight.cpp; JS/WASM wrappers in bindings/js/src/preflightDiagnostics.ts.

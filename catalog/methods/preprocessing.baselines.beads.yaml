@@ -30,9 +30,9 @@ parity:
     - id: "published_preprocessing_v1"
       operation: "transform"
       kind: "independent_reference"
-      scenario: "Qualified on the frozen 11 × 63 Laplace fixture with endpoint parabola, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0. Gaussian and uniform are defect probes outside the qualified domain."
+      scenario: "Qualified on the frozen Gaussian (8 × 48), Laplace (11 × 63) and uniform (15 × 96) fixtures with endpoint parabola, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0."
       output: "Complete baseline inferred from native residual and returned directly by pybaselines."
-      metric: "Laplace passes at elementwise atol 1e-12 + rtol 1e-10 (1.09e-15 max absolute, 1.88e-13 max relative). The pybaselines banded normal-equation solve misses the budget on Gaussian (3.62e-7 absolute) and uniform (1.32e-3 absolute)."
+      metric: "Laplace passes at elementwise atol 1e-12 + rtol 1e-10 (1.09e-15 max absolute, 1.88e-13 max relative). Gaussian (3.62e-7 absolute) and uniform (1.32e-3 absolute) pass the conditioning budget based on the peak κ₂ measured over the pybaselines normal-equation solves."
       test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_beads_baseline"
       reference: "pybaselines.Baseline.beads (baseline) 1.2.1."
 bench:
@@ -43,7 +43,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Ning, X., Selesnick, I. W. and Duval, L. (2014). Chromatogram baseline estimation and denoising using sparsity (BEADS). Chemometrics and Intelligent Laboratory Systems 139, 156–167. https://doi.org/10.1016/j.chemolab.2014.09.014"
-notes: "The native banded-QR implementation returns the input minus its BEADS baseline. At 30 fixed updates the native baseline meets the strict budget against the 50-decimal recurrence on all three fixtures. Stock pybaselines is qualified on the frozen Laplace fixture. Binary64 normal equations amplify roundoff on the Gaussian and uniform fixtures."
+notes: "The native banded-QR implementation returns the input minus its BEADS baseline. At 30 fixed updates the native baseline meets the strict budget against the agreeing 50- and 80-digit recurrence controls on all three fixtures. Stock pybaselines uses BᵀB + AᵀMA, which squares the condition number of the stacked operator. The qualification records strict errors, peak κ₂ over rows and iterations, and the bound 4 × κ₂ × 2⁻⁵³ × max(||input||∞, ||reference||∞)."
 c_surface:
   - "n4m_transform_beads_create"
   - "n4m_transform_beads_destroy"

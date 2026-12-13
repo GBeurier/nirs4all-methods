@@ -39,12 +39,35 @@ from benchmarks.cross_binding.qualify_selector_published import band_data
 
 NATIVE_ID = "cli-cpp-dev-release"
 PRIMARY_ID = "cli-reference"
-# Harness reference labels of the secondaries; every other cell runs the primary.
-SECONDARIES = {
+# Harness labels whose stock source is independently verified by the runner.
+REFERENCE_ALIASES = {
     "plsVarSel::spa_pls": "r-plsvarsel-spa",
     "auswahl::SPA": "python-auswahl-spa",
     "auswahl::VIP_SPA": "python-auswahl-vip-spa",
+    "libPLS 1.95 carspls (primary)": "gnu-octave-libpls-1-95-carspls",
+    "libPLS 1.95 randomfrog_pls (primary)": "gnu-octave-libpls-1-95-randomfrog-pls",
+    "libPLS 1.95 mcuvepls (primary)": "gnu-octave-libpls-1-95-mcuvepls",
+    "Deng 2014 vissa.m (primary)": "gnu-octave-deng-vissa-2014",
 }
+
+
+def declared_reference(method, cell):
+    declared = reference_model.declaration(method)
+    identity = cell.get("reference_id") or REFERENCE_ALIASES.get(cell["reference"])
+    for role, entries in (
+        (reference_model.PRIMARY, [declared["primary"], *declared.get("additional_primaries", ())]),
+        (reference_model.SECONDARY, declared["secondaries"]),
+    ):
+        for entry in entries:
+            if not entry:
+                continue
+            if identity == entry["id"] or (
+                identity is None
+                and cell["reference"] in (entry["implementation"], *entry.get("match", ()))
+            ):
+                return entry, role
+    return None
+
 
 
 def timing_scope(repeats: int, deterministic: bool = False) -> str:
@@ -76,13 +99,8 @@ def output(fields: dict) -> list[dict]:
 
 
 def reference_run(method: str, cell: dict, scope: str) -> dict:
-    declared = reference_model.declaration(method)
-    secondary_id = SECONDARIES.get(cell["reference"])
-    if secondary_id is None:
-        entry, identifier, role = declared["primary"], PRIMARY_ID, reference_model.PRIMARY
-    else:
-        entry = next(s for s in declared["secondaries"] if s["id"] == secondary_id)
-        identifier, role = f"cli-secondary-{secondary_id}", reference_model.SECONDARY
+    entry, role = declared_reference(method, cell)
+    identifier = PRIMARY_ID if role == reference_model.PRIMARY else f"cli-secondary-{entry['id']}"
     recorded_versions = cell.get("reference_versions", {})
     run = {
         "id": identifier,
@@ -145,27 +163,13 @@ def comparisons(native: dict, reference: dict, atol: float, rtol: float, diverge
 def scopes(artifact: dict):
     """Group the measured cells by method, data set and native parameters."""
     groups: dict[tuple, list[dict]] = {}
-    failed_candidates = {
-        cell["method"] for cell in artifact["cells"]
-        if cell.get("deterministic") and cell["status"] != "pass"
-    }
     for cell in artifact["cells"]:
-        if reference_model.declaration(cell["method"])["primary"] is None:
-            continue
-        if cell["method"] == "selection.pso" and cell["reference"] not in {
-            "pyswarms 1.3.0 BinaryPSO (primary)",
-            "pyswarms 1.3.0 BinaryPSO (secondary)",  # historical published runs
-        }:
-            continue
-        if cell.get("deterministic"):
-            primary = reference_model.declaration(cell["method"])["primary"]
-            if (
-                cell["method"] in failed_candidates
-                or not primary
-                or primary["id"] != cell["reference_id"]
-            ):
-                continue
         if cell["status"] not in ("pass", "fail", "measured"):
+            continue
+        matched = declared_reference(cell["method"], cell)
+        if matched is None:
+            continue
+        if cell.get("deterministic") and matched[1] != reference_model.PRIMARY:
             continue
         if not cell.get("timing"):
             raise ValueError(f"{cell['id']}: run the harness with --time-repeats")

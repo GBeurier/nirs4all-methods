@@ -57,7 +57,6 @@ Centered XX, XY and YY subtract the respective outer products of column sums div
 Exact discrete results and the declared floating-point budget.
 `bindings/python/tests/test_s17b_analytic_witnesses.py:test_centered_moments_follow_raw_moments_and_raw_moments_are_additive`
 
-
 ## Catalog note
 
 Row-additive sufficient-statistics substrate returning raw and centered X'X, X'Y and Y'Y moments. Fold subtraction is exact for train-from-heldout moment screens.

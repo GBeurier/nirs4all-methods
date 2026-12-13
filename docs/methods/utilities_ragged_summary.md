@@ -8,7 +8,7 @@ _Namespace_: **`n4m.utilities`** · _Fully-qualified_: `n4m.utilities.ragged_sum
 
 **Python (verified public re-export):** `from n4m.roles import RaggedSummary`
 
-**Signature:** [`RaggedSummary(*, offsets = None, presence = (), time_coordinates = (), missing_policy = 'reject')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6625)
+**Signature:** [`RaggedSummary(*, offsets = None, presence = (), time_coordinates = (), missing_policy = 'reject')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L7599)
 
 ### Generated generic procedure bindings
 
@@ -62,7 +62,6 @@ The series [2,4] at times [1,4] gives mean 3, population SD 1, extrema 2 and 4, 
 
 Exact discrete results and the declared floating-point budget.
 `bindings/python/tests/test_s17b_analytic_witnesses.py:test_two_point_series_and_explicit_absence`
-
 
 ## Catalog note
 

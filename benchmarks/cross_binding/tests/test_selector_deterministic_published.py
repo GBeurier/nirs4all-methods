@@ -33,7 +33,7 @@ def test_deterministic_published_primary(cell, monkeypatch):
     }
 
 
-def test_deterministic_campaign_requires_a_declared_passing_method(monkeypatch):
+def test_deterministic_campaign_keeps_measured_current_references(monkeypatch):
     primary = {"id": "published", "implementation": "Published WVC", "language": "R"}
     monkeypatch.setattr(
         campaign.reference_model,
@@ -73,8 +73,12 @@ def test_deterministic_campaign_requires_a_declared_passing_method(monkeypatch):
     assert reference["reference_id"] == primary["id"]
     assert case["comparisons"][0]["status"] == "pass"
 
-    for extra in ({"status": "fail"}, {"status": "error"}, {"status": "skipped"}):
-        assert not campaign.scopes({**artifact, "cells": [cell, {**cell, **extra}]})
+    for status in ("error", "skipped"):
+        assert not campaign.scopes({**artifact, "cells": [{**cell, "status": status}]})
+    failed = {**cell, "status": "fail",
+              "outputs": {**cell["outputs"], "reference": {"selected": [2, 4]}}}
+    [(key, group)] = campaign.scopes({**artifact, "cells": [failed]}).items()
+    assert campaign.case(key, group, artifact)["comparisons"][0]["status"] == "fail"
     assert not campaign.scopes(
         {**artifact, "cells": [{**cell, "reference_id": "unqualified"}]}
     )

@@ -59,7 +59,6 @@ The ABI-2 implementation is the `n4m_augmentation_hetero_noise_*` lifecycle in l
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/noise/hetero_noise.h
 
-
 ## Qualification
 
 No published implementation verified.

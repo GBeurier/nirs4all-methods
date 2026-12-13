@@ -7137,6 +7137,22 @@ export interface CARSParams {
     cv_order?: "sorted" | "random" | "original";
     /** Default 0. */
     seed?: number;
+    /** Default "libpls". */
+    profile?: "libpls" | "auswahl_0_9" | "carsalgo_0_5";
+    /** Default 0. */
+    top_k?: number;
+    /** Default true. */
+    scale?: boolean;
+    /** Default 100. */
+    n_sample_runs?: number;
+    /** Default 20. */
+    n_cars_runs?: number;
+    /** Default 0.9. */
+    fit_samples_ratio?: number;
+    /** Default 100. */
+    max_iter?: number;
+    /** Default 50. */
+    n_monte_carlo?: number;
 }
 
 /** Native `selection.cars` (selector). */
@@ -7150,6 +7166,14 @@ export class CARS extends NativeEstimator implements Selector {
         lv_rule: "enum",
         cv_order: "enum",
         seed: "int",
+        profile: "enum",
+        top_k: "int",
+        scale: "bool",
+        n_sample_runs: "int",
+        n_cars_runs: "int",
+        fit_samples_ratio: "double",
+        max_iter: "int",
+        n_monte_carlo: "int",
     } as const;
 
     constructor(params: CARSParams = {}) {
@@ -7219,6 +7243,52 @@ export class EMCUVE extends NativeEstimator implements Selector {
 }
 NativeMethod.register("selection.emcuve", EMCUVE);
 
+/** Parameters of EnplsFs; unset values take the native defaults. */
+export interface EnplsFsParams {
+    /** Required. */
+    top_k?: number;
+    /** Default 0. */
+    max_components?: number;
+    /** Default 5. */
+    cv_folds?: number;
+    /** Default 500. */
+    n_runs?: number;
+    /** Default 0.8. */
+    ratio?: number;
+    /** Default "mc". */
+    resampling?: "mc" | "boot";
+    /** Default 0. */
+    seed?: number;
+}
+
+/** Native `selection.enpls_fs` (selector). */
+export class EnplsFs extends NativeEstimator implements Selector {
+    readonly methodId = "selection.enpls_fs";
+    readonly paramTypes = {
+        top_k: "int",
+        max_components: "int",
+        cv_folds: "int",
+        n_runs: "int",
+        ratio: "double",
+        resampling: "enum",
+        seed: "int",
+    } as const;
+
+    constructor(params: EnplsFsParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    transform(X: Matrix): Matrix {
+        return this.transformMatrix(X);
+    }
+
+    selectedIndices(): number[] {
+        return this.selectedIndexArray();
+    }
+}
+NativeMethod.register("selection.enpls_fs", EnplsFs);
+
 /** Parameters of GA; unset values take the native defaults. */
 export interface GAParams {
     /** Default "autoscaling". */
@@ -7245,6 +7315,16 @@ export interface GAParams {
     n_evaluations?: number;
     /** Default 0. */
     seed?: number;
+    /** Default "leardi". */
+    profile?: "leardi" | "plsvarsel";
+    /** Default 100. */
+    genalg_population_size?: number;
+    /** Default 5. */
+    generations?: number;
+    /** Default 10. */
+    zero_to_one_ratio?: number;
+    /** Default false. */
+    retain_mutated_fitness?: boolean;
 }
 
 /** Native `selection.ga` (selector). */
@@ -7263,6 +7343,11 @@ export class GA extends NativeEstimator implements Selector {
         max_components: "int",
         n_evaluations: "int",
         seed: "int",
+        profile: "enum",
+        genalg_population_size: "int",
+        generations: "int",
+        zero_to_one_ratio: "int",
+        retain_mutated_fitness: "bool",
     } as const;
 
     constructor(params: GAParams = {}) {
@@ -7410,6 +7495,20 @@ export interface IRFParams {
     initial_intervals?: number;
     /** Default 0. */
     seed?: number;
+    /** Default "libpls". */
+    profile?: "libpls" | "auswahl_0_9";
+    /** Default 0.3. */
+    variance_factor?: number;
+    /** Default 3. */
+    subset_expansion_factor?: number;
+    /** Default 0.1. */
+    acceptance_factor?: number;
+    /** Default 5. */
+    cv?: number;
+    /** Default true. */
+    scale?: boolean;
+    /** Default 1. */
+    n_intervals_to_select?: number;
 }
 
 /** Native `selection.irf` (selector). */
@@ -7422,6 +7521,13 @@ export class IRF extends NativeEstimator implements Selector {
         window_size: "int",
         initial_intervals: "int",
         seed: "int",
+        profile: "enum",
+        variance_factor: "double",
+        subset_expansion_factor: "int",
+        acceptance_factor: "double",
+        cv: "int",
+        scale: "bool",
+        n_intervals_to_select: "int",
     } as const;
 
     constructor(params: IRFParams = {}) {
@@ -7542,6 +7648,20 @@ export interface RandomFrogParams {
     initial_size?: number;
     /** Default 0. */
     seed?: number;
+    /** Default "libpls". */
+    profile?: "libpls" | "auswahl_0_9";
+    /** Default 0.3. */
+    variance_factor?: number;
+    /** Default 3. */
+    subset_expansion_factor?: number;
+    /** Default 0.1. */
+    acceptance_factor?: number;
+    /** Default 5. */
+    cv?: number;
+    /** Default true. */
+    scale?: boolean;
+    /** Default false. */
+    legacy_coefficient_order?: boolean;
 }
 
 /** Native `selection.random_frog` (selector). */
@@ -7554,6 +7674,13 @@ export class RandomFrog extends NativeEstimator implements Selector {
         n_iterations: "int",
         initial_size: "int",
         seed: "int",
+        profile: "enum",
+        variance_factor: "double",
+        subset_expansion_factor: "int",
+        acceptance_factor: "double",
+        cv: "int",
+        scale: "bool",
+        legacy_coefficient_order: "bool",
     } as const;
 
     constructor(params: RandomFrogParams = {}) {
@@ -7795,6 +7922,16 @@ export interface SPAParams {
     autoscaling?: boolean;
     /** Default true. */
     elimination?: boolean;
+    /** Default "authors". */
+    profile?: "authors" | "auswahl_0_9";
+    /** Default 0. */
+    top_k?: number;
+    /** Default 2. */
+    n_components?: number;
+    /** Default 5. */
+    cv?: number;
+    /** Default true. */
+    scale?: boolean;
 }
 
 /** Native `selection.spa` (selector). */
@@ -7806,6 +7943,11 @@ export class SPA extends NativeEstimator implements Selector {
         m_max: "int",
         autoscaling: "bool",
         elimination: "bool",
+        profile: "enum",
+        top_k: "int",
+        n_components: "int",
+        cv: "int",
+        scale: "bool",
     } as const;
 
     constructor(params: SPAParams = {}) {
@@ -7903,6 +8045,55 @@ export class Stability extends NativeEstimator implements Selector {
 }
 NativeMethod.register("selection.stability", Stability);
 
+/** Parameters of SwpaPLS; unset values take the native defaults. */
+export interface SwpaPLSParams {
+    /** Default 2. */
+    n_components?: number;
+    /** Default 1000. */
+    n_runs?: number;
+    /** Default 0. */
+    window_size?: number;
+    /** Default 0.75. */
+    ratio?: number;
+    /** Default 0.05. */
+    alpha?: number;
+    /** Default "li". */
+    profile?: "li" | "plsvarsel";
+    /** Default false. */
+    legacy_selection?: boolean;
+    /** Default 0. */
+    seed?: number;
+}
+
+/** Native `selection.swpa_pls` (selector). */
+export class SwpaPLS extends NativeEstimator implements Selector {
+    readonly methodId = "selection.swpa_pls";
+    readonly paramTypes = {
+        n_components: "int",
+        n_runs: "int",
+        window_size: "int",
+        ratio: "double",
+        alpha: "double",
+        profile: "enum",
+        legacy_selection: "bool",
+        seed: "int",
+    } as const;
+
+    constructor(params: SwpaPLSParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    transform(X: Matrix): Matrix {
+        return this.transformMatrix(X);
+    }
+
+    selectedIndices(): number[] {
+        return this.selectedIndexArray();
+    }
+}
+NativeMethod.register("selection.swpa_pls", SwpaPLS);
+
 /** Parameters of T2; unset values take the native defaults. */
 export interface T2Params {
     /** Default 10. */
@@ -7956,6 +8147,12 @@ export interface UVEParams {
     cv?: number;
     /** Default "centner". */
     profile?: "centner" | "plsvarsel";
+    /** Default 3. */
+    n_runs?: number;
+    /** Default 0.75. */
+    ratio?: number;
+    /** Default -1. */
+    stability_threshold?: number;
 }
 
 /** Native `selection.uve` (selector). */
@@ -7969,6 +8166,9 @@ export class UVE extends NativeEstimator implements Selector {
         min_features: "int",
         cv: "int",
         profile: "enum",
+        n_runs: "int",
+        ratio: "double",
+        stability_threshold: "double",
     } as const;
 
     constructor(params: UVEParams = {}) {
@@ -8036,6 +8236,14 @@ export interface VIPSPAParams {
     autoscaling?: boolean;
     /** Default true. */
     elimination?: boolean;
+    /** Default "vip_then_authors_spa". */
+    profile?: "vip_then_authors_spa" | "auswahl_0_9";
+    /** Default 0. */
+    top_k?: number;
+    /** Default 5. */
+    cv?: number;
+    /** Default true. */
+    scale?: boolean;
 }
 
 /** Native `selection.vip_spa` (selector). */
@@ -8049,6 +8257,10 @@ export class VIPSPA extends NativeEstimator implements Selector {
         m_max: "int",
         autoscaling: "bool",
         elimination: "bool",
+        profile: "enum",
+        top_k: "int",
+        cv: "int",
+        scale: "bool",
     } as const;
 
     constructor(params: VIPSPAParams = {}) {
@@ -8080,6 +8292,14 @@ export interface VISSAParams {
     ratio?: number;
     /** Default 0. */
     seed?: number;
+    /** Default "libpls". */
+    profile?: "libpls" | "auswahl_0_9";
+    /** Default 0. */
+    top_k?: number;
+    /** Default true. */
+    scale?: boolean;
+    /** Default 100. */
+    max_iter?: number;
 }
 
 /** Native `selection.vissa` (selector). */
@@ -8092,6 +8312,10 @@ export class VISSA extends NativeEstimator implements Selector {
         n_submodels: "int",
         ratio: "double",
         seed: "int",
+        profile: "enum",
+        top_k: "int",
+        scale: "bool",
+        max_iter: "int",
     } as const;
 
     constructor(params: VISSAParams = {}) {

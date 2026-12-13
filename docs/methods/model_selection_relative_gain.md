@@ -62,7 +62,6 @@ Paired gains [0.5,0.25,0] have mean and sample SD 0.25. Statsmodels covers pooli
 Exact discrete results and the declared floating-point budget.
 `bindings/python/tests/test_ranking.py:test_relative_gain_variance_units_and_dl_reference`
 
-
 ## Catalog note
 
 Paired strictly-positive loss relative gains and optional DerSimonian-Laird random effects, only with caller-supplied sampling variances of the relative effects. No fold-derived uncertainty. The generic procedure reads baseline loss and candidate loss from the first two X columns. An optional third column holds the caller-supplied sampling variance of the relative effect. The optional labels operand is a zero-or-one presence mask aligned to sample IDs.

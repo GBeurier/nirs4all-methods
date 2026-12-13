@@ -36,9 +36,9 @@ def test_cohort_selects_prediction_designs_only():
     registry = {
         method: 4
         for method in METHODS
-        if method not in {"pls", "pcr", "ridge", "simple_pls"}
+        if method not in {"pls", "pcr", "ridge", "simple_pls", "robust_pls", "di_pls"}
     }
-    registry.update(opls=2, robust_pls=2, di_pls=2, missing_nipals=2)
+    registry.update(opls=2, missing_nipals=2)
     assert counts == {
         "pls": 33,
         "pcr": 34,

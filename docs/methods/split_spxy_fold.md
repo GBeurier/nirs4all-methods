@@ -57,7 +57,6 @@ The ABI-2 implementation is the `n4m_model_selection_spxy_fold_*` lifecycle in l
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L146; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/spxy_fold.h; https://doi.org/10.1016/j.talanta.2005.03.025
 
-
 ## Qualification
 
 No published implementation verified.

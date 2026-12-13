@@ -2,7 +2,7 @@
 
 Every native method in the library, grouped by the `n4m.<role>` namespace (ABI 2.0). Each row links to the method's documentation page and shows its fully-qualified name `n4m.<role>.<sub>...<leaf>`. Parameters, bibliographic sources, mathematical principles, binding signatures, and benchmark rows are on the linked pages. The [current method-science reference index](scientific-references.md) collects every rendered citation and source provenance.
 
-_Total catalogued native methods_: **261**. Additional Python reference
+_Total catalogued native methods_: **264**. Additional Python reference
 surfaces are documented where relevant.
 
 Python facade guides: [AOM calibration contracts](aom_calibration.md), [moment-based fitting and diagnostics](moments.md), [moment sweeps](sweep_run.md), [moment stacks](moment_stack.md), and the [direct Ridge facade](ridge.md).
@@ -140,7 +140,6 @@ ipw_select
 irf_select
 iriv_select
 kernel_pls_rbf
-models_pls_kernel_rosipal_trejo
 lhs
 lw_pls
 mb_pls
@@ -156,6 +155,7 @@ model_selection_relative_gain
 models_ensembles_componentwise_boosting
 models_ensembles_moment_stack
 models_neural_multibranch_regressor
+models_pls_kernel_rosipal_trejo
 models_pls_pls_regression
 models_regularized_ridge
 moment_stack
@@ -314,31 +314,31 @@ wvc_threshold_select
 | Method | Fully-qualified name | Namespace | Refs |
 |--------|----------------------|-----------|------|
 | [`cow_align`](pp_cow_align.md) | `n4m.transform.alignment.cow_align` | `n4m.transform.alignment` | C |
-| [`dtw_align`](pp_dtw_align.md) | `n4m.transform.alignment.dtw_align` | `n4m.transform.alignment` | C |
-| [`icoshift_align`](pp_icoshift_align.md) | `n4m.transform.alignment.icoshift_align` | `n4m.transform.alignment` | C |
+| [`dtw_align`](pp_dtw_align.md) | `n4m.transform.alignment.dtw_align` | `n4m.transform.alignment` | C, ref |
+| [`icoshift_align`](pp_icoshift_align.md) | `n4m.transform.alignment.icoshift_align` | `n4m.transform.alignment` | C, ref |
 | [`xcorr_align`](pp_xcorr_align.md) | `n4m.transform.alignment.xcorr_align` | `n4m.transform.alignment` | C |
 | [`airpls`](pp_airpls.md) | `n4m.transform.baseline.airpls` | `n4m.transform.baseline` | C |
 | [`arpls`](pp_arpls.md) | `n4m.transform.baseline.arpls` | `n4m.transform.baseline` | C |
 | [`asls`](pp_asls.md) | `n4m.transform.baseline.asls` | `n4m.transform.baseline` | C |
-| [`beads`](pp_beads.md) | `n4m.transform.baseline.beads` | `n4m.transform.baseline` | C |
+| [`beads`](pp_beads.md) | `n4m.transform.baseline.beads` | `n4m.transform.baseline` | C, ref |
 | [`detrend`](pp_detrend.md) | `n4m.transform.baseline.detrend` | `n4m.transform.baseline` | C |
 | [`iasls`](pp_iasls.md) | `n4m.transform.baseline.iasls` | `n4m.transform.baseline` | C |
-| [`imodpoly`](pp_imodpoly.md) | `n4m.transform.baseline.imodpoly` | `n4m.transform.baseline` | C |
-| [`modpoly`](pp_modpoly.md) | `n4m.transform.baseline.modpoly` | `n4m.transform.baseline` | C |
-| [`rolling_ball`](pp_rolling_ball.md) | `n4m.transform.baseline.rolling_ball` | `n4m.transform.baseline` | C |
+| [`imodpoly`](pp_imodpoly.md) | `n4m.transform.baseline.imodpoly` | `n4m.transform.baseline` | C, ref |
+| [`modpoly`](pp_modpoly.md) | `n4m.transform.baseline.modpoly` | `n4m.transform.baseline` | C, ref |
+| [`rolling_ball`](pp_rolling_ball.md) | `n4m.transform.baseline.rolling_ball` | `n4m.transform.baseline` | C, ref |
 | [`saps`](pp_saps.md) | `n4m.transform.baseline.saps` | `n4m.transform.baseline` | C |
 | [`snip`](pp_snip.md) | `n4m.transform.baseline.snip` | `n4m.transform.baseline` | C |
-| [`osc`](pp_osc.md) | `n4m.transform.orthogonalization.osc` | `n4m.transform.orthogonalization` | C |
-| [`axis_unit_conversion`](preprocessing_resampling_axis_unit_conversion.md) | `n4m.transform.resampling.axis_unit_conversion` | `n4m.transform.resampling` | Py |
+| [`osc`](pp_osc.md) | `n4m.transform.orthogonalization.osc` | `n4m.transform.orthogonalization` | C, ref |
+| [`axis_unit_conversion`](preprocessing_resampling_axis_unit_conversion.md) | `n4m.transform.resampling.axis_unit_conversion` | `n4m.transform.resampling` | Py, ref |
 | [`crop`](pp_crop.md) | `n4m.transform.resampling.crop` | `n4m.transform.resampling` | C, ref |
 | [`kbins_discretizer`](pp_kbins_disc.md) | `n4m.transform.resampling.kbins_discretizer` | `n4m.transform.resampling` | C |
 | [`range_discretizer`](pp_range_disc.md) | `n4m.transform.resampling.range_discretizer` | `n4m.transform.resampling` | C, ref |
 | [`resample_transformer`](pp_resample.md) | `n4m.transform.resampling.resample_transformer` | `n4m.transform.resampling` | C |
-| [`resampler`](pp_resampler.md) | `n4m.transform.resampling.resampler` | `n4m.transform.resampling` | C |
+| [`resampler`](pp_resampler.md) | `n4m.transform.resampling.resampler` | `n4m.transform.resampling` | C, ref |
 | [`baseline_center`](pp_baseline.md) | `n4m.transform.scaling.baseline_center` | `n4m.transform.scaling` | C |
 | [`block_rms`](preprocessing_scaling_block_rms.md) | `n4m.transform.scaling.block_rms` | `n4m.transform.scaling` | Py |
 | [`log_transform`](pp_log.md) | `n4m.transform.scaling.log_transform` | `n4m.transform.scaling` | C |
-| [`normalize`](pp_normalize.md) | `n4m.transform.scaling.normalize` | `n4m.transform.scaling` | C |
+| [`normalize`](pp_normalize.md) | `n4m.transform.scaling.normalize` | `n4m.transform.scaling` | C, ref |
 | [`row_l2_normalize`](preprocessing_scaling_row_l2_normalize.md) | `n4m.transform.scaling.row_l2_normalize` | `n4m.transform.scaling` | Py |
 | [`simple_scale`](pp_simple_scale.md) | `n4m.transform.scaling.simple_scale` | `n4m.transform.scaling` | C |
 | [`standard_scale`](preprocessing_scaling_standard_scale.md) | `n4m.transform.scaling.standard_scale` | `n4m.transform.scaling` | Py |
@@ -352,18 +352,18 @@ wvc_threshold_select
 | [`piecewise_msc`](pp_piecewise_msc.md) | `n4m.transform.scatter.piecewise_msc` | `n4m.transform.scatter` | C, ref |
 | [`piecewise_snv`](pp_piecewise_snv.md) | `n4m.transform.scatter.piecewise_snv` | `n4m.transform.scatter` | C, ref |
 | [`robust_snv`](pp_rnv.md) | `n4m.transform.scatter.robust_snv` | `n4m.transform.scatter` | C, ref |
-| [`snv`](pp_snv.md) | `n4m.transform.scatter.snv` | `n4m.transform.scatter` | C |
+| [`snv`](pp_snv.md) | `n4m.transform.scatter.snv` | `n4m.transform.scatter` | C, ref |
 | [`vsn`](pp_vsn.md) | `n4m.transform.scatter.vsn` | `n4m.transform.scatter` | C, ref |
-| [`weighted_snv`](pp_weighted_snv.md) | `n4m.transform.scatter.weighted_snv` | `n4m.transform.scatter` | C, ref |
+| [`weighted_snv`](pp_weighted_snv.md) | `n4m.transform.scatter.weighted_snv` | `n4m.transform.scatter` | C |
 | [`fraction_to_percent`](pp_frac_to_pct.md) | `n4m.transform.signal_conversion.fraction_to_percent` | `n4m.transform.signal_conversion` | C |
-| [`from_absorbance`](pp_from_absorbance.md) | `n4m.transform.signal_conversion.from_absorbance` | `n4m.transform.signal_conversion` | C |
+| [`from_absorbance`](pp_from_absorbance.md) | `n4m.transform.signal_conversion.from_absorbance` | `n4m.transform.signal_conversion` | C, ref |
 | [`from_kubelka_munk`](preprocessing_signal_conversion_from_kubelka_munk.md) | `n4m.transform.signal_conversion.from_kubelka_munk` | `n4m.transform.signal_conversion` | Py, ref |
 | [`kubelka_munk`](pp_kubelka_munk.md) | `n4m.transform.signal_conversion.kubelka_munk` | `n4m.transform.signal_conversion` | C, ref |
 | [`percent_to_fraction`](pp_pct_to_frac.md) | `n4m.transform.signal_conversion.percent_to_fraction` | `n4m.transform.signal_conversion` | C |
 | [`reflectance_from_references`](preprocessing_signal_conversion_reflectance_from_references.md) | `n4m.transform.signal_conversion.reflectance_from_references` | `n4m.transform.signal_conversion` | Py, ref |
 | [`signal_type_detector`](utilities_signal_type_detector.md) | `n4m.transform.signal_conversion.signal_type_detector` | `n4m.transform.signal_conversion` | C |
 | [`splice_correction`](preprocessing_signal_conversion_splice_correction.md) | `n4m.transform.signal_conversion.splice_correction` | `n4m.transform.signal_conversion` | Py |
-| [`to_absorbance`](pp_to_absorbance.md) | `n4m.transform.signal_conversion.to_absorbance` | `n4m.transform.signal_conversion` | C |
+| [`to_absorbance`](pp_to_absorbance.md) | `n4m.transform.signal_conversion.to_absorbance` | `n4m.transform.signal_conversion` | C, ref |
 | [`derivative`](pp_derivate.md) | `n4m.transform.smoothing.derivative` | `n4m.transform.smoothing` | C, ref |
 | [`first_derivative`](pp_first_derivative.md) | `n4m.transform.smoothing.first_derivative` | `n4m.transform.smoothing` | C, ref |
 | [`gaussian`](pp_gaussian.md) | `n4m.transform.smoothing.gaussian` | `n4m.transform.smoothing` | C |
@@ -382,9 +382,9 @@ wvc_threshold_select
 
 | Method | Fully-qualified name | Namespace | Refs |
 |--------|----------------------|-----------|------|
-| [`linear_drift`](aug_linear_drift.md) | `n4m.augmentation.drift.linear_drift` | `n4m.augmentation.drift` | C |
+| [`linear_drift`](aug_linear_drift.md) | `n4m.augmentation.drift.linear_drift` | `n4m.augmentation.drift` | C, ref |
 | [`path_length`](aug_path_length.md) | `n4m.augmentation.drift.path_length` | `n4m.augmentation.drift` | C |
-| [`poly_drift`](aug_poly_drift.md) | `n4m.augmentation.drift.poly_drift` | `n4m.augmentation.drift` | C |
+| [`poly_drift`](aug_poly_drift.md) | `n4m.augmentation.drift.poly_drift` | `n4m.augmentation.drift` | C, ref |
 | [`detector_rolloff`](aug_detector_rolloff.md) | `n4m.augmentation.instrument.detector_rolloff` | `n4m.augmentation.instrument` | C |
 | [`edge_artifacts`](aug_edge_artifacts.md) | `n4m.augmentation.instrument.edge_artifacts` | `n4m.augmentation.instrument` | C |
 | [`edge_curvature`](aug_edge_curve.md) | `n4m.augmentation.instrument.edge_curvature` | `n4m.augmentation.instrument` | C |
@@ -393,8 +393,8 @@ wvc_threshold_select
 | [`temperature`](aug_temperature.md) | `n4m.augmentation.instrument.temperature` | `n4m.augmentation.instrument` | C |
 | [`truncated_peak`](aug_truncated_peak.md) | `n4m.augmentation.instrument.truncated_peak` | `n4m.augmentation.instrument` | C |
 | [`local_mixup`](aug_local_mixup.md) | `n4m.augmentation.mixup.local_mixup` | `n4m.augmentation.mixup` | C |
-| [`mixup`](aug_mixup.md) | `n4m.augmentation.mixup.mixup` | `n4m.augmentation.mixup` | C |
-| [`random_x_op`](aug_random_x_op.md) | `n4m.augmentation.mixup.random_x_op` | `n4m.augmentation.mixup` | C |
+| [`mixup`](aug_mixup.md) | `n4m.augmentation.mixup.mixup` | `n4m.augmentation.mixup` | C, ref |
+| [`random_x_op`](aug_random_x_op.md) | `n4m.augmentation.mixup.random_x_op` | `n4m.augmentation.mixup` | C, ref |
 | [`rotate_translate`](aug_rotate_translate.md) | `n4m.augmentation.mixup.rotate_translate` | `n4m.augmentation.mixup` | C |
 | [`gaussian_noise`](aug_gaussian_noise.md) | `n4m.augmentation.noise.gaussian_noise` | `n4m.augmentation.noise` | C |
 | [`hetero_noise`](aug_hetero_noise.md) | `n4m.augmentation.noise.hetero_noise` | `n4m.augmentation.noise` | C |
@@ -403,16 +403,16 @@ wvc_threshold_select
 | [`batch_effect`](aug_batch_effect.md) | `n4m.augmentation.scattering.batch_effect` | `n4m.augmentation.scattering` | C |
 | [`dead_band`](aug_dead_band.md) | `n4m.augmentation.scattering.dead_band` | `n4m.augmentation.scattering` | C |
 | [`emsc_distort`](aug_emsc_distort.md) | `n4m.augmentation.scattering.emsc_distort` | `n4m.augmentation.scattering` | C |
-| [`instrument_broaden`](aug_instrument_broaden.md) | `n4m.augmentation.scattering.instrument_broaden` | `n4m.augmentation.scattering` | C |
+| [`instrument_broaden`](aug_instrument_broaden.md) | `n4m.augmentation.scattering.instrument_broaden` | `n4m.augmentation.scattering` | C, ref |
 | [`particle_size`](aug_particle_size.md) | `n4m.augmentation.scattering.particle_size` | `n4m.augmentation.scattering` | C |
-| [`scatter_sim_msc`](aug_scatter_sim.md) | `n4m.augmentation.scattering.scatter_sim_msc` | `n4m.augmentation.scattering` | C |
+| [`scatter_sim_msc`](aug_scatter_sim.md) | `n4m.augmentation.scattering.scatter_sim_msc` | `n4m.augmentation.scattering` | C, ref |
 | [`band_mask`](aug_band_mask.md) | `n4m.augmentation.spectral.band_mask` | `n4m.augmentation.spectral` | C |
 | [`band_perturb`](aug_band_perturb.md) | `n4m.augmentation.spectral.band_perturb` | `n4m.augmentation.spectral` | C |
-| [`channel_dropout`](aug_channel_dropout.md) | `n4m.augmentation.spectral.channel_dropout` | `n4m.augmentation.spectral` | C |
-| [`gauss_jitter`](aug_gauss_jitter.md) | `n4m.augmentation.spectral.gauss_jitter` | `n4m.augmentation.spectral` | C |
+| [`channel_dropout`](aug_channel_dropout.md) | `n4m.augmentation.spectral.channel_dropout` | `n4m.augmentation.spectral` | C, ref |
+| [`gauss_jitter`](aug_gauss_jitter.md) | `n4m.augmentation.spectral.gauss_jitter` | `n4m.augmentation.spectral` | C, ref |
 | [`local_clip`](aug_local_clip.md) | `n4m.augmentation.spectral.local_clip` | `n4m.augmentation.spectral` | C |
 | [`magnitude_warp`](aug_magnitude_warp.md) | `n4m.augmentation.spectral.magnitude_warp` | `n4m.augmentation.spectral` | C |
-| [`unsharp_mask`](aug_unsharp_mask.md) | `n4m.augmentation.spectral.unsharp_mask` | `n4m.augmentation.spectral` | C |
+| [`unsharp_mask`](aug_unsharp_mask.md) | `n4m.augmentation.spectral.unsharp_mask` | `n4m.augmentation.spectral` | C, ref |
 | [`spline_curve_simplification`](aug_spline_curve_simplify.md) | `n4m.augmentation.splines.spline_curve_simplification` | `n4m.augmentation.splines` | C |
 | [`spline_smoothing`](aug_spline_smooth.md) | `n4m.augmentation.splines.spline_smoothing` | `n4m.augmentation.splines` | C |
 | [`spline_x_perturbations`](aug_spline_x_perturb.md) | `n4m.augmentation.splines.spline_x_perturbations` | `n4m.augmentation.splines` | C |
@@ -434,7 +434,7 @@ wvc_threshold_select
 | [`mb_pls_standardized_simpls`](mb_pls_standardized_simpls.md) | `n4m.estimators.multiblock.mb_pls_standardized_simpls` | `n4m.estimators.multiblock` | Py, ref |
 | [`mir_pls`](mir_pls.md) | `n4m.estimators.multiblock.mir_pls` | `n4m.estimators.multiblock` | C |
 | [`o2pls`](o2pls.md) | `n4m.estimators.multiblock.o2pls` | `n4m.estimators.multiblock` | C, ref |
-| [`on_pls`](on_pls.md) | `n4m.estimators.multiblock.on_pls` | `n4m.estimators.multiblock` | C |
+| [`on_pls`](on_pls.md) | `n4m.estimators.multiblock.on_pls` | `n4m.estimators.multiblock` | C, ref |
 | [`rosa`](rosa.md) | `n4m.estimators.multiblock.rosa` | `n4m.estimators.multiblock` | C, ref |
 | [`so_pls`](so_pls.md) | `n4m.estimators.multiblock.so_pls` | `n4m.estimators.multiblock` | C, ref |
 | [`multibranch_regressor`](models_neural_multibranch_regressor.md) | `n4m.estimators.neural.multibranch_regressor` | `n4m.estimators.neural` | Py |
@@ -442,11 +442,11 @@ wvc_threshold_select
 | [`gpr_pls`](gpr_pls.md) | `n4m.estimators.regression.kernel.gpr_pls` | `n4m.estimators.regression.kernel` | C |
 | [`kernel_pls`](kernel_pls_rbf.md) | `n4m.estimators.regression.kernel.kernel_pls` | `n4m.estimators.regression.kernel` | C, ref |
 | [`kernel_pls_rosipal_trejo`](models_pls_kernel_rosipal_trejo.md) | `n4m.estimators.regression.kernel.kernel_pls_rosipal_trejo` | `n4m.estimators.regression.kernel` | ref |
-| [`continuum_regression`](continuum_regression.md) | `n4m.estimators.regression.latent.continuum_regression` | `n4m.estimators.regression.latent` | C, Py, ref |
+| [`continuum_regression`](continuum_regression.md) | `n4m.estimators.regression.latent.continuum_regression` | `n4m.estimators.regression.latent` | C, Py |
 | [`cppls`](cppls.md) | `n4m.estimators.regression.latent.cppls` | `n4m.estimators.regression.latent` | C, Py |
-| [`ecr`](ecr.md) | `n4m.estimators.regression.latent.ecr` | `n4m.estimators.regression.latent` | C, Py |
-| [`missing_aware_nipals`](missing_aware_nipals.md) | `n4m.estimators.regression.latent.missing_aware_nipals` | `n4m.estimators.regression.latent` | C |
-| [`opls`](opls.md) | `n4m.estimators.regression.latent.opls` | `n4m.estimators.regression.latent` | C |
+| [`ecr`](ecr.md) | `n4m.estimators.regression.latent.ecr` | `n4m.estimators.regression.latent` | C, Py, ref |
+| [`missing_aware_nipals`](missing_aware_nipals.md) | `n4m.estimators.regression.latent.missing_aware_nipals` | `n4m.estimators.regression.latent` | C, ref |
+| [`opls`](opls.md) | `n4m.estimators.regression.latent.opls` | `n4m.estimators.regression.latent` | C, ref |
 | [`pcr`](pcr.md) | `n4m.estimators.regression.latent.pcr` | `n4m.estimators.regression.latent` | C, Py, ref |
 | [`pls`](pls.md) | `n4m.estimators.regression.latent.pls` | `n4m.estimators.regression.latent` | C, Py, ref |
 | [`pls_regression`](models_pls_pls_regression.md) | `n4m.estimators.regression.latent.pls_regression` | `n4m.estimators.regression.latent` | C, ref |
@@ -454,7 +454,7 @@ wvc_threshold_select
 | [`recursive_pls`](recursive_pls.md) | `n4m.estimators.regression.online.recursive_pls` | `n4m.estimators.regression.online` | C |
 | [`ridge`](models_regularized_ridge.md) | `n4m.estimators.regression.regularized.ridge` | `n4m.estimators.regression.regularized` | C, Py |
 | [`ridge_pls`](ridge_pls.md) | `n4m.estimators.regression.regularized.ridge_pls` | `n4m.estimators.regression.regularized` | C, Py |
-| [`robust_pls`](robust_pls.md) | `n4m.estimators.regression.robust.robust_pls` | `n4m.estimators.regression.robust` | C, Py |
+| [`robust_pls`](robust_pls.md) | `n4m.estimators.regression.robust.robust_pls` | `n4m.estimators.regression.robust` | C, Py, ref |
 | [`weighted_pls`](weighted_pls.md) | `n4m.estimators.regression.robust.weighted_pls` | `n4m.estimators.regression.robust` | C, Py, ref |
 | [`fused_sparse_pls`](fused_sparse_pls.md) | `n4m.estimators.regression.sparse.fused_sparse_pls` | `n4m.estimators.regression.sparse` | C |
 | [`group_sparse_pls`](group_sparse_pls.md) | `n4m.estimators.regression.sparse.group_sparse_pls` | `n4m.estimators.regression.sparse` | C, ref |
@@ -469,7 +469,7 @@ wvc_threshold_select
 | [`correlation`](filter_correlation.md) | `n4m.feature_selection.filter.correlation` | `n4m.feature_selection.filter` | C |
 | [`variance`](filter_variance.md) | `n4m.feature_selection.filter.variance` | `n4m.feature_selection.filter` | C |
 | [`interval`](interval_generator.md) | `n4m.feature_selection.interval.interval` | `n4m.feature_selection.interval` | C |
-| [`variable_select`](variable_select_vip.md) | `n4m.feature_selection.ranking.variable_select` | `n4m.feature_selection.ranking` | C |
+| [`variable_select`](variable_select_vip.md) | `n4m.feature_selection.ranking.variable_select` | `n4m.feature_selection.ranking` | C, ref |
 | [`bipls`](bipls_select.md) | `n4m.feature_selection.wrapper.bipls` | `n4m.feature_selection.wrapper` | C, ref |
 | [`bve`](bve_select.md) | `n4m.feature_selection.wrapper.bve` | `n4m.feature_selection.wrapper` | C, ref |
 | [`cars`](cars_select.md) | `n4m.feature_selection.wrapper.cars` | `n4m.feature_selection.wrapper` | C, ref |
@@ -480,15 +480,15 @@ wvc_threshold_select
 | [`ipw`](ipw_select.md) | `n4m.feature_selection.wrapper.ipw` | `n4m.feature_selection.wrapper` | C, ref |
 | [`irf`](irf_select.md) | `n4m.feature_selection.wrapper.irf` | `n4m.feature_selection.wrapper` | C, ref |
 | [`iriv`](iriv_select.md) | `n4m.feature_selection.wrapper.iriv` | `n4m.feature_selection.wrapper` | C, ref |
-| [`pso`](pso_select.md) | `n4m.feature_selection.wrapper.pso` | `n4m.feature_selection.wrapper` | C, ref |
+| [`pso`](pso_select.md) | `n4m.feature_selection.wrapper.pso` | `n4m.feature_selection.wrapper` | C |
 | [`random_frog`](random_frog_select.md) | `n4m.feature_selection.wrapper.random_frog` | `n4m.feature_selection.wrapper` | C, ref |
-| [`randomization`](randomization_select.md) | `n4m.feature_selection.wrapper.randomization` | `n4m.feature_selection.wrapper` | C, ref |
+| [`randomization`](randomization_select.md) | `n4m.feature_selection.wrapper.randomization` | `n4m.feature_selection.wrapper` | C |
 | [`rep`](rep_select.md) | `n4m.feature_selection.wrapper.rep` | `n4m.feature_selection.wrapper` | C, ref |
-| [`scars`](scars_select.md) | `n4m.feature_selection.wrapper.scars` | `n4m.feature_selection.wrapper` | C, ref |
+| [`scars`](scars_select.md) | `n4m.feature_selection.wrapper.scars` | `n4m.feature_selection.wrapper` | C |
 | [`shaving`](shaving_select.md) | `n4m.feature_selection.wrapper.shaving` | `n4m.feature_selection.wrapper` | C, ref |
 | [`sipls`](sipls_select.md) | `n4m.feature_selection.wrapper.sipls` | `n4m.feature_selection.wrapper` | C, ref |
 | [`spa`](spa_select.md) | `n4m.feature_selection.wrapper.spa` | `n4m.feature_selection.wrapper` | C, ref |
-| [`st`](st_select.md) | `n4m.feature_selection.wrapper.st` | `n4m.feature_selection.wrapper` | C, ref |
+| [`st`](st_select.md) | `n4m.feature_selection.wrapper.st` | `n4m.feature_selection.wrapper` | C |
 | [`stability`](stability_select.md) | `n4m.feature_selection.wrapper.stability` | `n4m.feature_selection.wrapper` | C, ref |
 | [`swpa_pls`](selection_swpa_pls.md) | `n4m.feature_selection.wrapper.swpa_pls` | `n4m.feature_selection.wrapper` | ref |
 | [`t2`](t2_select.md) | `n4m.feature_selection.wrapper.t2` | `n4m.feature_selection.wrapper` | C, ref |
@@ -520,25 +520,25 @@ wvc_threshold_select
 | [`kbins_stratified`](split_kbins_stratified.md) | `n4m.model_selection.splitters.kbins_stratified` | `n4m.model_selection.splitters` | C |
 | [`kennard_stone`](split_kennard_stone.md) | `n4m.model_selection.splitters.kennard_stone` | `n4m.model_selection.splitters` | C |
 | [`kmeans`](split_kmeans.md) | `n4m.model_selection.splitters.kmeans` | `n4m.model_selection.splitters` | C |
-| [`spxy`](split_spxy.md) | `n4m.model_selection.splitters.spxy` | `n4m.model_selection.splitters` | C |
+| [`spxy`](split_spxy.md) | `n4m.model_selection.splitters.spxy` | `n4m.model_selection.splitters` | C, ref |
 | [`spxy_fold`](split_spxy_fold.md) | `n4m.model_selection.splitters.spxy_fold` | `n4m.model_selection.splitters` | C |
 | [`spxy_g_fold`](split_spxy_g_fold.md) | `n4m.model_selection.splitters.spxy_g_fold` | `n4m.model_selection.splitters` | C |
 | [`systematic_circular`](split_systematic_circular.md) | `n4m.model_selection.splitters.systematic_circular` | `n4m.model_selection.splitters` | C |
-| [`sweep`](utilities_sweep.md) | `n4m.model_selection.sweep.sweep` | `n4m.model_selection.sweep` | C, Py |
+| [`sweep`](utilities_sweep.md) | `n4m.model_selection.sweep.sweep` | `n4m.model_selection.sweep` | C, Py, ref |
 
 ## domain_adaptation — calibration transfer / standardization
 
 | Method | Fully-qualified name | Namespace | Refs |
 |--------|----------------------|-----------|------|
-| [`di_pls`](di_pls.md) | `n4m.domain_adaptation.invariant.di_pls` | `n4m.domain_adaptation.invariant` | C |
+| [`di_pls`](di_pls.md) | `n4m.domain_adaptation.invariant.di_pls` | `n4m.domain_adaptation.invariant` | C, ref |
 | [`transfer_metrics`](utilities_transfer_metrics.md) | `n4m.domain_adaptation.metrics.transfer_metrics` | `n4m.domain_adaptation.metrics` | C |
-| [`epo`](pp_epo.md) | `n4m.domain_adaptation.orthogonalization.epo` | `n4m.domain_adaptation.orthogonalization` | C |
-| [`direct_standardization`](pp_direct_standardization.md) | `n4m.domain_adaptation.standardization.direct_standardization` | `n4m.domain_adaptation.standardization` | C |
+| [`epo`](pp_epo.md) | `n4m.domain_adaptation.orthogonalization.epo` | `n4m.domain_adaptation.orthogonalization` | C, ref |
+| [`direct_standardization`](pp_direct_standardization.md) | `n4m.domain_adaptation.standardization.direct_standardization` | `n4m.domain_adaptation.standardization` | C, ref |
 | [`ds`](ds.md) | `n4m.domain_adaptation.standardization.ds` | `n4m.domain_adaptation.standardization` | C, ref |
 | [`pds`](pds.md) | `n4m.domain_adaptation.standardization.pds` | `n4m.domain_adaptation.standardization` | C, ref |
-| [`piecewise_direct_standardization`](pp_piecewise_direct_standardization.md) | `n4m.domain_adaptation.standardization.piecewise_direct_standardization` | `n4m.domain_adaptation.standardization` | C |
+| [`piecewise_direct_standardization`](pp_piecewise_direct_standardization.md) | `n4m.domain_adaptation.standardization.piecewise_direct_standardization` | `n4m.domain_adaptation.standardization` | C, ref |
 | [`robust_direct_standardization`](pp_robust_direct_standardization.md) | `n4m.domain_adaptation.standardization.robust_direct_standardization` | `n4m.domain_adaptation.standardization` | C |
-| [`slope_bias`](pp_slope_bias.md) | `n4m.domain_adaptation.standardization.slope_bias` | `n4m.domain_adaptation.standardization` | C |
+| [`slope_bias`](pp_slope_bias.md) | `n4m.domain_adaptation.standardization.slope_bias` | `n4m.domain_adaptation.standardization` | C, ref |
 
 ## outlier_detection — sample-level screeners + Q/T²
 
@@ -546,11 +546,11 @@ wvc_threshold_select
 |--------|----------------------|-----------|------|
 | [`composite`](filter_composite.md) | `n4m.outlier_detection.composite` | `n4m.outlier_detection` | C |
 | [`high_leverage`](filter_leverage.md) | `n4m.outlier_detection.high_leverage` | `n4m.outlier_detection` | C |
-| [`hotelling_t2`](utilities_hotelling_t2.md) | `n4m.outlier_detection.hotelling_t2` | `n4m.outlier_detection` | C |
-| [`q_residuals`](utilities_q_residuals.md) | `n4m.outlier_detection.q_residuals` | `n4m.outlier_detection` | C |
+| [`hotelling_t2`](utilities_hotelling_t2.md) | `n4m.outlier_detection.hotelling_t2` | `n4m.outlier_detection` | C, ref |
+| [`q_residuals`](utilities_q_residuals.md) | `n4m.outlier_detection.q_residuals` | `n4m.outlier_detection` | C, ref |
 | [`spectral_quality`](filter_quality.md) | `n4m.outlier_detection.spectral_quality` | `n4m.outlier_detection` | C |
-| [`x_outlier`](filter_x_outlier.md) | `n4m.outlier_detection.x_outlier` | `n4m.outlier_detection` | C |
-| [`y_outlier`](filter_y_outlier.md) | `n4m.outlier_detection.y_outlier` | `n4m.outlier_detection` | C |
+| [`x_outlier`](filter_x_outlier.md) | `n4m.outlier_detection.x_outlier` | `n4m.outlier_detection` | C, ref |
+| [`y_outlier`](filter_y_outlier.md) | `n4m.outlier_detection.y_outlier` | `n4m.outlier_detection` | C, ref |
 
 ## ensemble — bagging / boosting / stacking / AOM blenders
 
@@ -558,14 +558,14 @@ wvc_threshold_select
 |--------|----------------------|-----------|------|
 | [`aom_operator_pls_stack`](aom_operator_pls_stack.md) | `n4m.ensemble.aom_operator_pls_stack` | `n4m.ensemble` | C, Py |
 | [`aom_ridge_blender`](aom_ridge_blender.md) | `n4m.ensemble.aom_ridge_blender` | `n4m.ensemble` | C, Py |
-| [`bagging_pls`](bagging_pls.md) | `n4m.ensemble.bagging_pls` | `n4m.ensemble` | C |
+| [`bagging_pls`](bagging_pls.md) | `n4m.ensemble.bagging_pls` | `n4m.ensemble` | C, ref |
 | [`boosting_pls`](boosting_pls.md) | `n4m.ensemble.boosting_pls` | `n4m.ensemble` | C |
 | [`componentwise_boosting`](models_ensembles_componentwise_boosting.md) | `n4m.ensemble.componentwise_boosting` | `n4m.ensemble` | ref |
 | [`linear_ridge_grid`](aom_pop_linear_ridge_grid.md) | `n4m.ensemble.linear_ridge_grid` | `n4m.ensemble` | Py |
 | [`linear_ridge_stack`](aom_pop_linear_ridge_stack.md) | `n4m.ensemble.linear_ridge_stack` | `n4m.ensemble` | Py |
 | [`linear_stack_compress`](aom_pop_linear_stack_compress.md) | `n4m.ensemble.linear_stack_compress` | `n4m.ensemble` | C, Py |
 | [`moment_stack`](models_ensembles_moment_stack.md) | `n4m.ensemble.moment_stack` | `n4m.ensemble` | Py |
-| [`random_subspace_pls`](random_subspace_pls.md) | `n4m.ensemble.random_subspace_pls` | `n4m.ensemble` | C |
+| [`random_subspace_pls`](random_subspace_pls.md) | `n4m.ensemble.random_subspace_pls` | `n4m.ensemble` | C, ref |
 
 ## compose — AOM operator superblocks
 
@@ -581,15 +581,15 @@ wvc_threshold_select
 
 | Method | Fully-qualified name | Namespace | Refs |
 |--------|----------------------|-----------|------|
-| [`adjusted_rand_index`](diagnostics_adjusted_rand_index.md) | `n4m.metrics.clustering.adjusted_rand_index` | `n4m.metrics.clustering` | C |
+| [`adjusted_rand_index`](diagnostics_adjusted_rand_index.md) | `n4m.metrics.clustering.adjusted_rand_index` | `n4m.metrics.clustering` | C, ref |
 | [`pls_diagnostics`](diagnostics_pls_diagnostics.md) | `n4m.metrics.diagnostics.pls_diagnostics` | `n4m.metrics.diagnostics` | C, ref |
 | [`pls_monitoring`](pls_monitoring.md) | `n4m.metrics.diagnostics.pls_monitoring` | `n4m.metrics.diagnostics` | C, ref |
 | [`bh_adjust`](diagnostics_bh_adjust.md) | `n4m.metrics.multiple_testing.bh_adjust` | `n4m.metrics.multiple_testing` | C, ref |
 | [`holm_adjust`](diagnostics_holm_adjust.md) | `n4m.metrics.multiple_testing.holm_adjust` | `n4m.metrics.multiple_testing` | C, ref |
 | [`qualification`](diagnostics_preflight_qualification.md) | `n4m.metrics.preflight.qualification` | `n4m.metrics.preflight` | C, Py |
 | [`approximate_press`](approximate_press.md) | `n4m.metrics.scoring.approximate_press` | `n4m.metrics.scoring` | C |
-| [`one_se_rule`](one_se_rule.md) | `n4m.metrics.scoring.one_se_rule` | `n4m.metrics.scoring` | C |
-| [`regression_metrics`](diagnostics_regression_metrics.md) | `n4m.metrics.scoring.regression_metrics` | `n4m.metrics.scoring` | C |
+| [`one_se_rule`](one_se_rule.md) | `n4m.metrics.scoring.one_se_rule` | `n4m.metrics.scoring` | C, ref |
+| [`regression_metrics`](diagnostics_regression_metrics.md) | `n4m.metrics.scoring.regression_metrics` | `n4m.metrics.scoring` | C, ref |
 | [`correlation_test`](diagnostics_correlation_test.md) | `n4m.metrics.statistics.correlation_test` | `n4m.metrics.statistics` | C |
 | [`factor_association_exact`](diagnostics_factor_association_exact.md) | `n4m.metrics.statistics.factor_association_exact` | `n4m.metrics.statistics` | C |
 
@@ -598,7 +598,7 @@ wvc_threshold_select
 | Method | Fully-qualified name | Namespace | Refs |
 |--------|----------------------|-----------|------|
 | [`flexible_pca`](pp_flex_pca.md) | `n4m.decomposition.flexible_pca` | `n4m.decomposition` | C |
-| [`flexible_svd`](pp_flex_svd.md) | `n4m.decomposition.flexible_svd` | `n4m.decomposition` | C |
+| [`flexible_svd`](pp_flex_svd.md) | `n4m.decomposition.flexible_svd` | `n4m.decomposition` | C, ref |
 | [`spectral_encoding`](preprocessing_feature_selection_spectral_encoding.md) | `n4m.decomposition.spectral_encoding` | `n4m.decomposition` | C, Py |
 
 ## lowlevel — sufficient-statistics substrate
@@ -612,7 +612,7 @@ wvc_threshold_select
 | Method | Fully-qualified name | Namespace | Refs |
 |--------|----------------------|-----------|------|
 | [`hdbscan`](diagnostics_hdbscan.md) | `n4m.cluster.hdbscan` | `n4m.cluster` | C, Py, ref |
-| [`jaccard_matrix`](diagnostics_cluster_jaccard_matrix.md) | `n4m.cluster.jaccard_matrix` | `n4m.cluster` | C |
+| [`jaccard_matrix`](diagnostics_cluster_jaccard_matrix.md) | `n4m.cluster.jaccard_matrix` | `n4m.cluster` | C, ref |
 
 ## component_analysis
 
@@ -627,7 +627,7 @@ wvc_threshold_select
 | Method | Fully-qualified name | Namespace | Refs |
 |--------|----------------------|-----------|------|
 | [`local_density`](diagnostics_local_density.md) | `n4m.diagnostics.local_density` | `n4m.diagnostics` | Py, ref |
-| [`pca_reference_qc`](diagnostics_pca_reference_qc.md) | `n4m.diagnostics.pca_reference_qc` | `n4m.diagnostics` | Py |
+| [`pca_reference_qc`](diagnostics_pca_reference_qc.md) | `n4m.diagnostics.pca_reference_qc` | `n4m.diagnostics` | Py, ref |
 | [`spectral_events_qc`](diagnostics_spectral_events_qc.md) | `n4m.diagnostics.spectral_events_qc` | `n4m.diagnostics` | Py |
 | [`spectral_noise_proxy`](diagnostics_spectral_noise_proxy.md) | `n4m.diagnostics.spectral_noise_proxy` | `n4m.diagnostics` | Py |
 | [`spectral_population_events_qc`](diagnostics_spectral_population_events_qc.md) | `n4m.diagnostics.spectral_population_events_qc` | `n4m.diagnostics` | Py |
@@ -638,7 +638,7 @@ wvc_threshold_select
 | Method | Fully-qualified name | Namespace | Refs |
 |--------|----------------------|-----------|------|
 | [`linear_shap`](diagnostics_explain_linear_shap.md) | `n4m.explain.linear_shap` | `n4m.explain` | C, Py, ref |
-| [`model_agnostic`](diagnostics_explain_model_agnostic.md) | `n4m.explain.model_agnostic` | `n4m.explain` | C, Py |
+| [`model_agnostic`](diagnostics_explain_model_agnostic.md) | `n4m.explain.model_agnostic` | `n4m.explain` | C, Py, ref |
 | [`tree_shap`](diagnostics_explain_tree_shap.md) | `n4m.explain.tree_shap` | `n4m.explain` | C, Py |
 
 ## optimize
@@ -658,12 +658,12 @@ wvc_threshold_select
 
 | Method | Fully-qualified name | Namespace | Refs |
 |--------|----------------------|-----------|------|
-| [`energy_distance`](diagnostics_energy_distance.md) | `n4m.stats.energy_distance` | `n4m.stats` | C, Py |
-| [`group_means`](diagnostics_group_means.md) | `n4m.stats.group_means` | `n4m.stats` | C |
+| [`energy_distance`](diagnostics_energy_distance.md) | `n4m.stats.energy_distance` | `n4m.stats` | C, Py, ref |
+| [`group_means`](diagnostics_group_means.md) | `n4m.stats.group_means` | `n4m.stats` | C, ref |
 | [`pca_monitor`](diagnostics_pca_monitor.md) | `n4m.stats.pca_monitor` | `n4m.stats` | C, Py |
 | [`permanova`](diagnostics_permanova.md) | `n4m.stats.permanova` | `n4m.stats` | C, Py |
-| [`permdisp`](diagnostics_permdisp.md) | `n4m.stats.permdisp` | `n4m.stats` | C, Py |
-| [`regression_scores`](diagnostics_regression_scores.md) | `n4m.stats.regression_scores` | `n4m.stats` | C |
+| [`permdisp`](diagnostics_permdisp.md) | `n4m.stats.permdisp` | `n4m.stats` | C, Py, ref |
+| [`regression_scores`](diagnostics_regression_scores.md) | `n4m.stats.regression_scores` | `n4m.stats` | C, ref |
 | [`one_way_reml`](diagnostics_variance_components.md) | `n4m.stats.variance_components.one_way_reml` | `n4m.stats.variance_components` | C, Py, ref |
 
 ## utilities

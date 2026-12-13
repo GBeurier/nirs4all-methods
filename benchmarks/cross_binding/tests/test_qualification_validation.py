@@ -100,7 +100,8 @@ def test_structural_errors_are_unconditional_failures(status, expected, metadata
     assert scored["validation"]["rule"] == "output-contract"
 
 
-def test_kernel_warning_checks_the_fold_arrays_in_absolute_units():
+def test_retired_kernel_warning_cannot_qualify_the_old_reference():
+
     method = "models.pls.kernel"
     native = {"role": "native", "output": {"folds": [{"sample_ids": ["one"], "values": [1.0]}]}}
     reference = {
@@ -113,14 +114,23 @@ def test_kernel_warning_checks_the_fold_arrays_in_absolute_units():
     def check():
         return qualified_edge(incoming, native, reference, method=method, profile="kernel_pls-wide-sigmoid-v1")
 
-    assert check()["status"] == "warning"
+    assert check()["status"] == "fail"
     reference["output"]["folds"][0]["values"] = [1.0 + 1.2e-9]
     assert check()["status"] == "fail"
     reference["output"]["folds"][0]["sample_ids"] = ["different"]
     assert check()["validation"]["rule"] == "output-contract"
 
 
-def test_warning_requires_a_matching_scope_and_a_measured_delta_inside_the_bound():
+def test_warning_requires_a_matching_scope_and_a_measured_delta_inside_the_bound(monkeypatch):
+    from benchmarks.cross_binding import reference_model
+
+    monkeypatch.setattr(reference_model, "declaration", lambda method: {
+        "justified_warnings": [{
+            "id": "test-reviewed-stop", "reference_id": "r-jico",
+            "profiles": ["45x8-seed123-alpha0.9-k2"],
+            "metrics": ["predictions"], "max_abs_diff": 3.25e-10,
+        }],
+    })
     left = {"role": "native", "output": {"values": [1.0, 1.0]}}
     right = {
         "role": "reference", "reference_role": "primary", "reference_id": "r-jico",
@@ -134,7 +144,7 @@ def test_warning_requires_a_matching_scope_and_a_measured_delta_inside_the_bound
     case = "45x8-seed123-alpha0.9-k2"
     result = check(case)
     assert result["status"] == "warning"
-    assert result["validation"]["justified_warning"]["id"] == "jico-newton-stopping"
+    assert result["validation"]["justified_warning"]["id"] == "test-reviewed-stop"
     assert not result["validation"]["within_budget"]
     assert check("unreviewed-profile")["status"] == "fail"
     right["output"]["values"][0] = 1.0 + 3.5e-10

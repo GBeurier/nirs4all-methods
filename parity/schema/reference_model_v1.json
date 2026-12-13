@@ -90,6 +90,12 @@
             "system": {"const": "vsn-weighted-gram"},
             "weights": {"const": "effective"}
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["system"],
+          "properties": {"system": {"const": "beads-reference-normal"}}
         }
       ]
     },

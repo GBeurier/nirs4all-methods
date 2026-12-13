@@ -8,7 +8,7 @@ _Namespace_: **`n4m.outlier_detection`** · _Fully-qualified_: `n4m.outlier_dete
 
 **Python (verified public re-export):** `from n4m.outlier_detection import q_residuals`
 
-**Signature:** [`q_residuals(X, n_components: int = 5, alpha: float = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L10749)
+**Signature:** [`q_residuals(X, n_components: int = 5, alpha: float = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L10752)
 
 **R:** no current source-verified entry point was found for this catalog method.
 
@@ -48,7 +48,6 @@ The implementation requires `rows >= cols` and fits/scores the same matrix. When
 
 https://doi.org/10.1080/00401706.1979.10489779; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/q_residuals.c
 
-
 ## Qualification
 
 Primary reference: specProc::q_residuals 0.9.0.
@@ -60,7 +59,6 @@ Per-row squared reconstruction errors and the Jackson–Mudholkar limit.
 
 3 CLI fixtures passed (maximum absolute difference 6.395e-14, maximum relative difference 4.869e-15 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
 `benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
-
 
 
 _See also_: [methods index](index.md).

@@ -8,7 +8,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.spectr
 
 **Python (verified public re-export):** `from n4m.roles import SpectralReferenceQc`
 
-**Signature:** [`SpectralReferenceQc(*, valid_mask = (), reference_mode = 'dataset_mean', reference_valid_mask = ())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2582)
+**Signature:** [`SpectralReferenceQc(*, valid_mask = (), reference_mode = 'dataset_mean', reference_valid_mask = ())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2671)
 
 **R (source-verified):** [`n4m_spectral_reference_qc(valid_mask = c(), reference_mode = "dataset_mean", reference_valid_mask = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 
@@ -61,7 +61,6 @@ For x=2+3r the fit recovers offset 2, gain 3 and zero residual RMS. The angle of
 
 Exact discrete results and the declared floating-point budget.
 `bindings/python/tests/test_s17b_analytic_witnesses.py:test_exact_affine_spectral_reference`
-
 
 ## Catalog note
 

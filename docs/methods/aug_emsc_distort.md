@@ -65,7 +65,6 @@ The ABI-2 implementation is the `n4m_augmentation_emsc_distort_*` lifecycle in l
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/scattering/emsc_distort.h; https://doi.org/10.1016/0731-7085(91)80188-F
 
-
 ## Qualification
 
 No published implementation verified.

@@ -26,13 +26,11 @@ ARCHIVED_CASES = {
         "multiclass_holdout_v1-1735", "multiclass_holdout_v1-1799",
     ],
     "models.classification.pls_qda": ["multiclass_holdout_v1-1735", "multiclass_holdout_v1-1799"],
-    "models.sparse.sparse_pls_da": [
-        "sparse_argmax_holdout_v1-63x12", "sparse_argmax_holdout_v1-44x28",
-    ],
+    "models.sparse.sparse_pls_da": [],
 }
 
 
-def test_cohort_is_the_eight_archived_sdk_cases():
+def test_cohort_contains_only_supported_archived_sdk_cases():
     assert {
         method: [case_id(case) for case in scenarios(method)] for method in CLASSIFIERS
     } == ARCHIVED_CASES
@@ -46,7 +44,6 @@ def test_cohort_is_the_eight_archived_sdk_cases():
          ("decision_scores", "prediction_probabilities")),
         ("models.classification.pls_qda", "prediction_probabilities",
          ("decision_scores", "prediction_probabilities")),
-        ("models.sparse.sparse_pls_da", "prediction_labels", ("decision_scores",)),
     ],
 )
 def test_binding_fields_come_from_the_native_manifest(method, declared, fields):
@@ -58,6 +55,10 @@ def test_binding_fields_come_from_the_native_manifest(method, declared, fields):
     assert reference["pipeline"][1]["observation"] == declared
     assert binding["pipeline"][1]["operator"] == f"n4m.roles.{CLASSIFIERS[method].__name__}"
     assert exposed_fields(method) == fields
+
+
+def test_sparse_pls_da_exposes_decision_scores_independently_of_the_archive():
+    assert exposed_fields("models.sparse.sparse_pls_da") == ("decision_scores",)
 
 
 def test_inputs_keep_class_codes_and_disjoint_identities():

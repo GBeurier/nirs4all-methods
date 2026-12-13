@@ -137,6 +137,7 @@ _DETERMINISTIC_SELECTOR_PAGES = {
 _METHOD_ARTICLE_PAGES = {
     "di_pls": "models.transfer.di_pls",
     "mb_pls": "models.multiblock.mb_pls",
+    "models_ensembles_componentwise_boosting": "models.ensembles.componentwise_boosting",
     "models_pls_kernel_rosipal_trejo": "models.pls.kernel_rosipal_trejo",
     "diagnostics_pls_diagnostics": "diagnostics.pls_diagnostics",
     "pls_monitoring": "diagnostics.pls_monitoring",
@@ -271,7 +272,7 @@ def scientific_content() -> dict[str, dict[str, str]]:
             "paper": authored.get("references", legacy["paper"]),
             "principle": authored["principle"] + "\n\n" + authored["mathematics"],
             "use_cases": authored["purpose"] + "\n\n" + authored["when_to_use"],
-            "limitations": authored["validation"],
+            "limitations": authored.get("validation", legacy["limitations"]),
             "implementation": "\n\n".join(block for block in implementation if block),
         }
     return validate_scientific_records(merged)
@@ -1600,20 +1601,6 @@ def render_catalog_stub_page(method: dict, science: dict[str, str],
                              public_api: Any, r_public_api: Any,
                              matlab_public_api: Any) -> str:
     """Render a full catalog page when no legacy registry page exists."""
-    if method["method_id"] == "models.ensembles.componentwise_boosting":
-        authored = article(method["method_id"])
-        return "\n\n".join((
-            "# `componentwise_boosting` — Componentwise L2 boosting",
-            "## Purpose", authored["purpose"],
-            "## When to use", authored["when_to_use"],
-            "## Principle", authored["principle"],
-            "## Mathematics", authored["mathematics"],
-            "## Parameters", parameter_table(method, authored["parameters"]),
-            "## Bibliographic source", authored["references"],
-            "\n".join(catalog_qualification(method)),
-            "## API and bindings", authored["interface_notes"],
-            "_See also_: [methods index](index.md).",
-        )) + "\n"
     leaf = method["leaf"]
     fq = method["fq_name"]
     ns = method["namespace"]
@@ -1664,11 +1651,15 @@ def render_catalog_stub_page(method: dict, science: dict[str, str],
             "cpp/include/n4m/estimator.h); Rust uses `Procedure::run`.\n"
         )
     elif method["method_id"] in {
-        "preprocessing.scatter.vsn", "preprocessing.scatter.correlation_weighted_snv"
+        "preprocessing.scatter.vsn", "preprocessing.scatter.correlation_weighted_snv",
+        "models.ensembles.componentwise_boosting",
     }:
         authored = article(method["method_id"])
         parts.append("### Parameters\n")
         parts.append(parameter_table(method, authored["parameters"]) + "\n")
+        if authored.get("interface_notes"):
+            parts.append("### Generic estimator API\n")
+            parts.append(authored["interface_notes"] + "\n")
     else:
         parts.append(render_cross_binding_surfaces(
             cross_bindings_for_catalog(method, r_public_api, matlab_public_api)))
@@ -2634,6 +2625,7 @@ def main() -> None:
         label = title_line.partition(" — ")[2].replace("`", "").strip()
         if not label or label.startswith("n4m."):
             label = mid.rsplit(".", 1)[-1].replace("_", " ")
+        label = article(mid).get("title") or label
         entry = {"id": mid, "family": m["category"], "page": page, "name": label}
         seed_params = [param["name"] for param in (m.get("estimator") or {}).get("params", [])
                        if param["name"] in {"seed", "random_seed", "random_state"}]

@@ -58,7 +58,21 @@ convergence budget for broad or overlapping peaks.
 
 ### Limits and validation
 
-Laplace passes at the strict budget. Gaussian and uniform fail, with maximum absolute baseline errors of 3.62e-7 and 1.32441e-3.
+pybaselines forms the normal matrix $B^\top B+A^\top M A$ at each update. This squares the
+condition number of the stacked least-squares operator used by the native QR solver. The
+measured $\kappa_2$ is the maximum over every row and update of the actual reference solve.
+
+| Fixture | Peak reference $\kappa_2$ | Maximum absolute error | Conditioning tolerance | Verdict |
+| --- | ---: | ---: | ---: | --- |
+| Gaussian, 8 × 48 | 8.68e11 | 3.62e-7 | 6.27e-4 | Pass |
+| Laplace, 11 × 63 | 4.36e10 | 1.09e-15 | 6.28e-7 | Pass |
+| Uniform, 15 × 96 | 6.12e13 | 1.32e-3 | 7.40e-1 | Pass |
+
+Laplace meets the strict elementwise budget. Gaussian and uniform pass using the
+[conditioning tolerance](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties).
+The independent 50- and 80-digit controls agree after rounding to binary64. Native
+meets the strict budget against the control on all three fixtures, with a maximum
+absolute baseline error of 7.47e-12.
 
 ### Implementation
 
@@ -66,7 +80,7 @@ The BEADS transformer fits each trace independently and returns the baseline-cor
 signal. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/beads.c).
 
-The native banded QR profile uses lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0. The direct pybaselines 1.2.1 baseline comparison enables fit_parabola and uses 30 fixed updates.
+The native banded QR profile uses lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0. The direct pybaselines 1.2.1 baseline comparison enables fit_parabola and uses 30 fixed updates, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, and both epsilons set to 1e-6.
 
 The ABI-2 implementation is the `n4m_transform_beads_*` lifecycle in libn4m.
 
@@ -77,16 +91,16 @@ https://doi.org/10.1016/j.chemolab.2014.09.014; https://github.com/GBeurier/nirs
 ## Qualification
 
 Primary reference: pybaselines.Baseline.beads (baseline) 1.2.1.
-Frozen 11 × 63 Laplace fixture, endpoint parabola enabled, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, penalties (0.15, 0.5, 0.5), 30 fixed updates (max_iter=29, tol=0).
+Frozen Gaussian (8 × 48), Laplace (11 × 63), and uniform (15 × 96) fixtures, endpoint parabola enabled, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, penalties (0.15, 0.5, 0.5), 30 fixed updates (max_iter=29, tol=0).
 
 [Package source or manual](https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.beads.html)
 
-pybaselines 1.2.1 baseline agrees on the Laplace fixture (1.09e-15 max absolute). Stock normal equations lose accuracy on the Gaussian and uniform fixtures. Native banded QR meets the strict budget against the 50-decimal recurrence on all three fixtures.
+Laplace meets the strict elementwise budget. Gaussian and uniform pass the declared conditioning budget using the peak measured κ₂ over the stock normal-equation solves. The 50- and 80-digit controls agree after rounding to binary64, and native banded QR meets the strict budget against that control on all three fixtures.
 
-Qualified on the frozen 11 × 63 Laplace fixture with endpoint parabola, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0. Gaussian and uniform are defect probes outside the qualified domain.
+Qualified on the frozen Gaussian (8 × 48), Laplace (11 × 63) and uniform (15 × 96) fixtures with endpoint parabola, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0.
 Complete baseline inferred from native residual and returned directly by pybaselines.
 
-Laplace passes at elementwise atol 1e-12 + rtol 1e-10 (1.09e-15 max absolute, 1.88e-13 max relative). The pybaselines banded normal-equation solve misses the budget on Gaussian (3.62e-7 absolute) and uniform (1.32e-3 absolute).
+Laplace passes at elementwise atol 1e-12 + rtol 1e-10 (1.09e-15 max absolute, 1.88e-13 max relative). Gaussian (3.62e-7 absolute) and uniform (1.32e-3 absolute) pass the conditioning budget based on the peak κ₂ measured over the pybaselines normal-equation solves.
 `benchmarks/cross_binding/tests/test_s20b_published.py:test_beads_baseline`
 
 

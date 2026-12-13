@@ -92,7 +92,7 @@ Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 
 from n4m.roles import MBPLS
 ```
 
-Source signature: `MBPLS(*, n_components = 2, block_weighting = 'sqrt_width', solver = 'nipals')` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3347)).
+Source signature: `MBPLS(*, n_components = 2, block_weighting = 'sqrt_width', solver = 'nipals')` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3354)).
 
 **R (source-verified):** [`mb_pls(formula, data, ncomp = 2L, block_sizes, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_methods.R).
 

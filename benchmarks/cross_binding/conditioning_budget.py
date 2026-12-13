@@ -154,6 +154,15 @@ def conditioning_budget(
                 method, declaration, inputs, actual, reference, a.shape
             )
         )
+    elif declaration["system"] == "beads-reference-normal":
+        kappa = reference.get("normal_system_kappa_2")
+        if isinstance(kappa, (int, float)) and kappa >= 1:
+            result.update(
+                kappa=kappa,
+                kappa_method="exact",
+                kappa_source="reference_normal_matrix",
+                weights_source="reference-iterates",
+            )
 
     kappa = result["kappa"]
     if kappa is None:

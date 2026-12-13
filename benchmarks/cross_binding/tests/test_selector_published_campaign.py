@@ -16,7 +16,7 @@ TIMING = {
 
 def artifact():
     cell = {
-        "method": "selection.bipls",
+        "method": "selection.spa",
         "data": {"seed": 400, "shape": [30, 20]},
         "parameters": NATIVE,
         "timing": TIMING,
@@ -32,7 +32,7 @@ def artifact():
             {
                 **cell,
                 "id": "primary",
-                "reference": "iToolbox bipls.m",
+                "reference": "octave::spa.m (stock)",
                 "status": "pass",
                 "uses_draws": True,
                 "outputs": {
@@ -46,7 +46,7 @@ def artifact():
             {
                 **cell,
                 "id": "secondary",
-                "reference": "mdatools::ipls(backward) (secondary)",
+                "reference": "plsVarSel::spa_pls",
                 "status": "measured",
                 "uses_draws": False,
                 "reference_versions": {"mdatools": "0.15.0"},
@@ -66,14 +66,14 @@ def test_scope_carries_primary_parity_secondary_measurement_and_clocks():
     assert clocks == {
         "cli-cpp-dev-release": 0.5,
         "cli-reference": 35.0,
-        "cli-secondary-r-mdatools-bipls": 10.0,
+        "cli-secondary-r-plsvarsel-spa": 10.0,
     }
     scope = project_scope(json.loads(json.dumps(case)), validate_outputs=True)
     rows = {(row["relation"], row["metric"]): row for row in scope["comparisons"]}
     assert rows["primary", "Selected column differences"]["status"] == "pass"
     assert rows["primary", "rmsecv_by_step absolute error"]["status"] == "pass"
     secondary = rows["secondary", "Selected column differences"]
-    assert (secondary["status"], secondary["consistency"]) == ("fail", "unchecked")
+    assert (secondary["status"], secondary["consistency"]) == ("fail", "consistent")
     assert all(
         row["timing_paired"]
         for row in scope["comparisons"]
@@ -81,8 +81,8 @@ def test_scope_carries_primary_parity_secondary_measurement_and_clocks():
     )
     roles = {ref["id"]: ref["role"] for ref in scope["references"]}
     assert roles == {
-        "matlab-itoolbox-bipls": "primary",
-        "r-mdatools-bipls": "secondary",
+        "octave-spa-gui": "primary",
+        "r-plsvarsel-spa": "secondary",
     }
 
 

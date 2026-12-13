@@ -104,7 +104,7 @@ def test_enabled_profiles_require_every_case_once(tmp_path, method, cases, case)
             props = ElementTree.SubElement(test, "properties")
             ElementTree.SubElement(props, "property", name="n4m_case", value=json.dumps({
                 "label": case_id,
-                "reference": {"name": "statsmodels", "language": "Python", "version": "0.14.6"},
+                "reference": {"name": "R lme4 lmer (bobyqa), vcov and summary", "language": "R", "version": "2.0.1"},
                 "metrics": [{"name": "Absolute error", "value": 0.0, "tolerance": 1e-10}],
             }))
         xml = tmp_path / "measured.xml"

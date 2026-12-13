@@ -102,6 +102,12 @@ def scopes(artifact: dict) -> dict[tuple, list[dict]]:
     for cell in artifact["cells"]:
         if cell["status"] not in ("pass", "fail"):
             continue
+        declared = reference_model.declaration(cell["method"])
+        identities = {
+            spec["id"] for spec in (declared["primary"], *declared["secondaries"]) if spec
+        }
+        if cell["reference_id"] not in identities:
+            continue
         if not cell.get("timing"):
             raise ValueError(f"{cell['id']}: run the harness with --time-repeats")
         key = (

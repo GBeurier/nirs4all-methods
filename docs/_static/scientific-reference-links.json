@@ -954,7 +954,7 @@
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp"
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp"
         }
       ],
       "page": "di_pls"
@@ -2056,12 +2056,20 @@
           "value": "10.1016/S0169-7439(98)00051-3"
         },
         {
+          "kind": "doi",
+          "value": "10.1021/ci960047x"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1002/1099-128X(200009/12)14:5/6%3C643::AID-CEM621%3E3.0.CO;2-E"
         },
         {
           "kind": "url",
           "value": "https://doi.org/10.1016/S0169-7439(98)00051-3"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1021/ci960047x"
         },
         {
           "kind": "url",
@@ -2531,6 +2539,27 @@
         }
       ],
       "page": "model_selection_relative_gain"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
+          "value": "10.1198/016214503000125"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1198/016214503000125"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/componentwise_boosting.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://jmlr.org/papers/v11/hothorn10a.html"
+        }
+      ],
+      "page": "models_ensembles_componentwise_boosting"
     },
     {
       "links": [
@@ -3110,6 +3139,10 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/arpls.c"
+        },
+        {
+          "kind": "url",
+          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_arpls"
@@ -3118,15 +3151,23 @@
       "links": [
         {
           "kind": "doi",
-          "value": "10.1039/C4AN01061B"
+          "value": "10.1021/ac034173t"
         },
         {
           "kind": "url",
-          "value": "https://doi.org/10.1039/C4AN01061B"
+          "value": "https://CRAN.R-project.org/package=baseline"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1021/ac034173t"
         },
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/asls.c"
+        },
+        {
+          "kind": "url",
+          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_asls"
@@ -3234,6 +3275,10 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/detrend.c"
+        },
+        {
+          "kind": "url",
+          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_detrend"
@@ -3245,16 +3290,16 @@
           "value": "10.1021/ac00023a016"
         },
         {
+          "kind": "doi",
+          "value": "10.1021/ac00023a016;https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1021/ac00023a016"
         },
         {
           "kind": "url",
-          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp"
-        },
-        {
-          "kind": "url",
-          "value": "https://pypi.org/project/pycaltransfer/"
+          "value": "https://doi.org/10.1021/ac00023a016;https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp"
         }
       ],
       "page": "pp_direct_standardization"
@@ -3443,6 +3488,10 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/iasls.c"
+        },
+        {
+          "kind": "url",
+          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_iasls"
@@ -3636,6 +3685,14 @@
         },
         {
           "kind": "url",
+          "value": "https://CRAN.R-project.org/package=pls"
+        },
+        {
+          "kind": "url",
+          "value": "https://CRAN.R-project.org/package=prospectr"
+        },
+        {
+          "kind": "url",
           "value": "https://doi.org/10.1366/0003702854248656"
         },
         {
@@ -3671,11 +3728,23 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1002/cem.695"
+        },
+        {
+          "kind": "doi",
           "value": "10.1016/S0169-7439(98)00109-9"
         },
         {
           "kind": "url",
+          "value": "https://doi.org/10.1002/cem.695"
+        },
+        {
+          "kind": "url",
           "value": "https://doi.org/10.1016/S0169-7439(98)00109-9"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/BiRG/pyopls"
         },
         {
           "kind": "url",
@@ -3700,8 +3769,24 @@
           "value": "10.1016/0169-7439(95)00074-7"
         },
         {
+          "kind": "doi",
+          "value": "10.1021/ac00023a016"
+        },
+        {
+          "kind": "doi",
+          "value": "10.1366/0003702924124808"
+        },
+        {
           "kind": "url",
           "value": "https://doi.org/10.1016/0169-7439(95)00074-7"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1021/ac00023a016"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1366/0003702924124808"
         },
         {
           "kind": "url",
@@ -3916,6 +4001,10 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/snip.c"
+        },
+        {
+          "kind": "url",
+          "value": "https://pypi.org/project/pybaselines/"
         }
       ],
       "page": "pp_snip"
@@ -3925,6 +4014,10 @@
         {
           "kind": "doi",
           "value": "10.1366/0003702894202201"
+        },
+        {
+          "kind": "url",
+          "value": "https://CRAN.R-project.org/package=prospectr"
         },
         {
           "kind": "url",
@@ -4460,6 +4553,48 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1007/s10822-010-9401-1"
+        },
+        {
+          "kind": "doi",
+          "value": "10.32614/CRAN.package.enpls"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1007/s10822-010-9401-1"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.32614/CRAN.package.enpls"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/enpls_selection.cpp"
+        }
+      ],
+      "page": "selection_enpls_fs"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
+          "value": "10.1007/s11306-010-0213-z"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1007/s11306-010-0213-z"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/swpa_selection.cpp"
+        }
+      ],
+      "page": "selection_swpa_pls"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
           "value": "10.1002/cem.3226"
         },
         {
@@ -4579,6 +4714,10 @@
           "value": "10.2202/1544-6115.1390"
         },
         {
+          "kind": "doi",
+          "value": "10.2202/1544-6115.1492"
+        },
+        {
           "kind": "url",
           "value": "https://CRAN.R-project.org/package=spls"
         },
@@ -4597,6 +4736,10 @@
         {
           "kind": "url",
           "value": "https://doi.org/10.2202/1544-6115.1390"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.2202/1544-6115.1492"
         },
         {
           "kind": "url",
@@ -5222,25 +5365,25 @@
   ],
   "schema": 1,
   "source_digests": {
-    "catalog/methods/selection.bipls.yaml": "998af350ae0d2ca4b3718cf818a5478bfad0b707f6844e3fe4a7390bd09118b9",
-    "catalog/methods/selection.interval_select.yaml": "633a17871f5e83f8738b7d176116024e4fa0f840c5953280c9d03ad6ed1469f0",
+    "catalog/methods/selection.bipls.yaml": "95eb8b348d990cd1d119b94473f714a93991de0bbdb395fcce85a2d60baecd69",
+    "catalog/methods/selection.interval_select.yaml": "72e026aed921f44744e8a11f2a8fffa4c1c1ed28ce98ac35797f07666065012b",
     "catalog/methods/selection.shaving.yaml": "675e26ed27f745edf176c12a605494043dfdcac7bc664c039507dae045469d78",
-    "catalog/methods/selection.sipls.yaml": "24cf2060b7b9f78a475af1d6f6660b0359a1652f9a5d83e7dc159ab68935c4ee",
-    "catalog/methods/selection.spa.yaml": "dcdaede7518f6c2d9dddc05400d32c2a17b84d0260cb87ff8c852d75a624ec64",
-    "catalog/methods/selection.t2.yaml": "7574751a0788b20c4e0e6ab6844c2e3bebb4ea0f1b88f060af093207b3f48481",
-    "catalog/methods/selection.variable_select.yaml": "47d5a5d0b84a06a0118c6917efc58285fcb32d0caed270c22208c08765415ab1",
-    "catalog/methods/selection.vip_spa.yaml": "cef02907c1c7c65b4f4325175561cdfdcf55373142541f88c579c979d66a1d59",
-    "catalog/methods/selection.wvc.yaml": "9887870ba6caf356dff5f5af8dcbabae00810482787d37777ad1b085dbdb1758",
+    "catalog/methods/selection.sipls.yaml": "f66bf0d1ffe1ba60187b9739f16b39331e1a1ce12a234c3dbc27c89655a5b68d",
+    "catalog/methods/selection.spa.yaml": "acde169f037feacb1ac46f3777e641ea8d49bce181448f00014663ca58730eae",
+    "catalog/methods/selection.t2.yaml": "7e9dab52f6c05a8a4249866b11f0e1f39342fb52e5c55b7eaaebd382edadfa3c",
+    "catalog/methods/selection.variable_select.yaml": "94abc511eb3577676a7292f46e792cc65fa253e16178ee9a5f43d89fe4a8c1ce",
+    "catalog/methods/selection.vip_spa.yaml": "c7e8b94d50cd0269b77dcd6cedcb0d84dca2f0fc89ea70375d5364119cc09be5",
+    "catalog/methods/selection.wvc.yaml": "317e0c92492d0090c2e2001f2075363ba9878647fff4f5d2a310d6bd1402f4d4",
     "catalog/methods/selection.wvc_threshold.yaml": "88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b",
-    "docs/_extras/method_articles/diagnostics.yaml": "2d1018b5105367b324824916964fb20eab0391ad43fe4eabfd221774c9d8e0dd",
-    "docs/_extras/method_articles/model_selection.yaml": "72132958e79c50bc1ee0dd00a7638aeebd735cabeb477f0e3230b7bd9e8abf50",
-    "docs/_extras/method_articles/models.yaml": "6503e61fc246c2a49b9d5c2953222f78a7355541e3e6163500e7fd9d4e36a1a4",
-    "docs/_extras/method_articles/preprocessing.yaml": "1d50a6bb9a0753951c4438004d77f26b747119f30810047f12c77bc9e3b44cb8",
-    "docs/_extras/method_articles/selection.yaml": "06da7967e384ca1d225940af15e888adb921cf611ed51c7aa983affde671637c",
-    "docs/_extras/methods_bibliography.py": "6fe06d9b187e5f6a98581776bd7d419d16a8d491c245880f34e821459cb9c063",
+    "docs/_extras/method_articles/diagnostics.yaml": "48f5990631220164c2d78ca8c78a585a91346cd5ba503ba8a1e83f7aeee4ba70",
+    "docs/_extras/method_articles/model_selection.yaml": "4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1",
+    "docs/_extras/method_articles/models.yaml": "41076160305c9f3b693f2c56f657f7a8fed2b9a3d5c329bbc130931c82e42cb7",
+    "docs/_extras/method_articles/preprocessing.yaml": "e41992d33a560b52e4c6541168115ea813a4bc04465ae9cd8e10292f63060262",
+    "docs/_extras/method_articles/selection.yaml": "cc2bf8ad1b43e8e0a59edf35bb78b5893520d6ab3ba25a7cb2e259eeeae803a7",
+    "docs/_extras/methods_bibliography.py": "84ce7cb17e85e1090f6eddb2342972277baa4d6fb75a7a7ec074fc422509b763",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
-    "docs/_extras/scientific_augmentation_filter_split.py": "1d9a1a7e574b588564edf51eeceae049472aea074deb3f7b338c25039822dd23",
-    "docs/_extras/scientific_legacy.py": "1d736a3ea6cda6f03adc13856cd235a1b88d163aae03c2075202c8cb2a064fa6",
-    "docs/_extras/scientific_remaining.py": "e4659b240117ee07969c93be20c2340280602d4c3ab81718fceb31056d762f0a"
+    "docs/_extras/scientific_augmentation_filter_split.py": "a4c7d3f197ba7accb94fbda05cf7671de3077ff7c24bfe2fee1f3d8907d9b8c7",
+    "docs/_extras/scientific_legacy.py": "aa40a1cf553a9b0cb49add0cac0253e83dc17aa69d858df04e3fd9dd34081272",
+    "docs/_extras/scientific_remaining.py": "9d6a28109c3166cb24104380257d498d5d39772a50666e8218ba5b18489a28cc"
   }
 }

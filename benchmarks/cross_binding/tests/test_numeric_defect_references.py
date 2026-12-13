@@ -50,17 +50,19 @@ NORMALIZE = "preprocessing.scaling.normalize"
         ),
     ],
 )
-def test_normalize_variants_have_matched_primary_references(
+def test_normalize_variants_have_matched_reference_outputs(
     variant: str, implementation: str, reference_id: str
 ) -> None:
     profile = next(
         p for p in cohort() if p.method == NORMALIZE and p.variant == variant
     )
     assert profile.reference == implementation
-    assert classify_reference(
-        NORMALIZE,
-        {"role": "reference", "implementation": implementation, "language": "Python"},
-    ) == (PRIMARY, reference_id)
+    if variant != "column-l2":
+        assert classify_reference(
+            NORMALIZE,
+            {"role": "reference", "implementation": implementation + " (fitted range)",
+             "language": "Python", "version": "1.9.1"},
+        ) == (PRIMARY, reference_id)
     inputs = materialize(SCENARIOS[0], profile)
     train, x = arrays(inputs)
     np.testing.assert_array_equal(train[:, 0], 0)

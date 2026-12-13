@@ -63,7 +63,6 @@ Mean ranks, Friedman chi-square statistic and p-value. Rating systems use separa
 3 CLI fixtures passed (maximum absolute difference 4.37e-17, maximum relative difference 2.908e-08 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
 `benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
 
-
 ## Catalog note
 
 Comparable-block rankings: Elo, L2 batch Bradley-Terry, pairwise TrueSkill1, pairwise Weng-Lin Bradley-Terry, mean ranks and tie-corrected complete-block Friedman chi-square approximation. Explicit missingness, connectivity, convergence and posterior approximation warnings. Comparison blocks are rows and candidates are columns. The generic procedure accepts an optional zero-or-one presence matrix in X_target with the same shape. Without it every score must be present. It returns the native candidates and summary matrices in the order documented in ranking.h. Friedman inference uses only complete blocks.

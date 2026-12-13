@@ -39,7 +39,7 @@ This is an internal local variant of Zhang et al.'s mixup (2018), arXiv:1710.094
 
 ### Mathematical principle
 
-Compute exact Euclidean neighbors in X. For each row choose uniformly among its `k_neighbors` nearest non-self rows, draw $\lambda_i\sim\operatorname{Beta}(\alpha,\alpha)$, and form $X'_i=\lambda_iX_i+(1-\lambda_i)X_{n(i)}$.
+Compute exact Euclidean neighbors in X. For each row choose uniformly among its `k_neighbors` nearest other rows. Exclude the query by its row index and break distance ties by increasing row index. Draw $\lambda_i\sim\operatorname{Beta}(\alpha,\alpha)$, and form $X'_i=\lambda_iX_i+(1-\lambda_i)X_{n(i)}$.
 
 ### Appropriate uses
 
@@ -47,7 +47,7 @@ Interpolating locally within a spectral manifold while avoiding arbitrary distan
 
 ### Limits and validation
 
-Euclidean distance is scale- and preprocessing-dependent. Neighborhood search is quadratic in sample count, and, as for global mixup, y is not returned or mixed.
+Euclidean distance is scale- and preprocessing-dependent. Neighborhood search is quadratic in sample count. The supervised role mixes targets with the same coefficient and partner as spectra.
 
 ### Implementation
 
@@ -58,7 +58,6 @@ The ABI-2 implementation is the `n4m_augmentation_local_mixup_*` lifecycle in li
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/mixup/local_mixup.h; https://arxiv.org/abs/1710.09412
-
 
 ## Qualification
 

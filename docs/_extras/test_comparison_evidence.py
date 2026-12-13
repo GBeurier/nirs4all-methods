@@ -2181,7 +2181,7 @@ def test_spectral_cpu_compares_measured_outputs_to_the_matching_portable_run(tmp
         add_spectral_cpu_evidence(view, {"cells": [cell]}, path, {"cells": [direct]})
 
 
-def _wrapped_scipy_methods(tmp_path, direct_version, engine="legacy"):
+def _wrapped_scipy_methods(tmp_path, direct_version, *, execution_engine="dag-ml"):
     """A resampler whose direct runs call SciPy and whose SDK reference archive records the wrapper."""
     import json
     from zipfile import ZipFile
@@ -2198,7 +2198,9 @@ def _wrapped_scipy_methods(tmp_path, direct_version, engine="legacy"):
     (root / "case").mkdir(parents=True)
     with ZipFile(root / "case" / "python-reference.n4a", "w") as archive:
         archive.writestr("recipe.json", json.dumps(RECIPE))
-        archive.writestr("run.json", json.dumps({"runtime": {**RUNTIME, "engine": engine}}))
+        archive.writestr("run.json", json.dumps({
+            "runtime": {**RUNTIME, "execution_engine": execution_engine}
+        }))
     native = {"language": "C++", "executionRoute": "native_c_abi", "referenceCheck": "pass"}
 
     def direct(callable_, version=direct_version):
@@ -2255,7 +2257,7 @@ def test_unproven_sdk_wrapper_keeps_its_sdk_identity_and_is_not_canonical(tmp_pa
 
     from benchmarks.cross_binding.wrapped_reference import WRAPPER
 
-    method = _wrapped_scipy_methods(tmp_path, "1.17.1", engine="dag")
+    method = _wrapped_scipy_methods(tmp_path, "1.17.1", execution_engine="legacy")
     (pipeline,) = method["pipelineScenarios"]
 
     attach_canonical_reference(method)

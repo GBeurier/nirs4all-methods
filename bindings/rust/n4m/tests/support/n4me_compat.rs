@@ -1,4 +1,4 @@
-//! Compare complete historical/current states across the writer-only ABI bump.
+//! Compare complete historical/current states across documented wire migrations.
 use n4m::{inspect_n4mm, roles::Estimator, Context};
 
 struct Reader<'a> {
@@ -55,14 +55,28 @@ fn normalized(ctx: &Context, packet: &[u8], abi: (u32, u32, u32)) -> Vec<u8> {
     assert_eq!(reader.take(4), b"N4ME");
     assert_eq!(reader.u32(), 1);
     assert_eq!((reader.u32(), reader.u32(), reader.u32()), abi);
+    let id_start = reader.position;
     let method_id = reader.text();
-    assert_eq!(estimator.method_id().unwrap(), method_id);
-    for _ in 0..reader.u32() {
-        reader.text();
-        reader.u32();
+    let id_end = reader.position;
+    let parameter_count = reader.u32();
+    let mut historical_vsn = false;
+    for _ in 0..parameter_count {
+        let name = reader.text();
+        let kind = reader.u32();
         let count = reader.count().checked_mul(8).unwrap();
+        historical_vsn = method_id == "preprocessing.scatter.vsn"
+            && parameter_count == 1
+            && name == "eps"
+            && kind == 2
+            && count == 8;
         reader.take(count);
     }
+    let canonical_id = if historical_vsn {
+        "preprocessing.scatter.correlation_weighted_snv"
+    } else {
+        method_id
+    };
+    assert_eq!(estimator.method_id().unwrap(), canonical_id);
     reader.take(24); // capabilities, input features, outputs
     let mut result = packet.to_vec();
     result[8..20].fill(0);
@@ -107,6 +121,13 @@ fn normalized(ctx: &Context, packet: &[u8], abi: (u32, u32, u32)) -> Vec<u8> {
         }
     }
     assert_eq!(reader.position, reader.end);
+    if historical_vsn {
+        let encoded_size = u32::try_from(canonical_id.len()).unwrap().to_le_bytes();
+        result.splice(
+            id_start..id_end,
+            encoded_size.into_iter().chain(canonical_id.bytes()),
+        );
+    }
     result
 }
 

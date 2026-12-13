@@ -540,9 +540,12 @@ def experiment(
             reference_versions = {package: version(package)}
             profile = COLUMN_FILTER_PROFILE
         else:
-            reference = registry.get_method(case.registry_method).r_reference(
-                **case.reference_parameters
-            )
+            factory = registry.get_method(case.registry_method).r_reference
+            if factory is None:
+                raise ValueError(
+                    f"{case.registry_method} has no reference route in the SDK selector cohort"
+                )
+            reference = factory(**case.reference_parameters)
             reference_symbol = type(reference).__name__
             reference_versions = {"R": versions["base"], "pls": versions["pls"]}
             profile = PROFILE

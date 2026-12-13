@@ -68,7 +68,6 @@ The ABI-2 implementation is the `n4m_augmentation_particle_size_*` lifecycle in 
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/scattering/particle_size.h
 
-
 ## Qualification
 
 No published implementation verified.

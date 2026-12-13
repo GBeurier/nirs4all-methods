@@ -39,7 +39,7 @@
         "reference_id": {"$ref": "#/$defs/identifier"},
         "cited_paper": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/text"}]},
         "aspect": {"$ref": "#/$defs/text"},
-        "nature": {"enum": ["algorithmic-choice", "default", "defect", "citation", "documentation-defect"]},
+        "nature": {"enum": ["algorithmic-choice", "default", "defect", "citation", "documentation-defect", "reference-numerical-precision"]},
         "announced": {"type": "boolean"},
         "announcement": {"$ref": "#/$defs/text"},
         "paper_rule": {"$ref": "#/$defs/text"},

@@ -57,9 +57,6 @@ The ABI-2 implementation is the `n4m_outlier_detection_composite_*` lifecycle in
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/filters/composite.h
 
-
----
-
 ## Qualification
 
 No published implementation verified. Sources checked include https://chemotools.org/api/outliers.html and https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html.
@@ -71,6 +68,5 @@ Exact discrete results and the declared floating-point budget.
 
 
 ---
-
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

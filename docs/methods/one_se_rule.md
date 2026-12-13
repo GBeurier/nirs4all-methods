@@ -1,6 +1,7 @@
 # `one_se_rule` — One-SE rule for component selection
 
 _Group_: **Diagnostic** · _Registry tolerance_: `1e-06`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -45,7 +46,6 @@ The result depends on fold construction and on how the standard error is compute
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
-
 ## Qualification
 
 Primary reference: caret::oneSE 7.0-1.
@@ -61,7 +61,7 @@ Index of the first candidate within one standard error of the minimum mean loss.
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_metrics_one_se_rule_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L943). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_metrics_one_se_rule_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L948). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 

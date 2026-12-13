@@ -62,7 +62,6 @@ The ABI-2 implementation is the `n4m_augmentation_edge_curvature_*` lifecycle in
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/edge_artifacts/edge_curvature.h
 
-
 ## Qualification
 
 No published implementation verified.

@@ -69,7 +69,7 @@ def _cell(reference_id, status, native_value, reference_value, reference_ms):
     }
 
 
-def test_campaign_scope_anchors_on_the_primary_and_measures_the_secondary():
+def test_campaign_scope_anchors_on_the_primary_and_excludes_retired_composites():
     native = [1.0, 2.0]
     artifact = {
         "source_revision": "0" * 40,
@@ -100,12 +100,11 @@ def test_campaign_scope_anchors_on_the_primary_and_measures_the_secondary():
     assert clocks == {
         "cli-cpp-dev-release": 2.0,
         "cli-reference": 50.0,
-        "cli-secondary-r-r-pls-simpls-fit-on-matched-bootstrap-draws": 8.0,
     }
     scope = project_scope(json.loads(json.dumps(case)), validate_outputs=True)
     rows = {row["relation"]: row for row in scope["comparisons"]}
     assert rows["primary"]["status"] == "pass"
-    assert rows["secondary"]["status"] == "pass"
+    assert "secondary" not in rows
 
 
 def _run(method: str) -> list[dict]:

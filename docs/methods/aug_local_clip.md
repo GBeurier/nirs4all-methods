@@ -60,7 +60,6 @@ The ABI-2 implementation is the `n4m_augmentation_local_clip_*` lifecycle in lib
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/spectral/local_clip.h
 
-
 ## Qualification
 
 No published implementation verified.

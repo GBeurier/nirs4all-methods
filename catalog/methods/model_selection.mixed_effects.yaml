@@ -24,6 +24,14 @@ parity:
       doi_or_url: "https://rdrr.io/cran/lme4/man/vcov.merMod.html"
   tolerances: []
   profiles:
+    - id: "frozen_lme4_crossed_nested_ml_reml_v1"
+      operation: "fit"
+      kind: "frozen_output"
+      reference: "Recorded lme4 2.0.1 fits in mixed_effects_reference_v1.json."
+      scenario: "Four frozen 96-row crossed and nested two-intercept ML and REML designs."
+      output: "Fixed effects, variance components, covariance, coefficient standard errors and log likelihood."
+      metric: "Frozen-output regression tolerance checked independently of the live comparison."
+      test: "bindings/python/tests/test_catalog_optional_analysis.py:test_mixed_effects_against_lme4"
     - id: "published_diagnostic_v1"
       operation: "fit"
       kind: "independent_reference"

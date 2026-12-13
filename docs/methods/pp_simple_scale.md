@@ -34,7 +34,7 @@ No canonical paper: this is the affine min–max transform $(x_j-\min x_j)/(\max
 
 ### Mathematical principle
 
-For each column, the operation computes its minimum and maximum over the supplied rows and maps the extrema to zero and one, respectively. A zero range uses a unit denominator. All representable nonzero ranges are used without a lower cutoff.
+For each column, the operation computes its minimum and maximum over the supplied rows and scales their differences from the minimum by the reciprocal range. Ranges below ten times binary64 machine epsilon use a unit denominator, as in scikit-learn 1.9.1 MinMaxScaler.
 
 ### Appropriate uses
 

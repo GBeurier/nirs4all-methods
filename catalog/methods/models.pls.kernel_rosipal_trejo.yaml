@@ -15,7 +15,7 @@ parity:
   divergence_id: null
   references:
     - library: "rchemo"
-      version: "0.1.4"
+      version: "0.1-4"
       function: "kplsr"
       doi_or_url: "https://search.r-project.org/CRAN/refmans/rchemo/html/kplsr.html"
     - library: "bigPLSR"
@@ -35,7 +35,7 @@ parity:
     - id: "rchemo_unweighted"
       operation: "fit_predict"
       kind: "independent_reference"
-      reference: "rchemo 0.1.4 kplsr with uniform row weights, tol=1e-13 and maxit=500."
+      reference: "rchemo 0.1-4 kplsr with uniform row weights, tol=1e-13 and maxit=500."
       scenario: "Linear, RBF and polynomial kernels, one or several responses, one to three components."
       output: "Held-out predictions."
       metric: "Absolute tolerance 1e-12 and relative tolerance 1e-10."

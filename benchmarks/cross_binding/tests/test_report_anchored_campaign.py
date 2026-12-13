@@ -30,6 +30,7 @@ def case():
                 }.get(role, role),
                 "mode": mode,
                 "language": {"native": "C++", "reference": "R"}.get(role, "Python"),
+                "version": {"reference": "2.8.5", "third_party": "1.9.1"}.get(role),
                 "elapsed_ms": 1,
                 "timing_scope": "fit and predict",
                 "output": [1.0],
@@ -151,15 +152,10 @@ def test_typed_selector_names_the_r_callable_attested_by_the_r_sdk():
     fixture["runs"]["sdk"][1]["sdk_execution"]["entry_point"] = (
         "nirs4all_r_pipeline_from_recipe / nirs4all_fit / nirs4all_predict"
     )
-    # The historical callable keeps its identity without carrying a reference verdict.
-    refs = [row for row in project_scope(fixture)["runs"] if row["id"].endswith("-reference")]
-    assert {row["language"] for row in refs} == {"R"}
-    assert {row["implementation"] for row in refs} == {
-        "pls::simpls.fit (_IrivPathPlsReference)"
-    }
-    assert {row["reference_role"] for row in refs} == {reference_model.UNQUALIFIED}
-    ids = {row["reference_id"] for row in refs}
-    assert len(ids) == 1 and next(iter(ids)).startswith("unqualified-r-pls-simpls-fit-")
+    # The retired composed recipe cannot supply a stock IRIV verdict.
+    scope = project_scope(fixture)
+    assert not any(row["id"].endswith("-reference") for row in scope["runs"])
+    assert not any(row["relation"] == reference_model.PRIMARY for row in scope["comparisons"])
 
 
 @pytest.mark.parametrize(

@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **260**
-- Curated scientific records: **265**
-- Resolved documentation pages: **260**
+- Catalog entries: **264**
+- Curated scientific records: **269**
+- Resolved documentation pages: **264**
 
 | Catalog id | Documentation page | Scientific record |
 |---|---|---|
@@ -133,6 +133,7 @@ This generated report records the documentation source used for each catalog ent
 | `models.neural.multibranch_regressor` | [models_neural_multibranch_regressor](models_neural_multibranch_regressor.md) | curated |
 | `models.pls.cppls` | [cppls](cppls.md) | curated |
 | `models.pls.kernel` | [kernel_pls_rbf](kernel_pls_rbf.md) | curated |
+| `models.pls.kernel_rosipal_trejo` | [models_pls_kernel_rosipal_trejo](models_pls_kernel_rosipal_trejo.md) | curated |
 | `models.pls.opls` | [opls](opls.md) | curated |
 | `models.pls.pcr` | [pcr](pcr.md) | curated |
 | `models.pls.pls_fit_simple` | [pls](pls.md) | curated |
@@ -229,6 +230,7 @@ This generated report records the documentation source used for each catalog ent
 | `selection.bve` | [bve_select](bve_select.md) | curated |
 | `selection.cars` | [cars_select](cars_select.md) | curated |
 | `selection.emcuve` | [emcuve_select](emcuve_select.md) | curated |
+| `selection.enpls_fs` | [selection_enpls_fs](selection_enpls_fs.md) | curated |
 | `selection.ga` | [ga_select](ga_select.md) | curated |
 | `selection.interval` | [interval_generator](interval_generator.md) | curated |
 | `selection.interval_select` | [interval_select](interval_select.md) | curated |
@@ -245,6 +247,7 @@ This generated report records the documentation source used for each catalog ent
 | `selection.spa` | [spa_select](spa_select.md) | curated |
 | `selection.st` | [st_select](st_select.md) | curated |
 | `selection.stability` | [stability_select](stability_select.md) | curated |
+| `selection.swpa_pls` | [selection_swpa_pls](selection_swpa_pls.md) | curated |
 | `selection.t2` | [t2_select](t2_select.md) | curated |
 | `selection.uve` | [uve_select](uve_select.md) | curated |
 | `selection.variable_select` | [variable_select_vip](variable_select_vip.md) | curated |

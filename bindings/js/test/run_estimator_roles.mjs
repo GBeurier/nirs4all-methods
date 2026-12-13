@@ -80,7 +80,8 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
     "selection.interval_select",
     "preprocessing.scatter.vsn",
     // The Rosipal–Trejo role has its own native prediction and replay tests.
-    "models.pls.kernel_rosipal_trejo"];
+    "models.pls.kernel_rosipal_trejo", "models.ensembles.componentwise_boosting",
+    "selection.enpls_fs", "selection.swpa_pls"];
 const newProcedures = ["aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", "utilities.finite_column_quantiles", "utilities.ragged_summary",
     "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
     "diagnostics.spectral_population_events_qc",

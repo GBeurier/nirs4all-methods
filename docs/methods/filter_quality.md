@@ -61,9 +61,6 @@ The ABI-2 implementation is the `n4m_outlier_detection_spectral_quality_*` lifec
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/filters/spectral_quality.h
 
-
----
-
 ## Qualification
 
 No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.nanvar.html and https://chemotools.org/api/outliers.html.
@@ -75,6 +72,5 @@ Exact discrete results and the declared floating-point budget.
 
 
 ---
-
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

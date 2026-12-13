@@ -57,7 +57,6 @@ The ABI-2 implementation is the `n4m_model_selection_systematic_circular_*` life
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/systematic_circular.h
 
-
 ## Qualification
 
 No published implementation verified.

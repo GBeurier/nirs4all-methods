@@ -8,7 +8,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.spectr
 
 **Python (verified public re-export):** `from n4m.roles import SpectralNoiseProxy`
 
-**Signature:** [`SpectralNoiseProxy(*, valid_mask = ())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2532)
+**Signature:** [`SpectralNoiseProxy(*, valid_mask = ())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2621)
 
 **R (source-verified):** [`n4m_spectral_noise_proxy(valid_mask = c())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 
@@ -59,7 +59,6 @@ The row [0,0,-1,-2,-2] has second differences [-1,0,1] and noise estimate 1.4826
 
 Exact discrete results and the declared floating-point budget.
 `bindings/python/tests/test_s17b_analytic_witnesses.py:test_second_difference_noise_for_three_known_residuals`
-
 
 ## Catalog note
 

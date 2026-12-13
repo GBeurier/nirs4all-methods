@@ -1,4 +1,4 @@
-"""Verify direct OnPLS, robust regression and missing-data comparison receipts."""
+"""Verify direct OnPLS and missing-data comparison receipts."""
 
 from __future__ import annotations
 
@@ -10,19 +10,20 @@ from pathlib import Path
 
 import numpy as np
 
+from benchmarks.cross_binding.model_references.stock_latent import (
+    ONPLS_FILES,
+    ONPLS_REVISION,
+)
 from benchmarks.cross_binding.qualify_model_observations import (
     ARTIFACT,
     MISSING_VERSIONS,
     ONPLS,
-    PRM,
     PROFILE,
-    R_VERSIONS,
     SOFTIMPUTE_VERSION,
     Case,
     cases,
     comparison,
     source_hashes,
-    vendor_sha256,
 )
 from benchmarks.cross_binding.registry_release_evidence import binary_digest
 from benchmarks.cross_binding.replay_evidence import read_output, replay
@@ -58,31 +59,18 @@ def check_counterexample(
         ):
             raise ValueError("incorrect wrong-width refusal input")
         symbol = "n4m_estimator_predict"
-        if case.method == PRM:
-            related = diagnostics["legacy_huber_calibration"]
-            wanted_shape = (len(case.inputs["X"]), 1)
-            a = read_output(directory, related["legacy"])
-            b = read_output(directory, related["reference"])
-            if (
-                a.shape != wanted_shape
-                or b.shape != wanted_shape
-                or related["symbol"]
-                != "n4m_config_set_robust_pls_legacy + n4m_estimators_robust_pls_fit"
-            ):
-                raise ValueError("invalid calibration Huber counterexample")
-        else:
-            related = diagnostics["rank_two_matrix_completion"]
-            a, b = read_output(directory, related["output"]), expected
-            if (
-                a.shape != b.shape
-                or related["rank_max"] != 2
-                or related["lambda"] != 0
-                or related["maxit"] != 500
-                or related["thresh"] != 1e-7
-                or related["versions"]
-                != {"softImpute": SOFTIMPUTE_VERSION, "pls": MISSING_VERSIONS["pls"]}
-            ):
-                raise ValueError("invalid rank-two matrix completion counterexample")
+        related = diagnostics["rank_two_matrix_completion"]
+        a, b = read_output(directory, related["output"]), expected
+        if (
+            a.shape != b.shape
+            or related["rank_max"] != 2
+            or related["lambda"] != 0
+            or related["maxit"] != 500
+            or related["thresh"] != 1e-7
+            or related["versions"]
+            != {"softImpute": SOFTIMPUTE_VERSION, "pls": MISSING_VERSIONS["pls"]}
+        ):
+            raise ValueError("invalid rank-two matrix completion counterexample")
         metrics = reference_parity(a, b, case.tolerance)
         if (
             related["status"] != "related_only"
@@ -127,20 +115,12 @@ def replay_case(
         reference_info = {
             "library": "OnPLS",
             "language": "Python",
-            "version": "0.0.1",
-            "library_source_sha256": vendor_sha256(),
+            "version": f"0.0.1+{ONPLS_REVISION}",
+            "library_source_sha256": hashlib.sha256(
+                "".join(ONPLS_FILES.values()).encode()
+            ).hexdigest(),
             "numpy": "1.26.4",
             "scipy": "1.11.4",
-        }
-    elif case.method == PRM:
-        shape = (len(case.inputs["X_eval"]), 1)
-        reference_info = {
-            "library": "chemometrics::prm",
-            "language": "R",
-            "versions": R_VERSIONS,
-            "fairct": 4.0,
-            "max_irls_iter": 30,
-            "centering": "median",
         }
     else:
         shape = (len(case.inputs["X_eval"]), 1)

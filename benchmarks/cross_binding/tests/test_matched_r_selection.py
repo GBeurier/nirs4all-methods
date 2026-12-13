@@ -5,7 +5,22 @@ import pls4all
 import pytest
 
 from benchmarks.cross_binding.qualification_scenarios import Scenario, generate
-from benchmarks.parity_timing.registry import R_PACKAGE_VERSIONS, get_method
+from benchmarks.parity_timing.registry import (
+    R_PACKAGE_VERSIONS,
+    _PlsCoefRankReference,
+    _SelectivityRatioPlsReference,
+    _VipKernelRankReference,
+    _WvcScoresPlsReference,
+    get_method,
+)
+
+# The underlying score calculations remain regression witnesses after retirement as references.
+HISTORICAL_WITNESSES = {
+    "variable_select_coef": _PlsCoefRankReference,
+    "variable_select_sr": _SelectivityRatioPlsReference,
+    "variable_select_vip": _VipKernelRankReference,
+    "wvc_select": _WvcScoresPlsReference,
+}
 
 
 @pytest.mark.skipif("pls" not in R_PACKAGE_VERSIONS, reason="R pls is unavailable")
@@ -22,14 +37,16 @@ from benchmarks.parity_timing.registry import R_PACKAGE_VERSIONS, get_method
         ("wvc_select", 41, 29, {"n_components": 3, "top_k": 5, "normalize": False}),
     ],
 )
-def test_r_selection_masks_on_matched_policies(method_name, n, p, configuration):
+def test_historical_ports_match_r_on_the_named_witnesses(method_name, n, p, configuration):
     method = get_method(method_name)
     scenario = Scenario(method_name, method_name, n, p, configuration.get("n_targets", 1),
                         configuration["n_components"],
                         "student_t", seed=1729 + p)
     inputs = generate(scenario)
     x, y = inputs["x_train"], inputs["y_train"]
-    reference = method.r_reference(**configuration)
+    reference = HISTORICAL_WITNESSES[method_name](**{
+        key: value for key, value in configuration.items() if key != "n_targets"
+    })
     reference.fit(x, y)
     expected = reference.predict(x)
     with pls4all.Context() as ctx, pls4all.Config() as cfg:

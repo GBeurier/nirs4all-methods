@@ -45,6 +45,11 @@ def first_cells():
             f"benchmarks.cross_binding.model_references.{family}"
         )
         for case in module.cases():
+            declaration = reference_model.declaration(case.method)
+            if case.role == "secondary" and not any(
+                item["id"] == case.reference_id for item in declaration["secondaries"]
+            ):
+                continue
             scenario = (
                 case.scenario
                 if case.method

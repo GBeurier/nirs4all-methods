@@ -57,7 +57,6 @@ The ABI-2 implementation is the `n4m_model_selection_data_twinning_*` lifecycle 
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/split_splitter.h; https://doi.org/10.1080/00401706.2021.1921037
 
-
 ## Qualification
 
 Primary reference: twinning::twin 1.1.

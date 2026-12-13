@@ -966,7 +966,7 @@
     "id": "models.sparse.sparse_pls_da",
     "family": "models",
     "page": "sparse_pls_da",
-    "name": "Sparse PLS-DA (spls::splsda sparse PLS on dummy-coded classes)"
+    "name": "Sparse PLS discriminant analysis"
   },
   {
     "id": "models.sparse.sparse_simpls",
@@ -1170,7 +1170,7 @@
     "id": "preprocessing.orthogonalization.osc",
     "family": "preprocessing",
     "page": "pp_osc",
-    "name": "Orthogonal signal correction (OSC)"
+    "name": "Orthogonal signal correction (O-PLS orthogonal filter)"
   },
   {
     "id": "preprocessing.resampling.axis_unit_conversion",
@@ -1485,7 +1485,7 @@
     "id": "selection.enpls_fs",
     "family": "selection",
     "page": "selection_enpls_fs",
-    "name": "enpls fs",
+    "name": "Ensemble PLS feature importance",
     "seedParameters": [
       "seed"
     ]
@@ -1623,7 +1623,7 @@
     "id": "selection.swpa_pls",
     "family": "selection",
     "page": "selection_swpa_pls",
-    "name": "swpa pls",
+    "name": "Subwindow permutation analysis with PLS",
     "seedParameters": [
       "seed"
     ]

@@ -62,7 +62,6 @@ The ABI-2 implementation is the `n4m_augmentation_spline_x_simplification_*` lif
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/splines/spline_simplify_common.h
 
-
 ## Qualification
 
 No published implementation verified.

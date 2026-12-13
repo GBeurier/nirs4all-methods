@@ -8,7 +8,7 @@ _Namespace_: **`n4m.diagnostics`** · _Fully-qualified_: `n4m.diagnostics.pca_re
 
 **Python (verified public re-export):** `from n4m.roles import PCAReferenceQc`
 
-**Signature:** [`PCAReferenceQc(*, valid_mask = (), n_components = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2334)
+**Signature:** [`PCAReferenceQc(*, valid_mask = (), n_components = 5)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L2363)
 
 **R (source-verified):** [`n4m_pca_reference_qc(valid_mask = c(), n_components = 5L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 
@@ -63,7 +63,6 @@ Calibration eigenvalues and held-out Q and T². Native availability codes use th
 
 2 CLI fixtures passed (maximum absolute difference 8.004e-11, maximum relative difference 4.709e-15 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
 `benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
-
 
 ## Catalog note
 

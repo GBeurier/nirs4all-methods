@@ -1,18 +1,51 @@
-# `componentwise_boosting` — Componentwise L2 boosting
+# `componentwise_boosting` — n4m.ensemble.componentwise_boosting
 
-## Purpose
+_Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.componentwise_boosting` · _Catalog id_: `models.ensembles.componentwise_boosting`
 
-Build a quantitative spectral calibration by incrementally adjusting the contribution of individual wavelength channels to a continuous response.
+## API surface
 
-## When to use
+**C ABI:** no standalone exported symbol is declared for this method.
 
-Use this regression when an early-stopped linear calibration is appropriate and a few wavelengths should enter first. Tune stopping and shrinkage inside calibration folds. Nearby correlated bands can enter in different orders across splits, even when they produce similar predictions.
+### Parameters
 
-## Principle
+| Parameter | Type | Default | Scientific meaning |
+|---|---|---|---|
+| `profile` | `enum` | `"paper"` | The paper profile uses ordinary univariate fits. The mboost profile preserves a unique nonzero constant column as an intercept learner and applies its small-norm rule. Values are `paper`, `mboost`. |
+| `center` | `bool` | `true` | Subtract calibration wavelength means before fitting the learners, subject to the selected profile. |
+| `nu` | `double` | `0.1` | Fraction of the selected least-squares update added at each stage. The valid interval is (0, 1]. Minimum `0.0`. Maximum `1.0`. |
+| `mstop` | `int` | `100` | Number of boosting steps. Zero retains the initial constant prediction. Minimum `0`. |
+| `offset` | `double_array` | `[]` | A single starting prediction. An empty array uses the calibration response mean. |
+
+### Generic estimator API
+
+Python uses the generic regressor.
+
+```python
+from n4m.roles import ComponentwiseBoosting
+
+model = ComponentwiseBoosting(mstop=30, nu=0.1).fit(X_train, y_train)
+y_hat = model.predict(X_test)
+```
+
+In R, pass `n4m_componentwise_boosting()` to `n4m_estimator_fit()` and call `predict()`.
+C callers use the [generic estimator API](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h)
+with method ID `models.ensembles.componentwise_boosting`. Fitted state supports N4ME export and import.
+
+## Explanations
+
+### Bibliographic source
+
+Bühlmann, P. & Yu, B. (2003). Boosting with the L2 loss: regression and classification.
+Journal of the American Statistical Association 98(462), 324–339.
+[DOI](https://doi.org/10.1198/016214503000125).
+
+Hothorn, T., Bühlmann, P., Kneib, T., Schmid, M. & Hofner, B. (2010).
+Model-based Boosting 2.0. Journal of Machine Learning Research 11(71), 2109–2113.
+[Journal article](https://jmlr.org/papers/v11/hothorn10a.html).
+
+### Mathematical principle
 
 Begin with the training target mean or a scalar offset. At each step, fit a univariate least-squares model of the current residual for every wavelength. Select the wavelength with the smallest residual sum of squares and add a fraction of its fitted coefficient. Retain the accumulated coefficients and intercept.
-
-## Mathematics
 
 Let $z_j$ denote calibration column $j$ after optional mean centering and let
 $r^{(0)}=y-o$ for scalar offset $o$. At step $m$ choose the first channel attaining
@@ -25,25 +58,25 @@ Update its coefficient by $\nu z_{j_m}^\top r^{(m-1)}/\lVert z_{j_m}\rVert_2^2$
 and subtract that fitted increment from the residual. With row vector $z$ on the
 fitted wavelength grid, the final prediction is $o+z\beta^{(M)}$.
 
-## Parameters
+### Appropriate uses
 
-| Parameter | Type | Default | Scientific meaning |
-|---|---|---|---|
-| `profile` | `enum` | `"paper"` | The paper profile uses ordinary univariate fits. The mboost profile preserves a unique nonzero constant column as an intercept learner and applies its small-norm rule. Values are `paper`, `mboost`. |
-| `center` | `bool` | `true` | Subtract calibration wavelength means before fitting the learners, subject to the selected profile. |
-| `nu` | `double` | `0.1` | Fraction of the selected least-squares update added at each stage. The valid interval is (0, 1]. Minimum `0.0`. Maximum `1.0`. |
-| `mstop` | `int` | `100` | Number of boosting steps. Zero retains the initial constant prediction. Minimum `0`. |
-| `offset` | `double_array` | `[]` | A single starting prediction. An empty array uses the calibration response mean. |
+Build a quantitative spectral calibration by incrementally adjusting the contribution of individual wavelength channels to a continuous response.
 
-## Bibliographic source
+Use this regression when an early-stopped linear calibration is appropriate and a few wavelengths should enter first. Tune stopping and shrinkage inside calibration folds. Nearby correlated bands can enter in different orders across splits, even when they produce similar predictions.
 
-Bühlmann, P. & Yu, B. (2003). Boosting with the L2 loss: regression and classification.
-Journal of the American Statistical Association 98(462), 324–339.
-[DOI](https://doi.org/10.1198/016214503000125).
+### Limits and validation
 
-Hothorn, T., Bühlmann, P., Kneib, T., Schmid, M. & Hofner, B. (2010).
-Model-based Boosting 2.0. Journal of Machine Learning Research 11(71), 2109–2113.
-[Journal article](https://jmlr.org/papers/v11/hothorn10a.html).
+Two spectral designs exercise centered and uncentered predictors, a unique constant column, and explicit offsets. Calibration and held-out predictions are compared at the same elementwise budget.
+
+### Implementation
+
+The generic regressor retains a fitted affine predictor. The mboost profile follows the Gaussian matrix API's single-constant-column handling and its norm floor.
+
+The primary implementation is R mboost 2.9-11 glmboost with Gaussian loss, equal sample weights, matching center, nu, mstop and scalar offset.
+
+### Sources and provenance
+
+https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/componentwise_boosting.cpp
 
 ## Qualification
 
@@ -60,20 +93,9 @@ Calibration and held-out predictions of the final affine predictor.
 8/8 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 8.49237e-14.
 `benchmarks/cross_binding/tests/test_s17a_published.py:test_componentwise_boosting`
 
+## Catalog note
 
-## API and bindings
+Univariate Gaussian regression with forward stagewise fitting of one spectral channel per iteration. The default uses centered predictors and the calibration target mean as the initial prediction.
 
-Python uses the generic regressor.
-
-```python
-from n4m.roles import ComponentwiseBoosting
-
-model = ComponentwiseBoosting(mstop=30, nu=0.1).fit(X_train, y_train)
-y_hat = model.predict(X_test)
-```
-
-In R, pass `n4m_componentwise_boosting()` to `n4m_estimator_fit()` and call `predict()`.
-C callers use the generic estimator API with method ID
-`models.ensembles.componentwise_boosting`. Fitted state supports N4ME export and import.
 
 _See also_: [methods index](index.md).

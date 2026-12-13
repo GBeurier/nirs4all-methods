@@ -177,12 +177,12 @@ def test_beads_release_distinguishes_native_failure_from_third_party_divergence(
     assert "scenario ID does not match the declared method" in issues[0]
 
 
-def test_absorbance_receipt_names_the_declared_catalog_profile():
+def test_historical_absorbance_receipt_keeps_its_distinct_identity():
     method = "preprocessing.signal_conversion.to_absorbance"
     declaration = yaml.safe_load(
         (gate.REPO / "catalog" / "methods" / f"{method}.yaml").read_text()
     )
-    assert (spectral_profile_id(method), "fit_transform") in {
+    assert (spectral_profile_id(method), "fit_transform") not in {
         (profile["id"], profile["operation"])
         for profile in declaration["parity"]["profiles"]
     }

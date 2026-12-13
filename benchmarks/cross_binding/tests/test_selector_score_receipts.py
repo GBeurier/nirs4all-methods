@@ -78,7 +78,7 @@ def test_the_plsvarsel_scores_of_the_variable_select_cells_are_adapted_primitive
     # VIP and SR are scores too (the registry adapter takes the top k itself), so no variable_select row is a whole selector.
     assert {scope_of(METHOD, "plsvarsel", cell) for cell in CELL_ALTERNATIVES[METHOD]} == {ADAPTED_PRIMITIVE}
     assert scope_of("selection.spa", "plsvarsel") == scope_of("selection.bipls", "mdatools") == WHOLE_METHOD
-    assert reference_model.declaration("selection.pso")["primary"]["id"] == "python-pyswarms-binarypso"
+    assert reference_model.declaration("selection.pso")["primary"] is None
     assert "pyswarms" not in alternatives("selection.pso")
     assert all(scope_of(m, a) == WHOLE_METHOD for m, found in ALTERNATIVES.items() for a in found)
     with pytest.raises(KeyError):
@@ -98,16 +98,15 @@ def test_a_score_row_says_the_package_supplies_only_the_score():
 
 def adapter(**params):
     registry = pytest.importorskip("benchmarks.parity_timing.registry")
-    spec = registry.get_method(CELL)
-    values = {**spec.cell_params, "n_components": 2, "top_k": 5, **params}
-    return spec, dict(spec.extra_references)["plsvarsel"](**values)
+    values = {"n_components": 2, "top_k": 5, **params}
+    return registry._PlsCoefRankReference, registry._PlsRcRankReference(**values)
 
 
 def test_the_adapter_runs_the_canonical_fit_verbatim_and_calls_only_the_stock_score_on_it():
     spec, rc = adapter()
     if rc is None:
         pytest.skip("plsVarSel is not installed in this R environment")
-    canonical = spec.r_reference(n_components=2, top_k=5)
+    canonical = spec(n_components=2, top_k=5)
     body = rc._r_call(40, 16)
     # The fit, its centring, its component count and its coefficient magnitude are the canonical's own R text ...
     assert canonical._r_selection() in body
@@ -156,7 +155,7 @@ def test_rc_equals_the_canonical_magnitudes_of_the_matched_fit_on_both_scopes_in
     for case in cases:
         spec, rc = adapter(**case.reference_parameters)
         x, y = case.inputs["X"], case.inputs["Y"]
-        canonical = spec.r_reference(**case.reference_parameters)
+        canonical = spec(**case.reference_parameters)
         canonical.fit(x, y)
         rc.fit(x, y)
         evidence = rc.score_receipt()
@@ -346,7 +345,7 @@ def test_carsalgo_uses_the_reference_model_for_the_new_selector():
     measured["reference_provenance"] = {"carsAlgo": {"dependencies": {"pls": "2.8-5"}}}
     assert "not a declared alternative" in refusal(candidate, measured, "third_party", method)
     assert reference_model.classify_reference(
-        method, {"role": "reference", "language": "R", "implementation": symbol}
+        method, {"role": "reference", "language": "R", "implementation": symbol, "version": "0.5.0"}
     ) == (reference_model.SECONDARY, "r-carsalgo-fit")
 
 
@@ -393,6 +392,27 @@ def fake_runner(monkeypatch):
     runner = pytest.importorskip("benchmarks.cross_binding.run_selector_qualification")
     if not pytest.importorskip("benchmarks.parity_timing.registry")._R_HAS.get("plsVarSel"):
         pytest.skip("plsVarSel is not installed in this R environment")
+    from dataclasses import replace
+
+    registry = runner.registry
+    get_method = registry.get_method
+    controls = {
+        "variable_select_coef": (registry._PlsCoefRankReference, registry._PlsRcRankReference),
+        "variable_select_vip": (registry._VipKernelRankReference, registry._PlsVipRankReference),
+        "variable_select_sr": (registry._SelectivityRatioPlsReference, registry._PlsSrRankReference),
+    }
+
+    def historical_registry(name):
+        spec = get_method(name)
+        if name in controls:
+            reference, alternative = controls[name]
+            def fit_alternative(n_samples, n_features, **options):
+                return alternative(**options)
+
+            return replace(spec, r_reference=reference, extra_references=(("plsvarsel", fit_alternative),))
+        return spec
+
+    monkeypatch.setattr(registry, "get_method", historical_registry)
     state = {"third_party_columns": None, "calls": []}
 
     def sdk_select(scenario, inputs, recipe_value, **_):

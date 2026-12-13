@@ -62,7 +62,6 @@ The six balanced allocations give p=p_min=1/3 and maximum eta²=4/5 or V²=1.
 Exact discrete results and the declared floating-point budget.
 `bindings/python/tests/test_catalog_cluster_statistics.py:test_exact_factor_association_checks_known_permutation_spaces`
 
-
 ## Catalog note
 
 Exact permutation distribution of the factor-target association statistic (eta^2 or Cramer's V^2) by enumerating the distinct arrangements of the smaller side: exact p-value, minimal attainable exact p-value and maximum statistic.

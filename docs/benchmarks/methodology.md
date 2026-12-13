@@ -109,6 +109,10 @@ The operation declares which outputs to compare. Spectral transforms can check b
 
 Different output dimensions, identities or non-finite masks fail the output contract. Numerical warnings require a named profile, a measured difference within its declared bound and an evidence reference. Declared conditioning comparisons record the standard budget ratio and the conditioning tolerance separately. A difference within the conditioning tolerance receives Pass when the output contract holds.
 
+### Tolerance for large smoothing penalties
+
+The conditioning tolerance is $4\kappa_2 u\max(\lVert X\rVert_\infty,\lVert R\rVert_\infty)$, where $u=2^{-53}$, $R$ is the reference output, and the norms are maximum entry magnitudes. Whittaker baselines use the weighted penalty system, VSN uses the weighted Gram system, and BEADS uses the largest condition number measured across the reference's normal systems over all rows and updates. Run details retain the strict comparison, condition number, $\kappa_2 u$, and conditioning tolerance.
+
 The [verification runs](../parity/campaign_divergences.md#verification-runs) measure both operands again for every previous failure. The catalog, matrix and run details use the recomputed differences and budget scores for these comparisons.
 
 Adapters record settings that change the meaning of the call. For instance, [Kubelka–Munk](../methods/pp_kubelka_munk.md) converts percentage reflectance and clips the declared interval before invoking `mdatools::prep.ref2km`. Raw mdatools is a separate operation. For [absorbance](../methods/pp_to_absorbance.md), the adapter applies the fractional reflectance floor before calling Astropy Dex. Optional [fANOVA](../FANOVA.md) and [Gaussian mixed-effects](../MIXED_EFFECTS.md) runs name the analysis-enabled build and compare the fields and statistical controls declared by their protocols.

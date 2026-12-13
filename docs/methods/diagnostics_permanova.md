@@ -55,6 +55,13 @@ The ABI-2 symbols `n4m_stats_permanova` and `n4m_stats_permanova_freedman_lane` 
 
 https://doi.org/10.1111/j.1442-9993.2001.01070.pp.x; https://doi.org/10.1890/0012-9658(2001)082[0290:FMMTCD]2.0.CO;2; https://doi.org/10.1080/00949650215733; https://doi.org/10.1139/f01-004; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/parity/fixtures/permanova_v1.json
 
+## Qualification
+
+Primary reference: vegan::adonis2 .
+
+atol 1e-12 + rtol 1e-10 (the reference-model equivalence budget).
+`benchmarks/cross_binding/tests/test_qualify_draws_published.py:test_permanova_replays_vegan_adonis2`
+
 ## Catalog note
 
 PERMANOVA (Anderson 2001) of one categorical term on Euclidean distances between rows, optionally given strata (additive strata + term SS, the vegan adonis2 by='margin' SS for one other factor), with exact identifiable df from the connected components of the level-stratum graph a seeded within-strata Monte Carlo test (PCG64, numpy.random.default_rng parity), and n4m_stats_permanova_freedman_lane: the partial test given additive main effects of condition factors by Freedman-Lane permutation of reduced-model residuals. The primary reference is R vegan adonis2: on its recorded permutation matrix the decomposition, pseudo-F and p-value agree within the equivalence budget. The optional draws fit input replaces the seeded permutations: one record per permutation (a permutation of 0..n-1; within strata, one record per stratum in ascending stratum code, permuting positions among the stratum's members in ascending row order). Reference gate: parity/generators/permanova_v1.py -> parity/fixtures/permanova_v1.json, cpp/tests/test_permanova.cpp.

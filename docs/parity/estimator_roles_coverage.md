@@ -8,7 +8,7 @@ A method is covered when it is reachable through the generic role surface
 *Python, R, JS/WASM* means the shared fixture replays its N4ME state in all
 three bindings and each binding's own fit reproduces the Python fit.
 
-**250 of 260 catalog entries covered.**
+**254 of 264 catalog entries covered.**
 
 | Category | Covered | Total |
 |---|---:|---:|
@@ -16,9 +16,9 @@ three bindings and each binding's own fit reproduces the Python fit.
 | augmentation | 39 | 39 |
 | diagnostics | 20 | 24 |
 | filters | 7 | 7 |
-| models | 40 | 41 |
+| models | 42 | 43 |
 | preprocessing | 71 | 71 |
-| selection | 27 | 27 |
+| selection | 29 | 29 |
 | splitters | 9 | 9 |
 | utilities | 17 | 19 |
 
@@ -133,6 +133,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `models.classification.pls_qda` | estimator | classifier | Python, R, JS/WASM |
 | `models.ensembles.bagging_pls` | estimator | regressor | Python, R, JS/WASM |
 | `models.ensembles.boosting_pls` | estimator | regressor | Python, R, JS/WASM |
+| `models.ensembles.componentwise_boosting` | estimator | regressor | manifest only |
 | `models.ensembles.moment_stack` | not yet | - | - |
 | `models.ensembles.random_subspace_pls` | estimator | regressor | Python, R, JS/WASM |
 | `models.heads.pls_cox` | estimator | regressor | Python, R, JS/WASM |
@@ -148,6 +149,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `models.neural.multibranch_regressor` | estimator | transformer, regressor | manifest only |
 | `models.pls.cppls` | estimator | regressor | Python, R, JS/WASM |
 | `models.pls.kernel` | estimator | regressor | Python, R, JS/WASM |
+| `models.pls.kernel_rosipal_trejo` | estimator | regressor | manifest only |
 | `models.pls.opls` | estimator | transformer, regressor | manifest only |
 | `models.pls.pcr` | estimator | transformer, regressor | Python, R, JS/WASM |
 | `models.pls.pls_fit_simple` | estimator | transformer, regressor | Python, R, JS/WASM |
@@ -244,6 +246,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `selection.bve` | estimator | selector | Python, R, JS/WASM |
 | `selection.cars` | estimator | selector | Python, R, JS/WASM |
 | `selection.emcuve` | estimator | selector | Python, R, JS/WASM |
+| `selection.enpls_fs` | estimator | selector | manifest only |
 | `selection.ga` | estimator | selector | Python, R, JS/WASM |
 | `selection.interval` | estimator | transformer | Python, R, JS/WASM |
 | `selection.interval_select` | estimator | selector | manifest only |
@@ -260,6 +263,7 @@ three bindings and each binding's own fit reproduces the Python fit.
 | `selection.spa` | estimator | selector | Python, R, JS/WASM |
 | `selection.st` | estimator | selector | Python, R, JS/WASM |
 | `selection.stability` | estimator | selector | Python, R, JS/WASM |
+| `selection.swpa_pls` | estimator | selector | manifest only |
 | `selection.t2` | estimator | selector | Python, R, JS/WASM |
 | `selection.uve` | estimator | selector | Python, R, JS/WASM |
 | `selection.variable_select` | estimator | selector | Python, R, JS/WASM |

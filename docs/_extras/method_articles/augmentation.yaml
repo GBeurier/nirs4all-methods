@@ -373,15 +373,16 @@ augmentation.random.random_x_op:
     Draw one operand $u_{ij}\sim U(r_{min},r_{max})$ per cell and apply the selected `op_kind`: $X'_{ij}=X_{ij}u_{ij}$,
     $X_{ij}+u_{ij}$, or $X_{ij}-u_{ij}$.
   mathematics: >-
-    For sampled factor or offset $u$ and intensity $x$, the output is either $ux$ or $x+u$. The chosen
+    For sampled factor or offset $u$ and intensity $x$, the output is $ux$, $x+u$, or $x-u$. The chosen
     operator defines whether the sampled interval refers to gain or additive intensity.
   parameters:
     seed: Seed that makes random draws reproducible.
     operator_range_min: Lower bound on amplitudes or gains drawn for the perturbation.
-    op_kind: Whether the sampled perturbation is added to or used to multiply the intensities.
+    op_kind: Add, subtract, or multiply intensities by the sampled operand.
     operator_range_max: Upper bound on amplitudes or gains drawn for the perturbation.
-  reference_notes: Results are clipped to the finite float32 range even though computation uses doubles.
-  validation: Float32 clipping is a parity behavior, not an instrument saturation model.
+    arithmetic: The float64 profile retains double precision. The float32 profile rounds both operands and the clipped output to binary32.
+  reference_notes: For imgaug 0.4.0, replay the captured AddElementwise draws with op_kind=add and arithmetic=float32.
+  validation: The two captured-draw profiles agree exactly with imgaug on finite unsaturated additions.
 
 augmentation.random.rotate_translate:
   purpose: Simulate a continuous change of spectral baseline tilt on either side of a random hinge.

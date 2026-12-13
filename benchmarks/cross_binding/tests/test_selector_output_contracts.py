@@ -9,7 +9,7 @@ from benchmarks.cross_binding import reference_model
     ("method", "field", "status"),
     [
         ("selection.cars", None, "pass"),
-        ("selection.variable_select", None, "fail"),
+        ("selection.variable_select", None, "pass"),
         ("selection.wvc", None, "fail"),
         ("selection.ga", "variable_order", "fail"),
         ("selection.irf", "interval_rank", "fail"),

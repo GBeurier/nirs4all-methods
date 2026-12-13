@@ -64,7 +64,6 @@ Per-group column means and row counts.
 3 CLI fixtures passed (maximum absolute difference 0.0004883, maximum relative difference 4.463e-16 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
 `benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
 
-
 ## Catalog note
 
 Equal-weight per-group column means (double-double sums divided once), used to aggregate homogeneous technical repeats before fitting. Declared numerical domain (nonzero |x| in [2^-256, 2^256]; summary, no spread limit), refused outside. Exact dyadic, sweep and boundary checks in cpp/tests/test_group_means.cpp.

@@ -200,8 +200,8 @@ models.ensembles.componentwise_boosting:
     ```
 
     In R, pass `n4m_componentwise_boosting()` to `n4m_estimator_fit()` and call `predict()`.
-    C callers use the generic estimator API with method ID
-    `models.ensembles.componentwise_boosting`. Fitted state supports N4ME export and import.
+    C callers use the [generic estimator API](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h)
+    with method ID `models.ensembles.componentwise_boosting`. Fitted state supports N4ME export and import.
 
 models.ensembles.moment_stack:
   purpose: >-
@@ -765,7 +765,7 @@ models.pls.kernel_rosipal_trejo:
     in R or the [public C estimator
     API](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h).
   reference_notes: |-
-    Use `deflation=bilateral` with uniform row weights in the primary R `rchemo::kplsr` 0.1.4
+    Use `deflation=bilateral` with uniform row weights in the primary R `rchemo::kplsr` 0.1-4
     comparison. Use `deflation=response_only` to match secondary R bigPLSR 0.7.2
     `pls_fit(algorithm='rkhs', backend='arma')` with the centred Gram held fixed.
   validation: |-

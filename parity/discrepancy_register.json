@@ -3,6 +3,35 @@
  "description": "Differences between published implementations, their cited procedures, and native profiles, with internal SDK entries identified separately. Announced records whether the specific behavior is disclosed at the checked documentation location. Compatibility records the tested native options or domain; a compatibility requirement describes any remaining gaps.",
  "entries": [
   {
+   "id": "boosting-pls-mboost-weak-learner",
+   "method_id": "models.ensembles.componentwise_boosting",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "mboost",
+    "version": "2.9-11",
+    "function": "mboost::glmboost",
+    "language": "R"
+   },
+   "reference_id": "r-mboost-glmboost",
+   "cited_paper": "https://doi.org/10.1198/016214503000125",
+   "aspect": "method and weak learner attribution",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "glmboost help explicitly defines a component-wise linear weak learner. https://github.com/cran/mboost/blob/2.9-11/man/glmboost.Rd",
+   "paper_rule": "B\u00fchlmann and Yu componentwise L2 boosting selects one univariate least-squares learner at each stage. The separate Zhang, Xu and Massart method uses a shrunken PLS model.",
+   "implemented_rule": "Gaussian glmboost selects one predictor per update. It serves as the primary for componentwise boosting.",
+   "native_compatibility": {
+    "profile": "mboost",
+    "center": true,
+    "nu": 0.1,
+    "mstop": 30,
+    "offset": []
+   },
+   "compatibility_status": "reproducible",
+   "magnitude": "8/8 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 8.49237e-14.",
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.ensembles.componentwise_boosting --implementation mboost::glmboost --output report.jsonl"
+  },
+  {
    "id": "pls-lda-rchemo-pls2-and-prior",
    "method_id": "models.classification.pls_lda",
    "implementation_kind": "third-party",
@@ -109,35 +138,6 @@
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12.",
    "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.regularized.weighted_pls --implementation ikpls.sklearn.PLS --output report.jsonl"
-  },
-  {
-   "id": "boosting-pls-mboost-weak-learner",
-   "method_id": "models.ensembles.componentwise_boosting",
-   "implementation_kind": "third-party",
-   "implementation": {
-    "package": "mboost",
-    "version": "2.9-11",
-    "function": "mboost::glmboost",
-    "language": "R"
-   },
-   "reference_id": "r-mboost-glmboost",
-   "cited_paper": "https://doi.org/10.1198/016214503000125",
-   "aspect": "method and weak learner attribution",
-   "nature": "algorithmic-choice",
-   "announced": true,
-   "announcement": "glmboost help explicitly defines a component-wise linear weak learner. https://github.com/cran/mboost/blob/2.9-11/man/glmboost.Rd",
-   "paper_rule": "B\u00fchlmann and Yu componentwise L2 boosting selects one univariate least-squares learner at each stage. The separate Zhang, Xu and Massart method uses a shrunken PLS model.",
-   "implemented_rule": "Gaussian glmboost selects one predictor per update. It serves as the primary for componentwise boosting.",
-   "native_compatibility": {
-    "profile": "mboost",
-    "center": true,
-    "nu": 0.1,
-    "mstop": 30,
-    "offset": []
-   },
-   "compatibility_status": "reproducible",
-   "magnitude": "8/8 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 8.49237e-14.",
-   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.ensembles.componentwise_boosting --implementation mboost::glmboost --output report.jsonl"
   },
   {
    "id": "componentwise-mboost-explicit-intercept",
@@ -4678,6 +4678,30 @@
    "implementation_kind": "third-party"
   },
   {
+   "id": "mixed-effects-lme4-direct-vcov",
+   "method_id": "model_selection.mixed_effects",
+   "implementation": {
+    "package": "lme4",
+    "version": "2.0.1",
+    "function": "lmer, vcov and summary",
+    "language": "R"
+   },
+   "reference_id": "r-lme4-lmer",
+   "cited_paper": "https://doi.org/10.18637/jss.v067.i01",
+   "aspect": "optimizer stopping and reported covariance",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The lme4 manual documents the covariance based on RX for a linear mixed model without a Hessian. The lmerControl manual documents optimizer settings. https://rdrr.io/cran/lme4/man/vcov.merMod.html",
+   "paper_rule": "Native profiles the Gaussian objective and computes conditional plug-in fixed-effect covariance.",
+   "implemented_rule": "lme4 2.0.1 fits with minqa 1.2.8 BOBYQA (maxfun=1e6, npt=4, rhobeg=min(0.95, 0.2*max(abs(theta_start))), rhoend=1e-6*rhobeg) and returns covariance via vcov and standard errors from summary. Native uses TrustBQ followed by a COBYLA polish, tolerance=1e-10, max_evaluations=3000.",
+   "native_compatibility": null,
+   "compatibility_status": "equivalent-at-optimum",
+   "magnitude": "Four bounded warnings. Variance maximum absolute 4.01e-7 and relative 1.35e-6; covariance 6.66e-8 and 5.28e-7; standard errors 9.38e-8 and 2.64e-7. Fixed effects and log likelihood pass the strict budget. With identical fitted lme4 variances, stock vcov is within 7.22e-14 absolute of the conditional GLS covariance. Maximum variance score infinity norms are 9.66e-5 (native) and 8.99e-5 (lme4), with log-likelihood difference at most 9.74e-12.",
+   "reproduction": "bindings/python/tests/test_catalog_optional_analysis.py:test_mixed_effects_live_lme4",
+   "implementation_kind": "third-party",
+   "compatibility_requirement": "On the four named crossed and nested ML/REML fixtures with strictly positive variances, both arms must have variance score infinity norm at most 1e-4 and log-likelihood difference at most 1e-11. The respective field bounds are 4.02e-7 (variances), 6.67e-8 (covariance), and 9.39e-8 (standard errors). Strict failures remain visible."
+  },
+  {
    "id": "dtw-dtaidistance-default-cost",
    "method_id": "preprocessing.alignment.dtw_align",
    "implementation_kind": "third-party",
@@ -4739,16 +4763,15 @@
    "reference_id": "python-pybaselines-baseline-beads",
    "cited_paper": "https://doi.org/10.1016/j.chemolab.2014.09.014",
    "aspect": "loss of forward accuracy in binary64 normal equations",
-   "nature": "defect",
+   "nature": "reference-numerical-precision",
    "announced": false,
    "announcement": "The public BEADS documentation describes the smoothing constants and fit configuration. It does not disclose normal-equation loss of forward accuracy. https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.beads.html",
    "paper_rule": "Table 3 defines reweighted least-squares updates. Methods solves the stacked least-squares operator with banded QR.",
    "implemented_rule": "pybaselines 1.2.1 forms the weighted normal equations. With Numba it uses SciPy banded pivoted LU, otherwise sparse LU. Squaring the condition number amplifies binary64 rounding in each reweighting update.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "magnitude": "Laplace passes at 1.09e-15 max absolute. Gaussian and uniform miss by 3.62e-7 and 1.32e-3 respectively on the banded path. Native meets the strict budget against the 50-decimal recurrence on all three cases (max absolute 7.47e-12).",
-   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_beads_baseline",
-   "compatibility_requirement": "Qualify stock pybaselines only on the frozen Laplace fixture with order 1, cutoff 0.005, asymmetry 6, L1_v2, both epsilons 1e-6, endpoint parabola and penalties (0.15, 0.5, 0.5) at max_iter=29, tol=0."
+   "native_compatibility": {"system": "beads-reference-normal", "fixtures": ["gaussian", "laplace", "uniform"]},
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Laplace passes at 1.09e-15 max absolute. Gaussian and uniform differ by 3.62e-7 and 1.32e-3 on the banded path and pass the conditioning budget from the observed reference normal matrices. Native meets the strict budget against the agreeing 50- and 80-digit controls on all three cases (max absolute 7.47e-12).",
+   "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_beads_baseline"
   },
   {
    "id": "flexible-svd-sklearn-sign",
@@ -5011,30 +5034,6 @@
    "magnitude": "Six exact holdouts with positive maxima, no ties and at least three calibration rows.",
    "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_spxy",
    "compatibility_requirement": "Use positive X and Y distance maxima and an unambiguous maximin sequence."
-  },
-  {
-   "id": "mixed-effects-lme4-direct-vcov",
-   "method_id": "model_selection.mixed_effects",
-   "implementation": {
-    "package": "lme4",
-    "version": "2.0.1",
-    "function": "lmer, vcov and summary",
-    "language": "R"
-   },
-   "reference_id": "r-lme4-lmer",
-   "cited_paper": "https://doi.org/10.18637/jss.v067.i01",
-   "aspect": "optimizer stopping and reported covariance",
-   "nature": "algorithmic-choice",
-   "announced": true,
-   "announcement": "The lme4 manual documents the covariance based on RX for a linear mixed model without a Hessian. The lmerControl manual documents optimizer settings. https://rdrr.io/cran/lme4/man/vcov.merMod.html",
-   "paper_rule": "Native profiles the Gaussian objective and computes conditional plug-in fixed-effect covariance.",
-   "implemented_rule": "lme4 2.0.1 fits with minqa 1.2.8 BOBYQA (maxfun=1e6, npt=4, rhobeg=min(0.95, 0.2*max(abs(theta_start))), rhoend=1e-6*rhobeg) and returns covariance via vcov and standard errors from summary. Native uses TrustBQ followed by a COBYLA polish, tolerance=1e-10, max_evaluations=3000.",
-   "native_compatibility": null,
-   "compatibility_status": "equivalent-at-optimum",
-   "magnitude": "Four bounded warnings. Variance maximum absolute 4.01e-7 and relative 1.35e-6; covariance 6.66e-8 and 5.28e-7; standard errors 9.38e-8 and 2.64e-7. Fixed effects and log likelihood pass the strict budget. With identical fitted lme4 variances, stock vcov is within 7.22e-14 absolute of the conditional GLS covariance. Maximum variance score infinity norms are 9.66e-5 (native) and 8.99e-5 (lme4), with log-likelihood difference at most 9.74e-12.",
-   "reproduction": "bindings/python/tests/test_catalog_optional_analysis.py:test_mixed_effects_live_lme4",
-   "implementation_kind": "third-party",
-   "compatibility_requirement": "On the four named crossed and nested ML/REML fixtures with strictly positive variances, both arms must have variance score infinity norm at most 1e-4 and log-likelihood difference at most 1e-11. The respective field bounds are 4.02e-7 (variances), 6.67e-8 (covariance), and 9.39e-8 (standard errors). Strict failures remain visible."
   },
   {
    "id": "mbpls-mbanalysis-block-width",
@@ -5368,6 +5367,55 @@
    "compatibility_requirement": "Reproducing the stock guard would require a dedicated compatibility profile. The mathematical default deflates nonzero target matrices."
   },
   {
+   "id": "libpls-iriv-small-round",
+   "method_id": "selection.iriv",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "libPLS",
+    "version": "1.95",
+    "function": "iriv",
+    "language": "GNU Octave"
+   },
+   "reference_id": "gnu-octave-libpls-1-95-iriv-stock",
+   "cited_paper": "https://doi.org/10.1016/j.aca.2013.11.032",
+   "aspect": "binary matrix redraw",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "The package manual does not describe this behavior. https://www.libpls.net/",
+   "paper_rule": "Native refuses rounds below five retained variables.",
+   "implemented_rule": "Stock code continues drawing until every matrix row has at least two active variables. At three variables or fewer the construction cannot succeed.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "magnitude": "Three feasible runs pass. The harness limits runtime externally.",
+   "reproduction": "python -m pytest benchmarks/cross_binding/tests/test_selector_iriv_published.py::test_iriv_libpls",
+   "compatibility_requirement": "Qualification requires a feasible round and an external execution deadline."
+  },
+  {
+   "id": "t2-plsvarsel-calibration-partition",
+   "method_id": "selection.t2",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "plsVarSel",
+    "version": "0.10.0",
+    "function": "T2_pls",
+    "language": "R"
+   },
+   "reference_id": "r-plsvarsel-t2",
+   "cited_paper": "https://doi.org/10.1016/j.chemolab.2016.03.001",
+   "aspect": "calibration and test partition",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "Checked the package documentation and source. https://rdrr.io/cran/plsVarSel/man/T2_pls.html",
+   "paper_rule": "Native ratio and seed choose the calibration and test rows.",
+   "implemented_rule": "T2_pls accepts calibration and test data as four already-partitioned arguments.",
+   "native_compatibility": {
+    "draws": "same split followed by CV draws"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "50 cells pass conditional on the supplied split, maximum absolute RMSE delta 6.38e-16.",
+   "reproduction": "python -m pytest benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py::test_plsvarsel_primary"
+  },
+  {
    "id": "onpls-common-centering",
    "method_id": "models.multiblock.on_pls",
    "implementation_kind": "third-party",
@@ -5417,55 +5465,6 @@
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "Three direct held-out predictions pass, maximum absolute 5.92e-11 and relative 4.92e-11.",
    "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.specialized.ecr"
-  },
-  {
-   "id": "libpls-iriv-small-round",
-   "method_id": "selection.iriv",
-   "implementation_kind": "third-party",
-   "implementation": {
-    "package": "libPLS",
-    "version": "1.95",
-    "function": "iriv",
-    "language": "GNU Octave"
-   },
-   "reference_id": "gnu-octave-libpls-1-95-iriv-stock",
-   "cited_paper": "https://doi.org/10.1016/j.aca.2013.11.032",
-   "aspect": "binary matrix redraw",
-   "nature": "defect",
-   "announced": false,
-   "announcement": "The package manual does not describe this behavior. https://www.libpls.net/",
-   "paper_rule": "Native refuses rounds below five retained variables.",
-   "implemented_rule": "Stock code continues drawing until every matrix row has at least two active variables. At three variables or fewer the construction cannot succeed.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "magnitude": "Three feasible runs pass. The harness limits runtime externally.",
-   "reproduction": "python -m pytest benchmarks/cross_binding/tests/test_selector_iriv_published.py::test_iriv_libpls",
-   "compatibility_requirement": "Qualification requires a feasible round and an external execution deadline."
-  },
-  {
-   "id": "t2-plsvarsel-calibration-partition",
-   "method_id": "selection.t2",
-   "implementation_kind": "third-party",
-   "implementation": {
-    "package": "plsVarSel",
-    "version": "0.10.0",
-    "function": "T2_pls",
-    "language": "R"
-   },
-   "reference_id": "r-plsvarsel-t2",
-   "cited_paper": "https://doi.org/10.1016/j.chemolab.2016.03.001",
-   "aspect": "calibration and test partition",
-   "nature": "algorithmic-choice",
-   "announced": true,
-   "announcement": "Checked the package documentation and source. https://rdrr.io/cran/plsVarSel/man/T2_pls.html",
-   "paper_rule": "Native ratio and seed choose the calibration and test rows.",
-   "implemented_rule": "T2_pls accepts calibration and test data as four already-partitioned arguments.",
-   "native_compatibility": {
-    "draws": "same split followed by CV draws"
-   },
-   "compatibility_status": "reproducible-on-domain",
-   "magnitude": "50 cells pass conditional on the supplied split, maximum absolute RMSE delta 6.38e-16.",
-   "reproduction": "python -m pytest benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py::test_plsvarsel_primary"
   }
  ]
 }

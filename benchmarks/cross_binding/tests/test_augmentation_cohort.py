@@ -32,9 +32,11 @@ def test_positional_contract_follows_the_r_binding_and_role_parameters():
     assert [POSITIONAL[m][0] for m in POSITIONAL] == names
     assert [len(POSITIONAL[m][1]) for m in POSITIONAL] == arity
     for method, (_, parameters) in POSITIONAL.items():
-        assert set(parameters) | {"seed"} == set(
-            roles.method_class(method)().get_params()
-        )
+        role_params = roles.method_class(method)().get_params()
+        if method == "augmentation.random.random_x_op":
+            # The dedicated positional ABI predates this generic role option.
+            assert role_params.pop("arithmetic") == "float64"
+        assert set(parameters) | {"seed"} == role_params.keys()
 
 
 def test_enum_and_boolean_parameters_use_native_codes():

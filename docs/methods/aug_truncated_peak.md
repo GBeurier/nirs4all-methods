@@ -65,7 +65,6 @@ The ABI-2 implementation is the `n4m_augmentation_truncated_peak_*` lifecycle in
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/edge_artifacts/truncated_peak.h
 
-
 ## Qualification
 
 No published implementation verified.

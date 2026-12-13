@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Stock calls for the reviewed preprocessing and splitter profiles."""
 
+from unittest.mock import patch
+
 import numpy as np
 
+from benchmarks.cross_binding.conditioning_budget import EXACT_CHANNEL_LIMIT
 from benchmarks.cross_binding.published_references import runtime, sources
 
 
@@ -21,6 +24,44 @@ def beads_baseline(spectra, **options):
     return np.stack(
         [model.beads(row, fit_parabola=True, **options)[0] for row in spectra]
     )
+
+
+def beads_baseline_with_condition(spectra, **options):
+    """Observe the normal matrices passed to stock pybaselines' linear solve."""
+    from pybaselines import misc
+
+    width = spectra.shape[1]
+    if width > EXACT_CHANNEL_LIMIT:
+        raise ValueError(
+            f"BEADS exact condition measurement is unavailable at width {width}"
+        )
+    conditions = []
+    solve_banded, spsolve = misc.solve_banded, misc.spsolve
+
+    def observe_banded(bandwidths, bands, *args, **kwargs):
+        lower, upper = bandwidths
+        columns = np.arange(width)
+        normal = np.zeros((width, width))
+        for offset in range(-upper, lower + 1):
+            j = columns[max(0, -offset) : min(width, width - offset)]
+            normal[j + offset, j] = bands[upper + offset, j]
+        conditions.append(float(np.linalg.cond(normal, p=2)))
+        return solve_banded(bandwidths, bands, *args, **kwargs)
+
+    def observe_sparse(normal, *args, **kwargs):
+        conditions.append(float(np.linalg.cond(normal.toarray(), p=2)))
+        return spsolve(normal, *args, **kwargs)
+
+    hook, observer = (
+        ("solve_banded", observe_banded)
+        if misc._HAS_NUMBA
+        else ("spsolve", observe_sparse)
+    )
+    with patch.object(misc, hook, observer):
+        baseline = beads_baseline(spectra, **options)
+    if not conditions:
+        raise RuntimeError("The BEADS reference did not expose a normal-system solve")
+    return baseline, max(conditions)
 
 
 def grouped_epo(calibration, groups, query, n_components):

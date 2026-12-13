@@ -40,7 +40,7 @@ No canonical paper defines this simplified grouped heuristic. It is inspired by 
 
 ### Mathematical principle
 
-Bin continuous y by uniform edges or equal-frequency stable ranks. Label each group using the bin of its first encountered sample; within each bin, optionally PCG64-shuffle groups and assign them round-robin to `n_splits`. Expand group fold labels to samples, guaranteeing group integrity.
+Bin continuous y by uniform edges or equal-frequency stable ranks. Label each group using the bin of its first encountered sample; within each bin, optionally PCG64-shuffle groups. Traverse the bins in order and assign groups round-robin to `n_splits`, carrying the fold offset across bins. Expand group fold labels to samples, preserving group integrity.
 
 ### Appropriate uses
 
@@ -59,7 +59,6 @@ The ABI-2 implementation is the `n4m_model_selection_binned_strat_group_kfold_*`
 ### Sources and provenance
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/binned_strat_group_kfold.h
-
 
 ## Qualification
 

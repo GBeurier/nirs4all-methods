@@ -60,7 +60,6 @@ The ABI-2 implementation is the `n4m_augmentation_gaussian_noise_*` lifecycle in
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/noise/gaussian_noise.h; https://arxiv.org/abs/1710.01927
 
-
 ## Qualification
 
 No published implementation verified for per-row standard-deviation-scaled Gaussian noise with this profile.

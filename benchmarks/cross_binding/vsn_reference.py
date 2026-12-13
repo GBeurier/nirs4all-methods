@@ -304,10 +304,11 @@ def compare_case(case: Case, distribution: str = "mba") -> dict:
     }
 
 
-def nirapi_comparison(case: Case) -> dict:
+def nirapi_comparison(case: Case, *, include_operands: bool = False) -> dict:
     """Observe the secondary's own draws and returned frame without changing its code."""
     import sys
     from importlib.metadata import version
+    from time import perf_counter
     from unittest.mock import patch
 
     from n4m.roles import VariableSortingNormalization
@@ -333,6 +334,7 @@ def nirapi_comparison(case: Case) -> dict:
 
     profiler = sys.getprofile()
     rng = np.random.get_state()
+    reference_started = perf_counter()
     try:
         np.random.seed(case.seed)
         with patch.object(np.random, "choice", record):
@@ -352,21 +354,39 @@ def nirapi_comparison(case: Case) -> dict:
             "The secondary fixture did not produce the expected sequence of draws"
         )
     held_out = VSN(query, weighed_martix=weights)
+    reference_ms = (perf_counter() - reference_started) * 1000
+    native_started = perf_counter()
     params = {**case.native_params(), "compat": "paper"}
     fitted = VariableSortingNormalization(**params).fit(train, draws=draws)
-    return {
+    actual = {
+        "raw_weights": fitted.fit_result_["raw_weights"],
+        "calibration": fitted.transform(train),
+        "held_out": fitted.transform(query),
+    }
+    reference = {
+        "raw_weights": weights.reshape(1, -1),
+        "calibration": calibration,
+        "held_out": held_out,
+    }
+    result = {
         "name": case.name,
         "package": "nirapi",
         "version": installed,
         "records": len(draws),
         "secondary_weight_sum": float(weights.sum()),
         "native_weight_sum": float(fitted.fit_result_["raw_weights"].sum()),
-        "raw_weights": errors(
-            fitted.fit_result_["raw_weights"], weights.reshape(1, -1)
-        ),
-        "calibration": errors(fitted.transform(train), calibration),
-        "held_out": errors(fitted.transform(query), held_out),
+        **{name: errors(values, reference[name]) for name, values in actual.items()},
     }
+    if include_operands:
+        result.update(
+            operands={"native": actual, "reference": reference},
+            elapsed_ms={
+                "native": (perf_counter() - native_started) * 1000,
+                "reference": reference_ms,
+            },
+            draws=draws,
+        )
+    return result
 
 
 def main() -> int:

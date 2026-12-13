@@ -526,38 +526,72 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_arpls": _entry(
         "Asymmetrically reweighted penalized least squares (arPLS)",
-        "Baek et al. (2015), *Baseline correction using asymmetrically reweighted "
-        "penalized least squares smoothing*, Analyst 140, 250–257, "
+        "Baek, Park, Ahn & Choo (2015), *Baseline correction using asymmetrically reweighted "
+        "penalized least squares smoothing*, The Analyst 140(1), 250–257, "
         "https://doi.org/10.1039/C4AN01061B.",
-        "arPLS alternates a Whittaker smoothness solve with a logistic update of weights "
-        "estimated from negative residual statistics. Positive peak residuals are "
-        "progressively downweighted without requiring a fixed asymmetry parameter.",
-        "Automatic baseline removal for spectra with positive peaks and slowly varying "
-        "backgrounds, especially when a fixed AsLS asymmetry is hard to choose.",
-        "The negative-residual distribution must represent baseline noise. Very broad "
-        "bands, negative peaks, or an ill-chosen smoothness penalty bias the estimate.",
-        "`n4m.transform.baseline.ArPLS` calls `n4m_transform_arpls_*`; the iterative "
-        "reweighting and penalized solver are in `preprocessing/baselines/arpls.c`.",
-        "https://doi.org/10.1039/C4AN01061B; "
-        + _REPO
-        + "cpp/src/core/preprocessing/baselines/arpls.c",
+        "arPLS alternates a Whittaker smoothness solve $(W+\\lambda D^2{}^{T}D^2)z=Wy$ with a logistic "
+        "update of the weights from the statistics of the negative residuals $d=y-z$: with $m$ and "
+        "$s$ their mean and sample standard deviation, $w_i=1/(1+\\exp(2(d_i-(2s-m))/s))$. Positive "
+        "peak residuals are progressively downweighted without a fixed asymmetry parameter. Iteration "
+        "stops when the relative L2 change of the weights is below `tol`, when fewer than two "
+        "residuals are negative, or after `max_iter + 1` solves.",
+        "Automatic baseline removal for spectra with positive peaks and slowly varying backgrounds, "
+        "especially when a fixed AsLS asymmetry is hard to choose.",
+        "The negative-residual distribution must represent baseline noise. Very broad bands, negative "
+        "peaks, or an ill-chosen smoothness penalty bias the estimate. For large $\\lambda$ the "
+        "penalty system is ill-conditioned (condition number up to 2e8 for the Whittaker systems "
+        "measured): against the primary reference lam 100 and 1000 are inside the budget, lam 7000 is "
+        "at the budget limit and lam 1e5 reaches 6 to 35 budget units.",
+        "`n4m.transform.baseline.ArPLS` calls `n4m_transform_arpls_*`; the iterative reweighting and "
+        "penalized solver are in `preprocessing/baselines/arpls.c`. Primary reference: Python "
+        "`pybaselines.Baseline.arpls` (pybaselines 1.2.1, D. Erb, established package; Baek et al. "
+        "logistic weights and relative weight-change stop), `lam`, `max_iter` and `tol` mapped "
+        "one-to-one; R baseline has no arPLS. At lam 7000, 50 iterations, tol 1e-3 the max abs "
+        "difference is 1.3e-12, 1.6e-12 and 6.0e-12 on the three campaign scenarios (budget ratios "
+        "0.47, 1.2 and 0.40, atol 1e-12 + rtol 1e-10; the smooth reflectance scenario sits 1.2 times "
+        "the budget). Parity test: "
+        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`.",
+        "https://doi.org/10.1039/C4AN01061B; https://pypi.org/project/pybaselines/; "
+        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/arpls.c",
     ),
     "pp_asls": _entry(
         "Asymmetric least-squares baseline correction (AsLS)",
-        "Eilers & Boelens (2005), *Baseline correction with asymmetric least squares "
-        "smoothing*, Leiden University Medical Centre technical report; algorithmic source "
-        "also summarized at https://doi.org/10.1039/C4AN01061B.",
-        "AsLS alternates minimization of $\\sum_j w_j(y_j-z_j)^2+\\lambda\\|D^2z\\|^2$ "
-        "with $w_j=p$ for positive residuals and $w_j=1-p$ otherwise. Subtracting the "
-        "smooth $z$ preserves narrow peaks while suppressing background curvature.",
-        "Baseline correction for Raman/NIR-like traces when the sign of analyte peaks is "
-        "known and a controllable smoothness/asymmetry trade-off is wanted.",
-        "Both $\\lambda$ and $p$ require tuning; broad peaks may enter the baseline and the "
-        "binary residual weighting can converge slowly near ambiguous points.",
-        "`n4m.transform.baseline.AsLS` wraps `n4m_transform_asls_*`; the Whittaker system "
-        "and weight updates live in `preprocessing/baselines/asls.c`.",
-        _REPO + "cpp/src/core/preprocessing/baselines/asls.c; "
-        "https://doi.org/10.1039/C4AN01061B",
+        "Eilers & Boelens (2005), *Baseline correction with asymmetric least squares smoothing*, "
+        "technical report, Leiden University Medical Centre (no DOI). It builds on the Whittaker "
+        "smoother of Eilers (2003), *A Perfect Smoother*, Analytical Chemistry 75(14), 3631–3636, "
+        "https://doi.org/10.1021/ac034173t.",
+        "AsLS alternates minimization of $\\sum_j w_j(y_j-z_j)^2+\\lambda\\|D^2z\\|^2$ with $w_j=p$ for "
+        "positive residuals and $w_j=1-p$ otherwise, starting from $w=1$. Each solve is a "
+        "pentadiagonal system, and iteration stops when the relative L2 change of the weights is "
+        "below `tol` or after `max_iter + 1` solves. The corrected spectrum is $y-z$, so narrow peaks "
+        "are preserved while background curvature is suppressed.",
+        "Baseline correction for Raman/NIR-like traces when the sign of analyte peaks is known and a "
+        "controllable smoothness/asymmetry trade-off is wanted.",
+        "Both $\\lambda$ and $p$ require tuning; broad peaks may enter the baseline and the binary "
+        "residual weighting can converge slowly near ambiguous points. For large $\\lambda$ the "
+        "penalty system is ill-conditioned (condition number up to 2e8 for the Whittaker systems "
+        "measured), so independent double-precision solvers agree with each other only to about 1e-10 "
+        "(see the primary reference below), not to the 1e-12 budget used for well-conditioned "
+        "operations.",
+        "`n4m.transform.baseline.AsLS` wraps `n4m_transform_asls_*`; the Whittaker system and weight "
+        "updates live in `preprocessing/baselines/asls.c`. Primary reference: Python "
+        "`pybaselines.Baseline.asls` (pybaselines 1.2.1, D. Erb, established package), with the same "
+        "weights, second-difference penalty and relative weight-change stop; `lam`, `p`, `max_iter` "
+        "and `tol` map one-to-one. Inside the budget (atol 1e-12 + rtol 1e-10) for lam up to 100 "
+        "(worst ratio 0.38 on the three campaign scenarios); at the campaign setting lam 5e4 the max "
+        "abs difference is 4.3e-10, 8.6e-11 and 1.6e-10 (ratios 54, 68 and 20). An exact-arithmetic "
+        "replay (60 digits) of one row's weight trajectory puts the native 2.3e-10, pybaselines "
+        "2.9e-10 and R `baseline::als` 1.3e-10 from the exact solution, so no independent "
+        "double-precision solver meets the budget at that penalty. Secondary reference: R "
+        "`baseline::baseline(method = 'als')` (baseline 1.3-7, K. H. Liland), `equivalent-on-domain` "
+        "(lam up to 100). Parity tests: "
+        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`, "
+        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_whittaker_baselines_at_the_campaign_penalty_are_limited_by_conditioning` "
+        "and "
+        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_asls_matches_baseline_als_at_a_well_conditioned_penalty`.",
+        "https://doi.org/10.1021/ac034173t; https://pypi.org/project/pybaselines/; "
+        "https://CRAN.R-project.org/package=baseline; "
+        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/asls.c",
     ),
     "pp_baseline": _entry(
         "Training-set column mean centering",
@@ -671,21 +705,26 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_detrend": _entry(
         "Polynomial spectral detrending",
-        "Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and "
-        "De-trending of Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy "
-        "43, 772–777, https://doi.org/10.1366/0003702894202201.",
-        "For each row, least squares fits a polynomial of degree `polyorder` against channel "
-        "position and subtracts the fitted curve. Degree one removes offset and slope; higher "
-        "degrees remove progressively curved backgrounds.",
-        "Removing smooth per-spectrum baseline drift before calibration, often after or "
-        "alongside scatter normalization.",
-        "A high polynomial degree can remove broad chemical bands or oscillate near edges; "
-        "channel positions are treated as equally spaced unless the data were resampled.",
-        "`n4m.transform.baseline.Detrend` uses `n4m_transform_detrend_*`; the row-wise normal "
-        "equations are implemented in `preprocessing/baselines/detrend.c`.",
-        "https://doi.org/10.1366/0003702894202201; "
-        + _REPO
-        + "cpp/src/core/preprocessing/baselines/detrend.c",
+        "Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-Trending of "
+        "Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy 43(5), 772–777, "
+        "https://doi.org/10.1366/0003702894202201.",
+        "For each row, least squares fits a polynomial of degree `polyorder` against the channel "
+        "position (0, 1, …, n−1) by Householder QR on the descending-power Vandermonde matrix and "
+        "subtracts the fitted curve. Degree zero removes the row mean, degree one removes offset and "
+        "slope, and higher degrees remove progressively curved backgrounds.",
+        "Removing smooth per-spectrum baseline drift before calibration, often after or alongside "
+        "scatter normalization.",
+        "A high polynomial degree can remove broad chemical bands or oscillate near edges; channel "
+        "positions are treated as equally spaced unless the data were resampled.",
+        "`n4m.transform.baseline.Detrend` uses `n4m_transform_detrend_*`; the row-wise least-squares "
+        "fit is implemented in `preprocessing/baselines/detrend.c`. Primary reference: "
+        "`scipy.signal.detrend` (established package). Secondary reference: Python "
+        "`pybaselines.Baseline.poly` (pybaselines 1.2.1, D. Erb, established package, `poly_order = "
+        "polyorder`), `equivalent`: max abs difference 1.2e-14 (worst budget ratio 0.001, atol 1e-12 "
+        "+ rtol 1e-10) for polynomial orders 0 to 3 on the three campaign scenarios. Parity test: "
+        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`.",
+        "https://doi.org/10.1366/0003702894202201; https://pypi.org/project/pybaselines/; "
+        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/detrend.c",
     ),
     "pp_direct_standardization": _entry(
         "Direct standardization (DS)",
@@ -941,21 +980,39 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_iasls": _entry(
         "Improved asymmetric least-squares baseline correction (IAsLS)",
-        "He et al. (2014), *Baseline correction for Raman spectra using an improved "
-        "asymmetric least squares method*, Analytical Methods 6, 4402–4407, "
+        "He, Zhang, Liu, Huang, He, Xie, Wu & Du (2014), *Baseline correction for Raman spectra using "
+        "an improved asymmetric least squares method*, Analytical Methods 6(12), 4402–4407, "
         "https://doi.org/10.1039/C4AY00068D.",
-        "IAsLS augments asymmetric Whittaker fitting with a derivative fidelity penalty "
-        "controlled by `lam_1`; it estimates an initial polynomial background, then iterates "
-        "asymmetric weights while penalizing the configured baseline difference order.",
+        "IAsLS minimizes $\\sum_i w_i^2(y_i-z_i)^2+\\lambda\\|D_2z\\|^2+\\lambda_1\\|D_1(y-z)\\|^2$, which "
+        "adds a first-difference fidelity term controlled by `lam_1` to AsLS. The initial weights "
+        "come from a polynomial fit of order `polyorder` ($w=p$ above it, $1-p$ below); each "
+        "iteration solves $(\\mathrm{diag}(w^2)+\\lambda "
+        "D_2^TD_2+\\lambda_1D_1^TD_1)z=w^2y+\\lambda_1D_1^TD_1y$, resets $w=p$ where $y>z$ and $1-p$ "
+        "otherwise, and stops when the relative L2 change of the weights is below `tol` or after "
+        "`max_iter + 1` solves. Only the second-difference order (`diff_order=2`) is implemented.",
         "Baseline correction when ordinary AsLS leaves peak-dependent distortion and a "
         "derivative-aware smoothness term is useful.",
         "The result is sensitive to two penalties, asymmetry, polynomial order, and stopping "
-        "criteria. Published IAsLS variants differ, so this page describes the shipped kernel.",
-        "`n4m.transform.baseline.IAsLS` uses `n4m_transform_iasls_*`; the exact polynomial "
-        "initialization and weighted solve are in `preprocessing/baselines/iasls.c`.",
-        "https://doi.org/10.1039/C4AY00068D; "
-        + _REPO
-        + "cpp/src/core/preprocessing/baselines/iasls.c",
+        "criteria. Published IAsLS variants differ, so this page describes the shipped kernel. For "
+        "large $\\lambda$ the penalty system is ill-conditioned (condition number up to 2e8 for the "
+        "Whittaker systems measured): against the primary reference even lam 100 is 5 to 27 budget "
+        "units apart, and the difference is solver rounding, not a different algorithm (see below).",
+        "`n4m.transform.baseline.IAsLS` uses `n4m_transform_iasls_*`; the polynomial initialization "
+        "and weighted solve are in `preprocessing/baselines/iasls.c`. Primary reference: Python "
+        "`pybaselines.Baseline.iasls` (pybaselines 1.2.1, D. Erb, established package; He et al. "
+        "weights, `lam_1` first-difference term), with `lam`, `p`, `lam_1`, `max_iter` and `tol` "
+        "mapped one-to-one; pybaselines fixes the initial polynomial order at 2, so a native "
+        "`polyorder` other than 2 is not covered. R baseline has no IAsLS (`baseline::irls` is a "
+        "different method). At lam 5000, p 0.02, lam_1 1e-4 the max abs difference is 2.4e-9, 2.3e-10 "
+        "and 4.7e-9 on the three campaign scenarios (budget ratios 35, 160 and 290, atol 1e-12 + rtol "
+        "1e-10); at lam 100 it is 7.3e-11, 1.2e-11 and 8.4e-11 (ratios 27, 5 and 5.4). An "
+        "exact-arithmetic replay (60 digits) of the first row of pls-normal-tall-v1 (5 solves, "
+        "condition number 2e8) places the native 1.7e-9 and pybaselines 4.1e-9 from the exact "
+        "solution: both follow the same weight trajectory and differ by rounding, so no independent "
+        "double-precision solver meets the budget here. Parity test: "
+        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_whittaker_baselines_at_the_campaign_penalty_are_limited_by_conditioning`.",
+        "https://doi.org/10.1039/C4AY00068D; https://pypi.org/project/pybaselines/; "
+        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/iasls.c",
     ),
     "pp_icoshift_align": _entry(
         "Interval correlation optimized shifting (icoshift)",
@@ -1297,30 +1354,38 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_msc": _entry(
         "Multiplicative scatter correction (MSC)",
-        "Geladi, MacDougall & Martens (1985), *Linearization and Scatter-Correction for "
-        "Near-Infrared Reflectance Spectra of Meat*, Applied Spectroscopy 39, 491–500, "
+        "Geladi, MacDougall & Martens (1985), *Linearization and Scatter-Correction for Near-Infrared "
+        "Reflectance Spectra of Meat*, Applied Spectroscopy 39(3), 491–500, "
         "https://doi.org/10.1366/0003702854248656.",
-        "Fit stores the training mean reference $r$. Each row is fit as "
-        "$x_i=a_i+b_i r+e_i$ by ordinary least squares and corrected to "
-        "$(x_i-a_i)/b_i$, removing row-wise additive and multiplicative scatter.",
-        "Diffuse-reflectance calibration where particle size or path length mainly changes "
-        "offset and scale.",
-        "MSC assumes a linear relation to a representative reference and becomes unstable when "
-        "the fitted slope is near zero. Training-reference estimation must stay within folds, "
-        "and chemical variation correlated with scatter can be altered. The selected "
-        "validation reference is NumPy's training mean with SciPy `lstsq` (LAPACK `gelsd`) "
-        "and an intercept, in the CLI and in SDK pipelines. R `prospectr::msc` (0.2.8) with "
-        "`ref_spectrum` set to the calibration mean is measured beside it as a secondary reference: "
-        "its compiled `get_msc_coeff` regresses each row on the reference, then R subtracts "
-        "the offset and divides by the slope. Under a large offset (+500, reference "
-        "SD 0.19) it differs from a centred two-pass least-squares solve and from QR by "
-        "6.1e-8, where n4m differs by 2.3e-13 and 8.1e-11, so it is not the reference. "
-        "n4m refuses a row with a numerically zero slope.",
-        "`n4m.transform.scatter.MSC` uses `n4m_transform_msc_*`; reference fitting and row-wise "
-        "OLS correction are in `preprocessing/scatter/msc.c`.",
-        "https://doi.org/10.1366/0003702854248656; "
-        + _REPO
-        + "cpp/src/core/preprocessing/scatter/msc.c",
+        "Fit stores the training mean reference $r$. Each row is fit as $x_i=a_i+b_i r+e_i$ by "
+        "ordinary least squares and corrected to $(x_i-a_i)/b_i$, removing row-wise additive and "
+        "multiplicative scatter.",
+        "Diffuse-reflectance calibration where particle size or path length mainly changes offset and "
+        "scale.",
+        "MSC assumes a linear relation to a representative reference and becomes unstable when the "
+        "fitted slope is near zero; n4m refuses a row with a numerically zero slope. "
+        "Training-reference estimation must stay within folds, and chemical variation correlated with "
+        "scatter can be altered. The primary reference, R `prospectr::msc` (0.2.8) with "
+        "`ref_spectrum` set to the calibration mean, has a documented precision limit: its compiled "
+        "`get_msc_coeff` regresses each row on the reference and R then subtracts the offset and "
+        "divides by the slope, so under a large calibration offset (+500 on a reference with standard "
+        "deviation 0.19, condition number about 1.4e6) it differs from a centred two-pass "
+        "least-squares solve and from a QR solve by 6.1e-8, where n4m differs by 2.3e-13 and 8.1e-11. "
+        "That offset case is outside the agreement domain below, and the tolerance is not widened for "
+        "it.",
+        "`n4m.transform.scatter.MSC` uses `n4m_transform_msc_*`; reference fitting and row-wise OLS "
+        "correction are in `preprocessing/scatter/msc.c`. Primary reference: R `prospectr::msc` "
+        "(prospectr 0.2.8, A. Stevens and L. Ramirez-Lopez, established package) with the calibration "
+        "mean as reference spectrum: max abs difference 6.5e-12 (worst budget ratio 0.047, atol 1e-12 "
+        "+ rtol 1e-10) on the three campaign scenarios. Secondary references: R `pls::msc` (pls "
+        "2.8-5, K. H. Liland, B.-H. Mevik and R. Wehrens), `equivalent` (7.8e-12, ratio 0.057); NumPy "
+        "mean with SciPy `lstsq` (LAPACK `gelsd`, the former primary), `equivalent`. Parity tests: "
+        "`benchmarks/cross_binding/tests/test_published_references_scatter.py::test_msc_matches_prospectr_msc`, "
+        "`benchmarks/cross_binding/tests/test_published_references_scatter.py::test_msc_matches_pls_msc` "
+        "and `bindings/python/tests/test_catalog_preprocessing_references.py`.",
+        "https://doi.org/10.1366/0003702854248656; https://CRAN.R-project.org/package=prospectr; "
+        "https://CRAN.R-project.org/package=pls; "
+        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/msc.c",
     ),
     "pp_normalize": _entry(
         "Column-wise normalization",
@@ -1743,29 +1808,37 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
     ),
     "pp_snip": _entry(
         "Statistics-sensitive nonlinear iterative peak clipping (SNIP)",
-        "Ryan et al. (1988), *SNIP, a statistics-sensitive background treatment for the "
-        "quantitative analysis of PIXE spectra in geoscience applications*, Nuclear "
-        "Instruments and Methods B 34, 396–402, "
+        "Ryan, Clayton, Griffin, Sie & Cousens (1988), *SNIP, a statistics-sensitive background "
+        "treatment for the quantitative analysis of PIXE spectra in geoscience applications*, Nuclear "
+        "Instruments and Methods in Physics Research B 34(3), 396–402, "
         "https://doi.org/10.1016/0168-583X(88)90063-8.",
-        "After a stabilizing transform, iterative half-windows compare each center with a "
-        "symmetric neighborhood estimate and clip peaks downward; reversing the transform "
-        "yields a slowly varying baseline that is subtracted.",
-        "Background removal for spectra dominated by positive peaks with a characteristic "
-        "maximum peak width.",
-        "`max_half_window` sets which structures are treated as peaks; broad bands can be "
-        "removed and boundaries receive fewer symmetric comparisons. Published SNIP variants "
-        "differ in transform and window order.",
-        "`n4m.transform.baseline.SNIP` uses `n4m_transform_snip_*`; the exact transform and "
-        "clipping schedule are in `preprocessing/baselines/snip.c`.",
-        "https://doi.org/10.1016/0168-583X(88)90063-8; "
-        + _REPO
-        + "cpp/src/core/preprocessing/baselines/snip.c",
+        "Starting from the spectrum extended by $m=$`max_half_window` linearly extrapolated points at "
+        "both ends, for $w=1,\\dots,m$ every point is replaced by $\\min(b_i,(b_{i-w}+b_{i+w})/2)$ for "
+        "the whole slice, so peaks narrower than the window are clipped downward. The baseline is the "
+        "unpadded result and is subtracted from the original spectrum. No variance-stabilising "
+        "transform is applied; the optional log-log-square transform of the data is a pre-step the "
+        "caller applies.",
+        "Background removal for spectra dominated by positive peaks with a characteristic maximum "
+        "peak width.",
+        "`max_half_window` sets which structures are treated as peaks; broad bands can be removed and "
+        "boundaries rely on the linear extrapolation. Published SNIP variants differ in transform and "
+        "window order; this is the second-order (`filter_order=2`) clipping on raw data.",
+        "`n4m.transform.baseline.SNIP` uses `n4m_transform_snip_*`; the clipping schedule and edge "
+        "extrapolation are in `preprocessing/baselines/snip.c`. Primary reference: Python "
+        "`pybaselines.Baseline.snip` (pybaselines 1.2.1, D. Erb, established package; Ryan et al. "
+        "clipping as adapted by Morháč et al. (1997, 2008, 2009) according to its documentation) with "
+        "`filter_order=2`, `decreasing=False` and no smoothing, `max_half_window` mapped one-to-one; "
+        "R baseline has no SNIP. Max abs difference at most 3.1e-15 for `max_half_window` 3 and 8 on "
+        "the three campaign scenarios, inside the budget (atol 1e-12 + rtol 1e-10). Parity test: "
+        "`benchmarks/cross_binding/tests/test_published_references_baselines.py::test_baselines_match_pybaselines_within_the_budget`.",
+        "https://doi.org/10.1016/0168-583X(88)90063-8; https://pypi.org/project/pybaselines/; "
+        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/snip.c",
     ),
     "pp_snv": _entry(
         "Standard normal variate (SNV)",
-        "Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and "
-        "De-trending of Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy "
-        "43, 772–777, https://doi.org/10.1366/0003702894202201.",
+        "Barnes, Dhanoa & Lister (1989), *Standard Normal Variate Transformation and De-Trending of "
+        "Near-Infrared Diffuse Reflectance Spectra*, Applied Spectroscopy 43(5), 772–777, "
+        "https://doi.org/10.1366/0003702894202201.",
         "Each spectrum is independently centered and scaled: $x'_i=(x_i-\\bar{x}_i)/s_i$, with "
         "optional centering, scaling, and configurable `ddof` (default 0, the population standard "
         "deviation). Row statistics make the transform stateless across samples.",
@@ -1796,9 +1869,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "See the discrepancy register for constant rows. Parity tests: "
         "`benchmarks/cross_binding/tests/test_published_references_scatter.py::test_snv_matches_prospectr_standard_normal_variate` "
         "and `bindings/python/tests/test_catalog_preprocessing_references.py`.",
-        "https://doi.org/10.1366/0003702894202201; "
-        + _REPO
-        + "cpp/src/core/preprocessing/scatter/snv.c",
+        "https://doi.org/10.1366/0003702894202201; https://CRAN.R-project.org/package=prospectr; "
+        "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/scatter/snv.c",
     ),
     "pp_to_absorbance": _entry(
         "Reflectance/transmittance-to-absorbance conversion",

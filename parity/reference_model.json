@@ -1422,7 +1422,7 @@
      "id": "r-rchemo-rpd",
      "language": "R",
      "implementation": "rchemo::rpd",
-     "version": "0.1.4",
+     "version": "0.1-4",
      "match": [
       "rchemo::rpd"
      ],
@@ -2463,7 +2463,7 @@
     "id": "r-rchemo-kplsr",
     "language": "R",
     "implementation": "rchemo::kplsr",
-    "version": "0.1.4",
+    "version": "0.1-4",
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "Unweighted linear, RBF and polynomial kernel regression with resolved components.",
@@ -3162,9 +3162,10 @@
     "version": "1.2.1",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Frozen 11 × 63 Laplace fixture, endpoint parabola enabled, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, penalties (0.15, 0.5, 0.5), 30 fixed updates (max_iter=29, tol=0).",
-    "provenance": "pybaselines 1.2.1 baseline agrees on the Laplace fixture (1.09e-15 max absolute). Stock normal equations lose accuracy on the Gaussian and uniform fixtures. Native banded QR meets the strict budget against the 50-decimal recurrence on all three fixtures."
+    "domain": "Frozen Gaussian (8 × 48), Laplace (11 × 63), and uniform (15 × 96) fixtures, endpoint parabola enabled, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, penalties (0.15, 0.5, 0.5), 30 fixed updates (max_iter=29, tol=0).",
+    "provenance": "Laplace meets the strict elementwise budget. Gaussian and uniform pass the declared conditioning budget using the peak measured κ₂ over the stock normal-equation solves. The 50- and 80-digit controls agree after rounding to binary64, and native banded QR meets the strict budget against that control on all three fixtures."
    },
+   "conditioning": {"system": "beads-reference-normal"},
    "secondaries": [],
    "retired_composed_references": [
     "BEADS toolbox / beads(y, d, fc, r, lam0, lam1, lam2)",

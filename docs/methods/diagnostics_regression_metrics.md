@@ -8,7 +8,7 @@ _Namespace_: **`n4m.metrics.scoring`** · _Fully-qualified_: `n4m.metrics.scorin
 
 **Python (verified public re-export):** `from n4m.metrics.scoring import nirs_metrics`
 
-**Signature:** [`nirs_metrics(y_true, y_pred)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L10783)
+**Signature:** [`nirs_metrics(y_true, y_pred)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L10786)
 
 **R:** no current source-verified entry point was found for this catalog method.
 
@@ -58,7 +58,7 @@ Use model_metrics(extended=TRUE) on finite unweighted pairs with a nonconstant p
 
 - Secondary: chillR::RPD 0.77 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.
 
-- Secondary: rchemo::rpd 0.1.4 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.
+- Secondary: rchemo::rpd 0.1-4 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.
 
 - Secondary: mdatools::regres 0.15.0 (`equivalent-on-domain`). Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators.
 
@@ -72,7 +72,6 @@ RMSE, MAE, bias, sample SEP, RPD using RMSE, RPIQ, residual R², and relative RM
 
 3 CLI fixtures passed (maximum absolute difference 8.882e-16, maximum relative difference 2.25e-16 for nonzero reference terms). Elementwise budget 1e-12 + 1e-10 × |reference|.
 `benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
-
 
 ## Catalog note
 

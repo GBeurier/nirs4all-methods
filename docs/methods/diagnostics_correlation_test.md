@@ -66,7 +66,6 @@ The coefficient is zero for orthogonal centered vectors. All 19 randomized assig
 Exact discrete results and the declared floating-point budget.
 `bindings/python/tests/test_s17b_analytic_witnesses.py:test_zero_correlation_uses_inclusive_absolute_tail`
 
-
 ## Catalog note
 
 Pearson or Spearman (average-rank) correlation of paired vectors with a seeded two-sided Monte Carlo permutation p-value (1+b)/(1+B), PCG64 draws equal to numpy.random.default_rng(seed).permutation(n); SciPy pearsonr/spearmanr parity; n4m_stats_correlation_exact enumerates the distinct arrangements for the exact p-value and the minimal attainable p-value.

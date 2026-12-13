@@ -75,9 +75,6 @@ The ABI-2 implementation is the `n4m_outlier_detection_y_outlier_*` lifecycle in
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/filters/y_outlier.h
 
-
----
-
 ## Qualification
 
 Primary reference: feature_engine OutlierTrimmer 1.9.4.
@@ -92,6 +89,5 @@ Exact retained-row mask for IQR, Gaussian, MAD and symmetric percentile trimming
 
 
 ---
-
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

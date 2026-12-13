@@ -59,7 +59,6 @@ The ABI-2 implementation is the `n4m_augmentation_path_length_*` lifecycle in li
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/drift/path_length.h; https://doi.org/10.1016/0731-7085(91)80188-F
 
-
 ## Qualification
 
 No published implementation verified.

@@ -61,10 +61,8 @@ from benchmarks.parity_timing import registry
 # thresholded WVC and MC-UVE stability included, are qualified by
 # qualify_selector_published.py).
 DETERMINISTIC = (
-    "variable_select_coef",
     "variable_select_sr",
     "variable_select_vip",
-    "wvc_select",
 )
 # (label, seed, calibration rows, features, held-out rows, generator)
 DESIGNS = (
@@ -199,6 +197,8 @@ def selector_profile(name):
         params["cv"] = 3
     arguments = {"n_components": COMPONENTS, **options}
     reference = ROLE_REFERENCES.get(name, registry.get_method(name).r_reference)
+    if reference is None:
+        raise ValueError(f"{name} has no reference route in this R pipeline cohort")
     policies = [
         (
             "r-reference",

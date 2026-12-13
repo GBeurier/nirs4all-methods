@@ -43,40 +43,39 @@ def test_dtw_warp(width):
     )
 
 
-@pytest.mark.parametrize(
-    "profile",
-    [
-        pytest.param(
-            "gaussian",
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=AssertionError,
-                reason="pybaselines binary64 normal-equation defect on Gaussian fixture",
-            ),
-        ),
-        "laplace",
-        pytest.param(
-            "uniform",
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=AssertionError,
-                reason="pybaselines binary64 normal-equation defect on uniform fixture",
-            ),
-        ),
-    ],
-)
+@pytest.mark.parametrize("profile", ["gaussian", "laplace", "uniform"])
 def test_beads_baseline(profile):
     pytest.importorskip("pybaselines")
+    from benchmarks.cross_binding.conditioning_budget import QUALIFIER
+    from benchmarks.cross_binding.qualification_validation import qualified_edge
     from benchmarks.cross_binding.spectral_live_evidence import (
+        BEADS,
         BEADS_PARAMS,
         beads_input,
         native_beads,
     )
 
     x = beads_input(profile)
-    # Native exposes the residual. Define the compared native baseline from
-    # that residual; the package's baseline is extracted untouched.
-    check(x - native_beads(x, BEADS_PARAMS), s20b.beads_baseline(x, **BEADS_PARAMS))
+    reference, kappa = s20b.beads_baseline_with_condition(x, **BEADS_PARAMS)
+    np.testing.assert_array_equal(reference, s20b.beads_baseline(x, **BEADS_PARAMS))
+    native = {
+        "role": "native",
+        "output": {"values": x - native_beads(x, BEADS_PARAMS)},
+        "conditioning_inputs": {"input_max_abs": float(np.abs(x).max())},
+    }
+    stock = {
+        "role": "reference",
+        "reference_role": "primary",
+        "output": {"values": reference, "normal_system_kappa_2": kappa},
+    }
+    result = qualified_edge({"status": "pass"}, native, stock, method=BEADS)
+    evidence = result["validation"]
+    print(evidence)
+    assert result["status"] == "pass"
+    assert evidence["kappa"] == kappa > 1e9
+    assert evidence["kappa_source"] == "reference_normal_matrix"
+    assert evidence["within_budget"] is (profile == "laplace")
+    assert evidence["qualifier"] == (None if profile == "laplace" else QUALIFIER)
 
 
 @pytest.mark.parametrize(
@@ -318,7 +317,9 @@ def test_ds_stock_rank_cutoff():
         "DirectStandardization", x, y, q, fit_intercept=True, ridge=0
     )
     expected = s20b.specproc_transfer("ds", x, y, q).outputs["corrected"]
-    np.testing.assert_allclose(native, [[0.5, 1.0]], rtol=runtime.RTOL, atol=runtime.ATOL)
+    np.testing.assert_allclose(
+        native, [[0.5, 1.0]], rtol=runtime.RTOL, atol=runtime.ATOL
+    )
     np.testing.assert_allclose(
         expected, [[0.5, 0.0]], rtol=runtime.RTOL, atol=runtime.ATOL
     )

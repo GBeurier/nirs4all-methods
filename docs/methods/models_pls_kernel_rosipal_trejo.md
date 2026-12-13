@@ -42,7 +42,7 @@ Use the generic regressor through `KernelRosipalTrejo` in Python, `n4m_kernel_ro
 in R or the [public C estimator
 API](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h).
 
-Use `deflation=bilateral` with uniform row weights in the primary R `rchemo::kplsr` 0.1.4
+Use `deflation=bilateral` with uniform row weights in the primary R `rchemo::kplsr` 0.1-4
 comparison. Use `deflation=response_only` to match secondary R bigPLSR 0.7.2
 `pls_fit(algorithm='rkhs', backend='arma')` with the centred Gram held fixed.
 

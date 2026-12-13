@@ -23,7 +23,7 @@ Generate fixed or overlapping wavelength intervals.
 from n4m.feature_selection.interval import IntervalGenerator
 ```
 
-Source signature: [`IntervalGenerator(interval_size: int = 32, step: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L522).
+Source signature: [`IntervalGenerator(interval_size: int = 32, step: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L525).
 
 **R (source-verified):** [`interval_select(X, Y, n_components, interval_width = 10L, step = 1L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
@@ -61,9 +61,6 @@ The ABI-2 implementation is the `n4m_feature_selection_interval_generator_*` lif
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp#L1225-L1303
 
-
----
-
 ## Qualification
 
 No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.lib.stride_tricks.sliding_window_view.html and https://numpy.org/doc/1.26/reference/generated/numpy.concatenate.html.
@@ -75,6 +72,5 @@ Exact discrete results and the declared floating-point budget.
 
 
 ---
-
 
 _See also_: [methods index](index.md) · [interactive dashboard](../landing/dashboard.md)

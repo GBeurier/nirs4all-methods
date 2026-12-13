@@ -61,7 +61,6 @@ The ABI-2 implementation is the `n4m_augmentation_edge_artifacts_*` lifecycle in
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_augmenters_edge_splines_random.cpp#L426
 
-
 ## Qualification
 
 No published implementation verified.

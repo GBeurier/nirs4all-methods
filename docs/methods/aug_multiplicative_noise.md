@@ -58,7 +58,6 @@ The ABI-2 implementation is the `n4m_augmentation_multiplicative_noise_*` lifecy
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation/noise/multiplicative_noise.h; https://arxiv.org/abs/1710.01927
 
-
 ## Qualification
 
 Primary reference: time_series_augmentation.scaling 656318d18c0945080c969ce2bf839760880b8d30.

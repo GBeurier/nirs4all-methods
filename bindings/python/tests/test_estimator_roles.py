@@ -378,6 +378,7 @@ def test_cross_language_fixture_states_replay():
         "selection.enpls_fs",
         "selection.swpa_pls",
         "models.pls.kernel_rosipal_trejo",
+        "models.ensembles.componentwise_boosting",
     }
     assert legacy_methods.isdisjoint(new_methods)
     # Preserve every old fixture packet, except the 20 selectors rewritten to

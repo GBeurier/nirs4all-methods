@@ -202,6 +202,11 @@ CANONICAL_CALLABLES = {
 RETIRED_CANONICAL = frozenset(
     {
         "_BackwardPlsReference",
+        "_FixedWindowPlsReference",
+        "_PlsCoefRankReference",
+        "_SelectivityRatioPlsReference",
+        "_VipKernelRankReference",
+        "_WvcScoresPlsReference",
         "_IrfPathPlsReference",
         "_IrivPathPlsReference",
         "_SpaPathPlsReference",

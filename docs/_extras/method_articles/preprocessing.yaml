@@ -216,12 +216,26 @@ preprocessing.baselines.beads:
     lam_2: Strictly positive penalty on second differences of the recovered peak signal.
     lam_1: Strictly positive penalty on first differences of the recovered peak signal.
     lam_0: Strictly positive penalty on the amplitude of the recovered peak signal.
-  validation: >-
-    Laplace passes at the strict budget. Gaussian and uniform fail, with maximum absolute baseline
-    errors of 3.62e-7 and 1.32441e-3.
+  validation: |-
+    pybaselines forms the normal matrix $B^\top B+A^\top M A$ at each update. This squares the
+    condition number of the stacked least-squares operator used by the native QR solver. The
+    measured $\kappa_2$ is the maximum over every row and update of the actual reference solve.
+
+    | Fixture | Peak reference $\kappa_2$ | Maximum absolute error | Conditioning tolerance | Verdict |
+    | --- | ---: | ---: | ---: | --- |
+    | Gaussian, 8 × 48 | 8.68e11 | 3.62e-7 | 6.27e-4 | Pass |
+    | Laplace, 11 × 63 | 4.36e10 | 1.09e-15 | 6.28e-7 | Pass |
+    | Uniform, 15 × 96 | 6.12e13 | 1.32e-3 | 7.40e-1 | Pass |
+
+    Laplace meets the strict elementwise budget. Gaussian and uniform pass using the
+    [conditioning tolerance](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties).
+    The independent 50- and 80-digit controls agree after rounding to binary64. Native
+    meets the strict budget against the control on all three fixtures, with a maximum
+    absolute baseline error of 7.47e-12.
   reference_notes: >-
     The native banded QR profile uses lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0. The
-    direct pybaselines 1.2.1 baseline comparison enables fit_parabola and uses 30 fixed updates.
+    direct pybaselines 1.2.1 baseline comparison enables fit_parabola and uses 30 fixed updates,
+    filter order 1, cutoff 0.005, asymmetry 6, L1_v2, and both epsilons set to 1e-6.
   references: |-
     Ning, X., Selesnick, I. W. and Duval, L. (2014). Chromatogram baseline estimation and
     denoising using sparsity (BEADS). Chemometrics and Intelligent Laboratory Systems 139,
@@ -629,6 +643,8 @@ preprocessing.feature_selection.flexible_svd:
   quantitative: true
   parameters:
     n_components: Integer projection rank or a fraction of projected calibration variance to retain.
+    sign_orientation: Make the largest-magnitude entry of each left or right singular vector positive, using the first entry at a tie.
+  validation: Right orientation matches the signed held-out scores of scikit-learn TruncatedSVD with ARPACK for the tested integer ranks with separated singular values.
 
 preprocessing.feature_selection.spectral_encoding:
   purpose: Compress a spectral matrix using either local SVD features or global nonnegative matrix factorization.

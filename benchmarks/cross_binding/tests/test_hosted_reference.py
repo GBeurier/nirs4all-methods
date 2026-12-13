@@ -182,7 +182,10 @@ def registry_inventory(directory):
     qualify = pytest.importorskip("benchmarks.cross_binding.qualify_registry_selectors")
     found = {}
     for case in qualify.cases():
-        reference = registry.get_method(case.registry_method).r_reference(**case.reference_parameters)
+        factory = registry.get_method(case.registry_method).r_reference
+        if factory is None:
+            continue
+        reference = factory(**case.reference_parameters)
         script = reference._r_script(
             directory / "X.csv", directory / "Y.csv", directory / "P.csv", directory / "XP.csv", 40, 16, 1
         )
@@ -202,43 +205,19 @@ def test_the_audited_reference_table_is_the_registry_inventory(tmp_path):
         assert not re.search(r"\b(?:library|require|requireNamespace|loadNamespace)\(", script), adapter
 
 
-def helper_source(adapter):
-    """The source of the module-level functions an in-process adapter delegates to (``_compute_indices`` or ``fit``)."""
-    import inspect
-
-    source = ""
-    for entry in ("_compute_indices", "fit"):
-        function = getattr(type(adapter), entry, None)
-        for name in getattr(getattr(function, "__code__", None), "co_names", ()):
-            target = function.__globals__.get(name)
-            if callable(target) and hasattr(target, "__code__") and name.startswith("_") and name.endswith(
-                    ("_auswahl", "_via_auswahl", "_pyswarms", "_pyswarms_indices")):
-                source += inspect.getsource(target)
-    return source
-
-
-def test_every_declared_alternative_is_an_adapter_that_calls_its_callable():
+def test_archived_alternatives_are_separate_from_current_registry_factories():
     registry = pytest.importorskip("benchmarks.parity_timing.registry")
     qualify = pytest.importorskip("benchmarks.cross_binding.qualify_registry_selectors")
-    import inspect
 
-    checked = 0
+    archived = 0
     for case in qualify.cases():
         declared = alternatives(case.method, case.registry_method)
+        if not declared:
+            continue
         spec = registry.get_method(case.registry_method)
-        factories = dict(spec.extra_references)
-        assert set(declared) <= set(factories), (case.registry_method, set(declared) - set(factories))
-        params = {**spec.cell_params, **case.reference_parameters}
-        for alternative, (package, symbol, language, _) in declared.items():
-            adapter = factories[alternative](**params)
-            assert adapter is not None, (case.registry_method, alternative)
-            assert adapter.library_name == package and adapter.language.casefold() in {language.casefold(), "matlab"}
-            # The adapter names the stock function in its R or Octave body, its class source or its bound expression.
-            body = adapter._r_call(40, 16) if hasattr(adapter, "_r_call") else ""
-            evidence = inspect.getsource(type(adapter)) + body + str(vars(adapter)) + helper_source(adapter)
-            assert symbol.partition("::")[2].casefold() in evidence.casefold(), (case.registry_method, alternative, symbol)
-            checked += 1
-    assert checked >= 38
+        assert not set(declared) & dict(spec.extra_references).keys(), case.registry_method
+        archived += len(declared)
+    assert archived >= 38
 
 
 STAGE = Path(os.environ.get(

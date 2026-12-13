@@ -1,6 +1,7 @@
 # `scars_select` — SCARS — Stability-CARS
 
-_Group_: **Variable selector** · _Registry tolerance_: `0.0` · [Qualification](#qualification)
+_Group_: **Variable selector** · _Registry tolerance_: `0.0`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -46,10 +47,14 @@ The native kernel uses one draw stream for calibration subsets and adaptive resa
 
 Current implementation: [cpp/src/core/scars_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/scars_selection.cpp).
 
+## Qualification
+
+No published implementation verified for Zheng et al.'s stability-weighted resampling procedure. The libPLS CARS implementations rank by coefficient magnitude.
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_scars_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L226) · [`n4m_feature_selection_scars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L687). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_scars_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L226) · [`n4m_feature_selection_scars_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L699). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -82,10 +87,6 @@ The source signature has additional required inputs, so no example call is fabri
 ### Benchmarks
 
 _This source page has no benchmark results. Qualified documentation builds add the recorded scenarios here._
-
-## Qualification
-
-No published implementation verified for Zheng et al.'s stability-weighted resampling procedure. The libPLS CARS implementations rank by coefficient magnitude.
 
 ---
 
