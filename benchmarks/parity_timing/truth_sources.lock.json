@@ -35,11 +35,9 @@
       "name": "bagging_pls",
       "paper_only": false,
       "has_python_reference": true,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "stock_bagging"
-      ],
-      "rmse_rel_tol": 1e-06,
+      "has_r_reference": false,
+      "extra_reference_roles": [],
+      "rmse_rel_tol": 1e-10,
       "prediction_key": "predictions"
     },
     {
@@ -80,9 +78,9 @@
     },
     {
       "name": "continuum_regression",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
+      "has_r_reference": false,
       "extra_reference_roles": [],
       "rmse_rel_tol": 1e-06,
       "prediction_key": "predictions"
@@ -102,7 +100,7 @@
       "has_python_reference": true,
       "has_r_reference": false,
       "extra_reference_roles": [],
-      "rmse_rel_tol": 1e-06,
+      "rmse_rel_tol": 1e-10,
       "prediction_key": "predictions"
     },
     {
@@ -120,7 +118,7 @@
       "has_python_reference": true,
       "has_r_reference": false,
       "extra_reference_roles": [],
-      "rmse_rel_tol": 1e-08,
+      "rmse_rel_tol": 1e-10,
       "prediction_key": "predictions"
     },
     {
@@ -134,9 +132,9 @@
     },
     {
       "name": "fused_sparse_pls",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
+      "has_r_reference": false,
       "extra_reference_roles": [],
       "rmse_rel_tol": 1e-10,
       "prediction_key": "predictions"
@@ -229,12 +227,8 @@
       "paper_only": false,
       "has_python_reference": false,
       "has_r_reference": true,
-      "extra_reference_roles": [
-        "ade4_uniform",
-        "mbanalysis_unscaled",
-        "mbpls"
-      ],
-      "rmse_rel_tol": 1e-08,
+      "extra_reference_roles": [],
+      "rmse_rel_tol": 1e-10,
       "prediction_key": "predictions"
     },
     {
@@ -242,19 +236,15 @@
       "paper_only": false,
       "has_python_reference": false,
       "has_r_reference": true,
-      "extra_reference_roles": [
-        "ade4_uniform",
-        "mbanalysis_unscaled",
-        "mbpls"
-      ],
-      "rmse_rel_tol": 1e-08,
+      "extra_reference_roles": [],
+      "rmse_rel_tol": 1e-10,
       "prediction_key": "predictions"
     },
     {
       "name": "mir_pls",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
+      "has_r_reference": false,
       "extra_reference_roles": [],
       "rmse_rel_tol": 1e-10,
       "prediction_key": "predictions"
@@ -292,7 +282,7 @@
       "has_python_reference": true,
       "has_r_reference": false,
       "extra_reference_roles": [],
-      "rmse_rel_tol": 1e-06,
+      "rmse_rel_tol": 1e-10,
       "prediction_key": "block_reconstruction_0"
     },
     {
@@ -463,11 +453,9 @@
       "name": "random_subspace_pls",
       "paper_only": false,
       "has_python_reference": true,
-      "has_r_reference": true,
-      "extra_reference_roles": [
-        "stock_bagging"
-      ],
-      "rmse_rel_tol": 1e-06,
+      "has_r_reference": false,
+      "extra_reference_roles": [],
+      "rmse_rel_tol": 1e-10,
       "prediction_key": "predictions"
     },
     {
@@ -508,9 +496,9 @@
     },
     {
       "name": "robust_pls",
-      "paper_only": false,
+      "paper_only": true,
       "has_python_reference": false,
-      "has_r_reference": true,
+      "has_r_reference": false,
       "extra_reference_roles": [],
       "rmse_rel_tol": 1e-08,
       "prediction_key": "predictions"
@@ -574,10 +562,10 @@
     {
       "name": "sparse_pls_da",
       "paper_only": false,
-      "has_python_reference": true,
+      "has_python_reference": false,
       "has_r_reference": true,
       "extra_reference_roles": [],
-      "rmse_rel_tol": 1e-08,
+      "rmse_rel_tol": 1e-10,
       "prediction_key": "predictions"
     },
     {

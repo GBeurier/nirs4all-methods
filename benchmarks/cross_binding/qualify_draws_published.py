@@ -17,8 +17,7 @@ agree within atol 1e-12 + rtol 1e-10.
   records (one per stratum for the within-strata scheme).
 * models.ensembles.bagging_pls and random_subspace_pls: scikit-learn
   ``BaggingRegressor(PLSRegression(scale=False))`` on the single-response
-  domain, with its bootstrap rows or sampled columns recorded. R pls
-  ``simpls.fit`` on the same bootstrap rows is the bagging secondary.
+  domain, with its returned bootstrap rows or sampled columns replayed.
 
     python -m benchmarks.cross_binding.qualify_draws_published \\
         --library build/dev-release/cpp/src/libn4m.so --out <dir> [--time-repeats 5]
@@ -45,7 +44,6 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from unittest.mock import patch
 
 import numpy as np
 
@@ -224,16 +222,13 @@ def run_adonis2(X, labels, groups, params: dict, seed: int) -> dict:
     }
 
 
-def run_bagging_sklearn(
-    X, y, X_test, params: dict, seed: int, record: bool = True
-) -> dict:
-    try:
-        import sklearn
-        from sklearn.cross_decomposition import PLSRegression
-        from sklearn.ensemble import BaggingRegressor, _bagging
-    except ImportError as exc:
-        raise SkipCell(f"scikit-learn is not installed: {exc}") from exc
+def fit_bagging_sklearn(X, y, params: dict, seed: int):
+    from sklearn.cross_decomposition import PLSRegression
+    from sklearn.ensemble import BaggingRegressor
 
+    y = np.asarray(y).reshape(len(X), -1)
+    if y.shape[1] != 1:
+        raise ValueError("The published BaggingRegressor profile requires one response")
     subspace = "features_per_subspace" in params
     model = BaggingRegressor(
         PLSRegression(n_components=params["n_components"], scale=False),
@@ -244,104 +239,27 @@ def run_bagging_sklearn(
         random_state=seed,
         n_jobs=1,
     )
-    generate = _bagging._generate_bagging_indices
+    return model.fit(X, y[:, 0])
+
+
+def run_bagging_sklearn(X, y, X_test, params: dict, seed: int, record: bool = True) -> dict:
+    try:
+        import sklearn
+    except ImportError as exc:
+        raise SkipCell(f"scikit-learn is not installed: {exc}") from exc
+    model = fit_bagging_sklearn(X, y, params, seed)
     records = []
-
-    def recording_indices(*args, **kwargs):
-        # sklearn calls sample_without_replacement for features and
-        # RandomState.randint(0, n, n) for bootstrap rows.
-        features, rows = generate(*args, **kwargs)
-        records.append((features if subspace else rows).copy())
-        return features, rows
-
     if record:
-        with patch.object(_bagging, "_generate_bagging_indices", recording_indices):
-            model.fit(X, y)
-        if len(records) != params["n_estimators"]:
-            raise RuntimeError(f"recorded {len(records)} index calls")
-    else:
-        model.fit(X, y)
+        records = (
+            model.estimators_features_
+            if "features_per_subspace" in params
+            else model.estimators_samples_
+        )
     return {
         "result": {"predictions": model.predict(X_test)},
         "records": records,
         "versions": {"scikit-learn": sklearn.__version__, "numpy": np.__version__},
     }
-
-
-def run_bagging_r_simpls(X, y, X_test, params: dict, records: list) -> dict:
-    """Secondary: R pls::simpls.fit on each independently centered bootstrap."""
-    if shutil.which(RSCRIPT) is None:
-        raise SkipCell(f"{RSCRIPT} not found")
-    script = """
-suppressPackageStartupMessages(library(jsonlite))
-a <- commandArgs(trailingOnly = TRUE)
-input <- fromJSON(a[[1]])
-X <- matrix(as.double(input$X), nrow = input$n, byrow = TRUE)
-Y <- matrix(as.double(input$y), nrow = input$n, byrow = TRUE)
-Xn <- matrix(as.double(input$X_test), nrow = input$n_test, byrow = TRUE)
-draws <- matrix(as.integer(input$rows), nrow = input$members, byrow = TRUE) + 1L
-bag <- function() {
-  out <- matrix(0, nrow(Xn), ncol(Y))
-  for (member in seq_len(nrow(draws))) {
-    rows <- draws[member, ]
-    k <- min(input$k, length(rows) - 1L, ncol(X))
-    model <- pls::simpls.fit(X[rows, , drop = FALSE], Y[rows, , drop = FALSE],
-                             ncomp = k, center = TRUE, stripped = TRUE)
-    centered <- sweep(Xn, 2L, model$Xmeans, '-')
-    predictions <- centered %*% matrix(model$coefficients[, , k], nrow = ncol(X))
-    out <- out + sweep(predictions, 2L, model$Ymeans, '+')
-  }
-  out / nrow(draws)
-}
-out <- bag()
-elapsed <- numeric()
-for (r in seq_len(input$repeats)) {
-  started <- proc.time()[["elapsed"]]
-  bag()
-  elapsed <- c(elapsed, 1000 * (proc.time()[["elapsed"]] - started))
-}
-writeLines(toJSON(list(predictions = as.numeric(t(out)), elapsed_ms = elapsed,
-                       pls = as.character(packageVersion("pls"))), digits = NA,
-                  auto_unbox = TRUE), a[[2]])
-"""
-    with tempfile.TemporaryDirectory() as tmp:
-        code, source, target = (Path(tmp) / f for f in ("run.R", "in.json", "out.json"))
-        code.write_text(script)
-        source.write_text(
-            json.dumps(
-                {
-                    "X": X.reshape(-1).tolist(),
-                    "y": np.asarray(y).reshape(-1).tolist(),
-                    "n": int(X.shape[0]),
-                    "X_test": X_test.reshape(-1).tolist(),
-                    "n_test": int(X_test.shape[0]),
-                    "rows": np.concatenate(records).astype(int).tolist(),
-                    "members": len(records),
-                    "k": params["n_components"],
-                    "repeats": TIME_REPEATS,
-                }
-            )
-        )
-        done = subprocess.run(
-            [RSCRIPT, str(code), str(source), str(target)],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if done.returncode != 0:
-            raise RuntimeError(done.stderr[-800:])
-        out = json.loads(target.read_text())
-    return {
-        "result": {"predictions": out["predictions"]},
-        "records": records,
-        "elapsed_ms": np.atleast_1d(out["elapsed_ms"]).tolist(),
-        "versions": {"pls": out["pls"]},
-    }
-
-
-# --------------------------------------------------------------------------
-# Cells
-# --------------------------------------------------------------------------
 
 
 @dataclass
@@ -501,11 +419,6 @@ def _ensemble_cases(subspace: bool = False):
             X, y, X_test = data(seed, shape)
             return X, run_bagging_sklearn(X, y, X_test, params, seed)
 
-        def secondary(seed=seed, shape=shape, params=params):
-            X, y, X_test = data(seed, shape)
-            recorded = run_bagging_sklearn(X, y, X_test, params, seed)
-            return X, run_bagging_r_simpls(X, y, X_test, params, recorded["records"])
-
         def timed_sklearn(seed=seed, shape=shape, params=params):
             X, y, X_test = data(seed, shape)
             run_bagging_sklearn(X, y, X_test, params, seed, record=False)
@@ -528,21 +441,6 @@ def _ensemble_cases(subspace: bool = False):
                 timed_native,
             )
         )
-        if not subspace:
-            cases.append(
-                Case(
-                    method,
-                    "R pls::simpls.fit members",
-                    "r-r-pls-simpls-fit-on-matched-bootstrap-draws",
-                    params,
-                    seed,
-                    shape,
-                    secondary,
-                    native,
-                    None,
-                    timed_native,
-                )
-            )
     return cases
 
 

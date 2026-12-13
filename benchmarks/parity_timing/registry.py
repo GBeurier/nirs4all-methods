@@ -1500,18 +1500,12 @@ def _rosa_pls4all(ctx, cfg, X, Y, *, n_blocks, n_components, **_):
 
 
 def _bagging_pls_pls4all(ctx, cfg, X, Y, *, n_components, n_estimators,
-                          seed, **_):
-    """Run the Methods C ABI implementation."""
-    import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    cfg.scale_x = cfg.scale_y = False
-    return pls4all.bagging_pls_fit(ctx, cfg, X, Y,
-                                    n_estimators=n_estimators, seed=seed)
+                          seed, draws=None, **_):
+    from n4m.roles import BaggingPLS
+
+    fit = BaggingPLS(n_components=n_components, n_estimators=n_estimators, seed=seed)
+    fit.fit(X, Y, **({"draws": draws} if draws is not None else {}))
+    return _PredictionsOnlyResult(fit.predict(X).reshape(len(X), -1))
 
 
 def _vissa_select_pls4all(ctx, cfg, X, Y, *, n_components, n_folds, pretreatment,
@@ -1630,21 +1624,15 @@ def _boosting_pls_pls4all(ctx, cfg, X, Y, *, n_components, n_estimators,
 
 def _random_subspace_pls_pls4all(ctx, cfg, X, Y, *, n_components,
                                   n_estimators, features_per_subspace,
-                                  seed, **_):
-    """Run the Methods C ABI implementation."""
-    import pls4all
-    cfg.algorithm = pls4all.Algorithm.PLS_REGRESSION
-    cfg.solver = pls4all.Solver.SIMPLS
-    cfg.deflation = pls4all.Deflation.REGRESSION
-    cfg.n_components = n_components
-    cfg.center_x = True
-    cfg.center_y = True
-    cfg.scale_x = cfg.scale_y = False
-    return pls4all.random_subspace_pls_fit(
-        ctx, cfg, X, Y,
-        n_estimators=n_estimators,
-        features_per_subspace=features_per_subspace,
-        seed=seed)
+                                  seed, draws=None, **_):
+    from n4m.roles import RandomSubspacePLS
+
+    fit = RandomSubspacePLS(
+        n_components=n_components, n_estimators=n_estimators,
+        features_per_subspace=features_per_subspace, seed=seed,
+    )
+    fit.fit(X, Y, **({"draws": draws} if draws is not None else {}))
+    return _PredictionsOnlyResult(fit.predict(X).reshape(len(X), -1))
 
 
 def _glm_poisson_irls(design: np.ndarray, y: np.ndarray,
@@ -3043,18 +3031,21 @@ prediction <- sweep((do.call(cbind, transformed) %*% coefficients) * sqrt(sum(re
 
 
 class MbPlsMbAnalysisRReference(_MbPlsRReference):
-    """Run the unscaled MBAnalysis covariance-superposition profile."""
+    """Run the direct MBAnalysis regression for the selected scaling profile."""
 
     library_name = "MBAnalysis"
     library_version = "2.1.1"
-    profile_label = "Covariance superposition · no scaling"
-    notes = "R MBAnalysis::MBPLS(scale=FALSE, scale.block=FALSE, scale.Y=FALSE)."
+    notes = "Stock MBAnalysis::MBPLS fit and predict with matching column and block scaling."
+
+    def __init__(self, n_components: int, n_blocks: int, standardized: bool = False):
+        super().__init__(n_components, n_blocks)
+        self._scale = "TRUE" if standardized else "FALSE"
 
     def _r_fit_predict(self) -> str:
-        return """
+        return f"""
 fit <- MBAnalysis::MBPLS(X=as.data.frame(X), Y=as.data.frame(Y), block=sizes,
                          name.block=names(blocks), ncomp=components,
-                         scale=FALSE, scale.block=FALSE, scale.Y=FALSE)
+                         scale={self._scale}, scale.block={self._scale}, scale.Y=FALSE)
 prediction <- predict(fit, newdata=as.data.frame(query), ncomp=components)
 """
 
@@ -4861,150 +4852,34 @@ write.table(matrix(output, ncol=1), file='{pred_path}',
 """
 
 
-class MatchedEnsemblePlsSklearnReference(ReferenceAdapter):
-    """Fit independent PLS1 members on the specified portable draws."""
-
-    library_name = "scikit-learn"
-    library_version = "1.4.2"
-    language = "python"
-    notes = ("Matched portable row or feature draws and global centering. "
-             "Symmetric training rows enforce zero centering in PLSRegression.")
-
-    def __init__(self, n_components: int, n_estimators: int, seed: int,
-                 features_per_subspace: int | None = None) -> None:
-        self._k = n_components
-        self._members = n_estimators
-        self._seed = seed
-        self._features = features_per_subspace
-
-    def fit(self, X, Y, **kwargs):
-        from sklearn.cross_decomposition import PLSRegression
-
-        from benchmarks.parity_timing.ensemble_draws import ensemble_draws
-
-        x = np.asarray(X, dtype=np.float64)
-        y = np.asarray(Y, dtype=np.float64).reshape(x.shape[0], -1)
-        if y.shape[1] != 1:
-            raise ValueError("the matched scikit-learn ensemble requires a scalar response")
-        n, p = x.shape
-        self._x_mean = x.mean(axis=0)
-        self._y_mean = y.mean(axis=0)
-        x = x - self._x_mean
-        y = y - self._y_mean
-        subspace = self._features is not None
-        width = min(p, self._features) if subspace else n
-        draws = ensemble_draws(p if subspace else n, width,
-                               self._members, self._seed, subspace=subspace)
-        self._models = []
-        for indices in draws:
-            columns = indices if subspace else slice(None)
-            x_member = x[:, columns] if subspace else x[indices]
-            y_member = y if subspace else y[indices]
-            a = min(self._k, n - 1, x_member.shape[1])
-            model = PLSRegression(n_components=a, scale=False)
-            model.fit(np.concatenate((x_member, -x_member)),
-                      np.concatenate((y_member, -y_member)))
-            self._models.append((columns, model))
-
-    def predict(self, X):
-        x = np.asarray(X, dtype=np.float64) - self._x_mean
-        predictions = [model.predict(x[:, columns]).reshape(-1, 1)
-                       for columns, model in self._models]
-        return self._y_mean + np.mean(predictions, axis=0)
-
-
-class MatchedEnsemblePlsRReference(RAdapter):
-    """Fit R SIMPLS members on the same portable row or feature draws."""
-
-    library_name = "pls"
-    library_version = "2.8.5"
-    notes = ("R pls::simpls.fit fits each globally centered bootstrap or "
-             "feature subspace without recentering. Portable draws match "
-             "the native seed and ensemble recipe.")
-
-    def __init__(self, n_components: int, n_estimators: int, seed: int,
-                 features_per_subspace: int | None = None) -> None:
-        super().__init__()
-        self._k = n_components
-        self._members = n_estimators
-        self._seed = seed
-        self._features = features_per_subspace
-
-    def _r_script(self, x_path, y_path, pred_path, x_predict_path, n, p, q):
-        from benchmarks.parity_timing.ensemble_draws import ensemble_draws
-
-        subspace = self._features is not None
-        width = min(p, self._features) if subspace else n
-        draws = ensemble_draws(p if subspace else n, width,
-                               self._members, self._seed, subspace=subspace)
-        draw_path = x_path.with_name("draws.csv")
-        np.savetxt(draw_path, np.asarray(list(draws), dtype=np.int64) + 1, fmt="%d", delimiter=",")
-        return f"""
-X <- as.matrix(read.csv('{x_path}', header=FALSE))
-Y <- as.matrix(read.csv('{y_path}', header=FALSE))
-Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
-draws <- as.matrix(read.csv('{draw_path}', header=FALSE))
-xm <- colMeans(X)
-ym <- colMeans(Y)
-X <- sweep(X, 2L, xm, '-')
-Y <- sweep(Y, 2L, ym, '-')
-Xn <- sweep(Xn, 2L, xm, '-')
-out <- matrix(0, nrow(Xn), ncol(Y))
-for (member in seq_len(nrow(draws))) {{
-  rows <- {('seq_len(nrow(X))' if subspace else 'draws[member, ]')}
-  columns <- {('draws[member, ]' if subspace else 'seq_len(ncol(X))')}
-  k <- min({self._k}, length(rows) - 1L, length(columns))
-  model <- pls::simpls.fit(X[rows, columns, drop=FALSE], Y[rows, , drop=FALSE],
-                           ncomp=k, center=FALSE, stripped=TRUE)
-  coefs <- matrix(model$coefficients[, , k], nrow=length(columns))
-  out <- out + Xn[, columns, drop=FALSE] %*% coefs
-}}
-out <- sweep(out / nrow(draws), 2L, ym, '+')
-write.table(out, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
-"""
-
-
 class _BaggingPlsSklearnReference(ReferenceAdapter):
-    """Stock scikit-learn ensemble with its independent bootstrap RNG."""
+    """Stock BaggingRegressor with publicly exposed member draws."""
 
     library_name = "scikit-learn BaggingRegressor"
-    library_version = "1.4.2"
+    library_version = "1.9.1"
     language = "python"
-    notes = ("Stock BaggingRegressor with the library's bootstrap draws and "
-             "per-member centering is a distinct diagnostic comparison.")
+    notes = "Stock BaggingRegressor with unscaled PLS1 members and matched member draws."
 
     def __init__(self, n_components: int, n_estimators: int, seed: int,
-                  **_) -> None:
-        self._k = int(n_components)
-        self._n_estimators = int(n_estimators)
-        self._seed = int(seed)
+                 features_per_subspace: int | None = None, **_) -> None:
+        self._params = {"n_components": n_components, "n_estimators": n_estimators}
+        if features_per_subspace is not None:
+            self._params["features_per_subspace"] = features_per_subspace
+        self._seed = seed
 
     def fit(self, X, Y, **_kwargs):
-        from sklearn.cross_decomposition import PLSRegression
-        from sklearn.ensemble import BaggingRegressor
-        from sklearn.multioutput import MultiOutputRegressor
-        X = np.asarray(X, dtype=np.float64)
-        Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)
-        base = PLSRegression(n_components=self._k, scale=False)
-        if Y.shape[1] == 1:
-            self._est = BaggingRegressor(
-                base, n_estimators=self._n_estimators,
-                random_state=self._seed)
-            self._est.fit(X, Y.ravel())
-            self._multi = False
-        else:
-            self._est = MultiOutputRegressor(
-                BaggingRegressor(base, n_estimators=self._n_estimators,
-                                  random_state=self._seed))
-            self._est.fit(X, Y)
-            self._multi = True
+        from benchmarks.cross_binding.qualify_draws_published import fit_bagging_sklearn
+
+        self._est = fit_bagging_sklearn(X, Y, self._params, self._seed)
+
+    @property
+    def draws(self):
+        if "features_per_subspace" in self._params:
+            return self._est.estimators_features_
+        return self._est.estimators_samples_
 
     def predict(self, X):
-        X = np.asarray(X, dtype=np.float64)
-        preds = self._est.predict(X)
-        if preds.ndim == 1:
-            preds = preds.reshape(-1, 1)
-        return preds
+        return self._est.predict(X).reshape(len(X), -1)
 
 
 class _BoostingPlsMboostReference(RAdapter):
@@ -5038,40 +4913,8 @@ write.table(matrix(preds, ncol=1), file='{pred_path}',
 """
 
 
-class _RandomSubspacePlsSklearnReference(ReferenceAdapter):
-    """Stock scikit-learn ensemble with its independent feature RNG."""
-
-    library_name = "scikit-learn BaggingRegressor"
-    library_version = "1.4.2"
-    language = "python"
-    notes = ("Stock BaggingRegressor with full sample rows and the library's "
-             "feature draws is a distinct diagnostic comparison.")
-
-    def __init__(self, n_components: int, n_estimators: int,
-                  features_per_subspace: int, seed: int, **_) -> None:
-        self._k = int(n_components)
-        self._n_estimators = int(n_estimators)
-        self._features = int(features_per_subspace)
-        self._seed = int(seed)
-
-    def fit(self, X, Y, **_kwargs):
-        from sklearn.cross_decomposition import PLSRegression
-        from sklearn.ensemble import BaggingRegressor
-        X = np.asarray(X, dtype=np.float64)
-        Y = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1).ravel()
-        base = PLSRegression(n_components=self._k, scale=False)
-        self._est = BaggingRegressor(
-            base, n_estimators=self._n_estimators,
-            max_features=min(self._features, X.shape[1]),
-            max_samples=1.0,
-            bootstrap=False,
-            bootstrap_features=False,
-            random_state=self._seed)
-        self._est.fit(X, Y)
-
-    def predict(self, X):
-        X = np.asarray(X, dtype=np.float64)
-        return self._est.predict(X).reshape(-1, 1)
+class _RandomSubspacePlsSklearnReference(_BaggingPlsSklearnReference):
+    """Stock BaggingRegressor with full sample rows and sampled columns."""
 
 
 class _OneSeRulePlsReference(_DiagnosticRAdapter):
@@ -5275,18 +5118,12 @@ def _ensure_auswahl():
 # ---- OnPLS Python (Löfstedt & Trygg 2011) for §17 on_pls -----------
 
 class _OnPlsPythonReference(ReferenceAdapter):
-    """Python `OnPLS` (tomlof/OnPLS GitHub, vendored in
-    `bindings/python/vendor/OnPLS/`) — canonical OnPLS (Löfstedt & Trygg
-    2011). Predicts X̂_0 = OnPLS.predict(blocks)[0] — the in-sample
-    reconstruction of block 0 from the joint components. X̂_0 is
-    invariant under the sign and rotation freedom of (W, T, P)."""
+    """Block-zero calibration reconstruction from untouched upstream OnPLS."""
 
     library_name = "OnPLS"
     library_version = "0.0.1"
     language = "python"
-    notes = ("Vendored Python `OnPLS` (Löfstedt & Trygg 2011), with NumPy "
-             "compatibility fixes. Both implementations return the "
-             "joint-component reconstruction X̂_0.")
+    notes = "Upstream OnPLS on common centered calibration blocks."
     # Declared OnPLS constructor options passed with every fit.
     eps = 1e-14
     max_iter = 1000
@@ -5304,40 +5141,15 @@ class _OnPlsPythonReference(ReferenceAdapter):
         self._estimator = None
 
     def _load_estimator(self):
-        vendor = REPO_ROOT / "bindings" / "python" / "vendor"
-        if str(vendor) not in sys.path:
-            sys.path.insert(0, str(vendor))
-        import OnPLS
-        from OnPLS import estimators
+        from benchmarks.cross_binding.model_references.stock_latent import upstream_onpls
 
-        package = vendor / "OnPLS"
-        if (OnPLS.__version__ != self.library_version
-                or Path(OnPLS.__file__).resolve().parent != package
-                or Path(estimators.__file__).resolve().parent != package):
-            raise ImportError("expected the declared vendored OnPLS package and estimator")
-        source = sha256()
-        for path in sorted(package.glob("*.py")):
-            source.update(path.name.encode("utf-8") + b"\x00")
-            source.update(sha256(path.read_bytes()).digest())
-        self.library_source_sha256 = source.hexdigest()
+        estimators, self.library_source_sha256 = upstream_onpls()
         return estimators.OnPLS
 
     def fit(self, X, Y, **_kwargs):
-        # OnPLS treats every column-block of X as an OnPLS block. The
-        # runner gives us a single X with n_features = sum of block
-        # widths; we split into n_blocks contiguous slices and center
-        # each one — matching the pls4all wrapper exactly.
         if self._estimator is None:
             self._estimator = self._load_estimator()
-        X64 = np.ascontiguousarray(X, dtype=np.float64)
-        p = X64.shape[1]
-        block_size = p // self._n_blocks
-        blocks_uncentered = []
-        for b in range(self._n_blocks):
-            start = b * block_size
-            end = (b + 1) * block_size if b < self._n_blocks - 1 else p
-            blocks_uncentered.append(X64[:, start:end])
-        blocks = [Xi - Xi.mean(axis=0) for Xi in blocks_uncentered]
+        blocks = _split_into_blocks(np.asarray(X, dtype=np.float64), self._n_blocks)
         # pred_comp: pairwise components, all = n_joint off-diagonal,
         # 0 on diagonal.
         pc = np.zeros((self._n_blocks, self._n_blocks), dtype=np.int32)
@@ -5386,86 +5198,6 @@ class _AuswahlReference(_MaskReferenceAdapter):
         super().fit(X, Y, **kwargs)
 
 
-def _patch_diplslib_sklearn_18():
-    """diPLSlib 2.5.0 calls sklearn.utils.validation with the deprecated
-    keyword `force_all_finite`. sklearn 1.6+ renamed it to
-    `ensure_all_finite`, and 1.8 removed the old name entirely. Wrap
-    `check_X_y` / `check_array` in the diPLSlib namespace so the kwarg
-    translates silently. Done once on first import.
-
-    No-op on older sklearn that still accepts `force_all_finite`, so the
-    shim is safe across the supported sklearn matrix."""
-    try:
-        from diPLSlib import models as _m  # noqa: PLC0415
-    except Exception:
-        return
-    if getattr(_m, "_p4a_force_all_finite_patched", False):
-        return
-    import inspect  # noqa: PLC0415
-    original_X_y = _m.check_X_y
-    original_arr = _m.check_array
-    try:
-        params = inspect.signature(original_X_y).parameters
-    except (TypeError, ValueError):
-        params = {}
-    # Older sklearn still exposes `force_all_finite` — nothing to translate.
-    if "force_all_finite" in params:
-        _m._p4a_force_all_finite_patched = True
-        return
-
-    def _translate_kwargs(kwargs):
-        if "force_all_finite" in kwargs:
-            kwargs["ensure_all_finite"] = kwargs.pop("force_all_finite")
-        return kwargs
-
-    def patched_X_y(X, y, **kwargs):
-        return original_X_y(X, y, **_translate_kwargs(kwargs))
-
-    def patched_arr(arr, **kwargs):
-        return original_arr(arr, **_translate_kwargs(kwargs))
-
-    _m.check_X_y = patched_X_y
-    _m.check_array = patched_arr
-    _m._p4a_force_all_finite_patched = True
-
-
-def _patch_diplslib_dipals_deflation():
-    """diPLSlib `functions.dipals` guards the xt deflation with
-    `if np.sum(xt) != 0` to skip work when xt is the zero matrix. When
-    xt is mean-centered and `p > n_target`, numpy's pairwise sum can hit
-    *exact* floating-point zero, so the guard incorrectly skips
-    deflation entirely. pls4all's C++ kernel always deflates a non-zero
-    xt, so the reference diverges in the (p >> n) regime.
-
-    Replace the guard with `np.any(xt)` (true zero-matrix detection) so
-    deflation runs whenever xt has any non-zero entry. Idempotent."""
-    try:
-        from diPLSlib import functions as _f  # noqa: PLC0415
-    except Exception:
-        return
-    if getattr(_f, "_p4a_dipals_deflation_patched", False):
-        return
-    import inspect  # noqa: PLC0415
-    import re  # noqa: PLC0415
-    import textwrap  # noqa: PLC0415
-
-    source = inspect.getsource(_f.dipals)
-    # Remove indentation so we can compile a standalone function.
-    source = textwrap.dedent(source)
-    # Replace the buggy `np.sum(xt) != 0` check (and any variants with
-    # spacing) with `np.any(xt)`. This is the only behavioural change.
-    patched = re.sub(r"np\.sum\(xt\)\s*!=\s*0", "np.any(xt)", source)
-    if patched == source:
-        _f._p4a_dipals_deflation_patched = True
-        return  # diPLSlib changed shape; abort silently.
-    namespace = {"np": _f.np, "scipy": _f.scipy,
-                 "convex_relaxation": _f.convex_relaxation,
-                 "transfer_laplacian": _f.transfer_laplacian}
-    exec(compile(patched, _f.__file__, "exec"), namespace)
-    _f.dipals = namespace["dipals"]
-    _f._p4a_dipals_deflation_patched = True
-
-
 class _DiPlsLibReference(ReferenceAdapter):
     """Python `diPLSlib.models.DIPLS` (B-Analytics) — canonical
     Domain-invariant PLS implementation by the original authors
@@ -5478,8 +5210,7 @@ class _DiPlsLibReference(ReferenceAdapter):
     language = "python"
     notes = ("Python `diPLSlib.models.DIPLS` (B-Analytics; Nikzad-"
              "Langerodi 2018 authors). Same di-PLS penalty applied "
-             "during deflation; centering / target rescaling differ "
-             "slightly, so tolerance is widened.")
+             "during deflation with target-mean rescaling.")
 
     def __init__(self, n_components: int, di_lambda: float) -> None:
         self._k = int(n_components)
@@ -5487,8 +5218,6 @@ class _DiPlsLibReference(ReferenceAdapter):
         self._model = None
 
     def fit(self, X, y, **kwargs):
-        _patch_diplslib_sklearn_18()
-        _patch_diplslib_dipals_deflation()
         from diPLSlib.models import DIPLS
         X64 = np.ascontiguousarray(X, dtype=np.float64)
         y64 = np.ascontiguousarray(y, dtype=np.float64).reshape(X64.shape[0], -1)
@@ -5577,52 +5306,35 @@ def _octave_run_libpls(body: str, inputs: dict, out_names, *,
 
 
 class _EcrLibPlsReference(ReferenceAdapter):
-    """libPLS (Octave/MATLAB) `ecr` — canonical Elastic Component
-    Regression (Liu 2009/2010). Centred fit, returns predictions on the
-    training matrix; for evaluation we recompute predictions on the
-    prediction matrix via the returned regression coefficients."""
+    """libPLS 1.95 ecr followed by the package's public ecrpred."""
 
     library_name = "libPLS"
     library_version = "1.95"
     language = "matlab"
-    notes = ("Octave-bridged libPLS 1.95 `ecr(X, y, A, 'center', alpha)`. "
-             "Predictions computed as X_predict @ B + y_mean using the "
-             "fitted coefficient matrix and centring parameters.")
+    notes = "Stock ecr(X, y, A, 'center', alpha) and ecrpred(model, Xtest, ytest)."
 
     def __init__(self, n_components: int, alpha: float) -> None:
         super().__init__()
         self._k = int(n_components)
         self._alpha = float(alpha)
-        self._B: np.ndarray | None = None
-        self._x_mean: np.ndarray | None = None
-        self._y_mean: np.ndarray | None = None
 
     def fit(self, X, Y, **kwargs):
-        X = np.asarray(X, dtype=np.float64)
-        Y2 = np.asarray(Y, dtype=np.float64).reshape(X.shape[0], -1)[:, :1]
-        out = _octave_run_libpls(
-            "res = ecr(X, Y, double(k), 'center', alpha); regcoef = res.regcoef;",
-            {"X": np.ascontiguousarray(X), "Y": np.ascontiguousarray(Y2),
-             "k": float(self._k), "alpha": float(self._alpha)},
-            ["regcoef"])
-        if out is None:
-            raise RuntimeError("octave/libPLS not available")
-        if "regcoef" not in out:
-            raise RuntimeError("ECR libPLS reference returned no 'regcoef'")
-        B = np.asarray(out["regcoef"], dtype=np.float64)
-        # libPLS returns a (p × n_components) coefficient matrix; the final
-        # column is the n_components-component model used for prediction.
-        if B.ndim == 1:
-            B = B.reshape(-1, 1)
-        self._B = B[:, -1:].reshape(-1, 1)
-        self._x_mean = X.mean(axis=0).reshape(1, -1)
-        self._y_mean = Y2.mean(axis=0).reshape(1, -1)
+        x = np.asarray(X, dtype=np.float64)
+        self._inputs = {
+            "X": x, "Y": np.asarray(Y, dtype=np.float64).reshape(len(x), 1),
+            "k": float(self._k), "alpha": self._alpha,
+        }
 
     def predict(self, X):
-        if self._B is None or self._x_mean is None or self._y_mean is None:
-            raise RuntimeError("ECR libPLS reference not fitted")
-        X = np.asarray(X, dtype=np.float64)
-        return (X - self._x_mean) @ self._B + self._y_mean
+        xt = np.asarray(X, dtype=np.float64)
+        output = _octave_run_libpls(
+            "fit = ecr(X, Y, k, 'center', alpha); "
+            "prediction = ecrpred(fit, Xt, zeros(rows(Xt), 1)); ypred = prediction.ypred;",
+            {**self._inputs, "Xt": xt}, ["ypred"],
+        )
+        if output is None:
+            raise RuntimeError("Octave/libPLS is unavailable")
+        return output["ypred"]
 
 
 class NPlsNumPyReference(ReferenceAdapter):
@@ -6107,13 +5819,6 @@ class MethodSpec:
     paper_only: str = ""
 
 
-_MB_PLS_DIAGNOSTIC_REFERENCES = (
-    ("mbpls", lambda **kw: MbPlsPackageReference(kw["n_components"], kw["n_blocks"])),
-    ("ade4_uniform", lambda **kw: MbPlsAde4RReference(kw["n_components"], kw["n_blocks"])),
-    ("mbanalysis_unscaled", lambda **kw: MbPlsMbAnalysisRReference(kw["n_components"], kw["n_blocks"])),
-)
-
-
 METHODS: list[MethodSpec] = [
     MethodSpec(
         name="pls",
@@ -6194,19 +5899,8 @@ METHODS: list[MethodSpec] = [
             n_components=kw["n_components"], di_lambda=kw["di_lambda"]),
         r_reference=None,
         needs_x_target=True,
-        # pls4all's default di-PLS implementation now follows the
-        # Nikzad-Langerodi 2018 diPLSlib algorithm bit-for-bit (centered
-        # NIPALS-style PLS with convex-relaxation penalty, target-mean
-        # rescale at prediction). Empirical max_abs across 100x50, 500x500
-        # and 500x2500 sits at 1e-14 — well below the 1e-6 hard parity gate.
-        rmse_rel_tol=1e-6,
-        notes=("Python `diPLSlib.models.DIPLS` (B-Analytics; Nikzad-"
-               "Langerodi 2018 authors). pls4all `di_pls_fit` defaults to "
-               "the diPLSlib algorithm (centered NIPALS, convex-relaxation "
-               "penalty, target-mean rescale) — bit-for-bit parity with "
-               "`DIPLS(centering=True, rescale='Target')`. Set "
-               "`cfg.di_pls_legacy = 1` to fall back to the pre-0.97.4 "
-               "SIMPLS direction projection."),
+        rmse_rel_tol=1e-10,
+        notes="Stock diPLSlib DIPLS with target-mean rescaling. See the strict multi-component failures.",
     ),
     MethodSpec(
         name="recursive_pls",
@@ -6268,18 +5962,8 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 50,
                       "n_components": 4, "huber_k": 4.0,
                       "max_irls_iter": 30},
-        python_reference=None,
-        r_reference=(lambda **kw: _RobustPlsChemometricsReference(
-            n_components=kw["n_components"])
-            if _R_HAS.get("chemometrics", False) else None),
+        paper_only="Stock chemometrics::prm returned coefficients are qualified in model_references.sparse_local.",
         rmse_rel_tol=1e-8,
-        notes=("R `chemometrics::prm` (Serneels et al. 2005) — Partial "
-               "Robust M-regression. pls4all defaults to PRM matching the "
-               "R algorithm bit-for-bit (median centering, Fair weights on "
-               "leverage + residual, univariate SIMPLS inner kernel, "
-               "intercept = median(y - X@b)). The legacy Huber-IRLS over "
-               "weighted SIMPLS path is reachable via "
-               "``cfg.robust_pls_legacy = 1``."),
     ),
     MethodSpec(
         name="ridge_pls",
@@ -6305,11 +5989,8 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_continuum_pls4all,
         cell_params={"n_samples": 200, "n_features": 50,
                      "n_components": 4, "alpha": 0.5},
-        r_reference=(lambda **kw: _StoneBrooksJicoReference(
-            n_components=kw["n_components"], alpha=kw["alpha"])
-            if _R_HAS.get("JICO", False) else None),
+        paper_only="No published implementation verified for held-out prediction. Native OLS, PLS and PCR limit checks qualify the fit.",
         rmse_rel_tol=1e-6,
-        notes="JICO provides the continuum direction; C2beta regresses on the resulting scores.",
     ),
     MethodSpec(
         name="n_pls",
@@ -6478,16 +6159,8 @@ METHODS: list[MethodSpec] = [
             n_unique_per_block=kw["n_unique_per_block"]),
         r_reference=None,
         prediction_key="block_reconstruction_0",
-        # Both implementations return X̂_0 = OnPLS.predict(blocks)[0] —
-        # the in-sample reconstruction of block 0 from the joint
-        # components. X̂_0 is invariant under the sign- and rotation-
-        # gauge freedom of (W, T, P), so parity holds at the canonical
-        # 1e-6 tolerance.
-        rmse_rel_tol=1.0e-6,
-        notes=("Python `OnPLS` (tomlof/OnPLS, vendored in "
-               "bindings/python/vendor/OnPLS). Canonical Löfstedt & "
-               "Trygg 2011. Both impls predict the joint-component "
-               "reconstruction of block 0."),
+        rmse_rel_tol=1e-10,
+        notes="Untouched upstream OnPLS block-zero reconstruction on common centered calibration inputs.",
     ),
     MethodSpec(
         name="rosa",
@@ -6566,13 +6239,11 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 30,
                       "n_components": 4, "n_estimators": 10,
                       "seed": 42},
-        python_reference=lambda **kw: MatchedEnsemblePlsSklearnReference(n_components=kw["n_components"], n_estimators=kw["n_estimators"], seed=kw["seed"]),
-        r_reference=lambda **kw: MatchedEnsemblePlsRReference(n_components=kw["n_components"], n_estimators=kw["n_estimators"], seed=kw["seed"]),
-        extra_references=(("stock_bagging", lambda **kw: _BaggingPlsSklearnReference(n_components=kw["n_components"], n_estimators=kw["n_estimators"], seed=kw["seed"])),),
-        rmse_rel_tol=1e-6,
-        notes=("Strict comparisons use the same portable draws and global "
-               "centering. Stock scikit-learn BaggingRegressor uses "
-               "different draws and remains a diagnostic."),
+        python_reference=lambda **kw: _BaggingPlsSklearnReference(
+            n_components=kw["n_components"], n_estimators=kw["n_estimators"],
+            seed=kw["seed"]),
+        rmse_rel_tol=1e-10,
+        notes="Stock scikit-learn BaggingRegressor with unscaled PLS1 and replayed member draws.",
     ),
     MethodSpec(
         name="boosting_pls",
@@ -6593,16 +6264,12 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 30,
                       "n_components": 4, "n_estimators": 10,
                       "features_per_subspace": 20, "seed": 42},
-        python_reference=lambda **kw: MatchedEnsemblePlsSklearnReference(n_components=kw["n_components"], n_estimators=kw["n_estimators"], seed=kw["seed"],
+        python_reference=lambda **kw: _RandomSubspacePlsSklearnReference(
+            n_components=kw["n_components"], n_estimators=kw["n_estimators"],
+            seed=kw["seed"],
             features_per_subspace=kw["features_per_subspace"]),
-        r_reference=lambda **kw: MatchedEnsemblePlsRReference(n_components=kw["n_components"], n_estimators=kw["n_estimators"], seed=kw["seed"],
-            features_per_subspace=kw["features_per_subspace"]),
-        extra_references=(("stock_bagging", lambda **kw: _RandomSubspacePlsSklearnReference(n_components=kw["n_components"], n_estimators=kw["n_estimators"], seed=kw["seed"],
-            features_per_subspace=kw["features_per_subspace"])),),
-        rmse_rel_tol=1e-6,
-        notes=("Strict comparisons use the same portable draws and global "
-               "centering. Stock scikit-learn BaggingRegressor uses "
-               "different draws and remains a diagnostic."),
+        rmse_rel_tol=1e-10,
+        notes="Stock scikit-learn BaggingRegressor with unscaled PLS1 and replayed member draws.",
     ),
     MethodSpec(
         name="pls_glm",
@@ -6683,8 +6350,7 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_mir_pls_pls4all,
         cell_params={"n_samples": 200, "n_features": 30,
                       "n_components": 4},
-        python_reference=None,
-        r_reference=lambda **kw: _MirPlsRReference(n_components=kw["n_components"]),
+        paper_only="No published implementation verified. The regularized inverse is checked by a scalar analytic witness.",
         rmse_rel_tol=1e-10,
     ),
     MethodSpec(
@@ -6707,25 +6373,12 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 50,
                       "n_components": 4, "sparsity_lambda": 0.05,
                       "n_classes": 3},
-        python_reference=lambda **kw: SparsePlsDaPythonReference(
-            n_components=kw["n_components"],
-            sparsity_lambda=kw["sparsity_lambda"],
-            n_classes=kw["n_classes"]),
         r_reference=lambda **kw: SparsePlsDaRReference(
-            n_components=kw["n_components"],
-            sparsity_lambda=kw["sparsity_lambda"],
+            n_components=kw["n_components"], sparsity_lambda=kw["sparsity_lambda"],
             n_classes=kw["n_classes"]),
-        # `SparsePlsDaPythonReference` is the hermetic reference matched
-        # bit-for-bit (≈ 1e-14). The R `spls::splsda` reference uses an
-        # LDA classifier head instead of argmax, so it remains a diagnostic
-        # comparison on the same labels.
-        rmse_rel_tol=1e-8,
+        rmse_rel_tol=1e-10,
         needs_labels=True,
-        notes=("R `spls::splsda` uses an LDA classifier on PLS scores; "
-               "pls4all and `SparsePlsDaPythonReference` use argmax of "
-               "the regression decision scores. Both emit one-hot "
-               "predictions; differences appear only at the decision "
-               "boundary."),
+        notes="Stock splsda uses LDA prediction; Native SparsePLSDA predicts by maximum decision score.",
     ),
     MethodSpec(
         name="group_sparse_pls",
@@ -6747,10 +6400,7 @@ METHODS: list[MethodSpec] = [
         cell_params={"n_samples": 200, "n_features": 50,
                       "n_components": 4, "l1_lambda": 0.05,
                       "fusion_lambda": 0.1},
-        python_reference=None,
-        r_reference=lambda **kw: _FusedPlsRReference(
-            n_components=kw["n_components"], l1_lambda=kw["l1_lambda"],
-            fusion_lambda=kw["fusion_lambda"]),
+        paper_only="No published implementation verified. Closed-form coefficient fusion qualifies the native profile.",
         rmse_rel_tol=1e-10,
     ),
     MethodSpec(
@@ -6776,14 +6426,10 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_mb_pls_pls4all,
         cell_params={"n_samples": 200, "n_features": 60,
                       "n_components": 3, "n_blocks": 3, "standardized": False},
-        r_reference=lambda **kw: MbPlsMultiblockRReference(
-            n_components=kw["n_components"], n_blocks=kw["n_blocks"]),
-        extra_references=_MB_PLS_DIAGNOSTIC_REFERENCES,
-        rmse_rel_tol=1e-8,
-        profile_label="Westerhuis MB-PLS",
-        notes=("Westerhuis, Kourti & MacGregor (1998) MB-PLS as R multiblock::mbpls 0.8.10 with its "
-               "defaults: centred blocks divided by sqrt(width), PLS2 on all responses (kernelpls). "
-               "The other packages fit their own profiles to the same inputs for comparison."),
+        r_reference=lambda **kw: MbPlsMbAnalysisRReference(
+            n_components=kw["n_components"], n_blocks=kw["n_blocks"], standardized=False),
+        rmse_rel_tol=1e-10,
+        notes="Stock MBAnalysis::MBPLS fit and predict on the matched block-scaling profile.",
     ),
     MethodSpec(
         name="mb_pls_standardized_simpls",
@@ -6791,13 +6437,10 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_mb_pls_pls4all,
         cell_params={"n_samples": 200, "n_features": 60,
                      "n_components": 3, "n_blocks": 3, "standardized": True},
-        r_reference=lambda **kw: MbPlsMultiblockRReference(
+        r_reference=lambda **kw: MbPlsMbAnalysisRReference(
             n_components=kw["n_components"], n_blocks=kw["n_blocks"], standardized=True),
-        extra_references=_MB_PLS_DIAGNOSTIC_REFERENCES,
-        rmse_rel_tol=1e-8,
-        profile_label="Standardized SIMPLS",
-        notes=("Center and standardize columns, divide blocks by sqrt(width), then fit SIMPLS. "
-               "The other packages fit their own profiles to the same inputs for comparison."),
+        rmse_rel_tol=1e-10,
+        notes="Stock MBAnalysis::MBPLS fit and predict on the matched block-scaling profile.",
     ),
     MethodSpec(
         name="lw_pls",
@@ -7291,11 +6934,8 @@ METHODS: list[MethodSpec] = [
             n_components=kw["n_components"], alpha=kw["alpha"]),
         r_reference=None,
         prediction_key="predictions",
-        rmse_rel_tol=1e-8,
-        notes=("One-shot octave-cli libPLS 1.95 `ecr(X, y, A, 'center', "
-               "alpha)`. Methods uses the libPLS relative convergence "
-               "criterion and solves the symmetric eigenproblem directly "
-               "when the bounded iteration leaves the dominant direction unresolved."),
+        rmse_rel_tol=1e-10,
+        notes="Stock libPLS ecr and ecrpred, without scaling, in GNU Octave.",
     ),
     MethodSpec(
         name="iriv_select",
@@ -7514,17 +7154,13 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
             "tolerance": float(method.rmse_rel_tol),
             "quality": _truth_source_quality(float(method.rmse_rel_tol)),
         }
-        if method.name == "interval_select":
-            out[cid]["comparison"] = "diagnostic" if ref["role"] == "mdatools" else "exact_mask"
-        elif method.name == "missing_aware_nipals" and ref["role"] == "r":
+        if method.name == "missing_aware_nipals" and ref["role"] == "r":
             out[cid]["notes"] = method.notes
         elif method.name in {"mb_pls", "mb_pls_standardized_simpls"} and ref["role"] != "r":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "o2pls" and ref["role"] == "r":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "group_sparse_pls" and ref["role"] != "r":
-            out[cid]["comparison"] = "diagnostic"
-        elif method.name == "sparse_pls_da" and ref["role"] == "r":
             out[cid]["comparison"] = "diagnostic"
         elif method.name in {
             "bipls_select", "shaving_select", "variable_select_sr", "wvc_select",
@@ -7534,8 +7170,6 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
         }:
             out[cid]["comparison"] = "exact_mask" if ref["role"] == "r" else "diagnostic"
         elif method.name in {"pls_lda", "pls_qda", "pls_logistic"} and ref["role"] == "sklearn":
-            out[cid]["comparison"] = "diagnostic"
-        elif method.name in {"bagging_pls", "random_subspace_pls"} and ref["role"] == "stock_bagging":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "approximate_press" and ref["role"] == "pls_loo":
             out[cid]["comparison"] = "diagnostic"

@@ -1,6 +1,7 @@
 # `pls` — PLS regression (SIMPLS)
 
 _Group_: **Core PLS** · _Registry tolerance_: `1e-08`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -50,7 +51,7 @@ Linear multivariate calibration when predictors are numerous, collinear, and res
 
 Predictions remain linear in X; component count and preprocessing must be validated without leaking validation samples.
 
-Reference implementations and parity of `models.pls.pls_fit_simple` (scaled SIMPLS, see the implementation section). The primary reference is R `pls::plsr(method = "simpls")` 2.8-5 (Mevik & Wehrens 2007, J. Stat. Softw. 18(2), DOI [10.18637/jss.v018.i02](https://doi.org/10.18637/jss.v018.i02)), fitted on centred X and standardised X and Y, the rule the native fixes: a tall 60x10 design with 3 components, a wide 25x40 design with 4 components and three responses (50x15, 3 components) agree on held-out rows within atol 1e-12 + rtol 1e-10 (3 cells, max abs 5.9e-14, max rel 2.0e-12). Secondaries: scikit-learn 1.9.1 `PLSRegression(scale=True)` (the former primary; Pedregosa et al. 2011, J. Mach. Learn. Res. 12(85), 2825–2830, <https://jmlr.org/papers/v12/pedregosa11a.html>) is equivalent on the one-response domain (max abs 5.3e-15, max rel 2.1e-14) and differs by 3.2e-2 with three responses: `PLSRegression` deflates by NIPALS PLS2 and the native fit is SIMPLS. `ikpls` 6.3.0 (`ikpls.numpy.PLS(algorithm=1)` on centred and standardised X and Y; Engstrøm et al. 2024, J. Open Source Softw. 9(99), 6533, DOI [10.21105/joss.06533](https://doi.org/10.21105/joss.06533)) and R `mixOmics::pls(mode = "regression", scale = TRUE)` 6.26.0 (Rohart et al. 2017, PLoS Comput. Biol. 13(11), e1005752, DOI [10.1371/journal.pcbi.1005752](https://doi.org/10.1371/journal.pcbi.1005752)) are equivalent on the one-response domain (max abs 2.2e-15 and 3.6e-15) and differ by 3.2e-2 with three responses (NIPALS against SIMPLS). The catalog profile `scaled_pls1_held_out_v1` additionally compares scikit-learn 1.4.2 on independent Student-t rows at 2e-10. Reproduce the cells with `python -m benchmarks.cross_binding.model_references.run --only models.pls.pls_fit_simple`. All article records cited here were checked against Crossref (the scikit-learn page against the JMLR site).
+The default standardized SIMPLS fit uses sample standard deviations from calibration.
 
 ### Implementation
 
@@ -62,10 +63,32 @@ The catalog method `models.pls.pls_fit_simple` (C ABI `n4m_estimators_pls_fit`, 
 
 Current implementation: [cpp/src/core/model.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp).
 
+## Qualification
+
+Primary reference: mdatools::pls(method='simpls', scale=TRUE) 0.15.0.
+SIMPLS with calibration centering and sample-standardization of predictors and responses.
+
+[Package source or manual](https://rdrr.io/cran/mdatools/man/pls.html)
+
+- Secondary: sklearn.cross_decomposition.PLSRegression 1.9.1 (`equivalent-on-domain`). One response. With several responses sklearn PLSRegression (NIPALS deflation) differs from the native SIMPLS by 3.2e-2.
+  Former primary. sklearn.cross_decomposition.PLSRegression(scale=True). Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).
+
+- Secondary: ikpls 6.3.0 (`equivalent-on-domain`). One response. With several responses ikpls (NIPALS) differs from the native SIMPLS by 3e-2.
+  ikpls.numpy.PLS(algorithm=1) with centred and standardised X and Y. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).
+
+- Secondary: mixOmics::pls 6.26.0 (`equivalent-on-domain`). One response. With several responses mixOmics regression mode (NIPALS) differs from the native SIMPLS by 3e-2.
+  mixOmics::pls(mode='regression', scale=TRUE) 6.26.0. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).
+
+SIMPLS with calibration centering and sample-standardization of predictors and responses.
+Held-out predictions.
+
+Three cells pass, including tall and wide PLS1 and three-response PLS2. Maximum absolute 5.64e-14 and relative 1.92e-12. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L343). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L337). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -89,13 +112,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_ikpls`** (python · ikpls) — `ikpls` 1.2.2.post1 · strict (rmse_rel ≤ 1e-08) — ikpls.numpy_ikpls.PLS algorithm 1 with centering and without feature or response scaling.
-
-- 📐 **`ref.python_scikit_learn`** (python · python) — `scikit-learn` 1.4.2 · strict (rmse_rel ≤ 1e-08) — sklearn.cross_decomposition.PLSRegression(scale=False).
-
-- 📐 **`ref.r_mixomics`** (R · mixOmics) — `mixOmics` 6.26.0 · strict (rmse_rel ≤ 1e-08) — Bioconductor mixOmics::pls(mode='regression', scale=FALSE).
-
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-08) — R pls::plsr(method='simpls', scale=FALSE).
+- Qualification is declared in the method's qualification section.
 
 :::
 

@@ -10,10 +10,14 @@ Xt <- as.matrix(job$arrays$Xt)
 p <- job$params
 ncomp <- as.integer(p$ncomp)
 scale <- if (isTRUE(p$scale_x)) TRUE else FALSE
-y_scale <- rep(1, ncol(Y))
-if (isTRUE(p$scale_y)) y_scale <- apply(Y, 2L, sd)
-Ys <- sweep(Y, 2L, y_scale, "/")
-data <- data.frame(Y = I(Ys), X = I(X))
+if (p$fun == "mdatools") {
+  fit <- mdatools::pls(X, Y, ncomp = ncomp, center = TRUE, scale = TRUE, method = "simpls")
+  pred <- predict(fit, Xt)$y.pred[, ncomp, , drop = FALSE]
+  write_result(job$dir, list(predictions = matrix(pred, nrow = nrow(Xt))), package_versions("mdatools"))
+  quit(save = "no")
+}
+if (isTRUE(p$scale_y)) stop("pls scales predictors only")
+data <- data.frame(Y = I(Y), X = I(X))
 fit <- if (p$fun == "pcr") {
   pls::pcr(Y ~ X, ncomp = ncomp, data = data, scale = scale, center = TRUE,
            validation = "none")
@@ -25,7 +29,6 @@ fit <- if (p$fun == "pcr") {
 newdata <- data.frame(X = I(Xt))
 pred <- predict(fit, newdata = newdata, ncomp = ncomp)[, , 1, drop = FALSE]
 pred <- matrix(pred, nrow = nrow(Xt), ncol = ncol(Y))
-pred <- sweep(pred, 2L, y_scale, "*")
 scores <- predict(fit, newdata = newdata, ncomp = seq_len(ncomp), type = "scores")
 write_result(job$dir, list(predictions = pred, scores = matrix(scores, nrow = nrow(Xt))),
              package_versions("pls"))

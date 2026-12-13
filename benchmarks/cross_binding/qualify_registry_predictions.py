@@ -34,10 +34,8 @@ from benchmarks.parity_timing.registry import (
     R_ENV,
     R_PACKAGE_VERSIONS,
     RSCRIPT,
-    ContinuumPyReference,
     GprPlsSklearnReference,
     LwPlsSklearnReference,
-    MatchedEnsemblePlsRReference,
     MbPlsMultiblockRReference,
     MissingAwareNipalsMixOmicsReference,
     NPlsNumPyReference,
@@ -63,7 +61,6 @@ from benchmarks.parity_timing.registry import (
     _PdsBaseReference,
     _PlsRglmReference,
     _resolve_octave,
-    _RobustPlsChemometricsReference,
 )
 
 ARTIFACT = "registry-heldout-evidence-v1.json"
@@ -237,15 +234,6 @@ def latent_regression_cases():
                 1e-8,
             ),
             (
-                "models.regularized.continuum_regression",
-                {"tau": 0.35},
-                ContinuumPyReference,
-                {"tau": 0.35},
-                "Stone and Brooks continuum regression (NumPy SVD)",
-                "numpy",
-                1e-6,
-            ),
-            (
                 "models.regularized.ridge_pls",
                 {"ridge_lambda": 0.1, "scale_x": False, "scale_y": False},
                 RidgePlsSklearnReference,
@@ -253,24 +241,6 @@ def latent_regression_cases():
                 "ridge-augmented sklearn PLSRegression",
                 "scikit-learn",
                 1e-8,
-            ),
-            (
-                "models.ensembles.bagging_pls",
-                {"n_estimators": 9, "seed": 813},
-                MatchedEnsemblePlsRReference,
-                {"n_estimators": 9, "seed": 813},
-                "pls::simpls.fit on matched row draws",
-                "pls",
-                1e-6,
-            ),
-            (
-                "models.ensembles.random_subspace_pls",
-                {"n_estimators": 9, "seed": 813, "features_per_subspace": 6},
-                MatchedEnsemblePlsRReference,
-                {"n_estimators": 9, "seed": 813, "features_per_subspace": 6},
-                "pls::simpls.fit on matched feature draws",
-                "pls",
-                1e-6,
             ),
             (
                 "models.ensembles.boosting_pls",
@@ -845,34 +815,6 @@ def extended_parity_cases():
         sample_weights=weights,
         **budget,
     )
-
-    prm_defaults = {"n_components": 2, "huber_k": 4.0, "max_irls_iter": 30}
-    for scenario, flags, description in (
-        ("default_flags_v1", {}, " using its default preprocessing"),
-        ("mad_scaled_x_v1", {"scale_x": True}, " after scaling X by training R mad()"),
-        (
-            "mad_scaled_x_y_v1",
-            {"scale_x": True, "scale_y": True},
-            " after scaling X and y by training R mad()",
-        ),
-    ):
-
-        def prm(x=x, y=y, query=query, flags=flags):
-            oracle = _RobustPlsChemometricsReference(2, include_coefficients=True, **flags)
-            oracle.fit(x, y)
-            return oracle.predict(query)
-
-        yield Case(
-            "models.regularized.robust_pls",
-            f"{scenario}/50x10",
-            8111,
-            {**prm_defaults, **flags},
-            x, query, y, prm,
-            'chemometrics::prm(opt="median")' + description,
-            "chemometrics",
-            compare_coefficients=True,
-            **budget,
-        )
 
     # Missing values: NIPALS skips missing X cells; rows with a missing
     # response are not targets.

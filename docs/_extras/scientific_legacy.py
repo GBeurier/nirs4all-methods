@@ -23,20 +23,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
     "pls": (
         "Linear multivariate calibration when predictors are numerous, collinear, and response-linked latent directions are useful.",
         "Predictions remain linear in X; component count and preprocessing must be validated without leaking validation samples.\n\n"
-        "Reference implementations and parity of `models.pls.pls_fit_simple` (scaled SIMPLS, see the implementation section). "
-        "The primary reference is R `pls::plsr(method = \"simpls\")` 2.8-5 (Mevik & Wehrens 2007, J. Stat. Softw. 18(2), DOI [10.18637/jss.v018.i02](https://doi.org/10.18637/jss.v018.i02)), "
-        "fitted on centred X and standardised X and Y, the rule the native fixes: a tall 60x10 design with 3 components, a wide 25x40 design with 4 components "
-        "and three responses (50x15, 3 components) agree on held-out rows within atol 1e-12 + rtol 1e-10 (3 cells, max abs 5.9e-14, max rel 2.0e-12). "
-        "Secondaries: scikit-learn 1.9.1 `PLSRegression(scale=True)` (the former primary; Pedregosa et al. 2011, "
-        "J. Mach. Learn. Res. 12(85), 2825–2830, <https://jmlr.org/papers/v12/pedregosa11a.html>) is equivalent on the one-response domain "
-        "(max abs 5.3e-15, max rel 2.1e-14) and differs by 3.2e-2 with three responses: `PLSRegression` deflates by NIPALS PLS2 and the native fit is SIMPLS. "
-        "`ikpls` 6.3.0 (`ikpls.numpy.PLS(algorithm=1)` on centred and standardised X and Y; Engstrøm et al. 2024, "
-        "J. Open Source Softw. 9(99), 6533, DOI [10.21105/joss.06533](https://doi.org/10.21105/joss.06533)) and R `mixOmics::pls(mode = \"regression\", scale = TRUE)` "
-        "6.26.0 (Rohart et al. 2017, PLoS Comput. Biol. 13(11), e1005752, DOI [10.1371/journal.pcbi.1005752](https://doi.org/10.1371/journal.pcbi.1005752)) "
-        "are equivalent on the one-response domain (max abs 2.2e-15 and 3.6e-15) and differ by 3.2e-2 with three responses (NIPALS against SIMPLS). "
-        "The catalog profile `scaled_pls1_held_out_v1` additionally compares scikit-learn 1.4.2 on independent Student-t rows at 2e-10. "
-        "Reproduce the cells with `python -m benchmarks.cross_binding.model_references.run --only models.pls.pls_fit_simple`. "
-        "All article records cited here were checked against Crossref (the scikit-learn page against the JMLR site).",
+        "The default standardized SIMPLS fit uses sample standard deviations from calibration.",
         _src("cpp/src/core/model.cpp"),
     ),
     "pcr": (
@@ -88,12 +75,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         r"A constant column cannot be scaled and is refused. Groups whose score ties with the threshold are all removed, so fewer than `keep_groups` groups can remain; if every group is removed the fit is refused. "
         r"The groups of Y (`keepY`, `ind.block.y` of gPLS) are not exposed: every response is kept. "
         r"`keep_groups` equal to the number of groups (or 0) gives NIPALS PLS2 on the scaled data, which equals SIMPLS for one response only." "\n\n"
-        r"Reference implementations and parity. Primary reference: R `sgPLS::gPLS` 1.8.1 with `predict.gPLS` (Liquet, Lafaye de Micheaux and Broc; Liquet et al. 2016), status within the budget. "
-        r"18 cells (two seeds; 40 calibration rows of raw spectra, 15 held-out rows; 12 features in 3 groups of 4 or 4 unequal groups of 2, 5, 2 and 3; 1 to 3 responses; 1 to 3 components with `keepX` from one group to all groups, varying by component; regression and canonical modes; `scale` true and false) agree to 1.2e-14 absolute and 1.5e-13 relative ($|a-b|\le10^{-12}+10^{-10}|b|$). "
-        r"`predict.gPLS` requires `scale = TRUE`; for the two `scale = FALSE` cells the harness applies its formula with unit scales to the package's own fit. "
-        r"No secondary reference is declared. "
-        r"Before Methods 1.7.0 the role fitted SIMPLS and then shrank the coefficient groups once (`group_lambda`); with penalties it differed from gPLS by 0.35 to 0.74. The historical `n4m_estimators_group_sparse_pls_fit` returns `N4M_ERR_UNSUPPORTED`. Direct bindings and the role share `n4m_estimators_group_sparse_pls_fit_v2`. "
-        r"Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.sparse.group_sparse_pls`.",
+        "Direct held-out prediction with sgPLS 1.8.1 requires the scaled fit. The native role also accepts centered unscaled inputs.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "fused_sparse_pls": (
@@ -105,14 +87,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         "Sparse multiclass discrimination with one-hot responses and an interpretable wavelength subset.",
         r"The prediction surface emits an argmax class and one-hot output, not calibrated probabilities. The sparsity level $\eta$ and the number of components must be tuned on validation data; the active set grows with the component index and is not tied to one component. "
         r"The estimator follows the sparse PLS of `spls::splsda` (`select = simpls`) on the dummy-coded classes; the class is the largest decision score, not the LDA or logistic head that `splsda` fits on the sparse scores." "\n\n"
-        r"Reference implementations and parity. Primary reference: R `spls::splsda` 2.3.2 (Chung, Chun and Keleş; the package of Chun and Keleş 2010). "
-        r"Its stored sparse PLS fit (component `spls.fit`, `select = simpls`, `fit = simpls`, $\kappa=0.5$, `eps` $10^{-4}$, `maxstep` 100) is compared on the decision scores: "
-        r"9 cells (60 rows, 20 columns, 2 to 4 classes, 1 to 3 components, $\eta$ 0.3 to 0.7, X standardized by the caller) agree to 2.2e-13 absolute, inside atol 1e-12 + rtol 1e-10. "
-        r"`splsda` codes two classes by one column (the second level); the native keeps one column per class, whose last column carries the same scores. "
-        r"Secondary reference: R `spls::spls(select = 'pls2', fit = 'simpls')` 2.3.2 on the one-hot response. "
-        r"The native option `select='pls2'` deflates the response and reproduces all nine decision-score cells within budget (max absolute 5.16e-14). "
-        r"The default `select='simpls'` deflates X. "
-        r"Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.sparse.sparse_pls_da`.",
+        "The stock LDA classification and the native argmax classification differ on multiclass observations.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
     "bagging_pls": (
@@ -120,7 +95,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         "Each SIMPLS member estimates the X and Y means on its bootstrap sample. "
         "Predictions average the fitted intercepts and slopes. Single-response "
         "scikit-learn NIPALS predictions agreed within 2.7e-15 absolute on two "
-        "designs with recorded bootstrap rows. R pls SIMPLS agreed within 5.4e-15. "
+        "designs with replayed bootstrap rows. "
         "Multi-response SIMPLS can differ from scikit-learn multi-response NIPALS.",
         _src("cpp/src/core/extra_pls.cpp"),
     ),
@@ -242,21 +217,7 @@ _ANNOTATIONS: dict[str, tuple[str, str, str]] = {
         "Greedy block selection and block scaling can change the extraction order and the resulting interpretation. "
         "The blocks are not scaled, so a block with larger variance or more columns can win the selection unless the caller scales the blocks beforehand. "
         "The selection is made on the calibration fit, so the number of components must be validated on rows not used for fitting.\n\n"
-        "Reference implementations and parity. The primary is R `multiblock::rosa(canonical = TRUE)` 0.8.10 (R 4.3.3; the authors' package, "
-        "Liland 2025, citation above), called with `validation = \"none\"` and predictions made on held-out rows, against the default `weight_rule = \"canonical\"`. "
-        "With three 8-column blocks, 40 calibration rows, 15 held-out rows, one, two and three responses and 2, 3 and 4 components, all nine centered cases are within atol 1e-12 + rtol 1e-10 "
-        "(max abs 2.0e-12, worst budget ratio 0.16). The responses are centred by the caller: for several responses the package subtracts `rep(colMeans(y), nrow(y))` "
-        "from the column-major response matrix, which cycles through the means within each column (a reference defect, not reproduced: the native centres each response by its own mean, "
-        "and on centred responses the package step is the identity). Two additional cases with "
-        "distinct response means pass after the adapter centers and restores them per column "
-        "(max absolute 1.53e-13). The unadjusted package differs by up to 3.15. "
-        "`multiblock::rosa(canonical = FALSE)` is an equivalent secondary for `weight_rule = \"pls2\"` "
-        "(6 of 6 cells with two and three responses, max abs 3.6e-15). Before Methods 1.7.0 the native used the PLS2 rule for several responses, "
-        "1.99, 2.11 and 0.24 (k = 2, 3, 4) from the default package fit on centred two-response data. The NumPy `numpy_reference.ROSA` (the previous primary reference) is equivalent on one response, where both rules coincide. "
-        "The registry qualification (direct and R SDK) covers one and two components on tall normal and wide Student-t designs with a single response; "
-        "the R recipe preserves the binary32 calibration targets of the paired SDK fit, and the results table reports the relative RMSE of the held-out predictions. "
-        "Reproduce the cells with `python -m benchmarks.cross_binding.model_references.run --only models.multiblock.rosa`. "
-        "The article record was checked against Crossref.",
+        "The comparison uses common centered responses. Stock multiblock 0.8.10 cycles distinct response means during centering.",
         _src("cpp/src/core/multiblock_extensions.cpp"),
     ),
     "n_pls": (
@@ -1521,13 +1482,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                           'estimates a separate mean and sample covariance for each class and '
                           'compares Gaussian discriminant scores including the empirical log class '
                           'prior.'},
- 'pso_select': {'implementation': '`cpp/src/core/pso_selection.cpp`. Primary reference: PySwarms '
-                                  '1.3.0 `discrete.BinaryPSO` with a ring neighbourhood spanning '
-                                  'the swarm. Its recorded draws are replayed through the '
-                                  '`draws` fit input, broadcasting position uniforms across '
-                                  'particles. Selected variables and RMSECV agree within the '
-                                  'budget on masks that never trigger repair. The n4m repair '
-                                  'extension reports `n_repairs` and has a separate test.',
+ 'pso_select': {'implementation': 'The selector scores each mask by PLS CV RMSE. The fitted result exposes the count of minimum-size repairs.',
                 'paper': 'Kennedy, J. & Eberhart, R. C. (1997). *A discrete binary version of the '
                          'particle swarm algorithm*. IEEE International Conference on Systems, '
                          'Man, and Cybernetics, vol. 5, 4104–4108. Verified primary link: '
@@ -1881,16 +1836,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                 'deflated for the next component. The final model is therefore a '
                                 'SIMPLS refit on the selected columns, not merely a permanently '
                                 'thresholded weight vector.'},
- 'st_select': {'implementation': '`cpp/src/core/st_selection.cpp`. Primary reference: R plsVarSel '
-                                 '0.10 `stpls` (`stpls.fit` with CV PRESS; pls 2.8-5); no '
-                                 'secondary reference. The direct C function takes `n_components`, '
-                                 'the `shrink` array, `n_segments` and the `seed` of the CV '
-                                 'segments. The native result is proven against the primary '
-                                 'reference with its recorded random draws injected through the '
-                                 '`draws` fit input: the selected variables and the exposed '
-                                 'criteria agree within atol 1e-12 + rtol 1e-10 ([selector '
-                                 'published '
-                                 'references](../parity/selector_published_references.md)).',
+ 'st_select': {'implementation': 'The direct function takes n_components, a shrink grid, n_segments and the seed used to generate CV segments.',
                'paper': 'Sæbø, S., Almøy, T., Aarøe, J. & Aastveit, A. H. (2008). *ST-PLS: a '
                         'multi-directional nearest shrunken centroid type classifier via PLS*. '
                         'Journal of Chemometrics 22(1), 54–62. Verified primary link: '

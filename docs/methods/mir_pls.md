@@ -39,10 +39,20 @@ The pseudoinverse regularizer is fixed at $10^{-6}$. Treat this as a compact lib
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
+## Qualification
+
+No published implementation verified. The former reference fits a reverse PLS model and constructs the regularized inverse in the adapter.
+
+Four scalar training pairs and separate evaluation inputs, with one component.
+Closed-form regularized inverse slope 2/(4+1e-6) around the calibration means.
+
+The native witness checks the stated analytic or limiting prediction through the public binding.
+`bindings/python/tests/test_catalog_analytic_profiles.py:test_mir_pls_inverts_one_dimensional_calibration_with_regularization`
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_mir_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L110). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_mir_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L128). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 
@@ -60,8 +70,6 @@ The source signature has additional required inputs, so no example call is fabri
 :class-card: external-refs
 
 - **Original Methods operation**. The qualification protocol below records its analytic tests.
-
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-10) — R pls::simpls.fit fits X on Y; a linear solve evaluates the regularized pseudoinverse used to predict Y from X.
 
 :::
 

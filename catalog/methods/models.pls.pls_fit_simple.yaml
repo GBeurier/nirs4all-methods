@@ -19,10 +19,10 @@ parity:
   fixtures: []
   divergence_id: null
   references:
-    - library: "pls (R)"
-      version: "2.8.5"
-      function: "plsr(method = 'simpls') on centred X and standardised X and Y; primary; one and several responses"
-      doi_or_url: "https://doi.org/10.18637/jss.v018.i02"
+    - library: "mdatools"
+      version: "0.15.0"
+      function: "mdatools::pls(method='simpls', scale=TRUE)"
+      doi_or_url: "https://rdrr.io/cran/mdatools/man/pls.html"
     - library: "ikpls (Python)"
       version: "6.3.0"
       function: "numpy.PLS(algorithm=1) on centred and standardised X and Y; one response"
@@ -37,14 +37,14 @@ parity:
       doi_or_url: "https://jmlr.org/papers/v12/pedregosa11a.html"
   tolerances: []
   profiles:
-    - id: "scaled_pls1_held_out_v1"
+    - id: "audited_published_v1"
       operation: "fit_predict"
       kind: "independent_reference"
-      reference: "scikit-learn 1.4.2 PLSRegression, single-response residual deflation with scale=True."
-      scenario: "Independent held-out Student-t rows with unequal feature scales and nonzero offsets. Tall one-component and wide four-component fits."
-      output: "Held-out predictions through C ABI coefficient replay, the generic SimplePLS regressor, and the named Python moment facade at fixed component count."
-      metric: "Per-element absolute and relative tolerances of 2e-10."
-      test: "bindings/python/tests/test_catalog_simple_pls_reference.py:test_simple_pls_matches_scaled_sklearn_on_held_out_rows"
+      reference: "mdatools::pls(method='simpls', scale=TRUE)"
+      scenario: "SIMPLS with calibration centering and sample-standardization of predictors and responses."
+      output: "Held-out predictions."
+      metric: "Three cells pass, including tall and wide PLS1 and three-response PLS2. Maximum absolute 5.64e-14 and relative 1.92e-12. Elementwise atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.pls.pls_fit_simple"
   registry_entry: "benchmarks/cross_binding/bench_direct_moment_heads_timing.py"
@@ -58,7 +58,7 @@ bindings:
 publications:
   - "de Jong, S. (1993). SIMPLS: An alternative approach to partial least squares regression. Chemometrics and Intelligent Laboratory Systems 18(3), 251-263. https://doi.org/10.1016/0169-7439(93)85002-X"
   - "Mevik, B.-H. and Wehrens, R. (2007). The pls Package: Principal Component and Partial Least Squares Regression in R. Journal of Statistical Software 18(2). https://doi.org/10.18637/jss.v018.i02"
-notes: "SIMPLS (de Jong 1993) on X and Y both centred and scaled to unit sample standard deviation, all responses fitted together, coefficients returned in input units with the calibration means. The primary is R pls::plsr(method = 'simpls') 2.8.5 on standardised X and Y, within the budget for one and several responses (max absolute 5.9e-14). scikit-learn PLSRegression(scale=True), the former primary, is equivalent for one response (max absolute 5.3e-15) and outside the domain with several responses (3.2e-2: NIPALS PLS2 against SIMPLS); ikpls 6.3.0 and mixOmics 6.26.0 behave the same."
+notes: "SIMPLS on X and Y centered and scaled to unit sample standard deviation. The affine predictor uses the calibration means and coefficients in input units."
 c_surface:
   - "n4m_estimators_pls_fit"
 estimator:

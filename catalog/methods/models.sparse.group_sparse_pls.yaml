@@ -18,14 +18,22 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
+  divergence_id: "sgpls-unscaled-predict"
   references:
     - library: "sgPLS"
       version: "1.8.1"
-      function: "gPLS with predict.gPLS (primary reference; keepX per component, regression and canonical modes)"
-      doi_or_url: "https://doi.org/10.1093/bioinformatics/btv535"
-      publication_ref: "Liquet et al. 2016"
+      function: "sgPLS::gPLS + predict.gPLS"
+      doi_or_url: "https://rdrr.io/cran/sgPLS/man/predict.html"
   tolerances: []
+  profiles:
+    - id: "audited_published_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "sgPLS::gPLS + predict.gPLS"
+      scenario: "scale=TRUE, contiguous feature groups mapped to ind.block.x, keep_groups mapped to keepX, matching regression or canonical mode."
+      output: "Held-out predictions."
+      metric: "14 direct cells pass, maximum absolute 8.44e-15 and relative 1.54e-13. The four reconstructed unscaled predictions are removed. Elementwise atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.sparse.group_sparse_pls"
   registry_entry: null
@@ -35,7 +43,7 @@ bindings: {}
 publications:
   - "Yuan, M. & Lin, Y. (2006). Model selection and estimation in regression with grouped variables. Journal of the Royal Statistical Society: Series B 68(1), 49-67. https://doi.org/10.1111/j.1467-9868.2005.00532.x"
   - "Liquet, B., Lafaye de Micheaux, P., Hejblum, B. P. & Thi\u00e9baut, R. (2016). Group and sparse group partial least square approaches applied in genomics context. Bioinformatics 32(1), 35-42. https://doi.org/10.1093/bioinformatics/btv535"
-notes: "Group PLS (gPLS) of Liquet et al. (2016), as sgPLS::gPLS: for each component the X weight is the power iteration on X_h'Y_h with group soft-thresholding (Yuan and Lin 2006 group lasso), the lambda of each step being the (G - keep)-th smallest 2||(Z v)_g||/sqrt(p_g), until the weight moves by at most tol (max_iter steps); X is then deflated by its score, Y by the X score (regression mode) or by its own score (canonical). X and Y are centred and, by default, scaled by their standard deviation (n - 1); coefficients follow predict.gPLS. keep_groups gives the number of X groups kept, one value for all components or one per component, 0 = every group (then NIPALS PLS2). Y groups (keepY) are not exposed: every response is kept. Primary reference: sgPLS::gPLS 1.8.1 with predict.gPLS, within the budget. All 18 qualification cells were within budget (maximum absolute difference 1.2e-14 and relative difference 1.5e-13). The role and direct bindings share n4m_estimators_group_sparse_pls_fit_v2. The historical group_lambda symbol returns N4M_ERR_UNSUPPORTED because group_lambda has no equivalent keep_groups."
+notes: "Group sparse PLS soft-thresholds each group of the cross-covariance direction and deflates the predictors and responses by the selected mode. The fit accepts unscaled predictors and responses."
 c_surface:
   - "n4m_estimators_group_sparse_pls_fit"
   - "n4m_estimators_group_sparse_pls_fit_v2"

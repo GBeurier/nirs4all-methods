@@ -16,21 +16,21 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
-  qualification:
-    category: "original"
-    reason: "The declared multi-instance regression profile is implemented from the algorithm description. No matching independent implementation is registered."
   fixtures: []
   divergence_id: null
   references: []
+  qualification:
+    category: "original"
+    reason: "The declared multi-instance regression profile is implemented from the algorithm description. No matching independent implementation is registered."
   tolerances: []
   profiles:
-    - id: "numerical_witness_v1"
+    - id: "audited_analytic_v1"
       operation: "fit_predict"
       kind: "analytic_witness"
-      reference: "The reverse one-variable fit to source=2*y+4 has exact slope two; the Methods regularized inverse coefficient is 2/(4+1e-6)."
-      scenario: "Four scalar training pairs and separate evaluation inputs [11, 1], one component."
-      output: "Evaluate the regularized inverse around the exact training means X=7 and y=1.5."
-      metric: "Absolute and relative allclose tolerances 1e-14 for floating-point evaluation."
+      reference: "No published implementation verified. The former reference fits a reverse PLS model and constructs the regularized inverse in the adapter."
+      scenario: "Four scalar training pairs and separate evaluation inputs, with one component."
+      output: "Closed-form regularized inverse slope 2/(4+1e-6) around the calibration means."
+      metric: "The native witness checks the stated analytic or limiting prediction through the public binding."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_mir_pls_inverts_one_dimensional_calibration_with_regularization"
 bench:
   bench_id: "models.multiblock.mir_pls"

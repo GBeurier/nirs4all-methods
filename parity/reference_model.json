@@ -1049,7 +1049,7 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "Two ordinary populated partitions with consecutive cluster labels and no noise. Map native zero-based labels to R one-based labels. The package returns the Jaccard matrix only.",
-    "provenance": "3/3 role comparisons passed exactly on the complete 2×3, 3×2 and 3×3 cluster matrices (maximum absolute and relative differences 0)."
+    "provenance": "3/3 role comparisons passed exactly on the complete 2\u00d73, 3\u00d72 and 3\u00d73 cluster matrices (maximum absolute and relative differences 0)."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -1209,7 +1209,7 @@
    "stochastic": false,
    "primary": {
     "id": "python-sklearn-neighbors-localoutlierfactor",
-    "language": "Python · scikit-learn",
+    "language": "Python \u00b7 scikit-learn",
     "implementation": "sklearn.neighbors.LocalOutlierFactor",
     "basis": "established-package",
     "draws": "deterministic",
@@ -1356,7 +1356,7 @@
     "NumPy one-way ANOVA and pooled within-unit variance",
     "NumPy row SNV and group means",
     "SciPy ANOVA or contingency test and NumPy PCG64 permutations",
-    "SciPy Savitzky–Golay residual kernel and masked NumPy RMS",
+    "SciPy Savitzky\u2013Golay residual kernel and masked NumPy RMS",
     "SciPy cdist and NumPy local contrast",
     "SciPy cdist and NumPy tolerance predicate",
     "independent(entry, label, data, params)"
@@ -1476,7 +1476,7 @@
       "output": "r2_correlation"
      },
      "note": "caret matches the named extended output at the equivalence budget.",
-     "domain": "Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators. The R² comparison uses squared correlation.",
+     "domain": "Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators. The R\u00b2 comparison uses squared correlation.",
      "register_ids": [
       "r2-caret-postresample"
      ]
@@ -1537,13 +1537,13 @@
     "basis": "established-package",
     "version": "0.1.1",
     "draws": "deterministic",
-    "domain": "Use unweighted finite pairs. Select residual R² from model_metrics and decode the native binary exponent. Use constant_target=undefined for constant targets.",
+    "domain": "Use unweighted finite pairs. Select residual R\u00b2 from model_metrics and decode the native binary exponent. Use constant_target=undefined for constant targets.",
     "provenance": "5 CLI fixtures passed (maximum absolute difference 1.332e-15, maximum relative difference 1.013e-15 for nonzero reference terms). [Package source or manual](https://github.com/cran/modelskill/blob/0.1.1/R/model_metrics.R)."
    },
    "secondaries": [],
    "retired_composed_references": [
     "base R RMSE, MAE and unmodified R^2",
-    "sklearn.metrics RMSE, MAE and unmodified R²"
+    "sklearn.metrics RMSE, MAE and unmodified R\u00b2"
    ]
   },
   "diagnostics.spectral_events_qc": {
@@ -1852,7 +1852,7 @@
     "basis": "established-package",
     "version": "1.9.4",
     "draws": "deterministic",
-    "domain": "Use one target column and both tails. Map zscore to gaussian, use the same IQR fold, and multiply the native MAD threshold by 1.4826 × 0.67449. For percentile use symmetric percentiles with a lower tail at most 20%.",
+    "domain": "Use one target column and both tails. Map zscore to gaussian, use the same IQR fold, and multiply the native MAD threshold by 1.4826 \u00d7 0.67449. For percentile use symmetric percentiles with a lower tail at most 20%.",
     "provenance": "8 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). [Package source or manual](https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html)."
    },
    "secondaries": [],
@@ -2007,7 +2007,7 @@
    "stochastic": false,
    "primary": null,
    "secondaries": [],
-   "no_reference": "No published implementation verified. Searched plsRglm and Bioconductor gpls. Both implement PLS–GLM fitting procedures rather than multinomial logistic regression on a fixed SIMPLS score matrix with a free intercept and slope penalty.",
+   "no_reference": "No published implementation verified. Searched plsRglm and Bioconductor gpls. Both implement PLS\u2013GLM fitting procedures rather than multinomial logistic regression on a fixed SIMPLS score matrix with a free intercept and slope penalty.",
    "retired_composed_references": [
     "SIMPLS + scipy.optimize.root"
    ]
@@ -2034,31 +2034,25 @@
    "primary": {
     "id": "python-scikit-learn-baggingregressor",
     "language": "Python",
-    "implementation": "scikit-learn BaggingRegressor(PLSRegression(scale=False))",
+    "implementation": "BaggingRegressor(PLSRegression(scale=False), bootstrap=True)",
     "basis": "established-package",
     "draws": "injection-required",
     "version": "1.9.1",
-    "domain": "Single-response SIMPLS and unscaled NIPALS with matched component counts and rows or columns."
+    "domain": "Unscaled single-response PLS with per-member centering, identical component count and replayed stock bootstrap rows.",
+    "provenance": "Two cases pass, maximum absolute 2.66e-15 and relative 1.10e-14."
    },
-   "secondaries": [
-    {
-     "id": "r-r-pls-simpls-fit-on-matched-bootstrap-draws",
-     "language": "R",
-     "implementation": "R pls::simpls.fit with per-member centering",
-     "version": "2.8-5",
-     "match": [],
-     "evidence": "campaign",
-     "status": "equivalent-on-domain",
-     "draws": "shared-draws",
-     "domain": "SIMPLS members fit to the same bootstrap rows with per-member centering and matched component counts."
-    }
+   "secondaries": [],
+   "retired_composed_references": [
+    "R pls::simpls.fit on matched bootstrap draws",
+    "R pls::simpls.fit members",
+    "R pls::simpls.fit with per-member centering"
    ]
   },
   "models.ensembles.boosting_pls": {
    "stochastic": false,
    "primary": null,
    "secondaries": [],
-   "no_reference": "No published implementation verified. Searched the Zhang–Xu–Massart paper and its supporting material, libPLS, mdatools and mboost. The latter is verified under the separate componentwise boosting method.",
+   "no_reference": "No published implementation verified. Searched the Zhang\u2013Xu\u2013Massart paper and its supporting material, libPLS, mdatools and mboost. The latter is verified under the separate componentwise boosting method.",
    "retired_composed_references": [
     "R mboost::glmboost (Gaussian, center=TRUE)",
     "R pls::simpls.fit on centered successive residuals",
@@ -2090,13 +2084,17 @@
    "primary": {
     "id": "python-scikit-learn-baggingregressor",
     "language": "Python",
-    "implementation": "scikit-learn BaggingRegressor(PLSRegression(scale=False))",
+    "implementation": "BaggingRegressor(PLSRegression(scale=False), bootstrap=False)",
     "basis": "established-package",
     "draws": "injection-required",
     "version": "1.9.1",
-    "domain": "Single-response SIMPLS and unscaled NIPALS with matched component counts and rows or columns."
+    "domain": "Unscaled single-response PLS with per-member centering, identical component count and replayed stock sampled feature columns.",
+    "provenance": "Two cases pass, maximum absolute 1.72e-15 and relative 1.59e-14."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "R pls::simpls.fit on matched feature draws"
+   ]
   },
   "models.heads.pls_cox": {
    "stochastic": false,
@@ -2162,136 +2160,79 @@
   "models.multiblock.mb_pls": {
    "stochastic": false,
    "primary": {
-    "id": "r-multiblock-mbpls",
+    "id": "r-mbanalysis",
     "language": "R",
-    "implementation": "multiblock::mbpls",
+    "implementation": "MBAnalysis::MBPLS",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "R multiblock 0.8.10 mbpls with its defaults (scale = FALSE, blockScale = 'sqrtnvar', pls::plsr kernelpls); the calibration centring and sqrt(width) block scaling are applied to the held-out rows and predictions come from the fitted coefficients (predict.mbpls recentres a new batch). One and two responses, 2 and 3 components (4 cells): max abs difference 2.9e-15, max rel 2.1e-14, within atol 1e-12 + rtol 1e-10."
+    "version": "2.1.1",
+    "domain": "Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE. Use block_weighting=none for unequal widths.",
+    "provenance": "Eight stock cells pass (1\u20132 responses and 2\u20133 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget."
    },
    "secondaries": [
     {
-     "id": "r-multiblock-mbpls-covariance",
+     "id": "r-multiblock-mbpls-stock",
      "language": "R",
-     "implementation": "multiblock::mbpls (covariance)",
-     "match": [
-      "multiblock::mbpls (covariance)"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "register_ids": [
-      "mbpls-multiblock-covariance-scaling"
-     ],
+     "implementation": "multiblock::mbpls + predict.mbpls",
      "version": "0.8.10",
-     "native_compatibility": {
-      "block_weighting": {
-       "one_of": [
-        "none",
-        "sum_squares"
-       ]
-      },
-      "solver": "simpls"
-     },
-     "domain": "Single-response, calibration-centered held-out predictions with scale=FALSE and method=simpls. Map stock blockScale=none to native none and blockScale=ssq to sum_squares.",
-     "note": "Both archived seed and shape pairs pass with both weighting options, max absolute 1.16e-14 and relative 4.44e-14."
-    },
-    {
-     "id": "python-mbpls",
-     "language": "Python",
-     "implementation": "mbpls",
      "match": [],
      "evidence": "registry",
-     "status": "equivalent",
+     "status": "known-divergence",
      "draws": "deterministic",
-     "note": "mbpls 1.0.4, NIPALS, standardize=False on calibration-centred blocks and responses (superweights agree with the native for equal-width blocks): max abs difference 6e-15. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
-    },
-    {
-     "id": "r-ade4",
-     "language": "R",
-     "implementation": "ade4::mbpls",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "note": "Four strict cells pass; maximum absolute 8.10e-13, relative 4.32e-12.",
+     "divergence": "The stock prediction method preprocesses the supplied query block independently.",
      "register_ids": [
-      "mbpls-ade4-uniform-inertia"
+      "mb-pls-stock-query-centering"
      ],
-     "version": "1.7-24",
-     "native_compatibility": {
-      "block_weighting": "uniform_inertia"
-     },
-     "domain": "Unscaled columns and uniform row weights, matched block inertia and held-out predictions from coefficients. Measured on one and two responses."
-    },
-    {
-     "id": "r-mbanalysis",
-     "language": "R",
-     "implementation": "MBAnalysis::MBPLS",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "MBAnalysis 2.1.1 (CRAN archive; 2.2.0 needs R 4.5) with scale=FALSE, scale.block=FALSE, scale.Y=FALSE: max abs difference 4e-15. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "note": "All eight stock held-out cells fail, maximum 1.02829 absolute and 53.0232 relative."
     }
+   ],
+   "retired_composed_references": [
+    "multiblock::mbpls (covariance)",
+    "numpy_reference.EqualBlockMBPLS",
+    "multiblock::mbpls"
    ]
   },
   "models.multiblock.mb_pls_standardized_simpls": {
    "stochastic": false,
    "primary": {
-    "id": "r-r-multiblock-mbpls-with-calibration-only-scaling-and-sqrtn",
+    "id": "r-mbanalysis",
     "language": "R",
-    "implementation": "R multiblock::mbpls with calibration-only scaling and sqrtnvar block weights",
-    "basis": "authors-code",
+    "implementation": "MBAnalysis::MBPLS",
+    "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "R multiblock::mbpls (Liland et al.)"
+    "version": "2.1.1",
+    "domain": "One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE.",
+    "provenance": "Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget."
    },
    "secondaries": [
     {
-     "id": "python-mbpls",
-     "language": "Python",
-     "implementation": "mbpls",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "domain": "One response. With several responses mbpls standardizes the responses and deflates by NIPALS, the native centres them and uses SIMPLS (0.08 to 1.3 apart).",
-     "note": "mbpls 1.0.4, NIPALS, standardize=True. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
-    },
-    {
-     "id": "r-ade4",
+     "id": "r-multiblock-mbpls-stock",
      "language": "R",
-     "implementation": "ade4::mbpls",
+     "implementation": "multiblock::mbpls + predict.mbpls",
+     "version": "0.8.10",
      "match": [],
      "evidence": "registry",
-     "status": "equivalent-on-domain",
+     "status": "known-divergence",
      "draws": "deterministic",
-     "domain": "One response, standardized equal-width blocks (max abs difference 3e-13). With several responses the NIPALS deflation of ade4 differs from SIMPLS (0.04 to 0.06).",
-     "note": "ade4::mbpls(option='uniform', scale=TRUE) 1.7-24. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
-    },
-    {
-     "id": "r-mbanalysis",
-     "language": "R",
-     "implementation": "MBAnalysis::MBPLS",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent-on-domain",
-     "draws": "deterministic",
-     "domain": "One response (max abs difference 1.5e-15). With several responses the NIPALS deflation of MBAnalysis differs from SIMPLS (0.04 to 0.06).",
-     "note": "MBAnalysis::MBPLS(scale=TRUE, scale.block=TRUE, scale.Y=FALSE) 2.1.1. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "divergence": "The stock prediction method preprocesses the supplied query block independently.",
+     "register_ids": [
+      "mb-pls-standardized-simpls-stock-query-centering"
+     ],
+     "note": "All eight stock held-out cells fail, maximum 1.65752 absolute and 7.41732 relative."
     }
+   ],
+   "retired_composed_references": [
+    "R multiblock::mbpls with calibration-only scaling and sqrtnvar block weights"
    ]
   },
   "models.multiblock.mir_pls": {
    "stochastic": false,
-   "primary": {
-    "id": "r-r-pls-simpls-fit-and-regularized-inverse-regression",
-    "language": "R",
-    "implementation": "R pls::simpls.fit and regularized inverse regression",
-    "basis": "analytic-witness",
-    "draws": "deterministic"
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "R pls::simpls.fit and regularized inverse regression"
+   ],
+   "no_reference": "No published implementation verified. The former reference fits a reverse PLS model and constructs the regularized inverse in the adapter."
   },
   "models.multiblock.o2pls": {
    "stochastic": false,
@@ -2308,52 +2249,64 @@
   "models.multiblock.on_pls": {
    "stochastic": false,
    "primary": {
-    "id": "python-onpls-estimators-onpls",
+    "id": "python-onpls-estimators-onpls-stock",
     "language": "Python",
-    "implementation": "OnPLS.estimators.OnPLS",
+    "implementation": "OnPLS.estimators.OnPLS (upstream)",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "OnPLS Python package (Löfstedt & Trygg)"
+    "version": "0.0.1+4ba52aa183eeadecd83edc4f56deb24a3d24d61e",
+    "domain": "Common column-centered calibration blocks. Map the off-diagonal pred_comp to n_joint and orth_comp to n_unique_per_block; eps=1e-14 and max_iter=1000. Tested with NumPy 1.26.4.",
+    "provenance": "Three cells pass, maximum absolute 8.78e-14 and relative 1.13e-11."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "OnPLS.estimators.OnPLS"
+   ]
   },
   "models.multiblock.rosa": {
    "stochastic": false,
    "primary": {
     "id": "r-multiblock-rosa",
     "language": "R",
-    "implementation": "multiblock::rosa(canonical = TRUE)",
+    "implementation": "multiblock::rosa(canonical=TRUE)",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "R multiblock 0.8.10 rosa(canonical = TRUE) matches native weight_rule = canonical. The adapter centers each response column before the fit and restores its mean after prediction for nonzero distinct offsets. 11 primary cells within budget; maximum absolute 2.0e-12."
+    "version": "0.8.10",
+    "domain": "Common centered response columns, validation='none', weight_rule=canonical.",
+    "provenance": "Nine cells pass, maximum absolute 1.98e-12 and relative 2.83e-11. Stock inputs with distinct response means diverge by up to 3.15 absolute and 0.452 relative."
    },
    "secondaries": [
     {
      "id": "r-multiblock-rosa-pls2",
      "language": "R",
-     "implementation": "multiblock::rosa(canonical = FALSE)",
-     "match": [
-      "multiblock::rosa(canonical = FALSE)"
-     ],
-     "evidence": "campaign",
-     "status": "equivalent",
+     "implementation": "multiblock::rosa(canonical=FALSE)",
+     "version": "0.8.10",
+     "match": [],
+     "evidence": "registry",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "note": "The PLS2 candidate weight (dominant left singular vector of X_b'R), weight_rule = pls2: 6 cells with two and three centred responses within 3.6e-15. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "domain": "Common centered responses and native weight_rule=pls2.",
+     "note": "6/6 cells, max absolute 3.55e-15 and relative 2.33e-13."
     },
     {
      "id": "r-multiblock-rosa-cycled-means",
      "language": "R",
-     "implementation": "multiblock::rosa with stock response centering",
+     "implementation": "multiblock::rosa with distinct response offsets",
+     "version": "0.8.10",
      "match": [],
-     "evidence": "campaign",
+     "evidence": "registry",
      "status": "known-divergence",
      "draws": "deterministic",
-     "divergence": "For multiple responses with distinct offsets, stock rosa.fit cycles column means across rows; see rosa-multiblock-response-mean-recycling.",
+     "divergence": "The package cycles response means through each column during centering.",
      "register_ids": [
       "rosa-multiblock-response-mean-recycling"
      ],
-     "note": "Stock multiblock 0.8.10 ROSA recycles response means down rows during centering and adds them back by column. The package defect is not reproduced. Center responses by column before the package fit and restore those means to replay its corrected profile."
+     "note": "2/2 outside budget; maximum absolute 3.15 and relative 0.452."
     }
+   ],
+   "retired_composed_references": [
+    "numpy_reference.ROSA",
+    "multiblock::rosa(canonical = TRUE)"
    ]
   },
   "models.multiblock.so_pls": {
@@ -2412,7 +2365,7 @@
     "implementation": "R pls::cppls at default gamma",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "R pls::cppls (Indahl, Liland & Næs; pls maintainers)"
+    "provenance": "R pls::cppls (Indahl, Liland & N\u00e6s; pls maintainers)"
    },
    "secondaries": []
   },
@@ -2527,12 +2480,14 @@
   "models.pls.pls_fit_simple": {
    "stochastic": false,
    "primary": {
-    "id": "r-pls",
+    "id": "r-mdatools-pls-simpls",
     "language": "R",
-    "implementation": "pls::plsr",
+    "implementation": "mdatools::pls(method='simpls', scale=TRUE)",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "R pls 2.8.5 plsr(method = 'simpls') on centred and standardised X and Y (responses scaled outside the call), the rule the native fixes: one and three responses (3 cells: 60 x 10 with 3 components, 25 x 40 with 4, 50 x 15 with three responses), all within atol 1e-12 + rtol 1e-10, max abs 5.9e-14, max rel 2.0e-12. sklearn PLSRegression is NIPALS and agrees for one response only."
+    "version": "0.15.0",
+    "domain": "SIMPLS with calibration centering and sample-standardization of predictors and responses.",
+    "provenance": "Three cells pass, including tall and wide PLS1 and three-response PLS2. Maximum absolute 5.64e-14 and relative 1.92e-12."
    },
    "secondaries": [
     {
@@ -2544,7 +2499,8 @@
      "status": "equivalent-on-domain",
      "draws": "deterministic",
      "domain": "One response. With several responses sklearn PLSRegression (NIPALS deflation) differs from the native SIMPLS by 3.2e-2.",
-     "note": "Former primary. sklearn.cross_decomposition.PLSRegression(scale=True). Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "note": "Former primary. sklearn.cross_decomposition.PLSRegression(scale=True). Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).",
+     "version": "1.9.1"
     },
     {
      "id": "python-ikpls",
@@ -2555,7 +2511,8 @@
      "status": "equivalent-on-domain",
      "draws": "deterministic",
      "domain": "One response. With several responses ikpls (NIPALS) differs from the native SIMPLS by 3e-2.",
-     "note": "ikpls.numpy.PLS(algorithm=1) with centred and standardised X and Y. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "note": "ikpls.numpy.PLS(algorithm=1) with centred and standardised X and Y. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).",
+     "version": "6.3.0"
     },
     {
      "id": "r-mixomics",
@@ -2566,8 +2523,12 @@
      "status": "equivalent-on-domain",
      "draws": "deterministic",
      "domain": "One response. With several responses mixOmics regression mode (NIPALS) differs from the native SIMPLS by 3e-2.",
-     "note": "mixOmics::pls(mode='regression', scale=TRUE) 6.26.0. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "note": "mixOmics::pls(mode='regression', scale=TRUE) 6.26.0. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).",
+     "version": "6.26.0"
     }
+   ],
+   "retired_composed_references": [
+    "R pls::plsr(method='simpls')"
    ]
   },
   "models.pls.pls_regression": {
@@ -2578,7 +2539,9 @@
     "implementation": "pls::plsr",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "R pls 2.8-5 (Mevik, Wehrens, Liland): method simpls (de Jong's SIMPLS), oscorespls, kernelpls or widekernelpls according to the native solver; tol and maxit of oscorespls tightened for several responses",
+    "version": "2.8.5",
+    "domain": "Centered X and Y, scale_y=FALSE. Map scale_x to scale and the native solver to simpls, oscorespls, kernelpls or widekernelpls (wide designs only). Tighten oscorespls to tol=eps^2 and maxit=100000.",
+    "provenance": "26 cells pass with direct predictions and sign-aligned scores where applicable, maximum absolute 1.01e-12 and relative 5.51e-12.",
     "match": [
      "pls::plsr",
      "r_reference.PairedPLS"
@@ -2595,7 +2558,8 @@
      ],
      "evidence": "campaign",
      "status": "equivalent",
-     "draws": "deterministic"
+     "draws": "deterministic",
+     "version": "6.26.0"
     },
     {
      "id": "python-sklearn-cross-decomposition-plsregression",
@@ -2608,7 +2572,8 @@
      "status": "equivalent-on-domain",
      "draws": "deterministic",
      "domain": "NIPALS solver; one response at the scikit-learn defaults. With several responses it agrees only with tol and max_iter tightened (the defaults tol=1e-6 and max_iter=500 stop the PLS2 power iteration early: 4e-5 to 6e-4 off).",
-     "note": "Former primary. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "note": "Former primary. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).",
+     "version": "1.9.1"
     },
     {
      "id": "python-ikpls",
@@ -2618,38 +2583,20 @@
      "evidence": "registry",
      "status": "equivalent",
      "draws": "deterministic",
-     "note": "ikpls 6.3.0, NIPALS solver, one or several responses, scale_X and scale_Y free. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10)."
+     "note": "ikpls 6.3.0, NIPALS solver, one or several responses, scale_X and scale_Y free. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).",
+     "version": "6.3.0"
     }
    ]
   },
   "models.regularized.continuum_regression": {
    "stochastic": false,
-   "primary": {
-    "id": "r-jico",
-    "language": "R",
-    "implementation": "JICO::continuum",
-    "version": "0.1",
-    "basis": "authors-code",
-    "draws": "deterministic",
-    "provenance": "R JICO 0.1 continuum(X, y, lambda=0, gam=alpha/(1-alpha), om=n_components) with JICO:::C2beta and nleqslv 3.3.7. root_stop=jico_0_1 matches JICO in 95 of 96 cells, including the three previous warning cells. The fourth-component Newton path on seed 122, alpha=0.6, remains outside by 3.87459e-11 absolute and 1.47747e-9 relative. The roundoff profile remains the mathematical default."
-   },
+   "primary": null,
    "secondaries": [],
-   "justified_warnings": [
-    {
-     "id": "jico-newton-stopping",
-     "reference_id": "r-jico",
-     "profiles": [
-      "45x8-seed121-alpha0.6-k2",
-      "45x8-seed123-alpha0.4-k4",
-      "45x8-seed123-alpha0.9-k2"
-     ],
-     "metrics": [
-      "predictions"
-     ],
-     "max_abs_diff": 3.4e-10,
-     "evidence": "docs/parity/campaign_divergences.md#continuum-regression"
-    }
-   ]
+   "retired_composed_references": [
+    "numpy_reference.ContinuumRegression",
+    "JICO::continuum"
+   ],
+   "no_reference": "No published implementation verified. JICO::continuum returns directions. The retired harness called an internal coefficient helper and constructed held-out predictions."
   },
   "models.regularized.ridge": {
    "stochastic": false,
@@ -2674,14 +2621,19 @@
   "models.regularized.robust_pls": {
    "stochastic": false,
    "primary": {
-    "id": "r-chemometrics-prm",
+    "id": "r-chemometrics-prm-coefficients",
     "language": "R",
-    "implementation": "chemometrics::prm",
+    "implementation": "chemometrics::prm (returned coefficients)",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "R chemometrics::prm (Filzmoser, co-author of PRM)"
+    "version": "1.4.4",
+    "domain": "PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.",
+    "provenance": "Six cells pass, maximum absolute 1.44e-15 and relative 1.76e-14."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "chemometrics::prm"
+   ]
   },
   "models.regularized.weighted_pls": {
    "stochastic": false,
@@ -2702,55 +2654,48 @@
   },
   "models.sparse.fused_sparse_pls": {
    "stochastic": false,
-   "primary": {
-    "id": "r-pls-simpls-fit-and-affine-coefficient-smoothing",
-    "language": "R",
-    "implementation": "pls::simpls.fit and affine coefficient smoothing",
-    "basis": "analytic-witness",
-    "draws": "deterministic",
-    "provenance": "Original n4m post-fit heuristic. The witness uses pls 2.8-5 SIMPLS as the base fit. The cited Sijmen de Jong (1993) article describes SIMPLS, DOI 10.1016/0169-7439(93)85002-X."
-   },
-   "secondaries": []
+   "primary": null,
+   "secondaries": [],
+   "retired_composed_references": [
+    "pls::simpls.fit and affine coefficient smoothing"
+   ],
+   "no_reference": "No published implementation verified. The SIMPLS-based coefficient shrinkage and four neighborhood smoothing passes form a native heuristic."
   },
   "models.sparse.group_sparse_pls": {
    "stochastic": false,
    "primary": {
-    "id": "r-sgpls",
+    "id": "r-sgpls-stock-predict",
     "language": "R",
-    "implementation": "sgPLS::gPLS",
+    "implementation": "sgPLS::gPLS + predict.gPLS",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "R sgPLS 1.8.1 gPLS with predict.gPLS (Liquet et al. 2016), called by benchmarks/cross_binding/model_references/sparse_local.py: 18 cells (two seeds, 40 x 12 raw spectra, 3 or 4 contiguous groups of unequal sizes, 1 to 3 responses, 1 to 3 components, keepX from one group to all groups per component, regression and canonical modes, scale TRUE and FALSE) all within atol 1e-12 + rtol 1e-10, max abs 1.2e-14. For scale = FALSE, where predict.gPLS fails, the harness applies the predict.gPLS formula with unit scales to the package fit. Before Methods 1.7.0 the role fitted SIMPLS and shrank the coefficient groups once (group_lambda), 0.35 to 0.74 from gPLS with penalties; that estimator remains the ABI 1.0 group_sparse_pls_fit."
+    "version": "1.8.1",
+    "domain": "scale=TRUE, contiguous feature groups mapped to ind.block.x, keep_groups mapped to keepX, matching regression or canonical mode.",
+    "provenance": "14 direct cells pass, maximum absolute 8.44e-15 and relative 1.54e-13. The four reconstructed unscaled predictions are removed."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "pls::simpls.fit and group coefficient shrinkage",
+    "sgPLS::gPLS"
+   ]
   },
   "models.sparse.sparse_pls_da": {
    "stochastic": false,
    "primary": {
-    "id": "r-spls",
+    "id": "r-spls-splsda-stock",
     "language": "R",
-    "implementation": "spls::splsda",
+    "implementation": "spls::splsda + predict.splsda",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "R spls 2.3.2 (Chung, Chun and Keleş; Chun and Keleş 2010), splsda(K, eta, kappa = 0.5, classifier = 'lda', scale.x = TRUE, eps = 1e-4, maxstep = 100): decision scores of its stored sparse PLS fit (select = 'simpls', fit = 'simpls') on held-out rows; 9 cells (2 to 4 classes, 1 to 3 components, eta 0.3 to 0.7) within 2.2e-13. The LDA head of splsda is not part of the native, which returns the arg-max class. Before Methods 1.7.0 the native used select = 'pls2' (0.13 to 0.49 apart for two or more components)."
+    "version": "2.3.2",
+    "domain": "Single set of integer class labels, centered unit-variance calibration predictors, matched K and eta, and the package's LDA head.",
+    "provenance": "Selected variables agree in all nine cells. The six multiclass cells fail the class prediction check, with two to nine of 20 labels differing per cell. All three binary cases agree. Maximum numeric label delta 1 absolute and 1 relative."
    },
-   "secondaries": [
-    {
-     "id": "r-spls-spls",
-     "language": "R",
-     "implementation": "spls::spls (select = 'pls2', fit = 'simpls')",
-     "match": [],
-     "evidence": "registry",
-     "status": "equivalent",
-     "draws": "deterministic",
-     "note": "All nine matched decision-score cells pass at the equivalence budget. Max absolute 5.16e-14.",
-     "register_ids": [
-      "spls-sparse-da-pls2"
-     ],
-     "native_compatibility": {
-      "select": "pls2"
-     }
-    }
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy Chun\u2013Keles sparse SIMPLS and class argmax",
+    "spls::splsda",
+    "spls::spls (select = 'pls2', fit = 'simpls')"
    ]
   },
   "models.sparse.sparse_simpls": {
@@ -2761,21 +2706,26 @@
     "implementation": "R spls::spls with SIMPLS",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "R spls (Chun & Keleş)"
+    "provenance": "R spls (Chun & Kele\u015f)"
    },
    "secondaries": []
   },
   "models.specialized.ecr": {
    "stochastic": false,
    "primary": {
-    "id": "gnu-octave-libpls-ecr-centred-calibration",
+    "id": "gnu-octave-libpls-ecr-ecrpred",
     "language": "GNU Octave",
-    "implementation": "libPLS::ecr (centred calibration)",
+    "implementation": "libPLS::ecr + ecrpred",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "libPLS 1.95 ecr (Li et al., libPLS authors)"
+    "version": "1.95",
+    "domain": "Centered PLS1 profile. Map n_components to A and pass alpha unchanged.",
+    "provenance": "All three cases pass (alpha=0, 0.5 and 1), maximum absolute 5.92e-11 and relative 4.92e-11."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "libPLS::ecr (centred calibration)"
+   ]
   },
   "models.specialized.gpr_pls": {
    "stochastic": false,
@@ -2803,7 +2753,7 @@
    "stochastic": false,
    "primary": null,
    "secondaries": [],
-   "no_reference": "No published implementation verified. Searched scikit-learn PLSRegression, R pls::plsr and the literature on Qin’s recursive PLS. Batch calls compare the fit on a presliced final window without exercising the ordered update schedule.",
+   "no_reference": "No published implementation verified. Searched scikit-learn PLSRegression, R pls::plsr and the literature on Qin\u2019s recursive PLS. Batch calls compare the fit on a presliced final window without exercising the ordered update schedule.",
    "retired_composed_references": [
     "R pls::plsr (method=simpls)",
     "pls::plsr",
@@ -2843,14 +2793,19 @@
   "models.transfer.di_pls": {
    "stochastic": false,
    "primary": {
-    "id": "python-diplslib-dipls",
+    "id": "python-diplslib-dipls-stock",
     "language": "Python",
-    "implementation": "diplslib.DIPLS",
+    "implementation": "diPLSlib.models.DIPLS",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "diPLSlib (Nikzad-Langerodi et al.)"
+    "version": "2.5.0",
+    "domain": "Centered, unscaled PLS1 with an unlabeled target domain and rescale='Target'. A=n_components and l=di_lambda. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.",
+    "provenance": "One of four cells passes. Three multi-component cells exceed budget, maximum absolute 0.03436 and relative 0.01444."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "diplslib.DIPLS"
+   ]
   },
   "models.transfer.ds": {
    "stochastic": false,
@@ -3513,7 +3468,7 @@
     "version": "7.2.0",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Positive distinct axes in nm, µm and cm⁻¹; intensities permuted with the ascending target axis. Density coverage is restricted to direct nm ↔ µm unit conversion.",
+    "domain": "Positive distinct axes in nm, \u00b5m and cm\u207b\u00b9; intensities permuted with the ascending target axis. Density coverage is restricted to direct nm \u2194 \u00b5m unit conversion.",
     "provenance": "Astropy converts quantities through its spectral equivalency; output columns are sorted with the converted axis."
    },
    "secondaries": [],
@@ -3760,7 +3715,7 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "The authors’ MATLAB routine executes in GNU Octave 10.3.0 with the same window or segment count.",
+     "domain": "The authors\u2019 MATLAB routine executes in GNU Octave 10.3.0 with the same window or segment count.",
      "native_compatibility": {
       "profile": "psnv"
      },
@@ -4054,7 +4009,7 @@
    },
    "secondaries": [],
    "retired_composed_references": [
-    "Inverse Kubelka–Munk equation (NumPy)"
+    "Inverse Kubelka\u2013Munk equation (NumPy)"
    ]
   },
   "preprocessing.signal_conversion.kubelka_munk": {
@@ -4071,7 +4026,7 @@
    },
    "secondaries": [],
    "retired_composed_references": [
-    "Kubelka–Munk equation (NumPy)"
+    "Kubelka\u2013Munk equation (NumPy)"
    ]
   },
   "preprocessing.signal_conversion.percent_to_fraction": {
@@ -4095,7 +4050,7 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "Finite spectra and finite positive white-minus-dark spans. One across-track sample per scan line and one line per supplied reference. Both output units and out-of-range clipping are tested.",
-    "provenance": "profile=plantcv; use the unmodified calibrate function with line × sample × band data. The package averages reference lines and clips to [0,1]. Percent output is a unit conversion. Altair 5.5.0. 9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0)."
+    "provenance": "profile=plantcv; use the unmodified calibrate function with line \u00d7 sample \u00d7 band data. The package averages reference lines and clips to [0,1]. Percent output is a unit conversion. Altair 5.5.0. 9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0)."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -4181,7 +4136,7 @@
     "version": "0.9.0",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Paired standards, odd window_size, no ridge, fit_intercept=True, full local rank. specProc win=(window_size−1)/2, ncomp=window_size, alpha=0.",
+    "domain": "Paired standards, odd window_size, no ridge, fit_intercept=True, full local rank. specProc win=(window_size\u22121)/2, ncomp=window_size, alpha=0.",
     "provenance": "R 4.3.3, direct package fit and S3 predict on held-out source rows."
    },
    "secondaries": [],
@@ -4304,7 +4259,7 @@
     "implementation": "iToolbox bipls.m",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "Nørgaard's iToolbox bipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3"
+    "provenance": "N\u00f8rgaard's iToolbox bipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3"
    },
    "secondaries": [
     {
@@ -4312,7 +4267,7 @@
      "language": "R",
      "implementation": "mdatools 0.15.0 ipls(method = 'backward')",
      "match": [
-      "mdatools · bipls",
+      "mdatools \u00b7 bipls",
       "mdatools::ipls(backward) (secondary)"
      ],
      "evidence": "campaign",
@@ -4368,7 +4323,7 @@
      "language": "R",
      "implementation": "enpls 6.1.1 enpls.fs",
      "match": [
-      "enpls · cars",
+      "enpls \u00b7 cars",
       "enpls 6.1.1 enpls.fs"
      ],
      "evidence": "registry",
@@ -4389,7 +4344,7 @@
      ],
      "evidence": "registry",
      "status": "equivalent-on-domain",
-     "divergence": "At iteration t, starting at zero, the budget is ceil((p / 4) × exp(−t / 2)); stop when it is below two or no run succeeds. Each iteration runs N calibrations of size min(n, max(10, floor(0.8 n))). Fit centered, unscaled kernel PLS with components capped by min(n_cal − 1, active width, max_components). Sample distinct variables proportionally to absolute coefficients (uniform fallback for all-zero or nonfinite weights). Repeated fold labels are randomly permuted with at most floor(n/2) folds, reseeded per iteration and run. Skip unusable folds and pool squared errors over scored rows. The first minimum-RMSECV subset advances the path and the first global minimum is sorted for output.",
+     "divergence": "At iteration t, starting at zero, the budget is ceil((p / 4) \u00d7 exp(\u2212t / 2)); stop when it is below two or no run succeeds. Each iteration runs N calibrations of size min(n, max(10, floor(0.8 n))). Fit centered, unscaled kernel PLS with components capped by min(n_cal \u2212 1, active width, max_components). Sample distinct variables proportionally to absolute coefficients (uniform fallback for all-zero or nonfinite weights). Repeated fold labels are randomly permuted with at most floor(n/2) folds, reseeded per iteration and run. Skip unusable folds and pool squared errors over scored rows. The first minimum-RMSECV subset advances the path and the first global minimum is sorted for output.",
      "draws": "injection-required",
      "register_ids": [
       "cars-carsalgo-path",
@@ -4412,7 +4367,7 @@
      ],
      "evidence": "registry",
      "status": "equivalent-on-domain",
-     "divergence": "Draw independent integer run seeds in [0, 1000000]. Each run samples floor(n × fit_samples_ratio) distinct rows per step, assigns inactive wavelengths zero PLS coefficient weight, and truncates an exponentially decaying budget to an integer, floored at top_k. Draw a top_k weighted base without replacement, add the rest of the budget with replacement, and deduplicate. Stop the run when it reaches top_k. Select the first smallest CV MSE among final per-run supports. Feature importance is the fraction of these supports that contain each variable.",
+     "divergence": "Draw independent integer run seeds in [0, 1000000]. Each run samples floor(n \u00d7 fit_samples_ratio) distinct rows per step, assigns inactive wavelengths zero PLS coefficient weight, and truncates an exponentially decaying budget to an integer, floored at top_k. Draw a top_k weighted base without replacement, add the rest of the budget with replacement, and deduplicate. Stop the run when it reaches top_k. Select the first smallest CV MSE among final per-run supports. Feature importance is the fraction of these supports that contain each variable.",
      "draws": "injection-required",
      "register_ids": [
       "auswahl-cars-procedure"
@@ -4494,7 +4449,7 @@
      "language": "R",
      "implementation": "plsVarSel 0.10.0 ga_pls (genalg 0.2.1)",
      "match": [
-      "plsVarSel · ga",
+      "plsVarSel \u00b7 ga",
       "plsVarSel 0.10.0 ga_pls (genalg 0.2.1)"
      ],
      "evidence": "registry",
@@ -4543,7 +4498,7 @@
     "implementation": "iToolbox ipls.m",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "Nørgaard's iToolbox ipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3"
+    "provenance": "N\u00f8rgaard's iToolbox ipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3"
    },
    "secondaries": [
     {
@@ -4612,7 +4567,7 @@
      ],
      "evidence": "campaign",
      "status": "equivalent-on-domain",
-     "divergence": "Run the auswahl Gaussian chain over the p − window_size + 1 window starts. Fit on the sorted union, score each explored start by the sum of absolute PLS coefficients inside its window, use fixed-component mean fold MSE and draw a uniform only for a worse proposal. Persist the component cap as in RandomFrog. Greedily pick the first highest visit count, then suppress all starts whose windows overlap it. Return the union in input order.",
+     "divergence": "Run the auswahl Gaussian chain over the p \u2212 window_size + 1 window starts. Fit on the sorted union, score each explored start by the sum of absolute PLS coefficients inside its window, use fixed-component mean fold MSE and draw a uniform only for a worse proposal. Persist the component cap as in RandomFrog. Greedily pick the first highest visit count, then suppress all starts whose windows overlap it. Return the union in input order.",
      "draws": "injection-required",
      "register_ids": [
       "auswahl-intervalrandomfrog-procedure",
@@ -4693,7 +4648,7 @@
      ],
      "evidence": "registry",
      "status": "equivalent-on-domain",
-     "divergence": "Draw the initial support without replacement. Round the Gaussian subset size with ties to even and clip it to the original component count and feature count. An unchanged size counts a visit without fitting or drawing an acceptance uniform. Expansion draws from the complement and sorts the union. Rank by absolute PLS coefficient and persist the component cap reduced by each fit and scored support. Accept a candidate with no greater mean fold MSE or with probability acceptance_factor × current MSE / proposed MSE. Return top_k by visit count in input-column order.",
+     "divergence": "Draw the initial support without replacement. Round the Gaussian subset size with ties to even and clip it to the original component count and feature count. An unchanged size counts a visit without fitting or drawing an acceptance uniform. Expansion draws from the complement and sorts the union. Rank by absolute PLS coefficient and persist the component cap reduced by each fit and scored support. Accept a candidate with no greater mean fold MSE or with probability acceptance_factor \u00d7 current MSE / proposed MSE. Return top_k by visit count in input-column order.",
      "draws": "injection-required",
      "register_ids": [
       "auswahl-randomfrog-procedure",
@@ -4764,7 +4719,7 @@
     "implementation": "plsVarSel 0.10.0 shaving",
     "basis": "established-package",
     "draws": "injection-required",
-    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: shaving, its random cross-validation segments (base::sample) recorded and injected"
+    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, S\u00e6b\u00f8) on pls 2.8-5, R 4.3.3: shaving, its random cross-validation segments (base::sample) recorded and injected"
    },
    "secondaries": [],
    "selection_outputs": [
@@ -4781,7 +4736,7 @@
     "implementation": "iToolbox sipls.m",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "Nørgaard's iToolbox sipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3"
+    "provenance": "N\u00f8rgaard's iToolbox sipls.m (github.com/ucph-chemometrics/iToolbox at 6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba, files pinned by SHA-256, not redistributed: no license), GNU Octave 10.3"
    },
    "secondaries": [],
    "selection_outputs": [
@@ -4807,7 +4762,7 @@
      "language": "R",
      "implementation": "plsVarSel 0.10.0 spa_pls",
      "match": [
-      "plsVarSel · spa",
+      "plsVarSel \u00b7 spa",
       "plsVarSel::spa_pls"
      ],
      "evidence": "campaign",
@@ -4882,9 +4837,9 @@
     {
      "id": "r-plsvarsel-stability",
      "language": "R",
-     "implementation": "plsVarSel · stability",
+     "implementation": "plsVarSel \u00b7 stability",
      "match": [
-      "plsVarSel · stability"
+      "plsVarSel \u00b7 stability"
      ],
      "evidence": "campaign",
      "status": "known-divergence",
@@ -4945,7 +4900,7 @@
     "implementation": "plsVarSel 0.10.0 T2_pls",
     "basis": "established-package",
     "draws": "injection-required",
-    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: T2_pls, its random calibration/test split and segments (base::sample) recorded and injected"
+    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, S\u00e6b\u00f8) on pls 2.8-5, R 4.3.3: T2_pls, its random calibration/test split and segments (base::sample) recorded and injected"
    },
    "secondaries": [],
    "selection_outputs": [
@@ -5036,7 +4991,7 @@
      ],
      "evidence": "registry",
      "status": "equivalent-on-domain",
-     "divergence": "Initialize each feature’s mask with floor(n_submodels / 2) ones and independently permute each column. Score nonempty masks by mean fold PLS MSE and rank empty masks last. Take floor(ratio × n_submodels) elite masks clamped to [2, n_submodels]. Truncate n_submodels times their feature frequencies. Retain the previous frequencies when elite mean MSE is NumPy-isclose to the previous mean (1e-8 + 1e-5 × |current|), or when too few features remain. Stop at max_iter or convergence and return top_k by the retained frequencies.",
+     "divergence": "Initialize each feature\u2019s mask with floor(n_submodels / 2) ones and independently permute each column. Score nonempty masks by mean fold PLS MSE and rank empty masks last. Take floor(ratio \u00d7 n_submodels) elite masks clamped to [2, n_submodels]. Truncate n_submodels times their feature frequencies. Retain the previous frequencies when elite mean MSE is NumPy-isclose to the previous mean (1e-8 + 1e-5 \u00d7 |current|), or when too few features remain. Stop at max_iter or convergence and return top_k by the retained frequencies.",
      "draws": "injection-required",
      "register_ids": [
       "auswahl-vissa-procedure",
@@ -5080,7 +5035,7 @@
     "implementation": "plsVarSel 0.10.0 WVC_pls(threshold)",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: WVC_pls with a threshold, applied to the weights before deflation"
+    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, S\u00e6b\u00f8) on pls 2.8-5, R 4.3.3: WVC_pls with a threshold, applied to the weights before deflation"
    },
    "secondaries": [],
    "selection_outputs": [
@@ -5205,7 +5160,7 @@
     "basis": "published-source",
     "draws": "deterministic",
     "domain": "At least three calibration rows, positive maxima in the X and Y distance matrices, and unique farthest-pair and maximin choices.",
-    "provenance": "Pinned IOS source under stock GNU Octave 10.3.0. Pass Ncal=n−ceil(n×test_size). Convert returned indices from one- to zero-based."
+    "provenance": "Pinned IOS source under stock GNU Octave 10.3.0. Pass Ncal=n\u2212ceil(n\u00d7test_size). Convert returned indices from one- to zero-based."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -5323,7 +5278,7 @@
    },
    "secondaries": [],
    "retired_composed_references": [
-    "NumPy SVD and Jackson–Mudholkar normal quantile"
+    "NumPy SVD and Jackson\u2013Mudholkar normal quantile"
    ]
   },
   "utilities.ragged_summary": {

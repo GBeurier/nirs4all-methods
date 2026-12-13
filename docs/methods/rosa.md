@@ -1,6 +1,7 @@
 # `rosa` — ROSA (Response-Oriented Sequential Alternation)
 
 _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-06`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -34,7 +35,7 @@ Response-oriented sequential extraction across blocks when each component should
 
 Greedy block selection and block scaling can change the extraction order and the resulting interpretation. The blocks are not scaled, so a block with larger variance or more columns can win the selection unless the caller scales the blocks beforehand. The selection is made on the calibration fit, so the number of components must be validated on rows not used for fitting.
 
-Reference implementations and parity. The primary is R `multiblock::rosa(canonical = TRUE)` 0.8.10 (R 4.3.3; the authors' package, Liland 2025, citation above), called with `validation = "none"` and predictions made on held-out rows, against the default `weight_rule = "canonical"`. With three 8-column blocks, 40 calibration rows, 15 held-out rows, one, two and three responses and 2, 3 and 4 components, all nine centered cases are within atol 1e-12 + rtol 1e-10 (max abs 2.0e-12, worst budget ratio 0.16). The responses are centred by the caller: for several responses the package subtracts `rep(colMeans(y), nrow(y))` from the column-major response matrix, which cycles through the means within each column (a reference defect, not reproduced: the native centres each response by its own mean, and on centred responses the package step is the identity). Two additional cases with distinct response means pass after the adapter centers and restores them per column (max absolute 1.53e-13). The unadjusted package differs by up to 3.15. `multiblock::rosa(canonical = FALSE)` is an equivalent secondary for `weight_rule = "pls2"` (6 of 6 cells with two and three responses, max abs 3.6e-15). Before Methods 1.7.0 the native used the PLS2 rule for several responses, 1.99, 2.11 and 0.24 (k = 2, 3, 4) from the default package fit on centred two-response data. The NumPy `numpy_reference.ROSA` (the previous primary reference) is equivalent on one response, where both rules coincide. The registry qualification (direct and R SDK) covers one and two components on tall normal and wide Student-t designs with a single response; the R recipe preserves the binary32 calibration targets of the paired SDK fit, and the results table reports the relative RMSE of the held-out predictions. Reproduce the cells with `python -m benchmarks.cross_binding.model_references.run --only models.multiblock.rosa`. The article record was checked against Crossref.
+The comparison uses common centered responses. Stock multiblock 0.8.10 cycles distinct response means during centering.
 
 ### Implementation
 
@@ -43,6 +44,25 @@ Reference implementations and parity. The primary is R `multiblock::rosa(canonic
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/multiblock_extensions.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/multiblock_extensions.cpp).
+
+## Qualification
+
+Primary reference: multiblock::rosa(canonical=TRUE) 0.8.10.
+Common centered response columns, validation='none', weight_rule=canonical.
+
+[Package source or manual](https://rdrr.io/cran/multiblock/man/rosa.html)
+
+- Secondary: multiblock::rosa(canonical=FALSE) 0.8.10 (`equivalent-on-domain`). Common centered responses and native weight_rule=pls2.
+  6/6 cells, max absolute 3.55e-15 and relative 2.33e-13.
+
+- Secondary: multiblock::rosa with distinct response offsets 0.8.10 (`known-divergence`). The package cycles response means through each column during centering.
+  2/2 outside budget; maximum absolute 3.15 and relative 0.452.
+
+Common centered response columns, validation='none', weight_rule=canonical.
+Held-out predictions.
+
+Nine cells pass, maximum absolute 1.98e-12 and relative 2.83e-11. Stock inputs with distinct response means diverge by up to 3.15 absolute and 0.452 relative. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
 
 
 ### API and bindings
@@ -64,9 +84,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_numpy`** (python · python) — `numpy` 1.26.4 · strict (rmse_rel ≤ 1e-06) — Independent NumPy control for canonical ROSA (Liland, Næs & Indahl 2016). The control centers each response column separately in multi-response fits.
-
-- 📐 **`ref.r_multiblock`** (R · r) — `multiblock` 0.8.10 · strict (rmse_rel ≤ 1e-06) — R `multiblock::rosa(canonical = TRUE)` 0.8.10 (Liland, Næs & Indahl 2016). The direct and nirs4all SDK comparisons use single-response inputs.
+- Qualification is declared in the method's qualification section.
 
 :::
 

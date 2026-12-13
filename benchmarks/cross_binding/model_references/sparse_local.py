@@ -70,22 +70,14 @@ def group_sparse_cases():
         ("keep321-unequal", 1, 3, (3, 2, 1), unequal, "regression", True),
         ("keep321-unequal-q3", 3, 3, (3, 2, 1), unequal, "regression", True),
         ("keep12-canonical-q2", 2, 2, (1, 2), GROUPS, "canonical", True),
-        ("keep22-centred", 1, 2, (2, 2), GROUPS, "regression", False),
-        ("keep21-centred-q2", 2, 2, (2, 1), GROUPS, "regression", False),
     )
     for seed in (101, 102):
         for label, responses, ncomp, keep, widths, mode, scale in grid:
             X, Y, Xt = sparse_data(seed, responses, widths=widths)
             native_keep = [0 if k == len(widths) else k for k in keep]
-            centred_note = (
-                "; scale=FALSE: gPLS fits the centred data and the harness applies the "
-                "predict.gPLS formula with unit scales (predict.gPLS itself requires scale=TRUE)"
-                if not scale
-                else ""
-            )
             yield Case(
                 method,
-                "r-sgpls",
+                "r-sgpls-stock-predict",
                 "primary",
                 f"R sgPLS::gPLS (keepX = {list(keep)}, mode = {mode}, scale = {scale})",
                 f"{sum(widths)}x{len(widths)}g-seed{seed}-{label}",
@@ -98,7 +90,7 @@ def group_sparse_cases():
                 {"predictions": "predictions"},
                 {"n_components": ncomp, "keep_groups": native_keep, "mode": mode, "scale": scale},
                 "n_components=ncomp; keep_groups=keepX (0 = every group); feature_groups = "
-                "ind.block.x runs; mode, scale, max_iter=500 and tol=1e-6 as gPLS" + centred_note,
+                "ind.block.x runs; scale=TRUE; mode, max_iter=500 and tol=1e-6 as gPLS",
             )
 
 
@@ -115,117 +107,68 @@ def class_data(
     return X[:rows], labels[:rows].astype(float), X[rows:]
 
 
-def native_sparse_pls_da(X, labels, Xt, ncomp, eta, select="simpls"):
+def native_sparse_pls_da(X, labels, Xt, ncomp, eta):
     from n4m import roles
-
-    model = roles.SparsePLSDA(n_components=ncomp, sparsity_lambda=eta, select=select).fit(
+    model = roles.SparsePLSDA(n_components=ncomp, sparsity_lambda=eta).fit(
         X, labels.astype(int)
     )
-    scores = np.asarray(model.decision_function(Xt), dtype=float)
+    basis = np.vstack((np.zeros(X.shape[1]), np.eye(X.shape[1])))
+    decision = model.decision_function(basis)
+    support = np.any(np.abs(decision[1:] - decision[0]) > 1e-12, axis=1)
     return {
-        "scores": scores.reshape(len(Xt), -1),
-        "classes": np.asarray(model.predict(Xt)).astype(float).ravel(),
+        "classes": np.asarray(model.predict(Xt), dtype=float).ravel(),
+        "selected": support,
     }
 
 
 def sparse_pls_da_cases():
+    """Compare the public class predictions, including the effect of the LDA head."""
     method = "models.sparse.sparse_pls_da"
     for seed, classes in ((111, 3), (112, 4), (113, 2)):
         X, labels, Xt = class_data(seed, classes)
         for ncomp, eta in ((2, 0.5), (3, 0.7), (1, 0.3)):
             params = {"n_components": ncomp, "sparsity_lambda": eta}
-            for reference_id, role, rule, implementation, note in (
-                (
-                    "r-spls",
-                    "primary",
-                    "splsda",
-                    "R spls::splsda (select='simpls' is fixed by the function)",
-                    (
-                        "x standardized by the caller (scale.x=TRUE is then the identity); the decision "
-                        "scores are predict.spls of the sparse PLS fit stored in the splsda object "
-                        "(its LDA head is not part of the native)"
-                    ),
+            yield Case(
+                method, "r-spls-splsda-stock", "primary", "spls::splsda",
+                f"60x20-c{classes}-seed{seed}-k{ncomp}-eta{eta}",
+                lambda X=X, labels=labels, Xt=Xt, k=ncomp, e=eta: run_r(
+                    "sparse_local_refs.R", {"X": X, "labels": labels + 1.0, "Xt": Xt},
+                    {"kind": "splsda", "K": k, "eta": e},
                 ),
-                (
-                    "r-spls-spls",
-                    "secondary",
-                    "pls2",
-                    "R spls::spls (select='pls2', fit='simpls') on the one-hot response",
-                    (
-                        "one-hot response (two classes: the second level) coded by the caller; "
-                        "scale.x=TRUE on standardized x, scale.y=FALSE; native select='pls2' "
-                        "explicitly deflates the response in the outer search"
-                    ),
+                lambda X=X, labels=labels, Xt=Xt, k=ncomp, e=eta: (
+                    native_sparse_pls_da(X, labels, Xt, k, e)
                 ),
-            ):
-                yield Case(
-                    method,
-                    reference_id,
-                    role,
-                    implementation,
-                    f"60x20-c{classes}-seed{seed}-k{ncomp}-eta{eta}",
-                    lambda X=X, labels=labels, Xt=Xt, k=ncomp, e=eta, r=rule: run_r(
-                        "sparse_local_refs.R",
-                        {"X": X, "labels": labels + 1.0, "Xt": Xt},
-                        {"kind": "splsda", "K": k, "eta": e, "select": r},
-                    ),
-                    lambda X=X, labels=labels, Xt=Xt, k=ncomp, e=eta, c=classes, r=rule: (
-                        _two_class_column(
-                            native_sparse_pls_da(X, labels, Xt, k, e, "pls2" if r == "pls2" else "simpls"),
-                            c,
-                        )
-                    ),
-                    {"scores": "scores"},
-                    {**params, "select": "pls2" if rule == "pls2" else "simpls"},
-                    "n_components=K; sparsity_lambda=eta; kappa=0.5, eps=1e-4, maxstep=100 are the "
-                    "stock spls defaults the native fixes; " + note,
-                )
+                {"selected": "selected", "classes": "classes"}, params,
+                "K=n_components, eta=sparsity_lambda, centered unit-variance calibration X; "
+                "package LDA versus native maximum decision score.",
+            )
 
 
-def _two_class_column(result, classes):
-    """spls codes two classes by one column (the second level); the native keeps one per class."""
-    if classes == 2:
-        return {**result, "scores": result["scores"][:, -1:]}
-    return result
+def robust_pls_cases():
+    """Compare PRM's returned coefficient vector on unscaled calibration inputs."""
+    from n4m._impl import native
 
+    for seed in (8111, 8112, 8113):
+        X, y, _ = spectra(seed, 50, 10, k=3, noise=0.25)
+        y[::11] += 3
+        for ncomp in (1, 2):
+            params = {"n_components": ncomp, "huber_k": 4.0, "max_irls_iter": 30}
 
-def native_continuum(X, y, Xt, ncomp, alpha):
-    from n4m import roles
+            def fit(X=X, y=y, p=params):
+                result = native.robust_pls(X, y, **p)
+                return {"coefficients": np.asarray(result["coefficients"]).ravel()}
 
-    model = roles.ContinuumRegression(
-        n_components=ncomp, alpha=alpha, root_stop="jico_0_1"
-    ).fit(X, y)
-    return {"predictions": np.asarray(model.predict(Xt), dtype=float).ravel()}
-
-
-def continuum_cases():
-    """Stone-Brooks continuum regression against JICO::continuum (gam = alpha / (1 - alpha))."""
-    method = "models.regularized.continuum_regression"
-    for seed in (121, 122, 123):
-        X, y, _ = spectra(seed, 60, 8, k=4, noise=0.3)
-        X, Xt, y = X[:45], X[45:], y[:45]
-        for alpha in (0.5, 0.0, 0.1, 0.25, 0.4, 0.6, 0.75, 0.9):
-            gam = alpha / (1.0 - alpha)
-            for ncomp in (1, 2, 3, 4):
-                yield Case(
-                    method,
-                    "r-jico",
-                    "primary",
-                    "JICO::continuum",
-                    f"45x8-seed{seed}-alpha{alpha}-k{ncomp}",
-                    lambda X=X, y=y, Xt=Xt, g=gam, k=ncomp: run_r(
-                        "sparse_local_refs.R",
-                        {"X": X, "y": y, "Xt": Xt},
-                        {"kind": "jico", "gam": g, "om": k},
-                    ),
-                    lambda X=X, y=y, Xt=Xt, k=ncomp, a=alpha: native_continuum(
-                        X, y, Xt, k, a
-                    ),
-                    {"predictions": "predictions"},
-                    {"n_components": ncomp, "alpha": alpha, "root_stop": "jico_0_1"},
-                    "n_components=om; gam=alpha/(1-alpha); lambda=0; X and y centred by the "
-                    "caller, coefficients from JICO's C2beta on the weights C",
-                )
+            yield Case(
+                "models.regularized.robust_pls", "r-chemometrics-prm-coefficients", "primary",
+                "chemometrics::prm", f"50x10-seed{seed}-k{ncomp}",
+                lambda X=X, y=y, k=ncomp: run_r(
+                    "sparse_local_refs.R", {"X": X, "Xt": X, "y": y},
+                    {"kind": "prm", "ncomp": k, "fairct": 4},
+                ),
+                fit, {"coefficients": "coefficients"}, params,
+                "a=n_components; fairct=huber_k; opt='median', usesvd=FALSE. "
+                "Compare coefficients on raw X and one response with scale_x=scale_y=FALSE.",
+            )
 
 
 def lwpls_data(seed: int, rows: int = 50, test: int = 15, features: int = 12):
@@ -276,7 +219,7 @@ def lw_pls_cases():
 def cases():
     yield from group_sparse_cases()
     yield from sparse_pls_da_cases()
-    yield from continuum_cases()
+    yield from robust_pls_cases()
     yield from lw_pls_cases()
     yield from recursive_cases()
 

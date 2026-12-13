@@ -143,6 +143,15 @@ def _run_one_reference(method: MethodSpec, factory, X, Y, X_target,
             )
         reference.fit(X, Y, **extras)
         ref_pred = reference.predict(X)
+        if method.name in {"bagging_pls", "random_subspace_pls"}:
+            import pls4all
+
+            with pls4all.Context() as ctx, pls4all.Config() as cfg:
+                replay = method.pls4all_fn(
+                    ctx, cfg, X, Y, **method.cell_params, **extras, draws=reference.draws
+                )
+                pls4all_pred = replay.matrix(method.prediction_key)
+                replay.close()
     except Exception as exc:
         return ParityRow(
             method=method.name, description=method.description,
@@ -196,7 +205,10 @@ def _run_one_reference(method: MethodSpec, factory, X, Y, X_target,
     rmse_abs = _rmse(pls4all_pred, ref_pred)
     ref_rmse = math.sqrt(float(np.mean(ref_pred * ref_pred))) or 1.0
     rmse_rel = rmse_abs / ref_rmse
-    parity_pass = bool(rmse_rel <= method.rmse_rel_tol or rmse_abs <= 1e-9)
+    if method.name in {"bagging_pls", "random_subspace_pls"}:
+        parity_pass = bool(np.allclose(pls4all_pred, ref_pred, atol=1e-12, rtol=1e-10))
+    else:
+        parity_pass = bool(rmse_rel <= method.rmse_rel_tol or rmse_abs <= 1e-9)
     return ParityRow(
         method=method.name, description=method.description,
         reference_lang=reference.language,
@@ -255,6 +267,8 @@ def _run_method(method: MethodSpec) -> list[ParityRow]:
     n_classes = int(method.cell_params.get("n_classes", 0))
     X, Y, X_target, sample_weights, labels, groups = _make_dataset(
         n, p, n_targets=n_targets, n_classes=n_classes)
+    if method.name == "on_pls":
+        X = X - X.mean(axis=0)
     extras = _resolve_extras(method, X_target, sample_weights, labels,
                               groups)
 
@@ -559,6 +573,8 @@ def time_methods(methods: list[str] | None = None,
         n_classes = int(method.cell_params.get("n_classes", 0))
         X, Y, X_target, sw, lbl, grp = _make_dataset(
             n, p, n_targets=n_targets, n_classes=n_classes)
+        if method.name == "on_pls":
+            X = X - X.mean(axis=0)
         extras = _resolve_extras(method, X_target, sw, lbl, grp)
 
         # --- 1. pls4all binding -----------------------------------------

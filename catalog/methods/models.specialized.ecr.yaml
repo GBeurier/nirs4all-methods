@@ -17,9 +17,22 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "ecr-libpls-dominant-eigenvector"
+  references:
+    - library: "libPLS"
+      version: "1.95"
+      function: "libPLS::ecr + ecrpred"
+      doi_or_url: "https://www.libpls.net/"
   tolerances: []
+  profiles:
+    - id: "audited_published_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "libPLS::ecr + ecrpred"
+      scenario: "Centered PLS1 profile. Map n_components to A and pass alpha unchanged."
+      output: "Held-out predictions."
+      metric: "All three cases pass (alpha=0, 0.5 and 1), maximum absolute 5.92e-11 and relative 4.92e-11. Elementwise atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.specialized.ecr"
   registry_entry: "benchmarks/cross_binding/bench_direct_moment_heads_timing.py"
@@ -30,8 +43,9 @@ bindings:
     module: "n4m.estimators.regression.latent"
     class: "ecr"
     legacy_aliases: []
-publications: []
-notes: "Auto-discovered from source tree in M2. Python binding refined during AOM/moment product integration."
+publications:
+  - "Li, H.-D., Liang, Y.-Z. & Xu, Q.-S. (2010). Uncover the path from PCR to PLS via elastic component regression. Chemometrics and Intelligent Laboratory Systems 104(2), 341–346. https://doi.org/10.1016/j.chemolab.2010.08.003"
+notes: "Elastic Component Regression blends predictor variance and predictor–response covariance in a symmetric eigenproblem before deflation."
 c_surface:
   - "n4m_estimators_ecr_fit"
 estimator:

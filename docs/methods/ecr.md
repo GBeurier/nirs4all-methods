@@ -1,12 +1,13 @@
 # `ecr` — ECR — Elastic Component Regression
 
-_Group_: **Calibration transfer** · _Registry tolerance_: `1e-08`
+_Group_: **Calibration transfer** · _Registry tolerance_: `1e-10`
+ · [Qualification](#qualification)
 
 ## Description
 
 Elastic Component Regression
 
-> **Registry note** — One-shot octave-cli libPLS 1.95 `ecr(X, y, A, 'center', alpha)`. Methods uses the libPLS relative convergence criterion and solves the symmetric eigenproblem directly when the bounded iteration leaves the dominant direction unresolved.
+> **Registry note** — Stock libPLS ecr and ecrpred, without scaling, in GNU Octave.
 
 ### Parameters
 
@@ -43,10 +44,23 @@ The earlier scalar formula mixing $w^TX^TXw$ with $w^TX^TY$ was dimensionally in
 
 Current implementation: [cpp/src/core/ecr.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ecr.cpp).
 
+## Qualification
+
+Primary reference: libPLS::ecr + ecrpred 1.95.
+Centered PLS1 profile. Map n_components to A and pass alpha unchanged.
+
+[Package source or manual](https://www.libpls.net/)
+
+Centered PLS1 profile. Map n_components to A and pass alpha unchanged.
+Held-out predictions.
+
+All three cases pass (alpha=0, 0.5 and 1), maximum absolute 5.92e-11 and relative 4.92e-11. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_ecr_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L370). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_ecr_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L416). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -55,7 +69,7 @@ from n4m.estimators.regression.latent import ecr
 result = ecr(X, y)
 ```
 
-Source signature: `ecr(X, y, *, alpha: float = 0.5, n_components: int = 2)` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8889)).
+Source signature: `ecr(X, y, *, alpha: float = 0.5, n_components: int = 2)` ([`n4m/_impl/native.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L8888)).
 
 **R (source-verified):** [`ecr(formula, data, ncomp = 2L, alpha = 0.5, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
 
@@ -70,7 +84,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.matlab_libpls`** (matlab · python) — `libPLS` 1.95 · strict (rmse_rel ≤ 1e-08) — Octave-bridged libPLS 1.95 `ecr(X, y, A, 'center', alpha)`. Predictions computed as X_predict @ B + y_mean using the fitted coefficient matrix and centring parameters.
+- Qualification is declared in the method's qualification section.
 
 :::
 

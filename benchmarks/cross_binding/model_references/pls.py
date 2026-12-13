@@ -206,24 +206,24 @@ def pls_regression_cases():
                 keys = {"predictions": "predictions"}
                 if solver in SCORE_SOLVERS:
                     keys["scores"] = "scores"
-                yield Case(
-                    method,
-                    "r-pls-plsr",
-                    "primary",
-                    f"R pls::plsr(method='{r_method}')",
-                    scenario,
-                    lambda X=X, Y=Y, Xt=Xt, k=ncomp, m=r_method, sx=scale_x, sy=scale_y: (
-                        r_pls("plsr", m, X, Y, Xt, k, sx, sy)
-                    ),
-                    native,
-                    keys,
-                    params,
-                    f"solver={solver} -> method='{r_method}'; n_components=ncomp; scale_x=scale (sd); "
-                    "scale_y: responses divided by their sd before the fit and multiplied back "
-                    "(pls::plsr scales X only); oscorespls: tol=eps^2 and maxit=1e5 (its default "
-                    "tol=sqrt(eps) limits PLS2 agreement to about 1e-10)",
-                    ("scores",),
-                )
+                if not scale_y:
+                    yield Case(
+                        method,
+                        "r-pls-plsr",
+                        "primary",
+                        f"R pls::plsr(method='{r_method}')",
+                        scenario,
+                        lambda X=X, Y=Y, Xt=Xt, k=ncomp, m=r_method, sx=scale_x: (
+                            r_pls("plsr", m, X, Y, Xt, k, sx, False)
+                        ),
+                        native,
+                        keys,
+                        params,
+                        f"solver={solver} -> method='{r_method}'; n_components=ncomp; scale_x=scale (sd); "
+                        "scale_y=False; oscorespls: tol=eps^2 and maxit=1e5 (its default "
+                        "tol=sqrt(eps) limits PLS2 agreement to about 1e-10)",
+                        ("scores",),
+                    )
                 if solver != "nipals":
                     continue
                 if scale_x == scale_y and responses > 1:
@@ -300,7 +300,7 @@ def pls_fit_simple_cases():
         nipals = (
             (
                 "NIPALS deflation differs from SIMPLS for several responses: the native is SIMPLS "
-                "(it equals pls::plsr(method='simpls') on standardised X and Y)"
+                "(mdatools::pls(method='simpls', scale=TRUE))"
             )
             if responses > 1
             else ""
@@ -346,12 +346,12 @@ def pls_fit_simple_cases():
         )
         yield Case(
             method,
-            "r-pls",
+            "r-mdatools-pls-simpls",
             "primary",
-            "R pls::plsr(method='simpls')",
+            "mdatools::pls(method='simpls', scale=TRUE)",
             scenario,
             lambda X=X, Y=Y, Xt=Xt, k=ncomp: r_pls(
-                "plsr", "simpls", X, Y, Xt, k, True, True
+                "mdatools", "simpls", X, Y, Xt, k, True, True
             ),
             native,
             {"predictions": "predictions"},

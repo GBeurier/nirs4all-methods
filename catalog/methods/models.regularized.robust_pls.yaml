@@ -17,9 +17,22 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "robust-pls-prm-preprocessing"
+  references:
+    - library: "chemometrics"
+      version: "1.4.4"
+      function: "chemometrics::prm (returned coefficients)"
+      doi_or_url: "https://rdrr.io/cran/chemometrics/man/prm.html"
   tolerances: []
+  profiles:
+    - id: "audited_published_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "chemometrics::prm (returned coefficients)"
+      scenario: "PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE."
+      output: "The returned coefficient vector."
+      metric: "Six cells pass, maximum absolute 1.44e-15 and relative 1.76e-14. Elementwise atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.regularized.robust_pls"
   registry_entry: "benchmarks/cross_binding/bench_direct_moment_heads_timing.py"
@@ -31,7 +44,7 @@ bindings:
     class: "robust_pls"
     legacy_aliases: []
 publications:
-  - "https://doi.org/10.1016/j.chemolab.2005.04.007"
+  - "Serneels, S., Croux, C., Filzmoser, P. & Van Espen, P. J. (2005). Partial robust M-regression. Chemometrics and Intelligent Laboratory Systems 79(1–2), 55–64. https://doi.org/10.1016/j.chemolab.2005.04.007"
 notes: "Partial robust M-regression (Serneels et al. 2005). The preprocessing defaults match chemometrics::prm(opt='median') with median centring and no scaling. When scale_* is set, each training column is divided by its MAD as defined by R mad(). The legacy option runs Huber IRLS over weighted PLS."
 c_surface:
   - "n4m_estimators_robust_pls_fit"

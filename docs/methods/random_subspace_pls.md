@@ -1,12 +1,13 @@
 # `random_subspace_pls` — Random-subspace PLS
 
-_Group_: **Ensemble** · _Registry tolerance_: `1e-06` · [Qualification](#qualification)
+_Group_: **Ensemble** · _Registry tolerance_: `1e-10`
+ · [Qualification](#qualification)
 
 ## Description
 
 Random-subspace PLS (§20)
 
-> **Registry note** — Strict comparisons use the same portable draws and global centering. Stock scikit-learn BaggingRegressor uses different draws and remains a diagnostic.
+> **Registry note** — Stock scikit-learn BaggingRegressor with unscaled PLS1 and replayed member draws.
 
 ### Parameters
 
@@ -43,6 +44,19 @@ Members use all training rows, so training means can be computed once. With the 
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
+## Qualification
+
+Primary reference: BaggingRegressor(PLSRegression(scale=False), bootstrap=False) 1.9.1.
+Unscaled single-response PLS with per-member centering, identical component count and replayed stock sampled feature columns.
+
+[Package source or manual](https://scikit-learn.org/1.9/modules/generated/sklearn.ensemble.BaggingRegressor.html)
+
+Unscaled single-response PLS with per-member centering, identical component count and replayed stock sampled feature columns.
+Held-out predictions.
+
+Two cases pass, maximum absolute 1.72e-15 and relative 1.59e-14. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_qualify_draws_published.py:test_pls_ensemble_replays_sklearn`
+
 
 ### API and bindings
 
@@ -70,14 +84,6 @@ The source signature has additional required inputs, so no example call is fabri
 ### Benchmarks
 
 _This source page has no benchmark results. Qualified documentation builds add the recorded scenarios here._
-
-## Qualification
-
-Primary reference: scikit-learn BaggingRegressor(PLSRegression(scale=False)) 1.9.1.
-Single-response SIMPLS and unscaled NIPALS with matched component counts and rows or columns.
-
-atol 1e-12 + rtol 1e-10 elementwise.
-`benchmarks/cross_binding/tests/test_qualify_draws_published.py:test_pls_ensemble_replays_sklearn`
 
 ---
 

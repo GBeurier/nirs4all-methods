@@ -1,12 +1,11 @@
 # `robust_pls` — Robust PLS (Partial Robust M-regression)
 
 _Group_: **Robust / weighted** · _Registry tolerance_: `1e-08`
+ · _Parity reference_: **published reference, recorded draws** (chemometrics::prm (returned coefficients))
 
 ## Description
 
 Robust PLS (Partial Robust M-regression, Serneels 2005)
-
-> **Registry note** — R `chemometrics::prm` (Serneels et al. 2005) — Partial Robust M-regression. pls4all defaults to PRM matching the R algorithm bit-for-bit (median centering, Fair weights on leverage + residual, univariate SIMPLS inner kernel, intercept = median(y - X@b)). The legacy Huber-IRLS over weighted SIMPLS path is reachable via ``cfg.robust_pls_legacy = 1``.
 
 ### Parameters
 
@@ -48,6 +47,19 @@ PRM centres each training column at its median by default, matching the preproce
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
+## Qualification
+
+Primary reference: chemometrics::prm (returned coefficients) 1.4.4.
+PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.
+
+[Package source or manual](https://rdrr.io/cran/chemometrics/man/prm.html)
+
+PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.
+The returned coefficient vector.
+
+Six cells pass, maximum absolute 1.44e-15 and relative 1.76e-14. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
+
 
 ### API and bindings
 
@@ -75,7 +87,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_chemometrics`** (R · r) — `chemometrics` 1.4.4 · strict (rmse_rel ≤ 1e-08) — R `chemometrics::prm` (Partial Robust M-regression) with median centring.
+- 📐 **Primary** — chemometrics::prm (returned coefficients) (R, authors-code): Six cells pass, maximum absolute 1.44e-15 and relative 1.76e-14.. The native and published calls use the same calibration matrix.
+
+- **Parity evidence** — Six cells pass, maximum absolute 1.44e-15 and relative 1.76e-14. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

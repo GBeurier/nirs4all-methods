@@ -26,54 +26,22 @@
       }
     },
     "bagging_pls": {
-      "ref.python_scikit_learn": {
-        "id": "python_scikit_learn",
-        "language": "python",
-        "library": "scikit-learn",
-        "notes": "Matched portable row or feature draws and global centering. Symmetric training rows enforce zero centering in PLSRegression.",
-        "quality": "strict",
-        "role": "python",
-        "tolerance": 1e-06,
-        "version": "1.4.2"
-      },
       "ref.python_scikit_learn_baggingregressor": {
-        "comparison": "diagnostic",
         "id": "python_scikit_learn_baggingregressor",
         "language": "python",
         "library": "scikit-learn BaggingRegressor",
-        "notes": "Stock BaggingRegressor with the library's bootstrap draws and per-member centering is a distinct diagnostic comparison.",
+        "notes": "Stock BaggingRegressor with unscaled PLS1 members and matched member draws.",
         "quality": "strict",
-        "role": "stock_bagging",
-        "tolerance": 1e-06,
-        "version": "1.4.2"
-      },
-      "ref.r_pls": {
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit fits each globally centered bootstrap or feature subspace without recentering. Portable draws match the native seed and ensemble recipe.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
-        "version": "2.8.5"
+        "role": "python",
+        "tolerance": 1e-10,
+        "version": "1.9.1"
       }
     },
     "bipls_select": {},
     "boosting_pls": {},
     "bve_select": {},
     "cars_select": {},
-    "continuum_regression": {
-      "ref.r_jico": {
-        "id": "r_jico",
-        "language": "R",
-        "library": "JICO",
-        "notes": "JICO::continuum with lambda = 0 and gam = alpha / (1 - alpha).",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
-        "version": "0.1"
-      }
-    },
+    "continuum_regression": {},
     "cppls": {
       "ref.r_pls": {
         "id": "r_pls",
@@ -91,10 +59,10 @@
         "id": "python_diplslib",
         "language": "python",
         "library": "diPLSlib",
-        "notes": "Python `diPLSlib.models.DIPLS` (B-Analytics; Nikzad-Langerodi 2018 authors). Same di-PLS penalty applied during deflation; centering / target rescaling differ slightly, so tolerance is widened.",
+        "notes": "Python `diPLSlib.models.DIPLS` (B-Analytics; Nikzad-Langerodi 2018 authors). Same di-PLS penalty applied during deflation with target-mean rescaling.",
         "quality": "strict",
         "role": "python",
-        "tolerance": 1e-06,
+        "tolerance": 1e-10,
         "version": "2.5.0"
       }
     },
@@ -115,26 +83,15 @@
         "id": "matlab_libpls",
         "language": "matlab",
         "library": "libPLS",
-        "notes": "Octave-bridged libPLS 1.95 `ecr(X, y, A, 'center', alpha)`. Predictions computed as X_predict @ B + y_mean using the fitted coefficient matrix and centring parameters.",
+        "notes": "Stock ecr(X, y, A, 'center', alpha) and ecrpred(model, Xtest, ytest).",
         "quality": "strict",
         "role": "python",
-        "tolerance": 1e-08,
+        "tolerance": 1e-10,
         "version": "1.95"
       }
     },
     "emcuve_select": {},
-    "fused_sparse_pls": {
-      "ref.r_pls": {
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit, one whole-matrix soft-threshold, and the fourth power of the linear smoothing operator with fixed endpoints.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-10,
-        "version": "2.8.5"
-      }
-    },
+    "fused_sparse_pls": {},
     "ga_select": {},
     "gpr_pls": {
       "ref.python_scikit_learn": {
@@ -212,107 +169,30 @@
       }
     },
     "mb_pls": {
-      "ref.python_mbpls": {
-        "comparison": "diagnostic",
-        "id": "python_mbpls",
-        "language": "python",
-        "library": "mbpls",
-        "notes": "Python mbpls 1.0.4 uses regression-derived superweights on centered, unscaled blocks.",
-        "quality": "strict",
-        "role": "mbpls",
-        "tolerance": 1e-08,
-        "version": "1.0.4"
-      },
-      "ref.r_ade4": {
-        "comparison": "diagnostic",
-        "id": "r_ade4",
-        "language": "R",
-        "library": "ade4",
-        "notes": "R ade4::mbpls(option='uniform', scale=FALSE), with covariance-derived block scores.",
-        "quality": "strict",
-        "role": "ade4_uniform",
-        "tolerance": 1e-08,
-        "version": "1.7-24"
-      },
       "ref.r_mbanalysis": {
-        "comparison": "diagnostic",
         "id": "r_mbanalysis",
         "language": "R",
         "library": "MBAnalysis",
-        "notes": "R MBAnalysis::MBPLS(scale=FALSE, scale.block=FALSE, scale.Y=FALSE).",
-        "quality": "strict",
-        "role": "mbanalysis_unscaled",
-        "tolerance": 1e-08,
-        "version": "2.1.1"
-      },
-      "ref.r_multiblock": {
-        "id": "r_multiblock",
-        "language": "R",
-        "library": "multiblock",
-        "notes": "R multiblock::mbpls with calibration-only centering and scaling: blocks divided by sqrt(width) (blockScale='sqrtnvar'); the unscaled profile keeps the package defaults (scale=FALSE, pls::plsr kernelpls), the standardized profile uses scale=TRUE and method='simpls'. The fitted coefficients predict on the explicitly transformed query blocks.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-08,
-        "version": "0.8.10"
-      }
-    },
-    "mb_pls_standardized_simpls": {
-      "ref.python_mbpls": {
-        "comparison": "diagnostic",
-        "id": "python_mbpls",
-        "language": "python",
-        "library": "mbpls",
-        "notes": "Python mbpls 1.0.4 uses regression-derived superweights on centered, unscaled blocks.",
-        "quality": "strict",
-        "role": "mbpls",
-        "tolerance": 1e-08,
-        "version": "1.0.4"
-      },
-      "ref.r_ade4": {
-        "comparison": "diagnostic",
-        "id": "r_ade4",
-        "language": "R",
-        "library": "ade4",
-        "notes": "R ade4::mbpls(option='uniform', scale=FALSE), with covariance-derived block scores.",
-        "quality": "strict",
-        "role": "ade4_uniform",
-        "tolerance": 1e-08,
-        "version": "1.7-24"
-      },
-      "ref.r_mbanalysis": {
-        "comparison": "diagnostic",
-        "id": "r_mbanalysis",
-        "language": "R",
-        "library": "MBAnalysis",
-        "notes": "R MBAnalysis::MBPLS(scale=FALSE, scale.block=FALSE, scale.Y=FALSE).",
-        "quality": "strict",
-        "role": "mbanalysis_unscaled",
-        "tolerance": 1e-08,
-        "version": "2.1.1"
-      },
-      "ref.r_multiblock": {
-        "id": "r_multiblock",
-        "language": "R",
-        "library": "multiblock",
-        "notes": "R multiblock::mbpls with calibration-only centering and scaling: blocks divided by sqrt(width) (blockScale='sqrtnvar'); the unscaled profile keeps the package defaults (scale=FALSE, pls::plsr kernelpls), the standardized profile uses scale=TRUE and method='simpls'. The fitted coefficients predict on the explicitly transformed query blocks.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-08,
-        "version": "0.8.10"
-      }
-    },
-    "mir_pls": {
-      "ref.r_pls": {
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit fits X on Y; a linear solve evaluates the regularized pseudoinverse used to predict Y from X.",
+        "notes": "Stock MBAnalysis::MBPLS fit and predict with matching column and block scaling.",
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-10,
-        "version": "2.8.5"
+        "version": "2.1.1"
       }
     },
+    "mb_pls_standardized_simpls": {
+      "ref.r_mbanalysis": {
+        "id": "r_mbanalysis",
+        "language": "R",
+        "library": "MBAnalysis",
+        "notes": "Stock MBAnalysis::MBPLS fit and predict with matching column and block scaling.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 1e-10,
+        "version": "2.1.1"
+      }
+    },
+    "mir_pls": {},
     "missing_aware_nipals": {
       "ref.r_pls": {
         "id": "r_pls",
@@ -354,10 +234,10 @@
         "id": "python_onpls",
         "language": "python",
         "library": "OnPLS",
-        "notes": "Vendored Python `OnPLS` (Löfstedt & Trygg 2011), with NumPy compatibility fixes. Both implementations return the joint-component reconstruction X̂_0.",
+        "notes": "Upstream OnPLS on common centered calibration blocks.",
         "quality": "strict",
         "role": "python",
-        "tolerance": 1e-06,
+        "tolerance": 1e-10,
         "version": "0.0.1"
       }
     },
@@ -616,40 +496,19 @@
     "pop_pls": {},
     "pso_select": {},
     "random_frog_select": {},
-    "randomization_select": {},
     "random_subspace_pls": {
-      "ref.python_scikit_learn": {
-        "id": "python_scikit_learn",
-        "language": "python",
-        "library": "scikit-learn",
-        "notes": "Matched portable row or feature draws and global centering. Symmetric training rows enforce zero centering in PLSRegression.",
-        "quality": "strict",
-        "role": "python",
-        "tolerance": 1e-06,
-        "version": "1.4.2"
-      },
       "ref.python_scikit_learn_baggingregressor": {
-        "comparison": "diagnostic",
         "id": "python_scikit_learn_baggingregressor",
         "language": "python",
         "library": "scikit-learn BaggingRegressor",
-        "notes": "Stock BaggingRegressor with full sample rows and the library's feature draws is a distinct diagnostic comparison.",
+        "notes": "Stock BaggingRegressor with unscaled PLS1 members and matched member draws.",
         "quality": "strict",
-        "role": "stock_bagging",
-        "tolerance": 1e-06,
-        "version": "1.4.2"
-      },
-      "ref.r_pls": {
-        "id": "r_pls",
-        "language": "R",
-        "library": "pls",
-        "notes": "R pls::simpls.fit fits each globally centered bootstrap or feature subspace without recentering. Portable draws match the native seed and ensemble recipe.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-06,
-        "version": "2.8.5"
+        "role": "python",
+        "tolerance": 1e-10,
+        "version": "1.9.1"
       }
     },
+    "randomization_select": {},
     "recursive_pls": {
       "ref.python_scikit_learn": {
         "id": "python_scikit_learn",
@@ -685,18 +544,7 @@
         "version": "1.4.2"
       }
     },
-    "robust_pls": {
-      "ref.r_chemometrics": {
-        "id": "r_chemometrics",
-        "language": "R",
-        "library": "chemometrics",
-        "notes": "R `chemometrics::prm` (Partial Robust M-regression) with median centring.",
-        "quality": "strict",
-        "role": "r",
-        "tolerance": 1e-08,
-        "version": "1.4.4"
-      }
-    },
+    "robust_pls": {},
     "rosa": {
       "ref.python_numpy": {
         "id": "python_numpy",
@@ -748,25 +596,14 @@
       }
     },
     "sparse_pls_da": {
-      "ref.python_chun_keles_splsda": {
-        "id": "python_chun_keles_splsda",
-        "language": "python",
-        "library": "chun_keles_splsda",
-        "notes": "Sparse PLS (Chun & Keles 2010) with the R `spls` defaults (SIMPLS inner regression, eta threshold, kappa 0.5) on dummy-coded class labels, followed by argmax over decision scores (`n4m_sparse_pls_da_fit`, cfg.sparse_simpls_legacy = 0).",
-        "quality": "strict",
-        "role": "python",
-        "tolerance": 1e-08,
-        "version": "1.0"
-      },
       "ref.r_spls": {
-        "comparison": "diagnostic",
         "id": "r_spls",
         "language": "R",
         "library": "spls",
         "notes": "R `spls::splsda` (Chun & Keles) fits an LDA classifier on sparse scores. The reported difference compares one-hot class labels.",
         "quality": "strict",
         "role": "r",
-        "tolerance": 1e-08,
+        "tolerance": 1e-10,
         "version": "2.3.2"
       }
     },
@@ -914,6 +751,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "ad559b44d68b60cb992a5caac0134f76a97eba54a8835a84f34ce7b3141d6d61"
+    "sha256": "fa04660cb4b4df3449faea93519a1f19c089c99c40b9732b99ae9ac755e1fb5b"
   }
 }

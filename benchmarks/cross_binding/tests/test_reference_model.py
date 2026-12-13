@@ -58,17 +58,18 @@ def test_existing_evidence_migrates_into_secondary_statuses():
 
 
 def _v1_scope():
-    def run(identifier, role, implementation, digest, language="Python"):
+    def run(identifier, role, implementation, digest, language="Python", version=None):
         return {"id": identifier, "role": role, "mode": "cli", "implementation": implementation,
-                "language": language, "elapsed_ms": 1.0, "timing_scope": "t", "output_sha256": digest}
+                "language": language, "elapsed_ms": 1.0, "timing_scope": "t",
+                "output_sha256": digest, "version": version}
 
     return {
         "method": "models.pls.pls_regression",
         "runs": [
             run("cli-native", "native", "n4m", "a", "C++"),
-            run("cli-reference", "reference", "sklearn.cross_decomposition.PLSRegression", "b"),
-            run("cli-r-pls", "third_party", "pls::plsr", "b", "R"),
-            run("cli-r-mixomics", "third_party", "mixOmics::pls", "c", "R"),
+            run("cli-reference", "reference", "sklearn.cross_decomposition.PLSRegression", "b", version="1.9.1"),
+            run("cli-r-pls", "third_party", "pls::plsr", "b", "R", "2.8.5"),
+            run("cli-r-mixomics", "third_party", "mixOmics::pls", "c", "R", "6.26.0"),
         ],
         "comparisons": [
             {"mode": "cli", "left": "cli-native", "right": "cli-reference", "status": "pass",

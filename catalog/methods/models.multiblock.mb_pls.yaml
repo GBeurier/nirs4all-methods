@@ -17,29 +17,26 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
+  divergence_id: "mbpls-mbanalysis-block-width"
   references:
-    - library: "multiblock (R)"
-      version: "0.8.10"
-      function: "mbpls (primary; scale = FALSE, blockScale = 'sqrtnvar', kernelpls), R 4.3.3"
-      doi_or_url: "https://CRAN.R-project.org/package=multiblock"
-    - library: "nirs4all-methods NumPy reference"
-      version: "in-repository"
-      function: "numpy_reference.EqualBlockMBPLS (former primary; analytical control, equal-width blocks)"
-      doi_or_url: "https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S"
-    - library: "mbpls (Python)"
-      version: "1.0.4"
-      function: "MBPLS (method = 'NIPALS', standardize = False on centred blocks)"
-      doi_or_url: "https://doi.org/10.21105/joss.01190"
-    - library: "MBAnalysis (R)"
+    - library: "MBAnalysis"
       version: "2.1.1"
-      function: "MBPLS (scale = FALSE, scale.block = FALSE, scale.Y = FALSE)"
-      doi_or_url: "https://CRAN.R-project.org/package=MBAnalysis"
-    - library: "ade4 (R)"
-      version: "1.7-24"
-      function: "mbpls (option = 'uniform', scale = FALSE); equivalent on tested fixtures with uniform_inertia"
-      doi_or_url: "https://doi.org/10.18637/jss.v086.i01"
+      function: "MBAnalysis::MBPLS"
+      doi_or_url: "https://bmahieuoniris.r-universe.dev/MBAnalysis/doc/manual.html#MBPLS"
+    - library: "multiblock"
+      version: "0.8.10"
+      function: "mbpls and predict.mbpls (known divergence)"
+      doi_or_url: "https://rdrr.io/cran/multiblock/man/predict.mbpls.html"
   tolerances: []
+  profiles:
+    - id: "audited_published_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "MBAnalysis::MBPLS"
+      scenario: "Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE. Use block_weighting=none for unequal widths."
+      output: "Held-out predictions."
+      metric: "Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget. Elementwise atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.multiblock.mb_pls"
   registry_entry: null
@@ -54,15 +51,7 @@ publications:
   - "Liland, K. H. (2025). multiblock: Multiblock Data Fusion in Statistics and Machine Learning. R package version 0.8.10. https://CRAN.R-project.org/package=multiblock"
   - "Baum, A. and Vermue, L. (2019). Multiblock PLS: Block dependent prediction modeling for Python. Journal of Open Source Software 4(34), 1190. https://doi.org/10.21105/joss.01190"
   - "Bougeard, S. and Dray, S. (2018). Supervised Multiblock Analysis in R with the ade4 Package. Journal of Statistical Software 86(1), 1–17. https://doi.org/10.18637/jss.v086.i01"
-notes: |
-  Centre unscaled predictor blocks and responses. By default divide each block by the square root
-  of its width and fit NIPALS to the concatenation. This matches the primary multiblock 0.8.10
-  default calibration geometry. For multiblock with method=simpls and scale=FALSE, use
-  solver=simpls and block_weighting=none or sum_squares for stock blockScale=none or ssq.
-  These alternate SIMPLS comparisons used one response. For ade4 1.7-24 option=uniform
-  and scale=FALSE, use solver=nipals and block_weighting=uniform_inertia. The default
-  multiblock and ade4 profiles were compared on the tested equal-width designs with
-  one or two responses.
+notes: "Fit regression on centered predictor blocks, applying the selected block weights before the latent solve. The default divides each block by the square root of its width."
 c_surface:
   - "n4m_estimators_mb_pls_fit"
 estimator:

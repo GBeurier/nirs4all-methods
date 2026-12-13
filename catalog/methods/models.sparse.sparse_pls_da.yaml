@@ -17,19 +17,22 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
+  divergence_id: "splsda-lda-head"
   references:
     - library: "spls"
       version: "2.3.2"
-      function: "splsda (select = simpls, fit = simpls; decision scores of its stored sparse PLS fit; the LDA head is not part of the native)"
-      doi_or_url: "https://doi.org/10.1111/j.1467-9868.2009.00723.x"
-      publication_ref: "Chun and Keleş 2010"
-    - library: "spls"
-      version: "2.3.2"
-      function: "spls (select = pls2, fit = simpls) on the one-hot response (native select=pls2; nine scores profiles within budget)"
-      doi_or_url: "https://doi.org/10.1111/j.1467-9868.2009.00723.x"
-      publication_ref: "Chun and Keleş 2010"
+      function: "spls::splsda + predict.splsda"
+      doi_or_url: "https://rdrr.io/cran/spls/man/splsda.html"
   tolerances: []
+  profiles:
+    - id: "audited_published_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "spls::splsda + predict.splsda"
+      scenario: "Single set of integer class labels, centered unit-variance calibration predictors, matched K and eta, and the package's LDA head."
+      output: "Selected-variable support and held-out class labels."
+      metric: "Selected variables agree in all nine cells. The six multiclass cells fail the class prediction check, with two to nine of 20 labels differing per cell. All three binary cases agree. Maximum numeric label delta 1 absolute and 1 relative. Elementwise atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.sparse.sparse_pls_da"
   registry_entry: null
@@ -37,6 +40,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications:
+  - "Chung, D. & Keleş, S. (2010). Sparse Partial Least Squares Classification for High Dimensional Data. Statistical Applications in Genetics and Molecular Biology 9(1), Article 17. https://doi.org/10.2202/1544-6115.1492"
   - "Chun, H. & Keleş, S. (2010). Sparse partial least squares regression for simultaneous dimension reduction and variable selection. Journal of the Royal Statistical Society: Series B 72(1), 3-25. https://doi.org/10.1111/j.1467-9868.2009.00723.x"
   - "Barker, M. & Rayens, W. (2003). Partial least squares for discrimination. Journal of Chemometrics 17(3), 166-173. https://doi.org/10.1002/cem.785"
   - "Lê Cao, K.-A., Rossouw, D., Robert-Granié, C. & Besse, P. (2008). A sparse PLS for variable selection when integrating omics data. Statistical Applications in Genetics and Molecular Biology 7(1). https://doi.org/10.2202/1544-6115.1390 (related sparse PLS, not implemented)"

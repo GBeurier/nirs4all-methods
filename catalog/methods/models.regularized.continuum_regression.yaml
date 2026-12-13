@@ -19,13 +19,17 @@ carry_along_tu:
 parity:
   fixtures: []
   divergence_id: null
-  references:
-    - library: "JICO"
-      version: "0.1"
-      function: "continuum (lambda = 0, gam = alpha / (1 - alpha)) with C2beta"
-      doi_or_url: "https://doi.org/10.1080/10618600.2023.2284227"
-      publication_ref: "Wang et al. 2024"
+  references: []
   tolerances: []
+  profiles:
+    - id: "audited_analytic_v1"
+      operation: "fit_predict"
+      kind: "analytic_witness"
+      reference: "No published implementation verified. JICO::continuum returns directions. The retired harness called an internal coefficient helper and constructed held-out predictions."
+      scenario: "Test OLS at alpha=0, PLS at alpha=0.5 and the PCR limit on held-out rows."
+      output: "Analytic OLS and limiting-profile predictions."
+      metric: "The native witness checks the stated analytic or limiting prediction through the public binding."
+      test: "bindings/python/tests/test_estimator_roles.py:test_continuum_regression_spans_ols_pls_and_pcr"
 bench:
   bench_id: "models.regularized.continuum_regression"
   registry_entry: "benchmarks/cross_binding/bench_direct_moment_heads_timing.py"
@@ -39,12 +43,7 @@ bindings:
 publications:
   - "Stone, M. & Brooks, R. J. (1990). Continuum regression: cross-validated sequentially constructed prediction embracing ordinary least squares, partial least squares and principal components regression. Journal of the Royal Statistical Society: Series B 52(2), 237-258. https://doi.org/10.1111/j.2517-6161.1990.tb01786.x"
   - "Wang, P., Wang, H., Li, Q., Shen, D. & Liu, Y. (2024). Joint and individual component regression. Journal of Computational and Graphical Statistics 33(3), 763-773. https://doi.org/10.1080/10618600.2023.2284227"
-notes: |
-  Centred, unscaled Stone–Brooks continuum regression with separate fits for each response. The
-  default refines the stationary root to roundoff. For primary JICO 0.1 continuum with lambda=0
-  and C2beta choose root_stop=jico_0_1. This profile passed 95 of 96 cells, including the
-  three historical warning cells. 45x8-seed122-alpha0.6-k4 remains outside the strict budget
-  at 3.87e-11 absolute.
+notes: "Fit sequential variance–covariance directions, then regress on the retained scores. The roundoff root refinement is the default and jico_0_1 selects the published Newton stopping convention for the stationary root."
 c_surface:
   - "n4m_estimators_continuum_regression_fit"
   - "n4m_estimators_continuum_regression_fit_v2"

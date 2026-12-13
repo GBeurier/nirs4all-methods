@@ -1,12 +1,13 @@
 # `bagging_pls` — Bagging PLS
 
-_Group_: **Ensemble** · _Registry tolerance_: `1e-06` · [Qualification](#qualification)
+_Group_: **Ensemble** · _Registry tolerance_: `1e-10`
+ · [Qualification](#qualification)
 
 ## Description
 
 Bagging PLS (§20)
 
-> **Registry note** — Strict comparisons use the same portable draws and global centering. Stock scikit-learn BaggingRegressor uses different draws and remains a diagnostic.
+> **Registry note** — Stock scikit-learn BaggingRegressor with unscaled PLS1 and replayed member draws.
 
 ### Parameters
 
@@ -32,7 +33,7 @@ Reducing variance by averaging PLS models fitted to bootstrap samples.
 
 ### Limits and validation
 
-Each SIMPLS member estimates the X and Y means on its bootstrap sample. Predictions average the fitted intercepts and slopes. Single-response scikit-learn NIPALS predictions agreed within 2.7e-15 absolute on two designs with recorded bootstrap rows. R pls SIMPLS agreed within 5.4e-15. Multi-response SIMPLS can differ from scikit-learn multi-response NIPALS.
+Each SIMPLS member estimates the X and Y means on its bootstrap sample. Predictions average the fitted intercepts and slopes. Single-response scikit-learn NIPALS predictions agreed within 2.7e-15 absolute on two designs with replayed bootstrap rows. Multi-response SIMPLS can differ from scikit-learn multi-response NIPALS.
 
 ### Implementation
 
@@ -41,6 +42,19 @@ Each SIMPLS member estimates the X and Y means on its bootstrap sample. Predicti
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+
+## Qualification
+
+Primary reference: BaggingRegressor(PLSRegression(scale=False), bootstrap=True) 1.9.1.
+Unscaled single-response PLS with per-member centering, identical component count and replayed stock bootstrap rows.
+
+[Package source or manual](https://scikit-learn.org/1.9/modules/generated/sklearn.ensemble.BaggingRegressor.html)
+
+Unscaled single-response PLS with per-member centering, identical component count and replayed stock bootstrap rows.
+Held-out predictions.
+
+Two cases pass, maximum absolute 2.66e-15 and relative 1.10e-14. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_qualify_draws_published.py:test_pls_ensemble_replays_sklearn`
 
 
 ### API and bindings
@@ -69,16 +83,6 @@ The source signature has additional required inputs, so no example call is fabri
 ### Benchmarks
 
 _This source page has no benchmark results. Qualified documentation builds add the recorded scenarios here._
-
-## Qualification
-
-Primary reference: scikit-learn BaggingRegressor(PLSRegression(scale=False)) 1.9.1.
-Single-response SIMPLS and unscaled NIPALS with matched component counts and rows or columns.
-
-- Secondary: R pls::simpls.fit with per-member centering 2.8-5 (`equivalent-on-domain`). SIMPLS members fit to the same bootstrap rows with per-member centering and matched component counts.
-
-atol 1e-12 + rtol 1e-10 elementwise.
-`benchmarks/cross_binding/tests/test_qualify_draws_published.py:test_pls_ensemble_replays_sklearn`
 
 ---
 

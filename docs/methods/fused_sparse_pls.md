@@ -41,10 +41,20 @@ This is four fixed neighbour-averaging passes, not a fused-lasso/total-variation
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
+## Qualification
+
+No published implementation verified. The SIMPLS-based coefficient shrinkage and four neighborhood smoothing passes form a native heuristic.
+
+Three features with closed-form affine coefficients and four smoothing passes.
+Closed-form fused coefficients and predictions.
+
+The native witness checks the stated analytic or limiting prediction through the public binding.
+`bindings/python/tests/test_catalog_analytic_profiles.py:test_fused_sparse_pls_three_feature_fusion_has_closed_form`
+
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_fused_sparse_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L224). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_fused_sparse_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L270). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 
@@ -62,8 +72,6 @@ The source signature has additional required inputs, so no example call is fabri
 :class-card: external-refs
 
 - **Original Methods operation**. The qualification protocol below records its analytic tests.
-
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-10) — R pls::simpls.fit, one whole-matrix soft-threshold, and the fourth power of the linear smoothing operator with fixed endpoints.
 
 :::
 

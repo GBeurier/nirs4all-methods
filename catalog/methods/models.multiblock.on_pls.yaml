@@ -17,9 +17,22 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "onpls-common-centering"
+  references:
+    - library: "OnPLS"
+      version: "0.0.1+4ba52aa183eeadecd83edc4f56deb24a3d24d61e"
+      function: "OnPLS.estimators.OnPLS (upstream)"
+      doi_or_url: "https://github.com/tomlof/OnPLS/tree/4ba52aa183eeadecd83edc4f56deb24a3d24d61e"
   tolerances: []
+  profiles:
+    - id: "audited_published_v1"
+      operation: "fit"
+      kind: "independent_reference"
+      reference: "OnPLS.estimators.OnPLS (upstream)"
+      scenario: "Common column-centered calibration blocks. Map the off-diagonal pred_comp to n_joint and orth_comp to n_unique_per_block; eps=1e-14 and max_iter=1000. Tested with NumPy 1.26.4."
+      output: "Direct block-zero calibration reconstruction from predict(blocks)[0]."
+      metric: "Three cells pass, maximum absolute 8.78e-14 and relative 1.13e-11. Elementwise atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.multiblock.on_pls"
   registry_entry: null

@@ -86,29 +86,21 @@ fit_gpls_reference <- function(p, X, Y, k) {
   keep <- rep_len(keep, k)
   keep[keep == 0L] <- n_groups
   mode <- if (is.null(p$mode)) "regression" else p$mode
-  scaled <- !identical(p$scale, FALSE)
+  if (identical(p$scale, FALSE))
+    stop("Stock predict.gPLS requires scale=TRUE.", call. = FALSE)
   max_iter <- if (is.null(p$max_iter)) 500L else p$max_iter
   tol <- if (is.null(p$tol)) 1e-6 else p$tol
   X <- named_matrix(X[, columns, drop = FALSE])
   Y <- as.matrix(Y)
   model <- sgPLS::gPLS(X, Y, ncomp = k, mode = mode, keepX = as.integer(keep),
-                       ind.block.x = as.integer(boundaries), scale = scaled,
+                       ind.block.x = as.integer(boundaries), scale = TRUE,
                        max.iter = max_iter, tol = tol)
-  list(model = model, columns = columns, scaled = scaled,
-       x_mean = colMeans(X), y_mean = colMeans(Y))
+  list(model = model, columns = columns)
 }
 
 predict_gpls_reference <- function(state, X, k) {
   X <- named_matrix(X[, state$columns, drop = FALSE])
-  if (state$scaled)
-    return(stats::predict(state$model, X)$predict[, , k, drop = FALSE])
-  # predict.gPLS assumes scaled inputs. Apply its formula with unit scales.
-  fit <- state$model
-  A <- fit$loadings$X
-  Tm <- fit$variates$X
-  betay <- as.matrix(coef(lm(fit$Y ~ Tm)))[-1L, , drop = FALSE]
-  B <- A %*% solve(t(fit$mat.c) %*% A) %*% betay
-  sweep(sweep(X, 2L, state$x_mean) %*% B, 2L, state$y_mean, "+")
+  stats::predict(state$model, X)$predict[, , k, drop = FALSE]
 }
 
 fit_reference <- function(options, affine, X, Y, draws) {

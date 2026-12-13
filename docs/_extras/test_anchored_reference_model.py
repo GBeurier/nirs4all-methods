@@ -42,11 +42,13 @@ def test_secondary_references_are_measured_without_a_verdict(published):
     assert mixomics["measured"]["contradicted"] == 0
     assert secondaries["python-sklearn-cross-decomposition-plsregression"]["status"] == "equivalent-on-domain"
     rows = details[card["id"]]["rows"]
-    assert {row["status"] for row in rows if row["relation"] == "secondary"} == {"measured", "pending-requalification"}
+    assert {row["status"] for row in rows if row["relation"] == "secondary"} == {"measured"}
+    # The archived scikit-learn run predates the pinned secondary version.
+    assert any(row["status"] == "pending-requalification" for row in rows)
     assert not any(row["relation"] == reference_model.LEGACY_SECONDARY_ROLE for row in rows)
     agreement = details[card["id"]]["reference_agreement"]["cli"]
     assert [node["role"] for node in agreement["nodes"]][:2] == ["native", "primary"]
-    assert {node["role"] for node in agreement["nodes"]} == {"native", "primary", "secondary"}
+    assert {node["role"] for node in agreement["nodes"]} == {"native", "primary", "secondary", "unqualified"}
 
 
 def test_justified_warnings_require_the_executed_primary(published):

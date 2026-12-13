@@ -1,12 +1,13 @@
 # `mb_pls_standardized_simpls` — Multi-block PLS with standardized SIMPLS
 
-_Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-08`
+_Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-10`
+ · [Qualification](#qualification)
 
 ## Description
 
 MB-PLS with standardized SIMPLS
 
-> **Registry note** — Center and standardize columns, divide blocks by sqrt(width), then fit SIMPLS. The other packages fit their own profiles to the same inputs for comparison.
+> **Registry note** — Stock MBAnalysis::MBPLS fit and predict on the matched block-scaling profile.
 
 ### Parameters
 
@@ -36,7 +37,7 @@ Joint calibration with blocks of different widths and units, such as spectral ra
 
 Preserve the block partition and calibration fit scope; the block sizes must sum to the number of columns. The component count depends on calibration rank. A match with this profile does not establish equivalence to other MB-PLS weighting or deflation rules.
 
-Reference implementations and parity. Primary: R `multiblock::mbpls` 0.8.10 (R 4.3.3, authors' code, deterministic) with `scale=TRUE`, `blockScale='sqrtnvar'` and `method='simpls'`, scaling fitted on the calibration rows only. Four cells (three equal blocks of 8 columns, one or two responses, two or three components, held-out predictions) agree with a maximum absolute difference of 1.1e-12 and a maximum relative difference of 1.6e-11, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|; the catalog profile compares held-out predictions on six calibration designs. Secondaries, all equivalent-on-domain: Python `mbpls` 1.0.3 (package metadata 1.0.4; NIPALS, `standardize=True`), `ade4::mbpls(option='uniform', scale=TRUE)` 1.7.24 and `MBAnalysis::MBPLS(scale=TRUE, scale.block=TRUE, scale.Y=FALSE)` 2.1.1 agree for one response (1.8e-15, 2.7e-13 and 1.3e-15 maximum absolute difference). With two responses they differ by up to 1.3 (`mbpls`) and 0.057 (`ade4`, `MBAnalysis`), outside the budget: they deflate by NIPALS, and `mbpls` also standardizes the responses, while the native centers them and uses SIMPLS. No decision is pending for this method. Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.multiblock.mb_pls_standardized_simpls`.
+The stock MBAnalysis comparison covers a single response with common block and column scaling. Two-response profiles use different latent deflation rules.
 
 ### Implementation
 
@@ -45,6 +46,22 @@ The generic `models.multiblock.mb_pls_standardized_simpls` role (Python `n4m.rol
 ### Sources and provenance
 
 https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.CO;2-S; https://doi.org/10.1016/0169-7439(93)85002-X; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp
+
+## Qualification
+
+Primary reference: MBAnalysis::MBPLS 2.1.1.
+One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE.
+
+[Package source or manual](https://bmahieuoniris.r-universe.dev/MBAnalysis/doc/manual.html#MBPLS)
+
+- Secondary: multiblock::mbpls + predict.mbpls 0.8.10 (`known-divergence`). The stock prediction method preprocesses the supplied query block independently.
+  All eight stock held-out cells fail, maximum 1.65752 absolute and 7.41732 relative.
+
+One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE.
+Held-out predictions.
+
+Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
 
 
 ### API and bindings
@@ -57,7 +74,7 @@ https://doi.org/10.1002/(SICI)1099-128X(199809/10)12:5%3C301::AID-CEM515%3E3.0.C
 from n4m.roles import MBPLSStandardizedSIMPLS
 ```
 
-Source signature: `MBPLSStandardizedSIMPLS(*, n_components = 2)` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3188)).
+Source signature: `MBPLSStandardizedSIMPLS(*, n_components = 2)` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3384)).
 
 **R (source-verified):** [`n4m_mb_pls_standardized_simpls(n_components = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 
@@ -73,13 +90,7 @@ result <- n4m_mb_pls_standardized_simpls()
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_mbpls`** (python · mbpls) — `mbpls` 1.0.4 · diagnostic comparison — Python mbpls 1.0.4 uses regression-derived superweights on centered, unscaled blocks.
-
-- 📐 **`ref.r_ade4`** (R · ade4_uniform) — `ade4` 1.7-24 · diagnostic comparison — R ade4::mbpls(option='uniform', scale=FALSE), with covariance-derived block scores.
-
-- 📐 **`ref.r_mbanalysis`** (R · mbanalysis_unscaled) — `MBAnalysis` 2.1.1 · diagnostic comparison — R MBAnalysis::MBPLS(scale=FALSE, scale.block=FALSE, scale.Y=FALSE).
-
-- 📐 **`ref.r_multiblock`** (R · r) — `multiblock` 0.8.10 · strict (rmse_rel ≤ 1e-08) — R multiblock::mbpls with calibration-only centering and scaling: blocks divided by sqrt(width) (blockScale='sqrtnvar'); the unscaled profile keeps the package defaults (scale=FALSE, pls::plsr kernelpls), the standardized profile uses scale=TRUE and method='simpls'. The fitted coefficients predict on the explicitly transformed query blocks.
+- Qualification is declared in the method's qualification section.
 
 :::
 

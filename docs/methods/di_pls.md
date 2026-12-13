@@ -1,12 +1,13 @@
 # `di_pls` — Domain-Invariant PLS (di-PLS)
 
-_Group_: **Calibration transfer** · _Registry tolerance_: `1e-06`
+_Group_: **Calibration transfer** · _Registry tolerance_: `1e-10`
+ · [Qualification](#qualification)
 
 ## Description
 
 Domain-invariant PLS
 
-> **Registry note** — Python `diPLSlib.models.DIPLS` (B-Analytics; Nikzad-Langerodi 2018 authors). pls4all `di_pls_fit` defaults to the diPLSlib algorithm (centered NIPALS, convex-relaxation penalty, target-mean rescale) — bit-for-bit parity with `DIPLS(centering=True, rescale='Target')`. Set `cfg.di_pls_legacy = 1` to fall back to the pre-0.97.4 SIMPLS direction projection.
+> **Registry note** — Stock diPLSlib DIPLS with target-mean rescaling. See the strict multi-component failures.
 
 ### Parameters
 
@@ -38,8 +39,7 @@ Use when source labels are available but the target cohort is unlabeled. Include
 
 ### Limits and validation
 
-Choose the adaptation penalty inside the validation design. A calibration transferred to a
-new instrument should be evaluated on independent target-domain specimens.
+One of four cells passes. Three multi-component cells exceed budget, maximum absolute 0.03436 and relative 0.01444.
 
 ### Implementation
 
@@ -47,11 +47,24 @@ The n4m fit uses the source response and a separate predictor block `X_target` t
 target-domain centring and the covariance penalty. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp).
 
-The cited DI-PLS paper defines the covariance-discrepancy penalty for calibration transfer.
+diPLSlib.models.DIPLS 2.5.0. Centered, unscaled PLS1 with an unlabeled target domain and rescale='Target'. A=n_components and l=di_lambda. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+
+## Qualification
+
+Primary reference: diPLSlib.models.DIPLS 2.5.0.
+Centered, unscaled PLS1 with an unlabeled target domain and rescale='Target'. A=n_components and l=di_lambda. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.
+
+[Package source or manual](https://di-pls.readthedocs.io/en/latest/_modules/diPLSlib/models.html)
+
+Centered, unscaled PLS1 with an unlabeled target domain and rescale='Target'. A=n_components and l=di_lambda. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.
+Held-out predictions.
+
+One of four cells passes. Three multi-component cells exceed budget, maximum absolute 0.03436 and relative 0.01444. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
 
 
 ### API and bindings
@@ -81,7 +94,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_diplslib`** (python · python) — `diPLSlib` 2.5.0 · strict (rmse_rel ≤ 1e-06) — Python `diPLSlib.models.DIPLS` (B-Analytics; Nikzad-Langerodi 2018 authors). Same di-PLS penalty applied during deflation; centering / target rescaling differ slightly, so tolerance is widened.
+- Qualification is declared in the method's qualification section.
 
 :::
 

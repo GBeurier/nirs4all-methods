@@ -1133,33 +1133,17 @@ BIBLIOGRAPHY: dict[str, dict] = {
         "group": "calibration-transfer",
         "title": "ECR — Elastic Component Regression",
         "paper": (
-            "Liu, Y., Zhang, B. & Hu, J. (2013). *Elastic Component "
-            "Regression*. Chemometrics and Intelligent Laboratory "
-            "Systems 124, 73–79. — adapted in pls4all as a "
-            "continuum/elastic blend."
+            "Li, H.-D., Liang, Y.-Z. & Xu, Q.-S. (2010). "
+            "*Uncover the path from PCR to PLS via elastic component regression*. "
+            "Chemometrics and Intelligent Laboratory Systems 104(2), 341–346. "
+            "[DOI](https://doi.org/10.1016/j.chemolab.2010.08.003)."
         ),
         "principle": (
-            "ECR interpolates between PCR and PLS via a single "
-            "parameter $\\alpha \\in [0, 1]$ that mixes the two "
-            "loading-weight criteria. The latent direction is "
-            "$\\mathbf{w} \\propto (1-\\alpha)\\mathbf{X}^{\\top}\\mathbf{X}\\mathbf{w} "
-            "+ \\alpha \\mathbf{X}^{\\top}\\mathbf{y}$, "
-            "which recovers PCR at $\\alpha = 0$ (the leading "
-            "eigenvector of $\\mathbf{X}^{\\top}\\mathbf{X}$) and PLS "
-            "at $\\alpha = 1$ (proportional to $\\mathbf{X}^{\\top}\\mathbf{y}$). "
-            "Intermediate $\\alpha$ blends variance and covariance "
-            "criteria; the optimum is typically located by "
-            "cross-validation.\n\n"
-            "ECR is closely related to continuum regression with a "
-            "different parameterisation, and in practice serves a "
-            "similar purpose: when neither PCR nor PLS dominates "
-            "RMSE on a given dataset, an interpolating method often "
-            "wins by a small margin and offers a smooth tunable "
-            "spectrum."
+            "The eigenproblem blends predictor variance and predictor–response covariance. "
+            "The endpoints reproduce PCR and PLS under the stated preprocessing."
         ),
         "implementation": (
-            "`n4m_ecr_fit`. No widely installable reference; treated "
-            "as `paper_only` in the registry."
+            "The held-out comparison uses libPLS 1.95 ecr and ecrpred directly under GNU Octave."
         ),
     },
 

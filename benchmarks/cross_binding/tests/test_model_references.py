@@ -70,12 +70,18 @@ def test_adapter_matches_its_declared_status(case):
     if case.role == "variant":
         assert cell["status"] == "outside", cell
         return
+    if case.role == "probe":
+        return
     if case.role == "candidate":
         assert cell["status"] in {"within", "outside-domain"}, cell
         return
     if case.role == "primary":
         assert declaration["primary"]["id"] == case.reference_id
-        assert cell["status"] in {"within", "outside-domain", "warning"}, cell
+        if case.method == "models.sparse.sparse_pls_da":
+            assert cell["checks"]["selected"]["within_budget"], cell
+            assert cell["checks"]["classes"]["within_budget"] == ("-c2-" in case.scenario), cell
+        else:
+            assert cell["status"] in {"within", "outside-domain", "warning"}, cell
         return
     declared = next(
         item for item in declaration["secondaries"] if item["id"] == case.reference_id
@@ -147,9 +153,30 @@ def test_archived_group_sparse_replay_uses_the_gpls_primary(tmp_path, scale):
     )
     if result.returncode == 77:
         pytest.skip("R sgPLS is unavailable")
+    if not scale:
+        assert result.returncode != 0
+        assert "Stock predict.gPLS requires scale=TRUE." in result.stderr
+        return
     assert result.returncode == 0, result.stderr
     expected = np.asarray(json.loads(result.stdout)).reshape(
         len(query), Y.shape[1], order="F"
     )
     native = roles.GroupSparsePLS(**params).fit(X, Y, feature_groups=groups)
     np.testing.assert_allclose(native.predict(query), expected, atol=1e-12, rtol=1e-10)
+
+
+def test_jico_returns_fitted_direction_on_centered_design():
+    x = np.array([[-1.0, -1.0], [-1.0, 1.0], [1.0, -1.0], [1.0, 1.0]])
+    y = 2.0 * x[:, 0] + x[:, 1]
+    try:
+        fit = common.run_r(
+            "sparse_local_refs.R", {"X": x, "Xt": x, "y": y},
+            {"kind": "jico", "gam": 1.0, "om": 1},
+        )
+    except common.SkipCell as error:
+        pytest.skip(str(error))
+    direction = fit["outputs"]["directions"].ravel()
+    expected = np.array([2.0, 1.0]) / np.sqrt(5.0)
+    np.testing.assert_allclose(
+        np.abs(direction / np.linalg.norm(direction)), expected, atol=1e-12, rtol=1e-10
+    )

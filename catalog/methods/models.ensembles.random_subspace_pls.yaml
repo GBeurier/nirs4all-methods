@@ -17,17 +17,21 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "random-subspace-pls-simpls-nipals"
+  references:
+    - library: "scikit-learn"
+      version: "1.9.1"
+      function: "BaggingRegressor(PLSRegression(scale=False), bootstrap=False)"
+      doi_or_url: "https://scikit-learn.org/1.9/modules/generated/sklearn.ensemble.BaggingRegressor.html"
   tolerances: []
   profiles:
-    - id: "draws_published_reference_v1"
+    - id: "audited_published_v1"
       operation: "fit_predict"
       kind: "independent_reference"
-      reference: "scikit-learn 1.9.1 BaggingRegressor(PLSRegression(scale=False), bootstrap=False, bootstrap_features=False)."
-      scenario: "Two seeded single-response band designs with 9 held-out prediction rows and recorded member indices."
-      output: "Predictions."
-      metric: "atol 1e-12 + rtol 1e-10 elementwise."
+      reference: "BaggingRegressor(PLSRegression(scale=False), bootstrap=False)"
+      scenario: "Unscaled single-response PLS with per-member centering, identical component count and replayed stock sampled feature columns."
+      output: "Held-out predictions."
+      metric: "Two cases pass, maximum absolute 1.72e-15 and relative 1.59e-14. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_qualify_draws_published.py:test_pls_ensemble_replays_sklearn"
 bench:
   bench_id: "models.ensembles.random_subspace_pls"

@@ -30,7 +30,7 @@ General multivariate calibration of spectra to one or several responses, as the 
 
 The component count must be chosen by validation on held-out data; solvers can differ at the last digits and SIMPLS deflates only the cross-covariance, so multi-response scores are not identical across solvers. Scaling choices change the fitted subspace. The fit needs at least two rows and `n_components` at most min(rows, columns); a component whose cross-covariance does not exceed the numerical resolution is published as a flagged null component (zero columns, no contribution to the coefficients) and every later component is null as well.
 
-Reference implementations and parity. Primary: R `pls::plsr` 2.8-5 (R 4.3.3, established package, deterministic), with the native solver mapped to the package method: `simpls` to `simpls`; `nipals` and `orthogonal_scores` to `oscorespls` (tolerance set to machine epsilon squared and 1e5 iterations, because its default tolerance limits several-response agreement to about 1e-10); `kernel_algorithm` to `kernelpls`; `wide_kernel` to `widekernelpls`. `pls::plsr` scales $X$ only, so the adapter divides the responses by their standard deviation before the fit and multiplies back. The `svd`, `power` and `randomized_svd` solvers have no counterpart in the package and no reference cell. 39 cells (tall and wide designs, one and several responses, `scale_x` and `scale_y` on and off, predictions and, where available, scores; `wide_kernel` only on the wide one-response design) agree with a maximum absolute difference of 1.0e-12 and a maximum relative difference of 1.0e-11, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|. Secondaries: mixOmics 6.26.0 `pls` (NIPALS, X and Y scaled together), equivalent, 5.3e-15 on 6 cells; ikpls 6.3.0 `ikpls.numpy.PLS(algorithm=1)` (NIPALS, one or several responses), equivalent, 6.7e-15 on 9 cells; scikit-learn 1.9.1 `PLSRegression`, equivalent-on-domain (NIPALS solver): with one response it agrees at the package defaults, and with several responses only when `tol` and `max_iter` are tightened (1e-30 and 1e5, 4.8e-14 on 6 cells), because at its defaults (`tol` 1e-6, `max_iter` 500) the power iteration stops early and the two results differ by 3.9e-5 to 6.0e-4 absolute (the two default-convergence cells, outside the budget). No decision is pending for this method. Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.pls.pls_regression`.
+Stock pls::plsr qualification uses scale_y=False. The native also exposes independent response scaling.
 
 ### Implementation
 
@@ -40,9 +40,30 @@ Generic role estimator `models.pls.pls_regression` (regressor and transformer, P
 
 https://doi.org/10.1016/S0169-7439(01)00155-1; https://doi.org/10.1016/0003-2670(86)80028-9; https://doi.org/10.1016/0169-7439(93)85002-X; https://doi.org/10.1002/cem.1180070104; https://doi.org/10.1002/cem.1180080204; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp
 
+## Qualification
+
+Primary reference: pls::plsr 2.8.5.
+Centered X and Y, scale_y=FALSE. Map scale_x to scale and the native solver to simpls, oscorespls, kernelpls or widekernelpls (wide designs only). Tighten oscorespls to tol=eps^2 and maxit=100000.
+
+[Package source or manual](https://rdrr.io/cran/pls/man/mvr.html)
+
+- Secondary: mixOmics::pls 6.26.0 (`equivalent`).
+
+- Secondary: sklearn.cross_decomposition.PLSRegression 1.9.1 (`equivalent-on-domain`). NIPALS solver; one response at the scikit-learn defaults. With several responses it agrees only with tol and max_iter tightened (the defaults tol=1e-6 and max_iter=500 stop the PLS2 power iteration early: 4e-5 to 6e-4 off).
+  Former primary. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).
+
+- Secondary: ikpls.numpy.PLS(algorithm=1) 6.3.0 (`equivalent`).
+  ikpls 6.3.0, NIPALS solver, one or several responses, scale_X and scale_Y free. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).
+
+Centered X and Y, scale_y=FALSE. Map scale_x to scale and the native solver to simpls, oscorespls, kernelpls or widekernelpls (wide designs only). Tighten oscorespls to tol=eps^2 and maxit=100000.
+Held-out predictions.
+
+26 cells pass with direct predictions and sign-aligned scores where applicable, maximum absolute 1.01e-12 and relative 5.51e-12. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
+
 ## Catalog note
 
-PLS regression through the N4MM model life cycle (n4m_model_fit) with a selectable solver (nipals default, simpls, orthogonal_scores, kernel_algorithm, wide_kernel, svd, power, randomized_svd); centering and optional standard-deviation scaling of X and Y on the training rows, then an affine predictor with B = W (P^T W)^-1 Q^T. The primary reference is R pls::plsr 2.8-5, which agrees with the five solvers it covers to 1.0e-12 absolute over 39 cells; mixOmics 6.26.0, ikpls 6.3.0 and scikit-learn 1.9.1 are secondaries (scikit-learn agrees for several responses only with a tightened tolerance).
+PLS regression with selectable latent solvers and independently configurable predictors and response centering and scaling. The fitted affine predictor uses calibration statistics.
 
 
 _See also_: [methods index](index.md).

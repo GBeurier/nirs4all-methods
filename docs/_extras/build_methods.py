@@ -937,7 +937,8 @@ def catalog_qualification(cat: dict | None) -> list[str]:
     entry = _reference_model().get(cat["method_id"], {})
     profiles = [
         profile for profile in cat.get("parity", {}).get("profiles", [])
-        if profile["id"] in {"published_stochastic_v1", "draws_published_reference_v1",
+        if profile["id"] in {"audited_published_v1", "audited_analytic_v1",
+                             "published_stochastic_v1", "draws_published_reference_v1",
                              "plsvarsel_compatibility_v1", "emcuve_plsvarsel_loo_v1",
                              "published_diagnostic_v1", "analytic_diagnostic_v1",
                              "s17a_published_v1", "s17a_analytic_v1",
@@ -952,7 +953,7 @@ def catalog_qualification(cat: dict | None) -> list[str]:
         lines.append(f"Primary reference: {primary['implementation']} {primary.get('version', '')}.")
         if primary.get("domain"):
             lines.append(primary["domain"])
-        if any(profile["id"] in {"published_diagnostic_v1", "s17a_published_v1",
+        if any(profile["id"] in {"audited_published_v1", "published_diagnostic_v1", "s17a_published_v1",
                                  "published_preprocessing_v1"}
                for profile in profiles):
             reference = cat["parity"]["references"][0]
@@ -967,14 +968,16 @@ def catalog_qualification(cat: dict | None) -> list[str]:
         version = secondary.get("version", "")
         lines.extend(["", f"- Secondary: {secondary['implementation']} {version} "
                           f"(`{secondary['status']}`). {detail}".rstrip()])
-        if any(profile["id"] == "s17a_published_v1" for profile in profiles) and secondary.get("note"):
+        if any(profile["id"] in {"s17a_published_v1", "audited_published_v1"}
+               for profile in profiles) and secondary.get("note"):
             lines.append(f"  {secondary['note']}")
     for profile in profiles:
         if profile["id"] == "published_diagnostic_v1":
             lines.extend(["", profile["output"]])
         if profile["id"] == "analytic_diagnostic_v1":
             lines.extend(["", profile["scenario"]])
-        if profile["id"] in {"s17a_published_v1", "s17a_analytic_v1",
+        if profile["id"] in {"audited_published_v1", "audited_analytic_v1",
+                             "s17a_published_v1", "s17a_analytic_v1",
                              "published_preprocessing_v1", "analytic_preprocessing_v1"}:
             lines.extend(["", profile["scenario"], profile["output"]])
         lines.extend(["", profile["metric"], f"`{profile['test']}`"])

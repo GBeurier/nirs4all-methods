@@ -17,9 +17,22 @@ carry_along_tu:
   - "cpp/src/core/common/version.cpp"
 parity:
   fixtures: []
-  divergence_id: null
-  references: []
+  divergence_id: "diplslib-stock-deflation"
+  references:
+    - library: "diPLSlib"
+      version: "2.5.0"
+      function: "diPLSlib.models.DIPLS"
+      doi_or_url: "https://di-pls.readthedocs.io/en/latest/_modules/diPLSlib/models.html"
   tolerances: []
+  profiles:
+    - id: "audited_published_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "diPLSlib.models.DIPLS"
+      scenario: "Centered, unscaled PLS1 with an unlabeled target domain and rescale='Target'. A=n_components and l=di_lambda. Tested with scikit-learn 1.7.2 and NumPy 2.4.6."
+      output: "Held-out predictions."
+      metric: "One of four cells passes. Three multi-component cells exceed budget, maximum absolute 0.03436 and relative 0.01444. Elementwise atol 1e-12 + rtol 1e-10."
+      test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.transfer.di_pls"
   registry_entry: null

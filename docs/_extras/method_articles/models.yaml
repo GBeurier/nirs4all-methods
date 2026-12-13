@@ -107,9 +107,9 @@ models.ensembles.bagging_pls:
     n_estimators: Number of base PLS sub-models in the ensemble.
     seed: Seed that makes random draws reproducible.
   reference_notes: |-
-    Single-response scikit-learn NIPALS predictions agreed within 2.7e-15 absolute on two designs with recorded bootstrap rows.
-
-    Multi-response SIMPLS can differ from scikit-learn multi-response NIPALS.
+    BaggingRegressor(PLSRegression(scale=False), bootstrap=True) 1.9.1. Unscaled single-response PLS with per-member centering, identical component count and replayed stock bootstrap rows.
+  validation: |-
+    Two cases pass, maximum absolute 2.66e-15 and relative 1.10e-14.
 
 models.ensembles.boosting_pls:
   purpose: >-
@@ -251,9 +251,10 @@ models.ensembles.random_subspace_pls:
     n_estimators: Number of base PLS sub-models in the ensemble.
     features_per_subspace: Number of features randomly drawn per random-subspace base learner.
     seed: Seed that makes random draws reproducible.
-  reference_notes: >-
-    With the sampled columns recorded from scikit-learn, single-response predictions agreed within 1.8e-15
-    absolute.
+  reference_notes: |-
+    BaggingRegressor(PLSRegression(scale=False), bootstrap=False) 1.9.1. Unscaled single-response PLS with per-member centering, identical component count and replayed stock sampled feature columns.
+  validation: |-
+    Two cases pass, maximum absolute 1.72e-15 and relative 1.59e-14.
 
 models.heads.pls_cox:
   purpose: Model time-to-event outcomes from spectral PLS scores while accounting for censoring.
@@ -389,42 +390,6 @@ models.multiblock.mb_pls:
     block_weighting: Choose how width or calibration inertia determines the magnitude of each centred
       feature block.
     solver: Select the inner PLS algorithm, using NIPALS or SIMPLS on the concatenated calibrated blocks.
-  reference_notes: |-
-    To match the primary R `multiblock::mbpls` 0.8.10 with `scale=FALSE`, `blockScale='sqrtnvar'`
-    and its default kernel PLS, use `block_weighting=sqrt_width` and `solver=nipals`. The
-    reference applies calibration block means and divisors and predicts from the fitted
-    coefficients. Stock `predict.mbpls` re-centres each new batch.
-
-    For the same package with `method='simpls'` and `scale=FALSE`, use `solver=simpls`. Select
-    `block_weighting=none` for `blockScale='none'` or `sum_squares` for `blockScale='ssq'`. To
-    match R `ade4::mbpls` 1.7-24 with `option='uniform'` and `scale=FALSE`, use
-    `block_weighting=uniform_inertia` and `solver=nipals` with uniform row weights.
-
-    The default n4m settings also match Python `mbpls` 1.0.4 with NIPALS, `standardize=False` and
-    calibration-centred equal-width blocks and responses. For the measured equal-width R
-    `MBAnalysis::MBPLS` 2.1.1 comparison, the package flags `scale`, `scale.block` and `scale.Y`
-    are all `FALSE`.
-  validation: |-
-    The primary and the Python mbpls and MBAnalysis secondaries agree within the strict budget on
-    the equal-width cases. The primary's maximum absolute and relative differences were 2.9e-15
-    and 2.1e-14. The alternate multiblock settings passed four cases at 1.16e-14 absolute and
-    4.44e-14 relative, all with one response. The default multiblock, Python mbpls, MBAnalysis
-    and ade4 comparisons covered one and two responses on the tested equal-width designs,
-    with matched calibration preprocessing and held-out predictions. The four ade4 cases
-    passed at 8.10e-13 absolute and 4.32e-12 relative.
-
-    The supplementary comparison reconstructed block scores from the native PLS kernel and
-    checked unit-norm superscores up to component sign. The public role exposes the affine
-    predictor. From the repository root, reproduce the prediction comparisons with the
-    qualified reference environments and a built native library. The runner writes
-    `model-references-v1.json` in the output directory.
-
-    ```bash
-    python -m benchmarks.cross_binding.model_references.run \
-      --only models.multiblock.mb_pls \
-      --library build/dev-release/cpp/src/libn4m.so \
-      --out /tmp/mbpls-reference
-    ```
   references: |-
     Westerhuis, J. A., Kourti, T. and MacGregor, J. F. (1998). Analysis of multiblock and
     hierarchical PCA and PLS models. Journal of Chemometrics 12(5), 301-321.
@@ -443,6 +408,11 @@ models.multiblock.mb_pls:
     The MBPLS role accepts a block-width vector with the calibration matrix and exports an affine
     predictor in the original feature coordinates. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp).
+  reference_notes: |-
+    MBAnalysis::MBPLS 2.1.1. Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE. Use block_weighting=none for unequal widths.
+  validation: |-
+    Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget.
+
 models.multiblock.mb_pls_standardized_simpls:
   purpose: Fit a joint calibration to spectral blocks with differing column scales and widths.
   when_to_use: |-
@@ -463,21 +433,10 @@ models.multiblock.mb_pls_standardized_simpls:
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
-  reference_notes: >-
-    Primary: R `multiblock::mbpls` 0.8.10 (R 4.3.3, authors' code, deterministic) with `scale=TRUE`, `blockScale='sqrtnvar'`
-    and `method='simpls'`, scaling fitted on the calibration rows only.
+  reference_notes: |-
+    MBAnalysis::MBPLS 2.1.1. One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE.
   validation: |-
-    Reference implementations and parity.
-
-    Four cells (three equal blocks of 8 columns, one or two responses, two or three components, held-out predictions) agree with a maximum absolute difference of 1.1e-12 and a maximum relative difference of 1.6e-11, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|; the catalog profile compares held-out predictions on six calibration designs.
-
-    Secondaries, all equivalent-on-domain: Python `mbpls` 1.0.3 (package metadata 1.0.4; NIPALS, `standardize=True`), `ade4::mbpls(option='uniform', scale=TRUE)` 1.7.24 and `MBAnalysis::MBPLS(scale=TRUE, scale.block=TRUE, scale.Y=FALSE)` 2.1.1 agree for one response (1.8e-15, 2.7e-13 and 1.3e-15 maximum absolute difference).
-
-    Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.multiblock.mb_pls_standardized_simpls`.
-
-    With two responses they differ by up to 1.3 (`mbpls`) and 0.057 (`ade4`, `MBAnalysis`), outside the budget: they deflate by NIPALS, and `mbpls` also standardizes the responses, while the native centers them and uses SIMPLS.
-
-    No decision is pending for this method.
+    Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget.
 
 models.multiblock.mir_pls:
   purpose: >-
@@ -494,6 +453,10 @@ models.multiblock.mir_pls:
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
+  reference_notes: |-
+    No published implementation verified. The former reference fits a reverse PLS model and constructs the regularized inverse in the adapter.
+  validation: |-
+    The native witness checks the stated analytic or limiting prediction through the public binding.
 
 models.multiblock.o2pls:
   purpose: Resolve joint and block-specific sources of variation in two sets of spectral measurements.
@@ -574,9 +537,10 @@ models.multiblock.on_pls:
   parameters:
     n_unique_per_block: Maximum number of unique components to remove in each block.
     n_joint: Requested joint score count for each centred block.
-  reference_notes: >-
-    The CRAN `OnPLS` package was archived in 2024 so the Python implementation is vendored at `bindings/python/vendor/OnPLS/`
-    to remove the dependency.
+  reference_notes: |-
+    OnPLS.estimators.OnPLS (upstream) 0.0.1+4ba52aa183eeadecd83edc4f56deb24a3d24d61e. Common column-centered calibration blocks. Map the off-diagonal pred_comp to n_joint and orth_comp to n_unique_per_block; eps=1e-14 and max_iter=1000. Tested with NumPy 1.26.4.
+  validation: |-
+    Three cells pass, maximum absolute 8.78e-14 and relative 1.13e-11.
 
 models.multiblock.rosa:
   purpose: Build a multiblock calibration by choosing one candidate block direction at each step.
@@ -624,29 +588,9 @@ models.multiblock.rosa:
     over the concatenated blocks, the per-block coefficient rows `block_coefficients_<b>`, `x_mean`, `y_mean`,
     `selected_block_per_component` and the in-sample predictions.
   reference_notes: |-
-    For component $a$ and each block $b$, with $\mathbf R$ the current response residual and $\mathbf X_b$ the block after the deflations so far, the candidate weight is $\mathbf w_b\propto\mathbf W_0\mathbf a$ with $\mathbf W_0=\mathbf X_b^\top\mathbf R$ and $\mathbf a$ the first canonical coefficient vector of the centred, undeflated $\mathbf X_b\mathbf W_0$ against $\mathbf R$ (the canonical PLS weight of `multiblock::rosa(canonical = TRUE)`, the default `weight_rule = "canonical"`); `weight_rule = "pls2"` takes the dominant left singular vector of $\mathbf W_0$ instead (`canonical = FALSE`), and the candidate score $\mathbf t_b=\mathbf X_b\mathbf w_b$ is orthogonalised against the scores already extracted.
-
-    The primary is R `multiblock::rosa(canonical = TRUE)` 0.8.10 (R 4.3.3; the authors' package, Liland 2025, citation above), called with `validation = "none"` and predictions made on held-out rows, against the default `weight_rule = "canonical"`.
-
-    The unadjusted package differs by up to 3.15. `multiblock::rosa(canonical = FALSE)` is an equivalent secondary for `weight_rule = "pls2"` (6 of 6 cells with two and three responses, max abs 3.6e-15).
-
-    The NumPy `numpy_reference.ROSA` (the previous primary reference) is equivalent on one response, where both rules coincide.
-
-    The registry qualification (direct and R SDK) covers one and two components on tall normal and wide Student-t designs with a single response; the R recipe preserves the binary32 calibration targets of the paired SDK fit, and the results table reports the relative RMSE of the held-out predictions.
-
-    Reproduce the cells with `python -m benchmarks.cross_binding.model_references.run --only models.multiblock.rosa`.
-
-    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/models.multiblock.rosa.yaml) · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
-
-    The responses are centred by the caller: for several responses the package subtracts `rep(colMeans(y), nrow(y))` from the column-major response matrix, which cycles through the means within each column (a reference defect, not reproduced: the native centres each response by its own mean, and on centred responses the package step is the identity).
+    multiblock::rosa(canonical=TRUE) 0.8.10. Common centered response columns, validation='none', weight_rule=canonical.
   validation: |-
-    Reference implementations and parity.
-
-    With three 8-column blocks, 40 calibration rows, 15 held-out rows, one, two and three responses and 2, 3 and 4 components, all nine centered cases are within atol 1e-12 + rtol 1e-10 (max abs 2.0e-12, worst budget ratio 0.16).
-
-    Two additional cases with distinct response means pass after the adapter centers and restores them per column (max absolute 1.53e-13).
-
-    Before Methods 1.7.0 the native used the PLS2 rule for several responses, 1.99, 2.11 and 0.24 (k = 2, 3, 4) from the default package fit on centred two-response data.
+    Nine cells pass, maximum absolute 1.98e-12 and relative 2.83e-11. Stock inputs with distinct response means diverge by up to 3.15 absolute and 0.452 relative.
 
 models.multiblock.so_pls:
   purpose: >-
@@ -932,22 +876,9 @@ models.pls.pls_fit_simple:
   parameters:
     n_components: Number of latent components extracted (k).
   reference_notes: |-
-    The primary reference is R `pls::plsr(method = "simpls")` 2.8-5 (Mevik & Wehrens 2007, J.
-
-    Secondaries: scikit-learn 1.9.1 `PLSRegression(scale=True)` (the former primary; Pedregosa et al. 2011, J.
-
-    Res. 12(85), 2825–2830, <https://jmlr.org/papers/v12/pedregosa11a.html>) is equivalent on the one-response domain (max abs 5.3e-15, max rel 2.1e-14) and differs by 3.2e-2 with three responses: `PLSRegression` deflates by NIPALS PLS2 and the native fit is SIMPLS. `ikpls` 6.3.0 (`ikpls.numpy.PLS(algorithm=1)` on centred and standardised X and Y; Engstrøm et al. 2024, J.
-
-    Open Source Softw. 9(99), 6533, DOI [10.21105/joss.06533](https://doi.org/10.21105/joss.06533)) and R `mixOmics::pls(mode = "regression", scale = TRUE)` 6.26.0 (Rohart et al. 2017, PLoS Comput.
-
-    The catalog profile `scaled_pls1_held_out_v1` additionally compares scikit-learn 1.4.2 on independent Student-t rows at 2e-10.
-
-    Reproduce the cells with `python -m benchmarks.cross_binding.model_references.run --only models.pls.pls_fit_simple`.
-
-    All article records cited here were checked against Crossref (the scikit-learn page against the JMLR site).
-  validation: >-
-    Reference implementations and parity of `models.pls.pls_fit_simple` (scaled SIMPLS, see the implementation
-    section).
+    mdatools::pls(method='simpls', scale=TRUE) 0.15.0. SIMPLS with calibration centering and sample-standardization of predictors and responses.
+  validation: |-
+    Three cells pass, including tall and wide PLS1 and three-response PLS2. Maximum absolute 5.64e-14 and relative 1.92e-12.
 
 models.pls.pls_regression:
   purpose: Build a spectral calibration from latent directions chosen for association with the response.
@@ -983,15 +914,9 @@ models.pls.pls_regression:
     center_y: Subtract the column mean of y before fitting.
     scale_y: Standardize y columns to unit variance before fitting.
   reference_notes: |-
-    Primary: R `pls::plsr` 2.8-5 (R 4.3.3, established package, deterministic), with the native solver mapped to the package method: `simpls` to `simpls`; `nipals` and `orthogonal_scores` to `oscorespls` (tolerance set to machine epsilon squared and 1e5 iterations, because its default tolerance limits several-response agreement to about 1e-10); `kernel_algorithm` to `kernelpls`; `wide_kernel` to `widekernelpls`. `pls::plsr` scales $X$ only, so the adapter divides the responses by their standard deviation before the fit and multiplies back.
-
-    Secondaries: mixOmics 6.26.0 `pls` (NIPALS, X and Y scaled together), equivalent, 5.3e-15 on 6 cells; ikpls 6.3.0 `ikpls.numpy.PLS(algorithm=1)` (NIPALS, one or several responses), equivalent, 6.7e-15 on 9 cells; scikit-learn 1.9.1 `PLSRegression`, equivalent-on-domain (NIPALS solver): with one response it agrees at the package defaults, and with several responses only when `tol` and `max_iter` are tightened (1e-30 and 1e5, 4.8e-14 on 6 cells), because at its defaults (`tol` 1e-6, `max_iter` 500) the power iteration stops early and the two results differ by 3.9e-5 to 6.0e-4 absolute (the two default-convergence cells, outside the budget).
+    pls::plsr 2.8.5. Centered X and Y, scale_y=FALSE. Map scale_x to scale and the native solver to simpls, oscorespls, kernelpls or widekernelpls (wide designs only). Tighten oscorespls to tol=eps^2 and maxit=100000.
   validation: |-
-    Reference implementations and parity.
-
-    The `svd`, `power` and `randomized_svd` solvers have no counterpart in the package and no reference cell. 39 cells (tall and wide designs, one and several responses, `scale_x` and `scale_y` on and off, predictions and, where available, scores; `wide_kernel` only on the wide one-response design) agree with a maximum absolute difference of 1.0e-12 and a maximum relative difference of 1.0e-11, inside the budget |native − reference| ≤ 1e-12 + 1e-10 |reference|.
-
-    Reproduce with `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.pls.pls_regression`.
+    26 cells pass with direct predictions and sign-aligned scores where applicable, maximum absolute 1.01e-12 and relative 5.51e-12.
 
 models.regularized.continuum_regression:
   purpose: >-
@@ -1018,18 +943,6 @@ models.regularized.continuum_regression:
     alpha: >-
       Controls the balance between response covariance and predictor score variance in component extraction.
     root_stop: Use roundoff for the default refinement or jico_0_1 for the reference Newton stopping convention.
-  reference_notes: |-
-    To match the primary R JICO 0.1 `continuum(lambda=0, gam=alpha/(1-alpha), om=n_components)`
-    and `C2beta`, use `root_stop=jico_0_1`. It replays the undamped Newton stopping convention of
-    nleqslv 3.3.7, with forward differences of nominal step $\sqrt{\epsilon}(1+|\rho|)$, residual
-    and relative step tolerances of 1e-8, and a
-    150-iteration cap. The generic estimator exposes this switch. The older direct `_fit_v2`
-    entry point uses roundoff. The historical tau entry point returns `N4M_ERR_UNSUPPORTED`.
-  validation: |-
-    The JICO profile passed 95 of 96 cells at the strict budget, including the three earlier
-    warning cells. `45x8-seed122-alpha0.6-k4` still fails. Its fourth root starts near a pole,
-    the reference and n4m take different Newton steps, and the maximum prediction differences are
-    3.87459e-11 absolute and 1.47746e-9 relative. <a href="../divergence-register.html#continuum-jico-root-stopping">JICO root-stopping divergence and reproduction</a>.
   references: |-
     Stone, M. & Brooks, R. J. (1990). Continuum regression: cross-validated sequentially
     constructed prediction embracing ordinary least squares, partial least squares and principal
@@ -1042,6 +955,11 @@ models.regularized.continuum_regression:
   implementation: |-
     The generic continuum regressor exposes root_stop and exports the fitted predictor. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+  reference_notes: |-
+    No published implementation verified. JICO::continuum returns directions. The retired harness called an internal coefficient helper and constructed held-out predictions. The jico_0_1 option retains the package's root stopping convention.
+  validation: |-
+    The native witness checks the stated analytic or limiting prediction through the public binding.
+
 models.regularized.ridge:
   purpose: >-
     Stabilize regression on collinear wavelength intensities by shrinking the calibration coefficients.
@@ -1115,6 +1033,10 @@ models.regularized.robust_pls:
     scale_x: Divide each predictor by $1.4826$ times its median absolute deviation in the PRM profile. Legacy IRLS uses standard deviations.
     center_y: Subtract the response’s calibration median in the PRM profile. Legacy IRLS uses means.
     scale_y: Divide the response by $1.4826$ times its median absolute deviation in the PRM profile. Legacy IRLS uses standard deviations.
+  reference_notes: |-
+    chemometrics::prm (returned coefficients) 1.4.4. PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.
+  validation: |-
+    Six cells pass, maximum absolute 1.44e-15 and relative 1.76e-14.
 
 models.regularized.weighted_pls:
   purpose: Calibrate spectra while giving each training observation a declared relative influence.
@@ -1175,9 +1097,10 @@ models.sparse.fused_sparse_pls:
     Original n4m post-fit heuristic built on Sijmen de Jong (1993), *SIMPLS: An alternative approach to
     partial least squares regression*, Chemometrics and Intelligent Laboratory Systems 18(3), 251–263.
     https://doi.org/10.1016/0169-7439(93)85002-X.
-  reference_notes: >-
-    [Catalogue declaration](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/models.sparse.fused_sparse_pls.yaml)
-    · [Methods 1.7.0 change log](https://github.com/GBeurier/nirs4all-methods/blob/main/CHANGELOG.md#170---2026-12-12).
+  reference_notes: |-
+    No published implementation verified. The SIMPLS-based coefficient shrinkage and four neighborhood smoothing passes form a native heuristic.
+  validation: |-
+    The native witness checks the stated analytic or limiting prediction through the public binding.
 
 models.sparse.group_sparse_pls:
   purpose: Identify groups of wavelengths that contribute jointly to a latent spectral calibration.
@@ -1192,7 +1115,6 @@ models.sparse.group_sparse_pls:
 
     The groups of Y (`keepY`, `ind.block.y` of gPLS) are not exposed: every response is kept. `keep_groups` equal to the number of groups (or 0) gives NIPALS PLS2 on the scaled data, which equals SIMPLS for one response only.
 
-    No secondary reference is declared.
 
     Before Methods 1.7.0 the role fitted SIMPLS and then shrank the coefficient groups once (`group_lambda`); with penalties it differed from gPLS by 0.35 to 0.74.
   principle: >-
@@ -1228,17 +1150,9 @@ models.sparse.group_sparse_pls:
       extraction.
     scale: Standardize calibration predictor columns before evaluating group scores.
   reference_notes: |-
-    By default X and Y are centred and divided by their column standard deviation (divisor $n-1$), as in `sgPLS::gPLS`; with `scale = false` they are centred only and the selection depends on the units of the columns.
-
-    The historical `n4m_estimators_group_sparse_pls_fit` returns `N4M_ERR_UNSUPPORTED`.
-
-    Direct bindings and the role share `n4m_estimators_group_sparse_pls_fit_v2`.
+    sgPLS::gPLS + predict.gPLS 1.8.1. scale=TRUE, contiguous feature groups mapped to ind.block.x, keep_groups mapped to keepX, matching regression or canonical mode.
   validation: |-
-    Reference implementations and parity.
-
-    Primary reference: R `sgPLS::gPLS` 1.8.1 with `predict.gPLS` (Liquet, Lafaye de Micheaux and Broc; Liquet et al. 2016), status within the budget. 18 cells (two seeds; 40 calibration rows of raw spectra, 15 held-out rows; 12 features in 3 groups of 4 or 4 unequal groups of 2, 5, 2 and 3; 1 to 3 responses; 1 to 3 components with `keepX` from one group to all groups, varying by component; regression and canonical modes; `scale` true and false) agree to 1.2e-14 absolute and 1.5e-13 relative ($|a-b|\le10^{-12}+10^{-10}|b|$). `predict.gPLS` requires `scale = TRUE`; for the two `scale = FALSE` cells the harness applies its formula with unit scales to the package's own fit.
-
-    Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.sparse.group_sparse_pls`.
+    14 direct cells pass, maximum absolute 8.44e-15 and relative 1.54e-13. The four reconstructed unscaled predictions are removed.
 
 models.sparse.sparse_pls_da:
   purpose: >-
@@ -1262,21 +1176,9 @@ models.sparse.sparse_pls_da:
     sparsity_lambda: Fraction of the maximum absolute current direction used for relative thresholding.
     select: Choose predictor deflation (simpls) or response deflation (pls2).
   reference_notes: |-
-    The sparse PLS of Chun and Keleş (2010) is run with the settings of `spls::splsda`.
-
-    The columns with a non-zero direction in any step so far form the active set; a SIMPLS regression of $\mathbf Y_c$ on the active columns with $\min(k,|\text{active}|)$ components gives $\hat{\mathbf B}$ and the SIMPLS projection $\mathbf R$; the next step uses $\mathbf X_1=\mathbf X$ with its active columns replaced by $\mathbf X_A-\mathbf X_A\mathbf R(\mathbf R^\top\mathbf R)^{-1}\mathbf R^\top$ (deflation of X, the `simpls` rule of `spls::splsda`; the response is not deflated).
-
-    `spls::splsda` also fits an LDA or logistic classifier on the sparse scores. The native classifier uses the argmax of its regression scores.
-
-    The estimator follows the sparse PLS of `spls::splsda` (`select = simpls`) on the dummy-coded classes; the class is the largest decision score, not the LDA or logistic head that `splsda` fits on the sparse scores.
-
-    Primary reference: R `spls::splsda` 2.3.2 (Chung, Chun and Keleş; the package of Chun and Keleş 2010).
-
-    Secondary R `spls::spls(select='pls2', fit='simpls')` 2.3.2 on the one-hot response agrees with native `select='pls2'` in nine score comparisons. Maximum absolute difference 5.16e-14.
+    spls::splsda + predict.splsda 2.3.2. Single set of integer class labels, centered unit-variance calibration predictors, matched K and eta, and the package's LDA head.
   validation: |-
-    Reference implementations and parity.
-
-    Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.sparse.sparse_pls_da`.
+    Selected variables agree in all nine cells. The six multiclass cells fail the class prediction check, with two to nine of 20 labels differing per cell. All three binary cases agree. Maximum numeric label delta 1 absolute and 1 relative.
 
 models.sparse.sparse_simpls:
   purpose: Sparse SIMPLS with soft-threshold lambda.
@@ -1312,6 +1214,10 @@ models.specialized.ecr:
   parameters:
     n_components: Number of latent components extracted (k).
     alpha: Mixture of predictor variance and predictor–response association in the centred eigenproblem.
+  reference_notes: |-
+    libPLS::ecr + ecrpred 1.95. Centered PLS1 profile. Map n_components to A and pass alpha unchanged.
+  validation: |-
+    All three cases pass (alpha=0, 0.5 and 1), maximum absolute 5.92e-11 and relative 4.92e-11.
 
 models.specialized.gpr_pls:
   purpose: Model a nonlinear response to spectra using a Gaussian process on supervised PLS scores.
@@ -1483,10 +1389,10 @@ models.transfer.di_pls:
     target-domain centring and the covariance penalty. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp).
   reference_notes: |-
-    The cited DI-PLS paper defines the covariance-discrepancy penalty for calibration transfer.
+    diPLSlib.models.DIPLS 2.5.0. Centered, unscaled PLS1 with an unlabeled target domain and rescale='Target'. A=n_components and l=di_lambda. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.
   validation: |-
-    Choose the adaptation penalty inside the validation design. A calibration transferred to a
-    new instrument should be evaluated on independent target-domain specimens.
+    One of four cells passes. Three multi-component cells exceed budget, maximum absolute 0.03436 and relative 0.01444.
+
 models.transfer.ds:
   purpose: Transfer spectra from one instrument to another with a paired, affine wavelength map.
   when_to_use: >-

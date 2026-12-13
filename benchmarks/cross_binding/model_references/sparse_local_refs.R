@@ -25,39 +25,16 @@ if (p$kind == "lwpls") {
   boundaries <- as.integer(unlist(p$ind_block_x))
   fit <- sgPLS::gPLS(X, Y, ncomp = ncomp, mode = p$mode, keepX = as.integer(unlist(p$keepX)),
                      ind.block.x = boundaries, scale = isTRUE(p$scale))
-  if (isTRUE(p$scale)) {
-    prediction <- predict(fit, Xt)$predict[, , ncomp]
-  } else {
-    # predict.gPLS requires scale = TRUE; its formula with unit scales on the package fit.
-    A <- fit$loadings$X; C <- fit$mat.c; Tm <- fit$variates$X
-    Ys <- scale(Y, center = TRUE, scale = FALSE)
-    betay <- as.matrix(coef(lm(Ys ~ Tm)))[-1L, , drop = FALSE]
-    B <- A %*% solve(t(C) %*% A) %*% betay
-    prediction <- sweep(scale(Xt, center = colMeans(X), scale = FALSE) %*% B, 2L, colMeans(Y), "+")
-  }
+  prediction <- predict(fit, Xt)$predict[, , ncomp]
   write_result(job$dir, list(predictions = as.numeric(t(as.matrix(prediction)))),
                package_versions("sgPLS"))
 } else if (p$kind == "splsda") {
   suppressMessages(library(spls))
   labels <- as.integer(job$arrays$labels)
-  # `select` is the sparse-direction rule: splsda hard-codes "simpls", spls::spls defaults to "pls2".
-  if (p$select == "splsda") {
-    fit <- spls::splsda(X, labels, K = as.integer(p$K), eta = p$eta, kappa = 0.5, classifier = "lda",
-                        scale.x = TRUE, eps = 1e-4, maxstep = 100)
-    scaled <- scale(Xt, fit$meanx, fit$normx)
-    scores <- as.matrix(predict(fit$spls.fit, newx = scaled))
-    selected <- seq_len(ncol(X)) %in% fit$A
-  } else {
-    # The same sparse PLS regression on the one-hot response (two classes: the second level).
-    groups <- sort(unique(labels))
-    onehot <- if (length(groups) > 2L) 1 * outer(labels, groups, "==") else matrix(as.numeric(labels == groups[2L]), ncol = 1L)
-    fit <- spls::spls(X, onehot, K = as.integer(p$K), eta = p$eta, kappa = 0.5, select = p$select,
-                      fit = "simpls", scale.x = TRUE, scale.y = FALSE, eps = 1e-4, maxstep = 100)
-    scores <- as.matrix(predict(fit, newx = Xt))
-    selected <- seq_len(ncol(X)) %in% fit$A
-  }
-  write_result(job$dir, list(scores = scores, selected = as.numeric(selected)),
-               package_versions("spls"))
+  fit <- spls::splsda(X, labels, K = as.integer(p$K), eta = p$eta, kappa = 0.5,
+                      classifier = "lda", scale.x = TRUE, eps = 1e-4, maxstep = 100)
+  write_result(job$dir, list(classes = as.numeric(as.character(predict(fit, Xt))) - 1L,
+                             selected = as.integer(seq_len(ncol(X)) %in% fit$A)), package_versions("spls"))
 } else if (p$kind == "batch_simpls") {
   Y <- as.matrix(job$arrays$Y)
   fit <- pls::plsr(Y ~ X, ncomp = as.integer(p$ncomp), method = "simpls", scale = FALSE)
@@ -66,14 +43,14 @@ if (p$kind == "lwpls") {
   write_result(job$dir, list(predictions = prediction), package_versions("pls"))
 } else if (p$kind == "jico") {
   suppressMessages(library(JICO))
-  # JICO::continuum returns the continuum-regression weights C (Stone and Brooks, gam = alpha /
-  # (1 - alpha)); the package's own C2beta regresses the response on the scores X C.
   Y <- matrix(as.numeric(job$arrays$y), ncol = 1L)
-  x_mean <- colMeans(X); y_mean <- mean(Y)
-  Xc <- sweep(X, 2L, x_mean); Yc <- Y - y_mean
-  fit <- JICO::continuum(Xc, Yc, lambda = 0, gam = p$gam, om = as.integer(p$om), verbose = FALSE)
-  beta <- JICO:::C2beta(Xc, Yc, fit$C, lambda = 0)$beta
-  prediction <- sweep(Xt, 2L, x_mean) %*% beta + y_mean
-  write_result(job$dir, list(predictions = as.numeric(prediction)),
-               package_versions("JICO"))
+  fit <- JICO::continuum(X, Y, lambda = 0, gam = p$gam, om = as.integer(p$om), verbose = FALSE)
+  write_result(job$dir, list(directions = fit$C), package_versions("JICO"))
+} else if (p$kind == "prm") {
+  grDevices::pdf(file = NULL)
+  fit <- chemometrics::prm(X, as.numeric(job$arrays$y), a = as.integer(p$ncomp),
+                           fairct = p$fairct, opt = "median", usesvd = FALSE)
+  write_result(job$dir, list(coefficients = as.numeric(fit$coef),
+                            calibration = as.numeric(fit$fitted.values)),
+               package_versions("chemometrics"))
 } else stop("unknown kind")

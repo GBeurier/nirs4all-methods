@@ -16,21 +16,21 @@ carry_along_tu:
   - "cpp/src/core/common/matrix_view.cpp"
   - "cpp/src/core/common/version.cpp"
 parity:
-  qualification:
-    category: "original"
-    reason: "The post-fit heuristic is specific to n4m. The R pls 2.8-5 witness applies the fourth power of the smoothing matrix to the coefficients of pls::simpls.fit."
   fixtures: []
   divergence_id: null
   references: []
+  qualification:
+    category: "original"
+    reason: "The post-fit heuristic is specific to n4m. The R pls 2.8-5 witness applies the fourth power of the smoothing matrix to the coefficients of pls::simpls.fit."
   tolerances: []
   profiles:
-    - id: "numerical_witness_v1"
+    - id: "audited_analytic_v1"
       operation: "fit_predict"
       kind: "analytic_witness"
-      reference: "Exact full-factorial isotropic training data gives a known one-component linear fit. For the Methods smoothing variant, fusion=1 halves the sole interior coefficient each of four passes; very large L1 gives an intercept-only limit."
-      scenario: "All eight sign combinations of three features; y = 3 + 2*x2; held-out row [-3, 4, 7]."
-      output: "Prediction 3.5 with fusion and no L1; prediction 3 with strong L1. This is a closed-form witness for this variant."
-      metric: "Absolute and relative allclose tolerances 1e-14 for floating-point evaluation."
+      reference: "No published implementation verified. The SIMPLS-based coefficient shrinkage and four neighborhood smoothing passes form a native heuristic."
+      scenario: "Three features with closed-form affine coefficients and four smoothing passes."
+      output: "Closed-form fused coefficients and predictions."
+      metric: "The native witness checks the stated analytic or limiting prediction through the public binding."
       test: "bindings/python/tests/test_catalog_analytic_profiles.py:test_fused_sparse_pls_three_feature_fusion_has_closed_form"
 bench:
   bench_id: "models.sparse.fused_sparse_pls"

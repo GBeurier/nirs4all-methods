@@ -1,6 +1,7 @@
 # `sparse_pls_da` — Sparse PLS-DA (spls::splsda sparse PLS on dummy-coded classes)
 
-_Group_: **Sparse** · _Registry tolerance_: `1e-08`
+_Group_: **Sparse** · _Registry tolerance_: `1e-10`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -42,7 +43,7 @@ Sparse multiclass discrimination with one-hot responses and an interpretable wav
 
 The prediction surface emits an argmax class and one-hot output, not calibrated probabilities. The sparsity level $\eta$ and the number of components must be tuned on validation data; the active set grows with the component index and is not tied to one component. The estimator follows the sparse PLS of `spls::splsda` (`select = simpls`) on the dummy-coded classes; the class is the largest decision score, not the LDA or logistic head that `splsda` fits on the sparse scores.
 
-Reference implementations and parity. Primary reference: R `spls::splsda` 2.3.2 (Chung, Chun and Keleş; the package of Chun and Keleş 2010). Its stored sparse PLS fit (component `spls.fit`, `select = simpls`, `fit = simpls`, $\kappa=0.5$, `eps` $10^{-4}$, `maxstep` 100) is compared on the decision scores: 9 cells (60 rows, 20 columns, 2 to 4 classes, 1 to 3 components, $\eta$ 0.3 to 0.7, X standardized by the caller) agree to 2.2e-13 absolute, inside atol 1e-12 + rtol 1e-10. `splsda` codes two classes by one column (the second level); the native keeps one column per class, whose last column carries the same scores. Secondary reference: R `spls::spls(select = 'pls2', fit = 'simpls')` 2.3.2 on the one-hot response. The native option `select='pls2'` deflates the response and reproduces all nine decision-score cells within budget (max absolute 5.16e-14). The default `select='simpls'` deflates X. Re-run: `python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <dir> --only models.sparse.sparse_pls_da`.
+The stock LDA classification and the native argmax classification differ on multiclass observations.
 
 ### Implementation
 
@@ -51,6 +52,19 @@ Reference implementations and parity. Primary reference: R `spls::splsda` 2.3.2 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+
+## Qualification
+
+Primary reference: spls::splsda + predict.splsda 2.3.2.
+Single set of integer class labels, centered unit-variance calibration predictors, matched K and eta, and the package's LDA head.
+
+[Package source or manual](https://rdrr.io/cran/spls/man/splsda.html)
+
+Single set of integer class labels, centered unit-variance calibration predictors, matched K and eta, and the package's LDA head.
+Selected-variable support and held-out class labels.
+
+Selected variables agree in all nine cells. The six multiclass cells fail the class prediction check, with two to nine of 20 labels differing per cell. All three binary cases agree. Maximum numeric label delta 1 absolute and 1 relative. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
 
 
 ### API and bindings
@@ -72,9 +86,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_chun_keles_splsda`** (python · python) — `chun_keles_splsda` 1.0 · strict (rmse_rel ≤ 1e-08) — Sparse PLS (Chun & Keles 2010) with the R `spls` defaults (SIMPLS inner regression, eta threshold, kappa 0.5) on dummy-coded class labels, followed by argmax over decision scores (`n4m_estimators_sparse_pls_da_fit`, cfg.sparse_simpls_legacy = 0).
-
-- 📐 **`ref.r_spls`** (R · r) — `spls` 2.3.2 · diagnostic comparison — R `spls::splsda` (Chun & Keles) fits an LDA classifier on sparse scores. The reported difference compares one-hot class labels.
+- Qualification is declared in the method's qualification section.
 
 :::
 

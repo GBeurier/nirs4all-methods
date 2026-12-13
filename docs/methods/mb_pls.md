@@ -1,12 +1,13 @@
 # `mb_pls` — Multi-block PLS (Westerhuis 1998)
 
-_Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-08`
+_Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-10`
+ · [Qualification](#qualification)
 
 ## Description
 
 MB-PLS (Westerhuis 1998, multiblock::mbpls defaults)
 
-> **Registry note** — Westerhuis, Kourti & MacGregor (1998) MB-PLS as R multiblock::mbpls 0.8.10 with its defaults: centred blocks divided by sqrt(width), PLS2 on all responses (kernelpls). The other packages fit their own profiles to the same inputs for comparison.
+> **Registry note** — Stock MBAnalysis::MBPLS fit and predict on the matched block-scaling profile.
 
 ### Parameters
 
@@ -50,26 +51,7 @@ Use for aligned spectral ranges or measurements from several instruments. Choose
 
 ### Limits and validation
 
-The primary and the Python mbpls and MBAnalysis secondaries agree within the strict budget on
-the equal-width cases. The primary's maximum absolute and relative differences were 2.9e-15
-and 2.1e-14. The alternate multiblock settings passed four cases at 1.16e-14 absolute and
-4.44e-14 relative, all with one response. The default multiblock, Python mbpls, MBAnalysis
-and ade4 comparisons covered one and two responses on the tested equal-width designs,
-with matched calibration preprocessing and held-out predictions. The four ade4 cases
-passed at 8.10e-13 absolute and 4.32e-12 relative.
-
-The supplementary comparison reconstructed block scores from the native PLS kernel and
-checked unit-norm superscores up to component sign. The public role exposes the affine
-predictor. From the repository root, reproduce the prediction comparisons with the
-qualified reference environments and a built native library. The runner writes
-`model-references-v1.json` in the output directory.
-
-```bash
-python -m benchmarks.cross_binding.model_references.run \
-  --only models.multiblock.mb_pls \
-  --library build/dev-release/cpp/src/libn4m.so \
-  --out /tmp/mbpls-reference
-```
+Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget.
 
 ### Implementation
 
@@ -77,24 +59,27 @@ The MBPLS role accepts a block-width vector with the calibration matrix and expo
 predictor in the original feature coordinates. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp).
 
-To match the primary R `multiblock::mbpls` 0.8.10 with `scale=FALSE`, `blockScale='sqrtnvar'`
-and its default kernel PLS, use `block_weighting=sqrt_width` and `solver=nipals`. The
-reference applies calibration block means and divisors and predicts from the fitted
-coefficients. Stock `predict.mbpls` re-centres each new batch.
-
-For the same package with `method='simpls'` and `scale=FALSE`, use `solver=simpls`. Select
-`block_weighting=none` for `blockScale='none'` or `sum_squares` for `blockScale='ssq'`. To
-match R `ade4::mbpls` 1.7-24 with `option='uniform'` and `scale=FALSE`, use
-`block_weighting=uniform_inertia` and `solver=nipals` with uniform row weights.
-
-The default n4m settings also match Python `mbpls` 1.0.4 with NIPALS, `standardize=False` and
-calibration-centred equal-width blocks and responses. For the measured equal-width R
-`MBAnalysis::MBPLS` 2.1.1 comparison, the package flags `scale`, `scale.block` and `scale.Y`
-are all `FALSE`.
+MBAnalysis::MBPLS 2.1.1. Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE. Use block_weighting=none for unequal widths.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/mb_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/mb_pls.cpp).
+
+## Qualification
+
+Primary reference: MBAnalysis::MBPLS 2.1.1.
+Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE. Use block_weighting=none for unequal widths.
+
+[Package source or manual](https://bmahieuoniris.r-universe.dev/MBAnalysis/doc/manual.html#MBPLS)
+
+- Secondary: multiblock::mbpls + predict.mbpls 0.8.10 (`known-divergence`). The stock prediction method preprocesses the supplied query block independently.
+  All eight stock held-out cells fail, maximum 1.02829 absolute and 53.0232 relative.
+
+Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE. Use block_weighting=none for unequal widths.
+Held-out predictions.
+
+Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
 
 
 ### API and bindings
@@ -107,7 +92,7 @@ Current implementation: [cpp/src/core/mb_pls.cpp](https://github.com/GBeurier/ni
 from n4m.roles import MBPLS
 ```
 
-Source signature: `MBPLS(*, n_components = 2, block_weighting = 'sqrt_width', solver = 'nipals')` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3288)).
+Source signature: `MBPLS(*, n_components = 2, block_weighting = 'sqrt_width', solver = 'nipals')` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3347)).
 
 **R (source-verified):** [`mb_pls(formula, data, ncomp = 2L, block_sizes, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_methods.R).
 
@@ -122,13 +107,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_mbpls`** (python · mbpls) — `mbpls` 1.0.4 · diagnostic comparison — Python mbpls 1.0.4 uses regression-derived superweights on centered, unscaled blocks.
-
-- 📐 **`ref.r_ade4`** (R · ade4_uniform) — `ade4` 1.7-24 · diagnostic comparison — R ade4::mbpls(option='uniform', scale=FALSE), with covariance-derived block scores.
-
-- 📐 **`ref.r_mbanalysis`** (R · mbanalysis_unscaled) — `MBAnalysis` 2.1.1 · diagnostic comparison — R MBAnalysis::MBPLS(scale=FALSE, scale.block=FALSE, scale.Y=FALSE).
-
-- 📐 **`ref.r_multiblock`** (R · r) — `multiblock` 0.8.10 · strict (rmse_rel ≤ 1e-08) — R multiblock::mbpls with calibration-only centering and scaling: blocks divided by sqrt(width) (blockScale='sqrtnvar'); the unscaled profile keeps the package defaults (scale=FALSE, pls::plsr kernelpls), the standardized profile uses scale=TRUE and method='simpls'. The fitted coefficients predict on the explicitly transformed query blocks.
+- Qualification is declared in the method's qualification section.
 
 :::
 

@@ -1,12 +1,13 @@
 # `on_pls` — OnPLS (Orthogonal N-block PLS)
 
-_Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-06`
+_Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-10`
+ · [Qualification](#qualification)
 
 ## Description
 
 OnPLS — Orthogonal multi-block decomposition (§18)
 
-> **Registry note** — Python `OnPLS` (tomlof/OnPLS, vendored in bindings/python/vendor/OnPLS). Canonical Löfstedt & Trygg 2011. Both impls predict the joint-component reconstruction of block 0.
+> **Registry note** — Untouched upstream OnPLS block-zero reconstruction on common centered calibration inputs.
 
 _No tunable parameters declared at the binding level._
 
@@ -40,6 +41,19 @@ Component interpretation is sensitive to block scaling and rank choices; predict
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
+## Qualification
+
+Primary reference: OnPLS.estimators.OnPLS (upstream) 0.0.1+4ba52aa183eeadecd83edc4f56deb24a3d24d61e.
+Common column-centered calibration blocks. Map the off-diagonal pred_comp to n_joint and orth_comp to n_unique_per_block; eps=1e-14 and max_iter=1000. Tested with NumPy 1.26.4.
+
+[Package source or manual](https://github.com/tomlof/OnPLS/tree/4ba52aa183eeadecd83edc4f56deb24a3d24d61e)
+
+Common column-centered calibration blocks. Map the off-diagonal pred_comp to n_joint and orth_comp to n_unique_per_block; eps=1e-14 and max_iter=1000. Tested with NumPy 1.26.4.
+Direct block-zero calibration reconstruction from predict(blocks)[0].
+
+Three cells pass, maximum absolute 8.78e-14 and relative 1.13e-11. Elementwise atol 1e-12 + rtol 1e-10.
+`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
+
 
 ### API and bindings
 
@@ -60,7 +74,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.python_onpls`** (python · python) — `OnPLS` 0.0.1 · strict (rmse_rel ≤ 1e-06) — Vendored Python `OnPLS` (Löfstedt & Trygg 2011), with NumPy compatibility fixes. Both implementations return the joint-component reconstruction X̂_0.
+- Qualification is declared in the method's qualification section.
 
 :::
 

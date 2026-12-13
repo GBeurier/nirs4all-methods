@@ -1,6 +1,7 @@
 # `continuum_regression` — Continuum regression (Stone and Brooks 1990)
 
 _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-06`
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -54,26 +55,28 @@ useful directions early, for example after one OLS direction at $\alpha=0$.
 
 ### Limits and validation
 
-The JICO profile passed 95 of 96 cells at the strict budget, including the three earlier
-warning cells. `45x8-seed122-alpha0.6-k4` still fails. Its fourth root starts near a pole,
-the reference and n4m take different Newton steps, and the maximum prediction differences are
-3.87459e-11 absolute and 1.47746e-9 relative. <a href="../divergence-register.html#continuum-jico-root-stopping">JICO root-stopping divergence and reproduction</a>.
+The native witness checks the stated analytic or limiting prediction through the public binding.
 
 ### Implementation
 
 The generic continuum regressor exposes root_stop and exports the fitted predictor. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
-To match the primary R JICO 0.1 `continuum(lambda=0, gam=alpha/(1-alpha), om=n_components)`
-and `C2beta`, use `root_stop=jico_0_1`. It replays the undamped Newton stopping convention of
-nleqslv 3.3.7, with forward differences of nominal step $\sqrt{\epsilon}(1+|\rho|)$, residual
-and relative step tolerances of 1e-8, and a
-150-iteration cap. The generic estimator exposes this switch. The older direct `_fit_v2`
-entry point uses roundoff. The historical tau entry point returns `N4M_ERR_UNSUPPORTED`.
+No published implementation verified. JICO::continuum returns directions. The retired harness called an internal coefficient helper and constructed held-out predictions. The jico_0_1 option retains the package's root stopping convention.
 
 ### Sources and provenance
 
 Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+
+## Qualification
+
+No published implementation verified. JICO::continuum returns directions. The retired harness called an internal coefficient helper and constructed held-out predictions.
+
+Test OLS at alpha=0, PLS at alpha=0.5 and the PCR limit on held-out rows.
+Analytic OLS and limiting-profile predictions.
+
+The native witness checks the stated analytic or limiting prediction through the public binding.
+`bindings/python/tests/test_estimator_roles.py:test_continuum_regression_spans_ols_pls_and_pcr`
 
 
 ### API and bindings
@@ -102,7 +105,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **`ref.r_jico`** (R · r) — `JICO` 0.1 · strict (rmse_rel ≤ 1e-06) — JICO::continuum with lambda = 0 and gam = alpha / (1 - alpha).
+- Qualification is declared in the method's qualification section.
 
 :::
 
