@@ -57,7 +57,7 @@ _requires_icoshift = (
 STOCK_OCTAVE_DIVERGENCE = pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
-    reason="icoshift 3.0 can select an anticorrelation via Octave's complex max",
+    reason="under GNU Octave, icoshift 3.0 orders its complex inverse-FFT correlation by magnitude",
 )
 
 
@@ -106,6 +106,70 @@ def test_icoshift_matches_the_authors_code(case):
     agreement = runtime.compare(native, run.outputs["corrected"])
     print(agreement)
     assert agreement.within_budget, agreement
+
+
+@pytest.mark.skipif(not runtime.octave_available(), reason="GNU Octave is absent")
+@pytest.mark.parametrize(
+    ("case", "flips"),
+    [
+        ("campaign-220", 35),
+        ("campaign-24", 4),
+        ("peaks-64-interval-16-shift-3", 0),
+        ("random-walk-96-interval-12-shift-4", 16),
+    ],
+)
+def test_octave_orders_the_icoshift_correlation_by_magnitude(case, flips):
+    """Diagnostic of the stock divergence, not a verdict: the lines of coshifta.m that score the lags.
+
+    The product fft(x) .* conj(fft(t)) is exactly conjugate-symmetric, so its inverse is real in exact arithmetic
+    and MATLAB's ifft returns a real array for such input. GNU Octave returns a complex array with roundoff
+    imaginary parts, and max orders complex values by magnitude. The number of row-intervals whose
+    magnitude winner is not the signed winner equals the number on which the stock output differs from the native.
+    """
+    import subprocess
+
+    reference, evaluate, interval, max_shift = _icoshift_data(case)
+    def literal(a):
+        return "[" + ";".join(" ".join(f"{v:.17g}" for v in row) for row in np.atleast_2d(a)) + "]"
+
+    script = f"""
+    ref = {literal(reference)}; X0 = {literal(evaluate)}; w = {interval}; n = {max_shift};
+    starts = 1:w:columns(X0); flips = 0; symmetric = true; real_output = true;
+    for k = 1:numel(starts)
+      idx = starts(k):min(starts(k) + w - 1, columns(X0));
+      if numel(idx) <= n, continue; end
+      X = X0(:, idx); T = ref(idx); L = numel(idx) + n;
+      X = X ./ sqrt(sum(X .^ 2, 2)); T = T ./ sqrt(sum(T .^ 2, 2));
+      P = fft(X, L, 2) .* conj(fft(T, L, 2));
+      symmetric = symmetric && isequal(P, conj(P(:, [1, L:-1:2])));
+      cc = ifft(P, L, 2); cc = cc(:, [L - n + 1:L, 1:n + 1]);
+      real_output = real_output && isreal(cc);
+      [~, by_value] = max(cc, [], 2); [~, by_sign] = max(real(cc), [], 2);
+      flips = flips + sum(by_value != by_sign);
+    end
+    printf('%d %d %d\\n', symmetric, real_output, flips);
+    """
+    done = subprocess.run(
+        [runtime.octave(), "--no-gui", "--quiet", "--eval", script],
+        capture_output=True, text=True, check=True, timeout=120,
+    )
+    symmetric, real_output, measured = map(int, done.stdout.split()[-3:])
+    assert symmetric == 1
+    assert measured == flips
+    assert real_output == (flips == 0)
+    if not sources.available("icoshift/icoshift3.zip"):
+        return
+    native = alignment.native_alignment(
+        "IcoshiftAlignment", reference, evaluate, interval_size=interval, max_shift=max_shift
+    )
+    stock = alignment.icoshift_authors(reference, evaluate, interval=interval, max_shift=max_shift)
+    width = evaluate.shape[1]
+    differing = sum(
+        not np.array_equal(native[i, lo:lo + interval], stock.outputs["corrected"][i, lo:lo + interval])
+        for lo in range(0, width, interval) if min(lo + interval, width) - lo > max_shift
+        for i in range(evaluate.shape[0])
+    )
+    assert differing == flips
 
 
 @pytest.mark.parametrize("case", ICOSHIFT_CASES)

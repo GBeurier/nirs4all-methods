@@ -4948,11 +4948,6 @@
   },
   {
    "id": "icoshift-stock-octave-ifft",
-   "affected_comparisons": [
-    {"mode": "cli", "scenario": "current-icoshift-defect-campaign-220", "fixture_sha256": "eea303f444cd542f2ccabec22f2826a8b8dbcc215cb3d75a52a7c8e2b2577c88", "metric": "values", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "current-icoshift-defect-campaign-24", "fixture_sha256": "0d084365897629c9539a38c3c837aca21ecd1ebb3ddb4586f92c29a38d565472", "metric": "values", "rule": "absolute-relative"},
-    {"mode": "cli", "scenario": "current-icoshift-defect-random-walk-96-interval-12-shift-4", "fixture_sha256": "c66a1fb10d8b9eaff4247b8790dba240b0e00774003a6e1cf13f0802137665ce", "metric": "values", "rule": "absolute-relative"}
-   ],
    "method_id": "preprocessing.alignment.icoshift_align",
    "implementation_kind": "third-party",
    "implementation": {
@@ -4963,17 +4958,20 @@
    },
    "reference_id": "octave-authors-icoshift-3-0",
    "cited_paper": "https://doi.org/10.1016/j.jmr.2009.11.012",
-   "aspect": "complex IFFT changes ordering of real cross-correlation",
-   "nature": "defect",
+   "aspect": "GNU Octave complex inverse FFT changes the maximum of a real cross-correlation",
+   "nature": "reference-numerical-precision",
    "announced": false,
-   "announcement": "The icoshift 3.0 help specifies maximum correlation. GNU Octave documents complex max by magnitude with phase tie-break, but the upstream icoshift help gives no warning about that runtime interaction. https://docs.octave.org/v10.3.0/Utility-Functions.html",
+   "announcement": "The icoshift 3.0 help specifies maximum correlation. MATLAB documents that ifft returns a real array for conjugate-symmetric input (https://www.mathworks.com/help/matlab/ref/ifft.html). GNU Octave documents that max orders complex values by magnitude (https://docs.octave.org/v10.3.0/Utility-Functions.html). Neither the icoshift help nor Octave warns about the interaction.",
    "paper_rule": "Choose the lag maximizing the signed cross-correlation of real spectra.",
-   "implemented_rule": "coshifta.m passes the inverse FFT result directly to max. With tiny nonzero imaginary roundoff Octave 10.3 orders by magnitude, so negative correlation can win.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "magnitude": "Exact on translated Gaussian peaks. The 115-channel, 17-channel and random-walk defect probes differ by 7.0602623, 3.7053278 and 6.1843920 max absolute respectively. A real-part diagnostic gives the native correction exactly on all four.",
-   "reproduction": "benchmarks/cross_binding/tests/test_published_references_alignment.py::test_icoshift_matches_the_authors_code",
-   "compatibility_requirement": "Qualify fixed-window stock Octave only where signed and magnitude orders agree on the separated positive winning lag for every row and interval."
+   "implemented_rule": "coshifta.m computes cc = ifft(fft(x) .* conj(fft(t))) and selects [~, pos] = max(cc, [], 2). The product is exactly conjugate-symmetric, so its inverse is real in exact arithmetic and MATLAB's ifft returns a real array. GNU Octave 10.3.0 returns a complex array with imaginary roundoff up to 8e-17, and its max then orders by magnitude, so an anticorrelation can win (winning real parts down to -0.99). The published package code is unchanged. The difference is a property of the reference runtime, not of the algorithm. pyicoshift 0.0.3, a Python port of the same code, uses numpy.argmax, which orders complex values by real part first, and selects the signed maximum.",
+   "native_compatibility": {
+    "tail_mode": "align",
+    "lag_bounds": "manual"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Stock Octave is a valid primary execution only where every row and interval has a signed winner that also maximizes magnitude, or where Octave narrows the inverse FFT to a real array. The runtime artifact is not reproduced. The unmodified authors' code under MATLAB has not been measured.",
+   "magnitude": "Translated Gaussian peaks: exact, real inverse FFT, no magnitude/signed disagreement. Laplace campaign inputs of 115 and 17 channels (7-channel windows, max_shift 2) and random walks of 96 channels (12-channel windows, max_shift 4), CLI scenarios current-icoshift-defect-campaign-220, -campaign-24 and -random-walk-96-interval-12-shift-4 (fixture SHA-256 eea303f444cd542f2ccabec22f2826a8b8dbcc215cb3d75a52a7c8e2b2577c88, 0d084365897629c9539a38c3c837aca21ecd1ebb3ddb4586f92c29a38d565472 and c66a1fb10d8b9eaff4247b8790dba240b0e00774003a6e1cf13f0802137665ce): native vs stock Octave max absolute 7.0602623, 3.7053278 and 6.1843920. The stock output differs from the native on exactly the row-intervals whose magnitude winner is not the signed winner (35 of 68, 4 of 12 and 16 of 24). Stock pyicoshift 0.0.3 equals the native lag choice on every non-final interval of all four fixtures and is bitwise equal to tail_mode=keep_last. These cells remain measured differences against the primary.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_alignment.py::test_octave_orders_the_icoshift_correlation_by_magnitude (diagnostic of the scoring lines, not a verdict), ::test_icoshift_matches_the_authors_code and ::test_icoshift_pyicoshift_intervals"
   },
   {
    "id": "beads-pybaselines-sparse-rounding",

@@ -36,9 +36,9 @@ parity:
       operation: "transform"
       kind: "independent_reference"
       reference: "Primary reference: the authors' airPLS.m (2011-03-30, github.com/zmzhang/airPLS) under GNU Octave 10.3.0, order 2, itermax = max_iter + 1, wep = edge_fraction, p = edge_weight."
-      scenario: "Campaign scenarios pls-reflectance-wide-v1 (default edge weights and the paper rule) and the five converging rows of pcr-heavy-square-v1; lam 4000, 50 iterations, tol 1e-3."
-      output: "Entire corrected spectra."
-      metric: "Max abs difference below 1e-10 (justified Warning: both are 1e-12 to 6e-11 from a 50-digit replay; strict budget ratio up to 2.4)."
+      scenario: "Campaign scenarios pls-normal-tall-v1, pcr-heavy-square-v1 and pls-reflectance-wide-v1 with the default edge weights, and pls-reflectance-wide-v1 with the paper rule; lam 4000, 50 iterations, tol 1e-3."
+      output: "Entire corrected spectra, scored per row."
+      metric: "Rows that stop within 11 solves meet atol 1e-12 + rtol 1e-10 or the Whittaker conditioning budget of their final system (max abs 1.2e-10, strict ratio up to 11.5). The 15 rows that need 36 to 51 solves are reported under the justified warning of the primary: 8 normal-tall rows differ by 3e-8 to 3.49 and the heavy-square row by 1.77."
       test: "benchmarks/cross_binding/tests/test_published_references_baselines.py:test_airpls_follows_the_authors_matlab_code"
     - id: "singular_system_refusal_v1"
       operation: "transform"
@@ -56,7 +56,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Zhang, Z.-M., Chen, S. & Liang, Y.-Z. (2010). Baseline correction using adaptive iteratively reweighted penalized least squares. Analyst 135(5), 1138-1146. https://doi.org/10.1039/B922045C"
-notes: "Large smoothing penalties make airPLS sensitive to floating-point rounding. At a penalty of 4,000, the largest differences in the earlier tests that used a scaled tolerance with pybaselines 1.2.1 ranged from 2.6e-12 to 3.8e-11. The primary comparison with the authors’ airPLS.m uses the standard tolerance because the reference’s final weights are unavailable. See the [Protocol](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties)."
+notes: "Large smoothing penalties make airPLS sensitive to floating-point rounding. At a penalty of 4,000, the largest differences in the earlier tests that used a scaled tolerance with pybaselines 1.2.1 ranged from 2.6e-12 to 3.8e-11. The authors' airPLS.m returns no final weights, so the repository comparison takes the condition number of each row's final system from a float64 replay of the same algorithm and applies it only to rows that stop within 11 solves. Rows that need 36 to 51 solves follow a rounding-chaotic reweighting path and are reported separately. See the [Protocol](../benchmarks/methodology.md#tolerance-for-large-smoothing-penalties)."
 c_surface:
   - "n4m_transform_airpls_create"
   - "n4m_transform_airpls_create_v2"

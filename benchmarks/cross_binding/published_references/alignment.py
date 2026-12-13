@@ -29,11 +29,6 @@ ICOSHIFT_MAPPING = {
     "edge filling": "options(2) = 1, previous point",
     "Octave": "stock GNU Octave FFT and maximum selection",
 }
-PYICOSHIFT_DIVERGENCE = (
-    "pyicoshift 0.0.3 (end-exclusive intervals, fill 'adjacent') reproduces the authors' shifts on the full-length "
-    "campaign intervals but leaves a shorter last interval unshifted and selects other shifts on smooth random-walk "
-    "spectra (max abs difference 2.5 to 7.1)"
-)
 
 
 def native_alignment(

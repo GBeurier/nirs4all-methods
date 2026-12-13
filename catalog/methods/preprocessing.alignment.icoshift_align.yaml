@@ -38,9 +38,17 @@ parity:
       kind: "independent_reference"
       scenario: "Four translated Gaussian spectra with 64 channels, 16-channel intervals and max_shift=3. The qualified fixed-window domain requires a unique positive signed maximum that also uniquely maximizes magnitude in every row and interval."
       output: "Complete held-out array."
-      metric: "Exact on the translated peaks at elementwise atol 1e-12 + rtol 1e-10. Two campaign inputs and random-walk spectra fail outside the domain when Octave orders complex correlation by magnitude (7.0602623 max absolute, 240.65312 max relative)."
+      metric: "Exact on the translated peaks at elementwise atol 1e-12 + rtol 1e-10. Two Laplace campaign inputs and random-walk spectra are outside the domain and remain measured differences (7.0602623, 3.7053278 and 6.1843920 max absolute): GNU Octave returns the conjugate-symmetric correlation as a complex array and its max orders by magnitude. The stock output differs on exactly those row-intervals."
       test: "benchmarks/cross_binding/tests/test_published_references_alignment.py:test_icoshift_matches_the_authors_code"
       reference: "Authors' icoshift.m 3.0."
+    - id: "pyicoshift_explicit_windows_v1"
+      operation: "transform"
+      kind: "independent_reference"
+      reference: "Stock pyicoshift 0.0.3 Icoshift, a Python port of the authors' code, with end-exclusive explicit windows and adjacent filling."
+      scenario: "The four fixtures of the authors' comparison: translated Gaussian peaks, Laplace inputs of 115 and 17 channels (7-channel windows, max_shift 2) and random walks of 96 channels (12-channel windows, max_shift 4)."
+      output: "Complete held-out array."
+      metric: "Bitwise equal with tail_mode=keep_last on all four fixtures. Its lag choice equals the native default on every non-final interval."
+      test: "benchmarks/cross_binding/tests/test_published_references_alignment.py:test_icoshift_pyicoshift_intervals"
     - id: "numerical_witness_v1"
       operation: "transform"
       kind: "analytic_witness"
@@ -68,8 +76,9 @@ publications:
 notes: |
   Score each consecutive interval by a signed zero-padded cross-product, using the first maximizing
   lag and endpoint replication. The authors' icoshift.m 3.0 comparison uses tail_mode=align and
-  lag_bounds=manual under GNU Octave 10.3. The stock code can switch to magnitude ordering when
-  its inverse FFT retains a tiny imaginary part. Manual mode requires aligned intervals to be
+  lag_bounds=manual under GNU Octave 10.3. Under Octave the stock code can switch to magnitude
+  ordering when its inverse FFT retains a tiny imaginary part; MATLAB returns a real array for that
+  conjugate-symmetric input. This is a property of the reference runtime. Manual mode requires aligned intervals to be
   longer than max_shift. To
   replay explicit pyicoshift 0.0.3 windows, use tail_mode=keep_last with matching manual lags.
   This copies the final interval even at full width. For whole-spectrum pyicoshift use

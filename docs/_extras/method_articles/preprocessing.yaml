@@ -74,12 +74,18 @@ preprocessing.alignment.icoshift_align:
     tail_mode: With `align`, align all intervals. With `keep_last`, copy the final interval unchanged, including when it is full-width.
     lag_bounds: With `manual`, each aligned interval of length $L$ must satisfy $L>\mathrm{max\_shift}$. With `half_interval`, use $\lfloor L/2\rfloor$ in each direction and ignore `max_shift` for the search.
   reference_notes: >-
-    Stock icoshift 3.0 can select another lag under GNU Octave 10.3.0 when the inverse FFT is
-    complex. For pyicoshift 0.0.3 use the explicit interval or whole-spectrum profiles in
-    Qualification.
+    Under GNU Octave 10.3.0 the stock icoshift 3.0 code receives its exactly conjugate-symmetric
+    correlation as a complex array with roundoff imaginary parts, and Octave's max then orders by
+    magnitude, so an anticorrelation can win. MATLAB returns a real array for such input. This is a
+    property of the reference runtime, not of the published algorithm. For pyicoshift 0.0.3 use the
+    explicit interval or whole-spectrum profiles in Qualification.
   validation: >-
-    The translated Gaussian-peak case agrees exactly. Both campaign cases and the random-walk case
-    exceed the strict budget under stock Octave.
+    The translated Gaussian-peak case agrees exactly with the stock code under Octave. On two
+    Laplace campaign inputs and the random walks the stock output differs on exactly the
+    row-intervals where Octave's magnitude winner is not the signed winner (max absolute 7.06, 3.71
+    and 6.18); these remain measured differences. Stock pyicoshift 0.0.3 selects the same lags as
+    the native on every non-final interval of all four fixtures. The unmodified code has not been
+    run under MATLAB.
   references: |-
     Savorani, F., Tomasi, G. & Engelsen, S. B. (2010). icoshift: A versatile tool for the rapid
     alignment of 1D NMR spectra. Journal of Magnetic Resonance 202(2), 190-202.
