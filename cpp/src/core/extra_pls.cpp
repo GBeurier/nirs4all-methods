@@ -1897,7 +1897,7 @@ n4m_status_t fit_partial_robust_m(Context& ctx,
     }
     out.coefficients = std::move(coef);
     out.x_scale = std::move(sx);
-    out.y_scale = {sy};
+    out.y_scale.assign(1, sy);
     out.n_features = static_cast<std::int32_t>(p);
     out.n_targets = 1;
     out.n_components = static_cast<std::int32_t>(a);

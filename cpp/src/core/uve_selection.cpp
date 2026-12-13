@@ -22,8 +22,6 @@
 
 namespace {
 
-constexpr double kDoubleUnit = 1.0 / 9007199254740992.0;  // 2^-53.
-
 [[nodiscard]] std::size_t idx(std::size_t row, std::size_t cols, std::size_t col) noexcept {
     return row * cols + col;
 }

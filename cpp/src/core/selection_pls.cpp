@@ -339,7 +339,7 @@ std::vector<std::vector<std::int64_t>> random_segments(std::int64_t n, std::int6
 
 std::vector<std::vector<std::int64_t>> loo_segments(std::int64_t n) {
     std::vector<std::vector<std::int64_t>> segs(sz(n));
-    for (Index i = 0; i < n; ++i) segs[sz(i)] = {i};
+    for (Index i = 0; i < n; ++i) segs[sz(i)].push_back(i);
     return segs;
 }
 

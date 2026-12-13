@@ -227,7 +227,7 @@ static void liland_extrema(const double* x, double* out, int64_t n, int64_t w, i
 
 static double liland_sum(const double* x, int64_t begin, int64_t end) {
     long double sum = 0.0L;
-    for (int64_t j = begin; j < end; ++j) sum += x[j];
+    for (int64_t j = begin; j < end; ++j) sum += (long double)x[j];
     return (double)sum;
 }
 

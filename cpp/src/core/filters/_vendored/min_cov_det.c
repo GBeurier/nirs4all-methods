@@ -91,7 +91,7 @@ static n4m_status_t mahal_sq_row(const double* row, const double* mean, const do
 }
 
 n4m_mcd_options n4m_mcd_defaults(void) {
-    return (n4m_mcd_options){MCD_PAPER_1999, MCD_PERMUTATIONS, 0, NAN, 0.5, 0, 0,
+    return (n4m_mcd_options){MCD_PAPER_1999, MCD_PERMUTATIONS, 0, (double)NAN, 0.5, 0, 0,
                             300, 5, 0, 1};
 }
 
@@ -449,14 +449,16 @@ static n4m_status_t search_univariate(mcd_search* s) {
     int64_t best = 0;
     long double minimum = HUGE_VALL;
     for (int64_t block = 0; block <= s->rows - s->h && minimum != 0; block += s->h) {
-        const long double origin = s->distances[block + s->h - 1].d;
+        const long double origin = (long double)s->distances[block + s->h - 1].d;
         window_moments left = {0, 0}, right = {0, 0};
         for (int64_t j = s->h - 1; j >= 0; --j) {
-            add_value(&left, s->distances[block + j].d - origin, s->h - j);
+            add_value(&left, (long double)s->distances[block + j].d - origin, s->h - j);
             suffix[j] = left;
         }
         for (int64_t j = 0; j < s->h && block + j <= s->rows - s->h; ++j) {
-            if (j != 0) add_value(&right, s->distances[block + s->h + j - 1].d - origin, j);
+            if (j != 0) {
+                add_value(&right, (long double)s->distances[block + s->h + j - 1].d - origin, j);
+            }
             const long double delta = right.mean - suffix[j].mean;
             const long double sum_sq = suffix[j].sum_sq + right.sum_sq +
                 (delta * delta) * ((long double)j * (s->h - j) / s->h);
@@ -730,7 +732,7 @@ n4m_status_t n4m_mcd_mahalanobis_sq(const n4m_mcd_t* mcd, const double* X, int64
             int finite = 1;
             for (int64_t j = 0; j < cols; ++j) finite &= isfinite(row[j]) != 0;
             if (!finite) {
-                mahal_sq[i] = NAN;
+                mahal_sq[i] = (double)NAN;
                 continue;
             }
             const double d = orthogonal_distance(row, mcd->summary.location, mcd->qr,

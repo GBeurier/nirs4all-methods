@@ -424,9 +424,9 @@ n4m_status_t DrawSource::choices(Context& ctx, const char* site, std::size_t k, 
         if (weights.empty()) {
             for (auto& v : out) v = static_cast<std::int64_t>(engine_bounded(&d_, n));
         } else {
-            std::vector<double> cum(n);
-            std::partial_sum(weights.begin(), weights.end(), cum.begin());
-            const double total = cum.empty() ? 0.0 : cum.back();
+            std::vector<double> cum(weights);
+            std::partial_sum(cum.begin(), cum.end(), cum.begin());
+            const double total = cum.back();
             for (auto& v : out) {
                 const double u = engine_unit(&d_) * total;
                 std::size_t j = 0;

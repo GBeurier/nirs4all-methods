@@ -152,7 +152,7 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
             if (status == N4M_OK) status = n4m_banded5_solve_into(L_buf, D_buf, n, rhs, z);
             if (status != N4M_OK) break;
             double dssn = 0.0;
-            double largest_negative = -INFINITY;
+            double largest_negative = -HUGE_VAL;
             for (int64_t i = 0; i < n; ++i) {
                 const double d = y[i] - z[i];
                 if (d < 0.0) {

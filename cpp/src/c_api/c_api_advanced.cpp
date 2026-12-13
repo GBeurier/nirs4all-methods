@@ -1299,7 +1299,7 @@ void cow_row(const MatrixIn& x, MatrixOut& out, const AlignState& s,
     // pred[i]: its boundary i - 1.
     std::vector<std::vector<double>> value(to_index(segments + 1));
     std::vector<std::vector<std::int64_t>> pred(to_index(segments + 1));
-    value[0].assign(1, 0.0);
+    value.at(0).assign(1, 0.0);
     std::vector<double> target, sample;
     for (std::int64_t seg = 0; seg < segments; ++seg) {
         const std::int64_t len_t = layout.length[to_index(seg)];

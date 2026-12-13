@@ -455,17 +455,20 @@ void verify_lsnv_parity() {
                 for (int k = 0; k < window; ++k) {
                     int64_t index = col + k - window / 2;
                     if (index >= 0 && index < fx.cols) {
-                        samples[k] = in[static_cast<std::size_t>(row * fx.cols + index)];
+                        samples[k] =
+                            static_cast<long double>(in[static_cast<std::size_t>(row * fx.cols + index)]);
                     } else if (pad_mode == 2) {
-                        samples[k] = cv;
+                        samples[k] = static_cast<long double>(cv);
                     } else if (pad_mode == 1 || fx.cols == 1) {
                         index = index < 0 ? 0 : fx.cols - 1;
-                        samples[k] = in[static_cast<std::size_t>(row * fx.cols + index)];
+                        samples[k] =
+                            static_cast<long double>(in[static_cast<std::size_t>(row * fx.cols + index)]);
                     } else {
                         while (index < 0 || index >= fx.cols) {
                             index = index < 0 ? -index : 2 * (fx.cols - 1) - index;
                         }
-                        samples[k] = in[static_cast<std::size_t>(row * fx.cols + index)];
+                        samples[k] =
+                            static_cast<long double>(in[static_cast<std::size_t>(row * fx.cols + index)]);
                     }
                 }
                 long double numerator = 0, pairwise_sq = 0;
