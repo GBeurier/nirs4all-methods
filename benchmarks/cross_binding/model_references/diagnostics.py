@@ -674,11 +674,12 @@ def linear_shap_case(scenario, outputs, source, perturbation, note="") -> Case:
             "predictions": np.asarray(result.predictions, dtype=float),
         }
 
+    conditional = perturbation == "correlation_dependent"
     return Case(
         method="diagnostics.explain.linear_shap",
-        reference_id=SHAP_ID,
-        role="primary",
-        implementation=SHAP,
+        reference_id="python-shap-linearexplainer-conditional" if conditional else SHAP_ID,
+        role="secondary" if conditional else "primary",
+        implementation="shap.LinearExplainer (correlation-dependent background)" if conditional else SHAP,
         scenario=scenario,
         reference=reference,
         native=native,
@@ -695,8 +696,8 @@ def linear_shap_case(scenario, outputs, source, perturbation, note="") -> Case:
             "rows": int(X.shape[0]),
         },
         mapping=(
-            "shap.LinearExplainer((coefficients, intercept), background, "
-            "feature_perturbation = 'interventional'): the native reference is "
+            f"shap.LinearExplainer((coefficients, intercept), background, "
+            f"feature_perturbation = {perturbation!r}): the native reference is "
             "the column mean of the background rows and the native baseline is "
             "the expected value coef . mean + intercept for every row; the "
             "predictions are the additive reconstruction sum(shap_values) + "

@@ -175,6 +175,9 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
+   ],
+   "retired_composed_references": [
+    "numpy_reference.LinearDrift"
    ]
   },
   "augmentation.drift.path_length": {
@@ -221,6 +224,9 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
+   ],
+   "retired_composed_references": [
+    "numpy_reference.PolyDrift"
    ]
   },
   "augmentation.edge_artifacts.detector_rolloff": {
@@ -410,7 +416,8 @@
     }
    ],
    "retired_composed_references": [
-    "facebookresearch/mixup-cifar10 mixup_data"
+    "facebookresearch/mixup-cifar10 mixup_data",
+    "numpy_reference.PCG64Mixup"
    ]
   },
   "augmentation.noise.gaussian_noise": {
@@ -463,7 +470,10 @@
     "draws": "injection-required",
     "domain": "One channel per spectrum, equivalent to one Gaussian gain per row."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "numpy_reference.MultiplicativeNoise"
+   ]
   },
   "augmentation.noise.spike_noise": {
    "stochastic": true,
@@ -509,6 +519,9 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
+   ],
+   "retired_composed_references": [
+    "numpy_reference.RandomXOp"
    ]
   },
   "augmentation.random.rotate_translate": {
@@ -612,6 +625,9 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
+   ],
+   "retired_composed_references": [
+    "scipy_reference.InstrumentBroaden"
    ]
   },
   "augmentation.scattering.particle_size": {
@@ -658,6 +674,9 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
+   ],
+   "retired_composed_references": [
+    "numpy_reference.ScatterSimMSC"
    ]
   },
   "augmentation.spectral.band_mask": {
@@ -731,6 +750,9 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
+   ],
+   "retired_composed_references": [
+    "numpy_reference.ChannelDropout"
    ]
   },
   "augmentation.spectral.gauss_jitter": {
@@ -758,6 +780,9 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
+   ],
+   "retired_composed_references": [
+    "scipy_reference.GaussJitter"
    ]
   },
   "augmentation.spectral.local_clip": {
@@ -831,6 +856,9 @@
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "implementation_kind": "internal-sdk"
     }
+   ],
+   "retired_composed_references": [
+    "scipy_reference.UnsharpMask"
    ]
   },
   "augmentation.splines.spline_curve_simplification": {
@@ -1002,7 +1030,22 @@
     "domain": "Nonempty int64 label partitions, dense relabeling in the Python adapter. The undefined-denominator comparison uses trivial_partition=perfect_match.",
     "provenance": "scikit-learn 1.9.1 adjusted_rand_score. Native defaults preserve the undefined denominator as NaN. See ari-sklearn-identical-trivial in the discrepancy register."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-sklearn-adjusted-rand-trivial-default-control",
+     "language": "Python",
+     "implementation": "sklearn.metrics.adjusted_rand_score (native default on identical trivial partitions)",
+     "version": "1.9.1",
+     "match": [],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "For identical trivial partitions scikit-learn returns one and the paper-faithful native default reports NaN. Use trivial_partition=perfect_match for exact agreement.",
+     "register_ids": [
+      "ari-sklearn-identical-trivial"
+     ]
+    }
+   ]
   },
   "diagnostics.approximate_press": {
    "stochastic": false,
@@ -1037,6 +1080,9 @@
      "draws": "deterministic",
      "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10). Six p-value vectors (ties, 0 and 1, tiny values, n up to 500): max abs difference 1.1e-16."
     }
+   ],
+   "retired_composed_references": [
+    "NumPy sort and monotone cumulative adjustment"
    ]
   },
   "diagnostics.cluster_jaccard_matrix": {
@@ -1096,7 +1142,25 @@
      "shap.LinearExplainer"
     ]
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-shap-linearexplainer-conditional",
+     "language": "Python",
+     "implementation": "shap.LinearExplainer (correlation-dependent background)",
+     "version": "0.51.0",
+     "match": [],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "draws": "deterministic",
+     "divergence": "Conditional background expectations redistribute attribution between correlated predictors. The primary uses the interventional linear explanation.",
+     "register_ids": [
+      "linear-shap-conditional-background"
+     ]
+    }
+   ],
+   "retired_composed_references": [
+    "Independent affine contributions from background column means"
+   ]
   },
   "diagnostics.explain.model_agnostic": {
    "stochastic": false,
@@ -1110,7 +1174,11 @@
     "domain": "Native exact_shap with one player per feature and a fully retained empirical Independent masker, on dense, scalar prediction models with three or five features. Compare attribution, base value and predictions; predictor calls use the identical input and callable.",
     "provenance": "Two cases, maximum absolute 1.33e-15 and relative 7.01e-15. The other native estimators have their own witnesses."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "Analytic Shapley values for the three-feature empirical-background interaction",
+    "SHAP PermutationExplainer on the same additive Ridge predictor"
+   ]
   },
   "diagnostics.explain.tree_shap": {
    "stochastic": false,
@@ -1192,6 +1260,9 @@
      "draws": "deterministic",
      "note": "Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10). Six p-value vectors (ties, 0 and 1, tiny values, n up to 500): max abs difference 1.1e-16."
     }
+   ],
+   "retired_composed_references": [
+    "NumPy sort and monotone cumulative adjustment"
    ]
   },
   "diagnostics.linear_sum_assignment": {
@@ -1288,7 +1359,10 @@
      "vegan::adonis2"
     ]
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy least squares and PCG64 permutations"
+   ]
   },
   "diagnostics.permdisp": {
    "stochastic": true,
@@ -1302,7 +1376,10 @@
     "domain": "Euclidean centroid dispersions with bias.adjust=FALSE. Replay the package-generated permutation matrix using zero-based indices.",
     "provenance": "Two draws profiles with 30 and 45 samples and 199 and 999 permutations. Maximum absolute 3.73e-14, relative 3.67e-15 and exact p-values and degrees of freedom. Permutation indices are recorded inputs."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy centroid distances and residual permutation; SciPy one-way ANOVA"
+   ]
   },
   "diagnostics.pls_diagnostics": {
    "stochastic": false,
@@ -1344,7 +1421,8 @@
    },
    "secondaries": [],
    "retired_composed_references": [
-    "mdatools::pls and predict.pls (empirical PLS limits)"
+    "mdatools::pls and predict.pls (empirical PLS limits)",
+    "Independent rank-one PLS geometry and empirical phase-one quantiles"
    ]
   },
   "diagnostics.preflight_qualification": {
@@ -1842,6 +1920,9 @@
      "domain": "Identical tree partitions for Isolation Forest; transductive duplicate training rows for LOF.",
      "draws": "shared-draws"
     }
+   ],
+   "retired_composed_references": [
+    "NumPy empirical covariance and SVD"
    ]
   },
   "filters.y_outlier": {
@@ -2407,6 +2488,9 @@
      ],
      "note": "Stock multiblock 0.8.10 predict.sopls disagrees with its stored fit on the original calibration rows. The package defect is not reproduced. Use the package calibration fitted values for the paired calibration check and rchemo for held-out prediction."
     }
+   ],
+   "retired_composed_references": [
+    "numpy.sopls_holdout"
    ]
   },
   "models.neural.multibranch_regressor": {
@@ -2449,13 +2533,26 @@
       "fastpls.PLS(method='kernelpls')"
      ],
      "evidence": "registry",
-     "status": "unqualified",
+     "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "note": "The PyPI source uses SIMPLS on the centered Gram design for nonlinear kernels. The linear branch fits SIMPLS directly on predictors. The Python 0.1.0 source build failed while compiling ambiguous reference_gemm overloads; no numerical comparison was executed."
+     "domain": "RBF and polynomial kernels, scaling=none, native double-centered Gram SIMPLS, matching gamma, degree and offset.",
+     "divergence": "With kernel=linear, fastPLS fits SIMPLS directly on predictors. Use the existing direct SIMPLS solver to reproduce that branch.",
+     "register_ids": [
+      "kernel-pls-fastpls-linear-design"
+     ],
+     "native_compatibility": {
+      "profile": "native",
+      "kernels": [
+       "rbf",
+       "polynomial"
+      ]
+     },
+     "note": "Stock fastPLS 0.1.0 with OpenBLAS. Twelve nonlinear held-out cells, two 27 × 8 calibration designs, one to three components and nine held-out rows. Maximum absolute error 4.67e-15."
     }
    ],
    "retired_composed_references": [
-    "kernlab kernelMatrix and pls::plsr on the centered Gram design"
+    "kernlab kernelMatrix and pls::plsr on the centered Gram design",
+    "kernlab_pls_reference.KernelPLS"
    ]
   },
   "models.pls.kernel_rosipal_trejo": {
@@ -2975,7 +3072,10 @@
     "draws": "deterministic",
     "provenance": "WarpingTB cow.m 2007-08-21 (University of Copenhagen, pinned SHA-256 3b3778c1) under GNU Octave 10.3.0: Seg = interval_size + 1 points (boundaries shared), Slack = max_shift, Options [0 1 0 0 0]. Measured on Gaussian-peak spectra (n 50-200, interval_size 7-40, slack 1-8; 9 layouts x 3 rows) and on unstructured normal/Laplace rows (n 47-115): max abs difference 3.6e-15, worst budget ratio 1.3e-4. A segment longer than the spectrum or interval_size <= max_shift + 2 is refused by both. Before Methods 1.7.0 the native used disjoint segments with independent ends and a global-shift fallback (max abs difference 0.26)."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "NumPy exhaustive layouts (COW)"
+   ]
   },
   "preprocessing.alignment.dtw_align": {
    "stochastic": false,
@@ -3332,6 +3432,9 @@
      "domain": "One 1024-channel nonnegative integer count fixture with 16-bit-safe sums, both printed comparisons corrected, and negative widths clamped to zero.",
      "note": "Exact corrected spectrum agreement under Free Pascal 3.2.2 in Turbo Pascal mode. CLI only."
     }
+   ],
+   "retired_composed_references": [
+    "scipy.ndimage.grey_opening+scipy.ndimage.uniform_filter1d"
    ]
   },
   "preprocessing.baselines.saps": {
@@ -5180,7 +5283,9 @@
     "id": "r-twinning-twin",
     "language": "R",
     "implementation": "twinning::twin",
-    "match": ["twinning::twin with shared starting row"],
+    "match": [
+     "twinning::twin with shared starting row"
+    ],
     "version": "1.1",
     "basis": "authors-code",
     "draws": "injection-required",
@@ -5201,6 +5306,20 @@
      "implementation_kind": "internal-sdk",
      "register_ids": [
       "sdk-splitters-split-splitter"
+     ]
+    },
+    {
+     "id": "r-twinning-integer-ratio-unmatched-size",
+     "language": "R",
+     "implementation": "twinning::twin (integer ratio control)",
+     "version": "1.1",
+     "match": [],
+     "evidence": "campaign",
+     "status": "known-divergence",
+     "draws": "injection-required",
+     "divergence": "When no integer inverse ratio yields the requested holdout count, the archive control records the stock call at the chosen integer ratio and the native call at its original fraction.",
+     "register_ids": [
+      "twinning-integer-holdout-size"
      ]
     }
    ]

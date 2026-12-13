@@ -120,6 +120,11 @@ splitters.split_splitter:
   parameters:
     seed: Seed that makes random draws reproducible.
     test_size: Fraction of observations assigned to the held-out partition.
+  reference_notes: >-
+    R `twinning::twin` 1.1 uses an integer inverse ratio. At a test fraction of one
+    quarter, the native and stock partitions agree exactly when replaying the stock
+    start index. A requested fraction of 0.4 can give a holdout count the integer
+    ratio cannot express. In that case the stock and native memberships differ.
   interface_notes: The Python aliases are `SPlitSplitter` and `DataTwinning`.
 
 splitters.spxy:

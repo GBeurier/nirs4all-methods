@@ -27,11 +27,14 @@ def ari_case(scenario, a, b, compatibility, trivial=False):
             np.zeros((len(a), 1)), labels=a, groups=b
         )
 
+    default_on_trivial = trivial and not compatibility
     return Case(
         "diagnostics.adjusted_rand_index",
-        "python-sklearn-metrics-adjusted-rand-score-after-dense-relab",
-        "primary",
-        "sklearn.metrics.adjusted_rand_score after dense relabeling",
+        "python-sklearn-adjusted-rand-trivial-default-control"
+        if default_on_trivial else "python-sklearn-metrics-adjusted-rand-score-after-dense-relab",
+        "secondary" if default_on_trivial else "primary",
+        "sklearn.metrics.adjusted_rand_score (native default on identical trivial partitions)"
+        if default_on_trivial else "sklearn.metrics.adjusted_rand_score after dense relabeling",
         f"{scenario}-{'perfect-match' if compatibility else 'default'}",
         reference,
         native,
