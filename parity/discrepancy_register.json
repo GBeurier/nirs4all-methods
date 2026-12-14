@@ -2860,7 +2860,7 @@
    "native_compatibility": null,
    "compatibility_status": "package-defect-not-reproduced",
    "compatibility_requirement": "The native kernel checks for fewer than two positive weights before solving a second-order penalized system.",
-   "magnitude": "On the 25-row tall fixture at lambda 4000 with zero endpoint weights, Octave 10.3 returns a baseline on five rows the native kernel determines to be singular. Both refuse five rows.",
+   "magnitude": "Octave 10.3 returns a baseline on rows 3, 8, 21 and 22, which the 80-digit control determines singular. Native and the control agree on all 25 rows.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_airpls_refuses_every_singular_system_the_authors_refuse, and the current-airpls-singular-cholesky CLI fixture.",
    "affected_comparisons": [
     {
@@ -2874,9 +2874,62 @@
    "reference_discrepancy": {
     "mechanism": {
      "source": "airPLS.m (zmzhang/airPLS, 2011-03-30, airPLS 3.0.0) lines 55-57 and 63-65, under GNU Octave 10.3.0",
-     "statement": "With wep = 0 and p = 0, lines 63-65 give zero weight to every nonnegative residual. When one negative residual remains, W + lambda D'D with second differences has a one-dimensional null space, but line 56 chol(W + DD) can still return a factor after rounding, and line 57 returns a baseline that is set by rounding. The 80-digit control (agent-c airpls-mp/mp_singular.py) reaches a solve with one positive weight on rows 0, 1, 3, 8, 11, 13, 20, 21 and 22. Octave returns a baseline on rows 3, 8, 21 and 22."
+     "statement": "With wep = 0 and p = 0, lines 63-65 give zero weight to every nonnegative residual. When one negative residual remains, W + lambda D'D with second differences has a one-dimensional null space, but line 56 chol(W + DD) can still return a factor after rounding, and line 57 returns a baseline that is set by rounding. The 80-digit control (parity/scripts/airpls_precision_diagnostic.py) reaches a solve with one positive weight on rows 0, 1, 3, 8, 11, 13, 20, 21 and 22. Octave returns a baseline on rows 3, 8, 21 and 22."
     },
-    "probe_fixtures": []
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Exact rows_solved on pls-normal-tall-v1 with zero edge weights. Banded Cholesky replay of airPLS.m lines 47-69 in mpmath 1.3.0 at 50 and 80 digits with an exact positive-weight count.",
+     "max_abs_diff": 0,
+     "within_budget": true,
+     "evidence": "python -m parity.scripts.airpls_precision_diagnostic current-stock.json"
+    }
+   }
+  },
+  {
+   "id": "airpls-octave-late-residual-cancellation",
+   "method_id": "preprocessing.baselines.airpls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "airPLS",
+    "version": "3.0.0",
+    "function": "airPLS.m airPLS",
+    "language": "GNU Octave"
+   },
+   "reference_id": "octave-authors-airpls-m",
+   "cited_paper": "https://doi.org/10.1039/B922045C",
+   "aspect": "Cancellation in late reweighting steps",
+   "nature": "reference-numerical-precision",
+   "announced": false,
+   "announcement": "The authors describe the stopping rule without a rounding analysis of the late iterations.",
+   "paper_rule": "Use the residual y-z of the weighted Whittaker solve. For positive weights this equals (lambda DᵀD z) / w.",
+   "implemented_rule": "airPLS.m subtracts the fitted baseline directly even when y and z round to the same value.",
+   "native_compatibility": {
+    "lam": 4000.0,
+    "max_iter": 50,
+    "tol": 0.001,
+    "edge_fraction": 0.1,
+    "edge_weight": 0.05
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Compare native with the 80-digit control within the conditioning budget of the final system. No claim of agreement with rounded Octave trajectories outside that budget.",
+   "magnitude": "At lambda 4000, rounding the residual at a heavily weighted channel changes later weights. On 15 late rows native follows the 80-digit replay within 4.825e-09. Octave differs by 0.117 to 2.08 on 14 normal-tall rows and by 2.98e-12 on heavy-square row 5.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_airpls_follows_the_authors_matlab_code",
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "airPLS.m (zmzhang/airPLS, 2011-03-30, airPLS 3.0.0) lines 55-57 and 63-65, under GNU Octave 10.3.0",
+     "statement": "At lambda 4000, rounding the residual at a heavily weighted channel changes later weights. On 15 late rows native follows the 80-digit replay within 4.825e-09. Octave differs by 0.117 to 2.08 on 14 normal-tall rows and by 2.98e-12 on heavy-square row 5."
+    },
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Final corrected spectra at 50 and 80 digits (mpmath 1.3.0, airPLS.m lines 47-69). Four times the final Whittaker condition number times unit roundoff times the larger input or reference infinity norm bounds each native error on the 15 late rows.",
+     "max_abs_diff": 4.8249961803747965e-09,
+     "within_budget": true,
+     "evidence": "python -m parity.scripts.airpls_precision_diagnostic current-stock.json"
+    }
    }
   },
   {

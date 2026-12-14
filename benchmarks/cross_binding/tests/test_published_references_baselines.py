@@ -13,9 +13,6 @@ pytest.importorskip("n4m")
 
 AIRPLS = {"lam": 4000.0, "max_iter": 50, "tol": 1e-3}
 PAPER_RULE = {**AIRPLS, "edge_fraction": 0.0, "edge_weight": 0.0}
-# At lam 4000 every measured row stops within 11 solves or needs 36 to 51. The later rows follow a rounding-chaotic
-# reweighting path (weights up to e^j): dense and sparse LU replays of the same algorithm end up to 8.4e3 apart.
-AIRPLS_EARLY_STOP_SOLVES = 11
 
 
 def _requires(*packages):
@@ -129,21 +126,16 @@ def _airpls_replay(x, *, lam, itermax, tol, wep, p):
     reason="the authors' airPLS.m is not in the published sources directory",
 )
 @pytest.mark.parametrize(
-    ("scenario", "edges", "late_rows"),
+    ("scenario", "edges"),
     [
-        ("pls-normal-tall-v1", {"wep": 0.1, "p": 0.05}, 14),
-        ("pcr-heavy-square-v1", {"wep": 0.1, "p": 0.05}, 1),
-        ("pls-reflectance-wide-v1", {"wep": 0.1, "p": 0.05}, 0),
-        ("pls-reflectance-wide-v1", {"wep": 0.0, "p": 0.0}, 0),
+        ("pls-normal-tall-v1", {"wep": 0.1, "p": 0.05}),
+        ("pcr-heavy-square-v1", {"wep": 0.1, "p": 0.05}),
+        ("pls-reflectance-wide-v1", {"wep": 0.1, "p": 0.05}),
+        ("pls-reflectance-wide-v1", {"wep": 0.0, "p": 0.0}),
     ],
 )
-def test_airpls_follows_the_authors_matlab_code(scenario, edges, late_rows):
-    """Early-stopping rows meet the declared Whittaker conditioning budget; the others are reported.
-
-    The budget is 4 kappa u max(|y|, |reference|) with kappa the 2-norm condition number of the final
-    system, taken from the replay weights because neither arm returns its weights. Later rows fail
-    against the primary (no independent witness supports n4m on them); their number is pinned.
-    """
+def test_airpls_follows_the_authors_matlab_code(scenario, edges):
+    """Check all rows, using high precision where Octave loses the reweighting residual."""
     from benchmarks.cross_binding.conditioning_budget import (
         UNIT_ROUNDOFF,
         whittaker_condition,
@@ -156,18 +148,21 @@ def test_airpls_follows_the_authors_matlab_code(scenario, edges, late_rows):
     )
     reference = run.outputs["corrected"]
     assert baselines.rows_solved(run).all()
-    late = []
-    for x, actual, expected in zip(evaluate, native, reference):
+    for i, (x, actual, expected) in enumerate(zip(evaluate, native, reference)):
         solves, weights = _airpls_replay(x, lam=4000.0, itermax=51, tol=1e-3, **edges)
-        delta = np.abs(actual - expected).max()
-        if solves > AIRPLS_EARLY_STOP_SOLVES:
-            late.append(delta)
-            continue
+        if solves > 11:
+            # At large weights direct subtraction in airPLS.m loses the sign.
+            # The replay supplies the independently computed final system too.
+            pytest.importorskip("mpmath", reason="late airPLS rows require the high-precision control")
+            from parity.scripts.airpls_precision_diagnostic import control
+
+            expected, _, weights = control(x, 80, **edges)
+            assert expected is not None
+            assert np.abs(actual - expected).max() <= 5e-9
         kappa = whittaker_condition(weights[None, :], 4000.0, 2, exact=True)
         budget = 4 * kappa * UNIT_ROUNDOFF * max(np.abs(x).max(), np.abs(expected).max())
-        assert runtime.compare(actual, expected).within_budget or delta <= budget, (solves, delta, budget)
-    print(scenario, edges, "late-stopping row differences:", late)
-    assert len(late) == late_rows
+        delta = np.abs(actual - expected).max()
+        assert runtime.compare(actual, expected).within_budget or delta <= budget, (i, solves, delta, budget)
 
 
 @pytest.mark.skipif(not runtime.octave_available(), reason="GNU Octave is absent")
@@ -193,6 +188,18 @@ def test_airpls_refuses_every_singular_system_the_authors_refuse():
             assert "NUMERICAL_FAILURE" in str(error)
             refused.add(i)
     assert set(np.flatnonzero(~baselines.rows_solved(run))) <= refused
+    assert refused == {0, 1, 3, 8, 11, 13, 20, 21, 22}
+
+
+def test_airpls_singular_precision_witness():
+    """Confirm the pinned refusal set independently of Octave availability."""
+    pytest.importorskip("mpmath", reason="80-digit singular airPLS control requires mpmath")
+    from parity.scripts.airpls_precision_diagnostic import control
+
+    _, evaluate = scenario_data("pls-normal-tall-v1")
+    rows = [control(x, 80, 0.0, 0.0) for x in evaluate]
+    assert {i for i, (y, _, _) in enumerate(rows) if y is None} == {0, 1, 3, 8, 11, 13, 20, 21, 22}
+    assert rows[17][1] == 5
 
 
 ITERATIVE = {"max_iter": 50, "tol": 1e-3}

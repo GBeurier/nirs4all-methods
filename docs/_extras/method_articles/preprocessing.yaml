@@ -134,6 +134,8 @@ preprocessing.baselines.airpls:
     $t$ let $S=\sum_{d_j<0}|d_j|$. Stop when $S<\tau\sum_j|y_j|$; otherwise give negative residuals weight
     $\exp(t|d_j|/S)$ and nonnegative residuals zero weight away from the endpoint regions. The default
     endpoint fraction is 0.1 and the endpoint weight is 0.05.
+    To avoid cancellation when updating weights, evaluate $d_i=(\lambda D_2^\top D_2 z)_i/w_i$
+    where $w_i>0$ and use $y_i-z_i$ elsewhere. The returned signal remains $y-z$.
   quantitative: true
   parameters:
     lam: Strength of the Whittaker difference penalty.
@@ -148,6 +150,8 @@ preprocessing.baselines.airpls:
     The defaults `edge_fraction` = 0.1 and `edge_weight` = 0.05 are the authors' edge weights (wep, p), which keep the baseline anchored at both ends; `edge_fraction` = `edge_weight` = 0 is Eq. 9 of the paper (as corrected by the authors) and the rule of pybaselines.
 
     Without edge weights a single negative residual leaves one positive weight and a singular system: such rows are refused (`N4M_ERR_NUMERICAL_FAILURE`), never returned from a rounding-determined solve.
+
+    At lambda 4000, rounding the residual at a heavily weighted channel changes later weights. On 15 late rows native follows the 80-digit replay within 4.825e-09. Octave differs by 0.117 to 2.08 on 14 normal-tall rows and by 2.98e-12 on heavy-square row 5. The late rows are checked against the control with the final Whittaker conditioning budget.
 
     Methods releases before 1.7.0 used the pybaselines rule (no edge weights, weight exponent capped at 50, early exit with fewer than two negative residuals).
 

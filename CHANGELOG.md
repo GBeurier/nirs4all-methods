@@ -609,7 +609,7 @@ advances to `n4m` 0.7.0 for ABI 2.29, including the updated `MethodInfo` and
   `N4M_ERR_NUMERICAL_FAILURE`. Parity with airPLS.m under Octave is
   limited by the conditioning of the reweighted systems (both 1e-12 to
   6e-11 from a 50-digit replay on converging rows; chaotic on rows that
-  do not converge): a justified Warning. N4ME airPLS states written
+  do not converge). N4ME airPLS states written
   before ABI 2.29 lack the new parameters and are refused at import.
 - Correlation optimized warping (`preprocessing.alignment.cow_align`)
   implements the authors' cow.m (Nielsen, Carstensen and Smedsgaard 1998;
