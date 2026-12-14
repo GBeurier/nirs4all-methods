@@ -70,6 +70,8 @@ def host_request(work, key, index, spec, entries):
         for name in ("fold_ids", "blocks", "feature_groups")
         if name in inputs
     }
+    if "draws" in inputs:
+        host["fit_inputs"]["draws"] = [{"values": values} for values in inputs["draws"]]
     categories = {}
     for name in ("groups", "labels"):
         if name in inputs:

@@ -10,6 +10,18 @@ from sdk_runner import extract, ordered_transport
 
 
 class TestPairing(unittest.TestCase):
+    def test_procedure_draws_survive_capture(self):
+        from capture_host_inputs import measured, plan
+        from n4m.roles import method_class
+
+        method = "diagnostics.hdbscan"
+        x = np.arange(24, dtype=float).reshape(12, 2)
+        order = np.arange(10, -1, -1)
+        model = method_class(method)(preset="hdbscan_generic", min_cluster_size=2)
+        actual, _, events = measured(method, lambda: model.run(x, draws=[order]))
+        [job] = plan(events, actual, {"labels": actual["labels"]})
+        self.assertEqual(job["request"]["inputs"]["draws"], [order.tolist()])
+
     def test_typed_labels_do_not_enter_numeric_comparison(self):
         from measure import case
 

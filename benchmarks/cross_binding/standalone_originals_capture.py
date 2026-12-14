@@ -91,6 +91,15 @@ def _fit_inputs(address: int) -> dict:
         value = _vector(pointer, count, ctype)
         if value is not None:
             out[name] = value
+    if inputs.n_draw_calls:
+        lengths = _vector(inputs.draw_lengths, inputs.n_draw_calls, ctypes.c_int64)
+        values = _vector(inputs.draws, inputs.n_draws, ctypes.c_double) or []
+        records = []
+        offset = 0
+        for size in lengths:
+            records.append(values[offset:offset + size])
+            offset += size
+        out["draws"] = records
     return out
 
 

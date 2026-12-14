@@ -83,6 +83,8 @@ run_case <- function(item) {
   }
   bits <- function(value) paste(sprintf("%02x", as.integer(
     writeBin(as.double(value), raw(), size = 8L, endian = "big"))), collapse = "")
+  draws <- item$fit_inputs$draws
+  if (!is.null(draws)) draws <- lapply(draws, function(record) as.double(unlist(record$values)))
   if (operation == "procedure") {
     if (inherits(model, "n4m_augmenter")) {
       augmented <- augment()
@@ -98,7 +100,7 @@ run_case <- function(item) {
       }
     } else {
       raw <- n4m_run_typed(model, x, y, axis = axis, X_target = target,
-                           fold_ids = unlist(item$fit_inputs$fold_ids),
+                           fold_ids = unlist(item$fit_inputs$fold_ids), draws = draws,
                            labels = unlist(item$category_inputs$labels),
                            groups = unlist(item$category_inputs$groups))
     }
@@ -151,8 +153,6 @@ run_case <- function(item) {
       out <- as.matrix(predict(fitted, evaluation, type = type))
     }
   } else {
-    draws <- item$fit_inputs$draws
-    if (!is.null(draws)) draws <- lapply(draws, function(record) as.double(unlist(record$values)))
     fitted <- n4m_estimator_fit(model, x, y, axis = axis, X_target = target, sample_weight = weights,
                                 blocks = unlist(item$fit_inputs$blocks),
                                 feature_groups = unlist(item$fit_inputs$feature_groups),

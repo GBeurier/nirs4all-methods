@@ -19,6 +19,7 @@ SUPPORTED = {
     "feature_groups",
     "blocks",
     "fold_ids",
+    "draws",
 }
 
 
