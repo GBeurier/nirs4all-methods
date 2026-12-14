@@ -104,6 +104,34 @@ n4m_status_t add_default(std::string& o, int32_t method, int32_t param,
     return N4M_OK;
 }
 
+void add_alignment(std::string& o, const n4m::estimator::MethodSpec& spec) {
+    static constexpr const char* kAlignmentLabels[] = {
+        "paired_rows", "independent_rows", "reference_rows", "single_row", "presence_mask"};
+    for (std::int32_t k = 0; k < spec.n_target_domain_alignment; ++k) {
+        const auto& rule = spec.target_domain_alignment[k];
+        if (k) o += ',';
+        o += "{\"alignment\":";
+        add_string(o, kAlignmentLabels[rule.label]);
+        if (rule.param >= 0) {
+            const auto& param = spec.params[rule.param];
+            o += ",\"parameter\":";
+            add_string(o, param.name);
+            o += ",\"values\":[";
+            bool first = true;
+            for (int v = 0; v < 64; ++v) {
+                if ((rule.values & (std::uint64_t{1} << v)) == 0) continue;
+                if (!first) o += ',';
+                first = false;
+                if (param.type == N4M_METHOD_PARAM_ENUM) add_string(o, param.choices[v]);
+                else if (param.type == N4M_METHOD_PARAM_BOOL) o += v ? "true" : "false";
+                else o += std::to_string(v);
+            }
+            o += ']';
+        }
+        o += '}';
+    }
+}
+
 // Catalog presets: {"id","reference","fixed":{name:value},"defaults":{...}},
 // values as labels, true/false, decimal integers or %.17g doubles.
 void add_presets(std::string& o, const n4m::estimator::MethodSpec& spec) {
@@ -291,8 +319,14 @@ n4m_status_t render(std::string& o) {
             }
             o += '}';
         }
+        const auto& method = *n4m::estimator::method_at(i);
+        o += "],\"axis_unit_required\":";
+        if (method.axis_unit_required) add_string(o, method.axis_unit_required);
+        else o += "null";
+        o += ",\"target_domain_alignment\":[";
+        add_alignment(o, method);
         o += "],\"presets\":[";
-        add_presets(o, *n4m::estimator::method_at(i));
+        add_presets(o, method);
         o += "]}";
     }
     o += "\n]}\n";

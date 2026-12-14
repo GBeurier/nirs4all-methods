@@ -58,6 +58,8 @@ estimator:
   kind: "procedure"
   adapter: "pls_diagnostics"
   roles: "[generic]"
+  target_domain_alignment:
+    - alignment: "independent_rows"
   inputs:
     y: "required"
     target_domain: "optional"

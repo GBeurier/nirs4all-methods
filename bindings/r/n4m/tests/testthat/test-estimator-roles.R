@@ -354,9 +354,12 @@ testthat::test_that("the manifest exports conditional input requirements", {
   testthat::expect_identical(epo$inputs$y, "optional")
   testthat::expect_identical(
     epo$required_when,
-    list(list(input = "y", parameter = "differences", values = list("regression"))))
-  others <- manifest$methods[ids != "preprocessing.orthogonalization.epo"]
-  testthat::expect_true(all(vapply(others, function(m) length(m$required_when) == 0L, NA)))
+    list(list(input = "y", parameter = "differences", values = list("regression")),
+         list(input = "groups", parameter = "differences", values = list("groups"))))
+  transfer <- manifest$methods[[match("utilities.transfer_metrics", ids)]]
+  testthat::expect_length(transfer$target_domain_alignment, 2L)
+  temp <- manifest$methods[[match("augmentation.environmental.temperature", ids)]]
+  testthat::expect_identical(temp$axis_unit_required, "nm")
 
   # The core applies the rule: regression mode needs y, groups mode does not.
   set.seed(3)

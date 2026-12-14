@@ -86,6 +86,12 @@ struct PresetSpec {
     std::int32_t n_values;
 };
 
+struct AlignmentRule {
+    std::int32_t label;
+    std::int32_t param;  // -1 when independent of the parameters
+    std::uint64_t values;
+};
+
 struct MethodSpec {
     const char* method_id;
     const char* fq_name;
@@ -106,6 +112,9 @@ struct MethodSpec {
     const PresetSpec* presets = nullptr;
     std::int32_t n_presets = 0;
     std::int32_t preset_param = -1;  // index of the generated `preset` enum, or -1
+    const AlignmentRule* target_domain_alignment = nullptr;
+    std::int32_t n_target_domain_alignment = 0;
+    const char* axis_unit_required = nullptr;
 };
 
 // Registry over the generated table.

@@ -58,6 +58,8 @@ estimator:
   kind: "procedure"
   adapter: "pca_reference_qc"
   roles: "[generic]"
+  target_domain_alignment:
+    - alignment: "reference_rows"
   inputs:
     target_domain: "required"
   params:

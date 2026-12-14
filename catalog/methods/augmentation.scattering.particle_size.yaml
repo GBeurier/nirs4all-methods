@@ -50,6 +50,7 @@ estimator:
   kind: "procedure"
   adapter: "aug_particle_size"
   roles: "[augmenter]"
+  axis_unit_required: "nm"
   inputs:
     axis: "required"
   params:

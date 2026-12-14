@@ -284,6 +284,9 @@ for (const Ctor of [n4m.Mixup, n4m.LocalMixup]) {
 }
 assert.throws(() => n4m.methodClass("models.pls.missing"), /no n4m role class/);
 const native = n4m.manifest();
+const transfer = native.methods.find(m => m.method_id === "utilities.transfer_metrics");
+assert.equal(transfer.target_domain_alignment.length, 2);
+assert.equal(native.methods.find(m => m.method_id === "augmentation.environmental.temperature").axis_unit_required, "nm");
 const measuredOrTargeted = new Set([...legacyMethods, ...fixture.procedures.map(c => c.method_id),
     ...newMethods, ...newProcedures]);
 assert.deepEqual(native.methods.map(method => method.method_id).sort(), [...measuredOrTargeted].sort());

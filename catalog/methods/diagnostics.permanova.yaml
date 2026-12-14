@@ -67,6 +67,10 @@ estimator:
     labels: "required"
     groups: "optional"
     draws: "optional"
+  required_inputs_when:
+    - input: "groups"
+      parameter: "scheme"
+      values: "[stratified, freedman_lane]"
   params:
     - name: "scheme"
       type: "enum"

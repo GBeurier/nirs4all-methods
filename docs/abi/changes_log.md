@@ -21,6 +21,8 @@ argument list.
 - Behaviour change for LOF in X-outlier detection. The C and role defaults
   use the k-distance neighbourhood (Breunig et al. 2000). ABI unchanged.
 
+- Manifest JSON adds target_domain_alignment and axis_unit_required. No symbol change.
+
 - UVE `monte_carlo` resampling is available only through the estimator
   role. The RNG kind no longer selects it in the direct C API.
 

@@ -57,6 +57,8 @@ estimator:
   kind: "procedure"
   adapter: "pls_monitoring"
   roles: "[generic]"
+  target_domain_alignment:
+    - alignment: "independent_rows"
   inputs:
     y: "required"
     target_domain: "required"

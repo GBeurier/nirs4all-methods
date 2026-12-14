@@ -729,7 +729,7 @@ void test_conditional_inputs(Data& d) {
     int32_t index = -1;
     CHECK(n4m_method_find("preprocessing.orthogonalization.epo", &index) == N4M_OK);
     int32_t count = -1;
-    CHECK(n4m_method_input_condition_count(index, &count) == N4M_OK && count == 1);
+    CHECK(n4m_method_input_condition_count(index, &count) == N4M_OK && count == 2);
     n4m_input_condition_v1_t cond{};
     cond.struct_size = sizeof(cond);
     CHECK(n4m_method_input_condition_v1(index, 0, &cond) == N4M_OK);
@@ -739,7 +739,10 @@ void test_conditional_inputs(Data& d) {
     CHECK(n4m_method_param_info_v1(index, cond.param, &pi) == N4M_OK);
     CHECK(std::strcmp(pi.name, "differences") == 0);
     CHECK(std::strcmp(pi.choices[cond.values[0]], "regression") == 0);
-    CHECK(n4m_method_input_condition_v1(index, 1, &cond) == N4M_ERR_INVALID_ARGUMENT);
+    CHECK(n4m_method_input_condition_v1(index, 1, &cond) == N4M_OK);
+    CHECK(cond.input == N4M_FIT_INPUT_GROUPS && cond.n_values == 1);
+    CHECK(std::strcmp(pi.choices[cond.values[0]], "groups") == 0);
+    CHECK(n4m_method_input_condition_v1(index, 2, &cond) == N4M_ERR_INVALID_ARGUMENT);
     CHECK(cond.values == nullptr);
     CHECK(n4m_method_input_condition_count(-1, &count) == N4M_ERR_INVALID_ARGUMENT);
     CHECK(n4m_method_find("preprocessing.scatter.snv", &index) == N4M_OK);
@@ -752,7 +755,8 @@ void test_conditional_inputs(Data& d) {
     const auto epo = json.find("\"method_id\":\"preprocessing.orthogonalization.epo\"");
     CHECK(epo != std::string::npos);
     CHECK(json.find("\"required_when\":[{\"input\":\"y\",\"parameter\":\"differences\","
-                    "\"values\":[\"regression\"]}]",
+                    "\"values\":[\"regression\"]},{\"input\":\"groups\",\"parameter\":\"differences\","
+                    "\"values\":[\"groups\"]}]",
                     epo) < json.find('\n', epo));
     CHECK(json.find("\"required_when\":[]") != std::string::npos);
 

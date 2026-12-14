@@ -68,6 +68,13 @@ estimator:
   kind: "procedure"
   adapter: "transfer_metrics"
   roles: "[generic]"
+  target_domain_alignment:
+    - alignment: "paired_rows"
+      parameter: "paired"
+      values: "[true]"
+    - alignment: "independent_rows"
+      parameter: "paired"
+      values: "[false]"
   inputs:
     target_domain: "required"
   params:

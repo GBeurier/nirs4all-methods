@@ -53,6 +53,8 @@ estimator:
   adapter: "affine_di_pls"
   roles: "[regressor]"
   state: "n4mm"
+  target_domain_alignment:
+    - alignment: "independent_rows"
   inputs:
     y: "required"
     target_domain: "required"

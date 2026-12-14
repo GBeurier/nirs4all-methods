@@ -9,6 +9,24 @@ n = 24; p = 6;
 X = randn(n, p);
 y = X(:, 1) - 0.25 * X(:, 3) + 0.01 * randn(n, 1);
 
+% Read the same CLI manifest used to generate the MATLAB roles.
+cli = getenv('N4M_CLI');
+if isempty(cli)
+    cli = fullfile(repo_root, 'build', 'dev-release', 'cpp', 'cli', 'n4m_cli');
+end
+if exist(cli, 'file')
+    [status, payload] = system(sprintf('"%s" --manifest-json', cli));
+    assert(status == 0);
+    manifest = jsondecode(payload);
+    ids = {manifest.methods.method_id};
+    transfer = manifest.methods(strcmp(ids, 'utilities.transfer_metrics'));
+    assert(numel(transfer.target_domain_alignment) == 2);
+    temperature = manifest.methods(strcmp(ids, 'augmentation.environmental.temperature'));
+    assert(strcmp(temperature.axis_unit_required, 'nm'));
+else
+    fprintf('Skipping the manifest JSON check because N4M_CLI is unavailable.\n');
+end
+
 v = n4m.version();
 if isempty(v)
     error("n4m_namespace:version", "n4m.version returned an empty string");

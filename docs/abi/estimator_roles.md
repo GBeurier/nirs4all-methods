@@ -75,5 +75,27 @@ that block's joint calibration scores. The fitted transform returns joint
 scores for supplied rows. The N4ME state retains the fitted projection and
 omits the calibration diagnostics.
 
+## Target-domain alignment
+
+Each method in the JSON manifest declares `target_domain_alignment`. An empty
+array means that the method takes no target-domain input. Otherwise read the
+unconditional rule or the rule whose `parameter` has a value in `values`.
+For example, `utilities.transfer_metrics` requires paired rows when `paired`
+is true. Python calls the target-domain input `X_target`.
+
+| Alignment | Meaning |
+| --- | --- |
+| `paired_rows` | Row i of `X_target` measures the same sample as row i of X. |
+| `independent_rows` | The rows can differ. The two matrices share columns. |
+| `reference_rows` | Fit on `X_target` and evaluate the queries in X. |
+| `single_row` | Supply one reference spectrum of shape 1 × p. |
+| `presence_mask` | Supply a 0/1 matrix with the shape of X. |
+
+Consult `required_when` to decide whether to supply an optional input for a
+specific parameter choice. Alignment describes how the rows relate when that
+input is present. `axis_unit_required` is `"nm"` for augmenters requiring
+wavelengths in nanometres and `null` otherwise. Supply finite, strictly
+increasing wavelengths in the declared unit. The library does no conversion.
+
 [Estimator C header](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h) ·
 [Method index](../methods/index.md) · [Fitted-model wire serialization](../architecture/serialization.md)

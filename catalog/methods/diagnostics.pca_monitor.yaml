@@ -72,6 +72,8 @@ estimator:
   kind: "procedure"
   adapter: "pca_monitor"
   roles: "[generic]"
+  target_domain_alignment:
+    - alignment: "independent_rows"
   inputs:
     target_domain: "required"
   params:

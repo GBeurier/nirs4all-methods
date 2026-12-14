@@ -80,8 +80,14 @@ estimator:
   kind: "procedure"
   adapter: "local_density"
   roles: "[generic]"
+  target_domain_alignment:
+    - alignment: "reference_rows"
   inputs:
     target_domain: "optional"
+  required_inputs_when:
+    - input: "target_domain"
+      parameter: "mode"
+      values: "[novelty]"
   params:
     - name: "valid_mask"
       type: "int_array"

@@ -65,6 +65,8 @@ estimator:
   adapter: "tr_direct_standardization"
   roles: "[transformer]"
   state: "coef"
+  target_domain_alignment:
+    - alignment: "paired_rows"
   inputs:
     y: "optional"
     target_domain: "required"

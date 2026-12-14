@@ -1428,13 +1428,19 @@ def test_conditional_input_requirements_from_the_manifest():
     from sklearn.utils import get_tags
 
     rule = {"input": "y", "parameter": "differences", "values": ("regression",)}
-    assert roles.input_conditions("preprocessing.orthogonalization.epo") == [rule]
+    group_rule = {"input": "groups", "parameter": "differences", "values": ("groups",)}
+    assert roles.input_conditions("preprocessing.orthogonalization.epo") == [rule, group_rule]
     assert roles.input_conditions("preprocessing.scatter.snv") == []
     entries = {m["method_id"]: m for m in roles.manifest()["methods"]}
     epo = entries["preprocessing.orthogonalization.epo"]
     assert epo["inputs"]["y"] == "optional"
-    assert epo["required_when"] == [{**rule, "values": ["regression"]}]
-    assert all(m["required_when"] == [] for k, m in entries.items() if k != epo["method_id"])
+    assert epo["required_when"] == [{**r, "values": list(r["values"])} for r in (rule, group_rule)]
+    assert {key for key, entry in entries.items() if entry["required_when"]} == {
+        "diagnostics.local_density",
+        "diagnostics.permanova",
+        "diagnostics.spectral_reference_qc",
+        "preprocessing.orthogonalization.epo",
+    }
 
     assert roles.EPO.input_requirements()["y"] == "optional"
     assert roles.EPO().fit_input_requirements()["y"] == "required"
@@ -1679,3 +1685,26 @@ def test_lof_thresholds_follow_the_k_distance_neighbourhood():
     for cutoff in np.unique(scores):
         model = roles.XOutlierFilter(method="lof", lof_n_neighbors=4, threshold=cutoff)
         np.testing.assert_array_equal(model.fit(grid).get_mask(grid), scores < cutoff)
+
+
+@pytest.mark.parametrize(("method", "options", "key"), [
+    (roles.LocalDensity, {"mode": "novelty"}, "X_target"),
+    (roles.SpectralReferenceQc, {"reference_mode": "supplied"}, "X_target"),
+    (roles.EPO, {"differences": "groups"}, "groups"),
+    (roles.Permanova, {"scheme": "stratified"}, "groups"),
+    (roles.Permanova, {"scheme": "freedman_lane"}, "groups"),
+])
+def test_conditional_reference_and_group_inputs(method, options, key):
+    assert method().fit_input_requirements()[key] == "optional"
+    assert method(**options).fit_input_requirements()[key] == "required"
+
+
+def test_alignment_and_axis_requirements():
+    entries = {m["method_id"]: m for m in roles.manifest()["methods"]}
+    assert entries["utilities.transfer_metrics"]["target_domain_alignment"] == [
+        {"alignment": "paired_rows", "parameter": "paired", "values": [True]},
+        {"alignment": "independent_rows", "parameter": "paired", "values": [False]},
+    ]
+    assert entries["augmentation.environmental.temperature"]["axis_unit_required"] == "nm"
+    for entry in entries.values():
+        assert bool(entry["target_domain_alignment"]) == (entry["inputs"]["target_domain"] != "none")

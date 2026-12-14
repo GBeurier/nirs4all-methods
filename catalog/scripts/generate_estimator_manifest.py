@@ -176,6 +176,11 @@ def parse_condition(
     name = str(raw["input"])
     if str(inputs.get(name)) != "optional":
         raise ManifestError(f"{method_id}: conditional input {name!r} must be optional")
+    return {"input": INPUTS.index(name), **parse_predicate(method_id, raw, params)}
+
+
+def parse_predicate(method_id: str, raw: dict[str, Any], params: list[dict[str, Any]]) -> dict[str, Any]:
+    """Resolve a typed condition to its parameter index and integer codes."""
     index = next((i for i, p in enumerate(params) if p["name"] == raw["parameter"]), None)
     if index is None or params[index]["type"] not in ("int", "bool", "enum"):
         raise ManifestError(
@@ -198,7 +203,43 @@ def parse_condition(
             )
     if not values or len(set(values)) != len(values):
         raise ManifestError(f"{method_id}: condition values must be distinct and non-empty")
-    return {"input": INPUTS.index(name), "param": index, "values": values}
+    return {"param": index, "values": values}
+
+
+ALIGNMENTS = ("paired_rows", "independent_rows", "reference_rows", "single_row", "presence_mask")
+
+
+def parse_alignment(
+    method_id: str, block: dict[str, Any], inputs: dict[str, Any], params: list[dict[str, Any]]
+) -> list[tuple[int, int, int]]:
+    """Compile the target-domain row rules into label, parameter and value mask."""
+    key = "target_domain_alignment"
+    if (key in block) != (inputs.get("target_domain", "none") != "none"):
+        raise ManifestError(f"{method_id}: declare {key} exactly when target_domain is an input")
+    if key not in block:
+        return []
+    raw = block[key]
+    if not isinstance(raw, list) or not raw:
+        raise ManifestError(f"{method_id}: {key} needs a non-empty list")
+    rules = []
+    unconditional = False
+    for rule in raw:
+        if not isinstance(rule, dict) or rule.get("alignment") not in ALIGNMENTS:
+            raise ManifestError(f"{method_id}: invalid target-domain alignment {rule!r}")
+        label = ALIGNMENTS.index(rule["alignment"])
+        if set(rule) == {"alignment"}:
+            if unconditional:
+                raise ManifestError(f"{method_id}: duplicate unconditional alignment")
+            unconditional = True
+            rules.append((label, -1, 0))
+        elif set(rule) == {"alignment", "parameter", "values"}:
+            condition = parse_predicate(method_id, rule, params)
+            if any(not 0 <= v < 64 for v in condition["values"]):
+                raise ManifestError(f"{method_id}: alignment codes must fit a 64-bit mask")
+            rules.append((label, condition["param"], sum(1 << v for v in condition["values"])))
+        else:
+            raise ManifestError(f"{method_id}: invalid {key} rule {rule!r}")
+    return rules
 
 
 def parse_preset_value(method_id: str, preset: str, param: dict[str, Any], text: str) -> tuple[int, float]:
@@ -352,6 +393,10 @@ def load_specs() -> list[dict[str, Any]]:
             parse_condition(method_id, raw, inputs, params)
             for raw in (block.get("required_inputs_when") or [])
         ]
+        alignment = parse_alignment(method_id, block, inputs, params)
+        unit = block.get("axis_unit_required")
+        if unit is not None and (unit != "nm" or inputs.get("axis") != "required"):
+            raise ManifestError(f"{method_id}: axis_unit_required needs a required axis in nm")
         presets = parse_presets(method_id, block.get("presets"), params)
         if presets:
             params.append(
@@ -381,6 +426,8 @@ def load_specs() -> list[dict[str, Any]]:
                 "inputs": {k: str(v) for k, v in inputs.items()},
                 "params": params,
                 "conditions": conditions,
+                "alignment": alignment,
+                "axis_unit": unit,
                 "presets": presets,
                 "former_ids": [i for i in doc.get("legacy_ids") or [] if i != method_id],
             }
@@ -485,6 +532,11 @@ def render(specs: list[dict[str, Any]]) -> str:
                     f"{len(c['values'])}}},"
                 )
             out.append("};")
+        if s["alignment"]:
+            out.append(f"const AlignmentRule kAlign_{ident}[] = {{")
+            for label, param, mask in s["alignment"]:
+                out.append(f"    {{{label}, {param}, UINT64_C({mask})}},")
+            out.append("};")
         for k, preset in enumerate(s["presets"]):
             values = ", ".join(
                 f"{{{index}, INT64_C({int_value}), {c_double(double_value)}, "
@@ -513,7 +565,8 @@ def render(specs: list[dict[str, Any]]) -> str:
             if s["kind"] == "estimator"
             else f"nullptr, &run_{s['adapter']}"
         )
-        if s["conditions"] or s["former_ids"] or s["presets"]:
+        metadata = bool(s["alignment"] or s["axis_unit"])
+        if s["conditions"] or s["former_ids"] or s["presets"] or metadata:
             entry += (
                 f", kConditions_{ident}, {len(s['conditions'])}"
                 if s["conditions"]
@@ -523,10 +576,16 @@ def render(specs: list[dict[str, Any]]) -> str:
             raise ManifestError(f"{s['method_id']}: at most one reused legacy id")
         if s["former_ids"]:
             entry += f", {c_string(s['former_ids'][0])}"
-        elif s["presets"]:
+        elif s["presets"] or metadata:
             entry += ", nullptr"
         if s["presets"]:
             entry += f", kPresets_{ident}, {len(s['presets'])}, {len(s['params']) - 1}"
+        elif metadata:
+            entry += ", nullptr, 0, -1"
+        if metadata:
+            rules = f"kAlign_{ident}" if s["alignment"] else "nullptr"
+            unit = c_string(s["axis_unit"]) if s["axis_unit"] else "nullptr"
+            entry += f", {rules}, {len(s['alignment'])}, {unit}"
         out.append(
             f"    {{{c_string(s['method_id'])}, {c_string(s['fq_name'])}, {KINDS[s['kind']]}, {roles}, "
             f"{params}, {len(s['params'])}, {{{inputs}}}, {c_string(s['state'])}, {entry}}},"

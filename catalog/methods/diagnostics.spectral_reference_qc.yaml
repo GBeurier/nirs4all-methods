@@ -52,8 +52,14 @@ estimator:
   kind: "procedure"
   adapter: "spectral_reference_qc"
   roles: "[generic]"
+  target_domain_alignment:
+    - alignment: "single_row"
   inputs:
     target_domain: "optional"
+  required_inputs_when:
+    - input: "target_domain"
+      parameter: "reference_mode"
+      values: "[supplied]"
   params:
     - name: "valid_mask"
       type: "int_array"

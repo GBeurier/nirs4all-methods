@@ -245,11 +245,36 @@ fn manifest_is_typed_and_matches_json() {
     assert_eq!(epo.input(FitInput::Y), InputRequirement::Optional);
     assert_eq!(
         epo.required_when,
-        vec![roles::InputCondition {
-            input: FitInput::Y,
-            parameter: "differences".into(),
-            values: vec![ParamValue::Enum("regression".into())],
-        }]
+        vec![
+            roles::InputCondition {
+                input: FitInput::Y,
+                parameter: "differences".into(),
+                values: vec![ParamValue::Enum("regression".into())],
+            },
+            roles::InputCondition {
+                input: FitInput::Groups,
+                parameter: "differences".into(),
+                values: vec![ParamValue::Enum("groups".into())],
+            },
+        ]
+    );
+    let entry = |id: &str| {
+        manifest_methods
+            .iter()
+            .find(|m| m["method_id"] == id)
+            .unwrap()
+    };
+    let transfer = entry("utilities.transfer_metrics");
+    assert_eq!(
+        transfer["target_domain_alignment"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        entry("augmentation.environmental.temperature")["axis_unit_required"],
+        "nm"
     );
     let n_components = cppls
         .params

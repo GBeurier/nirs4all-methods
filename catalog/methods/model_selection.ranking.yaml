@@ -98,6 +98,8 @@ estimator:
   kind: "procedure"
   adapter: "ranking"
   roles: "[generic]"
+  target_domain_alignment:
+    - alignment: "presence_mask"
   inputs:
     target_domain: "optional"
   params:

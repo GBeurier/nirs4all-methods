@@ -75,6 +75,9 @@ estimator:
     - input: "y"
       parameter: "differences"
       values: "[regression]"
+    - input: "groups"
+      parameter: "differences"
+      values: "[groups]"
   params:
     - name: "scale"
       type: "bool"
