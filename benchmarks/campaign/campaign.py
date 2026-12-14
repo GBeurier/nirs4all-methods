@@ -534,6 +534,7 @@ class Campaign:
                 "CAMPAIGN_NUMPY126_PYTHON",
                 None,
             ),
+            ("composed", (), "dev-release", None, None),
             ("current-stock", (), "dev-release", None, None),
             ("current-swpa-classification", (), "dev-release", None, None),
             ("original-anchors", (), "dev-release", None, None),

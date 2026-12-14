@@ -94,6 +94,7 @@ def join(record, observations, revision, operands=None):
         k: np.concatenate(v) if len(v) > 1 else v[0] for k, v in projected.items()
     }
     if "selected_indices" in observed and record["method"] in {
+        "selection.randomization",
         "selection.st",
         "filters.correlation",
     }:
@@ -107,6 +108,13 @@ def join(record, observations, revision, operands=None):
             or declaration.get("ranking_field") is not None
         ):
             observed["selected"] = np.sort(observed["selected"])
+    if (
+        record["method"] == "preprocessing.feature_selection.spectral_encoding"
+        and "transform" in observed
+    ):
+        from composed import orient
+
+        observed["transform"] = orient(observed["transform"])
     reference = record["output"]
     if isinstance(reference, dict) and "fields" in reference:
         reference = [dict(f, name=k) for k, f in reference["fields"].items()]

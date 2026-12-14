@@ -705,7 +705,7 @@ def _retired_timing_operands(cases):
     }
 
 
-def _cli_timing_pairs(identifier, rows, timings, *, reviewed=False, cases=()):
+def _cli_timing_pairs(identifier, rows, timings, *, reviewed=False, cases=(), include_secondary=False):
     retired = _retired_timing_operands(cases)
     superseded = {
         (row["fixture"], row["fixture_sha256"], frozenset({row["left"]["id"], row["right"]["id"]}))
@@ -718,6 +718,13 @@ def _cli_timing_pairs(identifier, rows, timings, *, reviewed=False, cases=()):
         (row["left"], row["right"])
         for row in rows if row["mode"] == "cli" and row["relation"] == "primary"
     }
+    if include_secondary:
+        # Descriptive edges record the reference on the left.
+        references.update({
+            (row["fixture"], row["fixture_sha256"], row["right"]["id"], row["left"]["id"]):
+            (row["right"], row["left"])
+            for row in rows if row["mode"] == "cli" and row["relation"] == reference_model.SECONDARY
+        })
     pairs = {}
     for pair in timings.get(identifier, ()):
         if pair.get("native_binding") or "binding" in pair.get("native_route", "").lower():
@@ -742,7 +749,11 @@ def _cli_timing_pairs(identifier, rows, timings, *, reviewed=False, cases=()):
         if timing := pair.get("timing_reference"):
             _check_timing_reference(identifier, key, pair, timing)
         spread = {}
-        if reviewed:
+        if pair.get("protocol") == "n4m.cli-adapter-pair.v1":
+            if pair["samples"] < 5 or not pair.get("native_library_sha256"):
+                raise ValueError(f"Incomplete CLI adapter pair for {identifier}/{key}")
+            spread["spread_ms"] = sample_spread(pair, ("native", "reference"), warmups=1)
+        elif reviewed:
             spread["spread_ms"] = reviewed_cli_spread(pair)
         elif identifier.startswith("augmentation."):
             spread["spread_ms"] = augmentation_cli_spread(pair)
@@ -1222,7 +1233,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             primary_id = (declared["primary"] or {}).get("id")
             headline = next((ref for ref in candidates if ref["reference_id"] == primary_id),
                             candidates[0] if candidates else None)
-            cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings, cases=cases)
+            cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings, cases=cases, include_secondary=True)
             sdk_pairs = sdk_clocks(cases, comparators)
             score_rows = []
             canonical = None

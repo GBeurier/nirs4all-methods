@@ -1350,7 +1350,7 @@ def project_scope(case, *, validate_outputs=False, preserve_retired_controls=Fal
                 run["timing_scope"] += ", matched timing boundary not attested"
             if case["method"] == SIGNAL and run["role"] == "reference":
                 run["timing_scope"] += ", reads precomputed signal type and confidence values"
-            if case["method"] == "diagnostics.factor_association_exact" and run["role"] == "reference":
+            if case["method"] == "diagnostics.factor_association_exact" and run["role"] == "reference" and run["implementation"].startswith("Closed-form enumeration"):
                 run["timing_scope"] += ", reads precomputed expected factor-association values"
             for key in ("version", "build", "binding_route", "reference_role", "reference_id", "recorded_reference_id", "recorded_reference_role", "input_proof"):
                 if key in observation:

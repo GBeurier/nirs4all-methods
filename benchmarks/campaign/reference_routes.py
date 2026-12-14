@@ -116,6 +116,16 @@ def reference_routes():
                 routes[method, entry["id"]].add("current-stock")
     for method, identity, lane in ADDITIONAL_ROUTES:
         routes[method, identity].add(lane)
+    from composed import SPECTRA
+
+    for method, spec, _ in specifications():
+        if spec["id"].startswith("python-stock-"):
+            lane = (
+                "archived-spectra"
+                if method.rsplit(".", 1)[-1] in SPECTRA
+                else "composed"
+            )
+            routes[method, spec["id"]].add(lane)
     return routes
 
 

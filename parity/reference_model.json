@@ -1,6 +1,6 @@
 {
  "schema": "nirs4all-methods.reference-model.v1",
- "description": "One primary reference per method gives the verdict of portable C++ and of the in-n4a SDK run. Secondary references are other published implementations; each carries its own equivalence status and never changes the verdict. Bindings and build variants are validated against portable C++.",
+ "description": "Primary references decide qualification. Published implementations and explicitly scoped compositions of stock primitives are measured separately. Secondary comparisons never change the verdict. Bindings and build variants are validated against portable C++.",
  "equivalence_budget": {
   "atol": 1e-12,
   "rtol": 1e-10
@@ -8,8 +8,15 @@
  "methods": {
   "aom_pop.aom_chain_fixed_fit": {
    "stochastic": false,
-   "primary": null,
-   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "primary": {
+    "id": "python-stock-aom-chain-fixed-fit",
+    "language": "Python",
+    "implementation": "sklearn.linear_model.Ridge on explicit identity or derivative chain",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. sklearn.linear_model.Ridge on explicit identity or derivative chain.",
+    "draws": "deterministic",
+    "domain": "Fixed central difference with centered ridge."
+   },
    "secondaries": []
   },
   "aom_pop.aom_chain_ridge_pls": {
@@ -20,12 +27,19 @@
   },
   "aom_pop.aom_chain_scores": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "retired_composed_references": [
-    "NumPy fold-local centered Ridge and explicit finite difference"
-   ],
-   "no_reference": "No published implementation verified. Fold-local scoring of explicit AOM chains is qualified by analytic witnesses."
+   "primary": {
+    "id": "python-stock-aom-chain-scores",
+    "language": "Python",
+    "implementation": "sklearn Ridge + NumPy finite differences",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. sklearn Ridge + NumPy finite differences.",
+    "draws": "deterministic",
+    "match": [
+     "NumPy fold-local centered Ridge and explicit finite difference"
+    ],
+    "domain": "Fold-local centered ridge RMSE for the identity and central difference."
+   },
+   "secondaries": []
   },
   "aom_pop.aom_chain_screen_refit": {
    "stochastic": false,
@@ -35,8 +49,15 @@
   },
   "aom_pop.aom_chain_sweep": {
    "stochastic": false,
-   "primary": null,
-   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "primary": {
+    "id": "python-stock-aom-chain-sweep",
+    "language": "Python",
+    "implementation": "sklearn GridSearchCV over fixed one-step chains and Ridge",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. sklearn GridSearchCV over fixed one-step chains and Ridge.",
+    "draws": "deterministic",
+    "domain": "Three folds, identity and central difference chains, two ridge penalties."
+   },
    "secondaries": []
   },
   "aom_pop.aom_pls": {
@@ -47,8 +68,15 @@
   },
   "aom_pop.aom_pls_superblock": {
    "stochastic": false,
-   "primary": null,
-   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "primary": {
+    "id": "python-stock-aom-pls-superblock",
+    "language": "Python",
+    "implementation": "sklearn PLSRegression on stacked identity and finite difference",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. sklearn PLSRegression on stacked identity and finite difference.",
+    "draws": "deterministic",
+    "domain": "One component, unscaled identity and central difference blocks."
+   },
    "secondaries": []
   },
   "aom_pop.aom_preprocessing": {
@@ -83,12 +111,15 @@
   },
   "aom_pop.linear_ridge_grid": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "retired_composed_references": [
-    "NumPy population variance and logspace"
-   ],
-   "no_reference": "No published implementation verified. The variance floor and fixed grid are qualified by an analytic witness."
+   "primary": {
+    "id": "python-stock-linear-ridge-grid",
+    "language": "Python",
+    "implementation": "NumPy population variance and logspace",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. NumPy population variance and logspace.",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "aom_pop.linear_ridge_stack": {
    "stochastic": false,
@@ -98,8 +129,14 @@
   },
   "aom_pop.linear_stack_compress": {
    "stochastic": false,
-   "primary": null,
-   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "primary": {
+    "id": "python-stock-linear-stack-compress",
+    "language": "Python",
+    "implementation": "NumPy affine matrix product",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. NumPy affine matrix product.",
+    "draws": "deterministic"
+   },
    "secondaries": []
   },
   "aom_pop.operator_pls_stack": {
@@ -128,8 +165,15 @@
   },
   "aom_pop.ridge_global": {
    "stochastic": false,
-   "primary": null,
-   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "primary": {
+    "id": "python-stock-ridge-global",
+    "language": "Python",
+    "implementation": "sklearn GridSearchCV over identity, finite difference and Ridge",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. sklearn GridSearchCV over identity, finite difference and Ridge.",
+    "draws": "deterministic",
+    "domain": "Three folds, identity and central difference operators, two ridge penalties."
+   },
    "secondaries": []
   },
   "aom_pop.ridge_mkl_superblock": {
@@ -140,8 +184,15 @@
   },
   "aom_pop.ridge_superblock": {
    "stochastic": false,
-   "primary": null,
-   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "primary": {
+    "id": "python-stock-ridge-superblock",
+    "language": "Python",
+    "implementation": "sklearn GridSearchCV + Ridge on stacked identity and finite difference",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. sklearn GridSearchCV + Ridge on stacked identity and finite difference.",
+    "draws": "deterministic",
+    "domain": "Three folds, unscaled stacked identity and central difference, two ridge penalties."
+   },
    "secondaries": []
   },
   "aom_pop.robust_hpo": {
@@ -1213,12 +1264,19 @@
   },
   "diagnostics.factor_association_exact": {
    "stochastic": false,
-   "primary": null,
+   "primary": {
+    "id": "python-stock-factor-association-exact",
+    "language": "Python",
+    "implementation": "scipy.stats.permutation_test + scipy.stats.f_oneway",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. scipy.stats.permutation_test + scipy.stats.f_oneway.",
+    "draws": "deterministic",
+    "domain": "Exact upper-tail probability over 252 balanced allocations."
+   },
    "secondaries": [],
    "retired_composed_references": [
     "Closed-form enumeration of six balanced factor allocations"
-   ],
-   "no_reference": "No published implementation verified. Sources checked include https://rdrr.io/cran/coin/f/inst/doc/Implementation.pdf."
+   ]
   },
   "diagnostics.group_means": {
    "stochastic": false,
@@ -1316,7 +1374,7 @@
    "secondaries": [
     {
      "id": "python-sklearn-neighbors-localoutlierfactor",
-     "language": "Python · scikit-learn",
+     "language": "Python \u00b7 scikit-learn",
      "implementation": "sklearn.neighbors.LocalOutlierFactor",
      "match": [
       "sklearn.neighbors.LocalOutlierFactor with zero-reachability check"
@@ -1324,7 +1382,9 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "native_compatibility": {"preset": "sklearn"},
+     "native_compatibility": {
+      "preset": "sklearn"
+     },
      "domain": "The sklearn preset (exactly k neighbours, distance ties broken by row index, 1e-10 added to every mean reachability distance), training and novelty mode, complete finite rows.",
      "register_ids": [
       "lof-sklearn-fixed-k-neighbourhood"
@@ -1456,50 +1516,93 @@
   },
   "diagnostics.preflight_pca": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "no_reference": "No published implementation verified. The independent Preflight profile in bindings/python/tests/test_catalog_preflight_references.py checks the full Resolved spectral PCA output by composition."
+   "primary": {
+    "id": "python-stock-preflight-pca",
+    "language": "Python",
+    "implementation": "sklearn.decomposition.PCA",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. sklearn.decomposition.PCA.",
+    "draws": "deterministic",
+    "domain": "First two eigenvalues."
+   },
+   "secondaries": []
   },
   "diagnostics.preflight_repeatability": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "no_reference": "No published implementation verified. The independent Preflight profile in bindings/python/tests/test_catalog_preflight_references.py checks the full Spectral repeatability output by composition."
+   "primary": {
+    "id": "python-stock-preflight-repeatability",
+    "language": "Python",
+    "implementation": "NumPy within-group sum of squares and pooled standard deviation",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. NumPy within-group sum of squares and pooled standard deviation.",
+    "draws": "deterministic",
+    "domain": "Balanced triplicates, pooled standard deviation and ICC."
+   },
+   "secondaries": []
   },
   "diagnostics.preflight_snv": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "no_reference": "No published implementation verified. The independent Preflight profile in bindings/python/tests/test_catalog_preflight_references.py checks the full Grouped standard normal variate output by composition."
+   "primary": {
+    "id": "python-stock-preflight-snv",
+    "language": "Python",
+    "implementation": "scipy.stats.zscore",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. scipy.stats.zscore.",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "diagnostics.preflight_noise_proxy": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "no_reference": "No published implementation verified. The independent Preflight profile in bindings/python/tests/test_catalog_preflight_references.py checks the full Spectral noise proxy output by composition."
+   "primary": {
+    "id": "python-stock-preflight-noise-proxy",
+    "language": "Python",
+    "implementation": "scipy.signal.savgol_coeffs + numpy.linalg.norm",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. scipy.signal.savgol_coeffs + numpy.linalg.norm.",
+    "draws": "deterministic",
+    "domain": "Pooled noise and gain for the seven-point quadratic Savitzky\u2013Golay residual."
+   },
+   "secondaries": []
   },
   "diagnostics.preflight_factor_association": {
    "stochastic": true,
-   "primary": null,
-   "secondaries": [],
-   "no_reference": "No published implementation verified. The independent Preflight profile in bindings/python/tests/test_catalog_preflight_references.py checks the full Factor association output by composition."
+   "primary": {
+    "id": "python-stock-preflight-factor-association",
+    "language": "Python",
+    "implementation": "scipy.stats.f_oneway",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. scipy.stats.f_oneway.",
+    "draws": "injection-required",
+    "domain": "Continuous response and two factor levels, F statistic."
+   },
+   "secondaries": []
   },
   "diagnostics.preflight_qualification": {
    "stochastic": false,
-   "primary": null,
+   "primary": {
+    "id": "python-stock-preflight-qualification",
+    "language": "Python",
+    "implementation": "NumPy / SciPy preflight kernels",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. NumPy / SciPy preflight kernels.",
+    "draws": "deterministic",
+    "match": [
+     "NumPy centered SVD",
+     "NumPy masked summary and linear quantiles",
+     "NumPy one-way ANOVA and pooled within-unit variance",
+     "NumPy row SNV and group means",
+     "SciPy ANOVA or contingency test and NumPy PCG64 permutations",
+     "SciPy Savitzky\u2013Golay residual kernel and masked NumPy RMS",
+     "SciPy cdist and NumPy local contrast",
+     "SciPy cdist and NumPy tolerance predicate"
+    ],
+    "domain": "Archived SciPy and NumPy kernels. The additional Python SDK control compares PCA eigenvalues."
+   },
    "secondaries": [],
    "retired_composed_references": [
-    "NumPy centered SVD",
-    "NumPy masked summary and linear quantiles",
-    "NumPy one-way ANOVA and pooled within-unit variance",
-    "NumPy row SNV and group means",
-    "SciPy ANOVA or contingency test and NumPy PCG64 permutations",
-    "SciPy Savitzky\u2013Golay residual kernel and masked NumPy RMS",
-    "SciPy cdist and NumPy local contrast",
-    "SciPy cdist and NumPy tolerance predicate",
     "independent(entry, label, data, params)"
-   ],
-   "no_reference": "No published implementation verified. Sources checked include https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.cdist.html and https://rdrr.io/cran/mdatools/man/pca.html."
+   ]
   },
   "diagnostics.regression_metrics": {
    "stochastic": false,
@@ -1686,39 +1789,51 @@
   },
   "diagnostics.spectral_events_qc": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "retired_composed_references": [
-    "NumPy differences and independent robust event counting"
-   ],
-   "no_reference": "No published implementation verified. Sources checked include https://github.com/cran/mdatools/blob/0.16.0/R/prep.R and https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html."
+   "primary": {
+    "id": "python-stock-spectral-events-qc",
+    "language": "Python",
+    "implementation": "NumPy differences and independent robust event counting",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. NumPy differences and independent robust event counting.",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "diagnostics.spectral_noise_proxy": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "retired_composed_references": [
-    "NumPy second differences and Gaussian MAD normalization"
-   ],
-   "no_reference": "No published implementation verified. Sources checked include https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html."
+   "primary": {
+    "id": "python-stock-spectral-noise-proxy",
+    "language": "Python",
+    "implementation": "NumPy second differences and Gaussian MAD normalization",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. NumPy second differences and Gaussian MAD normalization.",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "diagnostics.spectral_population_events_qc": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "retired_composed_references": [
-    "NumPy adjacent derivatives and independent masked population MAD"
-   ],
-   "no_reference": "No published implementation verified. Sources checked include https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html and https://github.com/cran/mdatools/blob/0.16.0/R/prep.R."
+   "primary": {
+    "id": "python-stock-spectral-population-events-qc",
+    "language": "Python",
+    "implementation": "NumPy adjacent derivatives and independent masked population MAD",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. NumPy adjacent derivatives and independent masked population MAD.",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "diagnostics.spectral_reference_qc": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "retired_composed_references": [
-    "NumPy least squares, quantiles and spectral angle"
-   ],
-   "no_reference": "No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.linalg.lstsq.html and https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.cosine.html."
+   "primary": {
+    "id": "python-stock-spectral-reference-qc",
+    "language": "Python",
+    "implementation": "NumPy least squares, quantiles and spectral angle",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. NumPy least squares, quantiles and spectral angle.",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "diagnostics.variance_components": {
    "stochastic": false,
@@ -1888,12 +2003,15 @@
   },
   "filters.composite": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "retired_composed_references": [
-    "NumPy SVD leverage, spectral quality and Boolean masks"
-   ],
-   "no_reference": "No published implementation verified. Sources checked include https://chemotools.org/api/outliers.html and https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html."
+   "primary": {
+    "id": "python-stock-composite",
+    "language": "Python",
+    "implementation": "NumPy SVD leverage, spectral quality and Boolean masks",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. NumPy SVD leverage, spectral quality and Boolean masks.",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "filters.correlation": {
    "stochastic": false,
@@ -1914,21 +2032,27 @@
   },
   "filters.high_leverage": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "retired_composed_references": [
-    "NumPy SVD leverage"
-   ],
-   "no_reference": "No published implementation verified. Sources checked include https://chemotools.org/_modules/chemotools/outliers/_leverage.html and https://www.statsmodels.org/stable/generated/statsmodels.stats.outliers_influence.OLSInfluence.html."
+   "primary": {
+    "id": "python-stock-high-leverage",
+    "language": "Python",
+    "implementation": "NumPy SVD leverage",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. NumPy SVD leverage.",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "filters.spectral_quality": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "retired_composed_references": [
-    "NumPy nanvar/nanmin/nanmax"
-   ],
-   "no_reference": "No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.nanvar.html and https://chemotools.org/api/outliers.html."
+   "primary": {
+    "id": "python-stock-spectral-quality",
+    "language": "Python",
+    "implementation": "NumPy nanvar/nanmin/nanmax",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. NumPy nanvar/nanmin/nanmax.",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "filters.variance": {
    "stochastic": false,
@@ -2171,12 +2295,18 @@
   },
   "model_selection.normalize_loss": {
    "stochastic": false,
-   "primary": null,
+   "primary": {
+    "id": "python-stock-normalize-loss",
+    "language": "Python",
+    "implementation": "numpy.divide (positive loss baseline)",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. numpy.divide (positive loss baseline).",
+    "draws": "deterministic"
+   },
    "secondaries": [],
    "retired_composed_references": [
     "Independent positive baseline division and domain checks"
-   ],
-   "no_reference": "No published implementation verified. The positive-baseline ratio and refusal contract are qualified by an analytic witness."
+   ]
   },
   "model_selection.ranking": {
    "stochastic": false,
@@ -2229,9 +2359,16 @@
   },
   "models.classification.pls_logistic": {
    "stochastic": false,
-   "primary": null,
+   "primary": {
+    "id": "python-stock-pls-logistic",
+    "language": "Python",
+    "implementation": "sklearn.cross_decomposition.PLSRegression + sklearn.linear_model.LogisticRegression",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. sklearn.cross_decomposition.PLSRegression + sklearn.linear_model.LogisticRegression.",
+    "draws": "deterministic",
+    "domain": "Binary class labels from normalized one-component PLS scores with unpenalized intercept and slope penalty 1e-4."
+   },
    "secondaries": [],
-   "no_reference": "No published implementation verified. Searched plsRglm and Bioconductor gpls. Both implement PLS\u2013GLM fitting procedures rather than multinomial logistic regression on a fixed SIMPLS score matrix with a free intercept and slope penalty.",
    "retired_composed_references": [
     "SIMPLS + scipy.optimize.root"
    ]
@@ -2289,7 +2426,7 @@
      "note": "Partial-output check on a parameter setting that reduces the method to a plain published call; it gives no verdict on the method itself. 4 cells on latent-reflectance 40 x 120 and common.spectra 35 x 20, 2 and 3 components: maximum absolute 1.03e-12, maximum budget ratio 0.00603. R pls 2.8-5, R 4.3.3. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
     }
    ],
-   "no_reference": "No published implementation verified. Searched the Zhang–Xu–Massart paper and its supporting material, libPLS, mdatools and mboost. The latter is verified under the separate componentwise boosting method.",
+   "no_reference": "No published implementation verified. Searched the Zhang\u2013Xu\u2013Massart paper and its supporting material, libPLS, mdatools and mboost. The latter is verified under the separate componentwise boosting method.",
    "retired_composed_references": [
     "R mboost::glmboost (Gaussian, center=TRUE)",
     "R pls::simpls.fit on centered successive residuals",
@@ -2645,7 +2782,7 @@
        "polynomial"
       ]
      },
-     "note": "Stock fastPLS 0.1.0 with OpenBLAS. Twelve nonlinear held-out cells, two 27 × 8 calibration designs, one to three components and nine held-out rows. Maximum absolute error 4.67e-15."
+     "note": "Stock fastPLS 0.1.0 with OpenBLAS. Twelve nonlinear held-out cells, two 27 \u00d7 8 calibration designs, one to three components and nine held-out rows. Maximum absolute error 4.67e-15."
     }
    ],
    "retired_composed_references": [
@@ -3003,12 +3140,18 @@
   },
   "models.specialized.gpr_pls": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "no_reference": "No published implementation verified. Searched scikit-learn GaussianProcessRegressor and KF-PLS. A fit of centered SIMPLS before a fixed RBF Gaussian process with white noise is required.",
-   "retired_composed_references": [
-    "sklearn_reference.GaussianProcessPLS"
-   ]
+   "primary": {
+    "id": "python-stock-gpr-pls",
+    "language": "Python",
+    "implementation": "sklearn PLSRegression + GaussianProcessRegressor",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. sklearn PLSRegression + GaussianProcessRegressor.",
+    "draws": "deterministic",
+    "match": [
+     "sklearn_reference.GaussianProcessPLS"
+    ]
+   },
+   "secondaries": []
   },
   "models.specialized.missing_aware_nipals": {
    "stochastic": false,
@@ -3040,7 +3183,7 @@
      "note": "Partial-output check on a parameter setting that reduces the method to a plain published call; it gives no verdict on the method itself. 4 cells on latent-reflectance 40 x 120 and common.spectra 35 x 20, full and 25-row windows: maximum absolute 6.57e-14, maximum budget ratio 0.00133. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
     }
    ],
-   "no_reference": "No published implementation verified. Searched scikit-learn PLSRegression, R pls::plsr and the literature on Qin’s recursive PLS. Batch calls compare the fit on a presliced final window without exercising the ordered update schedule.",
+   "no_reference": "No published implementation verified. Searched scikit-learn PLSRegression, R pls::plsr and the literature on Qin\u2019s recursive PLS. Batch calls compare the fit on a presliced final window without exercising the ordered update schedule.",
    "retired_composed_references": [
     "R pls::plsr (method=simpls)",
     "pls::plsr",
@@ -3265,12 +3408,15 @@
   },
   "preprocessing.alignment.xcorr_align": {
    "stochastic": false,
-   "primary": null,
-   "no_reference": "No published implementation verified. The centered bounded lag search and edge-replicated shift form a method-specific contract.",
-   "secondaries": [],
-   "retired_composed_references": [
-    "scipy.signal.correlate"
-   ]
+   "primary": {
+    "id": "python-stock-xcorr-align",
+    "language": "Python",
+    "implementation": "scipy.signal.correlate",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. scipy.signal.correlate.",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "preprocessing.baselines.airpls": {
    "conditioning": {
@@ -3286,7 +3432,7 @@
     "implementation": "authors' airPLS.m (Zhang, Chen and Liang)",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "airPLS.m (zhimin zhang, 2011-03-30, github.com/zmzhang/airPLS) under GNU Octave 10.3.0: order 2, itermax = max_iter + 1, wep = edge_fraction, p = edge_weight, tol 0.001 fixed. At lambda 4000 the native recurrence uses (lambda DᵀD z) / w at positive weights. At lambda 4000, rounding the residual at a heavily weighted channel changes later weights. On 15 late rows native follows the 80-digit replay within 4.825e-09. Octave differs by 0.117 to 2.08 on 14 normal-tall rows and by 2.98e-12 on heavy-square row 5. The 15 late native results meet the conditioning budget against the high-precision control. With both edge parameters zero, native and the control refuse nine singular rows. Octave accepts four of those rows. The authors_m preset uses direct subtraction and accepts a solve on positive Cholesky pivots. It agrees on smooth spectra at lambda 10 and 100. At lambda 4000, subtraction and near-zero pivots are rounding-sensitive. Compare the stable paper solution against the precision control."
+    "provenance": "airPLS.m (zhimin zhang, 2011-03-30, github.com/zmzhang/airPLS) under GNU Octave 10.3.0: order 2, itermax = max_iter + 1, wep = edge_fraction, p = edge_weight, tol 0.001 fixed. At lambda 4000 the native recurrence uses (lambda D\u1d40D z) / w at positive weights. At lambda 4000, rounding the residual at a heavily weighted channel changes later weights. On 15 late rows native follows the 80-digit replay within 4.825e-09. Octave differs by 0.117 to 2.08 on 14 normal-tall rows and by 2.98e-12 on heavy-square row 5. The 15 late native results meet the conditioning budget against the high-precision control. With both edge parameters zero, native and the control refuse nine singular rows. Octave accepts four of those rows. The authors_m preset uses direct subtraction and accepts a solve on positive Cholesky pivots. It agrees on smooth spectra at lambda 10 and 100. At lambda 4000, subtraction and near-zero pivots are rounding-sensitive. Compare the stable paper solution against the precision control."
    },
    "secondaries": [
     {
@@ -3379,10 +3525,12 @@
     "version": "1.2.1",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Frozen Gaussian (8 × 48), Laplace (11 × 63), and uniform (15 × 96) fixtures, endpoint parabola enabled, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, penalties (0.15, 0.5, 0.5), 30 fixed updates (max_iter=29, tol=0).",
-    "provenance": "Laplace meets the strict elementwise budget. Gaussian passes the declared conditioning budget using the peak measured κ₂ over the stock normal-equation solves, capped at a relative allowance of 1e-6. Uniform (κ₂ 6.12e13) differs by 1.32e-3 and fails: the capped tolerance is 2.72e-5. The 50- and 80-digit controls agree after rounding to binary64, and native banded QR meets the strict budget against that control on all three fixtures."
+    "domain": "Frozen Gaussian (8 \u00d7 48), Laplace (11 \u00d7 63), and uniform (15 \u00d7 96) fixtures, endpoint parabola enabled, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, penalties (0.15, 0.5, 0.5), 30 fixed updates (max_iter=29, tol=0).",
+    "provenance": "Laplace meets the strict elementwise budget. Gaussian passes the declared conditioning budget using the peak measured \u03ba\u2082 over the stock normal-equation solves, capped at a relative allowance of 1e-6. Uniform (\u03ba\u2082 6.12e13) differs by 1.32e-3 and fails: the capped tolerance is 2.72e-5. The 50- and 80-digit controls agree after rounding to binary64, and native banded QR meets the strict budget against that control on all three fixtures."
    },
-   "conditioning": {"system": "beads-reference-normal"},
+   "conditioning": {
+    "system": "beads-reference-normal"
+   },
    "secondaries": [],
    "retired_composed_references": [
     "BEADS toolbox / beads(y, d, fc, r, lam0, lam1, lam2)",
@@ -3555,12 +3703,15 @@
   },
   "preprocessing.baselines.saps": {
    "stochastic": false,
-   "primary": null,
-   "no_reference": "No published implementation verified. No single callable was verified for the score-augmented paired calibration and its intercept penalty.",
-   "secondaries": [],
-   "retired_composed_references": [
-    "sklearn.linear_model (paired transfer)"
-   ]
+   "primary": {
+    "id": "python-stock-saps",
+    "language": "Python",
+    "implementation": "sklearn.linear_model (paired transfer)",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. sklearn.linear_model (paired transfer).",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "preprocessing.baselines.snip": {
    "stochastic": false,
@@ -3698,11 +3849,20 @@
   },
   "preprocessing.feature_selection.spectral_encoding": {
    "stochastic": false,
-   "primary": null,
+   "primary": {
+    "id": "python-stock-spectral-encoding",
+    "language": "Python",
+    "implementation": "NumPy SVD + sklearn.decomposition.NMF",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. NumPy SVD + sklearn.decomposition.NMF.",
+    "draws": "deterministic",
+    "match": [
+     "spectral_encoding_reference"
+    ],
+    "domain": "Window SVD or rank-one nonnegative coding. The additional SDK control compares window scores up to column signs."
+   },
    "secondaries": [],
-   "no_reference": "No published implementation verified. Searched NumPy SVD, scikit-learn NMF and published NIR encoding descriptions. Training-dependent wavelength windows, preprocessing and the LVSE/GCU feature mapping require the full encoding algorithm.",
    "retired_composed_references": [
-    "spectral_encoding_reference",
     "spectral_encoding_reference(kind, **params)"
    ]
   },
@@ -3848,21 +4008,27 @@
   },
   "preprocessing.scaling.block_rms": {
    "stochastic": false,
-   "primary": null,
-   "no_reference": "No published implementation verified. The uncentered training-fitted row RMS and zero-block fallback form the Methods block scaler.",
-   "secondaries": [],
-   "retired_composed_references": [
-    "numpy.linalg.norm (block RMS)"
-   ]
+   "primary": {
+    "id": "python-stock-block-rms",
+    "language": "Python",
+    "implementation": "numpy.linalg.norm (block RMS)",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. numpy.linalg.norm (block RMS).",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "preprocessing.scaling.log_transform": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "no_reference": "No published implementation verified. Searched NumPy log and Feature-engine LogCpTransformer. The n4m fit uses one global calibration shift and a held-out floor. Feature-engine derives per-column shifts.",
-   "retired_composed_references": [
-    "numpy.log (fitted offset)"
-   ]
+   "primary": {
+    "id": "python-stock-log-transform",
+    "language": "Python",
+    "implementation": "numpy.log (fitted offset)",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. numpy.log (fitted offset).",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "preprocessing.scaling.normalize": {
    "stochastic": false,
@@ -3937,11 +4103,16 @@
   },
   "preprocessing.scatter.correlation_weighted_snv": {
    "stochastic": false,
-   "primary": null,
+   "primary": {
+    "id": "python-stock-correlation-weighted-snv",
+    "language": "Python",
+    "implementation": "numpy.corrcoef+numpy.average (correlation-weighted SNV)",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. numpy.corrcoef+numpy.average (correlation-weighted SNV).",
+    "draws": "deterministic"
+   },
    "secondaries": [],
-   "no_reference": "No published implementation verified. This is the original Methods absolute-correlation weighting variant. Closed-form and NumPy witnesses cover the native contract.",
    "retired_composed_references": [
-    "numpy.corrcoef+numpy.average (correlation-weighted SNV)",
     "numpy.corrcoef+numpy.average (VSN)"
    ]
   },
@@ -3972,12 +4143,15 @@
   },
   "preprocessing.scatter.local_centering": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "no_reference": "No published implementation verified. Searched NumPy mean, scikit-learn StandardScaler and calibration transfer packages. The paired fit learns the differences of two column means.",
-   "retired_composed_references": [
-    "numpy.mean (paired local centering)"
-   ]
+   "primary": {
+    "id": "python-stock-local-centering",
+    "language": "Python",
+    "implementation": "numpy.mean (paired local centering)",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. numpy.mean (paired local centering).",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "preprocessing.scatter.local_snv": {
    "stochastic": false,
@@ -4001,7 +4175,7 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-      "domain": "Compare Methods with `preset=psnv` against the authors' MATLAB routine in GNU Octave 10.3.0 using the same window width.",
+     "domain": "Compare Methods with `preset=psnv` against the authors' MATLAB routine in GNU Octave 10.3.0 using the same window width.",
      "native_compatibility": {
       "preset": "psnv"
      },
@@ -4402,12 +4576,15 @@
   },
   "preprocessing.specialized.fck_static": {
    "stochastic": false,
-   "primary": null,
-   "no_reference": "No published implementation verified. The chosen fractional kernel formula, cutoff and filter bank ordering are specific to this operator.",
-   "secondaries": [],
-   "retired_composed_references": [
-    "scipy.ndimage.convolve1d (fractional filter bank)"
-   ]
+   "primary": {
+    "id": "python-stock-fck-static",
+    "language": "Python",
+    "implementation": "scipy.ndimage.convolve1d (fractional filter bank)",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. scipy.ndimage.convolve1d (fractional filter bank).",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "preprocessing.transfer.direct_standardization": {
    "stochastic": false,
@@ -4449,12 +4626,16 @@
   },
   "preprocessing.transfer.robust_direct_standardization": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "no_reference": "No published implementation verified. Searched specProc, pycaltransfer and chemotools direct standardization. Iterated residual-norm trimming of paired standards requires a different fit.",
-   "retired_composed_references": [
-    "sklearn.linear_model (paired transfer)"
-   ]
+   "primary": {
+    "id": "python-stock-robust-direct-standardization",
+    "language": "Python",
+    "implementation": "sklearn.linear_model (paired transfer)",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. sklearn.linear_model (paired transfer).",
+    "draws": "deterministic",
+    "domain": "Trimmed refits. With positive ridge include the intercept as a penalized design column."
+   },
+   "secondaries": []
   },
   "preprocessing.transfer.slope_bias": {
    "stochastic": false,
@@ -4542,30 +4723,39 @@
   },
   "preprocessing.wavelets.wavelet_features": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "no_reference": "No published implementation verified. Searched PyWavelets, wavFeatExt and specProc wavelet_features. None exposed the declared four per-band statistics in one call.",
-   "retired_composed_references": [
-    "pywt.wavedec+scipy.stats.entropy"
-   ]
+   "primary": {
+    "id": "python-stock-wavelet-features",
+    "language": "Python",
+    "implementation": "pywt.wavedec+scipy.stats.entropy",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. pywt.wavedec+scipy.stats.entropy.",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "preprocessing.wavelets.wavelet_pca": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "no_reference": "No published implementation verified. Searched PyWavelets, scikit-learn PCA, wavFeatExt and MATLAB wmspca. MATLAB uses per-band multiscale denoising with reconstructed spectra. The native method fits PCA on one concatenated DWT coefficient vector.",
-   "retired_composed_references": [
-    "pywt.wavedec+sklearn.decomposition"
-   ]
+   "primary": {
+    "id": "python-stock-wavelet-pca",
+    "language": "Python",
+    "implementation": "pywt.wavedec+sklearn.decomposition",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. pywt.wavedec+sklearn.decomposition.",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "preprocessing.wavelets.wavelet_svd": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "no_reference": "No published implementation verified. Searched PyWavelets, scikit-learn TruncatedSVD, wavFeatExt and MATLAB wmulden. The declared fit is an uncentered SVD of the concatenated coefficient bank.",
-   "retired_composed_references": [
-    "pywt.wavedec+sklearn.decomposition"
-   ]
+   "primary": {
+    "id": "python-stock-wavelet-svd",
+    "language": "Python",
+    "implementation": "pywt.wavedec+sklearn.decomposition",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. pywt.wavedec+sklearn.decomposition.",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "selection.bipls": {
    "stochastic": false,
@@ -4784,15 +4974,18 @@
   },
   "selection.interval": {
    "stochastic": false,
-   "primary": null,
+   "primary": {
+    "id": "python-stock-interval",
+    "language": "Python",
+    "implementation": "numpy.concatenate (ordered interval slices)",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. numpy.concatenate (ordered interval slices).",
+    "draws": "deterministic"
+   },
    "secondaries": [],
    "selection_outputs": [
     "selected_set"
-   ],
-   "retired_composed_references": [
-    "numpy.concatenate (ordered interval slices)"
-   ],
-   "no_reference": "No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.lib.stride_tricks.sliding_window_view.html and https://numpy.org/doc/1.26/reference/generated/numpy.concatenate.html."
+   ]
   },
   "selection.interval_select": {
    "stochastic": false,
@@ -4966,8 +5159,15 @@
   },
   "selection.randomization": {
    "stochastic": true,
-   "primary": null,
-   "no_reference": "No published implementation verified for the per-variable PLS coefficient permutation selector. Null calibration is tested independently.",
+   "primary": {
+    "id": "python-stock-randomization",
+    "language": "Python",
+    "implementation": "scipy.stats.monte_carlo_test + sklearn.cross_decomposition.PLSRegression",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. scipy.stats.monte_carlo_test + sklearn.cross_decomposition.PLSRegression.",
+    "draws": "shared-draws",
+    "domain": "One component, one response. Per-feature Monte Carlo tails on 19 shared seeded permutations. Compare selected support at alpha 0.1."
+   },
    "secondaries": [],
    "selection_outputs": [
     "selected_set",
@@ -5122,7 +5322,7 @@
     "optimal_step"
    ],
    "retired_composed_references": [
-    "plsVarSel · st",
+    "plsVarSel \u00b7 st",
     "plsVarSel::stpls",
     "plsVarSel::st_pls",
     "pls::simpls.fit (_StThresholdPlsReference)"
@@ -5347,7 +5547,7 @@
     "scores"
    ],
    "retired_composed_references": [
-    "plsVarSel · wvc",
+    "plsVarSel \u00b7 wvc",
     "plsVarSel::WVC_pls",
     "pls::oscorespls.fit (_WvcScoresPlsReference)"
    ]
@@ -5393,12 +5593,15 @@
   },
   "splitters.kbins_stratified": {
    "stochastic": true,
-   "primary": null,
-   "no_reference": "No published implementation verified. The native continuous-target operation composes binning with stratified shuffle allocation.",
-   "secondaries": [],
-   "retired_composed_references": [
-    "sklearn KBinsDiscretizer and StratifiedShuffleSplit"
-   ]
+   "primary": {
+    "id": "python-stock-kbins-stratified",
+    "language": "Python",
+    "implementation": "sklearn KBinsDiscretizer and StratifiedShuffleSplit",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. sklearn KBinsDiscretizer and StratifiedShuffleSplit.",
+    "draws": "shared-draws"
+   },
+   "secondaries": []
   },
   "splitters.kennard_stone": {
    "stochastic": false,
@@ -5607,12 +5810,15 @@
   },
   "utilities.moments": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "retired_composed_references": [
-    "NumPy raw and centered cross-products"
-   ],
-   "no_reference": "No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.matmul.html and https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.moment.html."
+   "primary": {
+    "id": "python-stock-moments",
+    "language": "Python",
+    "implementation": "NumPy raw and centered cross-products",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. NumPy raw and centered cross-products.",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "utilities.q_residuals": {
    "stochastic": false,
@@ -5633,12 +5839,15 @@
   },
   "utilities.ragged_summary": {
    "stochastic": false,
-   "primary": null,
-   "secondaries": [],
-   "retired_composed_references": [
-    "NumPy per-series population moments and endpoint durations"
-   ],
-   "no_reference": "No published implementation verified. Sources checked include https://tsfresh.readthedocs.io/en/stable/api/tsfresh.feature_extraction.html and https://numpy.org/doc/1.26/reference/generated/numpy.std.html."
+   "primary": {
+    "id": "python-stock-ragged-summary",
+    "language": "Python",
+    "implementation": "NumPy per-series population moments and endpoint durations",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. NumPy per-series population moments and endpoint durations.",
+    "draws": "deterministic"
+   },
+   "secondaries": []
   },
   "utilities.signal_type_detector": {
    "stochastic": false,

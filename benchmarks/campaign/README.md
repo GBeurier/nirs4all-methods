@@ -117,7 +117,25 @@ with `complete: false` must not replace a qualified default campaign.
 Use the optional `--cli-timings FILE` argument of `publish.py` to attach
 the repeated CLI measurements. The file must hash the source CLI
 campaign exactly. The exporter checks both output hashes again and keeps
-paired primary comparisons in the site timing file. SDK operator and
+paired primary and secondary comparisons in the site timing file.
+For the live adapters, use the Python executable and environment from the
+corresponding CLI lane. Run `repeat_cli.py LABEL REVISION CLOCKS/LABEL --samples 5`
+once per lane. The optional `--selection FILE` restricts expensive replay
+to the listed fixtures (JSON map from lane to method/scenario pairs).
+The composed lane captures observations directly in its raw file.
+Pass `--clock-root CLOCKS` alongside `--cli-timings` at publication.
+Each adapter pair includes a warm-up and five observations of the exact
+CLI calls including adapter costs. Reject any changed output, fixture,
+implementation or owner build. A secondary clock never affects a verdict.
+
+The `composed` lane uses independent stock operations selected by the
+reference model. The nine spectral profiles reuse the archived recipes.
+Their provenance distinguishes component checks from published
+implementations of a complete algorithm. Only the named outputs and
+tested options are covered, including column signs canonicalized for
+the latent spectral encoding and unordered randomization supports.
+
+SDK operator and
 pipeline clocks are attached to each matched scope in nanoseconds.
 The CLI and SDK counters in `reference-problems.json.gz` are per output
 comparison. A secondary disagreement remains visible even when the

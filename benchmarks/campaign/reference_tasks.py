@@ -117,7 +117,7 @@ def write_pair(args, row, reference, jobs, wall_ns):
 
 
 def archived_spectra(args, rows):
-    from lanes import numpy_archived_transform
+    from lanes import normalize_spectral_recipe, numpy_archived_transform
     from n4m import roles
 
     from benchmarks.cross_binding.run_augmentation_qualification import (
@@ -144,6 +144,7 @@ def archived_spectra(args, rows):
             try:
                 start = time.perf_counter_ns()
                 data, recipes = operands(scope, root)
+                normalize_spectral_recipe(method, recipes)
                 recipe = recipes[ref["id"].removeprefix("cli-")]
                 params = runs[0]["fit_parameters"]
                 augmentation = method.startswith("augmentation.")
@@ -1540,7 +1541,11 @@ def main():
             )
 
         args.gap = gap
-        if label == "projected-draws":
+        if label == "composed":
+            from composed import replay
+
+            replay(args, rows)
+        elif label == "projected-draws":
             spectral_draws(args, rows)
         elif label == "projected-diagnostics":
             from sdk_projections import diagnostic_profiles

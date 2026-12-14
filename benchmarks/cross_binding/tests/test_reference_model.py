@@ -28,10 +28,18 @@ def test_original_families_have_no_published_reference():
     methods = reference_model.load()["methods"]
     for method in ("aom_pop.aom_pls", "models.ensembles.moment_stack", "models.neural.multibranch_regressor"):
         assert methods[method]["primary"] is None and methods[method]["no_reference"]
-    assert methods["aom_pop.aom_chain_scores"]["primary"] is None
-    assert methods["aom_pop.aom_chain_scores"]["no_reference"].startswith(
-        "No published implementation verified."
-    )
+
+
+def test_stock_compositions_are_explicit_and_search_reimplementations_are_excluded():
+    methods = reference_model.load()["methods"]
+    for method in ("aom_pop.aom_chain_scores", "preprocessing.scaling.log_transform",
+                   "splitters.kbins_stratified", "preprocessing.wavelets.wavelet_pca"):
+        spec = methods[method]["primary"]
+        assert spec["basis"] == "composed-primitives"
+        assert "composed stock primitives" in spec["provenance"].lower()
+    for method in ("selection.pso", "selection.scars", "models.multiblock.mir_pls",
+                   "models.sparse.fused_sparse_pls", "models.ensembles.moment_stack"):
+        assert methods[method]["primary"] is None and methods[method]["no_reference"]
 
 
 def test_existing_evidence_migrates_into_secondary_statuses():

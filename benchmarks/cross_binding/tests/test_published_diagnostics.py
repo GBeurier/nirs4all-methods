@@ -111,7 +111,7 @@ def test_anova_balanced_secondary(campaign_cases):
     "method, pending",
     [
         ("diagnostics.cluster_jaccard_matrix", ["cli"]),
-        ("diagnostics.spectral_population_events_qc", None),
+        ("selection.pso", None),
     ],
 )
 def test_composed_runs_leave_the_reference_matrix(method, pending):

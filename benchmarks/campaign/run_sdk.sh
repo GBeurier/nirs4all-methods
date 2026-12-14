@@ -8,7 +8,7 @@ out=$2
 shift 2
 if (( $# == 1 )) && [[ $1 == --all ]]; then
     set -- \
-        s17a-numpy126 s17a-mdatools016 s17a current-registry-models \
+        composed s17a-numpy126 s17a-mdatools016 s17a current-registry-models \
         current-r-metrics current-kernel-trejo current-diagnostics current-keras \
         current-swpa-classification current-mixed current-stock partial-outputs \
         compat-models-dipls compat-models-imgaug compat-models-onpls compat-models \

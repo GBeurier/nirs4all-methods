@@ -279,6 +279,21 @@ def numpy_archived_transform(inputs, recipe, primary):
     return out, response["elapsed_ms"], response["version"]
 
 
+def normalize_spectral_recipe(method, recipes):
+    """Resolve the pre-split VSN name on both CLI and SDK replays."""
+    if method == "preprocessing.scatter.correlation_weighted_snv":
+        methods_step = recipes["methods"]["pipeline"][0]
+        reference_step = recipes["reference"]["pipeline"][0]
+        if (
+            methods_step["operator"] == "n4m.roles.VariableSortingNormalization"
+            and reference_step["operator"] == "numpy.corrcoef+numpy.average (VSN)"
+        ):
+            methods_step["operator"] = "n4m.roles.CorrelationWeightedSNV"
+            reference_step["operator"] = (
+                "numpy.corrcoef+numpy.average (correlation-weighted SNV)"
+            )
+
+
 def spectral_case(root, scope, builds, baseline, selected):
     from benchmarks.cross_binding import run_anchored_spectral_fixtures as anch
     from benchmarks.cross_binding.augmentation_spline_reference import spline_smoothing
@@ -296,17 +311,7 @@ def spectral_case(root, scope, builds, baseline, selected):
 
     method, scenario = scope["method"], scope["scenario"]
     data, recipes = operands(scope, root)
-    if method == "preprocessing.scatter.correlation_weighted_snv":
-        methods_step = recipes["methods"]["pipeline"][0]
-        reference_step = recipes["reference"]["pipeline"][0]
-        if (
-            methods_step["operator"] == "n4m.roles.VariableSortingNormalization"
-            and reference_step["operator"] == "numpy.corrcoef+numpy.average (VSN)"
-        ):
-            methods_step["operator"] = "n4m.roles.CorrelationWeightedSNV"
-            reference_step["operator"] = (
-                "numpy.corrcoef+numpy.average (correlation-weighted SNV)"
-            )
+    normalize_spectral_recipe(method, recipes)
     augmentation = (
         recipes["methods"]["pipeline"][-1]["operator"] == anch.AUGMENTED_CALIBRATION
     )
@@ -1354,6 +1359,8 @@ def archive(args):
         return result
     rows, gaps = [], list(build_gaps)
     scopes = archived_scopes(args.archive, args.operation)
+    if getattr(args, "timing_cases", None):
+        scopes = (item for item in scopes if item[2][:2] in args.timing_cases)
     if args.operation == "prediction":
         # Each worker owns its native calls, package processes, and temporary
         # operands. The manifest order is retained in the assembled receipt.
@@ -1560,6 +1567,11 @@ def compat_models(args):
             )
             continue
         method, scenario = spec.method, f"compat-{spec.reference_id}-{spec.scenario}"
+        if (
+            getattr(args, "timing_cases", None)
+            and (method, scenario) not in args.timing_cases
+        ):
+            continue
         try:
             expected, ref_ms = elapsed(spec.reference)
             observed, native_ms, captures = measured(method, spec.native)
@@ -1764,6 +1776,11 @@ def s17a(args):
             f"s17a-{spec.fixture}-{hashlib_record(spec.implementation)[:10]}",
         )
         try:
+            if (
+                getattr(args, "timing_cases", None)
+                and (method, scenario) not in args.timing_cases
+            ):
+                continue
             (expected, versions), ref_ms = elapsed(spec.reference)
             observed, native_ms = elapsed(source.native, spec, runner("dev-release"))
             operand = fixture(
@@ -2041,6 +2058,10 @@ def vsn(args):
 
 
 def special(args):
+    if args.label == "composed":
+        from composed import measure as composed_measure
+
+        return composed_measure(args)
     from current_references import (
         diagnostics,
         measure,

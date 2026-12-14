@@ -964,6 +964,7 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--profile", action="append", default=[])
     parser.add_argument("--label")
+    parser.add_argument("--samples", type=int, default=5)
     parser.add_argument("--artifact", type=Path)
     parser.add_argument("--projector")
     parser.add_argument("--archive", type=Path, default=ARCHIVE)

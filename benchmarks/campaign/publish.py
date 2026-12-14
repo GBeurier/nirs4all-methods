@@ -179,11 +179,15 @@ def census(scopes, coverage):
     )
 
 
-def paired_cli(source, original, scopes, target_sha256):
-    """Carry paired clocks forward only for the exact CLI primary operands."""
+def paired_cli(source, original, scopes, target_sha256, clock_root=None):
+    """Carry paired clocks forward only for the exact declared CLI operands."""
     timings = load(source)
     if timings["campaign_sha256"] != sha(original):
         raise ValueError("timing measurements belong to a different campaign")
+    if clock_root:
+        from paired_cli import merge
+
+        timings = merge(timings, original.parent, clock_root, scopes)
     checked = {}
     for scope in scopes:
         for run in scope["runs"]:
@@ -210,7 +214,7 @@ def paired_cli(source, original, scopes, target_sha256):
                 or reference["output_sha256"] != pair["reference_output"]
             ):
                 raise ValueError(f"timing operand changed for {prefix}")
-            if reference.get("reference_role") == model.PRIMARY:
+            if reference.get("reference_role") in (model.PRIMARY, model.SECONDARY):
                 methods[method].append(pair)
     return dict(
         timings,
@@ -220,7 +224,7 @@ def paired_cli(source, original, scopes, target_sha256):
     )
 
 
-def publish(cli, root, out, cli_timings=None):
+def publish(cli, root, out, cli_timings=None, clock_root=None):
     out.mkdir(parents=True, exist_ok=True)
     file = cli / "anchored-campaign.json.gz"
     if not file.exists():
@@ -315,7 +319,9 @@ def publish(cli, root, out, cli_timings=None):
     if cli_timings:
         write(
             "reference-cli-timings.json.gz",
-            paired_cli(cli_timings, file, campaign["scopes"], campaign_hash),
+            paired_cli(
+                cli_timings, file, campaign["scopes"], campaign_hash, clock_root
+            ),
         )
     for sdk, doc in companions.items():
         doc.update(campaign_sha256=campaign_hash)
@@ -357,6 +363,7 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--cli-timings", type=Path)
+    parser.add_argument("--clock-root", type=Path)
     args = parser.parse_args()
-    if not publish(args.cli, args.root, args.out, args.cli_timings):
+    if not publish(args.cli, args.root, args.out, args.cli_timings, args.clock_root):
         raise SystemExit(2)
