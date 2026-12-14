@@ -10,7 +10,7 @@
 <section class="n4c-hero" aria-labelledby="matrix-title">
   <div>
     <h1 id="matrix-title">Validation matrix</h1>
-    <p class="n4c-lead">One row per method. <b>References</b> has one column per published implementation of the method, the main one first: a mark tells whether n4m gives the same result, compared both directly and inside the reference’s own language. <b>Languages</b> tells whether each language gives exactly the native C++ result. <b>Builds</b> tells whether the optional accelerated builds give the standard build’s result. Hover a mark for the details, click it for every run, and click a column title to sort.</p>
+    <p class="n4c-lead">One row per method. <b>References</b> has one column per published implementation of the method, the main one first: a mark tells whether n4m gives the same result, compared through the <b>native library</b> (n4m’s compiled core against the package’s output) and <b>in the reference’s language</b> (n4m running in the same environment as the package). <b>Languages</b> tells whether each language gives exactly the native C++ result. <b>Builds</b> tells whether the optional accelerated builds give the standard build’s result. Hover a mark for the details, click it for every run, and click a column title to sort.</p>
   </div>
   <ul class="n4c-stats" aria-label="Campaign totals">
     <li><strong>{{ anchored_catalog | length }}</strong> methods</li>

@@ -19,7 +19,9 @@
     const embedded = query.get("embedded") === "1" && window.parent !== window;
     document.body.classList.toggle("n4c-embedded-results", Boolean(embedded));
     const method = query.get("method");
-    const MODES = { cli: "CLI", sdk: "n4a" };
+    // Native library: n4m's compiled core compared directly with the package's output.
+    // In-language: n4m runs in the package's own language, in the same environment as the reference.
+    const MODES = { cli: "Native library", sdk: "In the reference's language" };
     let chart;
     let fixture;
     // Display names for fixtures (fixture-labels.js). Identifiers, digests and filter values stay as recorded.
@@ -369,7 +371,7 @@
             selectionBar.hidden = !chart;
         }
 
-        /* Chart rows: one per implementation, shared by its CLI and n4a runs. Builds of one binding form a group. */
+        /* Chart rows: one per implementation, shared by its native-library and in-language runs. Builds of one binding form a group. */
         function chartSeries(item) {
             const { label, type } = item;
             const iconSrc = label.icon ? `${assets}method-languages/${label.icon}.svg` : undefined;
@@ -709,27 +711,29 @@
                 + `<td>${escape(host.parity)}</td><td>${native}</td></tr>`;
         });
         const references = comparators.map(ref => {
-            const mode = ref.sdk === "cli-only" ? "CLI-only" : ref.sdk_scored ? ref.sdk : "Unavailable";
+            const mode = ref.sdk === "cli-only" ? "Native library only" : ref.sdk_scored ? ref.sdk : "Unavailable";
             return `<tr><th scope="row">${escape(ref.reference_id)}</th><td>${escape(ref.role)}</td>`
                 + `<td>${escape(mode)}</td><td>${ref.cli_scored}</td><td>${ref.sdk_scored}</td></tr>`;
         });
-        panel.innerHTML = '<h2>Direct and in-n4a checks</h2><p>One catalogue run per role and SDK. The final column compares direct outputs with Rust/Core.</p>'
-            + '<div class="n4-validation-scroll" tabindex="0"><table class="campaign-detail-table"><thead><tr><th>SDK</th><th>Operation</th><th>Parity</th><th>vs Rust</th></tr></thead>'
+        panel.innerHTML = '<h2>Native library and in-language checks</h2><p>One run per role and language. The final column compares each language with the Rust result.</p>'
+            + '<div class="n4-validation-scroll" tabindex="0"><table class="campaign-detail-table"><thead><tr><th>Language</th><th>Operation</th><th>Agreement</th><th>vs Rust</th></tr></thead>'
             + `<tbody>${cells.join("")}</tbody></table></div>`
-            + (references.length ? '<div class="n4-validation-scroll" tabindex="0"><table class="campaign-detail-table"><thead><tr><th>Reference</th><th>Role</th><th>SDK</th><th>CLI scored</th><th>n4a scored</th></tr></thead>'
+            + (references.length ? '<div class="n4-validation-scroll" tabindex="0"><table class="campaign-detail-table"><thead><tr><th>Reference</th><th>Role</th><th>Language</th><th>Native library comparisons</th><th>In-language comparisons</th></tr></thead>'
                 + `<tbody>${references.join("")}</tbody></table></div>` : '<p>Original (no external reference). See the method page for scientific controls.</p>');
         panel.hidden = false;
     }
 
     function renderSummary(card, rows, unpaired) {
         const scores = root.querySelector("#method-result-scores");
-        scores.innerHTML = [["cli", "CLI"], ["sdk", "n4a"]].map(([key, label]) => {
+        scores.innerHTML = Object.entries(MODES).map(([key, label]) => {
             const score = card.scores[key];
-            if (key === "sdk" && card.sdk_name) label += " · " + card.sdk_name;
+            if (key === "sdk" && card.sdk_name) label = `In ${card.sdk_name}`;
             const modeIcon = key === "cli"
                 ? '<svg class="n4c-mode-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="m4 6 2.5 2L4 10M8.5 10.5H12"/></svg>'
                 : `<img class="n4c-mode-icon" src="${assets}brand/nirs4all-icon.svg" alt="" width="13" height="13">`;
-            const empty = score.delta_display == null ? " is-empty" : "";
+            // The site status uses the largest difference with any reference (method_status.py).
+            const largest = card.largest?.[key];
+            const empty = score.delta_display == null && !largest ? " is-empty" : "";
             if (score.pending) {
                 return `<div class="n4c-mode is-empty"><span class="n4c-mode-label">${modeIcon}${label}</span>`
                     + `<span class="n4c-mode-none">${escape(score.pending)}</span><small class="n4c-mode-metric">No verdict for this mode</small></div>`;
@@ -737,9 +741,10 @@
             return `<div class="n4c-mode${empty}">`
                 + `<span class="n4c-mode-label">${modeIcon}${label}</span>`
                 + (!card.reference_display ? '<span class="n4c-mode-none">No published reference</span>'
-                    : `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>${escape(score.relative_display ?? score.delta_display ?? "—")}</b></span>`)
-                + (card.reference_display && score.metric ? `<small class="n4c-mode-metric">${escape(score.relative_metric ?? score.metric)} · ${score.count} fixture${score.count === 1 ? "" : "s"}</small>` : "")
-                + (score.relative_excluded ? `<small class="n4c-mode-metric">${score.relative_excluded} near-zero reference${score.relative_excluded === 1 ? "" : "s"}${score.relative_display ? " excluded" : ""}</small>` : "")
+                    : largest ? `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Largest difference</span> <b>${escape(largest.display)}</b></span>`
+                        + `<small class="n4c-mode-metric">largest of ${largest.comparisons} comparison${largest.comparisons === 1 ? "" : "s"}</small>`
+                    : `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>${escape(score.relative_display ?? score.delta_display ?? "—")}</b></span>`
+                        + (score.metric ? `<small class="n4c-mode-metric">${escape(score.relative_metric ?? score.metric)} · ${score.count} fixture${score.count === 1 ? "" : "s"}</small>` : ""))
                 + "</div>";
         }).join("");
         const fixtures = new Set([...rows, ...unpaired].map(item => item.fixture)).size;
@@ -771,11 +776,11 @@
         if (card.signature) entries.push(["n4m method, catalog defaults", `<code>${escape(card.signature)}</code>`]);
         if (card.reference_display) {
             const basis = card.references?.primary?.basis_label;
-            entries.push([card.original ? "Secondary control (no verdict)" : "Primary reference (verdict)", escape(card.reference_display.full) + (basis ? `<br><small>${escape(basis)}</small>` : "")]);
+            entries.push([card.original ? "Secondary control" : "Main reference", escape(card.reference_display.full) + (basis ? `<br><small>${escape(basis)}</small>` : "")]);
         }
         if (card.original) entries.push(["Original method", escape(card.original_reason || "No independent external implementation is recorded.")]);
         const referenceEntries = distinct(references.map(run => run.entry_point));
-        if (referenceEntries.length) entries.push(["Reference n4a entry points", referenceEntries.map(value => `<code>${escape(value)}</code>`).join("<br>")]);
+        if (referenceEntries.length) entries.push(["Reference functions called in their own language", referenceEntries.map(value => `<code>${escape(value)}</code>`).join("<br>")]);
         const anchorVersions = distinct(anchors.map(run => run.version));
         if (anchorVersions.length) entries.push(["Standard C++ build version", escape(anchorVersions.join(", "))]);
         if (secondaries.length) {

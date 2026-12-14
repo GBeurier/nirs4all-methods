@@ -2,6 +2,7 @@
 import functools
 import http.server
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -77,7 +78,8 @@ def test_catalogue_scores_open_run_charts_and_tables(browser, published):
         expect(card).to_be_visible()
         dialog = page.locator("#catalog-results")
         details = dialog.frame_locator("iframe")
-        for mode, label in (("cli", "CLI"), ("sdk", "n4a")):
+        # The two modes carry plain names: the native library, and n4m in the reference's language.
+        for mode, label in (("cli", "Native library"), ("sdk", re.compile(r"In \w+"))):
             score = card.locator(f'[data-catalog-score][href$="mode={mode}"]')
             score.focus()
             page.keyboard.press("Enter")
@@ -86,7 +88,8 @@ def test_catalogue_scores_open_run_charts_and_tables(browser, published):
             expect(details.locator("#method-result-comparison-table table")).to_be_visible()
             mode_filter = details.locator(f'#method-result-mode button[data-value="{mode}"]')
             expect(mode_filter).to_have_attribute("aria-pressed", "true")
-            expect(dialog.get_by_role("heading")).to_contain_text(f"{label} run comparisons")
+            expect(dialog.get_by_role("heading")).to_contain_text(label)
+            expect(dialog.get_by_role("heading")).to_contain_text("run comparisons")
             mode_filter.press("Escape")
             expect(dialog).to_be_hidden()
             expect(score).to_be_focused()

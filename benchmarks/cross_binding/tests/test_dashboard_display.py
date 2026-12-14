@@ -153,6 +153,8 @@ def check_unified_filters(page, published, method_count):
     expect(page.locator(".n4c-time, .n4c-hourglass, [data-speed-cli], [data-sdk-clock]")).to_have_count(0)
     expect(page.locator("#catalog-sort option")).to_have_text(["Name", "Status", "Largest difference"])
     expect(page.locator("body")).not_to_contain_text("Time ratio")
+    # Plain wording: no command-line, file-format or "scope" jargon on the cards.
+    expect(page.locator("#method-comparison")).not_to_contain_text(re.compile(r"\bCLI\b|\bn4a\b|\bscopes?\b", re.I))
     # The nirs4all SDK and n4m are never shown as a reference, and original methods show none.
     references = page.locator("#method-comparison .n4c-ident.is-ref").all_text_contents()
     assert references and not any(re.search(r"nirs4all|\bn4m\b", value) for value in references)

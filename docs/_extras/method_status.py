@@ -1,7 +1,7 @@
 """One published parity status per method, derived by a written rule from the campaign.
 
 Rule, applied to every comparison between n4m and a declared external reference
-(the primary and every secondary reference, in CLI and in-n4a runs; the nirs4all
+(the primary and every secondary reference, through the native library and in the reference's language; the nirs4all
 SDK and n4m itself are never references, and measurement-only probes outside the
 qualified domain are ignored):
 
@@ -424,12 +424,12 @@ def platform_checks(card):
             if cell := cli.get(route):
                 states.append(_state(cell["status"]))
                 count = _fixtures(cell)
-                parts.append(f"{ROUTE_NAMES[route]} binding: {'same result as' if states[-1] == 'pass' else 'differs from'} "
-                             f"native C++" + (f" on {count} fixtures" if count else ""))
+                parts.append(f"{ROUTE_NAMES[route]}, called directly: {'same result as' if states[-1] == 'pass' else 'differs from'} "
+                             f"native C++" + (f" on {count} test datasets" if count else ""))
         runs = ((card.get("sdk_matrix") or {}).get(key) or {}).get("runs")
         if runs:
             states.append(_state(runs["status"]))
-            parts.append(f"inside an .n4a pipeline: {runs['passed']} of {runs['total']} runs give the native result")
+            parts.append(f"inside a nirs4all pipeline: {runs['passed']} of {runs['total']} runs give the native result")
         state = _worst(states)
         sdks.append({"key": key, "name": name, "state": state, "rank": STATE_RANK[state],
                      "text": f"{name} · " + ("; ".join(parts) if parts else "not measured")})
@@ -441,7 +441,7 @@ def platform_checks(card):
         states = [_state(cell["status"]) for _, cell in cells]
         state = _worst(states)
         agreeing = sum(value == "pass" for value in states)
-        text = (f"{name} · {agreeing} of {len(states)} runs (C++ and bindings) give the standard build's result"
+        text = (f"{name} · {agreeing} of {len(states)} runs (C++ and languages) give the standard build's result"
                 if states else f"{name} · not measured")
         builds.append({"key": key, "name": name, "state": state, "rank": STATE_RANK[state], "text": text})
     return sdks, builds

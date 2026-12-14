@@ -76,7 +76,7 @@
               {% if entry.compatibility_requirement %}<p>{{ entry.compatibility_requirement | e }}</p>{% endif %}</dd>
             <dt>Reproduction test</dt><dd><code>{{ entry.reproduction | e }}</code></dd>
             {% if cells %}<dt>Campaign comparisons</dt><dd><ul class="rp-cells">{% for cell in cells[:8] %}
-              <li><a href="method-results.html?method={{ cell.method | urlencode }}&amp;mode={{ cell.mode }}&amp;fixture={{ cell.scenario | urlencode }}&amp;metric={{ cell.metric | urlencode }}">{{ cell.scenario | e }}</a> · {{ "CLI" if cell.mode == "cli" else "n4a " ~ cell.mode }} · {{ cell.metric | e }} · Δ {{ "%.4g" | format(cell.delta) if cell.delta is number else "—" }}</li>{% endfor %}
+              <li><a href="method-results.html?method={{ cell.method | urlencode }}&amp;mode={{ cell.mode }}&amp;fixture={{ cell.scenario | urlencode }}&amp;metric={{ cell.metric | urlencode }}">{{ cell.scenario | e }}</a> · {{ "Native library" if cell.mode == "cli" else "In " ~ {"r": "R", "python": "Python", "octave": "Octave"}.get(cell.mode, cell.mode) }} · {{ cell.metric | e }} · Δ {{ "%.4g" | format(cell.delta) if cell.delta is number else "—" }}</li>{% endfor %}
               {% if cells | length > 8 %}<li>and {{ cells | length - 8 }} more in the CSV and JSON downloads</li>{% endif %}</ul></dd>{% endif %}
           </dl>
         </section>
