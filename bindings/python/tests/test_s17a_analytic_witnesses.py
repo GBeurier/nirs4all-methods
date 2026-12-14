@@ -40,13 +40,14 @@ def test_recursive_pls_uses_only_the_final_window():
     np.testing.assert_allclose(model.predict([[6.0], [7.0]]), [20.0, 23.0], atol=1e-13)
 
 
-def test_direct_standardization_fixed_ridge_affine_map():
+def test_direct_standardization_origin_and_intercept():
     slave = np.arange(3.0)[:, None]
     master = 3 + 2 * slave
     fit = roles.DS().fit(slave, X_target=master)
-    # The centered sum of squares is two and the cross product is four.
-    slope = 4 / (2 + 1e-6)
-    np.testing.assert_allclose(fit.transform([[3.0]]), [[5 + 2 * slope]], atol=1e-12)
+    # Through the origin the cross product is 19 and the sum of squares is five.
+    np.testing.assert_allclose(fit.transform([[3.0]]), [[3 * 19 / 5]], atol=1e-12)
+    centered = roles.DS(fit_intercept=True).fit(slave, X_target=master)
+    np.testing.assert_allclose(centered.transform([[3.0]]), [[9.0]], atol=1e-12)
 
 
 def test_derivate_nonunit_spacing_quadratic():

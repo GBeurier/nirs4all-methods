@@ -14,6 +14,7 @@ models.classification.pls_lda:
     class maximizing $t^\top\Sigma^{-1}\mu_c-\tfrac12\mu_c^\top\Sigma^{-1}\mu_c+\log\pi_c$.
   quantitative: true
   parameters:
+    preset: "rchemo uses SVD PLS2 scores before linear discriminant analysis."
     solver: Fit SIMPLS scores or use SVD PLS2 with the rchemo preset.
     n_components: Number of latent components extracted (k).
   reference_notes: >-
@@ -73,6 +74,7 @@ models.classification.pls_qda:
     Each class needs enough independent calibration observations to estimate covariance at the chosen score rank.
   quantitative: true
   parameters:
+    preset: "rchemo uses SVD PLS2 scores before quadratic discriminant analysis."
     solver: Fit SIMPLS scores or use SVD PLS2 with the rchemo preset.
     n_components: Number of latent components extracted (k).
   reference_notes: >-
@@ -167,6 +169,7 @@ models.ensembles.componentwise_boosting:
     and subtract that fitted increment from the residual. With row vector $z$ on the
     fitted wavelength grid, the final prediction is $o+z\beta^{(M)}$.
   parameters:
+    preset: "mboost retains a unique nonzero intercept column and guards small norms. Without centering use zero_scale=unit alone."
     constant_feature: Center all columns or preserve a unique nonzero constant as an intercept learner when centering.
     zero_scale: Retain the exact predictor norm or replace norms with squared value below machine epsilon by one.
     center: Subtract calibration wavelength means before fitting the learners, subject to the constant_feature rule.
@@ -709,6 +712,7 @@ models.pls.kernel:
     respectively. Here $c_0$ is the kernel offset and $d$ the polynomial degree.
   quantitative: true
   parameters:
+    preset: "rchemo fits SVD PLS2 to the column-centered Gram matrix."
     gram_centering: Center the Gram matrix on both sides or only down each column.
     solver: Use SIMPLS or, with column centering, SVD PLS2.
     n_components: Number of latent components extracted (k).
@@ -942,6 +946,7 @@ models.regularized.continuum_regression:
     $\alpha=1/2$ and approaches PCR as $\alpha\to1$. The admissible range is $0\le\alpha<1$.
   quantitative: true
   parameters:
+    preset: "jico_0_1 uses the Newton tolerance stopping rule."
     n_components: Number of latent components extracted (k).
     alpha: >-
       Controls the balance between response covariance and predictor score variance in component extraction.
@@ -1056,6 +1061,7 @@ models.regularized.weighted_pls:
     and fit without recentering.
   quantitative: true
   parameters:
+    preset: "ikpls measures uncentered spread about the weighted mean."
     uncentered_scale: When scaling without centering, measure spread around zero or around the weighted mean.
     ddof: Subtract this many degrees of freedom from the positive-weight count when estimating variance.
     n_components: Number of latent components extracted (k).
@@ -1273,6 +1279,7 @@ models.specialized.missing_aware_nipals:
     For prediction, use calibration means for missing query predictors.
   quantitative: true
   parameters:
+    preset: "mixomics keeps the last iterate with tolerance 1e-6 and a budget of 101 sweeps."
     n_components: Number of latent components extracted (k).
     tol: Must be strictly positive. Stop when both squared changes in the normalized X and Y directions fall below it.
     max_iter: Per-component sweep budget.
@@ -1422,6 +1429,7 @@ models.transfer.ds:
     $B$ from centered standards and predict $(x-\bar x)B+\bar y$.
   quantitative: true
   parameters:
+    preset: "specproc centers both blocks and truncates singular values at a relative tolerance of 1e-8."
     fit_intercept: Center both blocks and restore the target mean after mapping.
     n_components: Cap retained singular directions. Zero retains all resolved directions.
     tol: Relative cutoff. Zero uses machine epsilon times the larger source dimension.
@@ -1452,6 +1460,7 @@ models.transfer.pds:
     by minimum-norm least squares and predict $x_{J_j}b_j$.
   quantitative: true
   parameters:
+    preset: "chemotools uses scaled local PLS. specproc uses unscaled local PLS and accepts a global blend."
     local_model: Fit through-origin least squares or centered PLS with an intercept.
     n_components: Set the number of latent components for each local PLS fit. The fit is bounded
       by the local window width.

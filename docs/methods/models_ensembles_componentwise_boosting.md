@@ -16,7 +16,7 @@ _Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.componentwis
 | `nu` | `double` | `0.1` | Fraction of the selected least-squares update added at each stage. The valid interval is (0, 1]. Minimum `0.0`. Maximum `1.0`. |
 | `mstop` | `int` | `100` | Number of boosting steps. Zero retains the initial constant prediction. Minimum `0`. |
 | `offset` | `double_array` | `[]` | A single starting prediction. An empty array uses the calibration response mean. |
-| `preset` | `enum` | `"none"` | Values are `none`, `mboost`. |
+| `preset` | `enum` | `"none"` | mboost retains a unique nonzero intercept column and guards small norms. Without centering use zero_scale=unit alone. Values are `none`, `mboost`. |
 
 ### Generic estimator API
 

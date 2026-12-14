@@ -420,6 +420,7 @@ diagnostics.local_density:
     reachability distance. LOF is the mean of the neighbouring densities divided by the query density.
   quantitative: true
   parameters:
+    preset: "sklearn uses exactly k neighbours and adds 1e-10 before taking the reciprocal of the mean reachability distance."
     n_neighbors: Neighbour rank for LOF, capped at the reference population size minus one.
     valid_mask: Optional completeness mask. Every supplied entry must be one.
     mode: Training scores the calibration population against itself. Novelty scores new spectra against a frozen reference.
