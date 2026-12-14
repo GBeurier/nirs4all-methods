@@ -62,7 +62,7 @@ Current implementation: [cpp/src/core/irf_selection.cpp](https://github.com/GBeu
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_irf_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L207) · [`n4m_feature_selection_irf_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L549). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_irf_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L207) · [`n4m_feature_selection_irf_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L550). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 

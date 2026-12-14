@@ -127,7 +127,7 @@ def st_cases():
 
 
 def wvc_cases():
-    """plsVarSel 0.10.0 WVC_pls without threshold: final WVC scores, W, P and Q."""
+    """plsVarSel 0.10.0 WVC_pls without threshold: cumulative and final WVC scores, W, P and Q."""
     fixtures = (
         ("band-40x30-seed100", *bands()),
         ("reflectance-40x120-seed21", *reflectance(40, 120)[:2]),
@@ -148,6 +148,7 @@ def wvc_cases():
                 )
                 return {
                     "outputs": {
+                        "wvc_scores": o["wvc_scores"],
                         "final_scores": o["final_scores"],
                         "weights_w": W,
                         "loadings_p": P,
@@ -164,6 +165,7 @@ def wvc_cases():
                     r["weights_w"], r["loadings_p"], r["y_loadings_q"]
                 )
                 return {
+                    "wvc_scores": r["wvc_scores"],
                     "final_scores": np.ravel(r["final_scores"]),
                     "weights_w": W,
                     "loadings_p": P,
@@ -181,6 +183,7 @@ def wvc_cases():
                 {
                     key: key
                     for key in (
+                        "wvc_scores",
                         "final_scores",
                         "weights_w",
                         "loadings_p",

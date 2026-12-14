@@ -60,7 +60,7 @@ Minimum-error and minimum-set variable indices and their reported test RMSE.
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_t2_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L359) · [`n4m_feature_selection_t2_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L778). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_t2_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L359) · [`n4m_feature_selection_t2_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L779). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 

@@ -11,7 +11,7 @@ if (p$kind == "wvc") {
   suppressPackageStartupMessages(library(plsVarSel))
   r <- plsVarSel::WVC_pls(as.numeric(job$arrays$y), X, ncomp = as.integer(p$ncomp),
                           normalize = isTRUE(p$normalize))
-  write_result(job$dir, list(final_scores = r$WVC[, ncol(r$WVC)], weights_w = r$W,
+  write_result(job$dir, list(wvc_scores = r$WVC, final_scores = r$WVC[, ncol(r$WVC)], weights_w = r$W,
                              loadings_p = r$P, y_loadings_q = r$Q),
                package_versions("plsVarSel"))
 } else if (p$kind == "jico") {

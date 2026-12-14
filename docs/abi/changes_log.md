@@ -11,6 +11,9 @@ ABI 2.28 entry points keep their exact 2.28 signatures and refuse, so a caller
 built on the 2.28 header gets a clean error instead of a call with the wrong
 argument list.
 
+- WVC result entry shape fix. The cumulative scores have one row per variable
+  and one column per component. ABI unchanged.
+
 - UVE `monte_carlo` resampling is available only through the estimator
   role. The RNG kind no longer selects it in the direct C API.
 

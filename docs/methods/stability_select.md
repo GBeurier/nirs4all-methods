@@ -47,7 +47,7 @@ Current implementation: [cpp/src/core/stability_selection.cpp](https://github.co
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_stability_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L106) · [`n4m_feature_selection_stability_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L755). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_stability_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L106) · [`n4m_feature_selection_stability_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L756). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 

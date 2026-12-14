@@ -48,7 +48,7 @@ Current implementation: [cpp/src/core/wvc_selection.cpp](https://github.com/GBeu
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_wvc_threshold_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L386) · [`n4m_feature_selection_wvc_threshold_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L789). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_wvc_threshold_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L387) · [`n4m_feature_selection_wvc_threshold_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L790). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 

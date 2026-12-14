@@ -18,6 +18,9 @@ wvc_select(X, Y, n_components, top_k = 10L, normalize = TRUE)
 
 \item{normalize}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
 }
+\value{
+A list with one final cumulative score per predictor in scores and the selected indices in selected_indices.
+}
 \description{
 WVC-PLS — weighted vector correlation top-k selector.
 }

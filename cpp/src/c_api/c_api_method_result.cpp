@@ -4297,8 +4297,12 @@ N4M_API n4m_status_t n4m_feature_selection_wvc_select(
                                    std::move(res.loadings_p), p, k);
         handle->set_double_matrix("y_loadings_q",
                                    std::move(res.y_loadings_q), q, k);
+        if (res.wvc_scores.size() != static_cast<std::size_t>(p * k)) {
+            set_error(ctx, "WVC score dimensions do not match the fitted components");
+            return N4M_ERR_INTERNAL;
+        }
         handle->set_double_matrix("wvc_scores",
-                                   std::move(res.wvc_scores), 1, p);
+                                   std::move(res.wvc_scores), p, k);
         handle->set_double_matrix("final_scores",
                                    std::move(res.final_scores), 1, p);
         handle->set_int64_vector("selected_indices",

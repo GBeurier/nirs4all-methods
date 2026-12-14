@@ -215,6 +215,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Fixed
 
+- selection.wvc publishes wvc_scores as (p, k). Since 1.6.1 its (1, p)
+  view truncated the matrix. R pls4all now returns the final score per
+  variable in scores.
+
 - airPLS computes the reweighting residual as lam DᵀD z / w where
   weights are positive to avoid cancellation. Output remains y − z.
 

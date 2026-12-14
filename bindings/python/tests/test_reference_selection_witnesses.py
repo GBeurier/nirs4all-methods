@@ -26,3 +26,10 @@ def test_wvc_top_k_single_component(normalize):
         fit.fit_result_["final_scores"].ravel(), score, atol=1e-12
     )
     np.testing.assert_array_equal(fit.selected_indices_, [1])
+
+
+def test_wvc_cumulative_scores_cover_every_component():
+    x = np.random.default_rng(126).normal(size=(30, 8))
+    result = roles.WVC(n_components=3, top_k=3).fit(x, x[:, 2] - x[:, 7]).fit_result_
+    assert result["wvc_scores"].shape == (x.shape[1], 3)
+    np.testing.assert_array_equal(result["wvc_scores"][:, -1], result["final_scores"].ravel())

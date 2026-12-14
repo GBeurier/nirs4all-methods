@@ -5373,7 +5373,7 @@
     "catalog/methods/selection.t2.yaml": "7e9dab52f6c05a8a4249866b11f0e1f39342fb52e5c55b7eaaebd382edadfa3c",
     "catalog/methods/selection.variable_select.yaml": "94abc511eb3577676a7292f46e792cc65fa253e16178ee9a5f43d89fe4a8c1ce",
     "catalog/methods/selection.vip_spa.yaml": "8c173211a3b9b0368115d0b32e31ebfcd07d5351ade820452197b6985a69a901",
-    "catalog/methods/selection.wvc.yaml": "1dfb73ef9a44967b3cfa98730c898205c581614313bfd2acb5d3bf2a0f175efb",
+    "catalog/methods/selection.wvc.yaml": "7670664abd8676e764e67cdb547d6db43dcab14fc3ada7fcdcbebd93fbd6935b",
     "catalog/methods/selection.wvc_threshold.yaml": "88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b",
     "docs/_extras/method_articles/diagnostics.yaml": "a74512d21f68a7120498c5d0841ab5d00e65e83af7021dd81e3f962a0e9c82a0",
     "docs/_extras/method_articles/model_selection.yaml": "4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1",

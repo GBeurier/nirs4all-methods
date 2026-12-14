@@ -48,7 +48,7 @@ Current implementation: [cpp/src/core/wvc_selection.cpp](https://github.com/GBeu
 ## Qualification
 
 Primary reference: plsVarSel::WVC_pls (threshold=NULL) 0.10.0.
-Partial output, numeric single response, no threshold, n_components and normalize as given: final_scores (last WVC column), weights_w, loadings_p and y_loadings_q, with the largest |W| entry of each component made positive on both sides. The top_k ranking is outside the package output. Components fitted to the post-signal residual of a low-rank design are rounding-limited (register wvc-plsvarsel-residual-component-rounding).
+Partial output, numeric single response, no threshold, n_components and normalize as given: wvc_scores (all cumulative columns), final_scores (last WVC column), weights_w, loadings_p and y_loadings_q, with the largest |W| entry of each component made positive on both sides. The top_k ranking is outside the package output. Components fitted to the post-signal residual of a low-rank design are rounding-limited (register wvc-plsvarsel-residual-component-rounding).
 
 One component and two equal-variance orthogonal predictors, with and without normalization.
 Closed-form scores from the 3:4 covariance ratio and exact support [1].
@@ -59,7 +59,7 @@ The native witness checks the stated analytic or limiting prediction through the
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_wvc_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L371). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_wvc_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L372). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 

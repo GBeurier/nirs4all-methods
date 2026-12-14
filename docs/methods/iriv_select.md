@@ -60,7 +60,7 @@ Three cases pass with max absolute and relative difference zero using binary64 r
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_feature_selection_iriv_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L525) · [`n4m_feature_selection_iriv_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L537). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_feature_selection_iriv_select_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L526) · [`n4m_feature_selection_iriv_select`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/feature_selection.h#L538). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 

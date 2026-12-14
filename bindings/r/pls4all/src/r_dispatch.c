@@ -1174,9 +1174,13 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
         int norm = get_int(params, "normalize", 1);
         st = n4m_feature_selection_wvc_select(ctx, &Xv, &Yv, n_components, tk, norm, &mr);
         if (st == N4M_OK) {
-            static const char* dm[] = {"scores", NULL};
-            static const char* i64[] = {"selected_indices", NULL};
-            out = pack_result(mr, dm, NULL, i64, NULL);
+            const char* names[] = {"scores", "selected_indices"};
+            SEXP scores = PROTECT(mr_matrix(mr, "final_scores"));
+            SEXP selected = PROTECT(mr_int64_vector(mr, "selected_indices"));
+            SEXP values[] = {scores, selected};
+            out = make_list(names, values, 2);
+            UNPROTECT(2);
+            n4m_method_result_destroy(mr);
         }
     } else if (strcmp(algo, "wvc_threshold_select") == 0) {
         int norm = get_int(params, "normalize", 1);

@@ -58,3 +58,12 @@ testthat::test_that("enumerated selector parameters take their catalog names", {
                 n_runs = 10L)$selected_indices,
     auto$selected_indices)
 })
+
+
+testthat::test_that("WVC returns the final cumulative score for each predictor", {
+  d <- selector_data()
+  res <- wvc_select(d$X, d$y, 3L, top_k = 3L)
+  testthat::expect_length(res$scores, ncol(d$X))
+  testthat::expect_true(all(is.finite(res$scores)))
+  testthat::expect_setequal(res$selected_indices, order(res$scores, decreasing = TRUE)[1:3])
+})

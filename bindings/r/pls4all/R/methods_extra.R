@@ -761,6 +761,7 @@ t2_select <- function(X, Y, n_components = 10L,
 #' @param normalize Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
+#' @return A list with one final cumulative score per predictor in scores and the selected indices in selected_indices.
 #' @export
 wvc_select <- function(X, Y, n_components, top_k = 10L, normalize = TRUE) {
     n4m_method("wvc_select", X, Y, n_components,

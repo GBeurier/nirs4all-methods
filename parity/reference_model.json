@@ -5290,7 +5290,7 @@
     "basis": "established-package",
     "version": "0.10.0",
     "draws": "deterministic",
-    "domain": "Partial output, numeric single response, no threshold, n_components and normalize as given: final_scores (last WVC column), weights_w, loadings_p and y_loadings_q, with the largest |W| entry of each component made positive on both sides. The top_k ranking is outside the package output. Components fitted to the post-signal residual of a low-rank design are rounding-limited (register wvc-plsvarsel-residual-component-rounding).",
+    "domain": "Partial output, numeric single response, no threshold, n_components and normalize as given: wvc_scores (all cumulative columns), final_scores (last WVC column), weights_w, loadings_p and y_loadings_q, with the largest |W| entry of each component made positive on both sides. The top_k ranking is outside the package output. Components fitted to the post-signal residual of a low-rank design are rounding-limited (register wvc-plsvarsel-residual-component-rounding).",
     "provenance": "6 cells on the band 40 x 30 and latent-reflectance 40 x 120 designs, three profiles each: maximum absolute 1.1e-11, maximum budget ratio 2.25. The two reflectance cells with 3 and 5 components exceed the budget only in components 3 to 5 (maximum absolute 1.10e-11, budget ratio 2.25), an expected failure of the test. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
    },
    "secondaries": [],

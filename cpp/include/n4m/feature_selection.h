@@ -367,7 +367,8 @@ N4M_API n4m_status_t n4m_feature_selection_t2_select_v2(
     uint64_t seed,
     n4m_method_result_t** out_result);
 
-/* WVC-PLS (Phase 5m). */
+/* WVC-PLS. wvc_scores: p x n_components, cumulative WVC per variable.
+ * final_scores: 1 x p, the last column of wvc_scores. */
 N4M_API n4m_status_t n4m_feature_selection_wvc_select(
     n4m_context_t* ctx,
     const n4m_matrix_view_t* X,
