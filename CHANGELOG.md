@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   least `2 * gap` channels. The `chemotools` and `prospectr` presets reproduce
   the former reference profiles bit for bit. The direct C transform and
   `preset="nirs4all_0_9_1"` follow the nirs4all 0.9.1 fixture.
+  N4ME states must now declare the formulation. Older packets are refused
+  to prevent a silent change of derivative on replay.
 
 - `preprocessing.wavelets.wavelet_denoise` replaces `profile` with
   `mad_divisor` and `exclude_zero_details`. With symmetric extension,

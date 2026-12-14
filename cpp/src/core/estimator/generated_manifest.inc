@@ -1781,7 +1781,7 @@ const ParamSpec kParams_preprocessing_derivatives_norris_williams[] = {
     {"gap", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_derivatives_norris_williams_gap, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"derivative_order", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_derivatives_norris_williams_derivative_order, nullptr, 1, 0.0, 2.0, nullptr, 0, false, false},
     {"delta", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_derivatives_norris_williams_delta, 1, kNaN, kNaN, nullptr, 0, false, false},
-    {"formulation", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_derivatives_norris_williams_formulation, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_derivatives_norris_williams_formulation, 4, false, false, true},
+    {"formulation", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_derivatives_norris_williams_formulation, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_derivatives_norris_williams_formulation, 4, false, false},
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_derivatives_norris_williams_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_derivatives_norris_williams_preset, 4, false, false, true},
 };
 const PresetValue kPresetValues_preprocessing_derivatives_norris_williams_0[] = {{4, INT64_C(1), 0.0, true}};

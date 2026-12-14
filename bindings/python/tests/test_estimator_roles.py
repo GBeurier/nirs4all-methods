@@ -407,7 +407,8 @@ def test_cross_language_fixture_states_replay():
         "models.ensembles.componentwise_boosting",
     }
     assert legacy_methods.isdisjoint(new_methods)
-    # Preserve every old fixture packet, except the 20 selectors rewritten to
+    # Preserve every old fixture packet, except NorrisWilliams (explicit formulation) and
+    # the 20 selectors rewritten to
     # their published algorithms in Methods 1.7.0 (ABI 2.29): their 2.15 states
     # are refused (parameters changed), so those cases were regenerated and
     # carry their own `writer_abi`. siPLS kept its parameters and its packet. StandardScale has its actual native
@@ -927,7 +928,10 @@ TRANSFORMER_PARAMS = {
 
 
 # cow.m refuses a segment longer than the spectrum (default interval_size 32).
-CLASS_PARAMS = {"CorrelationOptimizedWarping": {"interval_size": 5, "max_shift": 2}}
+CLASS_PARAMS = {
+    "CorrelationOptimizedWarping": {"interval_size": 5, "max_shift": 2},
+    "NorrisWilliams": {"preset": "nirs4all_0_9_1"},
+}
 
 
 def transformer(cls):

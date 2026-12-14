@@ -84,7 +84,6 @@ estimator:
       type: "enum"
       choices: "[smooth_then_difference, fused_gap_stencil, separated_segments, centered_gap]"
       default: "centered_gap"
-      elided: true
   presets:
     - id: "chemotools"
       reference: "chemotools NorrisWilliams c7a5309"
