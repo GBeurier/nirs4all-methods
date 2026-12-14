@@ -105,7 +105,7 @@ estimator:
       min: 0
     - name: "edge_mode"
       type: "enum"
-      choices: "[truncate, linear_extrapolate, staggered]"
+      choices: "[truncate, linear_extrapolate, staggered_recurrence]"
       default: "truncate"
       elided: true
     - name: "radius_rule"
@@ -133,7 +133,7 @@ estimator:
       defaults: "[]"
     - id: "liland_2010"
       reference: "R baseline 1.3-7 rollingBall"
-      fixed: "[edge_mode=staggered]"
+      fixed: "[edge_mode=staggered_recurrence]"
       defaults: "[]"
 fq_name: "n4m.transform.baseline.rolling_ball"
 leaf: "rolling_ball"

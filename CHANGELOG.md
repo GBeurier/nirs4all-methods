@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- Rolling-ball edge_mode=staggered_recurrence names the endpoint update
+  in the liland_2010 preset, including its right-edge smoothing defect.
+
 - The auswahl_0_9 Random Frog preset maps coefficients by position. The
   plsvarsel GA and SwPA presets respectively retain parent fitness after
   endpoint mutation and accumulate permuted losses over component prefixes.

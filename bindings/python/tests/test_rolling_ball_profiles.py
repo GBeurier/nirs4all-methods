@@ -47,13 +47,13 @@ def test_kneen_rejects_mismatched_half_width_vector():
         )
 
 
-@pytest.mark.parametrize("edge", ["linear_extrapolate", "staggered"])
+@pytest.mark.parametrize("edge", ["linear_extrapolate", "staggered_recurrence"])
 def test_per_channel_requires_truncation(edge):
     with pytest.raises(N4MError, match=f"is not implemented with edge_mode={edge}"):
         RollingBall(radius_rule="per_channel", edge_mode=edge).fit(np.ones((2, 20)))
 
 
-@pytest.mark.parametrize("edge", ["truncate", "linear_extrapolate", "staggered"])
+@pytest.mark.parametrize("edge", ["truncate", "linear_extrapolate", "staggered_recurrence"])
 def test_fixed_radius_rounds_only_on_request(edge):
     x = (np.arange(30.0) / 4)[None, :]
     params = dict(edge_mode=edge, half_window=3, smooth_half_window=2)

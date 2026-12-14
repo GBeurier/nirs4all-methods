@@ -346,7 +346,7 @@ std::unique_ptr<Adapter> make_tr_rolling_ball(const MethodSpec&) {
         const std::string message =
             std::string("preprocessing.baselines.rolling_ball: radius_rule=per_channel "
                         "is not implemented with edge_mode=") +
-            (edge == 1 ? "linear_extrapolate" : "staggered");
+            (edge == 1 ? "linear_extrapolate" : "staggered_recurrence");
         set_error(ctx, message.c_str());
         return N4M_ERR_INVALID_ARGUMENT;
     };

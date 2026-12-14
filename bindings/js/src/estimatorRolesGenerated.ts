@@ -5368,7 +5368,7 @@ export interface RollingBallParams {
     /** Default 0. */
     smooth_half_window?: number;
     /** Default "truncate". */
-    edge_mode?: "truncate" | "linear_extrapolate" | "staggered";
+    edge_mode?: "truncate" | "linear_extrapolate" | "staggered_recurrence";
     /** Default "fixed". */
     radius_rule?: "fixed" | "per_channel";
     /** Default []. */

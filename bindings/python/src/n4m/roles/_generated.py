@@ -4768,7 +4768,7 @@ class RollingBall(NativeTransformer):
         "edge_mode": (
             "truncate",
             "linear_extrapolate",
-            "staggered",
+            "staggered_recurrence",
         ),
         "radius_rule": (
             "fixed",

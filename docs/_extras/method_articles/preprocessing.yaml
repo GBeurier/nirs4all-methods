@@ -414,7 +414,7 @@ preprocessing.baselines.rolling_ball:
     radius_rule: Use fixed radii by default or channel-dependent radii for all passes as in Kneen and Annegarn.
     preset: >-
       `preset="kneen_1996"` sets `radius_rule=per_channel` and `round_background=true` (corrected 1996 listing).
-      `preset="liland_2010"` sets `edge_mode=staggered` (R baseline 1.3-7).
+      `preset="liland_2010"` sets `edge_mode=staggered_recurrence` (R baseline 1.3-7).
     channel_half_widths: >-
       Optional integer radius per channel. An empty vector uses the 1996 energy formula with negative
       radii clipped to zero.
