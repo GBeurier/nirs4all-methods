@@ -6,10 +6,12 @@
         list,
         cards: [...list.querySelectorAll(":scope > [data-rp-card]")],
         count: list.closest("section").querySelector("[data-rp-count]"),
+        problems: list.closest("section").dataset.rpKind === "problems",
         empty: list.closest("section").querySelector("[data-rp-empty]"),
     }));
     const status = document.querySelector("#problems-count");
-    const total = document.querySelectorAll("[data-rp-ref]").length;
+    // The status line counts scientific problems; documented package choices are not problems.
+    const total = document.querySelectorAll('[data-rp-kind="problems"] [data-rp-ref]').length;
     let view;
 
     function render() {
@@ -28,9 +30,9 @@
             section.list.append(...[...section.cards].sort(view.compare));
             section.count.textContent = `${visible} ${visible === 1 ? "reference" : "references"}`;
             section.empty.hidden = Boolean(visible);
-            shown += visible;
+            if (section.problems) shown += visible;
         }
-        status.textContent = `${shown} of ${total} references`;
+        status.textContent = `${shown} of ${total} references with problems`;
     }
 
     function openTarget() {

@@ -63,15 +63,15 @@ def test_catalogue_scores_open_run_charts_and_tables(browser, published):
         expect(page.get_by_role("navigation", name="Primary").get_by_role("link")).to_have_text(
             ["Catalogue", "Matrix", "Reference problems", "Protocol", "Documentation"]
         )
-        page.get_by_label("Sort", exact=True).select_option("speed-cli")
-        # Only timings marked valid are published and sorted; cards without one keep their place.
+        page.get_by_label("Sort", exact=True).select_option("difference")
+        # The largest difference with any reference sorts from the largest; cards without one stay last.
         families = page.locator(".n4c-family").evaluate_all(
             """sections => sections.map(section =>
-                [...section.querySelectorAll('article[data-speed-cli]:not([data-speed-cli=""])')]
-                    .map(card => Number(card.dataset.speedCli)))"""
+                [...section.querySelectorAll('article[data-diff]:not([data-diff=""])')]
+                    .map(card => Number(card.dataset.diff)))"""
         )
-        for ratios in families:
-            assert ratios == sorted(ratios, reverse=True)
+        for differences in families:
+            assert differences == sorted(differences, reverse=True)
         page.get_by_role("searchbox", name="Search methods").fill("preprocessing.scatter.snv")
         card = page.locator('[data-algo="preprocessing.scatter.snv"]')
         expect(card).to_be_visible()

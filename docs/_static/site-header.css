@@ -1,0 +1,32 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+/* Top bar shared by every page of the site, standalone or Sphinx-generated.
+ * Sizes are in pixels and every inherited property is set here, so page styles
+ * (root font size, link colours, line height) cannot change it between pages. */
+.methods-header {
+  position: sticky; top: 0; z-index: 80; display: block; box-sizing: border-box; height: 59px; margin: 0; padding: 0; color: #0f172a;
+  background: rgb(255 255 255 / 94%); border: 0; border-bottom: 1px solid #e2e8f0; backdrop-filter: blur(14px);
+  font: 600 13.5px/18px Inter, system-ui, sans-serif; letter-spacing: normal; text-transform: none;
+}
+.methods-header *, .methods-header *::before, .methods-header *::after { box-sizing: border-box; }
+.methods-header-inner {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  max-width: 1330px; height: 58px; margin: 0 auto; padding: 0 30px;
+}
+.methods-header .methods-brand { display: inline-flex; flex: 0 0 auto; align-items: center; margin: 0; padding: 0; border: 0; background: none; }
+.methods-header .methods-brand img { display: block; width: auto; max-width: 185px; height: 38px; margin: 0; }
+.methods-header .methods-nav { display: flex; flex-wrap: nowrap; gap: 3px; justify-content: center; margin: 0; padding: 0; }
+.methods-header .methods-nav a, .methods-header a.methods-ecosystem {
+  display: inline-block; margin: 0; padding: 10px 10px; border-radius: 8px; color: #475569;
+  font: 600 13.5px/18px Inter, system-ui, sans-serif; text-decoration: none; white-space: nowrap;
+}
+.methods-header .methods-nav a:hover, .methods-header .methods-nav a[aria-current] { background: #e9f6f3; color: #0f766e; }
+.methods-header a.methods-ecosystem { border: 1px solid #e2e8f0; color: #0f172a; padding: 9px 10px; }
+.methods-header a.methods-ecosystem:hover { border-color: #0d9488; color: #0f766e; }
+.methods-header a:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+@media (max-width: 840px) {
+  .methods-header { position: relative; height: auto; }
+  .methods-header-inner { flex-wrap: wrap; gap: 3px 10px; height: auto; padding: 9px 16px; }
+  .methods-header .methods-nav { order: 3; width: 100%; flex-wrap: wrap; justify-content: flex-start; }
+  .methods-header .methods-brand img { height: 32px; }
+}

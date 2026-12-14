@@ -14,7 +14,6 @@ from anchored_campaign import (
     AUGMENTATION_SDK_TIMINGS,
     CANDIDATE_REPLAY,
     CLI_TIMINGS,
-    FAMILY_LABELS,
     FIXTURE_LABELS,
     FIXTURE_SETTINGS,
     OPERATOR_TIMING_FILES,
@@ -94,6 +93,7 @@ from comparison_standalone import (
     standalone_protocols,
 )
 from method_parity_protocols import protocol_sections, sdk_protocol_section
+from method_status import apply_statuses, drop_timings
 from sdk_campaign import load_companions
 
 from benchmarks.cross_binding.category_timing_receipts import (
@@ -761,7 +761,13 @@ def configure_comparison(app, docs):
             for card in cards:
                 if card["status"] != problems["methods"][card["id"]]["status"]:
                     raise ValueError(f"Method verdict differs from campaign for {card['id']}")
-            present_verdicts(cards)
+            apply_statuses(cards, anchor_details, problems["discrepancies"], {entry["id"]: entry for entry in register})
+            # Timings are not published: they are not reliable enough for a comparison.
+            drop_timings(anchor_details)
+            problem_context["method_statuses"] = {
+                card["id"]: {"status": card["status"], "label": card["status_label"], "note": card.get("status_note")}
+                for card in cards
+            }
             # Keep large per-cell descriptions out of the global Sphinx config.
             # Ordinary article pages only need the injected validation panel.
             families = catalog_families(cards)
@@ -798,36 +804,6 @@ def configure_comparison(app, docs):
             app.config.html_context["anchored_families"] = catalog_families(cards)
             app.config.html_context["anchored_columns"] = matrix_columns(cards)
         app.config.html_context["anchored_download"] = campaign.is_file() and campaign.suffix == ".gz"
-        progress = {}
-        for card in cards:
-            category = card["id"].partition(".")[0]
-            row = progress.setdefault(category, Counter())
-            row["fixtures"] += card["fixtures"]
-            if card["timing_review"] == "sampled":
-                detail = anchor_details[card["id"]]
-                row["sampled"] += 1
-                row["cli"] += card["scores"]["cli"]["timed"]
-                row["cli_reference_only"] += card["scores"]["cli"].get("reference_calls_only", 0)
-                row["sdk"] += card["scores"]["sdk"]["timed"]
-                row["sdk_reference_only"] += card["scores"]["sdk"].get("reference_calls_only", 0)
-                row["method"] += card["scores"]["sdk"].get("operator_timed", 0)
-                row["excluded"] += len(detail["timing_gaps"])
-                expected = {
-                    (run["mode"], run["fixture"]) for run in detail["rows"] if run["relation"] == "primary"
-                }
-                reported = {
-                    (mode, pair["fixture"])
-                    for mode in ("cli", "sdk") for pair in detail[f"{mode}_timing_pairs"]
-                }
-                reported.update(
-                    ("cli" if gap["profile"] == "CLI timing" else "sdk", gap["fixture"])
-                    for gap in detail["timing_gaps"]
-                )
-                row["pending"] += len(expected - reported)
-        app.config.html_context["timing_review_progress"] = [
-            (category, FAMILY_LABELS.get(category, category.replace("_", " ").capitalize()), timing)
-            for category, timing in sorted(progress.items()) if not cohort
-        ]
     direct_binding_gaps = {row["id"]: missing for group in inventory for row in group["rows"]
                            if (missing := native_binding_gaps(row))}
     if public_revision and direct_binding_gaps:
@@ -869,7 +845,8 @@ def configure_comparison(app, docs):
         digest.update(json.dumps(sorted(campaign_recipes)).encode())
         assets = digest.copy()
         for name in ("anchored-catalog.js", "campaign.css", "campaign-ui.js", "comparison.css",
-                     "fixture-labels.css", "fixture-labels.js", "method-results.js", "validation-matrix.js"):
+                     "fixture-labels.css", "fixture-labels.js", "method-matrix.js", "method-results.js",
+                     "validation-matrix.js"):
             assets.update((docs / "_static" / name).read_bytes())
         browser_bundle = package / "dist/browser/nirs4all-ui-browser.iife.js"
         if browser_bundle.is_file():
@@ -904,14 +881,6 @@ def configure_comparison(app, docs):
                     shutil.copyfile(path, out / "anchored-campaign" / path.name)
             if not cohort and replay_path.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
                 shutil.copyfile(replay_path, out / "anchored-campaign" / replay_path.name)
-            for name in (CLI_TIMINGS, SDK_TIMINGS, AUGMENTATION_SDK_TIMINGS, *OPERATOR_TIMING_FILES):
-                timing_path = docs / "benchmarks" / name
-                if not cohort and timing_path.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
-                    shutil.copyfile(timing_path, out / "anchored-campaign" / name)
-            for name, receipt in timing_reviews.items():
-                target = out / "anchored-campaign" / CATEGORY_TIMINGS / name
-                target.parent.mkdir(exist_ok=True)
-                target.write_bytes(receipt)
         stage_pipeline_preview(pipeline_preview, pipeline_entries, docs.parent, out, methods)
         from scripts.stage_qualified_site import SITE_SOURCE_RECEIPT
 

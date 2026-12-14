@@ -66,55 +66,51 @@ For 38 profiles a secondary control supplies a descriptive comparison.
 
 ## How verdicts are assigned
 
-The site publishes three verdicts.
+Every method shows one of four statuses. The same rule gives the status on the
+catalogue, the matrix, the method pages and the reference problems page. The rule
+considers every published reference of a method, main and secondary, in both
+comparison modes: a direct comparison with the standard C++ build, and n4m running
+inside the reference’s own language. Comparisons with n4m or the nirs4all SDK
+itself, and out-of-domain probes, do not count.
 
-- **Fail** follows any failed binding or build check, or any failed primary cell
-  without an applicable independent witness. An explanatory link alone cannot qualify it.
-- **Warning** takes precedence over a pass. VCA and lme4 retain bounded
-  optimizer warnings. A near-equal likelihood can hide different variance scores.
-- **Pass** requires at least two scored clean primary fixtures, including at least
-  one realistic NIRS case, and the required coverage. A fixture is counted by mode and
-  input digest. Clean means all scored primary fields pass or carry justified warnings.
-  Probe fixtures and measurement-only rows are excluded. A failed primary cell is
-  compatible with a pass only when a documented reference problem explains it and a
-  second published implementation or a control of at least 50 significant digits
-  corroborates the native result within budget. The cell and its delta stay visible
-  in the run details. Secondary differences never decide a verdict.
+A reference **agrees** with n4m when the largest difference is at most 1e-12, in
+absolute or relative terms. Discrete outputs, such as selected variables, classes,
+clusters or splits, must be identical.
 
-The [verdict implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/method_verdict.py)
-gives 267 passes and two warnings. The
-<a href="../divergence-register.html">reference problems</a> explain where published
-implementations differ from their papers.
+- **Pass**: n4m, with its paper defaults, agrees with every published reference.
+- **Pass, reference deviates**: n4m follows the paper. At least one package departs
+  from the paper for a documented reason, and an n4m package preset reproduces that
+  package exactly. The method’s note names the difference and the preset.
+- **Warning**: a difference larger than 1e-12 remains that n4m does not reproduce
+  exactly. Typical causes are a reference proven inaccurate by a high-precision
+  control, an optimizer that stops before the optimum, or rounding that grows with
+  the number of iterations. The method’s note gives the size of the difference,
+  its cause and which side is right.
+- **Fail**: a difference that nothing explains.
+
+A method whose largest displayed difference exceeds 1e-12 therefore never shows a
+plain Pass. A language binding or an optional build that differs from the standard
+C++ build also lowers the status. The current campaign gives 235 Pass, 3 Pass with
+a deviating reference, 31 Warning and no Fail.
+The [site rule](https://github.com/GBeurier/nirs4all-methods/blob/main/docs/_extras/method_status.py)
+is the written form of these definitions. The
+<a href="../divergence-register.html">reference problems</a> page lists the
+unexplained differences and, separately, the documented choices of each package.
 
 (how-to-read-the-tables)=
 ## Read the results
 
 A card shows a reference only when an independent published implementation exists.
 Original methods, and comparisons with n4m or the nirs4all SDK itself, show no
-reference, difference or timing. Δ is the mean for the named output and metric. Relative RMS
-is RMS of the difference divided by reference RMS. Mismatch fractions count
-disagreeing entries. The display uses fractions, so 0.01 means 1 percent.
-Near-zero references with undefined relative error are excluded from that mean.
-The recorded absolute difference remains available. The acceptance score uses
-the worst budget ratio. An average can hide a single failure.
+reference or difference. Δ is the largest difference with any published reference,
+for the named output. Relative RMS is the RMS of the difference divided by the
+reference RMS. Mismatch fractions count disagreeing entries, so 0.01 means 1 percent.
 
-Open a score to select CLI or n4a. Change the mode, implementation, metric or fixture
-to update the chart and comparison table together. The five-SDK table shows
-absolute catalogue times separately from the external reference comparisons.
-The matrix shows CLI then n4a in the reference columns. Each mark retains the
-raw result and links to the run details.
-
-### What the clocks measure
-
-Card ratios are geometric means of reference time divided by n4m time on matched
-pairs for the displayed reference. A timing is published only when its measurement
-is marked valid. The clocks are being remeasured, so every timing currently shows
-a dash.
-
-SDK operator and pipeline clocks are single paired observations. Operator time can
-include conversion, loading, setup or calibration. Pipeline time can also include
-process overhead and direct replay. Treat ratios as observations on this host.
-They do not estimate normalized throughput.
+Open a score to select the comparison mode. Change the mode, implementation, metric
+or fixture to update the chart and comparison table together. In the matrix, each
+reference has its own column, followed by one column per language and one per
+optional build. Hover a mark for the library, version, function and difference;
+click it to open the run details.
 
 ## Numerical acceptance
 

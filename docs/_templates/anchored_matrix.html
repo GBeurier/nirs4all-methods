@@ -3,6 +3,7 @@
 {% set styles = {'insufficient-evidence': 'na', 'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'gap': 'na', 'measured': 'scope', 'executed': 'anchor', 'unmeasured': 'na', 'pending': 'na', 'pending-requalification': 'na', 'none': 'na'} %}
 {% set marks = {'insufficient-evidence': '–', 'pass': '✓', 'warning': '!', 'fail': '×', 'gap': '–', 'measured': '◇', 'executed': '●', 'unmeasured': '·', 'pending': '…', 'pending-requalification': '…', 'none': '–'} %}
 {% set width = anchored_columns | sum(attribute='columns', start=[]) | length %}
+{% if sdk_campaign %}{% include 'method_matrix.html' %}{% else %}
 <section class="n4c-hero" aria-labelledby="matrix-title">
   <div>
     <h1 id="matrix-title">Validation matrix</h1>
@@ -14,26 +15,6 @@
     {% if anchored_download %}<li><a href="{{ pathto('_static/anchored-campaign/measurements.json.gz', 1) }}" download>Download measurements (JSON, gzip)</a></li>{% endif %}
   </ul>
 </section>
-{% if timing_review_progress %}
-<details class="n4c-definition" id="timing-review" open>
-  <summary>Timing review by category</summary>
-  <p>Sampled pairs reproduce the archived outputs and have recorded warm-up and measurement samples. Comparative ratios appear after review. Absolute clocks cover calls where the reference does different work.</p>
-  <div class="n4-validation-scroll" role="region" aria-label="Timing review" tabindex="0">
-    <table class="campaign-detail-table">
-      <thead><tr><th scope="col">Category</th><th scope="col">Scenarios</th><th scope="col">CLI pairs</th><th scope="col">n4a pipelines</th><th scope="col">n4a methods</th><th scope="col">Absolute clocks</th><th scope="col">Timing exclusions</th></tr></thead>
-      <tbody>{% for category, label, timing in timing_review_progress %}
-        <tr><th scope="row">
-          {% if timing.sampled and category == 'augmentation' %}<a href="{{ pathto('benchmarks/augmentation-timing-audit') }}">{{ label }}</a>
-          {% elif timing.sampled %}<a href="{{ pathto('_static/anchored-campaign/timing-reviews/' ~ category ~ '.json.gz', 1) }}" download>{{ label }}</a>
-          {% else %}{{ label }}{% endif %}
-        </th><td>{{ timing.fixtures }}</td>
-        {% if timing.sampled %}<td>{{ timing.cli }}</td><td>{{ timing.sdk }}</td><td>{{ timing.method }}</td><td>{% if timing.cli_reference_only or timing.sdk_reference_only %}{{ timing.cli_reference_only }} CLI · {{ timing.sdk_reference_only }} n4a{% else %}0{% endif %}</td><td>{{ timing.excluded }}{% if timing.pending %} · {{ timing.pending }} pending{% endif %}</td>
-        {% else %}<td colspan="5">Review pending</td>{% endif %}</tr>
-      {% endfor %}</tbody>
-    </table>
-  </div>
-</details>
-{% endif %}
 {{ filters.filter_panel('validation', anchored_catalog, anchored_families, 'validation-search', anchored_columns) }}
 <div class="n4c-legend n4-validation-legend" aria-label="Legend">
   {% for key in ('pass', 'warning', 'fail', 'measured', 'executed', 'unmeasured', 'none') %}<span><span class="n4-validation-led is-{{ styles[key] }}" aria-hidden="true">{{ marks[key] }}</span> {{ labels[key] }}</span>{% endfor %}
@@ -65,3 +46,4 @@
 <tbody data-flat hidden></tbody>
 </table></div>
 <div id="validation-tooltip" class="n4-validation-tooltip n4c-tip" role="tooltip" hidden></div>
+{% endif %}

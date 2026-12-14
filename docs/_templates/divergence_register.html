@@ -16,7 +16,7 @@
 {%- endmacro %}
 
 {% macro warning_icon() -%}
-<span class="rp-warning"><svg width="16" height="15" viewBox="0 0 16 15" aria-hidden="true"><path d="M8 1.2 15 13.8H1z" fill="currentColor"/><path d="M8 5.6v4M8 11.6v.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>Announced</span>
+<span class="rp-warning"><svg width="16" height="15" viewBox="0 0 16 15" aria-hidden="true"><circle cx="8" cy="7.5" r="6.8" fill="currentColor"/><path d="M8 6.6v4.2M8 4.2v.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>Documented choice</span>
 {%- endmacro %}
 
 {% macro options(entry) -%}
@@ -34,6 +34,8 @@
   <header class="n4c-card-head">
     <h3 class="n4c-card-title">{% if card.page %}<a href="{{ pathto('methods/' ~ card.page) }}">{{ card.name | e }}</a>{% else %}{{ card.name | e }}{% endif %}</h3>
     <span class="rp-family"><i class="n4mc-cat-dot" aria-hidden="true"></i>{{ card.family_label | e }}</span>
+    {% set state = (method_statuses or {}).get(card.method_id) %}
+    {% if state %}<span class="n4c-badge is-{{ state.status }} is-compact"{% if state.note %} tabindex="0" data-tip aria-label="{{ state.label | e }}. {{ state.note | e }}"{% endif %}><span aria-hidden="true">{{ '!' if state.status == 'warning' else ('×' if state.status == 'fail' else '✓') }}</span> {{ state.label | e }}</span>{% endif %}
   </header>
   <ul class="rp-refs">
   {% for ref in card.references %}{% set rid = ref.id | replace('.', '-') %}
@@ -57,7 +59,7 @@
       <dialog class="n4c-verdict-dialog rp-dialog" id="dialog-{{ rid }}" aria-labelledby="dialog-title-{{ rid }}">
         <form method="dialog" class="rp-dialog-close"><button type="submit" class="n4c-reset" aria-label="Close" autofocus>Close</button></form>
         <h2 id="dialog-title-{{ rid }}">{{ ref.package | e }} {{ ref.version | e }} · <code>{{ ref.function | e }}</code></h2>
-        <p class="rp-dialog-method">{{ card.name | e }} · {{ ref.language | e }} · {% if announced %}announced by the package{% else %}{{ risk_labels[ref.risk] | lower }}, not announced by the package{% endif %}</p>
+        <p class="rp-dialog-method">{{ card.name | e }} · {{ ref.language | e }} · {% if announced %}documented by the package{% else %}{{ risk_labels[ref.risk] | lower }}, not documented by the package{% endif %}</p>
         {% for entry in ref.entries %}
         <section class="rp-entry" id="{{ entry.id | e }}">
           <h3>{% if not announced %}{{ risk_icon(entry.risk) }} {% endif %}{{ entry.aspect | e | capitalize }}</h3>
@@ -92,12 +94,12 @@
 <section class="n4c-hero" aria-labelledby="problems-title">
   <div>
     <h1 id="problems-title">Reference problems</h1>
-    <p class="n4c-lead">Published packages do not always compute what the paper they cite describes. Each n4m method follows the paper by default and can reproduce most package behaviours with a documented option. <b>Scientific problems</b> are differences the package does not disclose. <b>Warnings</b> are deliberate departures that the package documents. Open <b>?</b> for the paper rule, the package behaviour, the measured effect and the n4m option that reproduces it.</p>
+    <p class="n4c-lead">Published packages do not always compute what the paper they cite describes. Each n4m method follows the paper by default and can reproduce most package behaviours with a documented option. <b>Scientific problems</b> are differences the package does not disclose. <b>Documented package choices</b>, further down, are legitimate departures that the package states in its documentation; they are not problems.</p>
   </div>
   <ul class="n4c-stats" aria-label="Totals">
     <li><strong>{{ problems.problem_count }}</strong> references with problems</li>
     <li><strong>{{ problems.risks.high }}</strong> high risk</li>
-    <li><strong>{{ problems.warning_count }}</strong> warnings</li>
+    <li><a href="#warnings"><strong>{{ problems.warning_count }}</strong> documented package choices</a></li>
     <li><strong>{{ problems.pairs | length }}</strong> reference disagreements</li>
   </ul>
 </section>
@@ -121,7 +123,7 @@
   <button type="button" class="n4c-reset" id="problems-reset" data-reset hidden>Reset filters</button>
 </div>
 <div class="n4c-filter-rows">
-  {% set total = problems.problem_count + problems.warning_count %}
+  {% set total = problems.problem_count %}
   {% call filters.row('problems', 'family', 'Family') %}
   {{ filters.chip('', 'All families', total, pressed=true) }}
   {% for family in problems.families %}{{ filters.chip(family.key, family.label, family.count, accent=family.accent) }}{% endfor %}
@@ -129,7 +131,6 @@
   {% call filters.row('problems', 'risk', 'Risk') %}
   {{ filters.chip('', 'All levels', total, pressed=true) }}
   {% for level in ('high', 'medium', 'low') %}{{ filters.chip(level, risk_labels[level], problems.risks[level], kind='risk-' ~ level) }}{% endfor %}
-  {{ filters.chip('announced', 'Announced (warning)', problems.warning_count, kind='risk-announced') }}
   {% endcall %}
   {% call filters.row('problems', 'language', 'Language') %}
   {{ filters.chip('', 'All languages', total, pressed=true) }}
@@ -137,9 +138,9 @@
   {% endcall %}
 </div>
 </div>
-<p id="problems-count" class="n4c-count" role="status">{{ total }} of {{ total }} references</p>
+<p id="problems-count" class="n4c-count" role="status">{{ total }} of {{ total }} references with problems</p>
 
-<section class="rp-section" id="scientific-problems" aria-labelledby="scientific-problems-title">
+<section class="rp-section" id="scientific-problems" data-rp-kind="problems" aria-labelledby="scientific-problems-title">
   <div class="rp-section-head">
     <h2 id="scientific-problems-title">Scientific problems</h2>
     <span class="rp-section-count" data-rp-count>{{ problems.problem_count }} references</span>
@@ -157,16 +158,16 @@
   <p class="rp-empty" data-rp-empty hidden>No scientific problem matches these filters.</p>
 </section>
 
-<section class="rp-section" id="warnings" aria-labelledby="warnings-title">
+<section class="rp-section" id="warnings" data-rp-kind="choices" aria-labelledby="warnings-title">
   <div class="rp-section-head">
-    <h2 id="warnings-title">Warnings</h2>
+    <h2 id="warnings-title">Documented package choices</h2>
     <span class="rp-section-count" data-rp-count>{{ problems.warning_count }} references</span>
   </div>
-  <p class="rp-section-lead">The package deliberately departs from the paper and documents it. Check that the package behaviour is the one you want.</p>
+  <p class="rp-section-lead">These packages deliberately do something other than the paper, and say so in their documentation. They are legitimate choices, not problems, and they are not counted above. n4m follows the paper by default; the options listed in each card reproduce the package.</p>
   <div class="n4c-cards rp-cards" data-rp-list>
     {% for card in problems.warnings %}{{ reference_card(card, true) }}{% endfor %}
   </div>
-  <p class="rp-empty" data-rp-empty hidden>No warning matches these filters.</p>
+  <p class="rp-empty" data-rp-empty hidden>No documented choice matches these filters.</p>
 </section>
 
 <section class="rp-section" id="between-references" aria-labelledby="between-references-title">
@@ -210,4 +211,5 @@
   {% endif %}
 </section>
 </div>
+<div id="n4c-tip" class="n4c-tip" role="tooltip" hidden></div>
 {% endblock %}

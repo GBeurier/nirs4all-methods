@@ -1,0 +1,68 @@
+{#- Campaign matrix: one row per method, its references, languages and builds. -#}
+{% import "campaign_filters.html" as filters with context %}
+{% set state_marks = {'pass': '✓', 'deviates': '✓', 'warning': '!', 'fail': '×', 'unmeasured': '·'} %}
+{% set state_names = {'pass': 'Same result within 1e-12', 'deviates': 'Documented departure, reproduced by a preset', 'warning': 'A difference remains', 'fail': 'Unexplained difference', 'unmeasured': 'Not measured'} %}
+{% set slots = anchored_catalog | map(attribute='reference_checks') | map('length') | max %}
+{% set sdk_columns = anchored_catalog[0].sdk_checks %}
+{% set build_columns = anchored_catalog[0].build_checks %}
+{% set languages = [('r', 'R'), ('python', 'Python'), ('matlab', 'MATLAB / Octave'), ('other', 'Other')] %}
+{% set statuses = anchored_catalog | map(attribute='status') | list %}
+<section class="n4c-hero" aria-labelledby="matrix-title">
+  <div>
+    <h1 id="matrix-title">Validation matrix</h1>
+    <p class="n4c-lead">One row per method. <b>References</b> has one column per published implementation of the method, the main one first: a mark tells whether n4m gives the same result, compared both directly and inside the reference’s own language. <b>Languages</b> tells whether each language gives exactly the native C++ result. <b>Builds</b> tells whether the optional accelerated builds give the standard build’s result. Hover a mark for the details, click it for every run, and click a column title to sort.</p>
+  </div>
+  <ul class="n4c-stats" aria-label="Campaign totals">
+    <li><strong>{{ anchored_catalog | length }}</strong> methods</li>
+    {% for key in ('pass', 'deviates', 'warning', 'fail') %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}<li><strong>{{ count }}</strong> {{ filters.verdict_labels[key] | lower }}</li>{% endif %}{% endfor %}
+    {% if anchored_download %}<li><a href="{{ pathto('_static/anchored-campaign/measurements.json.gz', 1) }}" download>Download measurements (JSON, gzip)</a></li>{% endif %}
+  </ul>
+</section>
+{% set column_sorts = [] %}
+{% for index in range(slots) %}{% set _ = column_sorts.append(('ref-' ~ (index + 1), 'ref-' ~ (index + 1), true)) %}{% endfor %}
+{% for column in sdk_columns %}{% set _ = column_sorts.append(('sdk-' ~ column.key, 'sdk' ~ column.key | capitalize, false)) %}{% endfor %}
+{% for column in build_columns %}{% set _ = column_sorts.append(('build-' ~ column.key, 'build' ~ column.key.split('-') | map('capitalize') | join, false)) %}{% endfor %}
+{{ filters.filter_panel('validation', anchored_catalog, anchored_families, 'validation-search', languages=languages, column_sorts=column_sorts) }}
+<div class="n4c-legend n4m-matrix-legend" aria-label="Legend">
+  {% for key in ('pass', 'deviates', 'warning', 'fail', 'unmeasured') %}<span><span class="n4m-mark is-{{ key }}" aria-hidden="true">{{ state_marks[key] }}</span> {{ state_names[key] }}</span>{% endfor %}
+  <a href="{{ pathto('benchmarks/protocol') }}#how-verdicts-are-assigned">How statuses are assigned</a>
+</div>
+<p id="validation-count" class="n4c-count" role="status">{{ anchored_catalog | length }} methods</p>
+<div class="n4m-matrix-scroll" role="region" aria-label="Validation matrix" tabindex="0">
+<table class="n4m-matrix" id="method-matrix" aria-label="Method validation matrix">
+<thead>
+<tr>
+  <th scope="col" rowspan="2" class="n4m-sticky"><button type="button" data-sort-key="name">Method</button></th>
+  <th scope="col" rowspan="2"><button type="button" data-sort-key="verdict">Status</button></th>
+  <th scope="colgroup" colspan="{{ slots }}" class="n4m-group-start">References</th>
+  <th scope="colgroup" colspan="{{ sdk_columns | length }}" class="n4m-group-start">Languages: same result as native C++</th>
+  <th scope="colgroup" colspan="{{ build_columns | length }}" class="n4m-group-start">Builds: same result as the standard build</th>
+</tr>
+<tr>
+  {% for index in range(slots) %}<th scope="col"{% if loop.first %} class="n4m-group-start"{% endif %}><button type="button" data-sort-key="ref-{{ index + 1 }}" title="Sort by the largest difference with reference {{ index + 1 }}">{{ 'Main' if loop.first else index + 1 }}</button></th>{% endfor %}
+  {% for column in sdk_columns %}<th scope="col"{% if loop.first %} class="n4m-group-start"{% endif %}><button type="button" data-sort-key="sdk-{{ column.key }}"><img class="n4mc-lang" src="{{ pathto('_static/comparison-ui/method-languages/' ~ column.key ~ '.svg', 1) }}" alt="" width="13" height="13"> {{ column.name }}</button></th>{% endfor %}
+  {% for column in build_columns %}<th scope="col"{% if loop.first %} class="n4m-group-start"{% endif %}><button type="button" data-sort-key="build-{{ column.key }}">{{ column.name | replace(' build', '') }}</button></th>{% endfor %}
+</tr>
+</thead>
+{% for family in anchored_families %}<tbody data-category="{{ family.key | e }}">
+<tr class="n4m-family" style="--n4mc-accent:{{ family.accent }}"><th scope="rowgroup" colspan="{{ 2 + slots + sdk_columns | length + build_columns | length }}"><span class="n4m-sticky-label"><i class="n4mc-cat-bar" aria-hidden="true"></i>{{ family.label | e }} <small data-family-count data-total="{{ family.methods | length }}">{{ family.methods | length }} methods</small></span></th></tr>
+{% for row in family.methods %}{% set details = row.details %}
+<tr data-method="{{ row.id | e }}" id="{{ row.id | e }}" {{ filters.item_data(row) }}
+  {% for check in row.reference_checks %}data-ref-{{ loop.index }}="{{ check.largest if check.largest is defined and check.comparisons else '' }}" {% endfor %}
+  {% for check in row.sdk_checks %}data-sdk-{{ check.key }}="{{ check.rank }}" {% endfor %}
+  {% for check in row.build_checks %}data-build-{{ check.key }}="{{ check.rank }}" {% endfor %}
+  data-search="{{ ([row.id, row.name, row.family_label, row.identity.fq_name] + row.reference_checks | map(attribute='full') | list + (['original'] if row.original else [])) | join(' ') | lower | e }}">
+<th scope="row" class="n4m-sticky"><a href="{{ row.documentation | e }}">{{ row.name | e }}</a><small>{{ row.identity.fq_name | e }}</small></th>
+<td>{% if row.status_note %}<span class="n4c-badge is-{{ row.status }} is-compact" tabindex="0" data-tip aria-label="{{ row.status_label | e }}. {{ row.status_note | e }}"><span aria-hidden="true">{{ state_marks[row.status] }}</span> {{ row.status_label }}</span>{% else %}<span class="n4c-badge is-{{ row.status }} is-compact"><span aria-hidden="true">{{ state_marks.get(row.status, '') }}</span> {{ row.status_label | default(row.status) }}</span>{% endif %}</td>
+{% if row.reference_checks %}
+{% for index in range(slots) %}{% set check = row.reference_checks[index] if index < row.reference_checks | length else none %}
+<td{% if loop.first %} class="n4m-group-start"{% endif %}>{% if check %}<a class="n4m-mark is-{{ check.state }}" href="{{ details | e }}" data-tip aria-label="{{ check.text | e }}">{% if check.icon %}<img class="n4mc-lang" src="{{ pathto('_static/comparison-ui/method-languages/' ~ check.icon ~ '.svg', 1) }}" alt="" width="12" height="12">{% endif %}<span aria-hidden="true">{{ state_marks[check.state] }}</span></a>{% endif %}</td>{% endfor %}
+{% else %}<td colspan="{{ slots }}" class="n4m-group-start n4m-original">Original method, no external reference</td>{% endif %}
+{% for check in row.sdk_checks %}<td{% if loop.first %} class="n4m-group-start"{% endif %}><a class="n4m-mark is-{{ check.state }}" href="{{ details | e }}" data-tip aria-label="{{ check.text | e }}"><span aria-hidden="true">{{ state_marks[check.state] }}</span></a></td>{% endfor %}
+{% for check in row.build_checks %}<td{% if loop.first %} class="n4m-group-start"{% endif %}><a class="n4m-mark is-{{ check.state }}" href="{{ details | e }}" data-tip aria-label="{{ check.text | e }}"><span aria-hidden="true">{{ state_marks[check.state] }}</span></a></td>{% endfor %}
+</tr>{% endfor %}</tbody>{% endfor %}
+<tbody data-flat hidden></tbody>
+</table></div>
+<p class="n4c-empty" id="matrix-empty" hidden>No method matches these filters. <button type="button" class="n4c-reset" data-reset>Reset filters</button></p>
+<div id="n4c-tip" class="n4c-tip" role="tooltip" hidden></div>
+<script src="{{ pathto('_static/method-matrix.js', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}" defer></script>

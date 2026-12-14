@@ -180,7 +180,8 @@ def problem_page(entries: list[dict], index: dict, methods: dict, cells: dict | 
                           "count": 0, "pairs": []})
     pairs.sort(key=lambda pair: pair["name"].casefold())
     result["pairs"] = pairs
-    all_refs = [ref for name in ("problems", "warnings") for card in result[name] for ref in card["references"]]
+    # Documented package choices are not problems: the filter counts cover the problems only.
+    all_refs = [ref for card in result["problems"] for ref in card["references"]]
     result["families"] = [
         {"key": family, "label": FAMILY_LABELS.get(family, family.replace("_", " ").capitalize()),
          "accent": accents[family],

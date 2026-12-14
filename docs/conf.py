@@ -119,7 +119,7 @@ html_theme_options = {
 html_sidebars = {"**": ["sidebar/scroll-start.html", "sidebar/search.html",
                         "site_sidebar.html", "sidebar/scroll-end.html"]}
 html_static_path = ["_static"]
-html_css_files = ["site.css"]
+html_css_files = ["site-header.css", "site.css"]
 
 html_js_files = [
     "tab-combo.js",

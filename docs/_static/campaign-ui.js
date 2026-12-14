@@ -63,14 +63,15 @@ window.n4cToggleFilter = group => {
 };
 
 /* Shared hover and focus tooltip for the campaign pages.
- * A trigger carries data-tip and aria-describedby pointing to hidden text, so assistive
- * technology reads the same description without the visual tooltip. */
+ * A trigger carries data-tip and either aria-describedby pointing to hidden text or its own
+ * aria-label, so assistive technology reads the same description without the visual tooltip. */
 (() => {
     const tip = document.getElementById("n4c-tip");
     if (!tip) return;
     let active;
     let dismiss;
     function text(trigger) {
+        if (!trigger.hasAttribute("aria-describedby")) return trigger.getAttribute("aria-label") || "";
         return (trigger.getAttribute("aria-describedby") || "").split(/\s+/)
             .map(id => document.getElementById(id))
             .filter(node => node && node !== tip)
@@ -128,8 +129,9 @@ window.n4cToggleFilter = group => {
 
 /* Shared search, chip filters, sort and URL state of the catalogue and the matrix.
  * The panel holds the controls; `update` runs after each change. Items carry the
- * data-name, data-family, data-verdict, data-reference, data-speed-* and data-diff-*
- * keys, and data-search for the free-text search. */
+ * data-name, data-family, data-verdict, data-reference, data-language and data-diff
+ * keys, and data-search for the free-text search. A sort option names its numeric
+ * field in data-field. */
 window.n4cCampaignFilters = (panel, update) => {
     const search = panel.querySelector('input[type="search"]');
     const sort = panel.querySelector("[data-sort]");
@@ -139,12 +141,10 @@ window.n4cCampaignFilters = (panel, update) => {
     const groups = [...panel.querySelectorAll("[data-filter]")];
     const filters = Object.fromEntries(groups.map(group => [group.dataset.filter, window.n4cButtonFilter(group)]));
     const itemFilters = groups.filter(group => group.dataset.filterScope !== "columns").map(group => group.dataset.filter);
-    const numeric = { "speed-cli": "speedCli", "speed-sdk": "speedSdk", "diff-cli": "diffCli", "diff-sdk": "diffSdk" };
     const verdictOrder = { fail: 0, warning: 1, gap: 2, "pending-requalification": 2,
-        "insufficient-evidence": 2, pass: 4 };
-    // Time ratios read best from the largest; every other order starts ascending.
+        "insufficient-evidence": 2, deviates: 3, pass: 4 };
     const option = () => sort.selectedOptions[0]?.dataset || {};
-    const defaultDescending = () => sort.value.startsWith("speed-") || option().descending === "true";
+    const defaultDescending = () => option().descending === "true";
     let descending = false;
     let grouped = true;
 
@@ -205,7 +205,7 @@ window.n4cCampaignFilters = (panel, update) => {
             if (sort.value === "verdict") {
                 return sign * (verdictOrder[a.dataset.verdict] - verdictOrder[b.dataset.verdict]) || byName;
             }
-            const field = numeric[sort.value] || option().field;
+            const field = option().field;
             if (!field) return sign * byName;
             const left = parseFloat(a.dataset[field]);
             const right = parseFloat(b.dataset[field]);
@@ -213,9 +213,6 @@ window.n4cCampaignFilters = (panel, update) => {
             const hasRight = Number.isFinite(right);
             // Methods without a value stay last in both directions.
             if (hasLeft !== hasRight) return hasLeft ? -1 : 1;
-            if (hasLeft && sort.value === "speed-sdk" && a.dataset.sdkClock !== b.dataset.sdkClock) {
-                return a.dataset.sdkClock === "operator" ? -1 : 1;
-            }
             return hasLeft && left !== right ? sign * (left - right) : byName;
         },
         clear() {

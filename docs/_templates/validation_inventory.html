@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="{{ pathto('_static/campaign.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">{% endif %}
 {% if anchored_catalog %}<script src="{{ pathto('_static/campaign-ui.js', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}" defer></script>{% endif %}
 <script src="{{ pathto('_static/validation-matrix.js', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}" defer></script>
-{% if not inline %}<link rel="stylesheet" href="{{ pathto('_static/site.css', 1) }}">{% endif %}
+{% if not inline %}<link rel="stylesheet" href="{{ pathto('_static/site-header.css', 1) }}"><link rel="stylesheet" href="{{ pathto('_static/site.css', 1) }}">{% endif %}
 </head><body>
 {% set nav_active = 'validation' %}{% include 'site_header.html' %}
 <main class="shell n4-validation">

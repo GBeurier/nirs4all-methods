@@ -143,27 +143,33 @@ def check_unified_filters(page, published, method_count):
 
     page.goto(f"{published}/")
     catalogue = filter_groups(page, "catalog")
-    assert [label for label, _ in catalogue] == ["Family", "Verdict", "Reference"]
+    assert [label for label, _ in catalogue] == ["Family", "Status", "Reference"]
     # Only the sort order is a list box; every filter is a chip.
     expect(page.get_by_role("combobox")).to_have_count(1)
-    # Three published verdicts: a pass explained by a reference problem is a pass.
-    assert dict(catalogue)["Verdict"] == ["", "pass", "warning", "fail"]
+    # Four statuses, from one written rule (docs/_extras/method_status.py).
+    assert dict(catalogue)["Status"] == ["", "pass", "deviates", "warning", "fail"]
     expect(page.locator("body")).not_to_contain_text("witnessed discrepancy")
-    # No measurement is marked timing_valid yet, so every mode shows one dash.
-    ratios = page.locator("#method-comparison .n4c-time").all_text_contents()
-    assert ratios and {" ".join(value.split()) for value in ratios} == {"Time ratio —"}
+    # No timing is published anywhere: no ratio, clock, sort key or legend.
+    expect(page.locator(".n4c-time, .n4c-hourglass, [data-speed-cli], [data-sdk-clock]")).to_have_count(0)
+    expect(page.locator("#catalog-sort option")).to_have_text(["Name", "Status", "Largest difference"])
+    expect(page.locator("body")).not_to_contain_text("Time ratio")
     # The nirs4all SDK and n4m are never shown as a reference, and original methods show none.
     references = page.locator("#method-comparison .n4c-ident.is-ref").all_text_contents()
     assert references and not any(re.search(r"nirs4all|\bn4m\b", value) for value in references)
-    expect(page.locator('#method-comparison article[data-reference="original"]:not(:has(.is-ref)) .n4c-modes')).to_have_count(0)
+    expect(page.locator('#method-comparison article[data-reference="original"] .n4c-ident.is-ref')).to_have_count(0)
     cards = page.locator("#method-comparison article[data-algo]")
-    verdicts = page.get_by_role("group", name="Verdict", exact=True)
+    # The "?" explains every status except a plain Pass.
+    expect(page.locator('#method-comparison article[data-verdict="pass"] button[data-verdict-dialog]')).to_have_count(0)
+    explained = page.locator('#method-comparison article:not([data-verdict="pass"])')
+    expect(explained.locator("button[data-verdict-dialog]")).to_have_count(explained.count())
+    verdicts = page.get_by_role("group", name="Status", exact=True)
     warnings = page.locator('#method-comparison article[data-verdict="warning"]').count()
+    assert warnings
     warning = verdicts.get_by_role("button", name=f"Warning {warnings}")
     warning.focus()
     page.keyboard.press("Space")
     expect(warning).to_have_attribute("aria-pressed", "true")
-    expect(verdicts.get_by_role("button", name=re.compile("^All verdicts"))).to_have_attribute("aria-pressed", "false")
+    expect(verdicts.get_by_role("button", name=re.compile("^All statuses"))).to_have_attribute("aria-pressed", "false")
     expect(cards.filter(visible=True)).to_have_count(warnings)
     expect(page).to_have_url(re.compile(r"[?&]verdict=warning(&|$)"))
     page.keyboard.press("Enter")
@@ -179,24 +185,21 @@ def check_unified_filters(page, published, method_count):
     expect(reset).to_be_hidden()
     expect(cards.filter(visible=True)).to_have_count(method_count)
 
-    # Time ratios start from the largest once valid timings are published;
-    # the direction toggles and persists in the URL.
+    # The largest difference sorts from the largest; the direction toggles and persists in the URL.
     direction = page.get_by_role("group", name="Sort direction")
     ascending = direction.get_by_role("button", name="Ascending")
     descending = direction.get_by_role("button", name="Descending")
-    page.get_by_label("Sort", exact=True).select_option("speed-cli")
+    page.get_by_label("Sort", exact=True).select_option("difference")
     expect(descending).to_have_attribute("aria-pressed", "true")
-    ratios = """sections => sections.map(section =>
-        [...section.querySelectorAll('article[data-speed-cli]:not([data-speed-cli=""])')]
-            .map(card => Number(card.dataset.speedCli)))"""
-    for values in page.locator(".n4c-family").evaluate_all(ratios):
+    differences = """sections => sections.map(section =>
+        [...section.querySelectorAll('article[data-diff]:not([data-diff=""])')].map(card => Number(card.dataset.diff)))"""
+    for values in page.locator(".n4c-family").evaluate_all(differences):
         assert values == sorted(values, reverse=True)
     ascending.click()
     expect(ascending).to_have_attribute("aria-pressed", "true")
-    expect(descending).to_have_attribute("aria-pressed", "false")
-    for values in page.locator(".n4c-family").evaluate_all(ratios):
+    for values in page.locator(".n4c-family").evaluate_all(differences):
         assert values == sorted(values)
-    for state in ("sort=speed-cli", "direction=asc"):
+    for state in ("sort=difference", "direction=asc"):
         expect(page).to_have_url(re.compile(rf"[?&]{state}(&|$)"))
     page.reload()
     expect(ascending).to_have_attribute("aria-pressed", "true")
@@ -209,60 +212,112 @@ def check_unified_filters(page, published, method_count):
     reset.click()
     expect(page.locator("#catalog-flat")).to_be_hidden()
 
-    # The matrix has the same groups, chips and controls, plus the backend columns.
+    # The matrix shares the groups and adds the reference language.
     page.goto(f"{published}/validation.html")
     matrix = filter_groups(page, "validation")
     assert matrix[:3] == catalogue
-    assert matrix[3][0] == "Backend"
-    assert {"cli", "rust", "python", "r", "wasm", "octave"} <= set(matrix[3][1])
+    assert matrix[3][0] == "Reference language"
+    assert {"r", "python", "matlab"} <= set(matrix[3][1])
     expect(page.get_by_role("combobox")).to_have_count(1)
     table = page.get_by_role("table", name="Method validation matrix")
-    for group in ("Primary reference", "In-n4a runs vs direct C++"):
+    for group in ("References", "Languages: same result as native C++", "Builds: same result as the standard build"):
         expect(table.get_by_role("columnheader", name=group, exact=True)).to_be_visible()
-    sdk_names = ["Rust/Core", "Python", "R", "WASM", "Octave"]
-    for name in sdk_names:
-        expect(table.locator(f'thead abbr[title^="n4a · {name} SDK versus"]')).to_have_count(1)
-        expect(table.locator(f'thead abbr[title^="n4a · the {name} SDK pipeline"]')).to_have_count(1)
-    # Each method shows its in-n4a run in every SDK, and its reference only in the SDK that hosts it.
-    runs = table.locator('tbody [aria-label^="n4a · the "]')
-    expect(runs).to_have_count(5 * method_count)
+    for name in ("Rust", "Python", "R", "WASM", "Octave", "BLAS", "OpenMP", "BLAS + OpenMP", "CUDA"):
+        expect(table.locator("thead tr:last-child").get_by_role("button", name=name, exact=True)).to_have_count(1)
+    expect(page.locator("main")).not_to_contain_text(re.compile(r"Portable|Primary reference|\d SDKs"))
+    # The method column stays in view while the table scrolls sideways.
+    assert table.locator("tbody th.n4m-sticky").first.evaluate("cell => getComputedStyle(cell).position") == "sticky"
+    # Each reference cell names the library and its difference; an original method has no reference cell.
     airpls = table.locator('tr[data-method="preprocessing.baselines.airpls"]')
-    expect(airpls.locator('[aria-label^="n4a · Octave SDK versus"]')).to_have_attribute("data-measurement", "sdk/primary")
-    expect(airpls.locator('[aria-label^="n4a · Python SDK versus"]')).to_have_attribute(
-        "aria-label", re.compile("No reference in this SDK$"))
-    expect(airpls.locator('[aria-label^="n4a · the Octave SDK pipeline"]')).to_have_attribute(
-        "aria-label", re.compile("Pass$"))
-    airpls.locator('[aria-label^="n4a · the Octave SDK pipeline"]').hover()
-    expect(page.locator("#validation-tooltip")).to_contain_text("reproduce the direct portable C++ output")
+    expect(airpls.locator(".n4c-badge")).to_contain_text("Warning")
+    main = airpls.locator("td a.n4m-mark").first
+    main.hover()
+    expect(page.locator("#n4c-tip")).to_contain_text(re.compile(r"airPLS.*largest difference", re.S | re.I))
+    original = table.locator('tr[data-reference="original"]').first
+    expect(original.locator(".n4m-original")).to_have_text("Original method, no external reference")
+    expect(original.locator("td.n4m-original ~ td a.n4m-mark")).to_have_count(9)
+    # Clicking a mark opens the run details of the method.
+    with page.expect_navigation():
+        main.click()
+    expect(page).to_have_url(re.compile(r"method-results\.html\?method=preprocessing\.baselines\.airpls"))
+    page.go_back()
 
-    backends = page.get_by_role("group", name="Backend", exact=True)
-    backends.get_by_role("button", name="Python", exact=True).click()
-    expect(table.locator('thead th[data-backends="cli blas-on"]')).to_be_hidden()
-    expect(table.locator('thead th[data-backends="python"]').first).to_be_visible()
-    expect(table.get_by_role("columnheader", name="Primary reference", exact=True)).to_have_attribute("colspan", "1")
-    visible = table.locator("thead tr:last-child th:visible").count()
-    assert airpls.locator("td:visible").count() == 2 + visible
-    page.get_by_role("group", name="Verdict", exact=True).get_by_role("button", name=re.compile("^Warning")).click()
+    table.get_by_role("button", name="Status", exact=True).click()
+    expect(table.locator("th[aria-sort]")).to_have_count(1)
+    expect(page).to_have_url(re.compile(r"[?&]sort=verdict(&|$)"))
+    page.get_by_role("group", name="Status", exact=True).get_by_role("button", name=re.compile("^Warning")).click()
     expect(table.locator("tr[data-method]:visible")).to_have_count(warnings)
     page.reload()
-    expect(backends.get_by_role("button", name="Python", exact=True)).to_have_attribute("aria-pressed", "true")
     expect(table.locator("tr[data-method]:visible")).to_have_count(warnings)
     page.locator("#validation-reset").click()
     expect(table.locator("tr[data-method]:visible")).to_have_count(method_count)
-    expect(table.locator('thead th[data-backends="cli blas-on"]')).to_be_visible()
+    page.get_by_role("group", name="Reference language", exact=True).get_by_role("button", name=re.compile("^R ")).click()
+    languages = table.locator("tr[data-method]:visible").evaluate_all("rows => rows.map(row => row.dataset.language)")
+    assert languages and all("r" in value.split() for value in languages)
+    page.locator("#validation-reset").click()
 
     page.get_by_role("button", name="Group by method family").click()
-    page.get_by_label("Sort", exact=True).select_option("verdict")
+    table.get_by_role("button", name="Main", exact=True).click()
     flat = table.locator("tbody[data-flat] tr[data-method]")
     expect(flat).to_have_count(method_count)
-    first = flat.evaluate_all("rows => rows.map(row => row.dataset.verdict)")
-    assert first[:warnings] == ["warning"] * warnings
-    page.get_by_role("group", name="Sort direction").get_by_role("button", name="Descending").click()
-    last = flat.evaluate_all("rows => rows.map(row => row.dataset.verdict)")
-    assert last[-warnings:] == ["warning"] * warnings
-    for state in ("sort=verdict", "direction=desc", "group=flat"):
+    values = [float(value) for value in flat.evaluate_all("rows => rows.map(row => row.dataset['ref-1'])") if value]
+    assert values == sorted(values, reverse=True)
+    for state in ("sort=ref-1", "group=flat"):
         expect(page).to_have_url(re.compile(rf"[?&]{state}(&|$)"))
     page.locator("#validation-reset").click()
+
+
+TOP_BAR_PAGES = ("", "validation.html", "divergence-register.html", "benchmarks/protocol.html", "about.html",
+                 "methods/pp_snv.html", "method-results.html?method=preprocessing.scatter.snv", "developer.html")
+
+
+def test_top_bar_is_identical_on_every_page(published):
+    """Same markup, boxes and styles of the top bar on every kind of page; only the current section differs."""
+    from playwright.sync_api import sync_playwright
+
+    probe = """() => {
+        const bar = document.querySelector("body header.methods-header");
+        const parts = [bar, bar.querySelector(".methods-header-inner"), bar.querySelector(".methods-brand img"),
+                       ...bar.querySelectorAll(".methods-nav a"), bar.querySelector(".methods-ecosystem")];
+        const box = node => { const r = node.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); };
+        const style = (node, current) => { const c = getComputedStyle(node);
+            return [c.fontFamily, c.fontSize, c.fontWeight, c.lineHeight, c.padding, c.margin, c.borderRadius,
+                    current ? "current" : c.color, current ? "current" : c.backgroundColor]; };
+        return {
+            markup: bar.outerHTML.replace(/ aria-current="[a-z]+"/g, "").replace(/(href|src)="[^"]*"/g, ""),
+            boxes: parts.map(box),
+            styles: parts.map(node => style(node, node.hasAttribute("aria-current"))),
+            current: [...bar.querySelectorAll(".methods-nav a[aria-current]")].map(node => {
+                const c = getComputedStyle(node); return [node.textContent, c.color, c.backgroundColor]; }),
+        };
+    }"""
+    with sync_playwright() as runtime:
+        browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        try:
+            bars = {}
+            for path in TOP_BAR_PAGES:
+                response = page.goto(f"{published}/{path}")
+                if not response.ok:
+                    pytest.skip(f"The served snapshot has no {path}")
+                page.evaluate("document.fonts.ready")
+                bars[path] = page.evaluate(probe)
+        finally:
+            browser.close()
+    first = bars[""]
+    for path, bar in bars.items():
+        assert bar["markup"] == first["markup"], path
+        assert bar["boxes"] == first["boxes"], path
+        # The colours of the current link are compared separately below.
+        for index, (style, reference) in enumerate(zip(bar["styles"], first["styles"], strict=True)):
+            if "current" in style or "current" in reference:
+                style, reference = style[:-2], reference[:-2]
+            assert style == reference, (path, index)
+        # Exactly one section is current, with the same active style everywhere.
+        assert len(bar["current"]) == 1, path
+        assert bar["current"][0][1:] == first["current"][0][1:], path
+    assert [bars[path]["current"][0][0] for path in TOP_BAR_PAGES] == [
+        "Catalogue", "Matrix", "Reference problems", "Protocol", "Documentation", "Catalogue", "Catalogue", "Documentation"]
 
 
 def check_campaign_pages(page, published):
@@ -595,7 +650,7 @@ def check_recipe_downloads(page, published):
 
 
 def test_reference_problems_page(published):
-    """Two catalogue-style tables, shared filters, risk sort and per-reference details."""
+    """Scientific problems, then documented package choices outside the problem counts."""
     from playwright.sync_api import expect, sync_playwright
 
     with urlopen(f"{published}/divergence-register.html") as response:
@@ -620,14 +675,20 @@ def test_reference_problems_page(published):
         try:
             page.goto(f"{published}/divergence-register.html")
             status = page.locator("#problems-count")
-            expect(status).to_have_text(f"{len(references)} of {len(references)} references")
+            expect(status).to_have_text(f"{problems} of {problems} references with problems")
             problem_rows = page.locator("#scientific-problems [data-rp-ref]")
             warning_rows = page.locator("#warnings [data-rp-ref]")
             expect(problem_rows).to_have_count(problems)
             expect(warning_rows).to_have_count(len(references) - problems)
+            # Documented package choices sit below the problems and stay out of their counts.
+            expect(page.get_by_role("heading", name="Documented package choices")).to_be_visible()
+            assert page.evaluate("""() => document.querySelector('#scientific-problems')
+                .compareDocumentPosition(document.querySelector('#warnings')) & Node.DOCUMENT_POSITION_FOLLOWING""")
             assert {row for row in warning_rows.evaluate_all("rows => rows.map(row => row.dataset.risk)")} == {"announced"}
             assert not page.locator("#warnings .rp-risk").count()
-            assert filter_groups(page, "problems")[1] == ["Risk", ["", "high", "medium", "low", "announced"]]
+            assert filter_groups(page, "problems")[1] == ["Risk", ["", "high", "medium", "low"]]
+            # Each card carries the method status of the site rule.
+            expect(page.locator("#scientific-problems [data-rp-card] .n4c-badge").first).to_be_visible()
             assert [label for label, _ in filter_groups(page, "problems")] == ["Family", "Risk", "Language"]
             expect(page.get_by_role("heading", name="Disagreements between references")).to_be_visible()
 
@@ -644,7 +705,7 @@ def test_reference_problems_page(published):
             page.reload()
             expect(page.locator("#problems-language button[data-value='r']")).to_have_attribute("aria-pressed", "true")
             page.locator("#problems-reset").click()
-            expect(status).to_have_text(f"{len(references)} of {len(references)} references")
+            expect(status).to_have_text(f"{problems} of {problems} references with problems")
             expect(page.locator("#problems-reset")).to_be_hidden()
 
             page.get_by_label("Sort", exact=True).select_option("risk")

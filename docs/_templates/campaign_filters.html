@@ -1,21 +1,17 @@
 {#- Shared filters of the catalogue and the matrix: same controls, order, labels and URL state. -#}
-{% set verdict_labels = {'pass': 'Pass', 'insufficient-evidence': 'Insufficient evidence', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'pending-requalification': 'Pending requalification'} %}
-{% set verdict_marks = {'pass': '✓', 'insufficient-evidence': '–', 'warning': '!', 'fail': '×', 'gap': '–', 'pending-requalification': '…'} %}
-{#- Three published verdicts; other states only appear while a method has one. -#}
-{% set verdict_order = ('pass', 'warning', 'fail', 'insufficient-evidence', 'gap', 'pending-requalification') %}
+{% set verdict_labels = {'pass': 'Pass', 'deviates': 'Pass, reference deviates', 'insufficient-evidence': 'Insufficient evidence', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'pending-requalification': 'Pending requalification'} %}
+{% set verdict_marks = {'pass': '✓', 'deviates': '✓', 'insufficient-evidence': '–', 'warning': '!', 'fail': '×', 'gap': '–', 'pending-requalification': '…'} %}
+{#- Four published statuses (see method_status.py); other states only appear while a method has one. -#}
+{% set verdict_order = ('pass', 'deviates', 'warning', 'fail', 'insufficient-evidence', 'gap', 'pending-requalification') %}
 
 {% macro reference_kind(method) -%}
-{{ 'external' if method.reference and not (sdk_campaign and method.original) else ('original' if method.original else 'pending') }}
+{{ 'original' if method.original else ('external' if method.reference or method.reference_checks else 'pending') }}
 {%- endmacro %}
 
 {#- Sort and filter keys, identical on a catalogue card and a matrix row. -#}
 {% macro item_data(method) -%}
-data-name="{{ method.name | lower | e }}" data-family="{{ method.family | e }}" data-verdict="{{ method.status }}" data-reference="{{ reference_kind(method) }}"
-    data-speed-cli="{{ method.scores.cli.speed_ratio if method.scores.cli.speed_ratio is not none else '' }}"
-    data-speed-sdk="{{ method.scores.sdk.operator_speed_ratio | default(method.scores.sdk.speed_ratio or '') }}"
-    data-sdk-clock="{{ 'operator' if method.scores.sdk.operator_speed_ratio is defined else 'pipeline' }}"
-    data-diff-cli="{{ method.scores.cli.relative_value if method.scores.cli.relative_value is not none else (method.scores.cli.delta_value if method.scores.cli.delta_value is not none else '') }}"
-    data-diff-sdk="{{ method.scores.sdk.relative_value if method.scores.sdk.relative_value is not none else (method.scores.sdk.delta_value if method.scores.sdk.delta_value is not none else '') }}"
+data-name="{{ method.name | lower | e }}" data-family="{{ method.family | e }}" data-verdict="{{ method.status }}" data-reference="{{ reference_kind(method) }}" data-language="{{ (method.reference_languages or ()) | join(' ') }}"
+    data-diff="{{ method.largest_value if method.largest_value is defined and method.largest_value is not none else '' }}"
 {%- endmacro %}
 
 {% macro chip(value, label, count=none, accent=none, mark=none, icon=none, pressed=false, kind=none) -%}
@@ -31,10 +27,10 @@ data-name="{{ method.name | lower | e }}" data-family="{{ method.family | e }}" 
 {%- endmacro %}
 
 {#- prefix names the element ids; columns adds the matrix backend group. -#}
-{% macro filter_panel(prefix, cards, families, search_id, columns=none) %}
+{% macro filter_panel(prefix, cards, families, search_id, columns=none, languages=none, column_sorts=()) %}
 {% set statuses = cards | map(attribute='status') | list %}
-{% set originals = cards | selectattr('original') | list | length if sdk_campaign else cards | selectattr('original') | rejectattr('reference') | list | length %}
-{% set referenced = cards | length - originals if sdk_campaign else cards | selectattr('reference') | list | length %}
+{% set originals = cards | selectattr('original') | list | length %}
+{% set referenced = cards | rejectattr('original') | list | length if sdk_campaign else cards | selectattr('reference') | list | length %}
 {% set pending_references = cards | length - referenced - originals %}
 <div class="n4c-filter-panel" id="{{ prefix }}-filters" data-campaign-filters>
 <div class="n4c-toolbar" role="search" aria-label="Filter methods">
@@ -42,9 +38,10 @@ data-name="{{ method.name | lower | e }}" data-family="{{ method.family | e }}" 
     <input type="search" id="{{ search_id }}" placeholder="Search {{ cards | length }} methods, n4m names or references — press /" autocomplete="off"></label>
   <div class="n4c-sort-controls">
     <label>Sort <select id="{{ prefix }}-sort" aria-label="Sort" data-sort>
-      <option value="name">Name</option><option value="verdict">Verdict</option>
-      <option value="speed-cli">CLI time ratio</option><option value="speed-sdk">n4a time ratio</option>
-      <option value="diff-cli">CLI difference</option><option value="diff-sdk">n4a difference</option>
+      <option value="name">Name</option><option value="verdict">Status</option>
+      {#- Column titles of the matrix sort by these keys. -#}
+      {% for value, field, descending in column_sorts %}<option value="{{ value }}" data-field="{{ field }}"{% if descending %} data-descending="true"{% endif %} hidden>{{ value }}</option>{% endfor %}
+      <option value="difference" data-field="diff" data-descending="true">Largest difference</option>
     </select></label>
     <div class="n4c-segmented" id="{{ prefix }}-direction" role="group" aria-label="Sort direction" data-direction>
       <button type="button" data-value="asc" aria-pressed="true"><span aria-hidden="true">↑</span> Ascending</button>
@@ -61,16 +58,20 @@ data-name="{{ method.name | lower | e }}" data-family="{{ method.family | e }}" 
   {{ chip('', 'All families', cards | length, pressed=true) }}
   {% for family in families %}{{ chip(family.key, family.label, family.methods | length, accent=family.accent) }}{% endfor %}
   {% endcall %}
-  {% call row(prefix, 'verdict', 'Verdict') %}
-  {{ chip('', 'All verdicts', cards | length, pressed=true) }}
-  {% for key in verdict_order %}{% set count = statuses | select('equalto', key) | list | length %}{% if count or key in ('pass', 'warning', 'fail') %}{{ chip(key, verdict_labels[key], count, mark=verdict_marks[key], kind=key) }}{% endif %}{% endfor %}
+  {% call row(prefix, 'verdict', 'Status') %}
+  {{ chip('', 'All statuses', cards | length, pressed=true) }}
+  {% for key in verdict_order %}{% set count = statuses | select('equalto', key) | list | length %}{% if count or key in ('pass', 'deviates', 'warning', 'fail') %}{{ chip(key, verdict_labels[key], count, mark=verdict_marks[key], kind=key) }}{% endif %}{% endfor %}
   {% endcall %}
   {% call row(prefix, 'reference', 'Reference') %}
   {{ chip('', 'Any reference', cards | length, pressed=true) }}
-  {% if referenced %}{{ chip('external', 'Primary reference', referenced) }}{% endif %}
+  {% if referenced %}{{ chip('external', 'External reference', referenced) }}{% endif %}
   {% if originals %}{{ chip('original', 'Original (no external reference)', originals) }}{% endif %}
   {% if pending_references %}{{ chip('pending', 'Reference pending', pending_references) }}{% endif %}
   {% endcall %}
+  {% if languages %}{% call row(prefix, 'language', 'Reference language') %}
+  {{ chip('', 'All languages', cards | length, pressed=true) }}
+  {% for key, label in languages %}{% set ns = namespace(count=0) %}{% for card in cards %}{% if key in (card.reference_languages or ()) %}{% set ns.count = ns.count + 1 %}{% endif %}{% endfor %}{% set count = ns.count %}{% if count %}{{ chip(key, label, count, icon={'r': 'r', 'python': 'python', 'matlab': 'matlab'}.get(key), accent=none if key != 'other' else '#475569') }}{% endif %}{% endfor %}
+  {% endcall %}{% endif %}
   {% if columns %}{% call row(prefix, 'backend', 'Backend') %}
   {{ chip('', 'All backends', pressed=true) }}
   {% set seen = [] %}{% for group in columns %}{% for key, label in group.backends or () %}{% if key not in seen %}{% set _ = seen.append(key) %}
