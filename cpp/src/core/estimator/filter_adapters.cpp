@@ -376,7 +376,16 @@ std::unique_ptr<Adapter> make_filter_high_leverage(const MethodSpec&) {
              return n4m_filter_leverage_state_apply(s, r.data, r.rows, r.cols, mask, nullptr,
                                                     nullptr, nullptr);
          },
-         n4m_filter_leverage_state_save, n4m_filter_leverage_state_load});
+         n4m_filter_leverage_state_save, n4m_filter_leverage_state_load, nullptr,
+         [](const S* s, const Rows& r, n4m_method_result_t& result) {
+             std::vector<double> leverages(static_cast<std::size_t>(r.rows));
+             const auto st = n4m_filter_leverage_state_leverages(
+                 s, r.data, r.rows, r.cols, leverages.data());
+             if (st != N4M_OK) return st;
+             result.set_double_matrix("leverages", std::move(leverages), r.rows, 1);
+             result.set_scalar("threshold", n4m_filter_leverage_state_threshold(s));
+             return N4M_OK;
+         }});
 }
 
 // Stateless: the fitted state is the input width.

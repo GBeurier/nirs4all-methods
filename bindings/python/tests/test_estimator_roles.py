@@ -1657,3 +1657,16 @@ def test_continuum_direction_blocks_and_counts(with_constant_target):
         block = directions[:, 3 * t : 3 * (t + 1)]
         np.testing.assert_allclose(np.linalg.norm(block[:, :count], axis=0), 1.0, rtol=1e-12, atol=0)
         assert np.isnan(block[:, count:]).all()
+
+
+@pytest.mark.parametrize(("n", "p", "seed"), [(30, 8, 1), (25, 10, 2)])
+@pytest.mark.parametrize("center", [True, False])
+def test_high_leverage_training_diagnostics_reproduce_mask(n, p, seed, center):
+    rng = np.random.default_rng(seed)
+    steps = rng.normal(scale=0.05, size=(n, p))
+    trend = np.outer(rng.uniform(0.5, 1.5, n), np.linspace(0.0, 1.0, p))
+    x = 1.0 + np.cumsum(steps, axis=1) + trend
+    fitted = roles.HighLeverageFilter(center=center).fit(x)
+    result = fitted.fit_result_
+    assert result["leverages"].shape == (n, 1)
+    np.testing.assert_array_equal(result["leverages"][:, 0] <= result["threshold"], fitted.get_mask(x))

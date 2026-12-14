@@ -263,6 +263,8 @@ advances to `n4m` 0.7.0 for ABI 2.29, including the updated `MethodInfo` and
 
 ### Added
 
+- The high-leverage filter reports training leverages and its fitted threshold.
+
 - Continuum regression reports unit directions and direction_counts for
   each target. Each target occupies a fixed-width column block, padded
   with NaN after the fitted directions.

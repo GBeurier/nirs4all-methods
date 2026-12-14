@@ -521,6 +521,28 @@ n4m_status_t n4m_filter_leverage_state_fit(n4m_filter_leverage_state_t* state,
     return N4M_OK;
 }
 
+n4m_status_t n4m_filter_leverage_state_leverages(
+    const n4m_filter_leverage_state_t* state,
+    const double* X, int64_t rows, int64_t cols, double* out) {
+    if (state == NULL || X == NULL || out == NULL) return N4M_ERR_NULL_POINTER;
+    if (!state->fitted) return N4M_ERR_NOT_FITTED;
+    if (cols != state->fit_cols) return N4M_ERR_SHAPE_MISMATCH;
+    if (rows < 0 || cols < 0) return N4M_ERR_INVALID_ARGUMENT;
+    if (rows == 0) return N4M_OK;
+    if (!state->center) return compute_leverages(state, X, rows, cols, out);
+    double* Xc = (double*)malloc((size_t)rows * (size_t)cols * sizeof(double));
+    if (Xc == NULL) return N4M_ERR_OUT_OF_MEMORY;
+    for (int64_t i = 0; i < rows; ++i) {
+        for (int64_t j = 0; j < cols; ++j) {
+            Xc[(size_t)i * (size_t)cols + (size_t)j] =
+                X[(size_t)i * (size_t)cols + (size_t)j] - state->mean[j];
+        }
+    }
+    const n4m_status_t st = compute_leverages(state, Xc, rows, cols, out);
+    free(Xc);
+    return st;
+}
+
 n4m_status_t n4m_filter_leverage_state_apply(
     const n4m_filter_leverage_state_t* state,
     const double* X, int64_t rows, int64_t cols,
@@ -546,25 +568,11 @@ n4m_status_t n4m_filter_leverage_state_apply(
         if (out_n_excluded) *out_n_excluded = 0;
         return N4M_OK;
     }
-    double* Xc = (double*)malloc((size_t)rows * (size_t)cols * sizeof(double));
     double* lev = (double*)malloc((size_t)rows * sizeof(double));
-    if (Xc == NULL || lev == NULL) {
-        free(Xc); free(lev);
-        return N4M_ERR_OUT_OF_MEMORY;
-    }
-    if (state->center) {
-        for (int64_t i = 0; i < rows; ++i) {
-            for (int64_t j = 0; j < cols; ++j) {
-                Xc[(size_t)i * (size_t)cols + (size_t)j] =
-                    X[(size_t)i * (size_t)cols + (size_t)j] - state->mean[j];
-            }
-        }
-    } else {
-        memcpy(Xc, X, (size_t)rows * (size_t)cols * sizeof(double));
-    }
-    const n4m_status_t st = compute_leverages(state, Xc, rows, cols, lev);
+    if (lev == NULL) return N4M_ERR_OUT_OF_MEMORY;
+    const n4m_status_t st = n4m_filter_leverage_state_leverages(state, X, rows, cols, lev);
     if (st != N4M_OK) {
-        free(Xc); free(lev);
+        free(lev);
         return st;
     }
     int64_t kept = 0;
@@ -576,7 +584,7 @@ n4m_status_t n4m_filter_leverage_state_apply(
     if (out_n_samples)  *out_n_samples  = rows;
     if (out_n_kept)     *out_n_kept     = kept;
     if (out_n_excluded) *out_n_excluded = rows - kept;
-    free(Xc); free(lev);
+    free(lev);
     return N4M_OK;
 }
 

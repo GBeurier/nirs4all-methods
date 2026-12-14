@@ -16,6 +16,8 @@ argument list.
 
 - Continuum regression adds directions and direction_counts to fit results. ABI unchanged.
 
+- High-leverage fit results expose training leverages and threshold. ABI unchanged.
+
 - UVE `monte_carlo` resampling is available only through the estimator
   role. The RNG kind no longer selects it in the direct C API.
 

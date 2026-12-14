@@ -84,6 +84,11 @@ n4m_status_t n4m_filter_leverage_state_fit(n4m_filter_leverage_state_t* state,
 /* Return 1 if the state is fitted, 0 otherwise. */
 int n4m_filter_leverage_state_is_fitted(const n4m_filter_leverage_state_t* state);
 
+/* Compute one leverage per row with the training means and fitted factors. */
+n4m_status_t n4m_filter_leverage_state_leverages(
+    const n4m_filter_leverage_state_t* state,
+    const double* X, int64_t rows, int64_t cols, double* out);
+
 /* Apply the fitted operator on a (rows, cols) row-major matrix, writing the
  * keep mask to ``mask_out`` (1 = keep, 0 = exclude). ``cols`` must match the
  * column count seen at fit time.
