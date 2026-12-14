@@ -2274,6 +2274,10 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
             for (std::size_t r = 0; r < n; ++r) s += U[r * kmin + i] * Y_buf[r * q + target];
             d[i] = sv[i] * s;
         }
+        // A zero cross-product has no identifiable direction or root.
+        if (tolerance_stop && std::all_of(d.begin(), d.end(), [](double v) { return v == 0.0; })) {
+            continue;
+        }
         std::vector<double> Z;  // m x k, row-major, grown column by column
         std::size_t k = 0;
         double rho = e[0];
@@ -2305,7 +2309,30 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
                     break;
                 }
             }
-            if ((!converged && !tolerance_stop) || !std::isfinite(rho)) {
+            if (tolerance_stop && (!converged ||
+                std::fabs(stone_brooks_residual(e, d, Z, k, gam, rho)) > 1e-8)) {
+                converged = false;
+                // A failed undamped Newton solve near a pole has no valid
+                // last iterate. The Rayleigh quotient lies in [0, e_max],
+                // so the residual has opposite signs at those endpoints.
+                // Bisect and require a small residual even at a narrow pole.
+                double low = 0.0, high = e.front();
+                for (int iter = 0; iter < 100; ++iter) {
+                    rho = low + 0.5 * (high - low);
+                    const double f = stone_brooks_residual(e, d, Z, k, gam, rho);
+                    if (std::fabs(f) <= 8.0 * std::numeric_limits<double>::epsilon() * rho) {
+                        converged = true;
+                        break;
+                    }
+                    if (rho == low || rho == high) {
+                        converged = std::fabs(f) <= 1e-8;
+                        break;
+                    }
+                    if (f > 0.0) low = rho;
+                    else high = rho;
+                }
+            }
+            if (!converged || !std::isfinite(rho)) {
                 ctx.set_errorf("continuum regression: the Stone-Brooks root of component "
                                "%zu did not converge",
                                k + 1);
