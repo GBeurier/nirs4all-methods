@@ -36,46 +36,6 @@
         filterMethods();
     }
 
-    const register = document.querySelector('#register-search');
-    if (register) {
-        const onlyUnannounced = document.querySelector('#register-unannounced');
-        const count = document.querySelector('#register-count');
-        const groups = [...document.querySelectorAll('[data-register-group]')];
-        function filterEntries() {
-            const terms = register.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-            let matches = 0;
-            for (const group of groups) {
-                let size = 0;
-                const method = `${group.id} ${group.querySelector('h2').textContent}`;
-                for (const entry of group.querySelectorAll('[data-register-entry]')) {
-                    const search = `${method} ${entry.textContent}`.toLowerCase();
-                    const selected = !onlyUnannounced.checked || entry.dataset.announced === 'false';
-                    entry.hidden = !selected || !terms.every(term => search.includes(term));
-                    if (!entry.hidden) size++;
-                }
-                group.hidden = !size;
-                document.querySelector(`.register-jump a[href="#${group.id}"]`).hidden = !size;
-                matches += size;
-            }
-            count.textContent = `${matches} ${matches === 1 ? 'entry' : 'entries'}`;
-        }
-        function openLinkedEntry() {
-            const entry = document.getElementById(location.hash.slice(1));
-            if (!(entry instanceof HTMLDetailsElement)) return;
-            if (entry.hidden) {
-                register.value = '';
-                onlyUnannounced.checked = false;
-                filterEntries();
-            }
-            entry.open = true;
-            entry.scrollIntoView({ block: 'start' });
-        }
-        register.addEventListener('input', filterEntries);
-        onlyUnannounced.addEventListener('change', filterEntries);
-        window.addEventListener('hashchange', openLinkedEntry);
-        openLinkedEntry();
-    }
-
     const canvas = document.querySelector('#hero-spectrum');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');

@@ -1,0 +1,778 @@
+{
+  "schema": "nirs4all-methods.discrepancy-summaries.v1",
+  "description": "Plain-language sentences for the Reference problems page, keyed by discrepancy register entry. Unannounced entries carry the effect class used by the published risk rating (discrete, continuous, edge, rounding or none) and, where the register reports it, the difference against the paper default.",
+  "entries": {
+    "twinning-integer-holdout-size": {
+      "summary": "twinning deliberately takes an integer inverse ratio (r = 2 gives half the data) instead of an arbitrary holdout fraction."
+    },
+    "kernel-pls-fastpls-linear-design": {
+      "summary": "With a linear kernel, fastPLS fits ordinary PLS on the raw predictors instead of the centred Gram matrix of kernel PLS, so its predictions differ.",
+      "effect": "continuous"
+    },
+    "lof-sklearn-fixed-k-neighbourhood": {
+      "summary": "scikit-learn keeps exactly k neighbours and adds a small constant to the density, whereas the paper includes every tied neighbour; scores differ when distances tie.",
+      "effect": "continuous",
+      "difference": "max abs 0.044 (tied distances)"
+    },
+    "linear-shap-conditional-background": {
+      "summary": "shap optionally attributes with conditional, correlation-aware expectations estimated by sampling instead of the interventional coefficient-times-displacement formula."
+    },
+    "wavelet-wden-matlab-runtime-gap": {
+      "summary": "MATLAB wden deliberately exposes threshold rule, soft or hard shrinkage and noise rescaling as separate options instead of one fixed universal soft-threshold profile; it was not measured because the toolbox is unavailable."
+    },
+    "airpls-pybaselines-endpoint-profile": {
+      "summary": "pybaselines drops the authors' endpoint weights and stops early when few negative residuals remain, which changes the fitted baseline.",
+      "effect": "continuous",
+      "difference": "max abs 2.33"
+    },
+    "boosting-pls-mboost-weak-learner": {
+      "summary": "mboost deliberately boosts one predictor per step (Bühlmann and Yu) instead of the shrunken PLS learner of Zhang, Xu and Massart."
+    },
+    "pls-lda-rchemo-pls2-and-prior": {
+      "summary": "rchemo deliberately fits kernel PLS2 on the class indicators with equal class priors instead of centred SIMPLS scores with calibration-frequency priors."
+    },
+    "pls-qda-rchemo-pls2-and-prior": {
+      "summary": "rchemo deliberately fits kernel PLS2 on the class indicators with equal class priors instead of centred SIMPLS scores with calibration-frequency priors."
+    },
+    "kernel-pls-rchemo-gram-centering": {
+      "summary": "rchemo centres the kernel matrix column by column and computes the intercept separately; on saturated kernels the results differ only by floating-point evaluation order.",
+      "effect": "rounding"
+    },
+    "weighted-pls-ikpls-scaling-and-zero-weights": {
+      "summary": "IKPLS deliberately accepts zero weights and scales around the weighted mean even without centring, instead of measuring spread about the origin."
+    },
+    "componentwise-mboost-explicit-intercept": {
+      "summary": "mboost keeps a constant predictor as an intercept learner instead of centring it; results agree to rounding.",
+      "effect": "rounding"
+    },
+    "ds-chemotools-uncentered-pseudoinverse": {
+      "summary": "chemotools deliberately uses an uncentred truncated pseudoinverse instead of the minimum-norm map through the origin."
+    },
+    "ds-specproc-truncated-svd": {
+      "summary": "specProc deliberately centres the spectra and truncates small singular values (relative cutoff 1e-8) instead of a through-origin pseudoinverse with machine cutoff."
+    },
+    "pds-spectral-predict-minimum-norm": {
+      "summary": "Spectral Predict deliberately uses plain least squares on each window instead of the minimum-norm solution."
+    },
+    "pds-chemotools-local-pls": {
+      "summary": "chemotools deliberately fits a centred, scaled local PLS1 with a per-channel intercept instead of minimum-norm least squares on each window."
+    },
+    "pds-specproc-global-blend": {
+      "summary": "specProc deliberately fits centred local PLS1 and can blend in a global model instead of minimum-norm least squares on each window."
+    },
+    "norris-williams-chemotools-fused-derivative": {
+      "summary": "chemotools fuses smoothing and differencing into one filter instead of smoothing first; results agree to rounding.",
+      "effect": "rounding"
+    },
+    "norris-williams-prospectr-trimmed-segments": {
+      "summary": "prospectr deliberately returns only channels with a complete window instead of keeping the full width with one-sided edges."
+    },
+    "local-snv-psnv-truncated-sample-windows": {
+      "summary": "PSNV deliberately truncates windows at the edges and uses the sample standard deviation instead of padding with the population standard deviation."
+    },
+    "piecewise-snv-psnv-balanced-segments": {
+      "summary": "PSNV spreads leftover channels over the first segments instead of shortening the last one; the tested cases agree to rounding.",
+      "effect": "rounding"
+    },
+    "piecewise-msc-psnv-balanced-segments": {
+      "summary": "PSNV spreads leftover channels over the first segments instead of shortening the last one; the tested cases agree to rounding.",
+      "effect": "rounding"
+    },
+    "localized-msc-psnv-degenerate-slope": {
+      "summary": "When a local slope is zero or not finite, PSNV silently replaces the corrected value by the local reference mean.",
+      "effect": "edge"
+    },
+    "area-normalization-mdatools-divisor": {
+      "summary": "mdatools deliberately divides by the plain signed or absolute sum instead of guarding against near-zero areas."
+    },
+    "kubelka-munk-mdatools-input-domain": {
+      "summary": "mdatools deliberately expects positive fractional reflectance without clipping instead of accepting both unit conventions with a small floor."
+    },
+    "inverse-kubelka-munk-color-matching-root": {
+      "summary": "The package clamps negative K/S values and evaluates a formula that loses digits for large K/S, a precision issue rather than a different method.",
+      "effect": "rounding"
+    },
+    "wavelet-denoise-skimage-sigma": {
+      "summary": "scikit-image estimates the noise level with a slightly different constant and boundary handling; results agree to rounding on the tested spectra.",
+      "effect": "rounding"
+    },
+    "swpa-plsvarsel-permutation-loss": {
+      "summary": "plsVarSel compares the error of two different models when testing a permuted variable, so the significance test does not measure what the paper intends.",
+      "effect": "discrete"
+    },
+    "swpa-plsvarsel-test-and-direction": {
+      "summary": "The one-sided test in plsVarSel points the wrong way: a small p-value favours variables whose permutation lowers the error.",
+      "effect": "discrete"
+    },
+    "swpa-plsvarsel-unvisited-and-fallback": {
+      "summary": "plsVarSel gives never-sampled variables a p-value of zero, which marks them significant, and falls back to the least significant variables when too few are selected.",
+      "effect": "discrete"
+    },
+    "swpa-plsvarsel-loo": {
+      "summary": "plsVarSel re-optimises the number of PLS components by leave-one-out in every sub-window, which the paper does not do.",
+      "effect": "discrete"
+    },
+    "swpa-libpls-classification": {
+      "summary": "libPLS deliberately evaluates sub-window permutation with PLS-LDA misclassification rates for classification instead of regression error."
+    },
+    "enpls-fs-adjusted-cv": {
+      "summary": "enpls scales each resample and picks components by an adjusted cross-validation error, so its importance values are on a different scale from the paper's.",
+      "effect": "continuous"
+    },
+    "enpls-fs-resample-size": {
+      "summary": "enpls rounds the Monte Carlo sample size half-to-even and ignores the ratio in bootstrap mode.",
+      "effect": "continuous"
+    },
+    "uve-plsvarsel-single-pass": {
+      "summary": "The help promises repeated elimination, but plsVarSel performs a single selection pass.",
+      "effect": "discrete"
+    },
+    "ga-genalg-stale-mutated-fitness": {
+      "summary": "genalg can keep the cached fitness of a parent after mutation changes the chromosome, so a variable subset is scored with another subset's error.",
+      "effect": "discrete"
+    },
+    "modpoly-r-baseline-stop-rule": {
+      "summary": "The R baseline package stops on the relative change of the clipped spectrum instead of the paper's rule (no point left to reassign).",
+      "effect": "continuous",
+      "difference": "max abs 2.3"
+    },
+    "modpoly-pybaselines-use-original-stop-rule": {
+      "summary": "pybaselines' original mode stops on the relative change of the baseline (Gan et al.) instead of Lieber's rule.",
+      "effect": "continuous",
+      "difference": "max abs 2.2"
+    },
+    "modpoly-pybaselines-gan-first-test": {
+      "summary": "pybaselines starts its stopping test one iteration late, which only matters when the first fit is already within tolerance.",
+      "effect": "edge"
+    },
+    "modpoly-pybaselines-lineage-citation": {
+      "summary": "The documentation attributes the default algorithm to Lieber and Mahadevan-Jansen, but the default follows Gan et al.'s different clipping rule.",
+      "effect": "none"
+    },
+    "imodpoly-pybaselines-tolerance": {
+      "summary": "pybaselines uses a 0.1 % stopping tolerance instead of the 5 % of Zhao et al.",
+      "effect": "continuous",
+      "difference": "max abs 0.53"
+    },
+    "imodpoly-pybaselines-deviation-domain": {
+      "summary": "pybaselines computes the residual deviation over all channels, including removed peaks, instead of over the channels still fitted.",
+      "effect": "continuous",
+      "difference": "max abs 0.13"
+    },
+    "mcd-sklearn-raw-consistency": {
+      "summary": "scikit-learn deliberately rescales the raw MCD covariance by the asymptotic normal factor instead of the median-distance correction."
+    },
+    "mcd-sklearn-refit-consistency": {
+      "summary": "scikit-learn deliberately rescales the reweighted covariance by a consistency factor instead of leaving the unbiased estimate as is."
+    },
+    "mcd-sklearn-refit-divisor": {
+      "summary": "scikit-learn divides the reweighted covariance by m instead of m - 1; the replayed results agree to rounding.",
+      "effect": "rounding"
+    },
+    "mcd-sklearn-strict-cutoff": {
+      "summary": "scikit-learn excludes points that lie exactly on the 97.5 % cutoff instead of keeping them.",
+      "effect": "edge"
+    },
+    "mcd-sklearn-search-schedule": {
+      "summary": "scikit-learn rounds the subset size up and uses far fewer random starts than FAST-MCD, so it can find a different robust core and flag different outliers.",
+      "effect": "discrete"
+    },
+    "mcd-robustbase-raw-consistency": {
+      "summary": "robustbase deliberately rescales the raw MCD covariance by the asymptotic normal factor instead of the median-distance correction."
+    },
+    "mcd-robustbase-refit-consistency": {
+      "summary": "robustbase deliberately rescales the reweighted covariance by a consistency factor instead of leaving the unbiased estimate as is."
+    },
+    "mcd-robustbase-finite-sample": {
+      "summary": "robustbase deliberately applies simulation-based small-sample correction factors by default instead of none."
+    },
+    "mcd-robustbase-cutoff-and-conditional-refit": {
+      "summary": "robustbase uses a strict cutoff and skips the reweighting factors in some special cases.",
+      "effect": "edge"
+    },
+    "mcd-robustbase-search-options": {
+      "summary": "robustbase deliberately offers the deterministic DetMCD search and its own partition schedule as alternatives to FAST-MCD's random search."
+    },
+    "mcd-robustbase-inithsets-layout": {
+      "summary": "The help describes the initial-subset matrix with the wrong orientation.",
+      "effect": "none"
+    },
+    "sopls-multiblock-predict-calibration": {
+      "summary": "predict() in multiblock returns values that differ from the model's own fitted values, even on the calibration samples.",
+      "effect": "continuous"
+    },
+    "rosa-multiblock-response-mean-recycling": {
+      "summary": "With several responses, ROSA subtracts the response means in the wrong layout, so predictions are shifted.",
+      "effect": "continuous"
+    },
+    "snv-scipy-constant-row": {
+      "summary": "SciPy returns NaN for a spectrum with zero spread, where SNV is undefined.",
+      "effect": "edge"
+    },
+    "snv-prospectr-constant-row": {
+      "summary": "prospectr returns NaN for a spectrum with zero spread, where SNV is undefined.",
+      "effect": "edge"
+    },
+    "missing-nipals-mixomics-iteration-defaults": {
+      "summary": "mixOmics deliberately stops NIPALS after 100 iterations at a loose tolerance and returns the last iterate with a warning instead of requiring convergence."
+    },
+    "missing-nipals-mixomics-missing-responses": {
+      "summary": "mixOmics deliberately uses partially observed response rows instead of only rows with every response observed."
+    },
+    "ari-sklearn-identical-trivial": {
+      "summary": "scikit-learn deliberately returns 1 for identical trivial partitions instead of leaving the undefined 0/0 index without a value."
+    },
+    "emcuve-plsvarsel-stage-policy": {
+      "summary": "plsVarSel deliberately uses unit-range noise and per-subset component choice instead of very small noise and a fixed component count."
+    },
+    "rolling-ball-pybaselines-extrapolate-edges": {
+      "summary": "pybaselines deliberately extrapolates the envelope with straight lines at the spectrum ends instead of shortening the windows."
+    },
+    "pls-diagnostics-mdatools-uncentered-t2": {
+      "summary": "mdatools deliberately measures score distance from the origin with the model eigenvalues instead of the centred score variance."
+    },
+    "pls-diagnostics-mdatools-dmodx": {
+      "summary": "mdatools deliberately reports Q as a squared orthogonal distance instead of a normalised DModX."
+    },
+    "pls-monitoring-mdatools-uncentered-t2": {
+      "summary": "mdatools deliberately measures score distance from the origin with the model eigenvalues instead of the centred score variance."
+    },
+    "pls-monitoring-mdatools-control-limits": {
+      "summary": "mdatools deliberately uses parametric control limits instead of empirical calibration quantiles."
+    },
+    "vip-spa-auswahl-threshold-selection": {
+      "summary": "auswahl screens variables at a fixed VIP of 0.3 and then runs a fixed-length SPA, a combination no paper defines.",
+      "effect": "discrete"
+    },
+    "pso-pyswarms-shared-position-uniforms": {
+      "summary": "PySwarms uses the same random numbers for every particle at each step, which couples particles that should move independently.",
+      "effect": "discrete"
+    },
+    "mixup-author-minibatch-weight": {
+      "summary": "The authors' code draws one mixing weight per minibatch, while the paper's equations mix each pair independently.",
+      "effect": "continuous"
+    },
+    "uve-plsvarsel-noise-and-completion": {
+      "summary": "plsVarSel adds large uniform noise columns instead of very small ones and tops up small selections with extra variables.",
+      "effect": "discrete"
+    },
+    "bagging-pls-simpls-nipals": {
+      "summary": "scikit-learn deliberately builds ensemble members with NIPALS instead of SIMPLS, which differ with several responses."
+    },
+    "random-subspace-pls-simpls-nipals": {
+      "summary": "scikit-learn deliberately builds ensemble members with NIPALS instead of SIMPLS, which differ with several responses."
+    },
+    "spline-smoothing-scipy-1-18-fitpack": {
+      "summary": "SciPy 1.18 can choose different knots than SciPy 1.17 for the same smoothing constraint.",
+      "effect": "continuous",
+      "difference": "max abs 0.13"
+    },
+    "rpd-yardstick-rmse": {
+      "summary": "yardstick deliberately divides by RMSE instead of the bias-corrected SEP."
+    },
+    "rpd-chillr-rmsep": {
+      "summary": "chillR deliberately divides by RMSEP instead of the bias-corrected SEP."
+    },
+    "rpd-rchemo-population": {
+      "summary": "rchemo deliberately uses population standard deviations and RMSEP instead of sample standard deviations and the bias-corrected SEP."
+    },
+    "rpd-mdatools-population-sep": {
+      "summary": "mdatools divides by a population SEP (divisor n) instead of the sample SEP, which inflates RPD on small sets.",
+      "effect": "continuous"
+    },
+    "r2-caret-postresample": {
+      "summary": "caret deliberately reports the squared correlation instead of 1 - SSE/SST."
+    },
+    "r2-sklearn-force-finite": {
+      "summary": "scikit-learn deliberately returns NaN or -Inf for a constant target (with force_finite=False) instead of the finite values 1 or 0."
+    },
+    "kernel-pls-bigplsr-response-deflation": {
+      "summary": "bigPLSR deflates only the responses and keeps the kernel fixed, unlike Rosipal and Trejo's two-sided deflation.",
+      "effect": "continuous",
+      "difference": "max abs 0.021"
+    },
+    "rpd-valmetrics-rmse": {
+      "summary": "valmetrics divides by RMSE instead of the bias-corrected SEP, so RPD differs when predictions are biased.",
+      "effect": "continuous"
+    },
+    "rpd-modelskill-rmse": {
+      "summary": "modelskill deliberately divides by RMSE instead of the bias-corrected SEP."
+    },
+    "mbpls-multiblock-covariance-scaling": {
+      "summary": "multiblock deliberately defaults to square-root-width block weighting with kernel PLS, and other scaling options, instead of only the qualified fit."
+    },
+    "mbpls-ade4-uniform-inertia": {
+      "summary": "ade4 deliberately weights each block by its inertia instead of its number of columns."
+    },
+    "variance-components-lme4-optimizer": {
+      "summary": "lme4 deliberately optimises REML numerically instead of using the closed-form balanced solution."
+    },
+    "mixed-effects-lme4-single-intercept": {
+      "summary": "lme4 deliberately uses its own convergence settings and reports the covariance of that fit instead of evaluating everything at one shared optimum."
+    },
+    "mixed-effects-statsmodels-optimizer": {
+      "summary": "statsmodels deliberately optimises a square-root parameterisation, so its estimates stop at its own tolerance instead of the exact profiled optimum."
+    },
+    "spls-sparse-da-pls2": {
+      "summary": "spls deliberately deflates only the response (PLS2 mode) instead of projecting the predictors away from the sparse directions."
+    },
+    "recursive-pls-full-calibration": {
+      "summary": "pls is deliberately used as a batch fit on the whole calibration set instead of the recursive update schedule."
+    },
+    "icoshift-pyicoshift-tail-and-shifts": {
+      "summary": "With explicit windows, pyicoshift leaves the last interval unaligned.",
+      "effect": "edge"
+    },
+    "icoshift-pyicoshift-whole-spectrum": {
+      "summary": "In whole-spectrum mode pyicoshift uses one interval with a symmetric lag bound; the tested case agrees exactly.",
+      "effect": "edge"
+    },
+    "airpls-octave-singular-cholesky": {
+      "summary": "The authors' MATLAB code accepts a singular system after rounding and returns a baseline set by rounding noise.",
+      "effect": "continuous"
+    },
+    "airpls-octave-late-residual-cancellation": {
+      "summary": "The MATLAB code loses digits when the residual is tiny, which shifts later weights; an 80-digit control confirms the native result.",
+      "effect": "rounding"
+    },
+    "airpls-authors-r-endpoint-weights": {
+      "summary": "The authors' R code overwrites both endpoint weights with a heuristic and uses a first-order penalty by default, unlike Equation 9 and their MATLAB code.",
+      "effect": "continuous",
+      "difference": "max abs 0.010"
+    },
+    "bipls-mdatools-backward-path": {
+      "summary": "mdatools deliberately chooses components with its own criterion and excludes the full model from the final choice, unlike the authors' biPLS."
+    },
+    "ipls-mdatools-forward-component-path": {
+      "summary": "mdatools deliberately picks a component count per window and can add windows by forward search instead of scanning windows at a fixed component count."
+    },
+    "cars-enpls-ensemble-importance": {
+      "summary": "enpls deliberately ranks variables by ensemble importance instead of following the CARS elimination path."
+    },
+    "cars-carsalgo-path": {
+      "summary": "carsAlgo deliberately uses its own variable budget, nested Monte Carlo runs and component rules instead of the original CARS schedule."
+    },
+    "cars-carsalgo-plot-false": {
+      "summary": "Setting plot=FALSE makes carsAlgo fail with an error; results are unaffected otherwise.",
+      "effect": "none"
+    },
+    "ga-plsvarsel-genalg": {
+      "summary": "plsVarSel deliberately runs a plain genetic algorithm with PLS cross-validation fitness instead of Leardi's hybrid search with backward refinement."
+    },
+    "spa-plsvarsel-swp-name": {
+      "summary": "plsVarSel deliberately names sub-window permutation analysis \"spa\", the acronym of the different successive projections algorithm."
+    },
+    "stability-plsvarsel-centner-uve": {
+      "summary": "plsVarSel deliberately implements Centner's UVE with artificial noise instead of Cai's Monte Carlo stability ranking."
+    },
+    "auswahl-cars-procedure": {
+      "summary": "auswahl deliberately runs CARS with a fixed number of variables and run voting instead of choosing the count from the elimination path."
+    },
+    "auswahl-randomfrog-procedure": {
+      "summary": "auswahl changes several Random Frog steps (subset size rounding, cross-validation and acceptance rule), so selections can differ from libPLS.",
+      "effect": "discrete"
+    },
+    "auswahl-randomfrog-argsort-cutoff": {
+      "summary": "auswahl breaks ties at the selection cutoff arbitrarily, so equally frequent wavelengths can be swapped.",
+      "effect": "discrete"
+    },
+    "auswahl-randomfrog-coefficient-order": {
+      "summary": "auswahl can pair regression coefficients with the wrong wavelengths when the candidate set shrinks.",
+      "effect": "discrete"
+    },
+    "auswahl-intervalrandomfrog-procedure": {
+      "summary": "auswahl deliberately returns a fixed number of disjoint intervals instead of the frequency-ranked prefix chosen by cross-validation."
+    },
+    "auswahl-intervalrandomfrog-greedy-exhaustion": {
+      "summary": "When no disjoint start remains, auswahl silently returns an overlapping or shorter interval set instead of failing.",
+      "effect": "discrete"
+    },
+    "auswahl-spa-procedure": {
+      "summary": "auswahl ranks fixed-length SPA chains by PLS cross-validation instead of the authors' MLR PRESS over all chain lengths.",
+      "effect": "discrete"
+    },
+    "auswahl-spa-zero-norm": {
+      "summary": "auswahl divides by zero when a projection vanishes and can continue with NaN distances.",
+      "effect": "edge"
+    },
+    "auswahl-vissa-procedure": {
+      "summary": "auswahl deliberately runs VISSA with fixed-size integer masks and PLS cross-validation instead of the paper's contracting variable spaces."
+    },
+    "auswahl-vissa-argsort-cutoff": {
+      "summary": "auswahl breaks ties at the selection cutoff arbitrarily, so equally frequent wavelengths can be swapped.",
+      "effect": "discrete"
+    },
+    "continuum-jico-root-stopping": {
+      "summary": "JICO accepts a loose root of the continuum-regression equation, so directions can differ although both roots meet its tolerance.",
+      "effect": "continuous"
+    },
+    "continuum-jico-exhausted-ols": {
+      "summary": "After the least-squares direction, JICO keeps producing directions from rounding noise; these extra scores are spurious.",
+      "effect": "continuous"
+    },
+    "rolling-ball-r-baseline-window-recurrence": {
+      "summary": "The R baseline package shrinks edge windows unevenly and has an indexing error in right-edge smoothing, so the baseline differs near the ends.",
+      "effect": "continuous",
+      "difference": "max abs 2.3"
+    },
+    "rolling-ball-kneen-printed-comparisons": {
+      "summary": "The printed Pascal listing has inverted comparisons and empty windows at low channels, so it does not run as published.",
+      "effect": "none"
+    },
+    "wvc-plsvarsel-paper-notation": {
+      "summary": "plsVarSel deliberately follows Lin's original w'X'Xw denominator instead of the w'X'Yw printed in the Mehmood et al. (2020) review."
+    },
+    "ga-plsvarsel-reports-largest-chromosome": {
+      "summary": "plsVarSel returns the widest chromosome instead of the one with the lowest prediction error.",
+      "effect": "discrete"
+    },
+    "vsn-matlab-regression-direction": {
+      "summary": "The MATLAB code regresses the first spectrum on the second instead of the reverse, and its comment says the opposite.",
+      "effect": "continuous"
+    },
+    "vsn-matlab-inclusive-threshold": {
+      "summary": "The MATLAB code counts a residual exactly at the tolerance as an inlier; the paper uses a strict threshold.",
+      "effect": "edge"
+    },
+    "vsn-matlab-first-maximum": {
+      "summary": "The MATLAB code keeps the first of several equally good candidates, a tie rule the paper does not give.",
+      "effect": "edge"
+    },
+    "vsn-matlab-singular-attempt": {
+      "summary": "A singular random draw uses up an attempt in the MATLAB code without being replaced.",
+      "effect": "continuous"
+    },
+    "vsn-matlab-empty-consensus": {
+      "summary": "When no consensus is found, the MATLAB code votes for every variable, a rule the paper leaves open.",
+      "effect": "edge"
+    },
+    "vsn-matlab-iteration-defaults": {
+      "summary": "The MATLAB code deliberately sets the numbers of spectrum pairs and proposals from the data size instead of leaving them as tuning parameters."
+    },
+    "vsn-matlab-automatic-tolerance-grid": {
+      "summary": "The MATLAB code searches a fixed nine-value tolerance grid that the paper does not specify.",
+      "effect": "continuous"
+    },
+    "vsn-matlab-grid-length-comment": {
+      "summary": "A comment announces ten tolerance values, but the code uses nine.",
+      "effect": "none"
+    },
+    "vsn-matlab-automatic-model-order": {
+      "summary": "The MATLAB code deliberately searches model orders one to five in automatic mode instead of the paper's orders two to four."
+    },
+    "vsn-matlab-model-order-default-comment": {
+      "summary": "The header says the model order defaults to two, but the code selects it automatically.",
+      "effect": "none"
+    },
+    "vsn-matlab-linear-baseline-comment": {
+      "summary": "The header calls order three quadratic, but the code fits a linear baseline.",
+      "effect": "none"
+    },
+    "vsn-matlab-automatic-tie-order": {
+      "summary": "The MATLAB code breaks ties in the automatic search by order, then tolerance; the paper gives no tie rule.",
+      "effect": "edge"
+    },
+    "vsn-matlab-automatic-weight-power": {
+      "summary": "The MATLAB code deliberately squares the weights in full automatic mode instead of keeping them on their original scale."
+    },
+    "vsn-matlab-mixed-automatic-mode": {
+      "summary": "Fixing one setting and leaving the other automatic leaves the MATLAB weights undefined.",
+      "effect": "edge"
+    },
+    "vsn-matlab-interactive-selection": {
+      "summary": "The MATLAB code deliberately offers an interactive mode that asks the user for the tolerance instead of choosing it automatically."
+    },
+    "vsn-matlab-weighted-snv-denominator": {
+      "summary": "The MATLAB code computes the scaling standard deviation over the full spectrum, including zero-weight channels.",
+      "effect": "continuous"
+    },
+    "vsn-matlab-polynomial-correction": {
+      "summary": "The MATLAB code replaces weighted EMSC with polynomial detrending and drops the reference spectrum.",
+      "effect": "continuous"
+    },
+    "vsn-matlab-no-baseline-correction": {
+      "summary": "At order one the MATLAB code applies a purely multiplicative correction without baseline.",
+      "effect": "continuous"
+    },
+    "vsn-matlab-single-pair-reduction": {
+      "summary": "With a single spectrum pair the MATLAB code collapses the weight vector to one number.",
+      "effect": "edge"
+    },
+    "vsn-matlab-degenerate-normalization": {
+      "summary": "The MATLAB code divides by a zero scale on flat inputs and can return non-finite values.",
+      "effect": "edge"
+    },
+    "vsn-matlab-cubic-conditioning": {
+      "summary": "The cubic fit is ill-conditioned; MATLAB/Octave and Methods differ only within the conditioning tolerance.",
+      "effect": "rounding"
+    },
+    "vsn-nirapi-candidate-direction": {
+      "summary": "nirapi regresses two wavelengths across spectra instead of relating two spectra across wavelengths, so the VSN weights are wrong.",
+      "effect": "continuous"
+    },
+    "vsn-nirapi-residual-scoring": {
+      "summary": "nirapi scores residuals against a value held fixed at one wavelength instead of the fitted relation.",
+      "effect": "continuous"
+    },
+    "vsn-nirapi-sampled-only-voting": {
+      "summary": "nirapi deliberately gives votes only to the two sampled wavelengths instead of every variable in the winning consensus."
+    },
+    "vsn-nirapi-weight-sum": {
+      "summary": "nirapi weights always sum to two instead of the size of the winning consensus.",
+      "effect": "continuous"
+    },
+    "vsn-nirapi-weighted-center": {
+      "summary": "nirapi divides the weighted sum by the number of channels instead of the total weight.",
+      "effect": "continuous"
+    },
+    "vsn-nirapi-population-scale": {
+      "summary": "nirapi uses the population standard deviation where the reference code uses the sample standard deviation.",
+      "effect": "continuous"
+    },
+    "vsn-nirapi-one-row-fit": {
+      "summary": "nirapi deliberately falls back to unit weights when fitting a single spectrum instead of refusing."
+    },
+    "vsn-nirapi-singular-resampling": {
+      "summary": "nirapi retries singular draws without counting them, unlike the reference code.",
+      "effect": "continuous"
+    },
+    "vsn-nirapi-default-counts-tolerance": {
+      "summary": "nirapi deliberately defaults to 100 pairs, 100 proposals and a fixed tolerance of 1e-5 instead of data-driven settings."
+    },
+    "vsn-nirapi-fixed-affine-order": {
+      "summary": "nirapi deliberately supports only the affine model instead of polynomial baselines and automatic order selection."
+    },
+    "vsn-nirapi-threshold-comparison": {
+      "summary": "nirapi deliberately uses the paper's strict threshold instead of the reference code's inclusive one."
+    },
+    "vsn-nirapi-empty-consensus": {
+      "summary": "When no consensus is found, nirapi gives both votes to the first wavelength.",
+      "effect": "edge"
+    },
+    "vsn-nirapi-integer-output-storage": {
+      "summary": "For integer input, nirapi stores corrected spectra as integers and truncates them.",
+      "effect": "edge"
+    },
+    "energy-strict-permutation-tail": {
+      "summary": "energy counts only strictly larger permutation statistics, so tied statistics can change the p-value.",
+      "effect": "edge"
+    },
+    "hdbscan-core-neighbor-count": {
+      "summary": "hdbscan deliberately excludes the point itself from min_samples instead of counting it."
+    },
+    "hdbscan-generic-equal-weight-hierarchy": {
+      "summary": "hdbscan orders equal-weight edges with an unstable sort that depends on the NumPy build, so clusters can change between installations.",
+      "effect": "discrete"
+    },
+    "specproc-jackson-near-zero-power": {
+      "summary": "specProc deliberately switches to the limiting approximation for small h0 instead of evaluating the exact formula."
+    },
+    "specproc-hotelling-new-observations": {
+      "summary": "specProc deliberately uses the calibration control limit by default instead of the new-observation limit."
+    },
+    "feature-engine-outlier-mad-scale": {
+      "summary": "feature-engine deliberately divides the MAD by 0.67449 instead of multiplying it by 1.4826, an equivalent normal-consistency constant written differently."
+    },
+    "feature-engine-outlier-quantile-tail": {
+      "summary": "feature-engine deliberately applies the same percentile to both tails instead of separate lower and upper limits."
+    },
+    "feature-engine-outlier-zero-spread": {
+      "summary": "feature-engine raises an error when the spread is zero instead of returning degenerate bounds.",
+      "effect": "edge"
+    },
+    "modelskill-regression-error-conventions": {
+      "summary": "modelskill deliberately reports bias as observed minus predicted, relative RMSE in percent and RPD with RMSE instead of the opposite sign, fractions and SEP."
+    },
+    "modelskill-r2-constant-target": {
+      "summary": "modelskill deliberately reports a missing R² for a constant target instead of 1 or 0."
+    },
+    "robust-snv-mioxpektron-zero-mad": {
+      "summary": "mioXpektron returns zeros when the robust scale is zero or not finite.",
+      "effect": "edge"
+    },
+    "reflectance-plantcv-clipping-and-line-averaging": {
+      "summary": "PlantCV deliberately averages the references over scan lines and clips reflectance to [0, 1] instead of an unclipped ratio."
+    },
+    "jaccard-otclust-observed-partitions": {
+      "summary": "OTclust deliberately works on observed, one-based labels and returns similarities only instead of explicit cluster counts with unassigned labels."
+    },
+    "sweep-plsdof-fold-means-and-singleton": {
+      "summary": "plsdof averages fold errors and uses population scaling; on the tested grid the results agree to rounding.",
+      "effect": "rounding"
+    },
+    "variance-components-vca-reml-optimizer": {
+      "summary": "VCA stops its optimiser early; the closed-form solution confirms the native result and VCA is off by about 6e-10.",
+      "effect": "rounding"
+    },
+    "variance-components-vca-anova-estimator": {
+      "summary": "VCA deliberately estimates variance components from ANOVA mean squares instead of REML; both agree on balanced designs."
+    },
+    "ga-leardi-stock-backward-frequency": {
+      "summary": "Leardi's toolbox hard-codes its search settings; with those settings the results agree to rounding.",
+      "effect": "rounding"
+    },
+    "stability-libpls-signed-ranking": {
+      "summary": "libPLS deliberately returns the signed reliability ranking without choosing a variable subset."
+    },
+    "linear-drift-symmetric-linear-coefficients": {
+      "summary": "chemotools deliberately uses one symmetric bound for drift offset and slope instead of independent bounds."
+    },
+    "poly-drift-symmetric-polynomial-coefficients": {
+      "summary": "chemotools deliberately uses one symmetric scale for every polynomial coefficient instead of separate limits."
+    },
+    "scatter-sim-msc-symmetric-affine-scatter": {
+      "summary": "chemotools deliberately draws gain and offset from symmetric intervals instead of independent bounds."
+    },
+    "instrument-broaden-fixed-gaussian-width": {
+      "summary": "SciPy deliberately takes one fixed Gaussian width in channel units instead of a FWHM or a sampled range."
+    },
+    "unsharp-mask-fixed-unsharp-amount": {
+      "summary": "scikit-image deliberately uses a fixed sharpening amount instead of a random amount per spectrum."
+    },
+    "gauss-jitter-torchvision-sigma-scope": {
+      "summary": "torchvision deliberately draws one noise level per call instead of one per spectrum."
+    },
+    "channel-dropout-zero-only-pixel-dropout": {
+      "summary": "Albumentations deliberately fills dropped channels with a constant or random value instead of zero or linear interpolation."
+    },
+    "random-x-op-imgaug-addition-precision": {
+      "summary": "imgaug deliberately draws operands in single precision and returns a single-precision result instead of double precision."
+    },
+    "mixed-effects-lme4-direct-vcov": {
+      "summary": "lme4 deliberately uses its own BOBYQA optimiser settings, so estimates stop at its tolerance instead of the profiled optimum."
+    },
+    "dtw-dtaidistance-default-cost": {
+      "summary": "DTAIDistance deliberately defaults to squared Euclidean step costs instead of absolute differences."
+    },
+    "icoshift-stock-octave-ifft": {
+      "summary": "In GNU Octave, the authors' icoshift can pick an anticorrelated shift because the inverse FFT returns tiny imaginary parts.",
+      "effect": "discrete"
+    },
+    "beads-pybaselines-sparse-rounding": {
+      "summary": "pybaselines solves normal equations that square the condition number, so rounding grows on smooth baselines; high-precision controls confirm the native result.",
+      "effect": "rounding"
+    },
+    "flexible-svd-sklearn-sign": {
+      "summary": "scikit-learn deliberately fixes singular-vector signs from the loadings instead of the scores; both are equally valid."
+    },
+    "epo-chemotools-calibration-centering": {
+      "summary": "chemotools deliberately removes nuisance variation around the calibration mean instead of offering uncentred and regression modes."
+    },
+    "osc-pyopls-normalized-output": {
+      "summary": "pyopls deliberately returns corrected spectra in centred or autoscaled coordinates instead of the original scale."
+    },
+    "axis-astropy-wavenumber-density-domain": {
+      "summary": "Astropy deliberately does not convert spectral densities per wavenumber directly."
+    },
+    "resampler-scipy-bounds-defaults": {
+      "summary": "SciPy deliberately raises an error for targets outside the grid instead of filling with zeros."
+    },
+    "normalize-sklearn-range-profile": {
+      "summary": "scikit-learn deliberately always scales to a range, (0, 1) by default, instead of switching to column L2 for (-1, 1)."
+    },
+    "absorbance-chemotools-unfloored": {
+      "summary": "chemotools deliberately applies -log10 without a floor, so zero gives infinity and negative values give NaN."
+    },
+    "ds-specproc-rank-cutoff": {
+      "summary": "specProc deliberately discards singular values below a configurable relative tolerance instead of the machine-precision cutoff."
+    },
+    "pds-specproc-rank-and-window": {
+      "summary": "specProc deliberately defaults to a window radius of five and two PLS components instead of local least squares with an explicit ridge."
+    },
+    "spxy-ios-degenerate-maxima": {
+      "summary": "IOS divides by distance maxima that can be zero and needs an explicit calibration count.",
+      "effect": "edge"
+    },
+    "mbpls-mbanalysis-block-width": {
+      "summary": "MBAnalysis deliberately centres blocks without dividing by the square root of their width when block scaling is off."
+    },
+    "mbpls-standardized-mbanalysis-deflation": {
+      "summary": "MBAnalysis uses NIPALS-style multiblock deflation instead of standardized SIMPLS; results differ with several responses.",
+      "effect": "continuous",
+      "difference": "max abs 0.060"
+    },
+    "mb-pls-stock-query-centering": {
+      "summary": "predict() in multiblock re-centres new samples with their own means instead of the calibration means.",
+      "effect": "continuous"
+    },
+    "mb-pls-standardized-simpls-stock-query-centering": {
+      "summary": "predict() in multiblock re-centres new samples with their own means instead of the calibration means.",
+      "effect": "continuous"
+    },
+    "pls-plsr-predictor-scaling": {
+      "summary": "pls deliberately scales only the predictors with its scale option instead of scaling predictors and responses independently."
+    },
+    "pls-sklearn-default-iteration": {
+      "summary": "scikit-learn deliberately stops its multiresponse power iteration at tol=1e-6 and 500 iterations instead of full convergence."
+    },
+    "simple-pls-scikit-learn-deflation": {
+      "summary": "scikit-learn deliberately uses NIPALS-style deflation instead of standardized SIMPLS."
+    },
+    "simple-pls-ikpls-deflation": {
+      "summary": "ikpls deliberately uses NIPALS-style deflation instead of standardized SIMPLS."
+    },
+    "simple-pls-mixomics-deflation": {
+      "summary": "mixOmics deliberately uses NIPALS-style deflation instead of standardized SIMPLS."
+    },
+    "robust-pls-prm-preprocessing": {
+      "summary": "chemometrics deliberately uses its own robust PRM controls without MAD scaling instead of calibration MAD scaling."
+    },
+    "sgpls-unscaled-predict": {
+      "summary": "sgPLS prediction fails after a fit without scaling.",
+      "effect": "none"
+    },
+    "splsda-lda-head": {
+      "summary": "spls deliberately fits LDA with empirical class priors on the sparse scores instead of the indicator argmax."
+    },
+    "diplslib-stock-deflation": {
+      "summary": "diPLSlib skips a deflation step when the target matrix sums to exactly zero, which rounding can trigger.",
+      "effect": "continuous"
+    },
+    "libpls-iriv-small-round": {
+      "summary": "libPLS loops forever when three or fewer variables remain.",
+      "effect": "none"
+    },
+    "t2-plsvarsel-calibration-partition": {
+      "summary": "plsVarSel deliberately takes pre-split calibration and test data instead of drawing the split from a ratio and seed."
+    },
+    "onpls-common-centering": {
+      "summary": "OnPLS fits the supplied blocks without centring them; on centred input the results agree to rounding.",
+      "effect": "rounding"
+    },
+    "ecr-libpls-dominant-eigenvector": {
+      "summary": "libPLS's power method can stop on a non-dominant eigenvector; the observed difference is 3e-10.",
+      "effect": "rounding"
+    },
+    "enpls-fs-accumulation-order": {
+      "summary": "enpls accumulates coefficients in a different floating-point order; selections are identical and coefficients differ only at rounding level.",
+      "effect": "rounding"
+    },
+    "wavelet-denoise-skimage-zero-detail-nan": {
+      "summary": "scikit-image returns NaN for a spectrum whose finest wavelet details are all zero.",
+      "effect": "edge"
+    },
+    "local-snv-psnv-constant-window": {
+      "summary": "PSNV returns NaN or rounding noise on flat windows instead of zero.",
+      "effect": "edge"
+    },
+    "robust-snv-desctools-zero-mad": {
+      "summary": "DescTools divides by a zero MAD and returns Inf or NaN.",
+      "effect": "edge"
+    },
+    "wvc-plsvarsel-residual-component-rounding": {
+      "summary": "plsVarSel uses the uncentred response, which amplifies rounding in later components; an 80-digit control confirms the native result.",
+      "effect": "rounding"
+    },
+    "approximate-press-pls-simpls-residual-rank-rounding": {
+      "summary": "pls's SIMPLS orthogonalises only once, so PRESS at a noise-level component carries a 9e-12 rounding error.",
+      "effect": "rounding"
+    },
+    "correlation-test-scipy-two-sided-doubling": {
+      "summary": "SciPy deliberately doubles the smaller one-sided tail instead of counting arrangements with |r| at least as large."
+    },
+    "hdbscan-generic-distance-cancellation": {
+      "summary": "hdbscan computes short distances by subtracting nearly equal numbers, losing digits in outlier scores; high-precision controls confirm the native result.",
+      "effect": "rounding"
+    }
+  }
+}

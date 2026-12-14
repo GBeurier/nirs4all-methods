@@ -583,6 +583,90 @@ def check_recipe_downloads(page, published):
     assert hashlib.sha256(downloaded.value.path().read_bytes()).hexdigest() == available[links.first.get_attribute("href")]
 
 
+def test_reference_problems_page(published):
+    """Two catalogue-style tables, shared filters, risk sort and per-reference details."""
+    from playwright.sync_api import expect, sync_playwright
+
+    with urlopen(f"{published}/divergence-register.html") as response:
+        html = response.read().decode()
+    if 'id="problems-filters"' not in html:
+        pytest.skip("The served snapshot predates the Reference problems tables")
+    with urlopen(f"{published}/_static/discrepancy-register.json") as response:
+        entries = json.load(response)["entries"]
+    assert entries and all(entry["implementation_kind"] == "third-party" for entry in entries)
+    assert all(entry["summary"] for entry in entries)
+    assert all(entry["risk"] in {"high", "medium", "low"} for entry in entries if not entry["announced"])
+    references = {
+        (entry["announced"], entry["method_id"], *(entry["implementation"][key] for key in ("package", "version", "function")))
+        for entry in entries
+    }
+    problems = sum(not key[0] for key in references)
+    with sync_playwright() as runtime:
+        browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        try:
+            page.goto(f"{published}/divergence-register.html")
+            status = page.locator("#problems-count")
+            expect(status).to_have_text(f"{len(references)} of {len(references)} references")
+            problem_rows = page.locator("#scientific-problems [data-rp-ref]")
+            warning_rows = page.locator("#warnings [data-rp-ref]")
+            expect(problem_rows).to_have_count(problems)
+            expect(warning_rows).to_have_count(len(references) - problems)
+            assert {row for row in warning_rows.evaluate_all("rows => rows.map(row => row.dataset.risk)")} == {"announced"}
+            assert not page.locator("#warnings .rp-risk").count()
+            assert filter_groups(page, "problems")[1] == ["Risk", ["", "high", "medium", "low", "announced"]]
+            assert [label for label, _ in filter_groups(page, "problems")] == ["Family", "Risk", "Language"]
+            expect(page.get_by_role("heading", name="Disagreements between references")).to_be_visible()
+
+            high = page.locator("#problems-risk button[data-value='high']")
+            high.focus()
+            page.keyboard.press("Enter")
+            expect(high).to_have_attribute("aria-pressed", "true")
+            expect(page).to_have_url(re.compile(r"[?&]risk=high"))
+            visible = page.locator("[data-rp-ref]:visible")
+            assert set(visible.evaluate_all("rows => rows.map(row => row.dataset.risk)")) == {"high"}
+            expect(page.locator("#warnings [data-rp-empty]")).to_be_visible()
+            page.locator("#problems-language button[data-value='r']").click()
+            assert all("r" in row.split() for row in visible.evaluate_all("rows => rows.map(row => row.dataset.language)"))
+            page.reload()
+            expect(page.locator("#problems-language button[data-value='r']")).to_have_attribute("aria-pressed", "true")
+            page.locator("#problems-reset").click()
+            expect(status).to_have_text(f"{len(references)} of {len(references)} references")
+            expect(page.locator("#problems-reset")).to_be_hidden()
+
+            page.get_by_label("Sort", exact=True).select_option("risk")
+            expect(page.locator("#problems-direction button[data-value='desc']")).to_have_attribute("aria-pressed", "true")
+            first = page.locator("#scientific-problems [data-rp-card]").first
+            expect(first).to_have_attribute("data-risk-rank", "3")
+            page.locator("#problems-direction button[data-value='asc']").click()
+            expect(first).to_have_attribute("data-risk-rank", "1")
+            page.reload()
+            expect(page).to_have_url(re.compile(r"sort=risk.*direction=asc|direction=asc.*sort=risk"))
+            expect(page.locator("#scientific-problems [data-rp-card]").first).to_have_attribute("data-risk-rank", "1")
+            page.locator("#problems-reset").click()
+
+            row = problem_rows.first
+            row.get_by_role("button", name=re.compile("^Details for")).click()
+            dialog = page.locator("dialog[open]")
+            expect(dialog).to_be_visible()
+            for label in ("What the paper says", "What the package does", "Measured effect", "Reproduce in n4m", "Reproduction test"):
+                expect(dialog.get_by_text(label, exact=True).first).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(page.locator("dialog[open]")).to_have_count(0)
+
+            page.goto(f"{published}/divergence-register.html?risk=low#kernel-pls-bigplsr-response-deflation")
+            expect(page.locator("dialog[open] #kernel-pls-bigplsr-response-deflation")).to_be_visible()
+            page.goto(f"{published}/divergence-register.html#preprocessing.scatter.snv")
+            expect(page.locator("[id='preprocessing.scatter.snv']")).to_have_class(re.compile("is-target"))
+            page.set_viewport_size({"width": 390, "height": 844})
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            assert not errors
+        finally:
+            browser.close()
+
+
 def test_stock_kernel_warning_requires_independent_evidence():
     receipt = json.loads((DOCS / "parity/campaign-failure-replay.json").read_bytes())
     scope = next(scope for scope in receipt["scopes"] if scope["method"] == "models.pls.kernel")

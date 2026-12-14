@@ -1,47 +1,198 @@
 {% extends 'layout.html' %}
+{% import "campaign_filters.html" as filters with context %}
 {% block title %}Reference problems · nirs4all Methods{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ pathto('_static/comparison-ui/browser.css', 1) }}">
+  <link rel="stylesheet" href="{{ pathto('_static/comparison-ui/nirs4all-default.css', 1) }}">
+  <link rel="stylesheet" href="{{ pathto('_static/campaign.css', 1) }}">
+  <script src="{{ pathto('_static/campaign-ui.js', 1) }}" defer></script>
+  <script src="{{ pathto('_static/reference-problems.js', 1) }}" defer></script>
+{% endblock %}
+{% set risk_labels = {'high': 'High risk', 'medium': 'Medium risk', 'low': 'Low risk'} %}
+{% set risk_ranks = {'high': 3, 'medium': 2, 'low': 1} %}
+
+{% macro risk_icon(level) -%}
+<span class="rp-risk is-{{ level }}"><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><rect class="is-on" x="1" y="9" width="3.5" height="4" rx="1"/><rect{% if level != 'low' %} class="is-on"{% endif %} x="6.25" y="5" width="3.5" height="8" rx="1"/><rect{% if level == 'high' %} class="is-on"{% endif %} x="11.5" y="1" width="3.5" height="12" rx="1"/></svg>{{ risk_labels[level] }}</span>
+{%- endmacro %}
+
+{% macro warning_icon() -%}
+<span class="rp-warning"><svg width="16" height="15" viewBox="0 0 16 15" aria-hidden="true"><path d="M8 1.2 15 13.8H1z" fill="currentColor"/><path d="M8 5.6v4M8 11.6v.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>Announced</span>
+{%- endmacro %}
+
+{% macro options(entry) -%}
+{% if entry.native_compatibility %}<ul>{% for key, value in entry.native_compatibility.items() %}{% set alternatives = value.one_of if value is mapping else [value] %}
+  <li>{% for choice in alternatives %}<code>{{ key | e }} = {{ choice | tojson | e }}</code>{% if not loop.last %} or {% endif %}{% endfor %}</li>{% endfor %}
+</ul>{% endif %}
+{%- endmacro %}
+
+{% macro reference_card(card, announced) %}
+{% set uid = card.id | replace('.', '-') %}
+<article class="n4c-card rp-card{% if not announced %} is-{{ card.risk }}{% else %} is-announced{% endif %}" id="{{ card.id | e }}" data-rp-card
+  data-name="{{ card.name | lower | e }}" data-risk-rank="{{ risk_ranks[card.risk] if card.risk else 0 }}"
+  data-difference="{{ card.difference if card.difference is not none else '' }}" data-count="{{ card.references | length }}"
+  style="--n4mc-accent:{{ card.accent }}">
+  <header class="n4c-card-head">
+    <h3 class="n4c-card-title">{% if card.page %}<a href="{{ pathto('methods/' ~ card.page) }}">{{ card.name | e }}</a>{% else %}{{ card.name | e }}{% endif %}</h3>
+    <span class="rp-family"><i class="n4mc-cat-dot" aria-hidden="true"></i>{{ card.family_label | e }}</span>
+  </header>
+  <ul class="rp-refs">
+  {% for ref in card.references %}{% set rid = ref.id | replace('.', '-') %}
+    <li class="rp-ref" data-rp-ref data-family="{{ card.family | e }}" data-risk="{{ ref.risk if not announced else 'announced' }}" data-language="{{ ref.languages | join(' ') }}"
+      data-search="{{ ([card.name, card.method_id, ref.package, ref.version, ref.function, ref.language] + ref.entries | map(attribute='summary') | list) | join(' ') | lower | e }}">
+      <div class="rp-ref-head">
+        {% if announced %}{{ warning_icon() }}{% else %}{{ risk_icon(ref.risk) }}{% endif %}
+        <button type="button" class="n4c-verdict-help" data-rp-dialog="dialog-{{ rid }}" aria-haspopup="dialog" aria-controls="dialog-{{ rid }}" aria-label="Details for {{ ref.package | e }} {{ ref.function | e }} ({{ card.name | e }})">?</button>
+      </div>
+      <p class="n4c-ident is-ref">
+        {% if ref.icon %}<img class="n4mc-lang" src="{{ pathto('_static/comparison-ui/method-languages/' ~ ref.icon ~ '.svg', 1) }}" alt="{{ ref.language | e }}" width="15" height="15">{% endif %}
+        <span class="n4c-ident-text"><span class="n4c-pkg">{% if not ref.icon %}{{ ref.language | e }} · {% endif %}{{ ref.package | e }} {{ ref.version | e }}</span><b>{{ ref.function | e }}</b></span>
+      </p>
+      {% if ref.entries | length == 1 %}<p class="rp-what">{{ ref.entries[0].summary | e }}</p>
+      {% else %}<ul class="rp-what">{% for entry in ref.entries %}<li>{{ entry.summary | e }}</li>{% endfor %}</ul>{% endif %}
+      {% if not announced %}{% set diff = ref.difference %}
+      <p class="rp-diff">{% if diff and diff.value is not none %}<span>Difference vs n4m</span> <b>{{ diff.display | e }}</b>{% if diff.metric %} <small>{{ diff.metric | e }}{% if diff.cells %} · largest of {{ diff.cells }} comparison{{ 's' if diff.cells != 1 else '' }}{% endif %}</small>{% endif %}
+      {% elif diff %}<span>Difference vs n4m</span> <b>non-finite output</b> <small>{{ diff.cells }} comparison{{ 's' if diff.cells != 1 else '' }}</small>
+      {% else %}<span>Difference vs n4m</span> <small>not measured in this campaign</small>{% endif %}</p>
+      {% endif %}
+      <dialog class="n4c-verdict-dialog rp-dialog" id="dialog-{{ rid }}" aria-labelledby="dialog-title-{{ rid }}">
+        <form method="dialog" class="rp-dialog-close"><button type="submit" class="n4c-reset" aria-label="Close" autofocus>Close</button></form>
+        <h2 id="dialog-title-{{ rid }}">{{ ref.package | e }} {{ ref.version | e }} · <code>{{ ref.function | e }}</code></h2>
+        <p class="rp-dialog-method">{{ card.name | e }} · {{ ref.language | e }} · {% if announced %}announced by the package{% else %}{{ risk_labels[ref.risk] | lower }}, not announced by the package{% endif %}</p>
+        {% for entry in ref.entries %}
+        <section class="rp-entry" id="{{ entry.id | e }}">
+          <h3>{% if not announced %}{{ risk_icon(entry.risk) }} {% endif %}{{ entry.aspect | e | capitalize }}</h3>
+          <p>{{ entry.summary | e }}</p>
+          <dl>
+            <dt>What the paper says</dt><dd>{{ entry.paper_rule | e }}{% if entry.cited_paper and entry.cited_paper.startswith(('http://', 'https://')) %} <a href="{{ entry.cited_paper | e }}">Cited paper ↗</a>{% elif entry.cited_paper %} {{ entry.cited_paper | e }}{% endif %}</dd>
+            <dt>What the package does</dt><dd>{{ entry.implemented_rule | e }}</dd>
+            {% if entry.announcement %}<dt>Package documentation</dt><dd>{{ entry.announcement | e }}</dd>{% endif %}
+            <dt>Measured effect</dt><dd>{{ entry.magnitude | e }}</dd>
+            {% set cells = entry.cells %}
+            <dt>Independent witness</dt><dd>{% if entry.witnessed %}Yes: {{ entry.witnessed }} of {{ cells | length }} campaign comparisons are confirmed by an independent implementation or a high-precision control.{% elif cells %}No independent witness for these {{ cells | length }} comparisons.{% else %}No campaign comparison is attributed to this entry.{% endif %}</dd>
+            <dt>Reproduce in n4m</dt><dd>{{ entry.compatibility_status | replace('-', ' ') | capitalize }}.{{ options(entry) }}
+              {% if ref.presets %}<p>Preset{{ 's' if ref.presets | length > 1 else '' }}: {% for preset in ref.presets %}<code>{{ preset.id | e }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+              {% if entry.compatibility_requirement %}<p>{{ entry.compatibility_requirement | e }}</p>{% endif %}</dd>
+            <dt>Reproduction test</dt><dd><code>{{ entry.reproduction | e }}</code></dd>
+            {% if cells %}<dt>Campaign comparisons</dt><dd><ul class="rp-cells">{% for cell in cells[:8] %}
+              <li><a href="method-results.html?method={{ cell.method | urlencode }}&amp;mode={{ cell.mode }}&amp;fixture={{ cell.scenario | urlencode }}&amp;metric={{ cell.metric | urlencode }}">{{ cell.scenario | e }}</a> · {{ "CLI" if cell.mode == "cli" else "n4a " ~ cell.mode }} · {{ cell.metric | e }} · Δ {{ "%.4g" | format(cell.delta) if cell.delta is number else "—" }}</li>{% endfor %}
+              {% if cells | length > 8 %}<li>and {{ cells | length - 8 }} more in the CSV and JSON downloads</li>{% endif %}</ul></dd>{% endif %}
+          </dl>
+        </section>
+        {% endfor %}
+        <form method="dialog">{% if card.page %}<a href="{{ pathto('methods/' ~ card.page) }}">Method page</a>{% endif %}<button type="submit" class="n4c-reset">Close</button></form>
+      </dialog>
+    </li>
+  {% endfor %}
+  </ul>
+</article>
+{% endmacro %}
+
 {% block main %}
-<section class="register-hero">
-  <div class="site-shell">
-    <h1>Reference problems</h1>
-    <p>Where published implementations differ from the papers they cite or from each other. Each entry describes the rule, the measured effect and the native options for reproducing the package when available.</p>
-    {% if sdk_campaign %}<p>{{ issue_count }} comparison cells exceed their budgets. The register links 63 primary cells and 307 secondary differences to their mechanisms. A single cell can involve several mechanisms. Only an independent witness can explain a failed primary cell for qualification.</p>{% endif %}
-    <div class="register-summary"><strong>{{ register_count }} entries across {{ register_groups|length }} methods</strong><span class="site-status is-outside">{{ register_unannounced }} unannounced</span></div>
-    <div class="site-actions">
-      {% if sdk_campaign %}<a class="site-button" href="{{ pathto('_static/anchored-campaign/reference-problems.json.gz', 1) }}" download>All affected cells (gzip)</a>{% endif %}
-      <a class="site-button site-primary" href="{{ pathto('_static/discrepancy-register.csv', 1) }}" download>Download CSV</a>
-      <a class="site-button" href="{{ pathto('_static/discrepancy-register.json', 1) }}" download>Download JSON</a>
+<div class="site-shell rp-page">
+<section class="n4c-hero" aria-labelledby="problems-title">
+  <div>
+    <h1 id="problems-title">Reference problems</h1>
+    <p class="n4c-lead">Published packages do not always compute what the paper they cite describes. Each n4m method follows the paper by default and can reproduce most package behaviours with a documented option. <b>Scientific problems</b> are differences the package does not disclose. <b>Warnings</b> are deliberate departures that the package documents. Open <b>?</b> for the paper rule, the package behaviour, the measured effect and the n4m option that reproduces it.</p>
+  </div>
+  <ul class="n4c-stats" aria-label="Totals">
+    <li><strong>{{ problems.problem_count }}</strong> references with problems</li>
+    <li><strong>{{ problems.risks.high }}</strong> high risk</li>
+    <li><strong>{{ problems.warning_count }}</strong> warnings</li>
+    <li><strong>{{ problems.pairs | length }}</strong> reference disagreements</li>
+  </ul>
+</section>
+
+<div class="n4c-filter-panel" id="problems-filters" data-campaign-filters>
+<div class="n4c-toolbar" role="search" aria-label="Filter reference problems">
+  <label class="n4c-search"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.9 3.9"/></svg><span class="n4c-sr">Search reference problems</span>
+    <input type="search" id="problems-search" placeholder="Search methods, packages, functions or problems — press /" autocomplete="off"></label>
+  <div class="n4c-sort-controls">
+    <label>Sort <select id="problems-sort" aria-label="Sort" data-sort>
+      <option value="name">Name</option>
+      <option value="risk" data-field="riskRank" data-descending="true">Risk</option>
+      <option value="difference" data-field="difference" data-descending="true">Difference vs n4m</option>
+      <option value="count" data-field="count" data-descending="true">Number of references</option>
+    </select></label>
+    <div class="n4c-segmented" id="problems-direction" role="group" aria-label="Sort direction" data-direction>
+      <button type="button" data-value="asc" aria-pressed="true"><span aria-hidden="true">↑</span> Ascending</button>
+      <button type="button" data-value="desc" aria-pressed="false"><span aria-hidden="true">↓</span> Descending</button>
     </div>
   </div>
+  <button type="button" class="n4c-reset" id="problems-reset" data-reset hidden>Reset filters</button>
+</div>
+<div class="n4c-filter-rows">
+  {% set total = problems.problem_count + problems.warning_count %}
+  {% call filters.row('problems', 'family', 'Family') %}
+  {{ filters.chip('', 'All families', total, pressed=true) }}
+  {% for family in problems.families %}{{ filters.chip(family.key, family.label, family.count, accent=family.accent) }}{% endfor %}
+  {% endcall %}
+  {% call filters.row('problems', 'risk', 'Risk') %}
+  {{ filters.chip('', 'All levels', total, pressed=true) }}
+  {% for level in ('high', 'medium', 'low') %}{{ filters.chip(level, risk_labels[level], problems.risks[level], kind='risk-' ~ level) }}{% endfor %}
+  {{ filters.chip('announced', 'Announced (warning)', problems.warning_count, kind='risk-announced') }}
+  {% endcall %}
+  {% call filters.row('problems', 'language', 'Language') %}
+  {{ filters.chip('', 'All languages', total, pressed=true) }}
+  {% for key, label, count in problems.languages if count %}{{ filters.chip(key, label, count, icon={'r': 'r', 'python': 'python', 'matlab': 'matlab'}.get(key), accent=none if key != 'other' else '#475569') }}{% endfor %}
+  {% endcall %}
+</div>
+</div>
+<p id="problems-count" class="n4c-count" role="status">{{ total }} of {{ total }} references</p>
+
+<section class="rp-section" id="scientific-problems" aria-labelledby="scientific-problems-title">
+  <div class="rp-section-head">
+    <h2 id="scientific-problems-title">Scientific problems</h2>
+    <span class="rp-section-count" data-rp-count>{{ problems.problem_count }} references</span>
+  </div>
+  <p class="rp-section-lead">The package computes something other than the cited paper and its documentation does not say so.</p>
+  <div class="rp-legend" aria-label="How the risk is rated">
+    <span>{{ risk_icon('high') }} changes a discrete result (selected variables, classes, splits, flagged outliers or clusters), or a defect that gives wrong values on ordinary data.</span>
+    <span>{{ risk_icon('medium') }} a different algorithm, default or stopping rule that changes continuous values such as predictions, corrected spectra or scores; also a defect limited to degenerate inputs.</span>
+    <span>{{ risk_icon('low') }} rounding only, confirmed by an independent or high-precision control; behaviour on degenerate inputs only (constant spectra, exact ties, zero spread); a failure that stops with an error; or a documentation error.</span>
+    <span>A reference takes the highest level among its problems. <b>Difference vs n4m</b> is the largest difference measured in this campaign against the paper-default n4m output, on the named output.</span>
+  </div>
+  <div class="n4c-cards rp-cards" data-rp-list>
+    {% for card in problems.problems %}{{ reference_card(card, false) }}{% endfor %}
+  </div>
+  <p class="rp-empty" data-rp-empty hidden>No scientific problem matches these filters.</p>
 </section>
-{% if sdk_campaign %}
-<div class="site-shell register-controls">
-  <details class="register-entry" id="between-references">
-    <summary><strong>Direct comparisons between references · {{ outside_pairs.values()|map("length")|sum }} outside budget</strong></summary>
-    <div class="register-detail">
-      <p>These 332 CLI comparisons use two reference outputs directly. Of these, 175 agree, 100 are unscored and 57 differ. They are separate from the comparisons against n4m above.</p>
-      <ul>
-        <li><a href="#spa-plsvarsel-swp-name">SPA</a> · The name covers two algorithms. <code>auswahl_0_9</code> runs successive projections. R plsVarSel runs sub-window permutation. The different support sizes reflect different searches. No SPA preset converts between them.</li>
-        <li><a href="#recursive-pls-full-calibration">Recursive PLS</a> · The windowed control uses the last training rows. The archived batch fit uses all of them. Set <code>window_size</code> to the calibration row count and disable both scaling options for that domain.</li>
-        <li><a href="#absorbance-chemotools-unfloored">Absorbance</a> · Applying a positive floor before the logarithm changes small fractional intensities in the percent fixture. Set <code>epsilon=0</code> for the unfloored operation on positive inputs.</li>
-        <li><a href="#sopls-multiblock-predict-calibration">SO-PLS</a> · The package prediction path disagrees even on calibration blocks with its own fitted values. The primary covers calibration only. No native preset reproduces the held-out discrepancy.</li>
-      </ul>
-      {% for method, cells in outside_pairs.items() if cells %}
-      <h3>{{ method|e }}</h3>
-      <p>{{ cells[0].left.implementation|e }} ↔ {{ cells[0].right.implementation|e }}</p>
-      <ul>{% for cell in cells %}
-        <li><a href="method-results.html?method={{ method|urlencode }}&amp;fixture={{ cell.fixture|urlencode }}#reference-pairs">{{ cell.fixture|e }}</a> · {{ cell.metric|e }} · {% if cell.delta is number %}Δ {{ "%.5g"|format(cell.delta) }}{% else %}{{ cell.reason|e }}{% endif %}</li>
-      {% endfor %}</ul>
-      {% endfor %}
-    </div>
-  </details>
+
+<section class="rp-section" id="warnings" aria-labelledby="warnings-title">
+  <div class="rp-section-head">
+    <h2 id="warnings-title">Warnings</h2>
+    <span class="rp-section-count" data-rp-count>{{ problems.warning_count }} references</span>
+  </div>
+  <p class="rp-section-lead">The package deliberately departs from the paper and documents it. Check that the package behaviour is the one you want.</p>
+  <div class="n4c-cards rp-cards" data-rp-list>
+    {% for card in problems.warnings %}{{ reference_card(card, true) }}{% endfor %}
+  </div>
+  <p class="rp-empty" data-rp-empty hidden>No warning matches these filters.</p>
+</section>
+
+<section class="rp-section" id="between-references" aria-labelledby="between-references-title">
+  <div class="rp-section-head"><h2 id="between-references-title">Disagreements between references</h2></div>
+  <p class="rp-section-lead">Two published implementations of the same method that disagree with each other. These comparisons do not involve n4m.</p>
+  <ul class="rp-pairs">
+    {% for pair in problems.pairs %}
+    <li><strong>{% if pair.page %}<a href="{{ pathto('methods/' ~ pair.page) }}">{{ pair.name | e }}</a>{% else %}{{ pair.name | e }}{% endif %}</strong> {{ pair.sentence | e }}{% if pair.count %} <a class="rp-pair-link" href="method-results.html?method={{ pair.method_id | urlencode }}#reference-pairs">{{ pair.count }} comparison{{ 's' if pair.count != 1 else '' }}</a>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="rp-section rp-notes" aria-labelledby="numerical-notes-title">
+  <div class="rp-section-head"><h2 id="numerical-notes-title">Downloads and numerical controls</h2></div>
+  <div class="site-actions">
+    <a class="site-button site-primary" href="{{ pathto('_static/discrepancy-register.csv', 1) }}" download>Download CSV</a>
+    <a class="site-button" href="{{ pathto('_static/discrepancy-register.json', 1) }}" download>Download JSON</a>
+  </div>
+  {% if sdk_campaign %}
   <details class="register-entry" id="precision-controls">
     <summary><strong>Numerical witnesses and limits of the presets</strong></summary>
     <div class="register-detail">
       <p>With <code>hdbscan_generic</code>, self is excluded. Supply the runtime Prim permutation in <code>mst_tie_order</code> for equal weights. On two close bands, 50- and 80-digit distances put native GLOSH within 2.36e-16 and the package at 5.63e-12. For icoshift, <code>icoshift_octave</code> uses magnitude on full complex FFT intervals. The random-walk witness selects zero instead of lag −4. Short real tails retain signed correlation.</p>
       <p>For ECR, <code>libpls_1_95</code> stops on relative eigenvector change. Four designs agree within 2.67e-15. In diPLS, <code>diplslib_2_5</code> branches on a nonzero sum. Seed 342 rounds to zero only in the package. High precision gives errors of 0.001631 for the package and 1.33e-15 for Methods.</p>
       <p>For airPLS, <code>authors_m</code> selects residual subtraction and Cholesky pivots. Smooth spectra at λ 10 and 100 qualify. At λ 4000, tall and heavy designs differ by up to 1.9402 and 0.47933, with seven differing singular decisions across the diagnostic. Moving Octave’s λ by one binary64 step changes five decisions. The 50- and 80-digit paper control qualifies only the stable native solver. It agrees on all 25 singular decisions. Octave accepts four singular systems.</p>
-      <p>Optimizer warnings remain visible. On VCA band three the REML score norms are 9.34e-10 for Methods and 0.05756 for VCA. For mixed effects, independent ML and REML contrast solutions give worst projected scores of 2.12e-13 for Methods and 3.13e-6 for lme4. See the entries below for the stopping rules and affected outputs.</p>
+      <p>Optimizer warnings remain visible. On VCA band three the REML score norms are 9.34e-10 for Methods and 0.05756 for VCA. For mixed effects, independent ML and REML contrast solutions give worst projected scores of 2.12e-13 for Methods and 3.13e-6 for lme4.</p>
     </div>
   </details>
   <details class="register-entry" id="wasm-controls">
@@ -56,78 +207,7 @@
       </tbody></table></div>
     </div>
   </details>
-</div>
-{% endif %}
-<div class="site-shell register-layout">
-  <nav class="register-jump" aria-label="Methods with recorded divergences">
-    <strong>Jump to a method</strong>
-    {% for group in register_groups %}
-    <a href="#{{ group.id|e }}">{{ (group.method.name if group.method else group.id)|e }}</a>
-    {% endfor %}
-  </nav>
-  <div>
-    <div class="register-tools">
-      <label for="register-search">Filter entries</label>
-      <input type="search" id="register-search" placeholder="Method, package, or aspect">
-      <label class="register-check"><input type="checkbox" id="register-unannounced"> Unannounced only</label>
-      <span id="register-count" role="status">{{ register_count }} entries</span>
-    </div>
-    {% for group in register_groups %}
-    <section class="register-group" id="{{ group.id|e }}" data-register-group>
-      <div class="register-group-heading">
-        <h2>{{ (group.method.name if group.method else group.id)|e }}</h2>
-        {% if group.method %}<a href="{{ pathto('methods/' ~ group.method.page) }}">Method page ↗</a>{% endif %}
-      </div>
-      {% for preset in register_presets[group.id] %}
-      <p class="register-preset"><code>{{ preset.id|e }}</code> · {{ preset.reference|e }} · fixed <code>{{ preset.fixed|e }}</code> · defaults <code>{{ preset.defaults|e }}</code></p>
-      {% endfor %}
-      {% for entry in group.entries %}
-      <details class="register-entry{% if not entry.announced %} is-unannounced{% endif %}" id="{{ entry.id|e }}" data-register-entry data-announced="{{ entry.announced|lower }}" data-implementation-kind="{{ entry.implementation_kind|e }}">
-        <summary><span><strong>{{ entry.implementation.package|e }} {{ entry.implementation.version|e }}</strong>{% if entry.implementation_kind == 'internal-sdk' %} · Internal SDK{% endif %}<br><span>{{ entry.aspect|e }}</span></span>
-          <span class="site-status {{ 'is-outside' if not entry.announced else 'is-measured' }}">{{ 'Unannounced' if not entry.announced else 'Announced' }}</span>
-        </summary>
-        <div class="register-detail">
-          <p><code>{{ entry.implementation.function|e }}</code> · {{ entry.nature|replace('-', ' ') }}</p>
-          <dl>
-            <dt>Published rule</dt><dd>{{ entry.paper_rule|e }} {% if entry.cited_paper and entry.cited_paper.startswith(('http://', 'https://')) %}<a href="{{ entry.cited_paper|e }}">Cited paper ↗</a>{% elif entry.cited_paper %}{{ entry.cited_paper|e }}{% endif %}</dd>
-            <dt>Package behaviour</dt><dd>{{ entry.implemented_rule|e }}</dd>
-            {% if entry.announcement %}<dt>Package documentation</dt><dd>{{ entry.announcement|e }}</dd>{% endif %}
-            <dt>Measured effect</dt><dd>{{ entry.magnitude|e }}</dd>
-            <dt>Native compatibility</dt>
-            <dd>{{ entry.compatibility_status|replace('-', ' ')|capitalize }}
-              {% if entry.native_compatibility %}
-              <ul>
-                {% for key, value in entry.native_compatibility.items() %}
-                {% set alternatives = value.one_of if value is mapping else [value] %}
-                <li>{% for choice in alternatives %}<code>{{ key|e }} = {{ choice|tojson }}</code>{% if not loop.last %} or {% endif %}{% endfor %}</li>
-                {% endfor %}
-              </ul>
-              {% endif %}
-              {% if entry.compatibility_requirement %}<p>{{ entry.compatibility_requirement|e }}</p>{% endif %}
-            </dd>
-            <dt>Reproduction</dt><dd><code>{{ entry.reproduction|e }}</code></dd>
-            {% if sdk_campaign and issue_cells.get(entry.id) %}
-            <dt>Campaign witnesses</dt><dd><ul>
-            {% for cell in issue_cells[entry.id] %}
-              <li><a href="method-results.html?method={{ cell.method|urlencode }}&amp;mode={{ cell.mode }}&amp;fixture={{ cell.scenario|urlencode }}&amp;metric={{ cell.metric|urlencode }}">{{ cell.scenario|e }}</a>
-              · {{ "CLI" if cell.mode == "cli" else "n4a" }} · {{ cell.role }} · {{ cell.metric|e }} · {{ cell.rule|e }}
-              · Δ {{ "%.4g"|format(cell.delta) if cell.delta is number else "—" }}{% if entry.id in cell.witnessed %} · independently witnessed{% endif %}</li>
-            {% endfor %}
-            </ul></dd>
-            {% endif %}
-            {% set discrepancy = entry.reference_discrepancy %}
-            {% if discrepancy %}
-            <dt>Reference mechanism</dt><dd>{{ discrepancy.mechanism.statement|e }} <code>{{ discrepancy.mechanism.source|e }}</code></dd>
-            <dt>Independent witness</dt>
-            <dd>{% if discrepancy.witness %}{% set witness = discrepancy.witness %}{% if witness.kind == 'high-precision-control' %}{{ witness.digits }}-digit control{% else %}{{ witness.implementation.package|e }} {{ witness.implementation.version|e }} <code>{{ witness.implementation.function|e }}</code>{% endif %}: {{ witness.comparison|e }} (maximum absolute difference {{ witness.max_abs_diff }}{% if witness.fixtures %}; covers {{ witness.fixtures|length }} of {{ entry.affected_comparisons|map(attribute='fixture_sha256')|unique|list|length }} affected fixtures, this witness applies only to those fixtures{% endif %}).{% else %}No independent witness for this entry.{% endif %}</dd>
-            {% if not sdk_campaign %}<dt>Affected cells</dt><dd>{{ entry.affected_comparisons|length }} failed reference cells stay failures{% if discrepancy.probe_fixtures %}; {{ discrepancy.probe_fixtures|length }} probe fixtures do not count toward the fixture minimum{% endif %}.</dd>{% endif %}
-            {% endif %}
-          </dl>
-        </div>
-      </details>
-      {% endfor %}
-    </section>
-    {% endfor %}
-  </div>
+  {% endif %}
+</section>
 </div>
 {% endblock %}

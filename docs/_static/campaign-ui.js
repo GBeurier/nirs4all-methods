@@ -143,7 +143,8 @@ window.n4cCampaignFilters = (panel, update) => {
     const verdictOrder = { fail: 0, warning: 1, gap: 2, "pending-requalification": 2,
         "insufficient-evidence": 2, "pass-documented": 3, pass: 4 };
     // Time ratios read best from the largest; every other order starts ascending.
-    const defaultDescending = () => sort.value.startsWith("speed-");
+    const option = () => sort.selectedOptions[0]?.dataset || {};
+    const defaultDescending = () => sort.value.startsWith("speed-") || option().descending === "true";
     let descending = false;
     let grouped = true;
 
@@ -193,7 +194,9 @@ window.n4cCampaignFilters = (panel, update) => {
         get grouped() { return grouped; },
         matches(item) {
             const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-            return itemFilters.every(key => !filters[key].value || item.dataset[key] === filters[key].value)
+            // An item may carry several space-separated values, such as two reference languages.
+            return itemFilters.every(key => !filters[key].value
+                    || (item.dataset[key] || "").split(" ").includes(filters[key].value))
                 && terms.every(term => item.dataset.search.includes(term));
         },
         compare(a, b) {
@@ -202,7 +205,7 @@ window.n4cCampaignFilters = (panel, update) => {
             if (sort.value === "verdict") {
                 return sign * (verdictOrder[a.dataset.verdict] - verdictOrder[b.dataset.verdict]) || byName;
             }
-            const field = numeric[sort.value];
+            const field = numeric[sort.value] || option().field;
             if (!field) return sign * byName;
             const left = parseFloat(a.dataset[field]);
             const right = parseFloat(b.dataset[field]);

@@ -13,6 +13,7 @@ from build_methods import parse_methods_catalog
 from comparison_data import comparison_index
 from method_article import article_path
 from method_page_layout import compatibility_options, layout_method
+from reference_problems import entry_risk, problem_page, with_summaries
 from sphinx.util import logging
 
 LOGGER = logging.getLogger(__name__)
@@ -224,12 +225,17 @@ def _register_groups(entries: list[dict], index: dict) -> list[dict]:
     ]
 
 
-def _publish_register(out: Path, raw: bytes, entries: list[dict]) -> None:
+def _publish_register(out: Path, document: dict, entries: list[dict]) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    (out / "discrepancy-register.json").write_bytes(raw)
+    public = {**document, "entries": entries}
+    (out / "discrepancy-register.json").write_text(
+        json.dumps(public, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     columns = (
         "id",
         "method_id",
+        "summary",
+        "risk",
         "implementation_kind",
         "package",
         "version",
@@ -254,7 +260,7 @@ def _publish_register(out: Path, raw: bytes, entries: list[dict]) -> None:
     with (out / "discrepancy-register.csv").open(
         "w", encoding="utf-8", newline=""
     ) as handle:
-        writer = csv.DictWriter(handle, fieldnames=columns)
+        writer = csv.DictWriter(handle, fieldnames=columns, extrasaction="ignore")
         writer.writeheader()
         for entry in entries:
             row = {**entry, **entry["implementation"]}
@@ -274,8 +280,15 @@ def configure_site(app, docs: Path) -> None:
     index_path = docs / "methods/comparison-index.json"
     reference_path = docs.parent / "parity/reference_model.json"
     register_path = docs.parent / "parity/discrepancy_register.json"
-    register_raw = register_path.read_bytes()
-    entries = json.loads(register_raw)["entries"]
+    summaries_path = docs.parent / "parity/discrepancy_summaries.json"
+    register_document = json.loads(register_path.read_bytes())
+    entries = with_summaries(
+        register_document.pop("entries"),
+        json.loads(summaries_path.read_bytes())["entries"],
+    )
+    for entry in entries:
+        if not entry["announced"]:
+            entry["risk"] = entry_risk(entry)
     references = json.loads(reference_path.read_bytes())["methods"]
     methods = {
         method["method_id"]: method
@@ -379,16 +392,6 @@ def configure_site(app, docs: Path) -> None:
                 )
 
     def page_context(_, name, template, context, doctree):
-        if name == "divergence-register":
-            context.update(
-                register_groups=register,
-                register_presets={
-                    key: (method.get("estimator") or {}).get("presets", [])
-                    for key, method in methods.items()
-                },
-                register_count=len(entries),
-                register_unannounced=sum(entry["announced"] is False for entry in entries),
-            )
         context["method_article"] = by_page.get(name)
         context["catalogue_article"] = name == "methods/index"
         context["developer_article"] = name in {
@@ -410,10 +413,22 @@ def configure_site(app, docs: Path) -> None:
             )
         )
 
+    def problems_context(_, name, template, context, doctree):
+        # Runs after the campaign handler, which supplies the measured cells.
+        if name == "divergence-register":
+            context["problems"] = problem_page(
+                entries,
+                index,
+                methods,
+                context.get("issue_cells"),
+                context.get("outside_pairs"),
+            )
+
     def publish(_, exception):
         if exception is None and app.builder.format == "html":
-            _publish_register(Path(app.outdir) / "_static", register_raw, entries)
+            _publish_register(Path(app.outdir) / "_static", register_document, entries)
 
     app.connect("source-read", read_source, priority=400)
     app.connect("html-page-context", page_context)
+    app.connect("html-page-context", problems_context, priority=600)
     app.connect("build-finished", publish)
