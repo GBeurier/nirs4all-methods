@@ -118,7 +118,6 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
         }
     } else {
         n4m_second_diff_penalty_pent5(n, lam, pen_main, pen_sup1, pen_sup2);
-        if (state->adaptive_endpoints && n == 3) pen_main[1] = 4.0 * lam;
     }
     const double clip_hi = log(DBL_MAX);
     /* airPLS.m: wi = [1:ceil(n*wep) floor(n-n*wep):n], here 0-based. */

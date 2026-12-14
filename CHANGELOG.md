@@ -215,6 +215,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Fixed
 
+- Corrected the second-difference penalty for three channels in arPLS,
+  IAsLS, airPLS and AOM sweeps.
+
 - `preprocessing.scatter.robust_snv` propagates a NaN to the whole row
   when centering or scaling with `nan_policy="propagate"`, regardless of
   column order. The output policy still applies.

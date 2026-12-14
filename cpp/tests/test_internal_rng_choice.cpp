@@ -165,6 +165,7 @@ int run_internal_svd_degenerate_tests();
 
 // Moment-sweep internal accelerators live in test_internal_sweep.cpp.
 int run_internal_sweep_tests();
+int run_banded_solver_penalty_tests();
 
 // HPO exception/retry transaction safety lives in test_internal_optimization.cpp.
 int run_internal_optimization_tests();
@@ -188,6 +189,7 @@ int main() {
     g_failures += run_uve_monte_carlo_tests();
     g_failures += run_internal_cv_tests();
     g_failures += run_internal_sweep_tests();
+    g_failures += run_banded_solver_penalty_tests();
     g_failures += run_internal_optimization_tests();
     g_failures += run_internal_linalg_tests();
     g_failures += run_internal_svd_degenerate_tests();

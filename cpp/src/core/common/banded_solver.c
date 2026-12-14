@@ -243,12 +243,13 @@ void n4m_second_diff_penalty_pent5(int64_t n, double lam,
                                     double* main_diag,
                                     double* super1, double* super2) {
     /* (D^T D) values: rows 0 and n-1 contribute 1 to the main; rows 1 and
-     * n-2 contribute 5; interior rows contribute 6. super1 is -2 at the
+     * n-2 contribute 5 (4 where they coincide for n = 3); interior rows contribute 6. super1 is -2 at the
      * boundaries (k=0, k=n-2) and -4 elsewhere. super2 is 1 for k in
      * [0, n-3] and 0 otherwise. */
     for (int64_t k = 0; k < n; ++k) {
         double m;
         if (k == 0 || k == n - 1)             m = 1.0;
+        else if (n == 3 && k == 1)            m = 4.0;
         else if (k == 1 || k == n - 2)        m = 5.0;
         else                                  m = 6.0;
         main_diag[k] = lam * m;
