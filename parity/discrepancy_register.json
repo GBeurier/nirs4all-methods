@@ -5310,6 +5310,13 @@
      "fixture_sha256": "9be6a177024e1f58e37bd6e0fd3ef301a6fbc1e4f5c66adf59989e2603e2a8d3",
      "metric": "values",
      "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "current-uniform",
+     "fixture_sha256": "9be6a177024e1f58e37bd6e0fd3ef301a6fbc1e4f5c66adf59989e2603e2a8d3",
+     "metric": "values",
+     "rule": "absolute-relative"
     }
    ],
    "reference_discrepancy": {
