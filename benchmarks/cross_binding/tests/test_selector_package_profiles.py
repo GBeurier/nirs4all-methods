@@ -57,7 +57,7 @@ def design(case: int) -> tuple[np.ndarray, np.ndarray]:
 def parameters(method: str, case: int) -> dict:
     options = {"n_components": case % 3 + 1, **METHODS[method]}
     if method in {"spa", "vip_spa"}:
-        options.update(profile="auswahl_0_9", scale=case % 2 == 0)
+        options.update(preset="auswahl_0_9", scale=case % 2 == 0)
     else:
         options["seed"] = 401 + case
         if method == "carsalgo":

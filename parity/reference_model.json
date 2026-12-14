@@ -4529,8 +4529,8 @@
     "basis": "established-package",
     "draws": "deterministic",
     "version": "0.15.0",
-    "domain": "profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.",
-    "provenance": "64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14.",
+    "domain": "preset=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.",
+    "provenance": "Use preset=mdatools. 64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14.",
     "match": [
      "mdatools \u00b7 bipls"
     ]
@@ -4756,8 +4756,8 @@
     "basis": "established-package",
     "draws": "deterministic",
     "version": "0.15.0",
-    "domain": "profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.",
-    "provenance": "64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14.",
+    "domain": "preset=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.",
+    "provenance": "Use preset=mdatools. 64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14.",
     "match": [
      "mdatools::ipls"
     ]
@@ -5042,7 +5042,7 @@
      ],
      "version": "0.9.0",
      "native_compatibility": {
-      "profile": "auswahl_0_9"
+      "preset": "auswahl_0_9"
      },
      "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons.",
      "note": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 3.51e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py."
@@ -5128,8 +5128,8 @@
     "basis": "established-package",
     "version": "0.10.0",
     "draws": "injection-required",
-    "domain": "Regression only. Known divergence from the Li default. Stock replay uses profile=plsvarsel and legacy_selection=true.",
-    "provenance": "CRAN plsVarSel 0.10.0 with pls 2.8-5. Record sample() in stock spa_pls and compare support in package order, p-values, component choices and error traces."
+    "domain": "Regression only. Known divergence from the Li default. Stock replay uses preset=plsvarsel and legacy_selection=true.",
+    "provenance": "Use preset=plsvarsel. CRAN plsVarSel 0.10.0 with pls 2.8-5. Record sample() in stock spa_pls and compare support in package order, p-values, component choices and error traces."
    },
    "secondaries": [
     {
@@ -5226,8 +5226,8 @@
     "version": "0.9.0",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. Native profile=auswahl_0_9, fixed VIP > 0.3 and sufficient candidates for fixed-length SPA scored by PLS CV.",
-    "provenance": "Stock auswahl 0.9.0 VIP_SPA owns screening and selection. Exact support on four single-response designs. The reported diagnostic mask is derived from the observed VIP scores",
+    "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. Native preset=auswahl_0_9, fixed VIP > 0.3 and sufficient candidates for fixed-length SPA scored by PLS CV.",
+    "provenance": "Use preset=auswahl_0_9. Stock auswahl 0.9.0 VIP_SPA owns screening and selection. Exact support on four single-response designs. The reported diagnostic mask is derived from the observed VIP scores",
     "match": [
      "auswahl 0.9.0 VIP_SPA"
     ]

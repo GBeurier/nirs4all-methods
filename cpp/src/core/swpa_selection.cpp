@@ -118,9 +118,9 @@ n4m_status_t select_by_swpa(Context& ctx, const n4m_matrix_view_t& X,
     const Index window = params.window_size == 0 ? std::min<Index>(10, x.cols) : params.window_size;
     const bool legacy = params.legacy_selection;
     if (calibration < 3 || validation < 2 || window < 2 || window > x.cols ||
-        (legacy && (!params.plsvarsel || params.n_components > x.cols))) {
+        (legacy && (!params.signed_rank || params.n_components > x.cols))) {
         ctx.set_error("SwPA-PLS requires >= 3 calibration rows, >= 2 validation rows and a "
-                      "window in [2, p]; legacy_selection requires plsvarsel and n_components <= p");
+                      "window in [2, p]; legacy_selection requires signed_rank and n_components <= p");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     const auto max_components = std::min(params.n_components, window - 1);
@@ -190,7 +190,7 @@ n4m_status_t select_by_swpa(Context& ctx, const n4m_matrix_view_t& X,
         }
         if (!base.empty()) {
             changes[size(j)] = delta / static_cast<double>(base.size());
-            p_values[size(j)] = params.plsvarsel ? paired_upper(base, changed, legacy)
+            p_values[size(j)] = params.signed_rank ? paired_upper(base, changed, legacy)
                                                 : mann_whitney(base, changed);
         }
         if (p_values[size(j)] < params.alpha && (legacy || changes[size(j)] > 0.0)) {

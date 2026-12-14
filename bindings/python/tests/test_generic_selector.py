@@ -150,9 +150,9 @@ def test_portable_names_resolve_to_catalog_roles(samples):
 
 @pytest.mark.parametrize(("method", "params", "inactive"), [
     ("selection.spa", {"top_k": 3}, "top_k"),
-    ("selection.spa", {"profile": "auswahl_0_9", "elimination": False}, "elimination"),
+    ("selection.spa", {"procedure": "fixed_length_pls", "elimination": False}, "elimination"),
     ("selection.vip_spa", {"cv": 3}, "cv"),
-    ("selection.vip_spa", {"profile": "auswahl_0_9", "vip_threshold": 0.5}, "vip_threshold"),
+    ("selection.vip_spa", {"procedure": "fixed_length_pls", "m_min": 2}, "m_min"),
     ("selection.cars", {"procedure": "replicate_path", "pretreatment": "autoscaling"}, "pretreatment"),
 ])
 def test_catalog_profile_rejects_explicit_nondefault_inactive_params(method, params, inactive, samples):

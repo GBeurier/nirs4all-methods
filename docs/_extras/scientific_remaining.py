@@ -101,7 +101,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "`cpp/include/n4m/estimator.h`. n_components caps latent variables, "
         "n_runs sets the replicate count, ratio sets the calibration share, window_size sets "
         "the number of predictors (0 means min(10, p)), alpha sets the strict cutoff and seed "
-        "controls the native stream. profile='plsvarsel' uses paired signed ranks. "
+        "controls the native stream. preset='plsvarsel' uses paired signed ranks. "
         "legacy_selection=true additionally replays the package's tail, loss aggregation, "
         "unvisited p-value and fallback decisions. Each draw group contains row and feature "
         "permutations followed by one validation-row permutation per sampled column.",

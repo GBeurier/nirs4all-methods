@@ -6353,19 +6353,24 @@ class BiPLS(NativeSelector):
         "n_intervals": "int",
         "min_intervals": "int",
         "cv": "int",
-        "profile": "enum",
+        "procedure": "enum",
         "component_selection": "enum",
         "max_steps": "int",
         "full_path": "bool",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "itoolbox",
-            "mdatools",
+        "procedure": (
+            "nipals_segments",
+            "simpls_stepwise",
         ),
         "component_selection": (
             "minimum",
             "wold",
+        ),
+        "preset": (
+            "none",
+            "mdatools",
         ),
     }
 
@@ -6376,19 +6381,21 @@ class BiPLS(NativeSelector):
         n_intervals=10,
         min_intervals=1,
         cv=3,
-        profile="itoolbox",
+        procedure="nipals_segments",
         component_selection="minimum",
         max_steps=30,
         full_path=False,
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.n_intervals = n_intervals
         self.min_intervals = min_intervals
         self.cv = cv
-        self.profile = profile
+        self.procedure = procedure
         self.component_selection = component_selection
         self.max_steps = max_steps
         self.full_path = full_path
+        self.preset = preset
 
 
 class BVE(NativeSelector):
@@ -6602,11 +6609,12 @@ class GA(NativeSelector):
         "max_components": "int",
         "n_evaluations": "int",
         "seed": "int",
-        "profile": "enum",
-        "genalg_population_size": "int",
+        "procedure": "enum",
+        "binary_population_size": "int",
         "generations": "int",
         "zero_to_one_ratio": "int",
         "retain_mutated_fitness": "bool",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "autoscaling": (
@@ -6614,8 +6622,12 @@ class GA(NativeSelector):
             "center",
             "autoscaling",
         ),
-        "profile": (
-            "leardi",
+        "procedure": (
+            "hybrid_stepwise",
+            "elitist_binary",
+        ),
+        "preset": (
+            "none",
             "plsvarsel",
         ),
     }
@@ -6635,11 +6647,12 @@ class GA(NativeSelector):
         max_components=15,
         n_evaluations=200,
         seed=0,
-        profile="leardi",
-        genalg_population_size=100,
+        procedure="hybrid_stepwise",
+        binary_population_size=100,
         generations=5,
         zero_to_one_ratio=10,
         retain_mutated_fitness=False,
+        preset="none",
     ) -> None:
         self.autoscaling = autoscaling
         self.n_deletion_groups = n_deletion_groups
@@ -6653,11 +6666,12 @@ class GA(NativeSelector):
         self.max_components = max_components
         self.n_evaluations = n_evaluations
         self.seed = seed
-        self.profile = profile
-        self.genalg_population_size = genalg_population_size
+        self.procedure = procedure
+        self.binary_population_size = binary_population_size
         self.generations = generations
         self.zero_to_one_ratio = zero_to_one_ratio
         self.retain_mutated_fitness = retain_mutated_fitness
+        self.preset = preset
 
 
 class IntervalGenerator(NativeTransformer):
@@ -6688,19 +6702,24 @@ class IntervalSelect(NativeSelector):
         "interval_width": "int",
         "interval_step": "int",
         "cv": "int",
-        "profile": "enum",
+        "search": "enum",
         "component_selection": "enum",
         "max_steps": "int",
         "full_path": "bool",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "itoolbox",
-            "mdatools",
+        "search": (
+            "single_window",
+            "forward_stepwise",
         ),
         "component_selection": (
             "minimum",
             "wold",
+        ),
+        "preset": (
+            "none",
+            "mdatools",
         ),
     }
 
@@ -6711,19 +6730,21 @@ class IntervalSelect(NativeSelector):
         interval_width=10,
         interval_step=1,
         cv=3,
-        profile="itoolbox",
+        search="single_window",
         component_selection="minimum",
         max_steps=1,
         full_path=False,
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.interval_width = interval_width
         self.interval_step = interval_step
         self.cv = cv
-        self.profile = profile
+        self.search = search
         self.component_selection = component_selection
         self.max_steps = max_steps
         self.full_path = full_path
+        self.preset = preset
 
 
 class IPW(NativeSelector):
@@ -7154,15 +7175,20 @@ class SPA(NativeSelector):
         "m_max": "int",
         "autoscaling": "bool",
         "elimination": "bool",
-        "profile": "enum",
+        "procedure": "enum",
         "top_k": "int",
         "n_components": "int",
         "cv": "int",
         "scale": "bool",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "authors",
+        "procedure": (
+            "qr_prefix_mlr",
+            "fixed_length_pls",
+        ),
+        "preset": (
+            "none",
             "auswahl_0_9",
         ),
     }
@@ -7175,22 +7201,24 @@ class SPA(NativeSelector):
         m_max=0,
         autoscaling=False,
         elimination=True,
-        profile="authors",
+        procedure="qr_prefix_mlr",
         top_k=0,
         n_components=2,
         cv=5,
         scale=True,
+        preset="none",
     ) -> None:
         self.validation_fold = validation_fold
         self.m_min = m_min
         self.m_max = m_max
         self.autoscaling = autoscaling
         self.elimination = elimination
-        self.profile = profile
+        self.procedure = procedure
         self.top_k = top_k
         self.n_components = n_components
         self.cv = cv
         self.scale = scale
+        self.preset = preset
 
 
 class ST(NativeSelector):
@@ -7265,13 +7293,18 @@ class SwpaPLS(NativeSelector):
         "window_size": "int",
         "ratio": "double",
         "alpha": "double",
-        "profile": "enum",
+        "significance_test": "enum",
         "legacy_selection": "bool",
         "seed": "int",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "li",
+        "significance_test": (
+            "rank_sum",
+            "signed_rank",
+        ),
+        "preset": (
+            "none",
             "plsvarsel",
         ),
     }
@@ -7284,18 +7317,20 @@ class SwpaPLS(NativeSelector):
         window_size=0,
         ratio=0.75,
         alpha=0.05,
-        profile="li",
+        significance_test="rank_sum",
         legacy_selection=False,
         seed=0,
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.n_runs = n_runs
         self.window_size = window_size
         self.ratio = ratio
         self.alpha = alpha
-        self.profile = profile
+        self.significance_test = significance_test
         self.legacy_selection = legacy_selection
         self.seed = seed
+        self.preset = preset
 
 
 class T2(NativeSelector):
@@ -7413,14 +7448,19 @@ class VIPSPA(NativeSelector):
         "m_max": "int",
         "autoscaling": "bool",
         "elimination": "bool",
-        "profile": "enum",
+        "procedure": "enum",
         "top_k": "int",
         "cv": "int",
         "scale": "bool",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "vip_then_authors_spa",
+        "procedure": (
+            "qr_prefix_mlr",
+            "fixed_length_pls",
+        ),
+        "preset": (
+            "none",
             "auswahl_0_9",
         ),
     }
@@ -7435,10 +7475,11 @@ class VIPSPA(NativeSelector):
         m_max=0,
         autoscaling=False,
         elimination=True,
-        profile="vip_then_authors_spa",
+        procedure="qr_prefix_mlr",
         top_k=0,
         cv=5,
         scale=True,
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.vip_threshold = vip_threshold
@@ -7447,10 +7488,11 @@ class VIPSPA(NativeSelector):
         self.m_max = m_max
         self.autoscaling = autoscaling
         self.elimination = elimination
-        self.profile = profile
+        self.procedure = procedure
         self.top_k = top_k
         self.cv = cv
         self.scale = scale
+        self.preset = preset
 
 
 class VISSA(NativeSelector):

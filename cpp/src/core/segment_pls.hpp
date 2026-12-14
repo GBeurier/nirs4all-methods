@@ -23,7 +23,7 @@
 #include "core/selection_pls.hpp"
 #include "core/validation.hpp"
 
-namespace n4m::core::itoolbox {
+namespace n4m::core::segment_pls {
 
 using selpls::Matrix;
 
@@ -55,4 +55,4 @@ n4m_status_t plan_segments(Context& ctx, const ValidationPlan& plan, std::int64_
 std::vector<std::int64_t> interval_columns(const std::vector<std::int64_t>& intervals,
                                            const std::vector<std::int64_t>& active);
 
-}  // namespace n4m::core::itoolbox
+}  // namespace n4m::core::segment_pls

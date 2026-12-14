@@ -11,9 +11,22 @@ Interval/iPLS forward selection
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `4` | registry benchmark cell value |
-| `interval_width` | `int` | `5` | registry benchmark cell value |
-| `interval_step` | `int` | `2` | registry benchmark cell value |
+| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `interval_width` | `int` | `10` | Width (in variables) of each contiguous spectral interval. |
+| `interval_step` | `int` | `1` |  |
+| `cv` | `int` | `3` |  |
+| `search` | `enum` | `single_window` | Choices: single_window, forward_stepwise |
+| `component_selection` | `enum` | `minimum` | Choices: minimum, wold |
+| `max_steps` | `int` | `1` |  |
+| `full_path` | `bool` | `False` |  |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `mdatools` | mdatools 0.15.0 ipls forward | `search=forward_stepwise` | — |
 
 ## Explanations
 
@@ -45,7 +58,7 @@ Use to select contiguous bands when nearby wavelengths may share chemical inform
 The generic selector exposes both profiles and the selected feature support. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/interval_selection.cpp).
 
-mdatools::ipls(method='forward') 0.15.0. profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options. Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.
+mdatools::ipls(method='forward') 0.15.0. preset=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options. Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.
 
 ### Sources and provenance
 
@@ -54,11 +67,11 @@ Current implementation: [cpp/src/core/interval_selection.cpp](https://github.com
 ## Qualification
 
 Primary reference: mdatools::ipls(method='forward') 0.15.0.
-profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.
+preset=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.
 
 [Package source or manual](https://mda.tools/docs/ipls.html)
 
-profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.
+preset=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.
 Selected variables, interval path and CV outputs.
 
 64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14. Elementwise atol 1e-12 + rtol 1e-10.
@@ -90,7 +103,7 @@ result = n4m.interval_select(X, Y);
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — mdatools::ipls(method='forward') (R, established-package): 64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14.. The native and published calls use the same calibration matrix.
+- 📐 **Primary** — mdatools::ipls(method='forward') (R, established-package): Use preset=mdatools. 64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14.. The native and published calls use the same calibration matrix.
 
 - **Parity evidence** — 64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_mdatools_intervals.py:test_mdatools_interval_search`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

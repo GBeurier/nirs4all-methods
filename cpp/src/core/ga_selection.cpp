@@ -131,9 +131,9 @@ struct CvFit {
 };
 
 // plsgacv with the training-group scalings of the all-variable call.
-class LeardiCv {
+class HybridGaCv {
   public:
-    LeardiCv(const Matrix& X, const std::vector<double>& y, int aut, Index ng)
+    HybridGaCv(const Matrix& X, const std::vector<double>& y, int aut, Index ng)
         : X_(X), y_(y), ng_(ng) {
         const Index n = X.rows, p = X.cols;
         mx_ = Matrix(ng, p);
@@ -437,7 +437,7 @@ double max_resp(const std::vector<double>& resp, const std::vector<std::size_t>&
 
 class GaRunner {
   public:
-    GaRunner(Context& ctx, const LeardiCv& cv, const GaParams& prm, DrawSource& draws, Index p)
+    GaRunner(Context& ctx, const HybridGaCv& cv, const GaParams& prm, DrawSource& draws, Index p)
         : ctx_(ctx), cv_(cv), prm_(prm), draws_(draws), p_(p),
           cr_(static_cast<std::size_t>(prm.population_size)) {}
 
@@ -683,7 +683,7 @@ class GaRunner {
     }
 
     Context& ctx_;
-    const LeardiCv& cv_;
+    const HybridGaCv& cv_;
     const GaParams& prm_;
     DrawSource& draws_;
     Index p_;
@@ -742,7 +742,7 @@ n4m_status_t select_by_ga(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_m
         if (st != N4M_OK) return st;
         std::vector<double> y(static_cast<std::size_t>(n));
         for (Index i = 0; i < n; ++i) y[static_cast<std::size_t>(i)] = Y.at(i, 0);
-        const LeardiCv cv(X, y, prm.autoscaling, ng);
+        const HybridGaCv cv(X, y, prm.autoscaling, ng);
         if (cv.degenerate()) {
             ctx.set_error("GA-PLS: a variable or the response is constant within a training "
                           "deletion group (zero scaling) or the response has no variance");

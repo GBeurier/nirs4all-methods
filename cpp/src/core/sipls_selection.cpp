@@ -10,7 +10,7 @@
 #include <numeric>
 #include <vector>
 
-#include "core/itoolbox_pls.hpp"
+#include "core/segment_pls.hpp"
 #include "core/common/matrix_view.hpp"
 #include "core/common/status.hpp"
 
@@ -177,7 +177,7 @@ n4m_status_t select_by_sipls(Context& ctx,
         status = selpls::read_dense(ctx, Y, "Y", y);
         if (status != N4M_OK) return status;
         std::vector<std::vector<std::int64_t>> segments;
-        status = itoolbox::plan_segments(ctx, plan, x.rows, segments);
+        status = segment_pls::plan_segments(ctx, plan, x.rows, segments);
         if (status != N4M_OK) return status;
         const std::int64_t lv = cfg.n_components;
         for (const auto& test : segments) {
@@ -196,9 +196,9 @@ n4m_status_t select_by_sipls(Context& ctx,
 
         for (;;) {
             // sipls scores each model at the first local minimum of its RMSECV.
-            const itoolbox::FirstMinimum fit = itoolbox::first_local_minimum(
-                itoolbox::pls_val_rmse(
-                    selpls::select_columns(x, itoolbox::interval_columns(intervals, combination)),
+            const segment_pls::FirstMinimum fit = segment_pls::first_local_minimum(
+                segment_pls::pls_val_rmse(
+                    selpls::select_columns(x, segment_pls::interval_columns(intervals, combination)),
                     y, lv, segments));
             const double rmse = fit.rmse;
             out.components_by_combination.push_back(fit.components);
@@ -226,7 +226,7 @@ n4m_status_t select_by_sipls(Context& ctx,
 
         out.intervals = std::move(intervals);
         out.selected_interval_indices = best_combination;
-        out.selected_feature_indices = itoolbox::interval_columns(out.intervals, best_combination);
+        out.selected_feature_indices = segment_pls::interval_columns(out.intervals, best_combination);
         out.n_intervals = static_cast<std::int32_t>(out.intervals.size() / 2U);
         out.interval_width = interval_width;
         out.combination_size = combination_size;

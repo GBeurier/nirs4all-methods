@@ -5,7 +5,7 @@
 // one column longer); at each step every remaining interval is left out in
 // turn and the interval whose removal gives the lowest RMSECV is eliminated,
 // each model scored at the first local minimum of its RMSECV over 1..
-// cfg.n_components components (itoolbox_pls.hpp). The path runs until
+// cfg.n_components components (segment_pls.hpp). The path runs until
 // min_intervals intervals remain (bipls itself goes to one); the subset of
 // lowest RMSECV on the path (full model included, first on ties) is kept.
 

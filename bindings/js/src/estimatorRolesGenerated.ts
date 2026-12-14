@@ -7156,14 +7156,16 @@ export interface BiPLSParams {
     min_intervals?: number;
     /** Default 3. */
     cv?: number;
-    /** Default "itoolbox". */
-    profile?: "itoolbox" | "mdatools";
+    /** Default "nipals_segments". */
+    procedure?: "nipals_segments" | "simpls_stepwise";
     /** Default "minimum". */
     component_selection?: "minimum" | "wold";
     /** Default 30. */
     max_steps?: number;
     /** Default false. */
     full_path?: boolean;
+    /** Default "none". */
+    preset?: "none" | "mdatools";
 }
 
 /** Native `selection.bipls` (selector). */
@@ -7174,10 +7176,11 @@ export class BiPLS extends NativeEstimator implements Selector {
         n_intervals: "int",
         min_intervals: "int",
         cv: "int",
-        profile: "enum",
+        procedure: "enum",
         component_selection: "enum",
         max_steps: "int",
         full_path: "bool",
+        preset: "enum",
     } as const;
 
     constructor(params: BiPLSParams = {}) {
@@ -7426,16 +7429,18 @@ export interface GAParams {
     n_evaluations?: number;
     /** Default 0. */
     seed?: number;
-    /** Default "leardi". */
-    profile?: "leardi" | "plsvarsel";
+    /** Default "hybrid_stepwise". */
+    procedure?: "hybrid_stepwise" | "elitist_binary";
     /** Default 100. */
-    genalg_population_size?: number;
+    binary_population_size?: number;
     /** Default 5. */
     generations?: number;
     /** Default 10. */
     zero_to_one_ratio?: number;
     /** Default false. */
     retain_mutated_fitness?: boolean;
+    /** Default "none". */
+    preset?: "none" | "plsvarsel";
 }
 
 /** Native `selection.ga` (selector). */
@@ -7454,11 +7459,12 @@ export class GA extends NativeEstimator implements Selector {
         max_components: "int",
         n_evaluations: "int",
         seed: "int",
-        profile: "enum",
-        genalg_population_size: "int",
+        procedure: "enum",
+        binary_population_size: "int",
         generations: "int",
         zero_to_one_ratio: "int",
         retain_mutated_fitness: "bool",
+        preset: "enum",
     } as const;
 
     constructor(params: GAParams = {}) {
@@ -7513,14 +7519,16 @@ export interface IntervalSelectParams {
     interval_step?: number;
     /** Default 3. */
     cv?: number;
-    /** Default "itoolbox". */
-    profile?: "itoolbox" | "mdatools";
+    /** Default "single_window". */
+    search?: "single_window" | "forward_stepwise";
     /** Default "minimum". */
     component_selection?: "minimum" | "wold";
     /** Default 1. */
     max_steps?: number;
     /** Default false. */
     full_path?: boolean;
+    /** Default "none". */
+    preset?: "none" | "mdatools";
 }
 
 /** Native `selection.interval_select` (selector). */
@@ -7531,10 +7539,11 @@ export class IntervalSelect extends NativeEstimator implements Selector {
         interval_width: "int",
         interval_step: "int",
         cv: "int",
-        profile: "enum",
+        search: "enum",
         component_selection: "enum",
         max_steps: "int",
         full_path: "bool",
+        preset: "enum",
     } as const;
 
     constructor(params: IntervalSelectParams = {}) {
@@ -8036,8 +8045,8 @@ export interface SPAParams {
     autoscaling?: boolean;
     /** Default true. */
     elimination?: boolean;
-    /** Default "authors". */
-    profile?: "authors" | "auswahl_0_9";
+    /** Default "qr_prefix_mlr". */
+    procedure?: "qr_prefix_mlr" | "fixed_length_pls";
     /** Default 0. */
     top_k?: number;
     /** Default 2. */
@@ -8046,6 +8055,8 @@ export interface SPAParams {
     cv?: number;
     /** Default true. */
     scale?: boolean;
+    /** Default "none". */
+    preset?: "none" | "auswahl_0_9";
 }
 
 /** Native `selection.spa` (selector). */
@@ -8057,11 +8068,12 @@ export class SPA extends NativeEstimator implements Selector {
         m_max: "int",
         autoscaling: "bool",
         elimination: "bool",
-        profile: "enum",
+        procedure: "enum",
         top_k: "int",
         n_components: "int",
         cv: "int",
         scale: "bool",
+        preset: "enum",
     } as const;
 
     constructor(params: SPAParams = {}) {
@@ -8171,12 +8183,14 @@ export interface SwpaPLSParams {
     ratio?: number;
     /** Default 0.05. */
     alpha?: number;
-    /** Default "li". */
-    profile?: "li" | "plsvarsel";
+    /** Default "rank_sum". */
+    significance_test?: "rank_sum" | "signed_rank";
     /** Default false. */
     legacy_selection?: boolean;
     /** Default 0. */
     seed?: number;
+    /** Default "none". */
+    preset?: "none" | "plsvarsel";
 }
 
 /** Native `selection.swpa_pls` (selector). */
@@ -8188,9 +8202,10 @@ export class SwpaPLS extends NativeEstimator implements Selector {
         window_size: "int",
         ratio: "double",
         alpha: "double",
-        profile: "enum",
+        significance_test: "enum",
         legacy_selection: "bool",
         seed: "int",
+        preset: "enum",
     } as const;
 
     constructor(params: SwpaPLSParams = {}) {
@@ -8350,14 +8365,16 @@ export interface VIPSPAParams {
     autoscaling?: boolean;
     /** Default true. */
     elimination?: boolean;
-    /** Default "vip_then_authors_spa". */
-    profile?: "vip_then_authors_spa" | "auswahl_0_9";
+    /** Default "qr_prefix_mlr". */
+    procedure?: "qr_prefix_mlr" | "fixed_length_pls";
     /** Default 0. */
     top_k?: number;
     /** Default 5. */
     cv?: number;
     /** Default true. */
     scale?: boolean;
+    /** Default "none". */
+    preset?: "none" | "auswahl_0_9";
 }
 
 /** Native `selection.vip_spa` (selector). */
@@ -8371,10 +8388,11 @@ export class VIPSPA extends NativeEstimator implements Selector {
         m_max: "int",
         autoscaling: "bool",
         elimination: "bool",
-        profile: "enum",
+        procedure: "enum",
         top_k: "int",
         cv: "int",
         scale: "bool",
+        preset: "enum",
     } as const;
 
     constructor(params: VIPSPAParams = {}) {

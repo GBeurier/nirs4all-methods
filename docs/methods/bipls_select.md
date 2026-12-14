@@ -11,10 +11,23 @@ biPLS backward interval elimination
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `2` | current public binding signature |
-| `n_intervals` | `int` | `10` | current public binding signature |
-| `min_intervals` | `int` | `1` | current public binding signature |
+| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `n_intervals` | `int` | `10` |  |
+| `min_intervals` | `int` | `1` | Minimum number of intervals retained by biPLS backward elimination. |
+| `cv` | `int` | `3` |  |
+| `procedure` | `enum` | `nipals_segments` | Choices: nipals_segments, simpls_stepwise |
+| `component_selection` | `enum` | `minimum` | Choices: minimum, wold |
+| `max_steps` | `int` | `30` |  |
+| `full_path` | `bool` | `False` |  |
 | `n_folds` | `int` | `3` | current public binding signature |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `mdatools` | mdatools 0.15.0 ipls backward | `procedure=simpls_stepwise` | — |
 
 ## Explanations
 
@@ -48,7 +61,7 @@ The generic selector exposes both profiles. The direct n4m_feature_selection_bip
 entry point exposes the iToolbox path and its removal trace. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/interval_selection.cpp).
 
-mdatools::ipls(method='backward') 0.15.0. profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options. Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.
+mdatools::ipls(method='backward') 0.15.0. preset=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options. Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.
 
 ### Sources and provenance
 
@@ -57,11 +70,11 @@ Current implementation: [cpp/src/core/bipls_selection.cpp](https://github.com/GB
 ## Qualification
 
 Primary reference: mdatools::ipls(method='backward') 0.15.0.
-profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.
+preset=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.
 
 [Package source or manual](https://mda.tools/docs/ipls.html)
 
-profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.
+preset=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.
 Selected variables, interval path and CV outputs.
 
 64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14. Elementwise atol 1e-12 + rtol 1e-10.
@@ -99,7 +112,7 @@ result = n4m.bipls_select(X, Y);
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — mdatools::ipls(method='backward') (R, established-package): 64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14.. The native and published calls use the same calibration matrix.
+- 📐 **Primary** — mdatools::ipls(method='backward') (R, established-package): Use preset=mdatools. 64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14.. The native and published calls use the same calibration matrix.
 
 - **Parity evidence** — 64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_mdatools_intervals.py:test_mdatools_interval_search`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

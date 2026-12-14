@@ -16,7 +16,7 @@
 #include "core/cross_validation.hpp"
 #include "core/common/matrix_view.hpp"
 #include "core/common/status.hpp"
-#include "core/itoolbox_pls.hpp"
+#include "core/segment_pls.hpp"
 
 namespace {
 
@@ -262,7 +262,7 @@ struct IntervalScore {
     RegressionMetrics metrics;
 };
 
-n4m_status_t score_mdatools_interval(Context& ctx, Config cfg, const selpls::Matrix& x,
+n4m_status_t score_stepwise_interval(Context& ctx, Config cfg, const selpls::Matrix& x,
     const n4m_matrix_view_t& y, const ValidationPlan& plan,
     const std::vector<std::int64_t>& columns, bool wold, IntervalScore& out) {
     auto model_x = selpls::select_columns(x, columns);
@@ -312,10 +312,10 @@ n4m_status_t score_mdatools_interval(Context& ctx, Config cfg, const selpls::Mat
 
 }  // namespace
 
-n4m_status_t select_mdatools_intervals(
+n4m_status_t select_stepwise_intervals(
     Context& ctx, const Config& cfg, const n4m_matrix_view_t& X,
     const n4m_matrix_view_t& Y, const ValidationPlan& plan,
-    const MdatoolsIntervalOptions& options, n4m_method_result_t** out) {
+    const StepwiseIntervalOptions& options, n4m_method_result_t** out) {
     *out = nullptr;
     const auto inputs = validate_regression_cv_inputs(ctx, X, Y, plan);
     if (inputs != N4M_OK) return inputs;
@@ -326,10 +326,10 @@ n4m_status_t select_mdatools_intervals(
     if (options.backward) {
         if (options.n_intervals < 2 || options.n_intervals > X.cols ||
             options.min_intervals >= options.n_intervals) {
-            ctx.set_error("mdatools backward iPLS requires at least one removal");
+            ctx.set_error("stepwise interval backward iPLS requires at least one removal");
             return N4M_ERR_INVALID_ARGUMENT;
         }
-        intervals = itoolbox::equal_intervals(X.cols, options.n_intervals);
+        intervals = segment_pls::equal_intervals(X.cols, options.n_intervals);
     } else {
         for (std::int64_t start = 0; start + options.width <= X.cols; start += options.step) {
             intervals.push_back(start);
@@ -338,7 +338,7 @@ n4m_status_t select_mdatools_intervals(
     }
     const auto count = static_cast<std::int64_t>(intervals.size() / 2);
     if (count < 2) {
-        ctx.set_error("mdatools iPLS requires at least two intervals");
+        ctx.set_error("stepwise interval iPLS requires at least two intervals");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     std::vector<std::int64_t> candidates(static_cast<std::size_t>(count)), active, best;
@@ -347,7 +347,7 @@ n4m_status_t select_mdatools_intervals(
     std::vector<std::int64_t> all_columns(static_cast<std::size_t>(X.cols));
     std::iota(all_columns.begin(), all_columns.end(), std::int64_t{0});
     IntervalScore global;
-    auto status = score_mdatools_interval(ctx, cfg, x, Y, plan, all_columns, options.wold, global);
+    auto status = score_stepwise_interval(ctx, cfg, x, Y, plan, all_columns, options.wold, global);
     if (status != N4M_OK) return status;
     std::vector<double> path{global.rmse}, first_rmse, first_metrics, active_counts{
         static_cast<double>(options.backward ? count : 0)};
@@ -366,9 +366,9 @@ n4m_status_t select_mdatools_intervals(
             } else {
                 trial.push_back(candidates[j]);
             }
-            const auto columns = itoolbox::interval_columns(intervals, trial);
+            const auto columns = segment_pls::interval_columns(intervals, trial);
             IntervalScore fit;
-            status = score_mdatools_interval(ctx, cfg, x, Y, plan, columns, options.wold, fit);
+            status = score_stepwise_interval(ctx, cfg, x, Y, plan, columns, options.wold, fit);
             if (status != N4M_OK) return status;
             if (i == 0) {
                 first_rmse.push_back(fit.rmse);
@@ -399,7 +399,7 @@ n4m_status_t select_mdatools_intervals(
             best = active;
         }
     }
-    auto selected = itoolbox::interval_columns(intervals, best);
+    auto selected = segment_pls::interval_columns(intervals, best);
     std::sort(selected.begin(), selected.end());
     selected.erase(std::unique(selected.begin(), selected.end()), selected.end());
     auto result = std::make_unique<n4m_method_result_s>();

@@ -40,7 +40,7 @@ add_library(n4m_core OBJECT
     core/spectral_encoding.cpp
     core/linear_stack.cpp
     core/bipls_selection.cpp
-    core/itoolbox_pls.cpp
+    core/segment_pls.cpp
     core/bve_selection.cpp
     core/emcuve_selection.cpp
     core/enpls_selection.cpp
@@ -53,7 +53,7 @@ add_library(n4m_core OBJECT
     core/component_coefficients.cpp
     core/ecr.cpp
     core/ga_selection.cpp
-    core/genalg_selection.cpp
+    core/binary_ga_selection.cpp
     core/gpr_pls.cpp
     core/ipw_selection.cpp
     core/irf_selection.cpp

@@ -1766,8 +1766,8 @@ n4m_wavelet_svd <- function(family = "haar", mode = "periodization", max_level =
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_bipls <- function(n_components = 2L, n_intervals = 10L, min_intervals = 1L, cv = 3L, profile = "itoolbox", component_selection = "minimum", max_steps = 30L, full_path = FALSE) {
-  .n4m_estimator("selection.bipls", c("selector"), list(n_components = n_components, n_intervals = n_intervals, min_intervals = min_intervals, cv = cv, profile = profile, component_selection = component_selection, max_steps = max_steps, full_path = full_path))
+n4m_bipls <- function(n_components = 2L, n_intervals = 10L, min_intervals = 1L, cv = 3L, procedure = "nipals_segments", component_selection = "minimum", max_steps = 30L, full_path = FALSE, preset = "none") {
+  .n4m_estimator("selection.bipls", c("selector"), list(n_components = n_components, n_intervals = n_intervals, min_intervals = min_intervals, cv = cv, procedure = procedure, component_selection = component_selection, max_steps = max_steps, full_path = full_path, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1796,8 +1796,8 @@ n4m_enpls_fs <- function(top_k = NULL, max_components = 0L, cv_folds = 5L, n_run
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_ga <- function(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L, profile = "leardi", genalg_population_size = 100L, generations = 5L, zero_to_one_ratio = 10L, retain_mutated_fitness = FALSE) {
-  .n4m_estimator("selection.ga", c("selector"), list(autoscaling = autoscaling, n_deletion_groups = n_deletion_groups, population_size = population_size, initial_variables_mean = initial_variables_mean, max_variables = max_variables, mutation_probability = mutation_probability, crossover_probability = crossover_probability, backward_frequency = backward_frequency, n_runs = n_runs, max_components = max_components, n_evaluations = n_evaluations, seed = seed, profile = profile, genalg_population_size = genalg_population_size, generations = generations, zero_to_one_ratio = zero_to_one_ratio, retain_mutated_fitness = retain_mutated_fitness))
+n4m_ga <- function(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L, procedure = "hybrid_stepwise", binary_population_size = 100L, generations = 5L, zero_to_one_ratio = 10L, retain_mutated_fitness = FALSE, preset = "none") {
+  .n4m_estimator("selection.ga", c("selector"), list(autoscaling = autoscaling, n_deletion_groups = n_deletion_groups, population_size = population_size, initial_variables_mean = initial_variables_mean, max_variables = max_variables, mutation_probability = mutation_probability, crossover_probability = crossover_probability, backward_frequency = backward_frequency, n_runs = n_runs, max_components = max_components, n_evaluations = n_evaluations, seed = seed, procedure = procedure, binary_population_size = binary_population_size, generations = generations, zero_to_one_ratio = zero_to_one_ratio, retain_mutated_fitness = retain_mutated_fitness, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1808,8 +1808,8 @@ n4m_interval <- function(interval_size = 32L, step = 0L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_interval_select <- function(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, profile = "itoolbox", component_selection = "minimum", max_steps = 1L, full_path = FALSE) {
-  .n4m_estimator("selection.interval_select", c("selector"), list(n_components = n_components, interval_width = interval_width, interval_step = interval_step, cv = cv, profile = profile, component_selection = component_selection, max_steps = max_steps, full_path = full_path))
+n4m_interval_select <- function(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, search = "single_window", component_selection = "minimum", max_steps = 1L, full_path = FALSE, preset = "none") {
+  .n4m_estimator("selection.interval_select", c("selector"), list(n_components = n_components, interval_width = interval_width, interval_step = interval_step, cv = cv, search = search, component_selection = component_selection, max_steps = max_steps, full_path = full_path, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1874,8 +1874,8 @@ n4m_sipls <- function(n_components = 2L, interval_width = 10L, combination_size 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_spa <- function(validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, profile = "authors", top_k = 0L, n_components = 2L, cv = 5L, scale = TRUE) {
-  .n4m_estimator("selection.spa", c("selector"), list(validation_fold = validation_fold, m_min = m_min, m_max = m_max, autoscaling = autoscaling, elimination = elimination, profile = profile, top_k = top_k, n_components = n_components, cv = cv, scale = scale))
+n4m_spa <- function(validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, procedure = "qr_prefix_mlr", top_k = 0L, n_components = 2L, cv = 5L, scale = TRUE, preset = "none") {
+  .n4m_estimator("selection.spa", c("selector"), list(validation_fold = validation_fold, m_min = m_min, m_max = m_max, autoscaling = autoscaling, elimination = elimination, procedure = procedure, top_k = top_k, n_components = n_components, cv = cv, scale = scale, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1892,8 +1892,8 @@ n4m_stability <- function(top_k = NULL, n_components = 2L, pretreatment = "cente
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_swpa_pls <- function(n_components = 2L, n_runs = 1000L, window_size = 0L, ratio = 0.75, alpha = 0.05, profile = "li", legacy_selection = FALSE, seed = 0L) {
-  .n4m_estimator("selection.swpa_pls", c("selector"), list(n_components = n_components, n_runs = n_runs, window_size = window_size, ratio = ratio, alpha = alpha, profile = profile, legacy_selection = legacy_selection, seed = seed))
+n4m_swpa_pls <- function(n_components = 2L, n_runs = 1000L, window_size = 0L, ratio = 0.75, alpha = 0.05, significance_test = "rank_sum", legacy_selection = FALSE, seed = 0L, preset = "none") {
+  .n4m_estimator("selection.swpa_pls", c("selector"), list(n_components = n_components, n_runs = n_runs, window_size = window_size, ratio = ratio, alpha = alpha, significance_test = significance_test, legacy_selection = legacy_selection, seed = seed, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1916,8 +1916,8 @@ n4m_variable_select <- function(top_k = NULL, n_components = 2L, rank_method = "
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_vip_spa <- function(n_components = 2L, vip_threshold = 1.0, validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, profile = "vip_then_authors_spa", top_k = 0L, cv = 5L, scale = TRUE) {
-  .n4m_estimator("selection.vip_spa", c("selector"), list(n_components = n_components, vip_threshold = vip_threshold, validation_fold = validation_fold, m_min = m_min, m_max = m_max, autoscaling = autoscaling, elimination = elimination, profile = profile, top_k = top_k, cv = cv, scale = scale))
+n4m_vip_spa <- function(n_components = 2L, vip_threshold = 1.0, validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, procedure = "qr_prefix_mlr", top_k = 0L, cv = 5L, scale = TRUE, preset = "none") {
+  .n4m_estimator("selection.vip_spa", c("selector"), list(n_components = n_components, vip_threshold = vip_threshold, validation_fold = validation_fold, m_min = m_min, m_max = m_max, autoscaling = autoscaling, elimination = elimination, procedure = procedure, top_k = top_k, cv = cv, scale = scale, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

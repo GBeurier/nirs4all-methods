@@ -11,18 +11,31 @@ GA-PLS genetic algorithm selection
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `autoscaling` | `str` | `'autoscaling'` | current public binding signature |
-| `n_deletion_groups` | `int` | `5` | current public binding signature |
-| `population_size` | `int` | `30` | current public binding signature |
-| `initial_variables_mean` | `float` | `5.0` | current public binding signature |
-| `max_variables` | `int` | `30` | current public binding signature |
-| `mutation_probability` | `float` | `0.01` | current public binding signature |
-| `crossover_probability` | `float` | `0.5` | current public binding signature |
-| `backward_frequency` | `int` | `100` | current public binding signature |
-| `n_runs` | `int` | `100` | current public binding signature |
-| `max_components` | `int` | `15` | current public binding signature |
-| `n_evaluations` | `int` | `200` | current public binding signature |
-| `seed` | `int` | `0` | current public binding signature |
+| `autoscaling` | `enum` | `autoscaling` | Choices: raw, center, autoscaling |
+| `n_deletion_groups` | `int` | `5` |  |
+| `population_size` | `int` | `30` | Number of candidate feature subsets per generation. |
+| `initial_variables_mean` | `double` | `5.0` |  |
+| `max_variables` | `int` | `30` |  |
+| `mutation_probability` | `double` | `0.01` |  |
+| `crossover_probability` | `double` | `0.5` |  |
+| `backward_frequency` | `int` | `100` |  |
+| `n_runs` | `int` | `100` |  |
+| `max_components` | `int` | `15` |  |
+| `n_evaluations` | `int` | `200` |  |
+| `seed` | `int` | `0` | Random seed for reproducible sampling/initialization. |
+| `procedure` | `enum` | `hybrid_stepwise` | Choices: hybrid_stepwise, elitist_binary |
+| `binary_population_size` | `int` | `100` |  |
+| `generations` | `int` | `5` |  |
+| `zero_to_one_ratio` | `int` | `10` |  |
+| `retain_mutated_fitness` | `bool` | `False` |  |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `plsvarsel` | plsVarSel 0.10.0 ga_pls (genalg 0.2.1) | `procedure=elitist_binary` | — |
 
 ## Explanations
 
@@ -44,7 +57,7 @@ The search is stochastic and reuses the CV data heavily; set the number of evalu
 
 ### Implementation
 
-`cpp/src/core/ga_selection.cpp`, a port of the authors' MATLAB `gapls.m` with its defaults (100 runs). Primary reference: Leardi's `gapls.m` from the PLS-Genetic Algorithm toolbox ([genpls.zip](https://ucphchemometrics.com/pls-genetic/)), run in GNU Octave. Its sources carry no license, so they are never redistributed; the harness reads them from the `N4M_SELECTOR_REFERENCES` directory and pins them by SHA-256. Secondary reference: R plsVarSel 0.10.0 `ga_pls` with genalg 0.2.1. Set profile=plsvarsel for its ranked binary search, generations for iters, genalg_population_size for popSize, and zero_to_one_ratio for GA.threshold. Its fitness is 10-fold PRESS at the penultimate fitted component, or 100 when a chromosome has fewer than two features. retain_mutated_fitness=true replays genalg’s stale cache for mutated crossover endpoints. The native selection takes the first chromosome of minimum terminal fitness. The package returns the widest terminal chromosome. The Leardi profile is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+`cpp/src/core/ga_selection.cpp`, a port of the authors' MATLAB `gapls.m` with its defaults (100 runs). Primary reference: Leardi's `gapls.m` from the PLS-Genetic Algorithm toolbox ([genpls.zip](https://ucphchemometrics.com/pls-genetic/)), run in GNU Octave. Its sources carry no license, so they are never redistributed; the harness reads them from the `N4M_SELECTOR_REFERENCES` directory and pins them by SHA-256. Secondary reference: R plsVarSel 0.10.0 `ga_pls` with genalg 0.2.1. Set preset=plsvarsel for its ranked binary search, generations for iters, binary_population_size for popSize, and zero_to_one_ratio for GA.threshold. Its fitness is 10-fold PRESS at the penultimate fitted component, or 100 when a chromosome has fewer than two features. retain_mutated_fitness=true replays genalg’s stale cache for mutated crossover endpoints. The native selection takes the first chromosome of minimum terminal fitness. The package returns the widest terminal chromosome. The Leardi profile is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
 
 ### Sources and provenance
 

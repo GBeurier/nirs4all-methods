@@ -21,10 +21,11 @@ selection.bipls:
     previous value. Select the first minimum on the removal path.
   quantitative: true
   parameters:
+    preset: "mdatools removes intervals stepwise with SIMPLS validation."
     full_path: In `mdatools` mode, continue to the removal limit even when error rises. Otherwise stop before recording the first worse step.
     max_steps: Maximum number of `mdatools` removal steps, also bounded by `min_intervals`.
     component_selection: In `mdatools` mode, `minimum` follows the initial decreasing CV-error sequence and `wold` applies the Wold relative-improvement rule.
-    profile: Use `itoolbox` backward elimination or the `mdatools` backward iPLS convention.
+    procedure: Use segmented NIPALS or backward stepwise SIMPLS.
     n_components: Maximum number of PLS components evaluated per subset.
     min_intervals: Minimum number of intervals retained by biPLS backward elimination.
     cv: Number of cross-validation folds used for comparing candidate calibrations.
@@ -38,7 +39,7 @@ selection.bipls:
     entry point exposes the iToolbox path and its removal trace. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/interval_selection.cpp).
   reference_notes: |-
-    mdatools::ipls(method='backward') 0.15.0. profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options. Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.
+    mdatools::ipls(method='backward') 0.15.0. preset=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options. Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.
   validation: |-
     64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14.
 
@@ -222,6 +223,7 @@ selection.ga:
     A chromosome with fewer than two variables has preset fitness 100.
   quantitative: true
   parameters:
+    preset: "plsvarsel selects the elitist binary search."
     population_size: Number of candidate feature subsets per generation.
     seed: Seed that makes random draws reproducible.
     mutation_probability: Probability controlling random edits to a candidate wavelength mask.
@@ -234,9 +236,9 @@ selection.ga:
     initial_variables_mean: Expected number of active wavelengths in the initial candidate masks.
     n_evaluations: Budget of candidate evaluations for the genetic search.
     backward_frequency: Frequency of attempts to prune variables by backward elimination.
-    profile: Leardi's stepwise GA or the plsVarSel binary genetic search.
-    genalg_population_size: Number of chromosomes per generation in the plsVarSel profile.
-    generations: Number of scored generations in the plsVarSel profile.
+    procedure: Use the hybrid stepwise search or a binary genetic algorithm with elitism.
+    binary_population_size: Number of chromosomes per generation in the plsVarSel preset.
+    generations: Number of scored generations in the plsVarSel preset.
     zero_to_one_ratio: Relative weight of zero versus one in initial and replacement bits.
     retain_mutated_fitness: Keep the parent fitness even after mutating an endpoint crossover for legacy genalg replay.
   reference_notes: >-
@@ -286,10 +288,11 @@ selection.interval_select:
     The full-spectrum model is scored as a diagnostic.
   quantitative: true
   parameters:
+    preset: "mdatools adds intervals stepwise with SIMPLS validation."
     full_path: In `mdatools` mode, continue to the addition limit even when error rises. Otherwise stop before recording the first worse step.
     max_steps: Maximum number of windows added in `mdatools` mode, bounded by the number of candidate windows.
     component_selection: In `mdatools` mode, `minimum` follows the initial decreasing CV-error sequence and `wold` applies the Wold relative-improvement rule.
-    profile: Use the `itoolbox` fixed-window scan or the `mdatools` forward interval-combination search.
+    search: Scan single windows or combine intervals by forward stepwise SIMPLS.
     n_components: Fixed PLS component count for `itoolbox` and upper bound for `mdatools` component selection.
     interval_width: Width (in variables) of each contiguous spectral interval.
     cv: Number of cross-validation folds used for comparing candidate calibrations.
@@ -303,7 +306,7 @@ selection.interval_select:
     The generic selector exposes both profiles and the selected feature support. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/interval_selection.cpp).
   reference_notes: |-
-    mdatools::ipls(method='forward') 0.15.0. profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options. Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.
+    mdatools::ipls(method='forward') 0.15.0. preset=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options. Use the mdatools compatibility profile for the package's search. The native iToolbox profile applies the paper's interval search convention.
   validation: |-
     64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14.
 
@@ -657,10 +660,11 @@ selection.spa:
     mean fold PLS MSE for the requested wavelength budget.
   quantitative: true
   parameters:
-    profile: The named procedure selects a paper default or the published package adaptation.
+    preset: "auswahl_0_9 compares fixed-length projection chains by PLS cross-validation."
+    procedure: Compare QR prefixes by MLR or fit a fixed-length PLS chain.
     scale: Sample-standardize X and y for the auswahl PLS fit.
-    cv: Number of contiguous cross-validation folds in the auswahl profile.
-    top_k: Fixed number of wavelengths in the auswahl profile. Zero takes half.
+    cv: Number of contiguous cross-validation folds in the auswahl preset.
+    top_k: Fixed number of wavelengths in the auswahl preset. Zero takes half.
     n_components: Maximum components in the auswahl PLS validation fits.
     m_max: Largest permitted number of selected wavelengths.
     m_min: Smallest permitted number of selected wavelengths.
@@ -747,7 +751,7 @@ selection.swpa_pls:
     Use leave-one-out PRESS to tune PLS1 and predict the complementary rows. Permute one
     included feature at a time in the validation set and predict again. The Li regression
     adaptation uses a two-sided rank-sum test and requires an increase in mean error.
-    The plsVarSel profile can use paired ranks or replay the package's specific one-sided
+    The plsVarSel preset can use paired ranks or replay the package's specific one-sided
     tail, cumulative permuted loss and selection fallback.
   mathematics: |-
     For a validation set $V_r$ in replicate $r$, record
@@ -761,12 +765,13 @@ selection.swpa_pls:
     Retain $j$ when the rank-sum p-value is below $\alpha$ and $\overline{e_{rj}-e_r}>0$.
   quantitative: true
   parameters:
+    preset: "plsvarsel pairs each submodel with its permutation for signed ranks."
     n_components: Maximum number of latent components tried per subwindow.
     n_runs: Number of independently sampled submodels.
     window_size: Number of sampled features per fit. Zero uses the smaller of ten and the input width.
     ratio: Fraction of rows sampled for calibration, rounded down.
     alpha: Strict significance cutoff.
-    profile: Li's comparison of two error distributions or paired signed ranks.
+    significance_test: Compare prediction losses by rank sum or paired signed ranks.
     legacy_selection: Enable the stock plsVarSel loss, tail, unvisited scores and fallback.
     seed: Seed for native row, feature and validation permutations.
   reference_notes: >-
@@ -903,15 +908,16 @@ selection.vip_spa:
     Form the candidate set $\{j:\mathrm{VIP}_j>\tau\}$ with prescreening cutoff $\tau$. Use the projection
     search and validation stopping on those candidate columns. If the set is empty, use the first
     wavelength attaining the maximum VIP.
-    The auswahl profile sets $\tau=0.3$ and scores fixed-length raw projection chains by PLS
+    The auswahl preset sets $\tau=0.3$ and scores fixed-length raw projection chains by PLS
     cross-validation. It requires the screened data to contain more columns than the requested
     budget. This is the combination implemented in the published auswahl package.
   quantitative: true
   parameters:
-    profile: The named procedure selects a paper default or the published package adaptation.
+    preset: "auswahl_0_9 uses fixed-length PLS after screening at a VIP threshold of 0.3."
+    procedure: Run QR prefix MLR or fixed-length PLS on VIP-screened variables.
     scale: Sample-standardize X and y for the auswahl PLS fit.
-    cv: Number of contiguous cross-validation folds in the auswahl profile.
-    top_k: Fixed number of screened columns retained by the auswahl profile. Zero takes half.
+    cv: Number of contiguous cross-validation folds in the auswahl preset.
+    top_k: Fixed number of screened columns retained by the auswahl preset. Zero takes half.
     n_components: Number of latent components extracted (k).
     vip_threshold: Wavelengths must exceed this VIP value to enter the subsequent projections.
     m_max: Largest permitted number of selected wavelengths.
@@ -920,9 +926,9 @@ selection.vip_spa:
     autoscaling: Standardize wavelength columns using their calibration variability.
     elimination: Apply the final backward deletion step after the projection search.
   reference_notes: >-
-    Stock auswahl 0.9.0 VIP_SPA is the primary for `profile=auswahl_0_9`. The paper-motivated default chains VIP and the authors' MLR SPA with a configurable threshold.
+    Stock auswahl 0.9.0 VIP_SPA is the primary for `preset=auswahl_0_9`. The paper-motivated default chains VIP and the authors' MLR SPA with a configurable threshold.
   validation: >-
-    Four explicit auswahl profile cases give exact support. The diagnostic mask is derived; maximum absolute 7.11e-15 and relative 1.35e-14 across numeric checks.
+    Four explicit auswahl preset cases give exact support. The diagnostic mask is derived; maximum absolute 7.11e-15 and relative 1.35e-14 across numeric checks.
 
 selection.vissa:
   purpose: Search for informative wavelength subsets by progressively reducing the candidate space.

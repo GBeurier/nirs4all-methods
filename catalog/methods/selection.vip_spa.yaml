@@ -33,7 +33,7 @@ parity:
       operation: "fit"
       kind: "independent_reference"
       reference: "auswahl 0.9.0 VIP_SPA run unchanged."
-      scenario: "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. Native profile=auswahl_0_9, fixed VIP > 0.3 and sufficient candidates for fixed-length SPA scored by PLS CV."
+      scenario: "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. Native preset=auswahl_0_9, fixed VIP > 0.3 and sufficient candidates for fixed-length SPA scored by PLS CV."
       output: "Ordered selected columns. CV trace and reconstructed VIP mask are diagnostic observations."
       metric: "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 1.35e-14, within atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_selector_package_profiles.py:test_package_selector_profile"
@@ -50,7 +50,7 @@ publications:
 notes: |
   A composition of VIP (Wold et al. 2001) and SPA (Araújo et al. 2001, Galvão et al. 2008). No paper defines a VIP-SPA procedure: auswahl's VIP_SPA carries no reference, and a literature search found none. The VIP scores of the `n_components` centred, unscaled PLS fit of the calibration rows keep the columns with VIP > `vip_threshold`, with a default of 1, the usual VIP cut. If no column passes, the column with the largest VIP is kept alone. The SPA of selection.spa (the authors' spa.m) then runs on those columns with the same calibration/validation rows and options. `m_max` is capped at the SPA limit on the candidates, because the candidate count depends on the data.
 
-  profile=auswahl_0_9 follows auswahl 0.9.0 VIP_SPA. Compute VIP on the full calibration fit, retain only VIP > 0.3, and apply fixed-length auswahl SPA to the surviving raw columns. Re-resolve unspecified cardinality on the screened matrix and require at least one unused screened column. No dedicated paper defines the composition. Set top_k (zero takes half of the survivors), n_components, cv and scale. The VIP threshold and MLR and elimination parameters govern vip_then_authors_spa.
+  preset=auswahl_0_9 follows auswahl 0.9.0 VIP_SPA. Compute VIP on the full calibration fit, retain only VIP > 0.3, and apply fixed-length auswahl SPA to the surviving raw columns. Re-resolve unspecified cardinality on the screened matrix and require at least one unused screened column. No dedicated paper defines the composition. Set top_k (zero takes half of the survivors), n_components, cv and scale. The VIP threshold and MLR and elimination parameters govern vip_then_authors_spa.
 
   The primary is stock auswahl 0.9.0 VIP_SPA on four single-response designs. The default VIP-then-authors-SPA profile has no verified published implementation.
 c_surface:
@@ -70,73 +70,75 @@ estimator:
       default: 2
       min: 1
     - name: "vip_threshold"
-      active_when:
-        parameter: "profile"
-        values: "[vip_then_authors_spa]"
       type: "double"
       default: 1.0
       min: 0.0
     - name: "validation_fold"
       active_when:
-        parameter: "profile"
-        values: "[vip_then_authors_spa]"
+        parameter: "procedure"
+        values: "[qr_prefix_mlr]"
       type: "int"
       default: -1
       min: -1
     - name: "m_min"
       active_when:
-        parameter: "profile"
-        values: "[vip_then_authors_spa]"
+        parameter: "procedure"
+        values: "[qr_prefix_mlr]"
       type: "int"
       default: 1
       min: 1
     - name: "m_max"
       active_when:
-        parameter: "profile"
-        values: "[vip_then_authors_spa]"
+        parameter: "procedure"
+        values: "[qr_prefix_mlr]"
       type: "int"
       default: 0
       min: 0
     - name: "autoscaling"
       active_when:
-        parameter: "profile"
-        values: "[vip_then_authors_spa]"
+        parameter: "procedure"
+        values: "[qr_prefix_mlr]"
       type: "bool"
       default: false
     - name: "elimination"
       active_when:
-        parameter: "profile"
-        values: "[vip_then_authors_spa]"
+        parameter: "procedure"
+        values: "[qr_prefix_mlr]"
       type: "bool"
       default: true
-    - name: "profile"
+    - name: "procedure"
       type: "enum"
-      default: "vip_then_authors_spa"
-      choices: "[vip_then_authors_spa, auswahl_0_9]"
+      choices: "[qr_prefix_mlr, fixed_length_pls]"
+      default: "qr_prefix_mlr"
       elided: true
     - name: "top_k"
       active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
+        parameter: "procedure"
+        values: "[fixed_length_pls]"
       type: "int"
       default: 0
       min: 0
       elided: true
     - name: "cv"
       active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
+        parameter: "procedure"
+        values: "[fixed_length_pls]"
       type: "int"
       default: 5
       min: 2
       elided: true
     - name: "scale"
       active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
+        parameter: "procedure"
+        values: "[fixed_length_pls]"
       type: "bool"
       default: true
       elided: true
+  presets:
+    - id: "auswahl_0_9"
+      reference: "auswahl 0.9.0 VIP_SPA"
+      fixed: "[procedure=fixed_length_pls]"
+      defaults: "[vip_threshold=0.3]"
 fq_name: "n4m.feature_selection.wrapper.vip_spa"
 leaf: "vip_spa"
 legacy_ids:

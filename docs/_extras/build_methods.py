@@ -854,17 +854,6 @@ def _catalog_presets(cat: dict | None) -> list[dict]:
     return list(((cat or {}).get("estimator") or {}).get("presets") or [])
 
 
-def _package_profiles(cat: dict) -> list[dict]:
-    """Published package comparisons still selected by an explicit profile."""
-    params = (cat.get("estimator") or {}).get("params", [])
-    choices = next((p["choices"] for p in params if p["name"] == "profile"), "")
-    labels = {item.strip() for item in choices.strip("[]").split(",")}
-    return [
-        profile for profile in (cat.get("parity") or {}).get("profiles", [])
-        if profile["id"] in labels
-    ]
-
-
 def presets_section(cat: dict | None) -> str:
     """Table of the catalog presets, or an empty string."""
     presets = _catalog_presets(cat)
@@ -903,7 +892,7 @@ def published_reference(spec: dict, cat: dict | None) -> dict | None:
     the declaration for the qualified route.
     """
     if not cat or not (
-        spec.get("paper_only") or _stock_selector_profile(cat) or _package_profiles(cat)
+        spec.get("paper_only") or _stock_selector_profile(cat)
         or _catalog_presets(cat)
     ):
         return None
@@ -939,16 +928,11 @@ def render_published_references(entry: dict, cat: dict) -> list[str]:
         )
     ]
     preset_ids = {preset["id"] for preset in _catalog_presets(cat)}
-    live_profiles = {profile["id"] for profile in _package_profiles(cat)}
     for secondary in entry.get("secondaries", []):
         detail = secondary.get("domain") or secondary.get("divergence") or secondary.get("note") or ""
         compatibility = secondary.get("native_compatibility") or {}
-        preset, profile = compatibility.get("preset"), compatibility.get("profile")
-        setting = (
-            f"preset={preset}" if preset in preset_ids
-            else f"profile={profile}" if profile in live_profiles
-            else None
-        )
+        preset = compatibility.get("preset")
+        setting = f"preset={preset}" if preset in preset_ids else None
         if setting:
             lines.append(
                 f"- **Secondary** — {secondary['implementation']} ({secondary['language']}) · "
@@ -962,7 +946,7 @@ def render_published_references(entry: dict, cat: dict) -> list[str]:
             f"`{secondary['status']}` · {run}: {detail}\n"
         )
     for profile in (cat.get("parity") or {}).get("profiles") or []:
-        if profile["id"] in live_profiles | preset_ids:
+        if profile["id"] in preset_ids:
             continue
         if _stock_selector_profile(cat):
             qualified = profile["id"] == "published_selector_v1"
@@ -1087,15 +1071,6 @@ def usage_section(method: str, spec: dict, cat: dict | None,
 
     parts.append(render_cross_binding_surfaces(cross_bindings))
 
-    if cat and _package_profiles(cat):
-        method_id = cat["method_id"]
-        parts.append(
-            f"**Compatibility profiles** use the generic selector for `{method_id}`. "
-            "In Python, call `n4m.roles.method_class(method_id)(profile=..., ...).fit(X, y)`. "
-            "In R, call `n4m_constructor(method_id)(profile=..., ...)` and pass the result to "
-            "`n4m_estimator_fit`. The stochastic selectors accept `draws` during fit.\n"
-        )
-
     parts.append(f"**Registry parity references** {TRUTH_SOURCE_ICON}\n")
     parts.append(":::{card}\n:class-card: external-refs\n")
     original = ((cat or {}).get("parity", {}).get("qualification") or {}).get("category") == "original"
@@ -1142,7 +1117,7 @@ def parameters_section(method: str, spec: dict, cat: dict | None,
             rows.append((n, t, d, note))
 
     for p in (cat or {}).get("estimator", {}).get("params", []) if (
-            _package_profiles(cat or {}) or _catalog_presets(cat)) else ():
+            _catalog_presets(cat)) else ():
         choices = str(p.get("choices", "")).strip("[]")
         add(p["name"], p["type"], str(p.get("default", "required")),
             f"Choices: {choices}" if choices else _param_doc_lookup(method, p["name"]))

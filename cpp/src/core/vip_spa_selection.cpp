@@ -94,8 +94,7 @@ n4m_status_t select_by_vip_spa(Context& ctx,
 namespace n4m::core::mse_cv {
 
 n4m_status_t vip_spa(Context& ctx, const Matrix& X, const Matrix& Y, Index top_k,
-                     PlsOptions options, MethodResult& out) {
-    constexpr double threshold = 0.3;
+                     double threshold, PlsOptions options, MethodResult& out) {
     std::unique_ptr<Model> model;
     auto status = fit_pls(ctx, X, Y, options, model, true);
     if (status != N4M_OK) return status;

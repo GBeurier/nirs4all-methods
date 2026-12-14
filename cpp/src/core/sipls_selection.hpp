@@ -5,7 +5,7 @@
 // interval_width columns (a shorter last one when needed), every combination
 // of combination_size of them in lexicographic order, each scored by the first
 // local minimum of its RMSECV over 1..cfg.n_components components
-// (itoolbox_pls.hpp); the first combination of lowest RMSECV is selected.
+// (segment_pls.hpp); the first combination of lowest RMSECV is selected.
 
 #pragma once
 

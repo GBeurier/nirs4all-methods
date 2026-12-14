@@ -9,7 +9,7 @@ abi_symbols:
   - "n4m_feature_selection_bipls_select"
 tu:
   - "cpp/src/core/bipls_selection.cpp"
-  - "cpp/src/core/itoolbox_pls.cpp"
+  - "cpp/src/core/segment_pls.cpp"
 headers:
   - "cpp/include/n4m/feature_selection.h"
 carry_along_tu:
@@ -31,7 +31,7 @@ parity:
       operation: "select"
       kind: "independent_reference"
       reference: "mdatools::ipls(method='backward')"
-      scenario: "profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options."
+      scenario: "preset=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options."
       output: "Selected variables, interval path and CV outputs."
       metric: "64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_mdatools_intervals.py:test_mdatools_interval_search"
@@ -73,34 +73,39 @@ estimator:
       type: "int"
       default: 3
       min: 2
-    - name: "profile"
+    - name: "procedure"
       type: "enum"
-      choices: "[itoolbox, mdatools]"
-      default: "itoolbox"
+      choices: "[nipals_segments, simpls_stepwise]"
+      default: "nipals_segments"
       elided: true
     - name: "component_selection"
       active_when:
-        parameter: "profile"
-        values: "[mdatools]"
+        parameter: "procedure"
+        values: "[simpls_stepwise]"
       type: "enum"
       choices: "[minimum, wold]"
       default: "minimum"
       elided: true
     - name: "max_steps"
       active_when:
-        parameter: "profile"
-        values: "[mdatools]"
+        parameter: "procedure"
+        values: "[simpls_stepwise]"
       type: "int"
       default: 30
       min: 1
       elided: true
     - name: "full_path"
       active_when:
-        parameter: "profile"
-        values: "[mdatools]"
+        parameter: "procedure"
+        values: "[simpls_stepwise]"
       type: "bool"
       default: false
       elided: true
+  presets:
+    - id: "mdatools"
+      reference: "mdatools 0.15.0 ipls backward"
+      fixed: "[procedure=simpls_stepwise]"
+      defaults: "[]"
 fq_name: "n4m.feature_selection.wrapper.bipls"
 leaf: "bipls"
 legacy_ids:

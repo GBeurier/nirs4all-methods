@@ -29,8 +29,8 @@ def test_ga_plsvarsel_live_reference(
         pytest.skip(str(error))
     cls = method_class("selection.ga")
     fitted = cls(
-        profile="plsvarsel",
-        genalg_population_size=pop,
+        procedure="elitist_binary",
+        binary_population_size=pop,
         generations=generations,
         zero_to_one_ratio=ratio,
         retain_mutated_fitness=True,

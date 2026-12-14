@@ -9,7 +9,7 @@ abi_symbols:
   - "n4m_feature_selection_ga_select"
 tu:
   - "cpp/src/core/ga_selection.cpp"
-  - "cpp/src/core/genalg_selection.cpp"
+  - "cpp/src/core/binary_ga_selection.cpp"
 headers:
   - "cpp/include/n4m/feature_selection.h"
 carry_along_tu:
@@ -62,7 +62,7 @@ notes: |
   backward stepwise every 100 evaluations, 100 runs and a final stepwise based
   on selection frequency. Leardi's published MATLAB source is the primary
   reference, run in Octave from the SHA-256-pinned genpls.zip provided locally.
-  profile=plsvarsel runs the binary genalg search of plsVarSel ga_pls. Fitness is
+  preset=plsvarsel runs the binary genalg search of plsVarSel ga_pls. Fitness is
   10-fold PRESS at the penultimate fitted component, with 100 for support
   below two. Population initialization and mutation use zero_to_one_ratio,
   each generation keeps floor(population/5) elites, and crossover uses
@@ -84,80 +84,80 @@ estimator:
   params:
     - name: "autoscaling"
       active_when:
-        parameter: "profile"
-        values: "[leardi]"
+        parameter: "procedure"
+        values: "[hybrid_stepwise]"
       type: "enum"
       default: "autoscaling"
       choices: "[raw, center, autoscaling]"
     - name: "n_deletion_groups"
       active_when:
-        parameter: "profile"
-        values: "[leardi]"
+        parameter: "procedure"
+        values: "[hybrid_stepwise]"
       type: "int"
       default: 5
       min: 2
     - name: "population_size"
       active_when:
-        parameter: "profile"
-        values: "[leardi]"
+        parameter: "procedure"
+        values: "[hybrid_stepwise]"
       type: "int"
       default: 30
       min: 2
     - name: "initial_variables_mean"
       active_when:
-        parameter: "profile"
-        values: "[leardi]"
+        parameter: "procedure"
+        values: "[hybrid_stepwise]"
       type: "double"
       default: 5.0
       min: 0.0
     - name: "max_variables"
       active_when:
-        parameter: "profile"
-        values: "[leardi]"
+        parameter: "procedure"
+        values: "[hybrid_stepwise]"
       type: "int"
       default: 30
       min: 1
     - name: "mutation_probability"
       active_when:
-        parameter: "profile"
-        values: "[leardi]"
+        parameter: "procedure"
+        values: "[hybrid_stepwise]"
       type: "double"
       default: 0.01
       min: 0.0
       max: 1.0
     - name: "crossover_probability"
       active_when:
-        parameter: "profile"
-        values: "[leardi]"
+        parameter: "procedure"
+        values: "[hybrid_stepwise]"
       type: "double"
       default: 0.5
       min: 0.0
       max: 1.0
     - name: "backward_frequency"
       active_when:
-        parameter: "profile"
-        values: "[leardi]"
+        parameter: "procedure"
+        values: "[hybrid_stepwise]"
       type: "int"
       default: 100
       min: 1
     - name: "n_runs"
       active_when:
-        parameter: "profile"
-        values: "[leardi]"
+        parameter: "procedure"
+        values: "[hybrid_stepwise]"
       type: "int"
       default: 100
       min: 1
     - name: "max_components"
       active_when:
-        parameter: "profile"
-        values: "[leardi]"
+        parameter: "procedure"
+        values: "[hybrid_stepwise]"
       type: "int"
       default: 15
       min: 1
     - name: "n_evaluations"
       active_when:
-        parameter: "profile"
-        values: "[leardi]"
+        parameter: "procedure"
+        values: "[hybrid_stepwise]"
       type: "int"
       default: 200
       min: 1
@@ -165,42 +165,47 @@ estimator:
       type: "int"
       default: 0
       min: 0
-    - name: "profile"
+    - name: "procedure"
       type: "enum"
-      default: "leardi"
-      choices: "[leardi, plsvarsel]"
+      choices: "[hybrid_stepwise, elitist_binary]"
+      default: "hybrid_stepwise"
       elided: true
-    - name: "genalg_population_size"
+    - name: "binary_population_size"
       active_when:
-        parameter: "profile"
-        values: "[plsvarsel]"
+        parameter: "procedure"
+        values: "[elitist_binary]"
       type: "int"
       default: 100
       min: 5
       elided: true
     - name: "generations"
       active_when:
-        parameter: "profile"
-        values: "[plsvarsel]"
+        parameter: "procedure"
+        values: "[elitist_binary]"
       type: "int"
       default: 5
       min: 1
       elided: true
     - name: "zero_to_one_ratio"
       active_when:
-        parameter: "profile"
-        values: "[plsvarsel]"
+        parameter: "procedure"
+        values: "[elitist_binary]"
       type: "int"
       default: 10
       min: 1
       elided: true
     - name: "retain_mutated_fitness"
       active_when:
-        parameter: "profile"
-        values: "[plsvarsel]"
+        parameter: "procedure"
+        values: "[elitist_binary]"
       type: "bool"
       default: false
       elided: true
+  presets:
+    - id: "plsvarsel"
+      reference: "plsVarSel 0.10.0 ga_pls (genalg 0.2.1)"
+      fixed: "[procedure=elitist_binary]"
+      defaults: "[]"
 fq_name: "n4m.feature_selection.wrapper.ga"
 leaf: "ga"
 legacy_ids:

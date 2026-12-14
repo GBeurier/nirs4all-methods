@@ -18,10 +18,18 @@ VIP_SPA — VIP-mask then SPA greedy
 | `m_max` | `int` | `0` |  |
 | `autoscaling` | `bool` | `False` |  |
 | `elimination` | `bool` | `True` |  |
-| `profile` | `enum` | `vip_then_authors_spa` | Choices: vip_then_authors_spa, auswahl_0_9 |
+| `procedure` | `enum` | `qr_prefix_mlr` | Choices: qr_prefix_mlr, fixed_length_pls |
 | `top_k` | `int` | `0` | Number of features to retain. |
 | `cv` | `int` | `5` |  |
 | `scale` | `bool` | `True` |  |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `auswahl_0_9` | auswahl 0.9.0 VIP_SPA | `procedure=fixed_length_pls` | `vip_threshold=0.3` |
 
 ## Explanations
 
@@ -45,7 +53,7 @@ Seeding a low-collinearity SPA wavelength sequence from a response-aware VIP ran
 
 Apply VIP and SPA tuning inside each validation fold. Stock auswahl 0.9.0 VIP_SPA qualifies its own fixed VIP threshold of 0.3 and fixed-length chains scored by PLS cross-validation.
 
-profile=auswahl_0_9 follows auswahl 0.9.0 VIP_SPA. Compute VIP on the full calibration fit, retain only VIP > 0.3, and apply fixed-length auswahl SPA to the surviving raw columns. Re-resolve unspecified cardinality on the screened matrix and require at least one unused screened column. No dedicated paper defines the composition. Set top_k (zero takes half of the survivors), n_components, cv and scale. The VIP threshold and MLR and elimination parameters govern vip_then_authors_spa.
+preset=auswahl_0_9 follows auswahl 0.9.0 VIP_SPA. Compute VIP on the full calibration fit, retain only VIP > 0.3, and apply fixed-length auswahl SPA to the surviving raw columns. Re-resolve unspecified cardinality on the screened matrix and require at least one unused screened column. No dedicated paper defines the composition. Set top_k (zero takes half of the survivors), n_components, cv and scale. The VIP threshold and MLR and elimination parameters govern vip_then_authors_spa.
 
 The primary is stock auswahl 0.9.0 VIP_SPA on four single-response designs. The default VIP-then-authors-SPA profile has no verified published implementation.
 
@@ -84,14 +92,12 @@ addpath('bindings/matlab')
 result = n4m.vip_spa_select(X, Y);
 ```
 
-**Compatibility profiles** use the generic selector for `selection.vip_spa`. In Python, call `n4m.roles.method_class(method_id)(profile=..., ...).fit(X, y)`. In R, call `n4m_constructor(method_id)(profile=..., ...)` and pass the result to `n4m_estimator_fit`. The stochastic selectors accept `draws` during fit.
-
 **Registry parity references** 📐
 
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — auswahl::VIP_SPA (Python, established-package): Stock auswahl 0.9.0 VIP_SPA owns screening and selection. Exact support on four single-response designs. The reported diagnostic mask is derived from the observed VIP scores. The native and published calls use the same calibration matrix.
+- 📐 **Primary** — auswahl::VIP_SPA (Python, established-package): Use preset=auswahl_0_9. Stock auswahl 0.9.0 VIP_SPA owns screening and selection. Exact support on four single-response designs. The reported diagnostic mask is derived from the observed VIP scores. The native and published calls use the same calibration matrix.
 
 :::
 

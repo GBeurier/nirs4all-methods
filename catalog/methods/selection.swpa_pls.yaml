@@ -44,9 +44,9 @@ publications:
 notes: |
   Sample rows and feature subwindows repeatedly. Fit a PLS1 calibration on each
   subwindow and compare held-out prediction errors before and after independently
-  permuting each sampled feature. The Li profile uses the two-sample rank-sum
+  permuting each sampled feature. The default uses the two-sample rank-sum
   test and requires a positive mean loss increase. This is the regression
-  adaptation of the paper's PLS-LDA procedure. The plsvarsel profile uses
+  adaptation of the paper's PLS-LDA procedure. The plsvarsel preset uses
   paired signed ranks. Setting legacy_selection=true additionally matches
   plsVarSel's cumulative permuted loss, reverse one-sided alternative, unvisited
   p-values of zero and decreasing-p fallback. Use this flag for stock replay.
@@ -82,20 +82,25 @@ estimator:
       default: 0.05
       min: 0.0
       max: 1.0
-    - name: "profile"
+    - name: "significance_test"
       type: "enum"
-      default: "li"
-      choices: "[li, plsvarsel]"
+      choices: "[rank_sum, signed_rank]"
+      default: "rank_sum"
     - name: "legacy_selection"
       active_when:
-        parameter: "profile"
-        values: "[plsvarsel]"
+        parameter: "significance_test"
+        values: "[signed_rank]"
       type: "bool"
       default: false
     - name: "seed"
       type: "int"
       default: 0
       min: 0
+  presets:
+    - id: "plsvarsel"
+      reference: "plsVarSel 0.10.0 spa_pls"
+      fixed: "[significance_test=signed_rank]"
+      defaults: "[]"
 fq_name: "n4m.feature_selection.wrapper.swpa_pls"
 leaf: "swpa_pls"
 legacy_ids:

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 
-#include "core/genalg_selection.hpp"
+#include "core/binary_ga_selection.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -35,7 +35,7 @@ struct Chromosome {
 n4m_status_t draw_nonempty(Context& ctx, DrawSource& draws, std::size_t width,
                            const std::vector<double>& weights, Chromosome& child) {
     do {
-        const auto status = draws.choices(ctx, "genalg.binary_chromosome", width, 2, weights,
+        const auto status = draws.choices(ctx, "binary_ga.binary_chromosome", width, 2, weights,
                                           child.bits);
         if (status != N4M_OK) return status;
     } while (std::none_of(child.bits.begin(), child.bits.end(), [](Index bit) { return bit != 0; }));
@@ -50,21 +50,21 @@ n4m_status_t evaluate(Context& ctx, const Matrix& x, const Matrix& y, DrawSource
         return N4M_OK;
     }
     std::vector<Index> permutation;
-    const auto status = draws.permutation(ctx, "genalg.fitness_cv_segments", size(x.rows),
+    const auto status = draws.permutation(ctx, "binary_ga.fitness_cv_segments", size(x.rows),
                                           permutation);
     if (status != N4M_OK) return status;
     const auto segments = selpls::random_segments(x.rows, 10, permutation);
     const auto cv = selpls::mvr_cv(selpls::select_columns(x, columns), y,
                                  std::min<Index>(5, static_cast<Index>(columns.size())), segments);
     if (cv.ncomp < 2 || !std::isfinite(cv.press.at(0, cv.ncomp - 2))) {
-        ctx.set_error("genalg fitness needs finite penultimate-component PRESS");
+        ctx.set_error("binary GA fitness needs finite penultimate-component PRESS");
         return N4M_ERR_NUMERICAL_FAILURE;
     }
     chromosome.fitness = cv.press.at(0, cv.ncomp - 2);
     return N4M_OK;
 }
 
-n4m_status_t breed(Context& ctx, DrawSource& draws, const GenalgParams& params,
+n4m_status_t breed(Context& ctx, DrawSource& draws, const BinaryGaParams& params,
                     const std::vector<double>& bit_weights,
                     const std::vector<double>& rank_weights, std::vector<Chromosome>& population) {
     const auto less = [](const Chromosome& a, const Chromosome& b) {
@@ -78,10 +78,10 @@ n4m_status_t breed(Context& ctx, DrawSource& draws, const GenalgParams& params,
     next.resize(population.size());
     std::vector<Index> parents, draw;
     for (std::size_t i = elite; i < next.size(); ++i) {
-        auto status = draws.distinct(ctx, "genalg.ranked_parents", 2, population.size(),
+        auto status = draws.distinct(ctx, "binary_ga.ranked_parents", 2, population.size(),
                                      rank_weights, parents);
         if (status == N4M_OK) {
-            status = draws.choices(ctx, "genalg.crossover_point", 1, width + 1, {}, draw);
+            status = draws.choices(ctx, "binary_ga.crossover_point", 1, width + 1, {}, draw);
         }
         if (status != N4M_OK) return status;
         const Index split = draw[0];
@@ -105,10 +105,10 @@ n4m_status_t breed(Context& ctx, DrawSource& draws, const GenalgParams& params,
         auto& child = next[i];
         for (Index& bit : child.bits) {
             double u = 0.0;
-            auto status = draws.uniform(ctx, "genalg.mutation_uniform", u);
+            auto status = draws.uniform(ctx, "binary_ga.mutation_uniform", u);
             if (status != N4M_OK) return status;
             if (u >= mutation) continue;
-            status = draws.choices(ctx, "genalg.mutation_bit", 1, 2, bit_weights, draw);
+            status = draws.choices(ctx, "binary_ga.mutation_bit", 1, 2, bit_weights, draw);
             if (status != N4M_OK) return status;
             if (!params.retain_mutated_fitness && bit != draw[0]) {
                 child.fitness = std::numeric_limits<double>::quiet_NaN();
@@ -122,19 +122,19 @@ n4m_status_t breed(Context& ctx, DrawSource& draws, const GenalgParams& params,
 
 }  // namespace
 
-n4m_status_t select_by_genalg(Context& ctx, const n4m_matrix_view_t& X,
-                              const n4m_matrix_view_t& Y, const GenalgParams& params,
+n4m_status_t select_by_binary_ga(Context& ctx, const n4m_matrix_view_t& X,
+                              const n4m_matrix_view_t& Y, const BinaryGaParams& params,
                               DrawSource& draws, MethodResult& out) {
     Matrix x, y;
     auto status = selpls::read_dense(ctx, X, "X", x);
     if (status == N4M_OK) status = selpls::read_dense(ctx, Y, "Y", y);
     if (status != N4M_OK) return status;
     if (x.rows != y.rows || y.cols != 1) {
-        ctx.set_error("plsVarSel GA-PLS needs one response per calibration row");
+        ctx.set_error("binary GA needs one response per calibration row");
         return N4M_ERR_SHAPE_MISMATCH;
     }
     if (x.rows < 10 || x.cols < 2 || params.population_size < 5) {
-        ctx.set_error("plsVarSel GA-PLS needs >= 10 rows, >= 2 features and >= 5 chromosomes");
+        ctx.set_error("binary GA needs >= 10 rows, >= 2 features and >= 5 chromosomes");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     const std::vector<double> bit_weights{static_cast<double>(params.zero_to_one_ratio), 1.0};

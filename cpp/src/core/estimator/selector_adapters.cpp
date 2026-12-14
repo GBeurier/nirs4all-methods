@@ -26,7 +26,7 @@
 #include "core/common/draws.hpp"
 #include "core/enpls_selection.hpp"
 #include "core/ga_selection.hpp"
-#include "core/genalg_selection.hpp"
+#include "core/binary_ga_selection.hpp"
 #include "core/ipw_selection.hpp"
 #include "core/interval_selection.hpp"
 #include "core/method_result.hpp"
@@ -462,7 +462,7 @@ SelectionRule interval_window() {
             [](const Params& p, std::int64_t n_features, const Selected& s) {
                 const std::int64_t w = p.get_int("interval_width");
                 const auto [lo, hi] = std::minmax_element(s.begin(), s.end());
-                if (p.get_int("profile") == 1) {
+                if (p.get_int("search") == 1) {
                     if (count(s) < w || *hi >= n_features) return false;
                     std::vector<bool> present(static_cast<std::size_t>(n_features), false);
                     for (auto index : s) present[static_cast<std::size_t>(index)] = true;
@@ -518,7 +518,7 @@ using SpaKernel = std::function<n4m_status_t(core::Context&, const Params&,
                                              const core::SpaParams&, core::MethodResult&)>;
 
 using SpaProcedureKernel = n4m_status_t (*)(core::Context&, const core::mse_cv::Matrix&,
-                                         const core::mse_cv::Matrix&, std::int64_t,
+                                         const core::mse_cv::Matrix&, std::int64_t, const Params&,
                                          core::mse_cv::PlsOptions, core::MethodResult&);
 
 std::unique_ptr<Adapter> with_spa_split(SpaKernel kernel,
@@ -528,7 +528,7 @@ std::unique_ptr<Adapter> with_spa_split(SpaKernel kernel,
         [kernel, procedure_kernel](n4m_context_t* ctx, const Params& p, const FitInputs& in,
                                  n4m_method_result_t** out) {
             auto& core_ctx = static_cast<core::Context&>(*ctx);
-            if (procedure_kernel != nullptr && p.get_int("profile") == 1) {
+            if (procedure_kernel != nullptr && p.get_int("procedure") == 1) {
                 if (in.fold_ids != nullptr || p.get_int("validation_fold") != -1) {
                     set_error(ctx, "SPA fixed-length PLS uses its own contiguous K-fold validation");
                     return N4M_ERR_INVALID_ARGUMENT;
@@ -537,7 +537,8 @@ std::unique_ptr<Adapter> with_spa_split(SpaKernel kernel,
                 auto st = core::mse_cv::read_data(core_ctx, *in.X, *in.Y, X, Y);
                 if (st != N4M_OK) return st;
                 auto result = std::make_unique<n4m_method_result_s>();
-                st = procedure_kernel(core_ctx, X, Y, p.get_int("top_k"), mse_cv_options(p, "cv", p.get_bool("scale")), *result);
+                st = procedure_kernel(core_ctx, X, Y, p.get_int("top_k"), p,
+                                      mse_cv_options(p, "cv", p.get_bool("scale")), *result);
                 if (st == N4M_OK) *out = result.release();
                 return st;
             }
@@ -605,7 +606,7 @@ std::unique_ptr<Adapter> with_spa_split(SpaKernel kernel,
         SelectionRule{
             "m_min or top_k",
             [procedure_kernel, vip](const Params& p, std::int64_t n, const Selected& selected) {
-                if (procedure_kernel == nullptr || p.get_int("profile") == 0) {
+                if (procedure_kernel == nullptr || p.get_int("procedure") == 0) {
                     return count(selected) >= p.get_int("m_min");
                 }
                 const auto k = p.get_int("top_k");
@@ -622,7 +623,7 @@ std::unique_ptr<Adapter> make_select_spa(const MethodSpec&) {
                              const n4m_matrix_view_t* Yv, const core::SpaParams& sp,
                              core::MethodResult& out) {
         return core::select_by_spa(ctx, X, Y, Xv, Yv, {}, sp, out);
-    }, [](auto& ctx, const auto& X, const auto& Y, auto k, auto options, auto& out) {
+    }, [](auto& ctx, const auto& X, const auto& Y, auto k, const Params&, auto options, auto& out) {
         return core::mse_cv::spa(ctx, X, Y, core::mse_cv::indices(X.cols),
                                   core::mse_cv::cardinality(k, X.cols), options, out);
     });
@@ -635,7 +636,9 @@ std::unique_ptr<Adapter> make_select_vip_spa(const MethodSpec&) {
                              core::MethodResult& out) {
         return core::select_by_vip_spa(ctx, X, Y, Xv, Yv, i32(p.get_int("n_components")),
                                        p.get_double("vip_threshold"), sp, out);
-    }, core::mse_cv::vip_spa, true);
+    }, [](auto& ctx, const auto& X, const auto& Y, auto k, const Params& p, auto options, auto& out) {
+        return core::mse_cv::vip_spa(ctx, X, Y, k, p.get_double("vip_threshold"), options, out);
+    }, true);
 }
 
 std::unique_ptr<Adapter> make_select_randomization(const MethodSpec&) {
@@ -790,7 +793,7 @@ std::unique_ptr<Adapter> make_select_swpa_pls(const MethodSpec&) {
            core::MethodResult& out) {
             const core::SwpaParams params{p.get_int("n_components"), p.get_int("n_runs"),
                 p.get_int("window_size"), p.get_double("ratio"), p.get_double("alpha"),
-                p.get_int("profile") == 1, p.get_bool("legacy_selection")};
+                p.get_int("significance_test") == 1, p.get_bool("legacy_selection")};
             return core::select_by_swpa(ctx, *in.X, *in.Y, params, draws, out);
         },
         {nullptr, {}, true});
@@ -869,11 +872,11 @@ std::unique_ptr<Adapter> make_select_scars(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_ga(const MethodSpec&) {
     return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
                          core::DrawSource& draws, core::MethodResult& out) {
-        if (p.get_int("profile") == 1) {
-            const auto population = p.get_int("genalg_population_size");
-            const core::GenalgParams params{population, p.get_int("generations"),
+        if (p.get_int("procedure") == 1) {
+            const auto population = p.get_int("binary_population_size");
+            const core::BinaryGaParams params{population, p.get_int("generations"),
                 p.get_int("zero_to_one_ratio"), p.get_bool("retain_mutated_fitness")};
-            return core::select_by_genalg(ctx, *in.X, *in.Y, params, draws, out);
+            return core::select_by_binary_ga(ctx, *in.X, *in.Y, params, draws, out);
         }
         core::GaParams gp;
         gp.autoscaling = i32(p.get_int("autoscaling"));
@@ -893,8 +896,8 @@ std::unique_ptr<Adapter> make_select_ga(const MethodSpec&) {
             return N4M_ERR_NUMERICAL_FAILURE;
         }
         return status;
-    }, {"profile", [](const Params& p, std::int64_t, const Selected& s) {
-            return p.get_int("profile") == 1 || !s.empty();
+    }, {"procedure", [](const Params& p, std::int64_t, const Selected& s) {
+            return p.get_int("procedure") == 1 || !s.empty();
         }, true});
 }
 
@@ -1022,12 +1025,12 @@ std::unique_ptr<Adapter> make_select_t2(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_bipls(const MethodSpec&) {
     return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
                         auto out) {
-        if (p.get_int("profile") == 1) {
-            const core::MdatoolsIntervalOptions options{
+        if (p.get_int("procedure") == 1) {
+            const core::StepwiseIntervalOptions options{
                 0, 0, i32(p.get_int("n_intervals")), i32(p.get_int("min_intervals")),
                 i32(p.get_int("max_steps")), true, p.get_bool("full_path"),
                 p.get_int("component_selection") == 1};
-            return core::select_mdatools_intervals(
+            return core::select_stepwise_intervals(
                 *static_cast<core::Context*>(ctx), *static_cast<const core::Config*>(cfg),
                 *in.X, *in.Y, *static_cast<const core::ValidationPlan*>(plan), options, out);
         }
@@ -1053,12 +1056,12 @@ std::unique_ptr<Adapter> make_select_sipls(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_interval(const MethodSpec&) {
     return with_plan([](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
                         auto out) {
-        if (p.get_int("profile") == 1) {
-            const core::MdatoolsIntervalOptions options{
+        if (p.get_int("search") == 1) {
+            const core::StepwiseIntervalOptions options{
                 i32(p.get_int("interval_width")), i32(p.get_int("interval_step")), 0, 0,
                 i32(p.get_int("max_steps")), false, p.get_bool("full_path"),
                 p.get_int("component_selection") == 1};
-            return core::select_mdatools_intervals(
+            return core::select_stepwise_intervals(
                 *static_cast<core::Context*>(ctx), *static_cast<const core::Config*>(cfg),
                 *in.X, *in.Y, *static_cast<const core::ValidationPlan*>(plan), options, out);
         }

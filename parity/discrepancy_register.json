@@ -744,7 +744,7 @@
    "paper_rule": "Compare the original and permuted error of the same model.",
    "implemented_rule": "The original error uses the selected PLS model; the permuted error sums squares over all coefficient prefixes up to that count. Both are root sums of squares.",
    "native_compatibility": {
-    "profile": "plsvarsel",
+    "preset": "plsvarsel",
     "legacy_selection": true
    },
    "compatibility_status": "reproducible-on-domain",
@@ -769,7 +769,7 @@
    "paper_rule": "Positive permutation loss is evidence that a feature contributes to prediction. The Li formulation compares the two error distributions.",
    "implemented_rule": "Wilcoxon signed-rank paired on each fit uses alternative=greater for original minus permuted loss. A small p-value favors a larger original error.",
    "native_compatibility": {
-    "profile": "plsvarsel",
+    "preset": "plsvarsel",
     "legacy_selection": true
    },
    "compatibility_status": "reproducible-on-domain",
@@ -794,7 +794,7 @@
    "paper_rule": "Require evidence that permutation increases prediction error.",
    "implemented_rule": "Unvisited variables keep p=0; a threshold result of size at most ncomp+1 is replaced by ncomp variables of largest p-value, in decreasing p-value order.",
    "native_compatibility": {
-    "profile": "plsvarsel",
+    "preset": "plsvarsel",
     "legacy_selection": true
    },
    "compatibility_status": "reproducible-on-domain",
@@ -817,9 +817,9 @@
    "announced": false,
    "announcement": "The package help calls ncomp the number of components without documenting per-window LOO and the window-width cap. https://cran.r-project.org/web/packages/plsVarSel/refman/plsVarSel.html#spa_pls",
    "paper_rule": "Use a calibrated submodel to compare prediction before and after permutation.",
-   "implemented_rule": "Minimize calibration LOO PRESS over up to min(ncomp, Qv-1) components, also bounded by training-fold size.",
+   "implemented_rule": "Both significance tests select components by minimizing leave-one-out PRESS over up to min(ncomp, Qv-1) components, also bounded by training-fold size.",
    "native_compatibility": {
-    "profile": "plsvarsel"
+    "preset": "plsvarsel"
    },
    "compatibility_status": "reproducible-on-domain",
    "reproduction": "benchmarks/cross_binding/tests/test_swpa_pls_reference.py::test_swpa_pls_live_reference",
@@ -947,7 +947,7 @@
    "paper_rule": "Evaluate fitness for the subset represented by the chromosome.",
    "implemented_rule": "An endpoint crossover inherits the parent's evaluation and mutation can change its mask without clearing that cached value.",
    "native_compatibility": {
-    "profile": "plsvarsel",
+    "preset": "plsvarsel",
     "retain_mutated_fitness": true
    },
    "compatibility_status": "reproducible-on-domain",
@@ -1878,7 +1878,7 @@
    "paper_rule": "The default composed procedure uses unscaled PLS VIP with a configurable threshold of 1, a maximum-score fallback, and MLR PRESS with optional SPA elimination.",
    "implemented_rule": "Compute VIP on the full calibration fit, retain only VIP > 0.3, and apply fixed-length auswahl SPA to the surviving raw columns. Re-resolve unspecified cardinality on the screened matrix and require at least one unused screened column. No dedicated paper defines the composition.",
    "native_compatibility": {
-    "profile": "auswahl_0_9"
+    "preset": "auswahl_0_9"
    },
    "magnitude": "4/4 exact supports. Numeric tolerance checks cover stock VIP scores and observed PLS CV scores. The reconstructed VIP mask is a derived diagnostic.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (vip_spa)",
@@ -2928,7 +2928,7 @@
    "paper_rule": "The authors' bipls.m uses the first local RMSECV minimum in each candidate and includes the full model when choosing along the path.",
    "implemented_rule": "mdatools selects components by its own criterion and starts the final minimum after the first deletion.",
    "native_compatibility": {
-    "profile": "mdatools",
+    "preset": "mdatools",
     "component_selection": {
      "one_of": [
       "minimum",
@@ -2960,7 +2960,7 @@
    "paper_rule": "The single-window iPLS scan compares matched windows at a caller-selected fixed component count.",
    "implemented_rule": "mdatools chooses a component count for each window and can add windows by forward search.",
    "native_compatibility": {
-    "profile": "mdatools",
+    "preset": "mdatools",
     "component_selection": {
      "one_of": [
       "minimum",
@@ -3066,7 +3066,7 @@
    "paper_rule": "The Leardi profile uses a hybrid genetic search and backward stepwise refinement.",
    "implemented_rule": "ga_pls calls genalg 0.2.1. Its binary-chromosome fitness uses pls::plsr with validation=CV, up to five components, and PRESS at the penultimate fitted component. It returns a preset fitness for fewer than two selected features.",
    "native_compatibility": {
-    "profile": "plsvarsel",
+    "preset": "plsvarsel",
     "retain_mutated_fitness": true
    },
    "magnitude": "Four full population trajectories match exactly. Maximum absolute and relative PRESS errors are 5.12e-13 and 2.20e-15.",
@@ -3295,7 +3295,7 @@
    "paper_rule": "Authors\u2019 SPA uses QR projections, MLR PRESS over all allowed lengths, and optional elimination.",
    "implemented_rule": "Start a fixed-length chain at each raw column. For a normalized residual direction u, subtract u times its dot product with each remaining column; the first largest residual norm determines the next wavelength. Rank complete chains by mean fold MSE from contiguous K-fold PLS. Keep the first minimum-scoring chain and return the support in input order.",
    "native_compatibility": {
-    "profile": "auswahl_0_9"
+    "preset": "auswahl_0_9"
    },
    "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 3.51e-16, within atol 1e-12 + rtol 1e-10.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (spa)",

@@ -12,7 +12,7 @@ def auswahl_case(seed: int, n_features: int, components: int, selected: int) -> 
     x, y = lane.band_data(seed, 40, n_features)
     params = {
         "n_components": components,
-        "profile": "auswahl_0_9",
+        "preset": "auswahl_0_9",
         "scale": False,
         "top_k": selected,
         "cv": 3,
@@ -45,7 +45,7 @@ def auswahl_case(seed: int, n_features: int, components: int, selected: int) -> 
         native,
         {"selected": "selected", "vip_scores": "vip_scores", "vip_mask": "vip_mask"},
         params,
-        "Both regressions are centered and unscaled. The auswahl_0_9 profile "
+        "Both regressions are centered and unscaled. The auswahl_0_9 preset "
         "reproduces the fixed VIP > 0.3 screen and the PLS cross-validation criterion.",
     )
 

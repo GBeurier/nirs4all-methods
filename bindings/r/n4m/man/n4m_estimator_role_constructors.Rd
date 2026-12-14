@@ -465,14 +465,14 @@ n4m_wavelet_denoise(family = "db4", mode = "periodization", level = 3L, threshol
 n4m_wavelet_features(family = "haar", mode = "periodization", max_level = 3L, entropy = "energy")
 n4m_wavelet_pca(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0)
 n4m_wavelet_svd(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0)
-n4m_bipls(n_components = 2L, n_intervals = 10L, min_intervals = 1L, cv = 3L, profile = "itoolbox", component_selection = "minimum", max_steps = 30L, full_path = FALSE)
+n4m_bipls(n_components = 2L, n_intervals = 10L, min_intervals = 1L, cv = 3L, procedure = "nipals_segments", component_selection = "minimum", max_steps = 30L, full_path = FALSE, preset = "none")
 n4m_bve(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L)
 n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, procedure = "single_chain", top_k = 0L, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L, preset = "none")
 n4m_emcuve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, sample_size = 0L, n_runs = 100L, threshold_mode = "abs_max")
 n4m_enpls_fs(top_k = NULL, max_components = 0L, cv_folds = 5L, n_runs = 500L, ratio = 0.8, resampling = "mc", seed = 0L)
-n4m_ga(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L, profile = "leardi", genalg_population_size = 100L, generations = 5L, zero_to_one_ratio = 10L, retain_mutated_fitness = FALSE)
+n4m_ga(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L, procedure = "hybrid_stepwise", binary_population_size = 100L, generations = 5L, zero_to_one_ratio = 10L, retain_mutated_fitness = FALSE, preset = "none")
 n4m_interval(interval_size = 32L, step = 0L)
-n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, profile = "itoolbox", component_selection = "minimum", max_steps = 1L, full_path = FALSE)
+n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, search = "single_window", component_selection = "minimum", max_steps = 1L, full_path = FALSE, preset = "none")
 n4m_ipw(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L)
 n4m_irf(n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L, procedure = "rmsecv_chain", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 10L, interval_output = "best_prefix_union", n_intervals_to_select = 1L, preset = "none")
 n4m_iriv(n_components = 10L, n_folds = 5L, pretreatment = "center", seed = 0L)
@@ -483,14 +483,14 @@ n4m_rep(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, n_repeats = 3L, s
 n4m_scars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)
 n4m_shaving(n_components = 10L, method = "SR", prop = 0.2, min_left = 2.0, comp_type = "CV", n_segments = 10L, seed = 0L)
 n4m_sipls(n_components = 2L, interval_width = 10L, combination_size = 2L, cv = 3L)
-n4m_spa(validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, profile = "authors", top_k = 0L, n_components = 2L, cv = 5L, scale = TRUE)
+n4m_spa(validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, procedure = "qr_prefix_mlr", top_k = 0L, n_components = 2L, cv = 5L, scale = TRUE, preset = "none")
 n4m_st(n_components = 5L, shrink = c(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_segments = 10L, seed = 0L)
 n4m_stability(top_k = NULL, n_components = 2L, pretreatment = "center", n_runs = 1000L, ratio = 0.75, seed = 0L)
-n4m_swpa_pls(n_components = 2L, n_runs = 1000L, window_size = 0L, ratio = 0.75, alpha = 0.05, profile = "li", legacy_selection = FALSE, seed = 0L)
+n4m_swpa_pls(n_components = 2L, n_runs = 1000L, window_size = 0L, ratio = 0.75, alpha = 0.05, significance_test = "rank_sum", legacy_selection = FALSE, seed = 0L, preset = "none")
 n4m_t2(n_components = 10L, alpha_thresholds = c(0.2, 0.15, 0.1, 0.05, 0.01), ratio = 0.75, seed = 0L)
 n4m_uve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = 0L, cv = 0L, profile = "centner", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0)
 n4m_variable_select(top_k = NULL, n_components = 2L, rank_method = "vip")
-n4m_vip_spa(n_components = 2L, vip_threshold = 1.0, validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, profile = "vip_then_authors_spa", top_k = 0L, cv = 5L, scale = TRUE)
+n4m_vip_spa(n_components = 2L, vip_threshold = 1.0, validation_fold = -1L, m_min = 1L, m_max = 0L, autoscaling = FALSE, elimination = TRUE, procedure = "qr_prefix_mlr", top_k = 0L, cv = 5L, scale = TRUE, preset = "none")
 n4m_vissa(n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L, procedure = "nested_shrinking_rounds", top_k = 0L, max_iter = 100L, preset = "none")
 n4m_wvc(top_k = NULL, n_components = 2L, normalize = TRUE)
 n4m_wvc_threshold(n_components = 2L, normalize = TRUE, threshold = 0.5)
@@ -549,6 +549,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{base_intercepts}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{batch_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{beta}{Native parameter (double); defaults come from the n4m manifest.}
+\item{binary_population_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{blend}{Native parameter (double); defaults come from the n4m manifest.}
 \item{block_scaling}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{block_weighting}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -667,7 +668,6 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{gap}{Native parameter (int); defaults come from the n4m manifest.}
 \item{gap_penalty}{Native parameter (double); defaults come from the n4m manifest.}
 \item{gating_mode}{Native parameter (enum); defaults come from the n4m manifest.}
-\item{genalg_population_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{generations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{gram_centering}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{half_window}{Native parameter (int); defaults come from the n4m manifest.}
@@ -925,6 +925,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{score_only}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{score_scale}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{score_weight}{Native parameter (double); defaults come from the n4m manifest.}
+\item{search}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{seed}{Native parameter (int); defaults come from the n4m manifest.}
 \item{segment}{Native parameter (int); defaults come from the n4m manifest.}
 \item{segments}{Native parameter (int); defaults come from the n4m manifest.}
@@ -940,6 +941,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{sigma_lo}{Native parameter (double); defaults come from the n4m manifest.}
 \item{sigmas}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{sign_orientation}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{significance_test}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{size_effect_strength}{Native parameter (double); defaults come from the n4m manifest.}
 \item{size_range_high_um}{Native parameter (double); defaults come from the n4m manifest.}
 \item{size_range_low_um}{Native parameter (double); defaults come from the n4m manifest.}

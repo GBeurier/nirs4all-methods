@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- SPA, VIP-SPA, GA, SwPA, backward iPLS and interval selection name
+  their search and scoring procedures separately from package presets.
+  Both VIP-SPA procedures accept an explicit VIP threshold.
+
 - CARS, IRF, Random Frog and VISSA expose distinct procedures. The frog
   chains share proposal and cross-validation controls. IRF ties the final
   interval rule to the corresponding prediction loss. Package presets set
@@ -398,8 +402,9 @@ advances to `n4m` 0.7.0 for ABI 2.29, including the updated `MethodInfo` and
   `n4m_feature_selection_bipls_select_v2` (ABI 2.29) and the 2.28 symbol
   refuses. siPLS adds `components_by_combination`. `selection.interval_select`
   is unchanged and exact against iToolbox `ipls.m` read at a fixed component
-  count. The authors' code becomes the primary of all three; R mdatools
-  `ipls` 0.15.0 is a known-divergence secondary, and the R `pls` interval
+  count. The primary comparison for siPLS uses the authors' code. The
+  primary comparisons for biPLS and interval selection use R mdatools
+  `ipls` 0.15.0 with the `mdatools` preset. The R `pls` interval
   harnesses and the `synthetic_bipls_backward_intervals_v1` and
   `synthetic_sipls_interval_combinations_v1` fixtures, which encoded the
   fixed-component rules, are removed.

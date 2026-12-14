@@ -40,7 +40,7 @@ def test_swpa_pls_live_reference(
         window_size=window,
         ratio=0.75,
         alpha=alpha,
-        profile="plsvarsel",
+        significance_test="signed_rank",
         legacy_selection=True,
     ).fit(x, y, draws=reference["draws"])
     result = fitted.fit_result_

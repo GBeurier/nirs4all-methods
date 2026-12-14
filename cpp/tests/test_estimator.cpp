@@ -1595,7 +1595,7 @@ void test_resolved_params_round_trip(n4m_context_t* ctx, const Inputs& inputs) {
 
 // ABI 2.14 parameter descriptors: the 2.13 layout stays accepted, recorded
 // parameters are flagged, and seeds are optional (no published default).
-void test_profile_activity(n4m_context_t* ctx, const Inputs& inputs) {
+void test_procedure_activity(n4m_context_t* ctx, const Inputs& inputs) {
     for (const char* id : {"selection.spa", "selection.vip_spa"}) {
         current_ = id;
         std::int32_t index = 0;
@@ -1609,7 +1609,7 @@ void test_profile_activity(n4m_context_t* ctx, const Inputs& inputs) {
         CHECK(n4m_params_validate(ctx, params.get()) == N4M_ERR_INVALID_ARGUMENT);
         CHECK(std::string(n4m_context_last_error(ctx)).find("'top_k' is inactive") != std::string::npos);
 
-        CHECK(n4m_params_set_enum(params.get(), "profile", "auswahl_0_9") == N4M_OK);
+        CHECK(n4m_params_set_enum(params.get(), "procedure", "fixed_length_pls") == N4M_OK);
         CHECK(n4m_params_validate(ctx, params.get()) == N4M_OK);
         CHECK(n4m_params_set_int(params.get(), "validation_fold", 0) == N4M_OK);
         n4m_estimator_t* invalid = nullptr;
@@ -3002,7 +3002,7 @@ int main() {
     run([&] { test_refit_and_input_lengths(ctx, in); });
     run([&] { test_input_views(ctx, in); });
     run([&] { test_param_descriptors(); });
-    run([&] { test_profile_activity(ctx, in); });
+    run([&] { test_procedure_activity(ctx, in); });
     run([&] { test_resolved_params_round_trip(ctx, in); });
     run([&] { test_bounded_parameters(ctx, in); });
     run([&] { test_mb_pls_role_is_canonical(ctx); });

@@ -12,7 +12,7 @@ struct SwpaParams {
     std::int64_t window_size;
     double ratio;
     double alpha;
-    bool plsvarsel;
+    bool signed_rank;
     bool legacy_selection;
 };
 

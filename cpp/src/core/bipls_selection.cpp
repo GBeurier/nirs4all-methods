@@ -9,7 +9,7 @@
 #include <numeric>
 #include <vector>
 
-#include "core/itoolbox_pls.hpp"
+#include "core/segment_pls.hpp"
 
 namespace n4m::core {
 
@@ -55,7 +55,7 @@ n4m_status_t select_by_bipls(Context& ctx,
             return N4M_ERR_INVALID_ARGUMENT;
         }
         const std::int64_t lv = cfg.n_components;
-        const std::vector<std::int64_t> intervals = itoolbox::equal_intervals(x.cols, n_intervals);
+        const std::vector<std::int64_t> intervals = segment_pls::equal_intervals(x.cols, n_intervals);
         if (lv < 1 || smallest_model(intervals, min_intervals) < lv) {
             ctx.set_errorf("n_components must be in [1, %lld], the columns of the smallest "
                            "model on the path; got %lld",
@@ -64,7 +64,7 @@ n4m_status_t select_by_bipls(Context& ctx,
             return N4M_ERR_INVALID_ARGUMENT;
         }
         std::vector<std::vector<std::int64_t>> segments;
-        status = itoolbox::plan_segments(ctx, plan, x.rows, segments);
+        status = segment_pls::plan_segments(ctx, plan, x.rows, segments);
         if (status != N4M_OK) return status;
         for (const auto& test : segments) {
             if (x.rows - static_cast<std::int64_t>(test.size()) <= lv) {
@@ -74,14 +74,14 @@ n4m_status_t select_by_bipls(Context& ctx,
         }
 
         const auto score = [&](const std::vector<std::int64_t>& active) {
-            const auto columns = itoolbox::interval_columns(intervals, active);
-            return itoolbox::first_local_minimum(
-                itoolbox::pls_val_rmse(selpls::select_columns(x, columns), y, lv, segments));
+            const auto columns = segment_pls::interval_columns(intervals, active);
+            return segment_pls::first_local_minimum(
+                segment_pls::pls_val_rmse(selpls::select_columns(x, columns), y, lv, segments));
         };
 
         std::vector<std::int64_t> active(static_cast<std::size_t>(n_intervals));
         std::iota(active.begin(), active.end(), std::int64_t{0});
-        itoolbox::FirstMinimum current = score(active);
+        segment_pls::FirstMinimum current = score(active);
         out.rmse_path.push_back(current.rmse);
         out.components_path.push_back(current.components);
         out.active_counts.push_back(n_intervals);
@@ -90,11 +90,11 @@ n4m_status_t select_by_bipls(Context& ctx,
         while (active.size() > static_cast<std::size_t>(min_intervals)) {
             // bipls sorts the leave-one-out RMSEs stably: the first minimum wins.
             std::size_t chosen = 0;
-            itoolbox::FirstMinimum chosen_fit{0, 0.0};
+            segment_pls::FirstMinimum chosen_fit{0, 0.0};
             for (std::size_t k = 0; k < active.size(); ++k) {
                 std::vector<std::int64_t> trial = active;
                 trial.erase(trial.begin() + static_cast<std::ptrdiff_t>(k));
-                const itoolbox::FirstMinimum fit = score(trial);
+                const segment_pls::FirstMinimum fit = score(trial);
                 if (!std::isfinite(fit.rmse)) {
                     ctx.set_error("biPLS produced a non-finite RMSECV (degenerate interval model)");
                     out = BiplsSelectionResult{};
@@ -118,7 +118,7 @@ n4m_status_t select_by_bipls(Context& ctx,
 
         out.intervals = intervals;
         out.selected_interval_indices = best_active;
-        out.selected_feature_indices = itoolbox::interval_columns(intervals, best_active);
+        out.selected_feature_indices = segment_pls::interval_columns(intervals, best_active);
         out.n_intervals = n_intervals;
         out.min_intervals = min_intervals;
         out.best_step = static_cast<std::int32_t>(best);

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 
-#include "core/itoolbox_pls.hpp"
+#include "core/segment_pls.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <vector>
 
-namespace n4m::core::itoolbox {
+namespace n4m::core::segment_pls {
 
 namespace {
 
@@ -263,4 +263,4 @@ std::vector<std::int64_t> interval_columns(const std::vector<std::int64_t>& inte
     return columns;
 }
 
-}  // namespace n4m::core::itoolbox
+}  // namespace n4m::core::segment_pls

@@ -24,7 +24,7 @@ parity:
       operation: "select"
       kind: "independent_reference"
       reference: "mdatools::ipls(method='forward')"
-      scenario: "profile=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options."
+      scenario: "preset=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options."
       output: "Selected variables, interval path and CV outputs."
       metric: "64 cases pass, including Wold and multiple-window profiles, maximum absolute 3.33e-15 and relative 1.39e-14. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_mdatools_intervals.py:test_mdatools_interval_search"
@@ -63,34 +63,39 @@ estimator:
       type: "int"
       default: 3
       min: 2
-    - name: "profile"
+    - name: "search"
       type: "enum"
-      choices: "[itoolbox, mdatools]"
-      default: "itoolbox"
+      choices: "[single_window, forward_stepwise]"
+      default: "single_window"
       elided: true
     - name: "component_selection"
       active_when:
-        parameter: "profile"
-        values: "[mdatools]"
+        parameter: "search"
+        values: "[forward_stepwise]"
       type: "enum"
       choices: "[minimum, wold]"
       default: "minimum"
       elided: true
     - name: "max_steps"
       active_when:
-        parameter: "profile"
-        values: "[mdatools]"
+        parameter: "search"
+        values: "[forward_stepwise]"
       type: "int"
       default: 1
       min: 1
       elided: true
     - name: "full_path"
       active_when:
-        parameter: "profile"
-        values: "[mdatools]"
+        parameter: "search"
+        values: "[forward_stepwise]"
       type: "bool"
       default: false
       elided: true
+  presets:
+    - id: "mdatools"
+      reference: "mdatools 0.15.0 ipls forward"
+      fixed: "[search=forward_stepwise]"
+      defaults: "[]"
 fq_name: "n4m.feature_selection.wrapper.interval_select"
 leaf: "interval_select"
 legacy_ids:

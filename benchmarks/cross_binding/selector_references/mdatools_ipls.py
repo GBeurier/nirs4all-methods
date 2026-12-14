@@ -26,7 +26,7 @@ def compatible_cases(cell, *, runtime=None):
     backward = cell.method == "selection.bipls"
     reference_id = "r-mdatools-bipls" if backward else "r-mdatools-ipls"
     for mode in ("original", "wold-early-stop") if cell.data_seed == 100 else ("original",):
-        options = dict(cell.params, profile="mdatools")
+        options = dict(cell.params, preset="mdatools")
         reference_params = dict(cell.reference_params)
         if mode == "wold-early-stop":
             reference_params.update(

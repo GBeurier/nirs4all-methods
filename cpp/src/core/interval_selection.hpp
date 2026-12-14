@@ -44,7 +44,7 @@ struct IntervalSelectionResult {
     std::int32_t step,
     IntervalSelectionResult& out);
 
-struct MdatoolsIntervalOptions {
+struct StepwiseIntervalOptions {
     std::int32_t width;
     std::int32_t step;
     std::int32_t n_intervals;
@@ -55,9 +55,9 @@ struct MdatoolsIntervalOptions {
     bool wold;
 };
 
-[[nodiscard]] n4m_status_t select_mdatools_intervals(
+[[nodiscard]] n4m_status_t select_stepwise_intervals(
     Context& ctx, const Config& cfg, const n4m_matrix_view_t& X,
     const n4m_matrix_view_t& Y, const ValidationPlan& plan,
-    const MdatoolsIntervalOptions& options, n4m_method_result_t** out);
+    const StepwiseIntervalOptions& options, n4m_method_result_t** out);
 
 }  // namespace n4m::core
