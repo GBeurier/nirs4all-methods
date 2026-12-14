@@ -230,7 +230,7 @@
                 move(moves[event.key]());
             } else if (event.key === "Enter") {
                 event.preventDefault();
-                const link = row.querySelector("th a");
+                const link = row.querySelector("[data-runs]") || row.querySelector("th a");
                 const url = new URL(link.href);
                 const [mode] = (mark.dataset.measurement || "").split("/");
                 if (mode) url.searchParams.set("mode", mode);

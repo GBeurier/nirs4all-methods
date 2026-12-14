@@ -13,6 +13,7 @@ from statistics import geometric_mean, mean
 from urllib.parse import urlencode
 
 from comparison_inventory import BINDING_VALIDATION_ROUTES
+from sdk_campaign import SDK_NAMES, sdk_clocks
 
 from benchmarks.cross_binding import fixture_domain, method_verdict, reference_model
 from benchmarks.cross_binding.campaign_binding_matrix import MATRIX_SCHEMA
@@ -351,13 +352,15 @@ def _reference(run, method):
     return ("Python" if language == "python" else language), implementation
 
 
-def _stats(records, identifier, paired, operators=()):
+def _stats(records, identifier, paired, operators=(), *, matched=False):
     """Mean differences of portable C++ from the primary reference, and the paired clocks."""
     records = [row for row in records if row["status"] != "measured"]
     deltas_by_metric = defaultdict(list)
     for row in records:
         if row["delta"] is not None:
             deltas_by_metric[row["metric"]].append(row["delta"])
+        elif matched and row.get("validation", {}).get("relative_metric") == "mismatch fraction":
+            deltas_by_metric[row["metric"]].append(row["validation"]["relative_error"])
     primary = (
         "Relative RMSE",
         "Maximum absolute error",
@@ -373,10 +376,12 @@ def _stats(records, identifier, paired, operators=()):
             metric = max(candidates, key=lambda name: len(deltas_by_metric[name]))
     if metric is None and len(deltas_by_metric) == 1:
         metric = next(iter(deltas_by_metric))
+    if matched and metric is None and deltas_by_metric:
+        metric = max(deltas_by_metric, key=lambda name: len(deltas_by_metric[name]))
     delta = mean(deltas_by_metric[metric]) if metric else None
     comparisons = [
         row["validation"] for row in records
-        if row["metric"] == metric and row["delta"] is not None
+        if row["metric"] == metric and (matched or row["delta"] is not None)
     ]
     relative = None
     relative_metric = None
@@ -657,7 +662,7 @@ def _sdk_timing_pairs(identifier, cases, canonical, timings, operators=None, aug
 
 
 def _load_cli_timings(docs, campaign):
-    path = campaign.with_name(CLI_TIMINGS) if os.environ.get("N4M_ANCHORED_CAMPAIGN") else docs / "benchmarks" / CLI_TIMINGS
+    path = campaign.with_name(CLI_TIMINGS)
     if not path.is_file() or not campaign.is_file():
         return {}
     data = json.loads(gzip.decompress(path.read_bytes()))
@@ -912,7 +917,7 @@ def reference_agreement(rows, pairs, references):
     names = {item["id"]: item["display"]["full"] for item in references["secondaries"]}
     if references["primary"] and references["primary"]["display"]:
         names[references["primary"]["id"]] = references["primary"]["display"]["full"]
-    cells = defaultdict(lambda: {"deltas": [], "fixtures": set(), "within": 0, "outside": 0, "metrics": Counter()})
+    cells = defaultdict(lambda: {"deltas": [], "fixtures": set(), "within": 0, "outside": 0})
     nodes = defaultdict(dict)
     for row in (*rows, *pairs):
         if row["relation"] not in {reference_model.PRIMARY, reference_model.SECONDARY, reference_model.UNQUALIFIED, reference_model.PAIR}:
@@ -922,15 +927,14 @@ def reference_agreement(rows, pairs, references):
             key = "native" if run["role"] == "native" else run["reference_id"]
             nodes[row["mode"]].setdefault(key, {
                 "id": key, "role": run.get("reference_role", "native"),
-                "name": "Portable C++" if key == "native" else names.get(
+                "name": ("n4m via SDK" if row["mode"] == "sdk" else "Portable C++") if key == "native" else names.get(
                     key, f'{run["language"]} · {run["implementation"]}'),
             })
             operands.append(key)
-        cell = cells[row["mode"], *sorted(operands, key=lambda key: (key != "native", key))]
+        cell = cells[row["mode"], *sorted(operands, key=lambda key: (key != "native", key)), row["metric"]]
         if row["delta"] is not None:
             cell["deltas"].append(row["delta"])
         cell["fixtures"].add(row["fixture"])
-        cell["metrics"][row["metric"]] += 1
         state = row.get("equivalence") or reference_model.equivalence(row.get("validation"))
         if state in {"within", "outside"}:
             cell[state] += 1
@@ -942,12 +946,12 @@ def reference_agreement(rows, pairs, references):
             "cells": [
                 {
                     "left": left, "right": right, "fixtures": len(cell["fixtures"]),
-                    "metric": cell["metrics"].most_common(1)[0][0],
+                    "metric": metric,
                     "mean_delta": mean(cell["deltas"]) if cell["deltas"] else None,
                     "mean_delta_display": _number(mean(cell["deltas"])) if cell["deltas"] else None,
                     "within": cell["within"], "outside": cell["outside"],
                 }
-                for (cell_mode, left, right), cell in sorted(cells.items())
+                for (cell_mode, left, right, metric), cell in sorted(cells.items())
                 if cell_mode == mode
             ],
         }
@@ -1104,14 +1108,14 @@ def _coverage_gaps(rows, cases, original, method, pending=()):
                 }
 
 
-def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_archive=False):
+def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_archive=False, cohort=None, campaign=None):
     from catalog_loader import load_methods
     from validation_panels import reference_results
 
-    campaign = case_file(docs)
-    timings = _load_sdk_timings(docs, campaign)
-    operator_timings = _load_operator_timings(docs, campaign)
-    augmentation_timings = _load_augmentation_sdk_timings(docs, campaign)
+    campaign = campaign or case_file(docs)
+    timings = {} if cohort else _load_sdk_timings(docs, campaign)
+    operator_timings = {} if cohort else _load_operator_timings(docs, campaign)
+    augmentation_timings = {} if cohort else _load_augmentation_sdk_timings(docs, campaign)
     cli_timings = _load_cli_timings(docs, campaign)
     reviewed, reviewed_cli, reviewed_sdk, review_gaps = set(), {}, {}, {}
     if timing_reviews:
@@ -1208,7 +1212,30 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
                 rows.append(row)
         score_rows = [row for row in rows if row["relation"] == reference_model.PRIMARY]
         matched_review = identifier.partition(".")[0] in reviewed
-        if browse_archive and canonical:
+        declared = reference_model.declaration(identifier)
+        headline = None
+        if cohort:
+            # One declared identity per card, even for multiple primary profiles.
+            # A secondary-only comparison is descriptive and never decides the verdict.
+            comparators = cohort[identifier]["comparators"]
+            candidates = [ref for ref in comparators if ref["cli_scored"] and ref["sdk_scored"]]
+            primary_id = (declared["primary"] or {}).get("id")
+            headline = next((ref for ref in candidates if ref["reference_id"] == primary_id),
+                            candidates[0] if candidates else None)
+            cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings, cases=cases)
+            sdk_pairs = sdk_clocks(cases, comparators)
+            score_rows = []
+            canonical = None
+            if headline:
+                for row in rows:
+                    if row["relation"] != headline["role"]:
+                        continue
+                    if row["relation"] == reference_model.SECONDARY:
+                        row = {**row, "right": row["left"], "left": row["right"], "status": row["recorded_status"]}
+                    if row["right"].get("reference_id") == headline["reference_id"]:
+                        score_rows.append(row)
+                canonical = _reference(score_rows[0]["right"], identifier)
+        elif browse_archive and canonical:
             # Use the archived operand for the headline measurement. Its current
             # classification stays on the detailed row and never supplies a verdict.
             archived_rows = [
@@ -1240,7 +1267,16 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             sdk_pairs, cli_pairs = [], {}
         if "sdk" in pending:
             sdk_pairs = []
-        cli_ratios = [pair["ratio"] for pair in cli_pairs.values() if not pair.get("reference_limit")]
+        headline_clocks = sdk_pairs
+        cli_clocks = cli_pairs.values()
+        if cohort:
+            headline_clocks = [pair for pair in sdk_pairs if headline and pair["reference_id"] == headline["reference_id"]]
+            selected = {
+                (r["fixture"], r["fixture_sha256"], r["left"]["id"], r["right"]["id"])
+                for r in score_rows if r["mode"] == "cli"
+            }
+            cli_clocks = [pair for key, pair in cli_pairs.items() if key in selected]
+        cli_ratios = [pair["ratio"] for pair in cli_clocks if not pair.get("reference_limit")]
         modes = {
             mode: _stats(
                 [
@@ -1249,8 +1285,9 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
                     if row["mode"] == mode
                 ],
                 identifier,
-                [pair["ratio"] for pair in sdk_pairs if pair["ratio"] is not None] if mode == "sdk" else cli_ratios,
-                [pair["operator"] for pair in sdk_pairs if "operator" in pair] if mode == "sdk" else (),
+                [pair["ratio"] for pair in headline_clocks if pair["ratio"] is not None] if mode == "sdk" else cli_ratios,
+                [pair["operator"] for pair in headline_clocks if "operator" in pair] if mode == "sdk" else (),
+                matched=bool(cohort),
             )
             for mode in ("cli", "sdk")
         }
@@ -1262,7 +1299,6 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
         if sdk_reference_only := sum(bool(pair.get("reference_limit")) for pair in sdk_pairs):
             modes["sdk"]["reference_calls_only"] = sdk_reference_only
         qualification = declaration.get("parity", {}).get("qualification", {})
-        declared = reference_model.declaration(identifier)
         original = declared["primary"] is None and (
             qualification.get("category") == "original" or declared.get("no_reference") is not None
         )
@@ -1320,8 +1356,12 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
                 method["family"], method["family"].replace("_", " ").capitalize()
             ),
             "fixtures": len(cases),
+            **({"headline": headline, "sdk_name": SDK_NAMES[headline["sdk"]] if headline else None,
+                "cli_only": [r["reference_id"] for r in comparators if r["sdk"] == "cli-only"],
+                "sdk_parity": Counter(cell["parity"] for cell in cohort[identifier]["hosts"]),
+                "sdk_hosts": len({cell["sdk"] for cell in cohort[identifier]["hosts"]})} if cohort else {}),
             "timing_review": (
-                "sampled" if matched_review or identifier.startswith("augmentation.") else "historical"
+                "matched" if cohort else "sampled" if matched_review or identifier.startswith("augmentation.") else "historical"
             ),
             "notes": list(dict.fromkeys(
                 row.get("explanation", row["reason"])
@@ -1364,6 +1404,11 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
         discrepancy_ids = sorted({
             entry for row in rows for entry in row.get("reference_discrepancy_ids", ())
         })
+        if cohort and status == "warning":
+            card["verdict_summary"] = (
+                "The optimizer stopped within a documented bound. See the independent score checks and raw differences."
+            )
+            card["study"] = {"label": "Optimizer evidence", "url": f"divergence-register.html#{identifier}"}
         if discrepancy_ids:
             card["reference_discrepancy_ids"] = discrepancy_ids
             if status == method_verdict.PASS_DOCUMENTED:
@@ -1373,7 +1418,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
                     "documented reference discrepancy and an independent witness"
                 )
         catalog.append(card)
-        if len(counts) > 1 and canonical is None:
+        if not cohort and len(counts) > 1 and canonical is None:
             gaps.append(
                 {
                     "reason": "A single reference callable has not yet been selected for this method."
@@ -1419,6 +1464,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
                 fixture_settings[name] = {"native": native, "references": parameters}
         details[identifier] = {
             "method": card,
+            **({**cohort[identifier], "reference_pairs": pairs} if cohort else {}),
             "rows": rows,
             "unpaired": [run for run in unpaired if run["mode"] not in pending],
             "reference_agreement": reference_agreement(rows, pairs, card["references"]),
@@ -1472,7 +1518,7 @@ def publish_details(out, details, *, directory_name="anchored-campaign"):
 
 STATUS_BADGES = {
     "pass": ("✓", "Pass"),
-    method_verdict.PASS_DOCUMENTED: ("✓", "Pass with documented reference discrepancies"),
+    method_verdict.PASS_DOCUMENTED: ("✓", "Pass with witnessed discrepancy"),
     method_verdict.INSUFFICIENT: ("–", "Insufficient evidence"),
     "warning": ("!", "Warning"),
     "fail": ("×", "Fail"),

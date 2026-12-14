@@ -189,8 +189,17 @@ def validation_panel(detail):
         sdk = _section("Reference vs in-n4a SDK", detail["sdk_reference_results"])
     else:
         sdk = '<div class="validation-mode"><strong>In-n4a SDK</strong><span>pending: SDK update</span></div>'
+    explorer = ""
+    if detail.get("hosts"):
+        explorer = (
+            '<h3>Differences and timings</h3>'
+            '<p>Inspect individual fixtures and all five SDKs. The chart and run table share the filters.</p>'
+            f'<iframe class="method-explorer" title="Run comparisons for {escape(method["name"])}" '
+            f'loading="lazy" src="../{escape(method["details"])}&amp;embedded=1"></iframe>'
+        )
     return (
         '<div class="site-validation">'
+        + explorer
         + sdk
         + "<p>Native C++ and the in-n4a SDK run are validated against the primary reference. "
         "Every binding and build variant is validated against native C++. "

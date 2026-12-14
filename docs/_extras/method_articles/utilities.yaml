@@ -119,7 +119,11 @@ utilities.ragged_summary:
     minimum and maximum. Append the sequence length, last-minus-first physical time (or index span when
     times are absent), and presence indicator one. Explicitly absent sequences receive zeros and indicator
     zero only under the opt-in zero_with_indicator policy; the default reject policy refuses absence.
-  mathematics: ''
+  mathematics: >-
+    For $n>0$ observations of one channel, $\mu=\sum_i x_i/n$ and
+    $\sigma=\sqrt{\sum_i(x_i-\mu)^2/n}$. Along with the two extrema
+    these yield four values per channel. For $p$ channels, the three
+    sequence descriptors bring the width to $4p+3$.
   parameters:
     missing_policy: Choose how missing values enter or are excluded from the group statistics.
     presence: Mask identifying observations eligible for each ragged group summary.
@@ -137,7 +141,10 @@ utilities.signal_type_detector:
     derivative-like data and return `UNKNOWN`. Otherwise range/mean rules score absorbance, fractional/percent
     reflectance, and fractional/percent transmittance. Optional wavelength cues near 1450, 1940, and 2500
     nm adjust scores; confidence is the best score divided by the score sum and is thresholded.
-  mathematics: ''
+  mathematics: >-
+    Given nonnegative candidate scores $s_k$ with $\sum_k s_k>0$,
+    the confidence is $\max_k s_k/\sum_k s_k$. Equal positive scores
+    for two candidates and zero for the rest give confidence $1/2$.
   parameters:
     confidence_threshold: Minimal confidence required to assign an inferred signal type.
 

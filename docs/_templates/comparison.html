@@ -29,7 +29,7 @@
 <main class="shell">
 {% if anchored_catalog and not inline %}
 {% include 'anchored_catalog.html' %}
-{% if is_landing %}
+{% if is_landing or sdk_campaign %}
 <div id="n4c-tip" class="n4c-tip" role="tooltip" hidden></div>
 <dialog id="catalog-results" aria-labelledby="catalog-results-title">
   <form method="dialog"><h2 id="catalog-results-title">Run comparisons</h2><button class="n4c-reset" autofocus>Close</button></form>

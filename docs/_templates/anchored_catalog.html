@@ -1,8 +1,8 @@
-{% set badges = {'pass': ('✓', 'Pass'), 'pass-documented': ('✓', 'Pass with documented reference discrepancies'), 'insufficient-evidence': ('–', 'Insufficient evidence'), 'warning': ('!', 'Warning'), 'fail': ('×', 'Fail'), 'gap': ('–', 'Coverage gap'), 'pending-requalification': ('', 'Pending requalification')} %}
+{% set badges = {'pass': ('✓', 'Pass'), 'pass-documented': ('✓', 'Pass with witnessed discrepancy'), 'insufficient-evidence': ('–', 'Insufficient evidence'), 'warning': ('!', 'Warning'), 'fail': ('×', 'Fail'), 'gap': ('–', 'Coverage gap'), 'pending-requalification': ('', 'Pending requalification')} %}
 {% set verdicts = ('pass', 'pass-documented', 'insufficient-evidence', 'warning', 'fail', 'gap', 'pending-requalification') %}
 {% set statuses = anchored_catalog | map(attribute='status') | list %}
-{% set originals = anchored_catalog | selectattr('original') | rejectattr('reference') | list | length %}
-{% set referenced = anchored_catalog | selectattr('reference') | list | length %}
+{% set originals = anchored_catalog | selectattr('original') | list | length if sdk_campaign else anchored_catalog | selectattr('original') | rejectattr('reference') | list | length %}
+{% set referenced = anchored_catalog | length - originals if sdk_campaign else anchored_catalog | selectattr('reference') | list | length %}
 {% set pending_references = anchored_catalog | length - referenced - originals %}
 {% set fixtures = anchored_catalog | sum(attribute='fixtures') %}
 {% set logo = pathto('_static/comparison-ui/brand/methods-icon.svg', 1) %}
@@ -14,7 +14,8 @@
 <section class="n4c-hero" aria-labelledby="catalog-title">
   <div>
     <h1 id="catalog-title">Method catalog</h1>
-    {% if is_landing %}<p class="n4c-lead">Compare portable n4m C++ with the reference recorded in the archived campaign, in standalone CLI and n4a pipelines. The badges show current qualification verdicts. The <a href="{{ pathto('validation') }}">validation matrix</a> covers the current references, bindings and builds.</p>
+    {% if sdk_campaign %}<p class="n4c-lead">Compare Methods 1.7.0 with published implementations in the CLI and the reference’s own n4a SDK. Open a method name for its equations and presets, or a score for fixtures, timings and all five SDKs. Secondary comparisons do not decide the verdict.</p>
+    {% elif is_landing %}<p class="n4c-lead">Compare portable n4m C++ with the reference recorded in the archived campaign, in standalone CLI and n4a pipelines. The badges show current qualification verdicts. The <a href="{{ pathto('validation') }}">validation matrix</a> covers the current references, bindings and builds.</p>
     {% else %}<p class="n4c-lead">Portable C++ and the in-n4a SDK run are validated against each method's primary reference, which gives the verdict. Bindings and builds are validated against portable C++. Secondary references are measured without a verdict. The <a href="{{ pathto('validation') }}">validation matrix</a> and run details cover each binding and build.</p>{% endif %}
   </div>
   {% if is_landing %}
@@ -22,15 +23,15 @@
     <li><strong>{{ anchored_catalog | length }}</strong> methods</li>
     {% for key in verdicts %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}
     <li><span class="n4c-badge is-{{ key }}"><span aria-hidden="true">{{ badges[key][0] }}</span> {{ badges[key][1] }}</span> <strong>{{ count }}</strong></li>{% endif %}{% endfor %}
-    <li><strong>{{ referenced }}</strong> with an external reference recorded</li>
-    <li><strong>{{ originals }}</strong> original n4m methods</li>
-    <li><strong>{{ fixtures }}</strong> fixtures</li>
+    <li><strong>{{ referenced }}</strong> with a primary reference</li>
+    <li><strong>{{ originals }}</strong> original profiles</li>
+    <li><strong>{{ fixtures }}</strong> {{ "scopes" if sdk_campaign else "fixtures" }}</li>
   </ul>
   {% else %}<div class="n4c-filters" id="catalog-verdict" role="group" aria-label="Verdict">
     <button type="button" class="n4c-chip" data-value="" aria-pressed="true">All verdicts <strong>{{ anchored_catalog | length }}</strong></button>
     {% for key in verdicts %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}
     <button type="button" class="n4c-chip" data-value="{{ key }}" aria-pressed="false"><span class="n4c-badge is-{{ key }}"><span aria-hidden="true">{{ badges[key][0] }}</span> {{ badges[key][1] }}</span> <strong>{{ count }}</strong></button>{% endif %}{% endfor %}
-    <span class="n4c-stat-note"><strong>{{ fixtures }}</strong> fixtures</span>
+    <span class="n4c-stat-note"><strong>{{ fixtures }}</strong> {{ "scopes" if sdk_campaign else "fixtures" }}</span>
   </div>{% endif %}
 </section>
 
@@ -43,7 +44,7 @@
   </select></label>
   <label>Reference <select id="catalog-reference"><option value="">Any reference</option>
     {% if referenced %}<option value="external">External reference ({{ referenced }})</option>{% endif %}
-    {% if originals %}<option value="original">Original n4m method ({{ originals }})</option>{% endif %}
+    {% if originals %}<option value="original">Original (no external reference) ({{ originals }})</option>{% endif %}
     {% if pending_references %}<option value="pending">Reference pending ({{ pending_references }})</option>{% endif %}
   </select></label>
   {% endif %}
@@ -75,10 +76,10 @@
   {% for family in anchored_families %}<button type="button" class="n4mc-cat" aria-pressed="false" data-family="{{ family.key | e }}" style="--n4mc-accent:{{ family.accent }}"><i class="n4mc-cat-dot" aria-hidden="true"></i>{{ family.label | e }} <span class="n4mc-cat-count">{{ family.methods | length }}</span></button>{% endfor %}
 </nav>
 <div class="n4c-legend" aria-label="How to read a card">
-  <span><b>Δ</b> {{ 'mean difference against the archived reference' if is_landing else 'mean relative error or mismatch rate against the primary reference' }}</span>
+  <span><b>Δ</b> {{ 'mean difference against the archived reference' if is_landing and not sdk_campaign else 'mean difference on the named output' }}</span>
   <span>{{ hourglass() }} reference time ÷ n4m time. CLI uses portable C++. n4a uses the binding in the same SDK.</span>
   <span>{{ mode_icon('cli') }} <b>CLI</b> standalone runs</span>
-  <span>{{ mode_icon('sdk') }} <b>n4a</b> {% if is_landing %}archived {% endif %}nirs4all pipeline runs</span>
+  <span>{{ mode_icon('sdk') }} <b>n4a</b> {% if is_landing and not sdk_campaign %}archived {% endif %}nirs4all pipeline runs</span>
   <a href="{{ pathto('benchmarks/protocol') }}#how-to-read-the-tables">Protocol</a>
 </div>
 <p id="anchored-catalog-count" class="n4c-count" role="status">{{ anchored_catalog | length }} of {{ anchored_catalog | length }} methods</p>
@@ -94,13 +95,13 @@
   {% for method in family.methods %}{% set uid = method.id | replace('.', '-') %}{% set ref = method.reference_display %}
   {% set details = method.details ~ ('&view=catalogue' if is_landing and landing_catalog else '') %}
   <article class="n4c-card mcard" id="card-{{ uid }}" data-algo="{{ method.id | e }}" data-validation="{{ method.status }}" data-family="{{ method.family | e }}"
-    data-reference="{{ 'external' if method.reference else ('original' if method.original else 'pending') }}"
+    data-reference="{{ 'external' if method.reference and not (sdk_campaign and method.original) else ('original' if method.original else 'pending') }}"
     data-name="{{ method.name | lower | e }}"
     data-speed-cli="{{ method.scores.cli.speed_ratio if method.scores.cli.speed_ratio is not none else '' }}"
     data-speed-sdk="{{ method.scores.sdk.operator_speed_ratio | default(method.scores.sdk.speed_ratio or '') }}"
     data-sdk-clock="{{ 'operator' if method.scores.sdk.operator_speed_ratio is defined else 'pipeline' }}"
-    data-diff-cli="{{ method.scores.cli.relative_value if method.scores.cli.relative_value is not none else '' }}"
-    data-diff-sdk="{{ method.scores.sdk.relative_value if method.scores.sdk.relative_value is not none else '' }}"
+    data-diff-cli="{{ method.scores.cli.relative_value if method.scores.cli.relative_value is not none else (method.scores.cli.delta_value if method.scores.cli.delta_value is not none else '') }}"
+    data-diff-sdk="{{ method.scores.sdk.relative_value if method.scores.sdk.relative_value is not none else (method.scores.sdk.delta_value if method.scores.sdk.delta_value is not none else '') }}"
     data-search="{{ (method.id ~ ' ' ~ method.name ~ ' ' ~ method.family_label ~ ' ' ~ method.identity.fq_name ~ ' ' ~ (ref.full if ref else 'original')) | lower | e }}">
     <header class="n4c-card-head">
       <h3 class="n4c-card-title"><a class="method-link" href="{{ method.documentation | e }}"{% if is_landing %} title="Scientific documentation"{% endif %}>{{ method.name | e }}</a></h3>
@@ -132,6 +133,10 @@
         <b>{{ method.identity.name | e }}</b>
       </span>
     </p>
+    {% if sdk_campaign and method.original %}
+    <p class="n4c-original">Original (no external reference){% if ref %} · secondary control{% endif %}</p>
+    {% endif %}
+    {% if method.cli_only %}<small>CLI-only controls · Kneen–Annegarn Pascal (original and corrected)</small>{% endif %}
     {% if ref %}
     <p class="n4c-ident is-ref"{% if is_landing %} tabindex="0" data-tip aria-describedby="tip-ref-{{ uid }}"{% endif %}>
       <span class="n4c-vs">vs</span>
@@ -143,21 +148,21 @@
         {% if ref.callable %}<b>{{ ref.callable | e }}</b>{% else %}<span class="n4c-desc">{{ ref.description | e }}</span>{% endif %}
       </span>
     </p>
-    {% if is_landing %}<span hidden id="tip-ref-{{ uid }}">Archived reference: {{ ref.full | e }}</span>{% endif %}
+    {% if is_landing %}<span hidden id="tip-ref-{{ uid }}">{{ method.headline.role|capitalize if method.headline else "Archived" }} reference · {{ ref.full | e }}</span>{% endif %}
     {% elif method.original %}
-    <p class="n4c-ident is-original"><span class="n4c-desc">Original n4m method</span></p>
+    {% if not sdk_campaign %}<p class="n4c-ident is-original"><span class="n4c-desc">Original n4m method</span></p>{% endif %}
     {% else %}
     <p class="n4c-ident is-original"><span class="n4c-desc">Primary reference pending</span></p>
     {% endif %}
-    {% if is_landing or not method.original %}<div class="n4c-modes">
+    {% if sdk_campaign or is_landing or not method.original %}<div class="n4c-modes">
     {% for key, label in (('cli', 'CLI'), ('sdk', 'n4a')) %}{% set score = method.scores[key] %}
       {% if score.pending %}<div class="n4c-mode is-empty"><span class="n4c-mode-label">{{ mode_icon(key) }}{{ label }}</span><span class="n4c-mode-none">{{ score.pending | e }}</span><small class="n4c-mode-metric">No verdict for this mode</small></div>{% else %}
-      {% set score_link = is_landing and landing_catalog and (score.count or score.timed or score.operator_timed) %}
+      {% set score_link = (is_landing or sdk_campaign) and landing_catalog and (method.sdk_hosts or score.count or score.timed or score.operator_timed) %}
       {% set mode_tag = 'a' if score_link else 'div' %}
       <{{ mode_tag }} class="n4c-mode{% if score.delta_display is none and not (score.speed_display or score.operator_speed_display) %} is-empty{% endif %}"{% if score_link %} href="{{ details | e }}&amp;mode={{ key }}" data-catalog-score aria-haspopup="dialog" aria-label="{{ label }} run comparisons for {{ method.name | e }}" data-tip aria-describedby="tip-{{ key }}-{{ uid }}"{% endif %}>
-        <span class="n4c-mode-label">{{ mode_icon(key) }}{{ label }}</span>
+        <span class="n4c-mode-label">{{ mode_icon(key) }}{{ label }}{% if key == 'sdk' and method.sdk_name %} · {{ method.sdk_name }}{% endif %}</span>
         <span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>{{ (score.relative_display or score.delta_display or '—') | e }}</b></span>
-        {% if score.relative_metric or score.delta_output or score.metric %}<small class="n4c-mode-metric">{{ ([score.relative_metric, score.delta_output or (score.metric if not score.relative_metric else none)] | select | join(' · ')) | e }}</small>{% endif %}
+        {% if score.relative_metric or score.delta_output or score.metric %}<small class="n4c-mode-metric">{{ ([score.relative_metric, score.delta_output or (score.metric if sdk_campaign or not score.relative_metric else none)] | select | join(' · ')) | e }}</small>{% endif %}
         {% if score.relative_excluded %}<small class="n4c-mode-metric">{{ score.relative_excluded }} near-zero reference{{ 's' if score.relative_excluded != 1 else '' }}{% if score.relative_display %} excluded{% endif %}</small>{% endif %}
         <span class="n4c-time">{{ hourglass() }}<span class="n4c-sr">Time ratio</span>
           {% if key == 'sdk' and score.operator_speed_display %}
@@ -165,6 +170,9 @@
             {{ score.operator_speed_display }}{% if score.operator_timed < pipeline_clocks %} · {{ score.operator_timed }}/{{ pipeline_clocks }} pairs{% endif %}
           {% elif key == 'sdk' and score.speed_display %}
             {{ score.speed_display }} pipeline
+          {% elif sdk_campaign and method.original and not ref %}{{ "Direct times" if key == "cli" else "5 SDK times" }} ↗
+          {% elif sdk_campaign and score.reference_calls_only and not score.speed_display %}Absolute times
+          {% elif sdk_campaign and key == 'cli' and not score.speed_display %}No paired clock
           {% elif score.timing_note %}{{ score.timing_note }}
           {% elif score.reference_calls_only and not score.speed_display %}Reference call timings
           {% else %}{{ score.speed_display or '—' }}{% endif %}
@@ -177,14 +185,15 @@
         {% endif %}
       </{{ mode_tag }}>
       {% if score_link %}<span hidden id="tip-{{ key }}-{{ uid }}">
-        {{ label }} comparisons against the archived reference across {{ score.count }} fixtures.
+        {% if sdk_campaign and not ref %}Open direct and in-n4a times for all SDKs. No external ratio is defined.
+        {% else %}{{ label }} comparisons against the {{ method.headline.role if method.headline else 'archived' }} reference across {{ score.count }} fixtures.{% endif %}
         {% if score.metric %}Mean {{ score.metric | e }} {{ score.delta_display | e }} over {{ score.delta_samples }} comparisons.{% endif %}
         {% if score.worst_budget is not none %}Largest error-to-budget score {{ score.worst_budget | e }}. A score above 1 exceeds the numerical budget.{% endif %}
       </span>{% endif %}{% endif %}
     {% endfor %}
     </div>{% endif %}
     <footer class="n4c-card-foot">
-      <span class="n4c-foot-meta">{{ method.fixtures }} fixture{{ 's' if method.fixtures != 1 }}</span>
+      <span class="n4c-foot-meta">{{ method.fixtures }} {{ "scope" if sdk_campaign else "fixture" }}{{ 's' if method.fixtures != 1 }}{% if method.sdk_hosts %} · {{ method.sdk_hosts }} SDKs{% endif %}</span>
       <a class="n4c-details-link" href="{{ details | e }}" aria-label="Run details for {{ method.name | e }}">Run details <span aria-hidden="true">→</span></a>
     </footer>
   </article>

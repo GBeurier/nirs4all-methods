@@ -93,6 +93,7 @@ from comparison_standalone import (
     standalone_protocols,
 )
 from method_parity_protocols import protocol_sections, sdk_protocol_section
+from sdk_campaign import load_companions
 
 from benchmarks.cross_binding.category_timing_receipts import (
     DIRECTORY as CATEGORY_TIMINGS,
@@ -719,13 +720,53 @@ def configure_comparison(app, docs):
     timing_reviews = {}
     recipe_root = os.environ.get("N4M_CAMPAIGN_RECIPE_DIR")
     campaign = case_file(docs)
+    if not (os.environ.get("N4M_ANCHORED_CAMPAIGN") or predict_path or direct_path):
+        campaign = docs / "benchmarks/mf1/anchored-campaign.json.gz"
+    cohort = None
+    if campaign.parent == docs / "benchmarks/mf1" or campaign.with_name("reference-problems.json.gz").is_file():
+        cohort, problems = load_companions(campaign)
+        register = docs.parent / "parity/discrepancy_register.json"
+        if hashlib.sha256(register.read_bytes()).hexdigest() != problems["register_sha256"]:
+            raise ValueError("The campaign and discrepancy register differ")
+        issues = {}
+        for cell in problems["discrepancies"]:
+            for entry in cell["register_ids"]:
+                issues.setdefault(entry, []).append(cell)
+        app.config.html_context["sdk_campaign"] = True
+        problem_context = dict(
+            issue_cells=issues, issue_count=len(problems["discrepancies"]),
+            wasm_controls=[(key, host) for key, evidence in cohort.items() for host in evidence["hosts"]
+                           if host.get("cross_runtime")],
+        )
     if os.environ.get("N4M_ANCHORED_CAMPAIGN") and not campaign.is_file():
         raise FileNotFoundError(f"Reference campaign does not exist: {campaign}")
     if campaign.is_file() or not (predict_path or direct_path):
-        if campaign.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
+        if not cohort and campaign.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
             timing_reviews = read_reviews(docs / "benchmarks" / CATEGORY_TIMINGS)
-        cards, anchor_details = build_catalog(docs, methods.values(), timing_reviews, sdk_pending=True)
-        if campaign.is_file():
+        cards, anchor_details = build_catalog(docs, methods.values(), timing_reviews, sdk_pending=True,
+                                              cohort=cohort, campaign=campaign)
+        if cohort:
+            problem_context["outside_pairs"] = {
+                method: [row for row in detail["reference_pairs"] if row.get("equivalence") == "outside"]
+                for method, detail in anchor_details.items() if detail["reference_pairs"]
+            }
+            for card in cards:
+                if card["status"] != problems["methods"][card["id"]]["status"]:
+                    raise ValueError(f"Method verdict differs from campaign for {card['id']}")
+            # Keep large per-cell descriptions out of the global Sphinx config.
+            # Ordinary article pages only need the injected validation panel.
+            families = catalog_families(cards)
+            columns = matrix_columns(cards)
+
+            def campaign_context(_, name, template, context, doctree):
+                if name in {"index", "matrix", "validation"}:
+                    context.update(anchored_catalog=cards, anchored_families=families, anchored_columns=columns,
+                                   landing_catalog=cards, landing_families=families)
+                elif name == "divergence-register":
+                    context.update(problem_context)
+
+            app.connect("html-page-context", campaign_context)
+        elif campaign.is_file():
             # The catalogue browses the archived campaign in both modes. Keep the
             # current qualification views on their existing SDK update policy.
             landing_cards, landing_details = build_catalog(docs, methods.values(), {}, browse_archive=True)
@@ -741,9 +782,10 @@ def configure_comparison(app, docs):
             app.config.html_context["landing_families"] = catalog_families(landing_cards)
         if recipe_root:
             campaign_recipes = _link_campaign_recipes(anchor_details, Path(recipe_root))
-        app.config.html_context["anchored_catalog"] = cards
-        app.config.html_context["anchored_families"] = catalog_families(cards)
-        app.config.html_context["anchored_columns"] = matrix_columns(cards)
+        if not cohort:
+            app.config.html_context["anchored_catalog"] = cards
+            app.config.html_context["anchored_families"] = catalog_families(cards)
+            app.config.html_context["anchored_columns"] = matrix_columns(cards)
         app.config.html_context["anchored_download"] = campaign.is_file() and campaign.suffix == ".gz"
         progress = {}
         for card in cards:
@@ -773,7 +815,7 @@ def configure_comparison(app, docs):
                 row["pending"] += len(expected - reported)
         app.config.html_context["timing_review_progress"] = [
             (category, FAMILY_LABELS.get(category, category.replace("_", " ").capitalize()), timing)
-            for category, timing in sorted(progress.items())
+            for category, timing in sorted(progress.items()) if not cohort
         ]
     direct_binding_gaps = {row["id"]: missing for group in inventory for row in group["rows"]
                            if (missing := native_binding_gaps(row))}
@@ -798,6 +840,10 @@ def configure_comparison(app, docs):
         digest.update(campaign.read_bytes() if campaign.is_file() else b"")
         digest.update(Path(__file__).with_name("anchored_campaign.py").read_bytes())
         digest.update(Path(__file__).with_name("validation_panels.py").read_bytes())
+        if cohort:
+            digest.update(Path(__file__).with_name("sdk_campaign.py").read_bytes())
+            for path in sorted(campaign.parent.glob("reference-*.json.gz")):
+                digest.update(path.read_bytes())
         digest.update((docs.parent / "scripts" / "campaign_reference_warning.py").read_bytes())
         for name in (FIXTURE_SETTINGS, FIXTURE_LABELS, SDK_TIMINGS, CLI_TIMINGS, AUGMENTATION_SDK_TIMINGS, *OPERATOR_TIMING_FILES):
             evidence_path = docs / "benchmarks" / name
@@ -842,11 +888,14 @@ def configure_comparison(app, docs):
                     (recipe_dir / name).write_bytes(blob)
             if campaign.is_file() and campaign.suffix == ".gz":
                 shutil.copyfile(campaign, out / "anchored-campaign" / "measurements.json.gz")
-            if replay_path.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
+            if cohort:
+                for path in campaign.parent.glob("reference-*.json.gz"):
+                    shutil.copyfile(path, out / "anchored-campaign" / path.name)
+            if not cohort and replay_path.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
                 shutil.copyfile(replay_path, out / "anchored-campaign" / replay_path.name)
             for name in (CLI_TIMINGS, SDK_TIMINGS, AUGMENTATION_SDK_TIMINGS, *OPERATOR_TIMING_FILES):
                 timing_path = docs / "benchmarks" / name
-                if timing_path.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
+                if not cohort and timing_path.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
                     shutil.copyfile(timing_path, out / "anchored-campaign" / name)
             for name, receipt in timing_reviews.items():
                 target = out / "anchored-campaign" / CATEGORY_TIMINGS / name

@@ -6,7 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-12
+
+Methods 1.7.0 changes numerical results for the profiles below. The release
+uses ABI 2.29.0 with the additive EPO and conditional-input symbols, the
+`draws` fit input and the `_v2` entry points of the stochastic PLS selectors
+documented in the [ABI changes log](docs/abi/changes_log.md). The Rust crate
+advances to `n4m` 0.7.0 for ABI 2.29, including the updated `MethodInfo` and
+`FitInputs` types.
+
+### Qualification
+
+The 14 December candidate uses the paper's defaults where specified.
+Named presets select package conventions. The [validation protocol](docs/benchmarks/protocol.md)
+covers the 4,723 standalone and in-n4a scopes. The five SDKs each passed
+275 direct versus pipeline checks. Same-language reference callbacks ran
+in Python, R and Octave. The catalogue reports 257 passes, 10 passes with
+witnessed discrepancies and two optimizer warnings (VCA and lme4).
+Original profiles without an external primary are labelled separately.
+The site retains raw failures, high-precision witnesses, operation-specific
+WASM limits and the distinction between paired timings and absolute clocks.
+
 ### Added
+
+- Rust exposes native coefficient arrays for affine Ridge deployment.
+  Bindings report fitted output width. The Octave build includes affine explanations.
+- The wavelet denoising campaign adds a PyWavelets universal soft-threshold
+  primary alongside scikit-image. MATLAB `wden` remains unmeasured.
 
 - Native AOM screen-refit and staged regressors consume explicit banks and fold IDs.
   Both expose screen_scores and exact_scores with columns for stage, bank chain,
@@ -28,7 +54,78 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   each target. Each target occupies a fixed-width column block, padded
   with NaN after the fitted directions.
 
+- Partial-output references for 16 methods previously declared without a
+  published implementation (`benchmarks/cross_binding/tests/test_partial_output_references.py`,
+  69 cells, stock packages run unchanged). Twelve become primaries on the
+  outputs the package computes: `selection.st` and `selection.wvc`
+  (plsVarSel), `continuum_regression` (JICO), `second_derivative`
+  (prospectr gapDer), `correlation_test` (SciPy), `pls_diagnostics` and
+  `pca_monitor` (mdatools), `approximate_press` (pls), `filters.correlation`
+  (scikit-learn), `finite_column_quantiles` (NumPy), `transfer_metrics`
+  (FactoMineR) and `relative_gain` (statsmodels). Ridge PLS at lambda 0,
+  one-stage boosting PLS, the recursive PLS final window and uniform-weight
+  SNV reduce to plain published calls and are secondaries without a
+  verdict. Three register entries document the measured differences.
+
+- Rabatel variable sorting for normalization (VSN) fits RANSAC consensus
+  weights on calibration spectra and applies weighted SNV or weighted EMSC
+  to each new row. The MATLAB profile reproduces explicit and automatic
+  `vsn.m` fitting conventions with recorded draws. The historical estimator
+  is now `preprocessing.scatter.correlation_weighted_snv` with its original
+  `n4m_transform_vsn_*` C symbols and N4ME import behavior. Users of
+  `VariableSortingNormalization(eps=...)` can select
+  `CorrelationWeightedSNV(eps=...)` to retain the correlation weighting.
+
+- Rosipal–Trejo kernel PLS in `models.pls.kernel_rosipal_trejo`. Its NIPALS
+  fit deflates the centered Gram matrix on both sides. Select
+  `deflation="response_only"` for the dense bigPLSR 0.7.2 convention. The
+  existing `models.pls.kernel` ID continues to select centered-Gram SIMPLS.
+- An extended regression metric profile exposes population SD and SEP, RPD
+  using RMSE or population SEP, and squared-correlation R². Regression scores
+  offer explicit IEEE and historical NaN conventions for constant targets.
+
+- EPO from a difference matrix (Roger, Chauchard and Bellon-Maurel 2003),
+  ABI 2.29: `n4m_domain_adaptation_epo_fit_groups`,
+  `n4m_domain_adaptation_epo_fit_differences` and
+  `n4m_domain_adaptation_epo_n_components`; role parameters `n_components` and
+  `differences` (`regression` | `groups`) of
+  `preprocessing.orthogonalization.epo`; Python `EPO.fit(X, groups=...)` and
+  `EPO.fit(X, differences=D)`. N4ME omits parameters declared `elided` at
+  their default, so earlier states import unchanged.
+- Conditional input requirements, ABI 2.29: `n4m_input_condition_v1_t`,
+  `n4m_method_input_condition_count` and `n4m_method_input_condition_v1`, and
+  a `required_when` list per method in `n4m_method_manifest_json`. An optional
+  fit input is required when a parameter resolves to one of the listed
+  values. `preprocessing.orthogonalization.epo` declares `y` required when
+  `differences` is `regression`, so hosts can refuse a missing `y` from the
+  manifest alone. Python reads the rule with `n4m.roles.input_conditions` and
+  `fit_input_requirements()`, which also sets the scikit-learn
+  `target_tags.required` tag.
+  Rust reads it with `MethodInfo::required_when`. The catalog declares it in
+  `estimator.required_inputs_when`.
+- Recorded random draws, ABI 2.29: the generic fit input `draws`
+  (`N4M_FIT_INPUT_DRAWS`; `draws`, `n_draws`, `draw_lengths`, `n_draw_calls`
+  in `n4m_fit_inputs_v1_t`). A stochastic method that declares it consumes
+  one record per random call, in its documented order, instead of its
+  SplitMix64 stream, and refuses a record of the wrong length or domain, a
+  missing record and an unconsumed one. Only one step of a role pipeline may
+  receive draws; without them a fit stays deterministic per seed. The twelve
+  selectors below declare it optional.
+- `noise_scale` of `selection.uve` and `selection.emcuve` (default 1e-10, as
+  in Centner et al. 1996), also a `double` argument after `noise_features` of
+  `n4m_feature_selection_uve_select` and `n4m_feature_selection_emcuve_select`.
+
 ### Changed
+
+- Five reference presets expose package rules as estimator options.
+  HDBSCAN `hdbscan_generic` excludes self with `count_self=false`.
+  The caller can supply `mst_tie_order` for equal-weight edges.
+  ECR `libpls_1_95` selects `eigenvector_stop=relative_change` and
+  diPLS `diplslib_2_5` selects `target_deflation=nonzero_sum`.
+  In icoshift, `icoshift_octave` selects `correlation_peak=magnitude_full_intervals`.
+  In airPLS, `authors_m` selects `residual_mode=subtraction` and
+  `solve_policy=cholesky_pivots`. Large-penalty rounding trajectories
+  remain implementation dependent.
 
 - X-outlier LOF now includes all ties at the k-distance with zero
   density offset. Use the sklearn_1_9 preset for exactly k neighbours
@@ -95,7 +192,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - `models.classification.pls_qda` replaces `profile` with `solver`.
   The rchemo preset selects the reference solver.
 - `models.pls.kernel` replaces `profile` with `gram_centering` and
-  `solver`. The rchemo preset reproduces the package fixtures.
+  `solver`. The rchemo preset selects the package rules. Saturated sigmoid cases retain witnessed rounding differences.
 - `models.regularized.continuum_regression` uses `root_stop` to select
   the root termination rule. The jico_0_1 preset uses tolerance stopping.
 - `models.ensembles.componentwise_boosting` replaces `profile` with
@@ -167,7 +264,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - Parity verdicts. A failed cell against the primary reference stays a
   failure, including when the reference is at fault: the
   `reference-defect` cell status is gone. A method reads "Pass with
-  documented reference discrepancies" only when every failed primary cell
+  witnessed discrepancy" only when every failed primary cell
   is explained by a discrepancy-register entry with a source-level
   mechanism and an independent witness (a second published implementation,
   or a control of at least 50 significant digits, within the budget);
@@ -184,14 +281,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   `n_components` variables or none. The previous default (-1) completed it
   to `n_components` with the highest stability scores, a rule of neither the
   paper nor plsVarSel; it stays available as `min_features=-1`, which is
-  also part of the plsVarSel compatibility (`profile="plsvarsel"`). The
+  also part of the plsVarSel compatibility (`preset="plsvarsel"`). The
   portable `uve_select` names return the raw support again.
 
 - Package compatibility profiles no longer emulate floating-point or tie
-  order of one installation. Kernel PLS `profile=rchemo` fits column-centred
+  order of one installation. Kernel PLS `preset=rchemo` fits column-centred
   Gram PLS2 without the transcribed BLAS summation order. HDBSCAN loses the
   `tie_order` parameter (`hdbscan_0_8`, a transcription of NumPy's scalar
-  unstable argsort) and keeps Prim insertion order for equal weights. EnPLS
+  unstable argsort) and defaults to Prim insertion order for equal weights. EnPLS
   fits each run with binary64 kernel PLS instead of a long double SIMPLS.
   Results of these profiles can change in the last digits; the measured
   residuals against the references are in the discrepancy register.
@@ -219,141 +316,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   1-based as before. JS `interval_select` and `randomization_select` now use
   the role's SIMPLS settings and 200 default permutations, like R; JS seeds
   must be safe integers.
-
-### Removed
-
-- `preprocessing.signal_conversion.from_kubelka_munk` drops
-  `profile="color_matching_ml"`. The reciprocal root avoids cancellation
-  and returns NaN for negative K/S. The maximum absolute difference on the
-  six positive reference cases was 4.73e-13.
-
-- The `preprocessing.scatter.robust_snv` `profile="desctools"` is removed. With
-  centering enabled, `k=1.4826` reproduces it. With centering disabled, scaling
-  uses the median absolute intensity.
-
-- The unreleased ABI 2.29 symbols `n4m_role_pipeline_predict_with_inputs`,
-  `n4m_role_pipeline_predict_labels_with_inputs`,
-  `n4m_role_pipeline_decision_function_with_inputs` and
-  `n4m_role_pipeline_predict_proba_with_inputs`. R `predict()` on a role
-  pipeline no longer accepts `external_parameter`; transforms still do.
-
-- The private `n4m._impl.VariableSortingNormalization` alias of the
-  correlation-weighted SNV, and the benchmark-only `fit_selector` command of
-  the MATLAB/Octave role-pipeline mex. Selector steps report
-  `selected_indices` through `RolePipeline.stepFitResult`.
-
-### Fixed
-
-- selection.wvc publishes wvc_scores as (p, k). Since 1.6.1 its (1, p)
-  view truncated the matrix. R pls4all now returns the final score per
-  variable in scores.
-
-- airPLS computes the reweighting residual as lam DᵀD z / w where
-  weights are positive to avoid cancellation. Output remains y − z.
-
-- Corrected the second-difference penalty for three channels in arPLS,
-  IAsLS, airPLS and AOM sweeps.
-
-- `preprocessing.scatter.robust_snv` propagates a NaN to the whole row
-  when centering or scaling with `nan_policy="propagate"`, regardless of
-  column order. The output policy still applies.
-
-- `preprocessing.scatter.piecewise_snv` no longer ignores `ddof` and `eps`
-  when `segments > 0`; `preset="psnv"` gives the former behaviour.
-
-- Parameters whose `active_when` condition is false are accepted at their
-  default value, so the resolved parameters of `n4m_estimator_get_params`
-  and of an imported N4ME state recreate the estimator. A different value is
-  still refused as inactive.
-
-- N4ME import resolves a former method ID through the catalog `legacy_ids`
-  of the method that declares the payload parameters, replacing the
-  VSN-specific decoder branch.
-
-- The skimage wavelet-denoise, psnv local SNV and desctools robust SNV
-  profiles return finite values on rows without detail coefficients, window
-  spread or MAD instead of reproducing the packages' NaN.
-
-- Regression R² and related diagnostics preserve squared moments at extreme
-  finite magnitudes, including subnormal observations.
-
-- Moment-based component cross-validation recomputes training moments when
-  held-out rows account for nearly all the energy in a feature or response.
-  This preserves the precision of held-out predictions for high-leverage rows.
-
-## [1.7.0] - 2026-12-12
-
-Methods 1.7.0 changes numerical results for the profiles below. The release
-uses ABI 2.29.0 with the additive EPO and conditional-input symbols, the
-`draws` fit input and the `_v2` entry points of the stochastic PLS selectors
-documented in the [ABI changes log](docs/abi/changes_log.md). The Rust crate
-advances to `n4m` 0.7.0 for ABI 2.29, including the updated `MethodInfo` and
-`FitInputs` types.
-
-### Added
-
-- Partial-output references for 16 methods previously declared without a
-  published implementation (`benchmarks/cross_binding/tests/test_partial_output_references.py`,
-  69 cells, stock packages run unchanged). Twelve become primaries on the
-  outputs the package computes: `selection.st` and `selection.wvc`
-  (plsVarSel), `continuum_regression` (JICO), `second_derivative`
-  (prospectr gapDer), `correlation_test` (SciPy), `pls_diagnostics` and
-  `pca_monitor` (mdatools), `approximate_press` (pls), `filters.correlation`
-  (scikit-learn), `finite_column_quantiles` (NumPy), `transfer_metrics`
-  (FactoMineR) and `relative_gain` (statsmodels). Ridge PLS at lambda 0,
-  one-stage boosting PLS, the recursive PLS final window and uniform-weight
-  SNV reduce to plain published calls and are secondaries without a
-  verdict. Three register entries document the measured differences.
-
-- Rabatel variable sorting for normalization (VSN) fits RANSAC consensus
-  weights on calibration spectra and applies weighted SNV or weighted EMSC
-  to each new row. The MATLAB profile reproduces explicit and automatic
-  `vsn.m` fitting conventions with recorded draws. The historical estimator
-  is now `preprocessing.scatter.correlation_weighted_snv` with its original
-  `n4m_transform_vsn_*` C symbols and N4ME import behavior. Users of
-  `VariableSortingNormalization(eps=...)` can select
-  `CorrelationWeightedSNV(eps=...)` to retain the correlation weighting.
-
-- Rosipal–Trejo kernel PLS in `models.pls.kernel_rosipal_trejo`. Its NIPALS
-  fit deflates the centered Gram matrix on both sides. Select
-  `deflation="response_only"` for the dense bigPLSR 0.7.2 convention. The
-  existing `models.pls.kernel` ID continues to select centered-Gram SIMPLS.
-- An extended regression metric profile exposes population SD and SEP, RPD
-  using RMSE or population SEP, and squared-correlation R². Regression scores
-  offer explicit IEEE and historical NaN conventions for constant targets.
-
-- EPO from a difference matrix (Roger, Chauchard and Bellon-Maurel 2003),
-  ABI 2.29: `n4m_domain_adaptation_epo_fit_groups`,
-  `n4m_domain_adaptation_epo_fit_differences` and
-  `n4m_domain_adaptation_epo_n_components`; role parameters `n_components` and
-  `differences` (`regression` | `groups`) of
-  `preprocessing.orthogonalization.epo`; Python `EPO.fit(X, groups=...)` and
-  `EPO.fit(X, differences=D)`. N4ME omits parameters declared `elided` at
-  their default, so earlier states import unchanged.
-- Conditional input requirements, ABI 2.29: `n4m_input_condition_v1_t`,
-  `n4m_method_input_condition_count` and `n4m_method_input_condition_v1`, and
-  a `required_when` list per method in `n4m_method_manifest_json`. An optional
-  fit input is required when a parameter resolves to one of the listed
-  values. `preprocessing.orthogonalization.epo` declares `y` required when
-  `differences` is `regression`, so hosts can refuse a missing `y` from the
-  manifest alone. Python reads the rule with `n4m.roles.input_conditions` and
-  `fit_input_requirements()`, which also sets the scikit-learn
-  `target_tags.required` tag.
-  Rust reads it with `MethodInfo::required_when`. The catalog declares it in
-  `estimator.required_inputs_when`.
-- Recorded random draws, ABI 2.29: the generic fit input `draws`
-  (`N4M_FIT_INPUT_DRAWS`; `draws`, `n_draws`, `draw_lengths`, `n_draw_calls`
-  in `n4m_fit_inputs_v1_t`). A stochastic method that declares it consumes
-  one record per random call, in its documented order, instead of its
-  SplitMix64 stream, and refuses a record of the wrong length or domain, a
-  missing record and an unconsumed one. Only one step of a role pipeline may
-  receive draws; without them a fit stays deterministic per seed. The twelve
-  selectors below declare it optional.
-- `noise_scale` of `selection.uve` and `selection.emcuve` (default 1e-10, as
-  in Centner et al. 1996), also a `double` argument after `noise_features` of
-  `n4m_feature_selection_uve_select` and `n4m_feature_selection_emcuve_select`.
-
-### Changed
 
 - Bagging PLS fits and centers each member on its own bootstrap sample. The
   ensemble averages the fitted member predictions, including their intercepts.
@@ -532,7 +494,74 @@ advances to `n4m` 0.7.0 for ABI 2.29, including the updated `MethodInfo` and
   point is `n4m_feature_selection_iriv_select_v2` (ABI 2.29) and the 2.28
   symbol refuses.
 
+### Removed
+
+- `preprocessing.signal_conversion.from_kubelka_munk` drops
+  `profile="color_matching_ml"`. The reciprocal root avoids cancellation
+  and returns NaN for negative K/S. The maximum absolute difference on the
+  six positive reference cases was 4.73e-13.
+
+- The `preprocessing.scatter.robust_snv` `profile="desctools"` is removed. With
+  centering enabled, `k=1.4826` reproduces it. With centering disabled, scaling
+  uses the median absolute intensity.
+
+- The unreleased ABI 2.29 symbols `n4m_role_pipeline_predict_with_inputs`,
+  `n4m_role_pipeline_predict_labels_with_inputs`,
+  `n4m_role_pipeline_decision_function_with_inputs` and
+  `n4m_role_pipeline_predict_proba_with_inputs`. R `predict()` on a role
+  pipeline no longer accepts `external_parameter`; transforms still do.
+
+- The private `n4m._impl.VariableSortingNormalization` alias of the
+  correlation-weighted SNV, and the benchmark-only `fit_selector` command of
+  the MATLAB/Octave role-pipeline mex. Selector steps report
+  `selected_indices` through `RolePipeline.stepFitResult`.
+
 ### Fixed
+
+- WVC and thresholded WVC center the response before residual extraction.
+- Continuum regression checks the Newton root and brackets a solution on
+  nonconvergence. Mixed-effects ML and REML fits refine variance scores
+  for nearly collinear fixed effects. SAPS solves the unregularized
+  augmented design directly by minimum-norm SVD.
+- JavaScript returns the fANOVA fields `mean_tree_variance` and
+  `remainder_fraction` and the numeric mixed-effects `fit_state`.
+
+- selection.wvc publishes wvc_scores as (p, k). Since 1.6.1 its (1, p)
+  view truncated the matrix. R pls4all now returns the final score per
+  variable in scores.
+
+- By default airPLS computes the reweighting residual as lam DᵀD z / w where
+  weights are positive to avoid cancellation. Output remains y − z.
+
+- Corrected the second-difference penalty for three channels in arPLS,
+  IAsLS, airPLS and AOM sweeps.
+
+- `preprocessing.scatter.robust_snv` propagates a NaN to the whole row
+  when centering or scaling with `nan_policy="propagate"`, regardless of
+  column order. The output policy still applies.
+
+- `preprocessing.scatter.piecewise_snv` no longer ignores `ddof` and `eps`
+  when `segments > 0`; `preset="psnv"` gives the former behaviour.
+
+- Parameters whose `active_when` condition is false are accepted at their
+  default value, so the resolved parameters of `n4m_estimator_get_params`
+  and of an imported N4ME state recreate the estimator. A different value is
+  still refused as inactive.
+
+- N4ME import resolves a former method ID through the catalog `legacy_ids`
+  of the method that declares the payload parameters, replacing the
+  VSN-specific decoder branch.
+
+- The skimage wavelet-denoise, psnv local SNV and desctools robust SNV
+  profiles return finite values on rows without detail coefficients, window
+  spread or MAD instead of reproducing the packages' NaN.
+
+- Regression R² and related diagnostics preserve squared moments at extreme
+  finite magnitudes, including subnormal observations.
+
+- Moment-based component cross-validation recomputes training moments when
+  held-out rows account for nearly all the energy in a feature or response.
+  This preserves the precision of held-out predictions for high-leverage rows.
 
 - N-PLS now uses the leading singular vectors of the supervised
   cross-covariance matrix. The previous iteration could miss the dominant
@@ -663,7 +692,8 @@ advances to `n4m` 0.7.0 for ABI 2.29, including the updated `MethodInfo` and
   interval, first maximum over -max_shift..max_shift, previous-point
   filling. The native scored the mean-centred, edge-replicated window with
   the opposite shift sign (max abs 7.06 from the authors' code on the
-  campaign case); it now matches icoshift 3.0 under Octave exactly. An
+  campaign case). The signed default remains distinct from the
+  `icoshift_octave` convention on complex inverse FFT windows. An
   interval of `max_shift` channels or fewer, the last one included, is
   refused (`N4M_ERR_INVALID_ARGUMENT` at fit and state import), as by the
   authors' code.

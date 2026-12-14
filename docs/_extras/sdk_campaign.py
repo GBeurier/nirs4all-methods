@@ -1,0 +1,80 @@
+"""Join language-matched reference clocks and five independent host catalogues."""
+
+import gzip
+import hashlib
+import json
+from collections import defaultdict
+from pathlib import Path
+
+SDK_NAMES = {
+    "rust": "Rust/Core",
+    "python": "Python",
+    "r": "R",
+    "wasm": "WASM",
+    "octave": "Octave",
+}
+
+
+def load_companions(campaign: Path) -> tuple[dict, dict]:
+    """Bind the host observations and problem projection to the selected measurements."""
+    digest = hashlib.sha256(campaign.read_bytes()).hexdigest()
+
+    def read(name: str) -> dict:
+        path = campaign.with_name(f"reference-{name}.json.gz")
+        data = json.loads(gzip.decompress(path.read_bytes()))
+        if data["campaign_sha256"] != digest:
+            raise ValueError(f"{path} belongs to a different campaign")
+        return data
+
+    problems = read("problems")
+    methods = defaultdict(lambda: {"hosts": [], "comparators": []})
+    for ref in problems["references"]:
+        methods[ref["method"]]["comparators"].append(ref)
+    for sdk, name in SDK_NAMES.items():
+        host = read(sdk)
+        if host["sdk"] != sdk:
+            raise ValueError(f"Expected {sdk} companion")
+        for cell in host["catalog"]["cells"]:
+            methods[cell["method_id"]]["hosts"].append({"sdk": name, **cell})
+    return dict(methods), problems
+
+
+def sdk_clocks(cases: list, comparators: list) -> list:
+    """Keep the two clocks of each scored scope once, regardless of output count."""
+    hosts = {ref["reference_id"]: ref["sdk"] for ref in comparators}
+    pairs = []
+    for case in cases:
+        if not case.get("sdk"):
+            continue
+        sdk = case["sdk"]
+        native, reference = sorted(
+            case["runs"], key=lambda run: run["role"] != "native"
+        )
+        if native["language"] != sdk or hosts[reference["reference_id"]] != sdk:
+            raise ValueError(f"SDK mismatch for {case['method']}/{case['scenario']}")
+        clocks = case["timings_ns"]
+
+        def clock(key: str) -> dict:
+            left, right = (clocks[arm][key] for arm in ("native", "reference"))
+            return {
+                "binding_ms": left / 1e6,
+                "reference_ms": right / 1e6,
+                "ratio": right / left,
+                "samples": 1,
+            }
+
+        name = f"{SDK_NAMES[sdk]} · {reference['implementation']}"
+        pairs.append(
+            {
+                "fixture": case["scenario"],
+                "fixture_sha256": case["fixture_sha256"],
+                "reference": reference["id"],
+                "reference_id": reference["reference_id"],
+                "binding": native["id"],
+                "language": SDK_NAMES[sdk],
+                "scope": f"{name} · pipeline",
+                **clock("pipeline"),
+                "operator": {"scope": f"{name} · operator", **clock("operator")},
+            }
+        )
+    return pairs

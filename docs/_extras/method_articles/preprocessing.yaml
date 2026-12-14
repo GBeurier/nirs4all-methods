@@ -786,7 +786,10 @@ preprocessing.resampling.crop:
   principle: >-
     For every row the transform copies columns $j$ satisfying $\mathrm{start}\le j<\mathrm{end}$. It changes
     feature count without interpolation or wavelength-aware lookup.
-  mathematics: ''
+  mathematics: >-
+    For an $n \times p$ input $X$ and zero-based bounds $0 \leq a < b \leq p$,
+    the result has shape $n \times (b-a)$ and entries $Y_{ik}=X_{i,a+k}$
+    for $0 \leq k < b-a$. The output axis uses the same slice.
   parameters:
     end: Upper channel boundary of the retained grid interval.
     start: Initial channel boundary of the retained wavelength interval.

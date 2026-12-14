@@ -1,13 +1,19 @@
 # Methods documentation
 
 Use nirs4all Methods for spectral preprocessing, calibration, validation and
-interpretation from Python, R, MATLAB or Octave, JavaScript and C.
+interpretation from Python, R, MATLAB or Octave, JavaScript, Rust and C.
+
+**Defaults follow the paper** where it specifies the procedure. Select a named
+preset to apply the conventions of a published package. The parameter tables
+show fixed rules and overridable defaults. See the [estimator role contract](abi/estimator_roles.md)
+for option resolution and refusals.
 
 - [Get started](intro/getting_started.md) with installation and your first calibration.
 - [Core concepts](intro/concepts.md) describes inputs, fitted state and method roles.
 - [Methods catalogue](methods/index.md) helps you choose by analytical task.
 - [Validation protocol](benchmarks/protocol.md) explains the evidence on method pages.
-- <a href="divergence-register.html">Divergence register</a> records implementation differences and compatibility options.
+- <a href="divergence-register.html">Reference problems</a> records implementation differences and compatibility options.
+- [Developer documentation](developer.md) and [Coding agent instructions](https://github.com/GBeurier/nirs4all-methods/blob/main/AGENT_OPERATIONS.md) cover contributions and verification.
 - [Bibliography](bibliography.md) collects method papers and software citations.
 
 ```{toctree}

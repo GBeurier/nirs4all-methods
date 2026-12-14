@@ -54,20 +54,54 @@ def _aliases(*titles: str) -> str:
     return "\n".join(f'<span id="{_slug(title)}"></span>' for title in titles)
 
 
+def compatibility_options(entry: dict) -> dict:
+    """Translate historical witness settings to current estimator controls."""
+    options = entry["native_compatibility"] or {}
+    if entry["id"] == "ga-leardi-stock-backward-frequency":
+        return {"procedure": "hybrid_stepwise", **{k: v for k, v in options.items() if k != "profile"}}
+    return options
+
+
+def _preset_table(method: dict) -> str:
+    presets = (method.get("estimator") or {}).get("presets", [])
+    if not presets:
+        return ""
+    rows = [
+        '<span id="presets"></span>',
+        "",
+        "### Reference presets",
+        "",
+        "Defaults follow the paper where it specifies a rule. With `preset=none`, "
+        "the parameter table gives the native conventions. A preset fixes package rules "
+        "and can supply other defaults. Values equal to the catalogue default count as unset. "
+        "Other explicit values override package defaults. Conflicts with fixed rules are refused.",
+        "",
+        "| Preset | Reference | Fixed options | Package defaults |",
+        "|---|---|---|---|",
+    ]
+    for preset in presets:
+        fixed, defaults = (preset[key].strip("[]") or "—" for key in ("fixed", "defaults"))
+        rows.append(f"| `{preset['id']}` | {preset['reference']} | `{fixed}` | `{defaults}` |")
+    return "\n".join(rows)
+
+
 def _implementation_references(
     method: dict, declaration: dict, divergences: list[dict]
 ) -> str:
     primary = declaration.get("primary")
     references = (method.get("parity") or {}).get("references") or []
     lines = []
-    for item in ([primary] if primary else []) + declaration.get("secondaries", []):
+    primaries = ([primary] if primary else []) + declaration.get("additional_primaries", [])
+    for item in primaries + declaration.get("secondaries", []):
         name = item["implementation"]
         status = (
             item["basis"].replace("-", " ").capitalize()
-            if item is primary
+            if item in primaries
             else STATUS[item["status"]]
         )
-        role = "Primary" if item is primary else "Secondary"
+        role = "Primary" if item in primaries else "Secondary"
+        if item.get("modes") == ["cli"]:
+            role += " · CLI-only"
         version = f" · {item['version']}" if item.get("version") else ""
         notes = [
             item[key]
@@ -115,7 +149,7 @@ def _implementation_references(
             implementation = entry["implementation"]
             label = escape(f"{implementation['package']} · {entry['aspect']}")
             link = f'<a href="../divergence-register.html#{escape(entry["id"])}">{label}</a>'
-            options = entry["native_compatibility"]
+            options = compatibility_options(entry)
             assignments = []
             for key, value in (options or {}).items():
                 alternatives = value["one_of"] if isinstance(value, dict) else [value]
@@ -257,6 +291,7 @@ def layout_method(
         "Principle",
         "Mathematics",
         "Parameters",
+        "Presets",
         "Bibliographic source",
     ):
         sections.pop(heading, None)
@@ -304,6 +339,7 @@ def layout_method(
                 ("## Mathematics\n\n" + mathematics) if mathematics else "",
                 "## Parameters",
                 parameters,
+                _preset_table(method),
                 "## References and implementations",
                 _aliases(
                     "Bibliographic source", "Implementation", "Sources and provenance"

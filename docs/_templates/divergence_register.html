@@ -1,17 +1,63 @@
 {% extends 'layout.html' %}
-{% block title %}Divergence register · nirs4all Methods{% endblock %}
+{% block title %}Reference problems · nirs4all Methods{% endblock %}
 {% block main %}
 <section class="register-hero">
   <div class="site-shell">
-    <h1>Divergence register</h1>
+    <h1>Reference problems</h1>
     <p>Where published implementations differ from the papers they cite or from each other. Each entry describes the rule, the measured effect and the native options for reproducing the package when available.</p>
+    {% if sdk_campaign %}<p>{{ issue_count }} comparison cells exceed their budgets. The register links 63 primary cells and 307 secondary differences to their mechanisms. A single cell can involve several mechanisms. Only an independent witness can explain a failed primary cell for qualification.</p>{% endif %}
     <div class="register-summary"><strong>{{ register_count }} entries across {{ register_groups|length }} methods</strong><span class="site-status is-outside">{{ register_unannounced }} unannounced</span></div>
     <div class="site-actions">
+      {% if sdk_campaign %}<a class="site-button" href="{{ pathto('_static/anchored-campaign/reference-problems.json.gz', 1) }}" download>All affected cells (gzip)</a>{% endif %}
       <a class="site-button site-primary" href="{{ pathto('_static/discrepancy-register.csv', 1) }}" download>Download CSV</a>
       <a class="site-button" href="{{ pathto('_static/discrepancy-register.json', 1) }}" download>Download JSON</a>
     </div>
   </div>
 </section>
+{% if sdk_campaign %}
+<div class="site-shell register-controls">
+  <details class="register-entry" id="between-references">
+    <summary><strong>Direct comparisons between references · {{ outside_pairs.values()|map("length")|sum }} outside budget</strong></summary>
+    <div class="register-detail">
+      <p>These 332 CLI comparisons use two reference outputs directly. Of these, 175 agree, 100 are unscored and 57 differ. They are separate from the comparisons against n4m above.</p>
+      <ul>
+        <li><a href="#spa-plsvarsel-swp-name">SPA</a> · The name covers two algorithms. <code>auswahl_0_9</code> runs successive projections. R plsVarSel runs sub-window permutation. The different support sizes reflect different searches. No SPA preset converts between them.</li>
+        <li><a href="#recursive-pls-full-calibration">Recursive PLS</a> · The windowed control uses the last training rows. The archived batch fit uses all of them. Set <code>window_size</code> to the calibration row count and disable both scaling options for that domain.</li>
+        <li><a href="#absorbance-chemotools-unfloored">Absorbance</a> · Applying a positive floor before the logarithm changes small fractional intensities in the percent fixture. Set <code>epsilon=0</code> for the unfloored operation on positive inputs.</li>
+        <li><a href="#sopls-multiblock-predict-calibration">SO-PLS</a> · The package prediction path disagrees even on calibration blocks with its own fitted values. The primary covers calibration only. No native preset reproduces the held-out discrepancy.</li>
+      </ul>
+      {% for method, cells in outside_pairs.items() if cells %}
+      <h3>{{ method|e }}</h3>
+      <p>{{ cells[0].left.implementation|e }} ↔ {{ cells[0].right.implementation|e }}</p>
+      <ul>{% for cell in cells %}
+        <li><a href="method-results.html?method={{ method|urlencode }}&amp;fixture={{ cell.fixture|urlencode }}#reference-pairs">{{ cell.fixture|e }}</a> · {{ cell.metric|e }} · {% if cell.delta is number %}Δ {{ "%.5g"|format(cell.delta) }}{% else %}{{ cell.reason|e }}{% endif %}</li>
+      {% endfor %}</ul>
+      {% endfor %}
+    </div>
+  </details>
+  <details class="register-entry" id="precision-controls">
+    <summary><strong>Numerical witnesses and limits of the presets</strong></summary>
+    <div class="register-detail">
+      <p>With <code>hdbscan_generic</code>, self is excluded. Supply the runtime Prim permutation in <code>mst_tie_order</code> for equal weights. On two close bands, 50- and 80-digit distances put native GLOSH within 2.36e-16 and the package at 5.63e-12. For icoshift, <code>icoshift_octave</code> uses magnitude on full complex FFT intervals. The random-walk witness selects zero instead of lag −4. Short real tails retain signed correlation.</p>
+      <p>For ECR, <code>libpls_1_95</code> stops on relative eigenvector change. Four designs agree within 2.67e-15. In diPLS, <code>diplslib_2_5</code> branches on a nonzero sum. Seed 342 rounds to zero only in the package. High precision gives errors of 0.001631 for the package and 1.33e-15 for Methods.</p>
+      <p>For airPLS, <code>authors_m</code> selects residual subtraction and Cholesky pivots. Smooth spectra at λ 10 and 100 qualify. At λ 4000, tall and heavy designs differ by up to 1.9402 and 0.47933, with seven differing singular decisions across the diagnostic. Moving Octave’s λ by one binary64 step changes five decisions. The 50- and 80-digit paper control qualifies only the stable native solver. It agrees on all 25 singular decisions. Octave accepts four singular systems.</p>
+      <p>Optimizer warnings remain visible. On VCA band three the REML score norms are 9.34e-10 for Methods and 0.05756 for VCA. For mixed effects, independent ML and REML contrast solutions give worst projected scores of 2.12e-13 for Methods and 3.13e-6 for lme4. See the entries below for the stopping rules and affected outputs.</p>
+    </div>
+  </details>
+  <details class="register-entry" id="wasm-controls">
+    <summary><strong>WASM rounding and operation-specific tolerances</strong></summary>
+    <div class="register-detail">
+      <p>Native and WASM math libraries can round one unit in the last place apart. Independent 80-digit controls isolated this for hypot(153/128, 1) and log10(21/128). Across 500 dyadic inputs the libraries differed once for hypot and 102 times for log10. FMA contraction was disabled on both targets.</p>
+      <p>These eight operations met their own absolute and relative limits on the catalogue, band spectra and dyadic designs. The table shows the catalogue error. The digests remain distinct and discrete fields stay exact.</p>
+      <div class="comparison-scroll"><table><thead><tr><th>Operation</th><th>Mechanism</th><th>Absolute</th><th>Relative</th><th>Max Δ</th></tr></thead><tbody>
+      {% for method, host in wasm_controls %}{% set check = host.cross_runtime %}
+        <tr><th scope="row"><a href="method-results.html?method={{ method|e }}">{{ method|e }}</a><br>{{ host.operation|e }}</th><td>{{ check.mechanism|e }}</td><td>{{ check.atol }}</td><td>{{ check.rtol }}</td><td>{{ "%.3g"|format(check.max_abs_diff) }}</td></tr>
+      {% endfor %}
+      </tbody></table></div>
+    </div>
+  </details>
+</div>
+{% endif %}
 <div class="site-shell register-layout">
   <nav class="register-jump" aria-label="Methods with recorded divergences">
     <strong>Jump to a method</strong>
@@ -32,6 +78,9 @@
         <h2>{{ (group.method.name if group.method else group.id)|e }}</h2>
         {% if group.method %}<a href="{{ pathto('methods/' ~ group.method.page) }}">Method page ↗</a>{% endif %}
       </div>
+      {% for preset in register_presets[group.id] %}
+      <p class="register-preset"><code>{{ preset.id|e }}</code> · {{ preset.reference|e }} · fixed <code>{{ preset.fixed|e }}</code> · defaults <code>{{ preset.defaults|e }}</code></p>
+      {% endfor %}
       {% for entry in group.entries %}
       <details class="register-entry{% if not entry.announced %} is-unannounced{% endif %}" id="{{ entry.id|e }}" data-register-entry data-announced="{{ entry.announced|lower }}" data-implementation-kind="{{ entry.implementation_kind|e }}">
         <summary><span><strong>{{ entry.implementation.package|e }} {{ entry.implementation.version|e }}</strong>{% if entry.implementation_kind == 'internal-sdk' %} · Internal SDK{% endif %}<br><span>{{ entry.aspect|e }}</span></span>
@@ -57,12 +106,21 @@
               {% if entry.compatibility_requirement %}<p>{{ entry.compatibility_requirement|e }}</p>{% endif %}
             </dd>
             <dt>Reproduction</dt><dd><code>{{ entry.reproduction|e }}</code></dd>
+            {% if sdk_campaign and issue_cells.get(entry.id) %}
+            <dt>Campaign witnesses</dt><dd><ul>
+            {% for cell in issue_cells[entry.id] %}
+              <li><a href="method-results.html?method={{ cell.method|urlencode }}&amp;mode={{ cell.mode }}&amp;fixture={{ cell.scenario|urlencode }}&amp;metric={{ cell.metric|urlencode }}">{{ cell.scenario|e }}</a>
+              · {{ "CLI" if cell.mode == "cli" else "n4a" }} · {{ cell.role }} · {{ cell.metric|e }} · {{ cell.rule|e }}
+              · Δ {{ "%.4g"|format(cell.delta) if cell.delta is number else "—" }}{% if entry.id in cell.witnessed %} · independently witnessed{% endif %}</li>
+            {% endfor %}
+            </ul></dd>
+            {% endif %}
             {% set discrepancy = entry.reference_discrepancy %}
             {% if discrepancy %}
             <dt>Reference mechanism</dt><dd>{{ discrepancy.mechanism.statement|e }} <code>{{ discrepancy.mechanism.source|e }}</code></dd>
             <dt>Independent witness</dt>
-            <dd>{% if discrepancy.witness %}{% set witness = discrepancy.witness %}{% if witness.kind == 'high-precision-control' %}{{ witness.digits }}-digit control{% else %}{{ witness.implementation.package|e }} {{ witness.implementation.version|e }} <code>{{ witness.implementation.function|e }}</code>{% endif %}: {{ witness.comparison|e }} (maximum absolute difference {{ witness.max_abs_diff }}{% if witness.fixtures %}; covers {{ witness.fixtures|length }} of {{ entry.affected_comparisons|map(attribute='fixture_sha256')|unique|list|length }} affected fixtures, the others stay unexplained{% endif %}).{% else %}None. The failed cells stay unexplained.{% endif %}</dd>
-            <dt>Affected cells</dt><dd>{{ entry.affected_comparisons|length }} failed reference cells stay failures{% if discrepancy.probe_fixtures %}; {{ discrepancy.probe_fixtures|length }} probe fixtures do not count toward the fixture minimum{% endif %}.</dd>
+            <dd>{% if discrepancy.witness %}{% set witness = discrepancy.witness %}{% if witness.kind == 'high-precision-control' %}{{ witness.digits }}-digit control{% else %}{{ witness.implementation.package|e }} {{ witness.implementation.version|e }} <code>{{ witness.implementation.function|e }}</code>{% endif %}: {{ witness.comparison|e }} (maximum absolute difference {{ witness.max_abs_diff }}{% if witness.fixtures %}; covers {{ witness.fixtures|length }} of {{ entry.affected_comparisons|map(attribute='fixture_sha256')|unique|list|length }} affected fixtures, this witness applies only to those fixtures{% endif %}).{% else %}No independent witness for this entry.{% endif %}</dd>
+            {% if not sdk_campaign %}<dt>Affected cells</dt><dd>{{ entry.affected_comparisons|length }} failed reference cells stay failures{% if discrepancy.probe_fixtures %}; {{ discrepancy.probe_fixtures|length }} probe fixtures do not count toward the fixture minimum{% endif %}.</dd>{% endif %}
             {% endif %}
           </dl>
         </div>

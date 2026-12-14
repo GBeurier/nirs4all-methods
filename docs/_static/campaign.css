@@ -354,3 +354,21 @@ a[data-catalog-score]:hover { border-color: var(--c-primary-deep); background: #
   .n4c-matrix .n4c-verdict-col { position: static; }
   .n4c-modes.is-wide .n4c-delta b { font-size: 18px; }
 }
+
+/* Keep the verdict readable alongside long scientific names. */
+.n4c-card-head:has(.is-pass-documented) { flex-wrap: wrap; }
+.n4c-badge.is-pass-documented { white-space: normal; line-height: 1.25; background: #136276; }
+.n4c-badge.is-pass-documented > span { flex-shrink: 0; }
+.n4c-original { color: var(--c-muted); margin: 0; font-size: 12px; font-weight: 650; }
+.n4c-mode-metric, .n4c-reason { overflow-wrap: anywhere; }
+#sdk-coverage { margin: 1rem 0; }
+#sdk-coverage h2 { font: 700 18px var(--c-display); margin: 0 0 .4rem; }
+#sdk-coverage p { color: var(--c-muted); font: 13px/1.5 var(--c-sans); }
+#sdk-coverage .n4-validation-scroll { margin-top: 8px; max-height: 24rem; }
+#sdk-coverage table { width: 100%; }
+#sdk-coverage th { text-align: left; }
+.sdk-duration { display: block; min-width: 90px; padding: 3px 6px; font-variant-numeric: tabular-nums; background: linear-gradient(to right, #bce7df var(--width), transparent var(--width)); }
+.n4c-embedded-results .n4c-detail-filters { max-height: 24vh; overflow-y: auto; }
+.n4c-embedded-results .n4c-detail-filters:focus-within { max-height: 42vh; }
+a.n4c-mode.is-empty .n4c-time { color: var(--c-primary-deep); }
+.n4c-mode .n4c-time { overflow-wrap: anywhere; }

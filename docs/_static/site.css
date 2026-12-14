@@ -229,3 +229,11 @@ body .site-furo {
   .register-detail dd { margin-bottom: .5rem; }
   .methods-footer-inner { flex-direction: column; gap: 8px; padding: 18px 16px; align-items: flex-start; }
 }
+
+.method-explorer { width: 100%; height: 85vh; min-height: 560px; border: 1px solid var(--border); border-radius: 10px; }
+.register-controls { margin-top: 1.2rem; }
+.register-controls .register-detail p + p { margin-top: .75rem; }
+.register-controls th, .register-controls td { padding: .5rem; border-bottom: 1px solid var(--border); text-align: left; }
+.register-controls .comparison-scroll td { white-space: normal; }
+.register-controls .comparison-scroll td:nth-child(2) { min-width: 18rem; }
+.register-group .register-preset { margin: .6rem 0; font-size: .85rem; overflow-wrap: anywhere; }

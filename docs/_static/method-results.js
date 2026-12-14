@@ -17,7 +17,7 @@
     const assets = root.dataset.assets;
     const query = new URL(location.href).searchParams;
     const fromCatalogue = query.get("view") === "catalogue" && root.dataset.catalogueRoot;
-    const embedded = fromCatalogue && query.get("embedded") === "1" && window.parent !== window;
+    const embedded = query.get("embedded") === "1" && window.parent !== window;
     document.body.classList.toggle("n4c-embedded-results", Boolean(embedded));
     const method = query.get("method");
     const MODES = { cli: "CLI", sdk: "n4a" };
@@ -53,7 +53,7 @@
         "sdk-operator": ["n4a method", "Time spent in the tested method inside the same SDK pipeline."],
     };
     const TYPES = {
-        anchor: "Portable C++ anchor", reference: "Primary reference", secondary: "Secondary reference", unqualified: "Unqualified reference",
+        anchor: "n4m anchor", reference: "Primary reference", secondary: "Secondary reference", unqualified: "Unqualified reference",
         binding: "n4m binding", variant: "Native build", control: "Control",
     };
     const TYPE_ORDER = { anchor: 0, reference: 1, secondary: 2, unqualified: 2, control: 3, variant: 4, binding: 5 };
@@ -62,7 +62,7 @@
         "known-divergence": "Known divergence", unqualified: "Unqualified",
     };
     const EQUIVALENCE = { within: "Within the equivalence budget", outside: "Outside the equivalence budget" };
-    const VERDICTS = { "pass-documented": ["✓", "Pass with documented reference discrepancies"], "insufficient-evidence": ["–", "Insufficient evidence"], pass: ["✓", "Pass"], warning: ["!", "Warning"], fail: ["×", "Fail"], gap: ["–", "Coverage gap"], "pending-requalification": ["", "Pending requalification"] };
+    const VERDICTS = { "pass-documented": ["✓", "Pass with witnessed discrepancy"], "insufficient-evidence": ["–", "Insufficient evidence"], pass: ["✓", "Pass"], warning: ["!", "Warning"], fail: ["×", "Fail"], gap: ["–", "Coverage gap"], "pending-requalification": ["", "Pending requalification"] };
     const HOURGLASS = '<svg class="n4c-hourglass" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 1.5h9M3.5 14.5h9M4.5 1.5c0 3.5 3.5 4.5 3.5 6.5S4.5 11 4.5 14.5M11.5 1.5c0 3.5-3.5 4.5-3.5 6.5s3.5 3 3.5 6.5"/></svg>';
 
     const escape = value => String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -113,7 +113,7 @@
         if (!response.ok) throw new Error("No current campaign record was found for this method.");
         const data = await response.json();
         const card = data.method;
-        if (card.timing_review === "sampled" || fromCatalogue) {
+        if (data.hosts || card.timing_review === "sampled" || fromCatalogue) {
             const download = root.querySelector("#method-result-timing-download");
             download.href = evidence;
             download.hidden = false;
@@ -123,6 +123,7 @@
         renderHeader(card, data.rows.some(row => row.initial));
 
         const rows = data.rows.map((row, index) => describe(row, index, labels));
+        const anchorLabel = data.hosts ? "n4m in each mode" : "Portable C++";
         const unpaired = data.unpaired.map((run, index) => describeRun(run, index, labels));
         const sdkTimings = data.sdk_timing_pairs || [];
         const cliTimings = data.cli_timing_pairs || [];
@@ -138,10 +139,11 @@
             pairsByReference.get(key).push(pair);
         }
         for (const row of rows) {
-            if (row.type !== "reference" && !(fromCatalogue && row.implementation.role === "reference")) continue;
-            row.pairs = pairsByReference.get(JSON.stringify([row.mode, row.fixture, row.fixture_sha256, row.implementation.id])) || [];
+            if (row.implementation.role !== "reference") continue;
+            row.pairs = pairsByReference.get(JSON.stringify([row.mode, row.fixture, row.fixture_sha256, row.implementation.id]))?.filter(pair => !pair.reference_id || pair.reference_id === row.implementation.reference_id) || [];
             row.hasTimingPair = row.pairs.length > 0;
         }
+        if (data.hosts) renderHosts(data.hosts, data.comparators);
         renderSummary(card, rows, unpaired);
         renderSettings(card, rows, unpaired, labels);
         renderAgreement(card, data.reference_agreement || {});
@@ -218,7 +220,7 @@
             baselines.get(key).rows.push(row);
         }
         baselineGroup.innerHTML = '<span class="n4c-filter-label" aria-hidden="true">Chart baseline</span>'
-            + filterButton("", 'Portable C++ <span class="n4mc-cat-count">every comparison</span>')
+            + filterButton("", `${anchorLabel} <span class="n4mc-cat-count">every comparison</span>`)
             + (referenceRows.length ? filterButton("reference", `Primary reference <span class="n4mc-cat-count">${referenceFixtures} of ${fixtures.length} fixture${fixtures.length === 1 ? "" : "s"}</span>`) : "")
             + [...baselines].map(([key, entry]) => filterButton(key, escape(entry.name))).join("");
         baselineGroup.hidden = !referenceRows.length && !baselines.size;
@@ -228,7 +230,7 @@
         types.value = query.get("type") || "";
         routes.value = query.get("route") || "";
         builds.value = query.get("build") || "";
-        mode.value = query.get("mode") || "";
+        mode.value = modes.some(([key]) => key === query.get("mode")) ? query.get("mode") : "";
         metric.value = query.get("metric") || "";
         baseline.value = query.get("baseline") || "";
         let picked = new Set((query.get("run") || "").split(",").filter(Boolean));
@@ -274,7 +276,9 @@
             const others = unpaired.filter(item => passes(item));
             const scope = row => (!fixture.value || row.fixture === fixture.value) && (!mode.value || row.mode === mode.value)
                 && (!verdict.value || row.status === verdict.value) && (!metric.value || row.metric === metric.value);
-            const pairs = baseline.value === "reference" || types.has("reference")
+            const pairs = data.hosts
+                ? [...new Map(selected.flatMap(row => row.pairs || []).map(pair => [pair.id, pair])).values()]
+                : baseline.value === "reference" || types.has("reference")
                 ? [...new Map(referenceRows.filter(scope).flatMap(row => row.pairs).map(pair => [pair.id, pair])).values()] : [];
             const alternate = baselines.get(baseline.value);
             const plot = baseline.value === "reference" ? referenceChart(selected, pairs, scope)
@@ -285,6 +289,17 @@
             status.textContent = parts.join(" · ");
             renderRuns(selected, others, plot.covered);
             renderTimingPairs(pairs);
+            if (data.reference_pairs?.length) {
+                const panel = root.querySelector("#reference-pairs");
+                const matches = data.reference_pairs.filter(row =>
+                    (!fixture.value || row.fixture === fixture.value) && (!mode.value || row.mode === mode.value));
+                panel.hidden = !matches.length;
+                panel.querySelector("tbody").innerHTML = matches.map(row =>
+                    `<tr><th scope="row">${fixtureTitle(row.fixture)}</th><td>${escape(row.left.implementation)}</td>`
+                    + `<td>${escape(row.right.implementation)}</td><td>${escape(row.metric)}</td>`
+                    + `<td>${number(row.delta)}</td><td>${escape(row.reason || EQUIVALENCE[row.equivalence] || "Not scored")}</td></tr>`
+                ).join("");
+            }
             renderChart(plot);
             countChips();
             picked = new Set([...picked].filter(id => document.getElementById(id)));
@@ -313,8 +328,18 @@
         content.hidden = false;
         render();
         if (!rows.length && !unpaired.length) status.textContent = "Matched C++ runs are pending for this method.";
-        if (fromCatalogue) root.querySelector("#method-result-comparison-table").open = true;
-        if (mode.value && !embedded) runSection.scrollIntoView({ block: "start" });
+        if (fromCatalogue || data.hosts) root.querySelector("#method-result-comparison-table").open = true;
+        if (embedded && data.hosts) {
+            fixturePanel.open = false;
+            const controls = root.querySelector(".n4c-detail-filters");
+            content.prepend(controls);
+            controls.after(runSection);
+        }
+        if (location.hash === "#reference-pairs") {
+            const panel = root.querySelector("#reference-pairs");
+            panel.open = true;
+            panel.scrollIntoView({ block: "start" });
+        } else if (mode.value && !embedded) runSection.scrollIntoView({ block: "start" });
 
         function select(ids, fromChart) {
             picked = new Set(ids);
@@ -358,6 +383,11 @@
         }
         function renderChart(props) {
             const view = runSection.querySelector(".method-result-chart");
+            const summary = runSection.querySelector("#chart-clock-note");
+            summary.hidden = !data.hosts || !props.marks.some(mark => mark.panel === "time");
+            summary.textContent = baseline.value
+                ? "Time change compares n4m with the selected reference."
+                : "Time change compares each reference with n4m. Positive values mean the reference took longer.";
             if (props.marks.length && advancedChart) {
                 chartProps = {
                     ...props.chart,
@@ -373,7 +403,8 @@
                     const item = series.get(mark.series);
                     return {
                         archive: mark.id, scenario: mark.fixture, dataset: fixtureName(mark.fixture),
-                        implementation: `${MODES[mark.mode]} · ${item.label}`, implementationId: item.id,
+                        implementation: [MODES[mark.mode], item.label, mark.clock && CLOCKS[mark.clock][0]].filter(Boolean).join(" · "),
+                        implementationId: mark.clock ? `${item.id}:${mark.clock}` : item.id,
                         role: item.role, comparison: props.chart.baselineLabel,
                         ...(mark.panel === "time" ? { timeChange: (mark.value - 1) * 100 }
                             : { difference: mark.value, metric: props.chart.differenceLabel, outcome: mark.outcome }),
@@ -443,7 +474,7 @@
         }
         function anchorChart(selected, others, pairs) {
             const items = selected.filter(row => row.type !== "anchor");
-            const shownMetric = commonMetric(items);
+            const shownMetric = commonMetric(items.filter(row => Number.isFinite(row.delta))) || commonMetric(items);
             const marks = [];
             for (const row of items) {
                 if (row.metric !== shownMetric || !Number.isFinite(row.delta)) continue;
@@ -457,6 +488,15 @@
                 const key = JSON.stringify([series, row.mode, row.fixture, row.fixture_sha256]);
                 if (timed.has(key)) continue;
                 timed.add(key);
+                const sdkPair = row.pairs?.find(candidate => candidate.reference_id);
+                if (sdkPair) {
+                    for (const [clock, reading] of [["sdk-operator", sdkPair.operator], ["sdk-pipeline", sdkPair]]) {
+                        marks.push({ id: sdkPair.id, series, mode: row.mode, fixture: row.fixture, panel: "time",
+                            value: reading.ratio, clock, detail: `${reading.scope} · reference ${milliseconds(reading.reference_ms)} · n4m ${milliseconds(reading.binding_ms)}` });
+                    }
+                    runsTimed++;
+                    continue;
+                }
                 const pair = row.pairs?.find(candidate => candidate.mode === "cli");
                 if (pair && !pair.reference_limit) {
                     marks.push({ id: pair.id, series, mode: row.mode, fixture: row.fixture, panel: "time", value: pair.ratio,
@@ -464,10 +504,14 @@
                 } else continue;
                 runsTimed++;
             }
-            const series = collectSeries(items, [{ id: "anchor", label: "Portable n4m C++", iconSrc: `${assets}method-languages/cplusplus.svg`,
+            const series = collectSeries(items, [{ id: "anchor", label: anchorLabel, iconSrc: `${assets}method-languages/cplusplus.svg`,
                 role: "anchor", roleLabel: TYPES.anchor, baseline: true }]);
             const differences = marks.filter(mark => mark.panel === "difference").length;
-            const context = [
+            const context = data.hosts ? [
+                `${differences} differences against n4m on the same fixture.${metricNote(items, shownMetric)}`,
+                `${runsTimed} paired runs. Ratios divide reference time by n4m time. SDK clocks include adapter overhead.`,
+                ...cudaNote(series),
+            ] : [
                 `Difference: ${differences} comparison${differences === 1 ? "" : "s"} recorded against the portable C++ anchor of the same mode and fixture.${metricNote(items, shownMetric)}`,
                 `Time: ${runsTimed} of ${timed.size} runs have a paired clock against portable C++.`
                     + (items.some(row => row.mode === "sdk") ? " n4a runs are timed inside SDK pipelines without a paired C++ clock." : "")
@@ -475,8 +519,8 @@
                 ...cudaNote(series),
             ];
             if (others.length) context.push(`${others.length} executed run${others.length === 1 ? " has" : "s have"} no recorded comparison and appear${others.length === 1 ? "s" : ""} in the table only.`);
-            return { marks, chart: { series, modes: chartModes(items), marks, baselineLabel: "portable C++", differenceLabel: shownMetric,
-                clocks: clocks(["cli-warm"]), context } };
+            return { marks, chart: { series, modes: chartModes(items), marks, baselineLabel: anchorLabel, differenceLabel: shownMetric,
+                clocks: clocks(data.hosts ? ["cli-warm", "sdk-operator", "sdk-pipeline"] : ["cli-warm"]), context } };
         }
         function referenceChart(selected, pairs, scope, alternate) {
             const references = (alternate?.rows || referenceRows).filter(scope);
@@ -485,7 +529,7 @@
             const baselineLabel = alternate?.name || "the canonical reference";
             const baselineSeries = { id: "reference-baseline", label: names.join(" / ") || "Primary reference", role: "reference",
                 roleLabel: TYPES.reference, baseline: true, ...(references[0]?.label.icon && { iconSrc: `${assets}method-languages/${references[0].label.icon}.svg` }) };
-            const anchorSeries = { id: "anchor", label: "Portable n4m C++", iconSrc: `${assets}method-languages/cplusplus.svg`,
+            const anchorSeries = { id: "anchor", label: anchorLabel, iconSrc: `${assets}method-languages/cplusplus.svg`,
                 role: "anchor", roleLabel: TYPES.anchor };
             const marks = [];
             const covered = new Set();
@@ -503,6 +547,14 @@
                 if (pair.mode === "cli") {
                     marks.push({ id: pair.id, series: "anchor", mode: "cli", fixture: pair.fixture, panel: "time", value: 1 / pair.ratio,
                         clock: "cli-warm", detail: `C++ ${milliseconds(pair.native_ms)} · ${pair.reference_route || "reference"} ${milliseconds(pair.reference_ms)}${samples}` });
+                    continue;
+                }
+                if (pair.reference_id) {
+                    if (!references.some(row => row.pairs?.includes(pair))) continue;
+                    for (const [clock, reading] of [["sdk-operator", pair.operator], ["sdk-pipeline", pair]]) {
+                        marks.push({ id: pair.id, series: "anchor", mode: "sdk", fixture: pair.fixture, panel: "time",
+                            value: 1 / reading.ratio, clock, detail: `${reading.scope} · n4m ${milliseconds(reading.binding_ms)} · reference ${milliseconds(reading.reference_ms)}` });
+                    }
                     continue;
                 }
                 const binding = rows.find(row => row.mode === "sdk" && row.implementation.id === pair.binding
@@ -550,6 +602,9 @@
 
     /* The primary reference is listed right of portable C++; every other implementation left of it. */
     function describe(row, index, labels) {
+        if (row.delta == null && row.validation?.relative_metric === "mismatch fraction") {
+            row = { ...row, delta: row.validation.relative_error };
+        }
         const primary = row.relation === "primary";
         const implementation = primary ? row.right : row.left;
         const anchor = primary ? row.left : row.right;
@@ -583,11 +638,14 @@
         return Boolean(row.implementation.timing_scope) && row.implementation.timing_scope === row.anchor?.timing_scope;
     }
     function routeOf(run) {
-        return run.binding_route || LANGUAGE_ROUTE[(run.language || "").toLowerCase()];
+        return run.binding_route?.replaceAll("-", "_") || LANGUAGE_ROUTE[(run.language || "").toLowerCase()];
     }
     function implementationLabel(run, type, labels) {
         const language = run.language || "";
         const known = labels[`${language}\u0000${run.implementation}`];
+        if (type === "anchor" && run.mode === "sdk" && run.id.startsWith("sdk-") && run.language !== "C++") {
+            return { name: run.implementation, icon: LANGUAGE_ICON[language.toLowerCase()], n4m: true, order: 0 };
+        }
         if (type === "anchor") return { name: "Portable n4m C++", icon: "cplusplus", n4m: true, order: 0 };
         if (type === "variant") return { name: "n4m C++", icon: "cplusplus", n4m: true, build: run.build, order: 0 };
         if (type === "binding") {
@@ -657,7 +715,7 @@
         for (const body of [...table.tBodies]) body.remove();
         const byFixture = new Map();
         for (const item of [...selected, ...others]) {
-            const key = JSON.stringify([item.fixture, item.mode, item.fixture_sha256]);
+            const key = JSON.stringify([item.fixture, item.mode, item.fixture_sha256, item.mode === "sdk" ? item.anchor?.id : null]);
             if (!byFixture.has(key)) byFixture.set(key, []);
             byFixture.get(key).push(item);
         }
@@ -700,7 +758,7 @@
                 }
                 const implementations = new Map();
                 for (const item of members) {
-                    const key = `${item.implementation.id}\u0000${item.unpaired ? "run" : "row"}`;
+                    const key = `${item.implementation.reference_id || ""}\u0000${item.implementation.id}\u0000${item.unpaired ? "run" : "row"}`;
                     if (!implementations.has(key)) implementations.set(key, []);
                     implementations.get(key).push(item);
                 }
@@ -736,7 +794,7 @@
             body.innerHTML = html;
             table.append(body);
         }
-        runSection.hidden = !byFixture.size;
+        runSection.hidden = !byFixture.size && root.querySelector("#sdk-coverage").hidden;
     }
 
     function renderHeader(card, rechecked) {
@@ -756,7 +814,7 @@
         const reference = root.querySelector("#method-result-reference");
         const ref = card.reference_display;
         if (ref) {
-            const description = tip(`${card.archived_reference ? "Archived reference" : "Primary reference, which gives the verdict"}: ${ref.full}`);
+            const description = tip(`${card.archived_reference ? "Archived reference" : card.original ? "Secondary control" : "Primary reference, which gives the verdict"}: ${ref.full}`);
             const library = [ref.icon ? null : ref.language, ref.library].filter(Boolean).join(" · ");
             reference.innerHTML = `<span class="n4c-vs">vs</span>${icon(ref.icon, ref.language)}<span class="n4c-ident-text">`
                 + (library ? `<span class="n4c-pkg">${escape(library)}</span>` : "")
@@ -789,10 +847,36 @@
         matrix.href = `${root.dataset.matrix}#${encodeURIComponent(card.id)}`;
         matrix.hidden = false;
     }
+    function renderHosts(hosts, comparators) {
+        const panel = root.querySelector("#sdk-coverage");
+        const peak = Math.max(...hosts.flatMap(host => [host.cli_ns, host.n4a_ns]));
+        const elapsed = value => value == null ? "—"
+            : `<span class="sdk-duration" style="--width:${100 * value / peak}%">${milliseconds(value / 1e6)}</span>`;
+        const cells = hosts.map(host => {
+            const check = host.cross_runtime;
+            const native = host.matches_native ? "Exact" : check
+                ? `Δ ${number(check.max_abs_diff)} · ${number(check.max_ratio)} of budget` : "Different digest";
+            return `<tr><th scope="row">${escape(host.sdk)}</th><td>${escape(host.operation)}<small>${escape(host.role)}</small></td>`
+                + `<td>${elapsed(host.cli_ns)}</td><td>${elapsed(host.n4a_ns)}</td><td>${escape(host.parity)}</td><td>${native}</td></tr>`;
+        });
+        const references = comparators.map(ref => {
+            const mode = ref.sdk === "cli-only" ? "CLI-only" : ref.sdk_scored ? ref.sdk : "Unavailable";
+            return `<tr><th scope="row">${escape(ref.reference_id)}</th><td>${escape(ref.role)}</td>`
+                + `<td>${escape(mode)}</td><td>${ref.cli_scored}</td><td>${ref.sdk_scored}</td></tr>`;
+        });
+        panel.innerHTML = '<h2>Direct and in-n4a checks</h2><p>One catalogue run per role and SDK. Bars share a linear scale. The final column compares direct outputs with Rust/Core.</p>'
+            + '<div class="n4-validation-scroll" tabindex="0"><table class="campaign-detail-table"><thead><tr><th>SDK</th><th>Operation</th><th>Direct</th><th>n4a</th><th>Parity</th><th>vs Rust</th></tr></thead>'
+            + `<tbody>${cells.join("")}</tbody></table></div>`
+            + (references.length ? '<div class="n4-validation-scroll" tabindex="0"><table class="campaign-detail-table"><thead><tr><th>Reference</th><th>Role</th><th>SDK</th><th>CLI scored</th><th>n4a scored</th></tr></thead>'
+                + `<tbody>${references.join("")}</tbody></table></div>` : '<p>Original (no external reference). See the method page for scientific controls.</p>');
+        panel.hidden = false;
+    }
+
     function renderSummary(card, rows, unpaired) {
         const scores = root.querySelector("#method-result-scores");
         scores.innerHTML = [["cli", "CLI"], ["sdk", "n4a"]].map(([key, label]) => {
             const score = card.scores[key];
+            if (key === "sdk" && card.sdk_name) label += " · " + card.sdk_name;
             const modeIcon = key === "cli"
                 ? '<svg class="n4c-mode-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="m4 6 2.5 2L4 10M8.5 10.5H12"/></svg>'
                 : `<img class="n4c-mode-icon" src="${assets}brand/nirs4all-icon.svg" alt="" width="13" height="13">`;
@@ -810,7 +894,7 @@
             }
             return `<div class="n4c-mode${empty}">`
                 + `<span class="n4c-mode-label">${modeIcon}${label}</span>`
-                + (card.original && !card.archived_reference ? '<span class="n4c-mode-none">No published reference</span>'
+                + (card.original && !card.reference_display ? '<span class="n4c-mode-none">No published reference</span>'
                     : `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>${escape(score.relative_display ?? score.delta_display ?? "—")}</b></span>`
                     + `<span class="n4c-time">${HOURGLASS}<span class="n4c-sr">Time ratio</span> ${escape(timingRatio + timingLabel)}</span>`)
                 + (operator && score.speed_display ? `<small class="n4c-mode-metric">${escape(score.speed_display)} pipeline</small>` : "")
@@ -850,9 +934,9 @@
         if (card.signature) entries.push(["n4m method, catalog defaults", `<code>${escape(card.signature)}</code>`]);
         if (card.reference_display) {
             const basis = card.references?.primary?.basis_label;
-            entries.push(["Primary reference (verdict)", escape(card.reference_display.full) + (basis ? `<br><small>${escape(basis)}</small>` : "")]);
+            entries.push([card.original ? "Secondary control (no verdict)" : "Primary reference (verdict)", escape(card.reference_display.full) + (basis ? `<br><small>${escape(basis)}</small>` : "")]);
         }
-        else if (card.original) entries.push(["Original method", escape(card.original_reason || "No independent external implementation is recorded.")]);
+        if (card.original) entries.push(["Original method", escape(card.original_reason || "No independent external implementation is recorded.")]);
         const referenceEntries = distinct(references.map(run => run.entry_point));
         if (referenceEntries.length) entries.push(["Reference n4a entry points", referenceEntries.map(value => `<code>${escape(value)}</code>`).join("<br>")]);
         const anchorVersions = distinct(anchors.map(run => run.version));
@@ -885,7 +969,7 @@
         section.hidden = !modes.length;
         if (!modes.length) return;
         const name = node => node.role === "native" ? node.name
-            : `${node.role === "primary" ? "Primary" : "Secondary"}: ${node.name}`;
+            : `${node.role === "primary" ? "Primary" : node.role === "secondary" ? "Secondary" : "Unqualified"} · ${node.name}`;
         section.querySelector("div").innerHTML = modes.map(([mode, value]) => {
             const nodes = new Map(value.nodes.map(node => [node.id, node]));
             const body = value.cells.map(cell => {
@@ -955,7 +1039,7 @@
         if (check.rule === "measurement-only") return '<td class="n4c-num">—</td>';
         const rule = check.rule === "absolute-relative"
             ? `atol ${number(check.atol)} · rtol ${number(check.rtol)}`
-            : { exact: "Exact", bitwise: "Bitwise", "output-contract": "Output contract", declared: "Declared rule" }[check.rule];
+            : { exact: "Exact", bitwise: "Bitwise", "output-contract": "Output contract", declared: "Declared rule" }[check.rule] || check.rule;
         const score = check.score == null ? "—" : number(check.score);
         return `<td class="n4c-num" title="${escape(rule)}"><b>${score}</b><small>${escape(rule)}</small></td>`;
     }
@@ -972,8 +1056,8 @@
                 ? `<small>MAD ${milliseconds(spread)}</small>` : ""}${route ? `<small>${escape(route)}</small>` : ""}</td>`;
             const method = pair.operator || pair.absolute_operator;
             const operator = method
-                ? `<tr>${fixtureCell}${mode}<td>${escape(method.scope || "Method")}<small>Median of ${method.samples} runs</small>`
-                    + `<small>Surrounding SDK work averaged ${milliseconds(method.shared_ms)} per arm</small>`
+                ? `<tr>${fixtureCell}${mode}<td>${escape(method.scope || "Method")}<small>${method.samples > 1 ? `Median of ${method.samples} runs` : "One paired run"}</small>`
+                    + (method.shared_ms != null ? `<small>Surrounding SDK work averaged ${milliseconds(method.shared_ms)} per arm</small>` : "")
                     + (method.reference_forced_gc_ms != null
                         ? `<small>Reference forced garbage collection ${milliseconds(method.reference_forced_gc_ms)}</small>` : "")
                     + `</td>`

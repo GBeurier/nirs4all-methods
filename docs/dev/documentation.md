@@ -2,10 +2,13 @@
 
 The [method catalog](https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/README.md)
 connects stable IDs, ABI operations, generic roles and evidence declarations.
-The scientific overlays under `docs/_extras/scientific_*.py` provide
-method principles, use cases, limits and implementation provenance.
-Reference notes for the benchmark registry are kept in
-`docs/_extras/method_truth_sources.json`.
+Edit the scientific articles in `docs/_extras/method_articles/<family>.yaml`.
+The site combines these records with the parameter and preset declarations
+in `catalog/methods`, the generated Markdown, `parity/reference_model.json`
+and `parity/discrepancy_register.json`. The rendering entry points are
+`method_page_layout.py` and `chemometrics_site.py` under `docs/_extras`.
+The `scientific_*.py` overlays and `method_truth_sources.json` still supply
+the generated source and bibliography.
 
 Regenerate the method pages from the repository root:
 
@@ -27,32 +30,24 @@ current scientific reference index and retains the historical citation record.
 See the [contribution workflow](workflow.md), [testing guide](testing.md)
 and [release process](release_process.md).
 
-### Parity test protocols on method pages
+### Campaign pages
 
-Sphinx builds **Parity test protocols** from the same qualification records used by the
-catalog. Each method page groups its executed cases by procedure. Expand a case to
-inspect its configuration, comparison basis, acceptance criteria and outcome.
-A method without a matching record displays its evidence gap. Release
-comparison pages display qualification evidence for the exact source
-revision. Review the local build against the qualified evidence before
-approving publication.
+The normal Sphinx build uses the 1.7.0 inputs under `docs/benchmarks/mf1`.
+Verify them with `(cd docs/benchmarks/mf1 && sha256sum -c SHA256SUMS)`.
+For a historical preview set `N4M_ANCHORED_CAMPAIGN` to an absolute campaign
+path and keep its companion files beside it. Preview and release evidence
+have their own revision checks.
 
-When adding a parity test, include its stable catalog ID, operation, checked output,
-reference or mathematical expectation, parameters, comparison rule and observed
-outcome in the appropriate evidence producer. The family producer also records test
-names and fixture cases. These records populate the page automatically.
+`comparison_site.py` selects the evidence. `anchored_campaign.py` builds
+the cards and run tables. `sdk_campaign.py` joins same-language reference
+clocks and the five host catalogues. The [validation protocol](../benchmarks/protocol.md)
+defines how to read each comparison. The [campaign guide](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/campaign/README.md)
+covers the pinned environments for collecting new measurements.
 
-### Comparison basis
+After a build, run the browser tests with Playwright and Chromium installed.
 
-Each scenario displays differences to its named comparison basis. A usable
-independent reference takes precedence over a native measurement. When a
-recorded reference is incomparable, a directly qualified alternate can take
-its role. The original implementation remains in the secondary reference list.
-The Methods native build supplies the basis in scenarios with no usable
-reference and a native measurement. A registry run through Python is
-identified as a binding, including its recorded build profile.
-
-The optional secondary reference matrix compares raw outputs from the same registry
-scenario. Its row is the left operand, and its column is the right operand.
-These diagnostics show comparisons with recorded operands. The method
-qualification record supplies the scientific verdict.
+```bash
+N4M_COMPARISON_SITE="$PWD/docs/_build/html" python -m pytest -q -rs \
+  benchmarks/cross_binding/tests/test_fixture_labels_browser.py \
+  benchmarks/cross_binding/tests/test_dashboard_display.py
+```

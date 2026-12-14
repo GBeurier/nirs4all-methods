@@ -17,7 +17,7 @@
 </head><body>
 <a class="skip" href="#method-results">Skip to the run details</a>
 {% set nav_active = 'details' %}{% include 'site_header.html' %}
-<main class="shell n4c-details" id="method-results" data-root="{{ pathto('_static', 1) }}/anchored-campaign/"{% if landing_catalog %} data-catalogue-root="{{ pathto('_static', 1) }}/catalogue-campaign/"{% endif %} data-revision="{{ anchored_cache_key }}" data-assets="{{ pathto('_static/comparison-ui', 1) }}/" data-catalog="{{ pathto('index') }}" data-matrix="{{ pathto('validation') }}"{% if anchored_download %} data-download="{{ pathto('_static/anchored-campaign/measurements.json.gz', 1) }}"{% endif %}>
+<main class="shell n4c-details" id="method-results" data-root="{{ pathto('_static', 1) }}/anchored-campaign/"{% if landing_catalog and not sdk_campaign %} data-catalogue-root="{{ pathto('_static', 1) }}/catalogue-campaign/"{% endif %} data-revision="{{ anchored_cache_key }}" data-assets="{{ pathto('_static/comparison-ui', 1) }}/" data-catalog="{{ pathto('index') }}" data-matrix="{{ pathto('validation') }}"{% if anchored_download %} data-download="{{ pathto('_static/anchored-campaign/measurements.json.gz', 1) }}"{% endif %}>
   <nav class="n4c-crumbs" aria-label="Breadcrumb"><a href="{{ pathto('methods/index') }}">Catalog</a><span aria-hidden="true">›</span><a id="method-result-family" href="{{ pathto('methods/index') }}">Method</a><span aria-hidden="true">›</span><span id="method-result-crumb" aria-current="page">Run details</span></nav>
   <section class="n4c-hero n4c-method-hero" aria-labelledby="method-result-title">
     <div class="n4c-method-main">
@@ -40,7 +40,7 @@
     </section>
     <details class="n4c-definition" id="method-result-timings" hidden>
       <summary>Paired reference timings</summary>
-      <p>CLI measures warm direct calls. The n4a method clock measures the method inside the same SDK pipeline for both implementations. The pipeline clock covers the full run. Each ratio divides the reference time by the n4m time within that pair.</p>
+      <p>CLI measures warm direct calls. The n4a operator clock includes adapter work where applicable. SDK pairs are single observations. The pipeline clock covers the full run. Each ratio divides the reference time by the n4m time within that pair.</p>
       <p><a id="method-result-timing-download" download hidden>Download method results and raw timing samples (JSON)</a></p>
       <div class="n4-validation-scroll" role="region" aria-label="Paired reference timings" tabindex="0">
         <table class="campaign-detail-table">
@@ -49,9 +49,18 @@
         </table>
       </div>
     </details>
+    <details class="n4c-definition" id="reference-pairs" hidden>
+      <summary>Direct comparisons between references</summary>
+      <div class="n4-validation-scroll" tabindex="0">
+        <table class="campaign-detail-table">
+          <thead><tr><th>Fixture</th><th>First reference</th><th>Second reference</th><th>Metric</th><th>Δ</th><th>Agreement</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
     <details class="n4c-definition" id="method-result-agreement" hidden>
       <summary>Reference agreement</summary>
-      <p>Each reference is compared with portable C++, and every pair of references is compared with each other, at the equivalence budget (atol 1e-12, rtol 1e-10). Only the primary reference gives the verdict. Secondary references never change it.</p>
+      <p>Each reference is compared with n4m in its mode, and references with shared observations are compared with each other, at the equivalence budget (atol 1e-12, rtol 1e-10). Only the primary reference gives the verdict. Secondary references never change it.</p>
       <div class="n4-validation-scroll" role="region" aria-label="Reference agreement" tabindex="0"></div>
     </details>
     <details class="n4c-definition" id="method-result-definition">
@@ -73,26 +82,28 @@
       <div class="n4c-filters" role="group" aria-label="Difference metric" id="method-result-metric"></div>
     </div>
     <section id="method-result-runs" aria-label="Run comparisons">
+      <p class="n4c-count" id="chart-clock-note" hidden></p>
       <div class="method-result-chart"></div>
       <div class="n4c-selection" id="method-result-selection"><span role="status"></span><span class="n4c-selection-actions" hidden><button type="button" class="n4c-chip" data-action="show">Show in table</button><button type="button" class="n4c-chip" data-action="clear">Clear selection</button></span></div>
+      <section id="sdk-coverage" hidden aria-label="SDK observations"></section>
       <details class="n4c-definition" id="method-result-comparison-table">
       <summary>Comparison table</summary>
       <div class="n4-validation-scroll n4c-table-scroll" role="region" aria-label="Run comparisons" tabindex="0">
       <table class="campaign-detail-table n4c-compare">
-        <caption class="n4c-sr">CLI and n4a implementations compared with the portable C++ anchor of each mode and fixture</caption>
+        <caption class="n4c-sr">CLI and n4a implementations compared with the n4m anchor of each mode and fixture</caption>
         <thead><tr>
           <th scope="col">Implementation</th>
-          <th scope="col"><span tabindex="0" data-tip aria-describedby="tip-delta-head">Δ vs portable C++</span></th>
+          <th scope="col"><span tabindex="0" data-tip aria-describedby="tip-delta-head">Δ vs n4m</span></th>
           <th scope="col">Error / budget</th>
           <th scope="col"><span tabindex="0" data-tip aria-describedby="tip-time-head">Time</span></th>
-          <th scope="col"><span tabindex="0" data-tip aria-describedby="tip-ratio-head">× C++ time</span></th>
+          <th scope="col"><span tabindex="0" data-tip aria-describedby="tip-ratio-head">× n4m time</span></th>
           <th scope="col">Verdict</th>
         </tr></thead>
       </table>
       </div>
       </details>
     </section>
-    <span hidden id="tip-delta-head">Measured difference between this implementation and the portable C++ anchor, with its metric. Portable C++ and the in-n4a SDK run are validated against the primary reference, which gives the verdict. Bindings and builds are validated against portable C++. Secondary reference rows are measured without a verdict.</span>
+    <span hidden id="tip-delta-head">Measured difference between this implementation and the n4m anchor, with its metric. Portable C++ and the in-n4a SDK run are validated against the primary reference, which gives the verdict. Bindings and builds are validated against portable C++. Secondary reference rows are measured without a verdict.</span>
     <span hidden id="tip-time-head">Recorded elapsed time of this run, in milliseconds, within the timing boundary named in the implementation details.</span>
     <span hidden id="tip-cuda-build">Compiled with CUDA. This campaign does not record whether work was dispatched to a GPU.</span>
     <span hidden id="tip-ratio-head">Ratios come from Paired reference timings. Recorded elapsed times in this table describe the individual runs.</span>

@@ -12,7 +12,7 @@ from pathlib import Path
 from build_methods import parse_methods_catalog
 from comparison_data import comparison_index
 from method_article import article_path
-from method_page_layout import layout_method
+from method_page_layout import compatibility_options, layout_method
 from sphinx.util import logging
 
 LOGGER = logging.getLogger(__name__)
@@ -308,7 +308,9 @@ def configure_site(app, docs: Path) -> None:
     for rows in groups.values():
         rows.sort(key=lambda entry: (entry["name"].casefold(), entry["id"]))
     by_page = {f"methods/{entry['page']}": entry for entry in index.values()}
-    register = _register_groups(entries, index)
+    register = _register_groups(
+        [{**entry, "native_compatibility": compatibility_options(entry)} for entry in entries], index
+    )
     divergences = {group["id"]: group["entries"] for group in register}
     app.config.html_context.update(
         site_tasks=[
@@ -316,9 +318,6 @@ def configure_site(app, docs: Path) -> None:
             for key, label, description, _ in TASKS
         ],
         site_method_count=len(index),
-        register_groups=register,
-        register_count=len(entries),
-        register_unannounced=sum(entry["announced"] is False for entry in entries),
     )
 
     def read_source(current_app, docname, source):
@@ -380,6 +379,16 @@ def configure_site(app, docs: Path) -> None:
                 )
 
     def page_context(_, name, template, context, doctree):
+        if name == "divergence-register":
+            context.update(
+                register_groups=register,
+                register_presets={
+                    key: (method.get("estimator") or {}).get("presets", [])
+                    for key, method in methods.items()
+                },
+                register_count=len(entries),
+                register_unannounced=sum(entry["announced"] is False for entry in entries),
+            )
         context["method_article"] = by_page.get(name)
         context["catalogue_article"] = name == "methods/index"
         context["developer_article"] = name in {

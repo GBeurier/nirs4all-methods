@@ -19,14 +19,21 @@ Use this guide to take a contribution from a fresh clone to a pull request.
 
 ## Implement and verify
 
-Set one reference per C++ method for both CLI tests and n4a pipelines.
-Choose the most credible independent implementation of the same method and
-record the runtime language and version, the library and version, and the callable. Keep
-alternative implementations as third parties.
-For an original or theory-based method with no independent implementation,
-use portable n4m C++ as the reference. Cite the original specification or owner
-source. State a known result or invariant and name an incorrect result it would
-detect. Keep these scientific controls separate from the reference comparisons.
+Declare scientific profiles in [the reference model](parity/reference_model.json).
+Use the paper for the default rule. Put package conventions in neutral options
+and named `estimator.presets` in the catalogue. Specify the headline primary,
+additional primary domains when needed, and secondary comparators. Record
+version, callable, language and draw policy. For an original profile without
+an external reference, name an independent equation or invariant, its executed
+test and an incorrect result it would detect. Binding parity alone cannot
+establish scientific correctness.
+
+Use the [campaign drivers](benchmarks/campaign/README.md) to record standalone
+CLI comparisons first and stock callbacks in the matching SDK second.
+Keep direct versus composed checks for Rust/Core, Python, R, WASM and Octave
+separate. Record the mechanism, fixture, witness and applicable preset in
+[the discrepancy register](parity/discrepancy_register.json). Preserve raw
+failures. See [the verdict rules](docs/benchmarks/protocol.md).
 
 - For a new operation, add one `catalog/methods/<method_id>.yaml` file with the
   declared role or standalone C surface. Update the implementation and relevant
@@ -50,10 +57,10 @@ detect. Keep these scientific controls separate from the reference comparisons.
   See the [parity guide](parity/README.md) and
   [ABI ownership and compatibility policy](docs/abi/stability_policy.md).
 - For a runnable SDK operation, add a scenario to the appropriate qualification
-  driver. Reuse its fixture, parameters and reference version in the standalone
+  [driver](benchmarks/campaign/sdk_runner.py). Reuse its fixture, parameters and reference version in the standalone
   driver. Seal the n4a results through Core, then replay each archive with its own
   execution profile. Compare ordered sample identities and typed outputs. Run each
-  applicable binding, third-party callable and compute variant in both modes. Use
+  applicable binding, third-party callable and compute variant in its declared mode. Use
   [SDK pipeline qualification](parity/SCIENTIFIC_QUALIFICATION.md#sdk-pipeline-qualification)
   for the executable commands and public evidence scope.
 
@@ -72,6 +79,8 @@ N4M_LIB_PATH="$PWD/build/dev-release/cpp/src/libn4m.so" \
   python -m pytest bindings/python/tests/test_estimator_roles.py -k block_rms -q
 ```
 
+Edit [method articles](docs/_extras/method_articles) and catalogue declarations at the source.
+Use `make docs-refresh` when regenerating the checked-in pages.
 For catalog and scientific documentation changes, run the focused checks
 below. The HTML build uses Node.js 22 and npm to stage the shared renderer.
 See [developer documentation](docs/dev/documentation.md) for regeneration
@@ -82,9 +91,15 @@ python catalog/scripts/validate.py --strict-abi --check-references
 python catalog/scripts/generate_estimator_manifest.py --check
 python catalog/scripts/check_public_declarations.py --check
 python -m ruff check docs/_extras/scientific_*.py --select F601
-python -m pytest -q docs/_extras
+python -m pytest -q docs/_extras catalog/tests benchmarks/campaign/test_*.py
+(cd docs/benchmarks/mf1 && sha256sum -c SHA256SUMS)
 python docs/_extras/generate_scientific_reference_index.py --check
 make docs-html
+python -m pip install playwright
+python -m playwright install chromium
+N4M_COMPARISON_SITE="$PWD/docs/_build/html" python -m pytest -q -rs \
+  benchmarks/cross_binding/tests/test_fixture_labels_browser.py \
+  benchmarks/cross_binding/tests/test_dashboard_display.py
 ```
 
 When editing a role declaration, regenerate the native estimator manifest
@@ -93,7 +108,7 @@ building. After the build, regenerate the role bindings and coverage from
 the same CLI manifest:
 
 ```bash
-for generator in python_roles r_roles js_roles role_coverage; do
+for generator in python_roles r_roles js_roles matlab_roles role_coverage; do
     python "scripts/generate_${generator}.py" --cli build/dev-release/cpp/cli/n4m_cli
 done
 ```
