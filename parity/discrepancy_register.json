@@ -742,7 +742,7 @@
    "announced": false,
    "announcement": "The help describes variable influence and a threshold. It does not disclose cumulative prediction across component counts. https://cran.r-project.org/web/packages/plsVarSel/refman/plsVarSel.html#spa_pls",
    "paper_rule": "Compare the original and permuted error of the same model.",
-   "implemented_rule": "The original error uses the selected PLS model; the permuted error sums squares over all coefficient prefixes up to that count. Both are root sums of squares.",
+   "implemented_rule": "The loss calculation defect compares different models. The original error uses the selected PLS model and the permuted error sums squares over all coefficient prefixes up to that count. Both are root sums of squares.",
    "native_compatibility": {
     "preset": "plsvarsel"
    },
@@ -766,7 +766,7 @@
    "announced": false,
    "announcement": "The help does not specify the test or its tail. https://cran.r-project.org/web/packages/plsVarSel/refman/plsVarSel.html#spa_pls",
    "paper_rule": "Positive permutation loss is evidence that a feature contributes to prediction. The Li formulation compares the two error distributions.",
-   "implemented_rule": "Wilcoxon signed-rank paired on each fit uses alternative=greater for original minus permuted loss. A small p-value favors a larger original error.",
+   "implemented_rule": "The one-sided test reverses the intended comparison. Wilcoxon signed-rank paired on each fit uses alternative=greater for original minus permuted loss. A small p-value favors a larger original error.",
    "native_compatibility": {
     "preset": "plsvarsel"
    },
@@ -790,7 +790,7 @@
    "announced": false,
    "announcement": "The help documents a threshold for removing unimportant variables and does not describe the fallback or the initial p-values. https://cran.r-project.org/web/packages/plsVarSel/refman/plsVarSel.html#spa_pls",
    "paper_rule": "Require evidence that permutation increases prediction error.",
-   "implemented_rule": "Unvisited variables keep p=0; a threshold result of size at most ncomp+1 is replaced by ncomp variables of largest p-value, in decreasing p-value order.",
+   "implemented_rule": "The selection defect assigns p=0 to unvisited variables. A threshold result of size at most ncomp+1 is replaced by ncomp variables of largest p-value, in decreasing p-value order.",
    "native_compatibility": {
     "preset": "plsvarsel"
    },
@@ -3411,7 +3411,7 @@
    "announced": false,
    "announcement": "baseline baseline.rollingBall help, Arguments (wm and ws), Details and References. https://search.r-project.org/CRAN/refmans/baseline/html/baseline.rollingBall.html The cycling and indexing rules are in R/baseline.rollingBall.R.",
    "paper_rule": "Apply a fixed-radius minimum and maximum, then average the available opened channels at each channel's truncated smoothing window.",
-   "implemented_rule": "Stock grows and shrinks endpoint windows using alternating widths. Its running extrema shortcut indexes the incoming sample and tests a prior sample. Its right-edge smoothing has an indexing defect. It subtracts the same channel twice and retains the preceding channel, which can create negative weights. The staggered option reproduces this recurrence.",
+   "implemented_rule": "Stock grows and shrinks endpoint windows using alternating widths. Its running extrema shortcut indexes the incoming sample and tests a prior sample. Its right-edge smoothing has an indexing defect. It subtracts the same channel twice and retains the preceding channel, which can create negative weights. The staggered_recurrence option reproduces this recurrence.",
    "native_compatibility": {
     "preset": "liland_2010",
     "half_window": "wm",

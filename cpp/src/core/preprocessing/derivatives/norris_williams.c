@@ -19,7 +19,7 @@ static void centered_difference(const double* x, double* y, int64_t n, int32_t g
     for (int64_t j = 0; j < n; ++j) {
         const int64_t left = j < gap ? j : j - gap;
         const int64_t right = j >= n - gap ? j : j + gap;
-        y[j] = (x[right] - x[left]) / ((right - left) * delta);
+        y[j] = (x[right] - x[left]) / ((double)(right - left) * delta);
     }
 }
 

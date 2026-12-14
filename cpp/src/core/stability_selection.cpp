@@ -336,7 +336,7 @@ n4m_status_t select_by_mcuve(Context& ctx, const n4m_matrix_view_t& Xv,
         if (st != N4M_OK) return st;
         const Index m = X.rows, p = X.cols;
         if (Y.rows != m || Y.cols != 1) {
-            ctx.set_error("MC-UVE (libPLS mcuvepls) takes one response with one value per row "
+            ctx.set_error("MC-UVE takes one response with one value per row "
                           "of X");
             return N4M_ERR_SHAPE_MISMATCH;
         }

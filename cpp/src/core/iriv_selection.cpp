@@ -100,7 +100,7 @@ n4m_status_t select_by_iriv(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
         if (st != N4M_OK) return st;
         const Index m = X.rows, p = X.cols;
         if (Y.rows != m || Y.cols != 1) {
-            ctx.set_error("IRIV (libPLS iriv) takes one response with one value per row of X");
+            ctx.set_error("IRIV takes one response with one value per row of X");
             return N4M_ERR_SHAPE_MISMATCH;
         }
         if (params.max_components < 1 || params.n_folds < 2 || params.n_folds > m) {
@@ -127,7 +127,7 @@ n4m_status_t select_by_iriv(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
         for (;;) {
             const Index nx = static_cast<Index>(varnumber.size());
             if (nx < 5) {
-                ctx.set_errorf("IRIV round with %lld retained variables: libPLS iriv draws its binary "
+                ctx.set_errorf("IRIV round with %lld retained variables: IRIV draws its binary "
                                "matrix until every row holds at least two variables, which cannot "
                                "happen with 3 or fewer and has probability 2.2e-8 per draw with 4",
                                static_cast<long long>(nx));
@@ -204,7 +204,7 @@ n4m_status_t select_by_iriv(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
             remaining.push_back(static_cast<double>(kept.size()));
             if (static_cast<Index>(kept.size()) == nx) break;
             if (kept.empty()) {
-                ctx.set_error("IRIV removed every variable in a round (libPLS iriv then fails)");
+                ctx.set_error("IRIV removed every variable in a round");
                 return N4M_ERR_INVALID_ARGUMENT;
             }
             varnumber = std::move(kept);

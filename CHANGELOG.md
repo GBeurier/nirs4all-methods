@@ -8,48 +8,70 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
-- Rolling-ball edge_mode=staggered_recurrence names the endpoint update
-  in the liland_2010 preset, including its right-edge smoothing defect.
-
-- The auswahl_0_9 Random Frog preset maps coefficients by position. The
-  plsvarsel GA and SwPA presets respectively retain parent fitness after
-  endpoint mutation and accumulate permuted losses over component prefixes.
-  The defaults align by wavelength, recompute fitness and compare matched
-  models. The discrepancy register describes the reference defects.
-
-- UVE now selects plan or Monte Carlo resampling explicitly. Noise amplitude
-  applies to both. The estimator applies small-support replacement once when
-  enabled. The direct C route always uses the supplied plan.
-
-- SPA, VIP-SPA, GA, SwPA, backward iPLS and interval selection name
-  their search and scoring procedures separately from package presets.
-  Both VIP-SPA procedures accept an explicit VIP threshold.
-
-- CARS, IRF, Random Frog and VISSA expose distinct procedures. The frog
-  chains share proposal and cross-validation controls. IRF ties the final
-  interval rule to the corresponding prediction loss. Package presets set
-  pretreatment and package-specific defaults.
-
-- FAST-MCD exposes support, scatter, consistency, reweighting and search
-  settings separately. The paper defaults use 500 starts and no small-sample
-  correction. Any explicit support larger than the dimension is accepted up
-  to the row count. The sklearn_1_9 and robustbase_0_99 presets describe the
-  package conventions for replay of a recorded raw support.
-
-- Local density separates the LOF neighbourhood from the offset added to
-  mean reachability distances. The sklearn preset combines exactly k
-  neighbours with an offset of 1e-10 in training and novelty scoring.
-
-- DS and PDS now use through-origin minimum-norm least squares in the catalog
-  and direct C API. DS uses a relative SVD cutoff. Local PLS accepts zero
-  half-width and clips component counts to the available dimensions with at
-  least two paired rows. The former fixed ridge penalties are removed.
-
-- Weighted PLS accepts zero weights and uses a common zero-spread rule. Scaling
-  requires more positive weights than `ddof` (default one). Missing-aware NIPALS
-  counts actual sweeps in `max_iter`. The mixOmics preset uses `max.iter + 1`.
-  Classifiers, kernel PLS, continuum regression and componentwise boosting
-  expose solver, stopping and scaling options with named package presets.
+- `selection.uve` replaces `profile` with `resampling` and
+  `small_support_fallback`. The plsvarsel preset uses Monte Carlo
+  resampling. Noise amplitude applies to both procedures. The estimator
+  applies small-support replacement once when enabled. Direct C uses
+  the supplied plan.
+- `selection.spa` replaces `profile` with `procedure`. The auswahl_0_9
+  preset reproduces the package search.
+- `selection.vip_spa` replaces `profile` with `procedure`. Both procedures
+  accept an explicit VIP threshold. The auswahl_0_9 preset sets it to 0.3.
+- `selection.ga` replaces `profile` with `procedure` and names the binary
+  population size explicitly. The plsvarsel preset retains parent fitness
+  after endpoint mutation. The default recomputes fitness.
+- `selection.swpa_pls` replaces `profile` with `significance_test`.
+  The plsvarsel preset accumulates permuted losses over component prefixes.
+  The default compares matched models.
+- `selection.bipls` replaces `profile` with `procedure`. Use the mdatools
+  preset to reproduce the package fixtures.
+- `selection.interval_select` replaces `profile` with `search`. Use the
+  mdatools preset to reproduce the package fixtures.
+- `selection.cars` replaces `profile` with `procedure`. The auswahl_0_9 and
+  carsalgo_0_5 presets reproduce their respective procedures.
+- `selection.irf` replaces `profile` with `procedure` and `interval_output`.
+  The final interval rule follows the prediction loss. Use auswahl_0_9 for
+  the package convention.
+- `selection.random_frog` replaces `profile` with `procedure`. Both chains
+  share proposal and cross-validation controls. The auswahl_0_9 preset
+  aligns coefficients by position. The default aligns by wavelength.
+- `selection.vissa` replaces `profile` with `procedure`. Use auswahl_0_9
+  for the package convention.
+- `filters.x_outlier` exposes FAST-MCD support, scatter, consistency,
+  reweighting and search settings separately. The paper defaults use 500
+  starts and no small-sample correction. Any explicit support larger than
+  the dimension is accepted up to the row count. The sklearn_1_9 and
+  robustbase_0_99 presets describe replay of a recorded raw support.
+- `diagnostics.local_density` replaces `profile` with `neighbourhood`
+  and `density_offset`. Paper LOF includes ties at the k-distance with
+  zero offset, including in novelty mode. The sklearn preset reproduces
+  fixed_k with index tie breaking and a 1e-10 offset. Relative to the
+  earlier fixed-k default, differences reached 0.044 with ties and about
+  1e-10 relative without ties. R dbscan::lof is primary for training.
+- `models.transfer.ds` replaces `profile` with `fit_intercept`. The default
+  and direct C use through-origin minimum-norm least squares with a relative
+  SVD cutoff. The specproc preset centers. The fixed ridge penalty is removed.
+- `models.transfer.pds` replaces `profile` with `local_model`. The default
+  and direct C use through-origin local least squares without ridge. Local
+  PLS accepts zero half-width and clips component counts to the available
+  dimensions with at least two paired rows. Use chemotools or specproc for
+  the corresponding package settings.
+- `models.regularized.weighted_pls` replaces `profile` with `uncentered_scale`
+  and accepts zero weights. Scaling requires more positive weights than
+  `ddof` (default one). Use ikpls for the reference scaling.
+- `models.specialized.missing_aware_nipals` counts actual sweeps in
+  `max_iter`. The mixomics convention uses the package's max.iter + 1.
+- `models.classification.pls_lda` replaces `profile` with `solver`.
+  The rchemo preset selects the reference solver.
+- `models.classification.pls_qda` replaces `profile` with `solver`.
+  The rchemo preset selects the reference solver.
+- `models.pls.kernel` replaces `profile` with `gram_centering` and
+  `solver`. The rchemo preset reproduces the package fixtures.
+- `models.regularized.continuum_regression` uses `root_stop` to select
+  the root termination rule. The jico_0_1 preset uses tolerance stopping.
+- `models.ensembles.componentwise_boosting` replaces `profile` with
+  `constant_feature` and `zero_scale`. The mboost preset includes the
+  intercept learner, which requires centering.
 
 - `preprocessing.scatter.vsn` replaces `compat` with `consensus_threshold`,
   `empty_consensus` and `polynomial_correction`. Use `preset="matlab"`
@@ -66,7 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   and `edge_mode`. Background rounding is optional for every radius rule
   and off by default. The `kneen_1996` and `liland_2010` presets reproduce
   the former reference outputs bit for bit, including the latter's
-  right-edge indexing defect.
+  right-edge indexing defect with edge_mode=staggered_recurrence.
 
 - `preprocessing.derivatives.norris_williams` replaces `profile` with
   `formulation`. The default smooths once over available samples and uses
@@ -112,17 +134,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   `profile="plantcv"` bit for bit on the existing fixtures. A state that
   stored `profile="plantcv"` no longer imports (the method's options are
   unreleased).
-
-- `diagnostics.local_density` (LOF) defaults to the paper's neighbourhood
-  (Breunig et al. 2000): profile `k_distance` keeps every neighbour at or
-  within the k-distance and adds no constant to the mean reachability
-  distance, in training and in novelty mode (novelty was refused before).
-  The scikit-learn convention (exactly k neighbours, index tie break, 1e-10
-  added) is the explicit `profile="fixed_k"`. The unreleased `dbscan` choice
-  is renamed `k_distance`. Default LOF scores change: by up to 0.044 with
-  distance ties, and in the last digits (about 1e-10 relative) without ties.
-  R `dbscan::lof` becomes the primary reference (training mode);
-  scikit-learn is the secondary reference of `fixed_k`.
 
 - Parity verdicts. A failed cell against the primary reference stays a
   failure, including when the reference is at fault: the
