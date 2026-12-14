@@ -395,6 +395,7 @@ _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_model_fit, n4m_status_t (*)(n4m_context
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_model_predict, n4m_status_t (*)(n4m_context_t*, const n4m_model_t*, const n4m_matrix_view_t*, n4m_matrix_view_t*)), "n4m_model_predict signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_model_predict_alloc, n4m_status_t (*)(n4m_context_t*, const n4m_model_t*, const n4m_matrix_view_t*, n4m_array_t**)), "n4m_model_predict_alloc signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_model_get_n_components, n4m_status_t (*)(const n4m_model_t*, int32_t*)), "n4m_model_get_n_components signature drifted");
+_Static_assert(N4M_RUST_SIGNATURE_IS(n4m_model_get_array, n4m_status_t (*)(n4m_context_t*, const n4m_model_t*, n4m_model_array_t, n4m_array_t**)), "n4m_model_get_array signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_model_get_n_features, n4m_status_t (*)(const n4m_model_t*, int32_t*)), "n4m_model_get_n_features signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_model_get_n_targets, n4m_status_t (*)(const n4m_model_t*, int32_t*)), "n4m_model_get_n_targets signature drifted");
 _Static_assert(N4M_RUST_SIGNATURE_IS(n4m_method_result_destroy, void (*)(n4m_method_result_t*)), "n4m_method_result_destroy signature drifted");

@@ -896,6 +896,12 @@ extern "C" {
         out: *mut *mut ArrayRaw,
     ) -> i32;
     fn n4m_model_get_n_components(model: *const ModelRaw, out: *mut i32) -> i32;
+    fn n4m_model_get_array(
+        ctx: *mut ContextRaw,
+        model: *const ModelRaw,
+        which: i32,
+        out: *mut *mut ArrayRaw,
+    ) -> i32;
     fn n4m_model_get_n_features(model: *const ModelRaw, out: *mut i32) -> i32;
     fn n4m_model_get_n_targets(model: *const ModelRaw, out: *mut i32) -> i32;
     fn n4m_model_export_size(model: *const ModelRaw, out: *mut usize) -> i32;
@@ -3170,6 +3176,27 @@ impl Model {
             unsafe { n4m_model_predict_alloc(ctx.ptr(), self.raw.as_ptr(), &x_raw, &mut raw) },
             Some(ctx.ptr()),
         )?;
+        Self::take_matrix(ctx, raw)
+    }
+
+    /// Copy the native coefficient and intercept arrays. For imported linear
+    /// predictors (including fit_ridge) these describe the input-space map.
+    /// For latent-variable fits the intercept array is the response mean,
+    /// and applying the model also requires its preprocessing and centering.
+    pub fn coefficient_arrays(&self, ctx: &Context) -> Result<(Matrix, Matrix), Error> {
+        let read = |which| {
+            let mut raw = ptr::null_mut();
+            check(
+                unsafe { n4m_model_get_array(ctx.ptr(), self.raw.as_ptr(), which, &mut raw) },
+                Some(ctx.ptr()),
+            )?;
+            Self::take_matrix(ctx, raw)
+        };
+        // N4M_MODEL_COEFFICIENTS and N4M_MODEL_INTERCEPT.
+        Ok((read(0)?, read(1)?))
+    }
+
+    fn take_matrix(ctx: &Context, raw: *mut ArrayRaw) -> Result<Matrix, Error> {
         let raw = NonNull::new(raw).ok_or_else(|| error(255, Some(ctx.ptr())))?;
         struct Owner(NonNull<ArrayRaw>);
         impl Drop for Owner {
@@ -5862,6 +5889,10 @@ mod tests {
             .all(|(actual, expected)| (actual - expected).abs() <= 1e-10));
         let bytes = model.export_n4mm().unwrap();
         let restored = Model::import_n4mm(&ctx, &bytes).unwrap();
+        let (coef, intercept) = restored.coefficient_arrays(&ctx).unwrap();
+        assert!((coef.data[0] - 2.0).abs() < 1e-10);
+        assert!((coef.data[1] + 3.0).abs() < 1e-10);
+        assert!((intercept.data[0] - 1.0).abs() < 1e-10);
         assert_eq!(restored.predict(&ctx, x).unwrap(), predicted);
     }
     #[test]
