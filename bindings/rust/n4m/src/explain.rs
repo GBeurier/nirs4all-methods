@@ -31,6 +31,43 @@ pub fn linear_shap(
     {
         return Err(invalid("incompatible linear SHAP inputs"));
     }
+    linear_result(
+        rows,
+        features,
+        outputs,
+        grouping,
+        |codes, n, attr, exp, pred| {
+            check(
+                unsafe {
+                    n4m_explain_linear_v1(
+                        ctx.ptr(),
+                        &x.raw(),
+                        &coefficients.raw(),
+                        intercept.map_or(ptr::null(), <[f64]>::as_ptr),
+                        reference.as_ptr(),
+                        codes,
+                        n,
+                        attr.as_mut_ptr(),
+                        attr.len() as i64,
+                        exp.as_mut_ptr(),
+                        exp.len() as i64,
+                        pred.as_mut_ptr(),
+                        pred.len() as i64,
+                    )
+                },
+                Some(ctx.ptr()),
+            )
+        },
+    )
+}
+
+pub(crate) fn linear_result(
+    rows: usize,
+    features: usize,
+    outputs: usize,
+    grouping: Option<(&[i64], usize)>,
+    call: impl FnOnce(*const i64, i64, &mut [f64], &mut [f64], &mut [f64]) -> Result<(), Error>,
+) -> Result<LinearShap, Error> {
     let (group_ptr, n_groups) = match grouping {
         Some((codes, count)) if codes.len() == features && (1..=features).contains(&count) => {
             (codes.as_ptr(), count)
@@ -56,25 +93,12 @@ pub fn linear_shap(
         cols: outputs,
     };
     let mut predictions = expected.clone();
-    check(
-        unsafe {
-            n4m_explain_linear_v1(
-                ctx.ptr(),
-                &x.raw(),
-                &coefficients.raw(),
-                intercept.map_or(ptr::null(), <[f64]>::as_ptr),
-                reference.as_ptr(),
-                group_ptr,
-                n_groups as i64,
-                attributions.as_mut_ptr(),
-                n_attributions as i64,
-                expected.data.as_mut_ptr(),
-                n_predictions as i64,
-                predictions.data.as_mut_ptr(),
-                n_predictions as i64,
-            )
-        },
-        Some(ctx.ptr()),
+    call(
+        group_ptr,
+        n_groups as i64,
+        &mut attributions,
+        &mut expected.data,
+        &mut predictions.data,
     )?;
     Ok(LinearShap {
         n_groups,

@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ## [Unreleased]
 
 ### Added
+
+- Explain fitted affine estimators and pipelines directly against a background matrix.
+
 - Five Preflight diagnostics now expose generic procedure roles.
 
 - Crop, ResampleTransformer and Derivate expose zero-based fractional

@@ -517,3 +517,18 @@ def test_exact_and_sampled_parity_with_shap_exact_explainer(record_property):
         seed=4,
     )
     assert np.all(np.abs(sampled.attributions[:, :, 0] - reference.values) <= tolerance)
+
+
+def test_fitted_affine_roles():
+    from n4m import roles
+    from n4m._errors import N4MError
+    from n4m.explain import linear_shap_estimator
+
+    x = np.random.default_rng(42).normal(size=(12, 4))
+    for model in (roles.Ridge(), roles.RolePipeline(["models.regularized.ridge"])):
+        model.fit(x, x[:, :2])
+        result = linear_shap_estimator(model, x, x[::2], [0, 0, 1, 1])
+        np.testing.assert_allclose(result.attributions.sum(axis=1) + result.expected, result.predictions, atol=1e-12)
+        np.testing.assert_allclose(result.predictions, model.predict(x), atol=1e-12)
+    with pytest.raises(N4MError):
+        linear_shap_estimator(roles.SNV().fit(x), x, x)

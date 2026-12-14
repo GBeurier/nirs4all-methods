@@ -137,6 +137,11 @@ classdef RolePipeline < handle
                 'decision_function', obj.handle(), X, featureNames);
         end
 
+        function result = explainLinear(obj, X, background, groups)
+            [a, e, y] = n4m.n4m_role_pipeline_mex('explain_linear', obj.handle(), X, background, groups);
+            result = struct('attributions', permute(a, [3 2 1]), 'expected', e.', 'predictions', y.');
+        end
+
         function [coefficients, intercept] = inputAffineCoefficients(obj)
             %INPUTAFFINECOEFFICIENTS Raw-input affine map of a fitted pipeline.
             [coefficients, intercept] = n4m.n4m_role_pipeline_mex('input_affine_coefficients', obj.handle());

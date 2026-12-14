@@ -336,3 +336,14 @@ try {
 } finally {
     cropPositions.dispose();
 }
+
+const affineModel = new n4m.Ridge().fit(xTrain, yTrain);
+const nonAffine = new n4m.SNV().fit(xTrain);
+try {
+    const result = n4m.explainLinearEstimator(affineModel, xTrain, xTrain);
+    assert.ok(result.additivityMaxAbsError < 1e-12);
+    assert.throws(() => n4m.explainLinearEstimator(nonAffine, xTrain, xTrain));
+} finally {
+    affineModel.dispose();
+    nonAffine.dispose();
+}

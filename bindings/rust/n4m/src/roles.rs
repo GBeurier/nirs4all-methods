@@ -638,6 +638,43 @@ pub struct Estimator {
     _thread_bound: PhantomData<*mut ()>,
 }
 impl Estimator {
+    /// Explain an affine predictor in raw input space against the background rows.
+    pub fn explain_linear(
+        &self,
+        x: MatrixRef<'_>,
+        background: MatrixRef<'_>,
+        groups: Option<(&[i64], usize)>,
+    ) -> Result<explain::LinearShap, Error> {
+        let ctx = Context::new()?;
+        explain::linear_result(
+            x.rows(),
+            x.cols(),
+            self.n_outputs()?,
+            groups,
+            |codes, n, attr, exp, pred| {
+                check(
+                    unsafe {
+                        n4m_estimator_explain_linear_v1(
+                            ctx.ptr(),
+                            self.ptr(),
+                            &x.raw(),
+                            &background.raw(),
+                            codes,
+                            n,
+                            attr.as_mut_ptr(),
+                            attr.len() as i64,
+                            exp.as_mut_ptr(),
+                            exp.len() as i64,
+                            pred.as_mut_ptr(),
+                            pred.len() as i64,
+                        )
+                    },
+                    Some(ctx.ptr()),
+                )
+            },
+        )
+    }
+
     /// Unfitted estimator of `method_id`; `None` uses every default.
     pub fn new(ctx: &Context, method_id: &str, params: Option<&Params>) -> Result<Self, Error> {
         let id = cstring(method_id, "method id")?;
@@ -1143,6 +1180,43 @@ pub struct RolePipeline {
     _thread_bound: PhantomData<*mut ()>,
 }
 impl RolePipeline {
+    /// Explain an affine predictor in raw input space against the background rows.
+    pub fn explain_linear(
+        &self,
+        x: MatrixRef<'_>,
+        background: MatrixRef<'_>,
+        groups: Option<(&[i64], usize)>,
+    ) -> Result<explain::LinearShap, Error> {
+        let ctx = Context::new()?;
+        explain::linear_result(
+            x.rows(),
+            x.cols(),
+            self.n_outputs()?,
+            groups,
+            |codes, n, attr, exp, pred| {
+                check(
+                    unsafe {
+                        n4m_role_pipeline_explain_linear_v1(
+                            ctx.ptr(),
+                            self.ptr(),
+                            &x.raw(),
+                            &background.raw(),
+                            codes,
+                            n,
+                            attr.as_mut_ptr(),
+                            attr.len() as i64,
+                            exp.as_mut_ptr(),
+                            exp.len() as i64,
+                            pred.as_mut_ptr(),
+                            pred.len() as i64,
+                        )
+                    },
+                    Some(ctx.ptr()),
+                )
+            },
+        )
+    }
+
     /// Unfitted pipeline of `steps` (`method_id`, parameters or `None` for the
     /// defaults); refused natively unless the role order is valid.
     pub fn new(ctx: &Context, steps: &[(&str, Option<&Params>)]) -> Result<Self, Error> {

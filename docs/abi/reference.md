@@ -99,3 +99,13 @@ An existing N4MM byte payload can be opened through R's `n4m_model_import`
 and JavaScript/WASM's `NativeModel.fromN4mm`.
 An imported affine predictor carries prediction state. A latent transform
 requires its own qualified fitted state and operation.
+
+## Exact linear explanations
+
+Use `n4m_estimator_explain_linear_v1` or `n4m_role_pipeline_explain_linear_v1`
+with a fitted affine predictor. Supply query rows and at least one authorized
+background row in the same input space. The reference for each column is its
+ordinary sum in row order divided by the row count. The output follows
+`n4m_explain_linear_v1` in row, group, output order. Non-affine predictors
+and pipelines with non-affine preprocessing such as SNV return
+`N4M_ERR_UNSUPPORTED`. See `n4m/explain.h` for buffer sizes and grouping.

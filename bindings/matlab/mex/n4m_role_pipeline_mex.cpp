@@ -769,6 +769,32 @@ void dispatch(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     } else if (command == "export_states") {
         require(nrhs == 3 && nlhs == 1, "export_states(handle, allow_training_rows) requires one output");
         plhs[0] = export_states(entry, boolean(prhs[2]));
+    } else if (command == "explain_linear") {
+        require(nrhs == 5 && nlhs == 3, "explain_linear(handle, X, background, groups)");
+        const auto X = matrix(prhs[2]), bg = matrix(prhs[3]);
+        const auto groups = mxIsEmpty(prhs[4]) ? std::vector<int64_t>{} : integers(prhs[4]);
+        int64_t count = X.cols, q = 0;
+        if (!groups.empty()) {
+            require(groups.size() == static_cast<size_t>(X.cols), "one group per feature");
+            const auto largest = *std::max_element(groups.begin(), groups.end());
+            require(largest >= 0 && largest < X.cols, "invalid group count");
+            count = largest + 1;
+        }
+        check(n4m_role_pipeline_n_outputs(entry.pipeline.get(), &q), entry.context, "n_outputs");
+        require(q > 0 && X.rows > 0 && count > 0 && X.rows <= INT64_MAX / q / count,
+                "invalid attribution dimensions");
+        const int64_t n = q * X.rows;
+        const mwSize dims[] = {static_cast<mwSize>(q), static_cast<mwSize>(count),
+                               static_cast<mwSize>(X.rows)};
+        MxOwner attr(mxCreateNumericArray(3, dims, mxDOUBLE_CLASS, mxREAL));
+        MxOwner expected(mxCreateDoubleMatrix(dims[0], dims[2], mxREAL));
+        MxOwner pred(mxCreateDoubleMatrix(dims[0], dims[2], mxREAL));
+        check(n4m_role_pipeline_explain_linear_v1(entry.context, entry.pipeline.get(), &X, &bg,
+                  groups.empty() ? nullptr : groups.data(), count, mxGetPr(attr.get()), n * count,
+                  mxGetPr(expected.get()), n, mxGetPr(pred.get()), n), entry.context, "explain_linear");
+        plhs[0] = attr.release();
+        plhs[1] = expected.release();
+        plhs[2] = pred.release();
     } else if (command == "input_affine_coefficients") {
         require(nrhs == 2 && nlhs == 2, "input_affine_coefficients(handle) requires two outputs");
         int64_t rows = 0, cols = 0;

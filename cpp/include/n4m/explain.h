@@ -2,6 +2,8 @@
 #ifndef N4M_EXPLAIN_H
 #define N4M_EXPLAIN_H
 #include "n4m/n4m.h"
+typedef struct n4m_estimator_s n4m_estimator_t;
+typedef struct n4m_role_pipeline_s n4m_role_pipeline_t;
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -241,6 +243,26 @@ N4M_API n4m_status_t n4m_explain_linear_v1(n4m_context_t* ctx,
                                            int64_t expected_size,
                                            double* predictions,
                                            int64_t predictions_size);
+
+/* ABI 2.29. Exact SHAP of a fitted estimator in raw input space.
+ * Uses n4m_estimator_affine_coefficients_v1 (non-affine: N4M_ERR_UNSUPPORTED).
+ * Reference: column sums in row order divided by the positive background row
+ * count. Same groups and output layout as n4m_explain_linear_v1. */
+N4M_API n4m_status_t n4m_estimator_explain_linear_v1(
+    n4m_context_t* ctx, const n4m_estimator_t* model, const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* background, const int64_t* feature_group, int64_t n_groups,
+    double* attributions, int64_t attributions_size, double* expected, int64_t expected_size,
+    double* predictions, int64_t predictions_size);
+
+/* ABI 2.29. Exact SHAP of a fitted role pipeline in raw input space.
+ * Uses n4m_role_pipeline_input_affine_coefficients_v1 (non-affine: N4M_ERR_UNSUPPORTED).
+ * Reference: column sums in row order divided by the positive background row
+ * count. Same groups and output layout as n4m_explain_linear_v1. */
+N4M_API n4m_status_t n4m_role_pipeline_explain_linear_v1(
+    n4m_context_t* ctx, const n4m_role_pipeline_t* model, const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* background, const int64_t* feature_group, int64_t n_groups,
+    double* attributions, int64_t attributions_size, double* expected, int64_t expected_size,
+    double* predictions, int64_t predictions_size);
 
 /* Path-dependent TreeSHAP (Lundberg et al. 2020, Algorithm 2) over a generic
  * flat tree ensemble. Nodes of all trees are concatenated; tree t owns nodes

@@ -5,6 +5,8 @@ category: "diagnostics"
 subcategory: "explain"
 since_abi: "2.23.0"
 abi_symbols:
+  - "n4m_estimator_explain_linear_v1"
+  - "n4m_role_pipeline_explain_linear_v1"
   - "n4m_explain_linear_v1"
 tu:
   - "cpp/src/core/explain/linear_shap.cpp"
@@ -70,6 +72,8 @@ publications:
   - "Janzing, D., Minorics, L., Bloebaum, P. (2020). Feature relevance quantification in explainable AI: A causal problem. Proceedings of the 23rd International Conference on Artificial Intelligence and Statistics, PMLR 108, 2907-2916. https://proceedings.mlr.press/v108/janzing20a.html"
 notes: "Exact interventional SHAP of an affine model against background column means: the attribution of a feature group is the sum over its features of the coefficient times the deviation from the reference, and the expected value is the reference times the coefficients plus the intercept; group sums are exact group Shapley values. The primary reference is shap.LinearExplainer 0.51.0 (the authors' implementation, interventional), which agrees to 8.9e-16 absolute on three cells; the correlation-dependent estimator of the package is a different method and is not claimed. An independent NumPy restatement of the affine contributions is kept as an equivalent secondary."
 c_surface:
+  - "n4m_estimator_explain_linear_v1"
+  - "n4m_role_pipeline_explain_linear_v1"
   - "n4m_explain_linear_v1"
 fq_name: "n4m.explain.linear_shap"
 leaf: "linear_shap"

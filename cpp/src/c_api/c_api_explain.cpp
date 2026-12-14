@@ -48,6 +48,37 @@ n4m_status_t guarded_noctx(Fn&& function) noexcept {
     }
 }
 
+template <typename Model, typename Dim, typename Affine>
+n4m_status_t explain_fitted(n4m_context_t* ctx, const Model* model, Dim width, Dim outputs,
+                             Affine affine, const n4m_matrix_view_t* X,
+                             const n4m_matrix_view_t* background, const int64_t* groups,
+                             int64_t count, double* attr, int64_t na, double* expected,
+                             int64_t ne, double* predictions, int64_t np) {
+    using namespace n4m::explain;
+    int64_t p, q, size;
+    auto st = width(model, &p);
+    if (st != N4M_OK) return st;
+    st = outputs(model, &q);
+    if (st != N4M_OK) return st;
+    st = validate_f64_view(ctx, background, "background", 1);
+    if (st != N4M_OK) return st;
+    if (background->cols != p || !checked_mul(p, q, size)) {
+        return fail(ctx, N4M_ERR_SHAPE_MISMATCH, "incompatible affine background or dimensions");
+    }
+    std::vector<double> B(size), b(q), reference(p);
+    st = affine(ctx, model, B.data(), size, b.data(), q);
+    if (st != N4M_OK) return st;
+    // Sum in row order before dividing, also for non-contiguous views.
+    for (int64_t i = 0; i < background->rows; ++i) {
+        for (int64_t j = 0; j < p; ++j) reference[j] += view_at(*background, i, j);
+    }
+    for (auto& value : reference) value /= static_cast<double>(background->rows);
+    n4m_matrix_view_t coefficients{};
+    n4m_matrix_view_init_rowmajor(&coefficients, B.data(), p, q, N4M_DTYPE_F64);
+    return n4m_explain_linear_v1(ctx, X, &coefficients, b.data(), reference.data(), groups, count,
+                                 attr, na, expected, ne, predictions, np);
+}
+
 }  // namespace
 
 extern "C" {
@@ -168,6 +199,34 @@ N4M_API n4m_status_t n4m_explain_linear_v1(n4m_context_t* ctx,
                                          feature_group, n_groups, attributions,
                                          attributions_size, expected, expected_size, predictions,
                                          predictions_size);
+    });
+}
+
+N4M_API n4m_status_t n4m_estimator_explain_linear_v1(
+    n4m_context_t* ctx, const n4m_estimator_t* model, const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* background, const int64_t* feature_group, int64_t n_groups,
+    double* attributions, int64_t attributions_size, double* expected, int64_t expected_size,
+    double* predictions, int64_t predictions_size) {
+    return guarded(ctx, [&]() {
+        return explain_fitted(ctx, model, n4m_estimator_n_features_in,
+                              n4m_estimator_n_outputs,
+                              n4m_estimator_affine_coefficients_v1, X, background,
+                              feature_group, n_groups, attributions, attributions_size,
+                              expected, expected_size, predictions, predictions_size);
+    });
+}
+
+N4M_API n4m_status_t n4m_role_pipeline_explain_linear_v1(
+    n4m_context_t* ctx, const n4m_role_pipeline_t* model, const n4m_matrix_view_t* X,
+    const n4m_matrix_view_t* background, const int64_t* feature_group, int64_t n_groups,
+    double* attributions, int64_t attributions_size, double* expected, int64_t expected_size,
+    double* predictions, int64_t predictions_size) {
+    return guarded(ctx, [&]() {
+        return explain_fitted(ctx, model, n4m_role_pipeline_n_features_in,
+                              n4m_role_pipeline_n_outputs,
+                              n4m_role_pipeline_input_affine_coefficients_v1, X, background,
+                              feature_group, n_groups, attributions, attributions_size,
+                              expected, expected_size, predictions, predictions_size);
     });
 }
 

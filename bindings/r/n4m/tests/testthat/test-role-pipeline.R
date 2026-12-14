@@ -392,3 +392,14 @@ testthat::test_that("the spectral encoding role scores like the standalone encod
                              spectral_transform(gcu_fit(d$X, rank = 1L, max_iter = 100L, tol = 1e-8),
                                                 new_rows))
 })
+
+testthat::test_that("linear SHAP requires an affine predictor", {
+  x <- matrix(sin(1:36), 12, 3)
+  for (model in list(n4m_ridge(), n4m_role_pipeline(list("models.regularized.ridge")))) {
+    fit <- n4m_estimator_fit(model, x, x[, 1])
+    s <- n4m_explain_linear(fit, x, x, c(0, 0, 1))
+    testthat::expect_equal(rowSums(s$attributions) + s$expected, s$predictions, tolerance = 1e-12)
+  }
+  snv <- n4m_estimator_fit(n4m_role_pipeline(list("preprocessing.scatter.snv", "models.regularized.ridge")), x, x[, 1])
+  testthat::expect_error(n4m_explain_linear(snv, x, x), "step 0")
+})

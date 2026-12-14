@@ -34,10 +34,13 @@ affine = n4m.RolePipeline({step('preprocessing.baselines.detrend', struct('polyo
 affine.fit(X, Y);
 [B, b] = affine.inputAffineCoefficients();
 assert_close(X * B + b, affine.predict(X));
+s = n4m.explain_linear(affine, X, X);
+assert_close(reshape(sum(s.attributions, 2), size(s.expected)) + s.expected, s.predictions);
 affine.close();
 nonaffine = n4m.RolePipeline({step('preprocessing.scatter.snv', struct()), ridge});
 nonaffine.fit(X, Y);
 expect_refusal(@() affine_result(nonaffine), 'step 0');
+expect_refusal(@() n4m.explain_linear(nonaffine, X, X), 'step 0');
 nonaffine.close();
 assert_close(model.transform(X, featureNames), X);
 assert(isequal(size(model.predict(zeros(0, 3), featureNames)), [0 2]));

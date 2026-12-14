@@ -6,6 +6,7 @@
 // marshals only. Class label tables stay here, as the other bindings do, and
 // follow the shared label contract (docs/abi/estimator_roles.md).
 
+import { explainFitted, type AttributionResult, type FeatureGrouping } from "./explain.js";
 import { checkStatus, getModule, makeMatrixView } from "./ffi.js";
 import {
     type AffineCoefficients,
@@ -560,6 +561,10 @@ export class RolePipeline {
         this.ptr = handle;
         this.names = featureNames === undefined ? undefined : [...featureNames];
         this.classNames = classNames === undefined ? undefined : [...classNames];
+    }
+
+    explainLinear(X: Matrix, background: Matrix, grouping?: FeatureGrouping): AttributionResult {
+        return explainFitted("role_pipeline", this.handle(), X, background, grouping);
     }
 
     private handle(): number {

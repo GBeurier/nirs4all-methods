@@ -2,7 +2,7 @@
 
 ## 2026-12-12 — ABI 2.29.0: EPO from a difference matrix, recorded draws, published selectors and VSN (unreleased)
 
-Thirty-nine exported symbols, new descriptors and one appended fit input. `N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings
+Forty-one exported symbols, new descriptors and one appended fit input. `N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings
 require 2.29. Twenty of the new symbols are the `_v2` entry points of PLS
 selectors that now implement their published algorithm: eleven stochastic
 ones and biPLS, shaving, T2, thresholded WVC, SPA, VIP-SPA, IRF, IRIV and
@@ -10,6 +10,8 @@ MC-UVE stability. Their
 ABI 2.28 entry points keep their exact 2.28 signatures and refuse, so a caller
 built on the 2.28 header gets a clean error instead of a call with the wrong
 argument list.
+
+- Added `n4m_estimator_explain_linear_v1` and `n4m_role_pipeline_explain_linear_v1` for fitted affine predictors.
 
 - WVC result entry shape fix. The cumulative scores have one row per variable
   and one column per component. ABI unchanged.

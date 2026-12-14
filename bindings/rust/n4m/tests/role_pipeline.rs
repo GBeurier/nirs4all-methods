@@ -601,3 +601,24 @@ fn external_parameter_reaches_epo_and_the_encoder_role_scores_like_the_standalon
         );
     }
 }
+
+#[test]
+fn explain_fitted_roles() {
+    let ctx = Context::new().unwrap();
+    let x = MatrixRef::row_major(&[1., 2., 4., 1., 2., 3., 1., 4.], 4, 2).unwrap();
+    let y = MatrixRef::row_major(&[4., 2., 5., 1.], 4, 1).unwrap();
+    let id = "models.regularized.ridge";
+    let mut pipe = RolePipeline::new(&ctx, &[(id, None)]).unwrap();
+    let mut est = roles::Estimator::new(&ctx, id, None).unwrap();
+    let inputs = FitInputs::new(x).y(y);
+    pipe.fit(&ctx, &inputs).unwrap();
+    est.fit(&ctx, &inputs).unwrap();
+    let s = est.explain_linear(x, x, None).unwrap();
+    assert_eq!(pipe.explain_linear(x, x, None).unwrap(), s);
+    for (i, row) in s.attributions.chunks_exact(2).enumerate() {
+        assert!((s.expected.data[i] + row[0] + row[1] - s.predictions.data[i]).abs() < 1e-12);
+    }
+    let mut snv = roles::Estimator::new(&ctx, "preprocessing.scatter.snv", None).unwrap();
+    snv.fit(&ctx, &FitInputs::new(x)).unwrap();
+    assert!(snv.explain_linear(x, x, None).is_err());
+}

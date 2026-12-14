@@ -525,18 +525,50 @@ def linear_shap(
     ref = _f64_vector("reference", reference, n_features)
     icpt = None if intercept is None else _f64_vector("intercept", intercept, n_outputs)
     groups, group_count = _grouping(feature_group, n_groups, n_features)
+    return _linear_result(
+        n_rows, n_outputs, groups, group_count, icpt is not None, "n4m_explain_linear_v1",
+        ct.byref(x_view), ct.byref(coef_view), _ptr(icpt, _DOUBLE), ref.ctypes.data_as(_DOUBLE),
+    )
+
+
+def linear_shap_estimator(
+    role_or_pipeline: Any, X: ArrayLike, background: ArrayLike, feature_group: ArrayLike | None = None
+) -> AttributionResult:
+    """Explain a fitted affine role or pipeline against raw background rows."""
+    from .roles._base import NativeEstimator
+    from .roles._pipeline import RolePipeline
+
+    if isinstance(role_or_pipeline, RolePipeline):
+        prefix = "n4m_role_pipeline"
+    elif isinstance(role_or_pipeline, NativeEstimator):
+        prefix = "n4m_estimator"
+    else:
+        raise TypeError("expected a fitted native estimator or role pipeline")
+    handle = role_or_pipeline._handle()
+    x, x_view = _matrix("X", X)
+    bg, bg_view = _matrix("background", background)
+    groups, count = _grouping(feature_group, None, x.shape[1])
+    q = ct.c_int64()
+    _check(None, getattr(lib, prefix + "_n_outputs")(handle, ct.byref(q)), "n_outputs")
+    return _linear_result(
+        x.shape[0], q.value, groups, count, True, prefix + "_explain_linear_v1",
+        handle, ct.byref(x_view), ct.byref(bg_view),
+    )
+
+
+def _linear_result(
+    n_rows: int, n_outputs: int, groups: np.ndarray | None, group_count: int,
+    has_intercept: bool, symbol: str, *inputs: Any,
+) -> AttributionResult:
     attributions = np.empty((n_rows, group_count, n_outputs), dtype=np.float64)
     expected = np.empty((n_rows, n_outputs), dtype=np.float64)
     predictions = np.empty((n_rows, n_outputs), dtype=np.float64)
     with Context() as ctx:
         _check(
             ctx,
-            lib.n4m_explain_linear_v1(
+            getattr(lib, symbol)(
                 ctx.handle,
-                ct.byref(x_view),
-                ct.byref(coef_view),
-                _ptr(icpt, _DOUBLE),
-                ref.ctypes.data_as(_DOUBLE),
+                *inputs,
                 _ptr(groups, _INT64),
                 group_count,
                 attributions.ctypes.data_as(_DOUBLE),
@@ -546,7 +578,7 @@ def linear_shap(
                 predictions.ctypes.data_as(_DOUBLE),
                 predictions.size,
             ),
-            "n4m_explain_linear_v1",
+            symbol,
         )
     return AttributionResult(
         kind="linear_shap",
@@ -560,7 +592,7 @@ def linear_shap(
         std_error=None,
         additivity_max_abs_error=_additivity_error(attributions, expected, predictions),
         evaluations=0,
-        settings={"method": "linear_shap", "has_intercept": icpt is not None},
+        settings={"method": "linear_shap", "has_intercept": has_intercept},
         engine=_engine(),
     )
 
@@ -777,6 +809,7 @@ __all__ = [
     "groups_fixed_width",
     "groups_from_ranges",
     "linear_shap",
+    "linear_shap_estimator",
     "summarize",
     "tree_shap",
 ]

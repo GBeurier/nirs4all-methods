@@ -6,6 +6,7 @@
 // drives the ask/tell session (the host predicts the requested rows with any
 // backend, synchronously or asynchronously) and reports the native results.
 
+import type { RolePipeline } from "./rolePipeline.js";
 import { Context } from "./context.js";
 import { checkStatus, getModule, makeMatrixView } from "./ffi.js";
 import { N4mError, Status, type Matrix } from "./types.js";
@@ -553,6 +554,40 @@ export function linearShap(input: {
     if (intercept !== undefined && (!(intercept instanceof Float64Array) || intercept.length !== nOutputs)) {
         throw new Error("intercept must be a Float64Array of nOutputs values");
     }
+    return linearCall(X, coefficients, nOutputs, grouping, undefined, reference, intercept);
+}
+
+export function explainLinearEstimator(estimator: NativeEstimator, X: Matrix, background: Matrix,
+                                       featureGroup?: FeatureGrouping): AttributionResult {
+    return estimator.explainLinear(X, background, featureGroup);
+}
+
+export function explainLinearPipeline(pipeline: RolePipeline, X: Matrix, background: Matrix,
+                                      featureGroup?: FeatureGrouping): AttributionResult {
+    return pipeline.explainLinear(X, background, featureGroup);
+}
+
+/** @internal Handles stay inside their owning role for the duration of this call. */
+export function explainFitted(kind: "estimator" | "role_pipeline", handle: number, X: Matrix,
+                              background: Matrix, grouping?: FeatureGrouping): AttributionResult {
+    checkMatrix("X", X);
+    checkMatrix("background", background);
+    const m = getModule();
+    const out = m._malloc(8);
+    try {
+        checkStatus(m.ccall(`n4m_${kind}_n_outputs`, "number", ["number", "number"], [handle, out]) as number);
+        const outputs = readI64(out);
+        return linearCall(X, background, outputs, grouping,
+            { symbol: `n4m_${kind}_explain_linear_v1`, handle });
+    } finally {
+        m._free(out);
+    }
+}
+
+function linearCall(X: Matrix, matrix: Matrix, nOutputs: number, grouping?: FeatureGrouping,
+                    fitted?: { symbol: string; handle: number }, reference?: Float64Array,
+                    intercept?: Float64Array): AttributionResult {
+    const nFeatures = X.cols;
     const nGroups = checkGrouping(grouping, nFeatures);
     const m = getModule();
     const arena = new Arena();
@@ -562,18 +597,19 @@ export function linearShap(input: {
     try {
         ctx = Context.create();
         xView = makeMatrixView(X.data, X.rows, X.cols);
-        bView = makeMatrixView(coefficients.data, coefficients.rows, coefficients.cols);
+        bView = makeMatrixView(matrix.data, matrix.rows, matrix.cols);
         const nRows = X.rows, attrSize = nRows * nGroups * nOutputs, outSize = nRows * nOutputs;
         const interceptPtr = intercept === undefined ? 0 : arena.f64(intercept);
-        const referencePtr = arena.f64(reference);
+        const referencePtr = reference ? arena.f64(reference) : 0;
         const groupPtr = grouping === undefined ? 0 : arena.int64(grouping.featureGroup);
         const attrPtr = arena.alloc(attrSize * 8), expPtr = arena.alloc(outSize * 8);
         const predPtr = arena.alloc(outSize * 8);
-        checkStatus(m.ccall("n4m_explain_linear_v1", "number",
-            ["number", "number", "number", "number", "number", "number", "i64",
-             "number", "i64", "number", "i64", "number", "i64"],
-            [ctx.handle, xView.viewPtr, bView.viewPtr, interceptPtr, referencePtr, groupPtr,
-             BigInt(nGroups), attrPtr, BigInt(attrSize),
+        const prefix = fitted ? [ctx.handle, fitted.handle, xView.viewPtr, bView.viewPtr]
+            : [ctx.handle, xView.viewPtr, bView.viewPtr, interceptPtr, referencePtr];
+        checkStatus(m.ccall(fitted?.symbol ?? "n4m_explain_linear_v1", "number",
+            [...prefix.map(() => "number"), "number", "i64", "number", "i64",
+             "number", "i64", "number", "i64"],
+            [...prefix, groupPtr, BigInt(nGroups), attrPtr, BigInt(attrSize),
              expPtr, BigInt(outSize), predPtr, BigInt(outSize)]) as number, ctx.handle);
         const attributions = readF64(attrPtr, attrSize);
         const expected = readF64(expPtr, outSize);
@@ -587,7 +623,7 @@ export function linearShap(input: {
             additivityMaxAbsError: additivityError(attributions, expected, predictions,
                 nRows, nGroups, nOutputs),
             evaluations: 0,
-            settings: { method: "linear_shap", has_intercept: intercept !== undefined },
+            settings: { method: "linear_shap", has_intercept: fitted !== undefined || intercept !== undefined },
             engine: engineInfo(),
         };
     } finally {

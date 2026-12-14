@@ -1250,3 +1250,44 @@ SEXP r_n4m_role_pipeline_info(SEXP ptr) {
     UNPROTECT(14);
     return out;
 }
+
+SEXP r_n4m_explain_linear(SEXP ptr, SEXP pipeline, SEXP x, SEXP background, SEXP groups,
+                          SEXP n_groups) {
+    const n4m_matrix_view_t X = r_est_view(x, "X"), bg = r_est_view(background, "background");
+    const int count = Rf_asInteger(n_groups);
+    if (count < 1 || count > X.cols ||
+        (groups == R_NilValue ? count != X.cols : XLENGTH(groups) != X.cols))
+        Rf_error("Incompatible feature groups");
+    const int64_t* codes = groups == R_NilValue ? NULL : r_est_int64(groups, "feature_group");
+    n4m_role_pipeline_t* pipe = Rf_asLogical(pipeline) ? r_rp_get(ptr) : NULL;
+    n4m_estimator_t* est = pipe ? NULL : r_est_get(ptr);
+    int64_t q = 0;
+    n4m_status_t st = pipe ? n4m_role_pipeline_n_outputs(pipe, &q) : n4m_estimator_n_outputs(est, &q);
+    if (st != N4M_OK) r_est_fail("n_outputs", st, NULL, NULL, NULL);
+    if (q < 1 || q > INT_MAX || X.rows > R_XLEN_T_MAX / count / q)
+        Rf_error("Invalid attribution dimensions");
+    const int64_t n = X.rows * q;
+    SEXP dims = PROTECT(Rf_allocVector(INTSXP, 3));
+    INTEGER(dims)[0] = (int)q;
+    INTEGER(dims)[1] = count;
+    INTEGER(dims)[2] = (int)X.rows;
+    SEXP attr = PROTECT(Rf_allocArray(REALSXP, dims));
+    SEXP expected = PROTECT(Rf_allocMatrix(REALSXP, (int)q, (int)X.rows));
+    SEXP pred = PROTECT(Rf_allocMatrix(REALSXP, (int)q, (int)X.rows));
+    n4m_context_t* ctx = NULL;
+    st = n4m_context_create(&ctx);
+    if (st == N4M_OK) {
+        st = pipe ? n4m_role_pipeline_explain_linear_v1(ctx, pipe, &X, &bg, codes, count,
+                        REAL(attr), n * count, REAL(expected), n, REAL(pred), n)
+                  : n4m_estimator_explain_linear_v1(ctx, est, &X, &bg, codes, count,
+                        REAL(attr), n * count, REAL(expected), n, REAL(pred), n);
+    }
+    if (st != N4M_OK) r_est_fail("explain_linear", st, ctx, NULL, NULL);
+    n4m_context_destroy(ctx);
+    SEXP result = PROTECT(Rf_allocVector(VECSXP, 3));
+    SET_VECTOR_ELT(result, 0, attr);
+    SET_VECTOR_ELT(result, 1, expected);
+    SET_VECTOR_ELT(result, 2, pred);
+    UNPROTECT(5);
+    return result;
+}

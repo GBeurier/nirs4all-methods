@@ -560,3 +560,14 @@ n4m_constructor <- function(method_id) {
   get(name, envir = asNamespace("n4m"))
 }
 
+
+n4m_explain_linear <- function(est_or_pipeline, X, background, feature_group = NULL) {
+  pipeline <- inherits(est_or_pipeline, "n4m_role_pipeline")
+  ptr <- if (pipeline) .n4m_role_pointer(est_or_pipeline) else .n4m_pointer(est_or_pipeline)
+  X <- .n4m_as_matrix(X)
+  count <- if (is.null(feature_group)) ncol(X) else max(feature_group) + 1
+  result <- .Call("r_n4m_explain_linear", ptr, pipeline, X, .n4m_as_matrix(background),
+                  feature_group, count, PACKAGE = "n4m")
+  list(attributions = aperm(result[[1]], c(3, 2, 1)), expected = t(result[[2]]),
+       predictions = t(result[[3]]))
+}

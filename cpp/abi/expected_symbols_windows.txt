@@ -262,6 +262,7 @@ n4m_estimator_contains_training_rows
 n4m_estimator_create
 n4m_estimator_decision_function
 n4m_estimator_destroy
+n4m_estimator_explain_linear_v1
 n4m_estimator_export_size
 n4m_estimator_export_to_buffer
 n4m_estimator_fit
@@ -654,6 +655,7 @@ n4m_role_pipeline_classes
 n4m_role_pipeline_create
 n4m_role_pipeline_decision_function
 n4m_role_pipeline_destroy
+n4m_role_pipeline_explain_linear_v1
 n4m_role_pipeline_export_state_size
 n4m_role_pipeline_export_state_to_buffer
 n4m_role_pipeline_feature_name

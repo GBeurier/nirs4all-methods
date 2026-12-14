@@ -155,6 +155,29 @@ Values apply_affine(const Affine& a, const Values& x, int64_t n, int64_t p, int6
 
 // ---------------------------------------------------------------------------
 
+template <typename Model, typename Explain>
+void check_explanation(n4m_context_t* ctx, const Model* model, Explain explain,
+                       const Affine& map, const Spectra& d, int64_t q) {
+    const auto X = view(d.x.data(), d.n, d.p);
+    const auto B = view(map.B.data(), d.p, q);
+    Values reference(sz(d.p));
+    for (int64_t i = 0; i < d.n; ++i)
+        for (int64_t j = 0; j < d.p; ++j) reference[sz(j)] += d.x[sz(i * d.p + j)];
+    for (auto& v : reference) v /= static_cast<double>(d.n);
+    const int64_t n = d.n * q, m = n * d.p;
+    Values phi(sz(m)), expected(sz(n)), pred(sz(n)), a(sz(m)), e(sz(n)), y(sz(n));
+    N4M_TEST_REQUIRE(explain(ctx, model, &X, &X, nullptr, d.p, phi.data(), m, expected.data(), n,
+                             pred.data(), n) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_explain_linear_v1(ctx, &X, &B, map.b.data(), reference.data(), nullptr,
+                         d.p, a.data(), m, e.data(), n, y.data(), n) == N4M_OK);
+    N4M_TEST_REQUIRE(a == phi && e == expected && y == pred);
+    for (int64_t i = 0; i < n; ++i) {
+        double sum = expected[sz(i)];
+        for (int64_t j = 0; j < d.p; ++j) sum += phi[sz(i / q * d.p * q + j * q + i % q)];
+        N4M_TEST_REQUIRE(std::abs(sum - pred[sz(i)]) <= 1e-12 * (1 + std::abs(pred[sz(i)])));
+    }
+}
+
 void affine_coefficients_pls_and_ridge() {
     Ctx ctx;
     const Spectra d(36, 14);
@@ -170,6 +193,7 @@ void affine_coefficients_pls_and_ridge() {
         for (const n4m_estimator_t* e : {static_cast<const n4m_estimator_t*>(est),
                                          static_cast<const n4m_estimator_t*>(imported)}) {
             const Affine a = affine_of(ctx.p, e, 14, 2);
+            check_explanation(ctx.p, e, n4m_estimator_explain_linear_v1, a, probe, 2);
             const Values pred = predict(ctx.p, e, probe.x, 9, 14);
             N4M_TEST_REQUIRE(max_abs_diff(apply_affine(a, probe.x, 9, 14, 2), pred) <=
                              1e-10 * (1.0 + max_abs(pred)));
@@ -196,6 +220,8 @@ void affine_coefficients_pls_and_ridge() {
     Values B(14), b(1);
     N4M_TEST_REQUIRE(n4m_estimator_affine_coefficients_v1(ctx.p, snv, B.data(), 14, b.data(),
                                                           1) == N4M_ERR_UNSUPPORTED);
+    N4M_TEST_REQUIRE(n4m_estimator_explain_linear_v1(ctx.p, snv, &X, &X, nullptr, d.p, B.data(),
+                         14, b.data(), 1, nullptr, 0) == N4M_ERR_UNSUPPORTED);
     n4m_estimator_destroy(snv);
 }
 
@@ -490,6 +516,7 @@ void pipeline_input_affine_exact() {
         N4M_TEST_REQUIRE(n4m_role_pipeline_input_affine_coefficients_v1(
                              ctx.p, pipe, raw.B.data(), p * q, raw.b.data(), q) == N4M_OK);
         const Values pred = pipeline_predict(ctx.p, pipe, probe.x, probe.n, p, q);
+        check_explanation(ctx.p, pipe, n4m_role_pipeline_explain_linear_v1, raw, probe, q);
         const Values lin = apply_affine(raw, probe.x, probe.n, p, q);
         N4M_TEST_REQUIRE(max_abs_diff(lin, pred) <= 1e-10 * (1.0 + max_abs(pred)));
         // Every step is affine; column alignment follows the transformer traits.

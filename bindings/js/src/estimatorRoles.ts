@@ -11,6 +11,7 @@
 // fitting and the portable N4ME state are native; this file marshals only.
 
 import { readTypedEntries, readTypedEntry, type TypedResultEntry } from "./methodResult.js";
+import { explainFitted, type AttributionResult, type FeatureGrouping } from "./explain.js";
 import { checkStatus, getModule, makeMatrixView } from "./ffi.js";
 import type { Matrix } from "./types.js";
 
@@ -753,6 +754,10 @@ export abstract class NativeEstimator extends NativeMethod {
         } finally {
             m._free(widthPtr);
         }
+    }
+
+    explainLinear(X: Matrix, background: Matrix, grouping?: FeatureGrouping): AttributionResult {
+        return explainFitted("estimator", this.handle(), X, background, grouping);
     }
 
     private handle(): number {

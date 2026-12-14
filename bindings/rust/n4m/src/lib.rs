@@ -442,6 +442,34 @@ extern "C" {
         std_error: *mut f64,
         n_std_error: i64,
     ) -> i32;
+    fn n4m_estimator_explain_linear_v1(
+        ctx: *mut ContextRaw,
+        model: *const EstimatorRaw,
+        input: *const MatrixView,
+        background: *const MatrixView,
+        groups: *const i64,
+        n_groups: i64,
+        attributions: *mut f64,
+        attributions_size: i64,
+        expected: *mut f64,
+        expected_size: i64,
+        predictions: *mut f64,
+        predictions_size: i64,
+    ) -> i32;
+    fn n4m_role_pipeline_explain_linear_v1(
+        ctx: *mut ContextRaw,
+        model: *const RolePipelineRaw,
+        input: *const MatrixView,
+        background: *const MatrixView,
+        groups: *const i64,
+        n_groups: i64,
+        attributions: *mut f64,
+        attributions_size: i64,
+        expected: *mut f64,
+        expected_size: i64,
+        predictions: *mut f64,
+        predictions_size: i64,
+    ) -> i32;
     fn n4m_explain_linear_v1(
         ctx: *mut ContextRaw,
         input: *const MatrixView,
