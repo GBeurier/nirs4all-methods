@@ -66,11 +66,31 @@ body { background: var(--n4-color-bg, #faf7f0); }
 .n4c-search svg { position: absolute; left: 9px; color: var(--c-faint); pointer-events: none; }
 .n4c-reset { padding: 6px 11px; border: 1px solid #b5d6d2; border-radius: 6px; background: #fff; color: var(--c-primary-deep); font: 650 12.5px var(--c-sans); cursor: pointer; }
 .n4c-reset:hover { background: #effaf8; }
-.n4c-families { margin: 12px 0 0; }
-.n4c-families .n4mc-cat { font-family: var(--c-sans); }
+/* Shared filter panel of the catalogue and the matrix: one chip style for every group. */
+.n4c-filter-rows { display: grid; gap: 6px; margin: 10px 0 0; }
+.n4c-filter-rows .n4c-filter-row { position: relative; flex-wrap: wrap; margin: 0; padding-left: 84px; }
+.n4c-filter-rows .n4c-filter-label { position: absolute; top: 9px; left: 0; }
+.n4c-filter-rows .n4mc-cat { --n4mc-accent: var(--c-primary-deep); min-height: 30px; font-family: var(--c-sans); }
+.n4c-filter-rows .n4mc-cat:focus-visible { outline: 2px solid var(--c-primary-deep); outline-offset: 2px; }
+.n4c-filter-rows .n4mc-cat .n4mc-lang { width: 13px; height: 13px; }
+.n4c-filter-rows .n4mc-cat:is(.is-pass, .is-pass-documented) { --n4mc-accent: var(--c-pass); }
+.n4c-filter-rows .n4mc-cat.is-pass-documented { --n4mc-accent: #136276; }
+.n4c-filter-rows .n4mc-cat.is-warning { --n4mc-accent: var(--c-warn); }
+.n4c-filter-rows .n4mc-cat.is-fail { --n4mc-accent: var(--c-fail); }
+.n4c-filter-rows .n4mc-cat:is(.is-gap, .is-insufficient-evidence, .is-pending-requalification) { --n4mc-accent: var(--c-muted); }
+.n4c-chip-mark { display: inline-grid; flex: none; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: var(--n4mc-accent); color: #fff; font: 800 10px/1 var(--c-sans); }
+.n4c-segmented { display: inline-flex; flex: none; }
+.n4c-segmented button { min-height: 34px; padding: 4px 10px; border: 1px solid #cbd5e1; background: var(--c-surface); color: var(--c-muted); font: 650 12px var(--c-sans); cursor: pointer; }
+.n4c-segmented button:first-child { border-radius: 6px 0 0 6px; }
+.n4c-segmented button + button { margin-left: -1px; border-radius: 0 6px 6px 0; }
+.n4c-segmented button:hover { color: var(--c-primary-deep); }
+.n4c-segmented button[aria-pressed="true"] { position: relative; border-color: var(--c-primary-deep); background: #e6f5f2; color: var(--c-primary-deep); }
+.n4c-segmented button:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--c-primary-deep); outline-offset: 2px; }
+.n4c-filter-panel [hidden] { display: none !important; }
 .n4c-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 12px 2px 0; color: var(--c-muted); font-size: 12px; }
 .n4c-legend > span, .n4c-legend > a { display: inline-flex; align-items: center; gap: 5px; }
 .n4c-legend b { color: var(--c-text); }
+.n4c-legend > .n4c-legend-wrap { flex-wrap: wrap; }
 .n4c-legend-keys { color: var(--c-faint); }
 .n4c-count { margin: 10px 2px 6px; color: var(--c-muted); font-size: 12.5px; }
 .n4c-mode-icon { flex: none; border-radius: 3px; }
@@ -82,8 +102,9 @@ body.n4c-catalog-page { height: 100dvh; display: flex; flex-direction: column; o
 .n4c-catalog-page > main { box-sizing: border-box; display: flex; flex: 1 1 auto; flex-direction: column; width: 100%; min-height: 0; margin: 0 auto; padding-bottom: 0 !important; }
 .n4c-catalog-controls { flex: 0 0 auto; }
 .n4c-catalog-controls .n4c-toolbar { position: static; }
-.n4c-catalog-controls .n4c-families { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 3px; }
-.n4c-catalog-controls .n4c-families button { flex: none; }
+.n4c-catalog-controls .n4c-filter-rows .n4c-filter-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding: 0 0 3px; }
+.n4c-catalog-controls .n4c-filter-rows .n4c-filter-label { position: static; }
+.n4c-catalog-controls .n4c-filter-row > * { flex: none; }
 .n4c-catalog-page .n4c-catalog { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 4px 8px 18px 2px; }
 .n4c-catalog-page .n4c-family { scroll-margin-top: 6px; }
 .n4c-catalog-page .n4c-card { scroll-margin-top: 6px; }
@@ -93,7 +114,6 @@ body.n4c-catalog-page { height: 100dvh; display: flex; flex-direction: column; o
 .n4c-icon-button svg { width: 18px; height: 18px; }
 .n4c-icon-button[aria-pressed="true"], .n4c-icon-button:hover { border-color: var(--c-primary-deep); background: #e6f5f2; color: var(--c-primary-deep); }
 .n4c-icon-button:focus-visible { outline: 2px solid var(--c-primary-deep); outline-offset: 2px; }
-#catalog-sort-direction[aria-pressed="true"] svg { transform: scaleY(-1); }
 @media (max-height: 680px) {
   .n4c-catalog-controls .n4c-hero { padding: 8px 0; }
   .n4c-catalog-controls .n4c-lead { display: none; }
@@ -215,6 +235,7 @@ a[data-catalog-score]:hover { border-color: var(--c-primary-deep); background: #
 .n4c-legend .n4-validation-led.is-anchor { background: #c9f1ea; color: var(--c-primary-deep); }
 .n4c-legend .n4-validation-led.is-na { background: #fff; color: #b6c2cc; box-shadow: inset 0 0 0 1px #e2e8f0; }
 .n4c-pair-key { padding-right: 6px; border-right: 1px solid var(--c-border); }
+.n4c-pair .n4-validation-led:only-child { width: 16px; border-radius: 4px; }
 
 /* Run details */
 .n4c-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 16px; color: var(--c-faint); font-size: 12.5px; }
@@ -344,7 +365,10 @@ a[data-catalog-score]:hover { border-color: var(--c-primary-deep); background: #
   .n4c-catalog-controls .n4c-toolbar { gap: 6px; padding: 6px; }
   .n4c-catalog-controls .n4c-filters { max-width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
   .n4c-catalog-controls .n4c-filters > * { flex: none; white-space: nowrap; }
-  .n4c-catalog-controls .n4c-families { margin-top: 6px; }
+  .n4c-filter-rows .n4c-filter-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 3px; }
+  .n4c-filter-rows .n4c-filter-row > * { flex: none; white-space: nowrap; }
+  .n4c-filter-rows .n4c-filter-row { padding-left: 0; }
+  .n4c-filter-rows .n4c-filter-label { position: static; }
   .n4c-catalog-controls .n4c-legend { display: none; }
   .n4c-catalog-controls .n4c-count { margin-block: 4px; }
   .n4c-family-status { margin-left: 0; }

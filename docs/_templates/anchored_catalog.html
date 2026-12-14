@@ -1,9 +1,8 @@
+{% import "campaign_filters.html" as filters with context %}
 {% set badges = {'pass': ('✓', 'Pass'), 'pass-documented': ('✓', 'Pass with witnessed discrepancy'), 'insufficient-evidence': ('–', 'Insufficient evidence'), 'warning': ('!', 'Warning'), 'fail': ('×', 'Fail'), 'gap': ('–', 'Coverage gap'), 'pending-requalification': ('', 'Pending requalification')} %}
 {% set verdicts = ('pass', 'pass-documented', 'insufficient-evidence', 'warning', 'fail', 'gap', 'pending-requalification') %}
-{% set statuses = anchored_catalog | map(attribute='status') | list %}
 {% set originals = anchored_catalog | selectattr('original') | list | length if sdk_campaign else anchored_catalog | selectattr('original') | rejectattr('reference') | list | length %}
 {% set referenced = anchored_catalog | length - originals if sdk_campaign else anchored_catalog | selectattr('reference') | list | length %}
-{% set pending_references = anchored_catalog | length - referenced - originals %}
 {% set fixtures = anchored_catalog | sum(attribute='fixtures') %}
 {% set logo = pathto('_static/comparison-ui/brand/methods-icon.svg', 1) %}
 {% set n4a_logo = pathto('_static/comparison-ui/brand/nirs4all-icon.svg', 1) %}
@@ -18,63 +17,15 @@
     {% elif is_landing %}<p class="n4c-lead">Compare portable n4m C++ with the reference recorded in the archived campaign, in standalone CLI and n4a pipelines. The badges show current qualification verdicts. The <a href="{{ pathto('validation') }}">validation matrix</a> covers the current references, bindings and builds.</p>
     {% else %}<p class="n4c-lead">Portable C++ and the in-n4a SDK run are validated against each method's primary reference, which gives the verdict. Bindings and builds are validated against portable C++. Secondary references are measured without a verdict. The <a href="{{ pathto('validation') }}">validation matrix</a> and run details cover each binding and build.</p>{% endif %}
   </div>
-  {% if is_landing %}
   <ul class="n4c-stats" aria-label="Campaign totals">
     <li><strong>{{ anchored_catalog | length }}</strong> methods</li>
-    {% for key in verdicts %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}
-    <li><span class="n4c-badge is-{{ key }}"><span aria-hidden="true">{{ badges[key][0] }}</span> {{ badges[key][1] }}</span> <strong>{{ count }}</strong></li>{% endif %}{% endfor %}
     <li><strong>{{ referenced }}</strong> with a primary reference</li>
     <li><strong>{{ originals }}</strong> original profiles</li>
     <li><strong>{{ fixtures }}</strong> {{ "scopes" if sdk_campaign else "fixtures" }}</li>
   </ul>
-  {% else %}<div class="n4c-filters" id="catalog-verdict" role="group" aria-label="Verdict">
-    <button type="button" class="n4c-chip" data-value="" aria-pressed="true">All verdicts <strong>{{ anchored_catalog | length }}</strong></button>
-    {% for key in verdicts %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}
-    <button type="button" class="n4c-chip" data-value="{{ key }}" aria-pressed="false"><span class="n4c-badge is-{{ key }}"><span aria-hidden="true">{{ badges[key][0] }}</span> {{ badges[key][1] }}</span> <strong>{{ count }}</strong></button>{% endif %}{% endfor %}
-    <span class="n4c-stat-note"><strong>{{ fixtures }}</strong> {{ "scopes" if sdk_campaign else "fixtures" }}</span>
-  </div>{% endif %}
 </section>
 
-<div class="n4c-toolbar" role="search" aria-label="Filter methods">
-  <label class="n4c-search"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.9 3.9"/></svg><span class="n4c-sr">Search methods</span>
-    <input type="search" id="anchored-catalog-search" placeholder="Search {{ anchored_catalog | length }} methods, n4m names or references — press /" autocomplete="off"></label>
-  {% if is_landing %}
-  <label>Verdict <select id="catalog-verdict"><option value="">All verdicts</option>
-    {% for key in verdicts %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}<option value="{{ key }}">{{ badges[key][1] }} ({{ count }})</option>{% endif %}{% endfor %}
-  </select></label>
-  <label>Reference <select id="catalog-reference"><option value="">Any reference</option>
-    {% if referenced %}<option value="external">External reference ({{ referenced }})</option>{% endif %}
-    {% if originals %}<option value="original">Original (no external reference) ({{ originals }})</option>{% endif %}
-    {% if pending_references %}<option value="pending">Reference pending ({{ pending_references }})</option>{% endif %}
-  </select></label>
-  {% endif %}
-  <div class="n4c-sort-controls">
-    <label>Sort <select id="catalog-sort" aria-label="Sort">
-      <option value="name">Name</option>{% if is_landing %}<option value="verdict">Warnings first</option>{% endif %}
-      <option value="speed-cli">{{ 'CLI time ratio, highest first' if is_landing else 'CLI time' }}</option><option value="speed-sdk">{{ 'n4a time ratio, highest first' if is_landing else 'n4a time' }}</option>
-      {% if not is_landing %}<option value="diff-cli">CLI diff</option><option value="diff-sdk">n4a diff</option>{% endif %}
-    </select></label>
-    {% if not is_landing %}
-    <button type="button" class="n4c-icon-button" id="catalog-sort-direction" aria-label="Descending order" aria-pressed="false" title="Ascending order">
-      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16V4M2 7l3-3 3 3m3 8h6m-6-5h4m-4-5h2"/></svg>
-    </button>
-    <button type="button" class="n4c-icon-button" id="catalog-group" aria-label="Group by method family" aria-pressed="true" title="Group by method family">
-      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 4h6m-6 7h6m-4-4h12M5 14h12M5 17h12"/></svg>
-    </button>
-    {% endif %}
-  </div>
-  <button type="button" class="n4c-reset" id="catalog-reset" hidden>Reset filters</button>
-</div>
-{% if not is_landing %}<div class="n4c-filters n4c-filter-row" id="catalog-reference" role="group" aria-label="Reference">
-  <button type="button" class="n4c-chip" data-value="" aria-pressed="true">Any reference</button>
-  {% if referenced %}<button type="button" class="n4c-chip" data-value="external" aria-pressed="false">Primary reference <strong>{{ referenced }}</strong></button>{% endif %}
-  {% if originals %}<button type="button" class="n4c-chip" data-value="original" aria-pressed="false">Original n4m method <strong>{{ originals }}</strong></button>{% endif %}
-  {% if pending_references %}<button type="button" class="n4c-chip" data-value="pending" aria-pressed="false">Reference pending <strong>{{ pending_references }}</strong></button>{% endif %}
-</div>{% endif %}
-<nav class="n4mc-cats n4c-families" aria-label="Method families">
-  <button type="button" class="n4mc-cat" aria-pressed="true" data-family="">All <span class="n4mc-cat-count">{{ anchored_catalog | length }}</span></button>
-  {% for family in anchored_families %}<button type="button" class="n4mc-cat" aria-pressed="false" data-family="{{ family.key | e }}" style="--n4mc-accent:{{ family.accent }}"><i class="n4mc-cat-dot" aria-hidden="true"></i>{{ family.label | e }} <span class="n4mc-cat-count">{{ family.methods | length }}</span></button>{% endfor %}
-</nav>
+{{ filters.filter_panel('catalog', anchored_catalog, anchored_families, 'anchored-catalog-search') }}
 <div class="n4c-legend" aria-label="How to read a card">
   <span><b>Δ</b> {{ 'mean difference against the archived reference' if is_landing and not sdk_campaign else 'mean difference on the named output' }}</span>
   <span>{{ hourglass() }} reference time ÷ n4m time. CLI uses portable C++. n4a uses the binding in the same SDK.</span>
@@ -85,7 +36,7 @@
 <p id="anchored-catalog-count" class="n4c-count" role="status">{{ anchored_catalog | length }} of {{ anchored_catalog | length }} methods</p>
 {% if not is_landing %}</div>{% endif %}
 <div id="method-comparison" class="n4c-catalog" role="region" aria-label="Method cards" tabindex="0">
-{% if not is_landing %}<div id="catalog-flat" class="n4c-cards" hidden></div>{% endif %}
+<div id="catalog-flat" class="n4c-cards" hidden></div>
 {% for family in anchored_families %}
 <section class="n4c-family" data-family="{{ family.key | e }}" style="--n4mc-accent:{{ family.accent }}" aria-labelledby="family-{{ family.key | e }}">
   <div class="n4mc-section-head n4c-family-head"><i class="n4mc-cat-bar" aria-hidden="true"></i><h2 id="family-{{ family.key | e }}">{{ family.label | e }}</h2>
@@ -94,14 +45,8 @@
   <div class="n4c-cards">
   {% for method in family.methods %}{% set uid = method.id | replace('.', '-') %}{% set ref = method.reference_display %}
   {% set details = method.details ~ ('&view=catalogue' if is_landing and landing_catalog else '') %}
-  <article class="n4c-card mcard" id="card-{{ uid }}" data-algo="{{ method.id | e }}" data-validation="{{ method.status }}" data-family="{{ method.family | e }}"
-    data-reference="{{ 'external' if method.reference and not (sdk_campaign and method.original) else ('original' if method.original else 'pending') }}"
-    data-name="{{ method.name | lower | e }}"
-    data-speed-cli="{{ method.scores.cli.speed_ratio if method.scores.cli.speed_ratio is not none else '' }}"
-    data-speed-sdk="{{ method.scores.sdk.operator_speed_ratio | default(method.scores.sdk.speed_ratio or '') }}"
-    data-sdk-clock="{{ 'operator' if method.scores.sdk.operator_speed_ratio is defined else 'pipeline' }}"
-    data-diff-cli="{{ method.scores.cli.relative_value if method.scores.cli.relative_value is not none else (method.scores.cli.delta_value if method.scores.cli.delta_value is not none else '') }}"
-    data-diff-sdk="{{ method.scores.sdk.relative_value if method.scores.sdk.relative_value is not none else (method.scores.sdk.delta_value if method.scores.sdk.delta_value is not none else '') }}"
+  <article class="n4c-card mcard" id="card-{{ uid }}" data-algo="{{ method.id | e }}" data-validation="{{ method.status }}"
+    {{ filters.item_data(method) }}
     data-search="{{ (method.id ~ ' ' ~ method.name ~ ' ' ~ method.family_label ~ ' ' ~ method.identity.fq_name ~ ' ' ~ (ref.full if ref else 'original')) | lower | e }}">
     <header class="n4c-card-head">
       <h3 class="n4c-card-title"><a class="method-link" href="{{ method.documentation | e }}"{% if is_landing %} title="Scientific documentation"{% endif %}>{{ method.name | e }}</a></h3>

@@ -1,11 +1,12 @@
-{% set labels = {'pass-documented': 'Pass with witnessed discrepancy', 'insufficient-evidence': 'Insufficient evidence', 'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'measured': 'Outside parity scope', 'executed': 'Portable C++ run recorded', 'unmeasured': 'Not measured', 'pending': 'Pending, no verdict', 'pending-requalification': 'Pending requalification'} %}
-{% set styles = {'pass-documented': 'pass', 'insufficient-evidence': 'na', 'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'gap': 'na', 'measured': 'scope', 'executed': 'anchor', 'unmeasured': 'na', 'pending': 'na', 'pending-requalification': 'na'} %}
-{% set marks = {'pass-documented': '✓', 'insufficient-evidence': '–', 'pass': '✓', 'warning': '!', 'fail': '×', 'gap': '–', 'measured': '◇', 'executed': '●', 'unmeasured': '·', 'pending': '…', 'pending-requalification': '…'} %}
+{% import "campaign_filters.html" as filters with context %}
+{% set labels = {'pass-documented': 'Pass with witnessed discrepancy', 'insufficient-evidence': 'Insufficient evidence', 'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'measured': 'Outside parity scope', 'executed': 'Portable C++ run recorded', 'unmeasured': 'Not measured', 'pending': 'Pending, no verdict', 'pending-requalification': 'Pending requalification', 'none': 'No reference in this SDK'} %}
+{% set styles = {'pass-documented': 'pass', 'insufficient-evidence': 'na', 'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'gap': 'na', 'measured': 'scope', 'executed': 'anchor', 'unmeasured': 'na', 'pending': 'na', 'pending-requalification': 'na', 'none': 'na'} %}
+{% set marks = {'pass-documented': '✓', 'insufficient-evidence': '–', 'pass': '✓', 'warning': '!', 'fail': '×', 'gap': '–', 'measured': '◇', 'executed': '●', 'unmeasured': '·', 'pending': '…', 'pending-requalification': '…', 'none': '–'} %}
 {% set width = anchored_columns | sum(attribute='columns', start=[]) | length %}
 <section class="n4c-hero" aria-labelledby="matrix-title">
   <div>
     <h1 id="matrix-title">Validation matrix</h1>
-    <p class="n4c-lead">Native C++ and the in-n4a SDK run are validated against the primary reference. Every binding and build variant is validated against native C++. <b>Ref</b> gives the primary comparison. <b>Sec</b> shows secondary reference agreement. {% if sdk_campaign %}In the reference columns the first mark is CLI and the second is n4a. The SDK count links to direct versus pipeline checks.{% endif %}</p>
+    <p class="n4c-lead">Native C++ and the in-n4a SDK runs are validated against the primary reference. Every binding and build variant is validated against native C++. {% if sdk_campaign %}<b>Primary reference</b> shows the CLI comparison and, for each SDK, the in-n4a comparison where the reference runs in that SDK. <b>In-n4a runs vs direct C++</b> shows whether each SDK's .n4a pipeline reproduces direct portable C++. Secondary references are measured without a verdict.{% else %}<b>Ref</b> gives the primary comparison. <b>Sec</b> shows secondary reference agreement.{% endif %}</p>
   </div>
   <ul class="n4c-stats" aria-label="Campaign totals">
     <li><strong>{{ anchored_catalog | length }}</strong> methods</li>
@@ -33,23 +34,10 @@
   </div>
 </details>
 {% endif %}
-<div class="n4c-toolbar n4-validation-controls" role="search" aria-label="Filter the matrix">
-  <label class="n4c-search"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.9 3.9"/></svg><span class="n4c-sr">Search methods</span><input type="search" id="validation-search" placeholder="Method name, n4m name or family" autocomplete="off"></label>
-</div>
-<div class="n4c-filters n4c-filter-row" id="validation-category" role="group" aria-label="Method families">
-  <button type="button" class="n4c-chip" data-value="" aria-pressed="true">All families</button>
-  {% for family in anchored_families %}<button type="button" class="n4c-chip" data-value="{{ family.key | e }}" aria-pressed="false">{{ family.label | e }}</button>{% endfor %}
-</div>
-<div class="n4c-filters n4c-filter-row" id="validation-columns" role="group" aria-label="Build columns">
-  <button type="button" class="n4c-chip" data-value="" aria-pressed="true">All builds</button>
-  {% for group in anchored_columns %}<button type="button" class="n4c-chip" data-value="{{ group.key }}" aria-pressed="false">{{ group.label }}</button>{% endfor %}
-</div>
+{{ filters.filter_panel('validation', anchored_catalog, anchored_families, 'validation-search', anchored_columns) }}
 <div class="n4c-legend n4-validation-legend" aria-label="Legend">
-  <div class="n4c-filters" id="validation-status" role="group" aria-label="Method verdict">
-    <button type="button" class="n4c-chip" data-value="" aria-pressed="true">All verdicts</button>
-    {% for key in ('pass', 'pass-documented', 'warning', 'fail', 'gap', 'insufficient-evidence', 'pending-requalification') if key in anchored_catalog|map(attribute='status')|list %}<button type="button" class="n4c-chip" data-value="{{ key }}" aria-pressed="false"><span class="n4-validation-led is-{{ styles[key] }}" aria-hidden="true">{{ marks[key] }}</span> {{ labels[key] }}</button>{% endfor %}
-  </div>
-  {% for key in ('measured', 'executed') %}<span><span class="n4-validation-led is-{{ styles[key] }}" aria-hidden="true">{{ marks[key] }}</span> {{ labels[key] }}</span>{% endfor %}
+  {% for key in ('pass', 'warning', 'fail', 'measured', 'executed', 'unmeasured', 'none') %}<span><span class="n4-validation-led is-{{ styles[key] }}" aria-hidden="true">{{ marks[key] }}</span> {{ labels[key] }}</span>{% endfor %}
+  {% if sdk_campaign %}<span class="n4c-legend-wrap">SDK columns: <b>Rust</b> Rust/Core · <b>Py</b> Python · <b>R</b> R · <b>WASM</b> WebAssembly · <b>Oct</b> Octave</span>{% endif %}
   <span class="n4c-legend-keys">Arrow keys move between marks · Enter opens the run details</span>
 </div>
 <p id="validation-count" class="n4c-count" role="status">{{ anchored_catalog | length }} methods</p>
@@ -58,15 +46,22 @@
 <thead>
 <tr><th scope="col" rowspan="2" class="n4-validation-method">Method</th><th scope="col" rowspan="2" class="n4c-verdict-col">Verdict</th><th scope="col" rowspan="2">In-n4a SDK</th>
 {% for group in anchored_columns %}<th scope="colgroup" colspan="{{ group.columns | length }}" class="n4c-group-start" data-group="{{ group.key }}">{{ group.label }}</th>{% endfor %}</tr>
-<tr>{% for group in anchored_columns %}{% for column in group.columns %}<th scope="col" data-group="{{ group.key }}"{% if loop.first %} class="n4c-group-start"{% endif %}><span class="n4c-colhead" title="{{ column.name | e }}">{% if column.icon %}<img class="n4mc-lang" src="{{ pathto('_static/comparison-ui/method-languages/' ~ column.icon ~ '.svg', 1) }}" alt="" width="13" height="13">{% endif %}<abbr title="{{ column.name | e }}">{{ column.short }}</abbr></span></th>{% endfor %}{% endfor %}</tr>
+<tr>{% for group in anchored_columns %}{% for column in group.columns %}<th scope="col" data-group="{{ group.key }}" data-backends="{{ column.backends }}"{% if loop.first %} class="n4c-group-start"{% endif %}><span class="n4c-colhead" title="{{ column.name | e }}">{% if column.icon %}<img class="n4mc-lang" src="{{ pathto('_static/comparison-ui/method-languages/' ~ column.icon ~ '.svg', 1) }}" alt="" width="13" height="13">{% endif %}<abbr title="{{ column.name | e }}">{{ column.short }}</abbr></span></th>{% endfor %}{% endfor %}</tr>
 </thead>
 {% for family in anchored_families %}<tbody data-category="{{ family.key | e }}">
 <tr class="n4-validation-group" style="--n4mc-accent:{{ family.accent }}"><th scope="rowgroup" colspan="{{ 3 + width }}"><i class="n4mc-cat-bar" aria-hidden="true"></i>{{ family.label | e }} <small>{{ family.methods | length }} methods</small></th></tr>
-{% for row in family.methods %}<tr data-status="{{ row.status }}" data-method="{{ row.id | e }}" id="{{ row.id | e }}" data-search="{{ (row.id ~ ' ' ~ row.name ~ ' ' ~ row.family ~ ' ' ~ row.family_label ~ ' ' ~ row.identity.fq_name) | lower | e }}">
+{% for row in family.methods %}{% set ref = row.reference_display %}<tr data-status="{{ row.status }}" data-method="{{ row.id | e }}" id="{{ row.id | e }}" {{ filters.item_data(row) }}
+  data-search="{{ (row.id ~ ' ' ~ row.name ~ ' ' ~ row.family ~ ' ' ~ row.family_label ~ ' ' ~ row.identity.fq_name ~ ' ' ~ (ref.full if ref else 'original')) | lower | e }}">
 <th scope="row"><a href="{{ row.documentation | e }}">{{ row.name | e }}</a><small>{{ row.identity.package | e }}{% if row.identity.package %}.{% endif %}{{ row.identity.name | e }}</small></th>
 <td class="n4c-verdict-col"><span class="n4c-badge is-{{ row.status }} is-compact"><span aria-hidden="true">{{ marks[row.status] }}</span> {{ labels[row.status] }}</span></td>
 <td><a data-runs href="{{ row.details | e }}">{% if row.sdk_hosts %}{{ row.sdk_hosts }} SDKs · {{ row.sdk_parity.get('pass', 0) }} passed{% else %}{{ row.pending.sdk|default("Runs") }}{% endif %}</a></td>
-{% for group in anchored_columns %}{% for column in group.columns %}<td data-group="{{ group.key }}"{% if loop.first %} class="n4c-group-start"{% endif %}><span class="n4c-pair">{% for mode, mode_label in (('cli', 'CLI'), ('sdk', 'n4a')) if mode == 'cli' or (sdk_campaign and column.key in ['primary', 'secondary']) %}{% set cell = row.matrix.get(mode, {}).get(column.key) %}{% set status = cell.status if cell else ('pending' if row.pending and row.pending.get(mode) else 'unmeasured') %}<span class="n4-validation-led is-{{ styles[status] }}" role="img" tabindex="-1" aria-label="{{ mode_label }} · {{ column.name | e }} · {{ labels[status] }}"{% if cell %} data-measurement="{{ mode }}/{{ column.key | e }}"{% endif %}><span aria-hidden="true">{{ marks[status] }}</span></span>{% endfor %}</span></td>{% endfor %}{% endfor %}
+{% for group in anchored_columns %}{% for column in group.columns %}{% set note = none %}{% set measurement = none %}
+{%- if column.sdk %}{% set entry = (row.sdk_matrix or {}).get(column.sdk, {}) %}
+  {%- if column.key == 'primary' %}{% set status = entry.primary or ('pending' if row.pending and row.pending.get('sdk') else 'none') %}{% if entry.primary %}{% set measurement = 'sdk/primary' %}{% elif status == 'none' %}{% set note = 'The primary reference does not run in this SDK.' %}{% endif %}
+  {%- else %}{% set runs = entry.runs %}{% set status = runs.status if runs else 'unmeasured' %}{% if runs %}{% set note = runs.passed ~ ' of ' ~ runs.total ~ ' in-n4a runs reproduce the direct portable C++ output.' %}{% endif %}{% endif %}
+{%- else %}{% set cell = row.matrix.get(column.mode, {}).get(column.key) %}{% set status = cell.status if cell else ('pending' if row.pending and row.pending.get(column.mode) else 'unmeasured') %}{% if cell %}{% set measurement = column.mode ~ '/' ~ column.key %}{% endif %}{% endif -%}
+<td{% if loop.first %} class="n4c-group-start"{% endif %}><span class="n4c-pair"><span class="n4-validation-led is-{{ styles[status] }}" role="img" tabindex="-1" aria-label="{{ (column.name if column.name.startswith(('CLI', 'n4a')) else 'CLI · ' ~ column.name) | e }} · {{ labels[status] }}"{% if measurement %} data-measurement="{{ measurement | e }}"{% endif %}{% if note %} data-note="{{ note | e }}"{% endif %}><span aria-hidden="true">{{ marks[status] }}</span></span></span></td>{% endfor %}{% endfor %}
 </tr>{% endfor %}</tbody>{% endfor %}
+<tbody data-flat hidden></tbody>
 </table></div>
 <div id="validation-tooltip" class="n4-validation-tooltip n4c-tip" role="tooltip" hidden></div>

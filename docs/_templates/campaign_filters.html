@@ -1,0 +1,80 @@
+{#- Shared filters of the catalogue and the matrix: same controls, order, labels and URL state. -#}
+{% set verdict_labels = {'pass': 'Pass', 'pass-documented': 'Pass with witnessed discrepancy', 'insufficient-evidence': 'Insufficient evidence', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'pending-requalification': 'Pending requalification'} %}
+{% set verdict_marks = {'pass': '✓', 'pass-documented': '✓', 'insufficient-evidence': '–', 'warning': '!', 'fail': '×', 'gap': '–', 'pending-requalification': '…'} %}
+{% set verdict_order = ('pass', 'pass-documented', 'insufficient-evidence', 'warning', 'fail', 'gap', 'pending-requalification') %}
+
+{% macro reference_kind(method) -%}
+{{ 'external' if method.reference and not (sdk_campaign and method.original) else ('original' if method.original else 'pending') }}
+{%- endmacro %}
+
+{#- Sort and filter keys, identical on a catalogue card and a matrix row. -#}
+{% macro item_data(method) -%}
+data-name="{{ method.name | lower | e }}" data-family="{{ method.family | e }}" data-verdict="{{ method.status }}" data-reference="{{ reference_kind(method) }}"
+    data-speed-cli="{{ method.scores.cli.speed_ratio if method.scores.cli.speed_ratio is not none else '' }}"
+    data-speed-sdk="{{ method.scores.sdk.operator_speed_ratio | default(method.scores.sdk.speed_ratio or '') }}"
+    data-sdk-clock="{{ 'operator' if method.scores.sdk.operator_speed_ratio is defined else 'pipeline' }}"
+    data-diff-cli="{{ method.scores.cli.relative_value if method.scores.cli.relative_value is not none else (method.scores.cli.delta_value if method.scores.cli.delta_value is not none else '') }}"
+    data-diff-sdk="{{ method.scores.sdk.relative_value if method.scores.sdk.relative_value is not none else (method.scores.sdk.delta_value if method.scores.sdk.delta_value is not none else '') }}"
+{%- endmacro %}
+
+{% macro chip(value, label, count=none, accent=none, mark=none, icon=none, pressed=false, kind=none) -%}
+<button type="button" class="n4mc-cat{% if kind %} is-{{ kind }}{% endif %}" data-value="{{ value | e }}" aria-pressed="{{ 'true' if pressed else 'false' }}"{% if accent %} style="--n4mc-accent:{{ accent }}"{% endif %}>
+{%- if mark %}<span class="n4c-chip-mark" aria-hidden="true">{{ mark }}</span>{% elif icon %}<img class="n4mc-lang" src="{{ pathto('_static/comparison-ui/method-languages/' ~ icon ~ '.svg', 1) }}" alt="" width="13" height="13">{% elif accent %}<i class="n4mc-cat-dot" aria-hidden="true"></i>{% endif %}{{ label | e }}{% if count is not none %} <span class="n4mc-cat-count">{{ count }}</span>{% endif %}</button>
+{%- endmacro %}
+
+{% macro row(prefix, key, label) -%}
+<div class="n4c-filters n4c-filter-row" id="{{ prefix }}-{{ key }}" data-filter="{{ key }}"{% if key == 'backend' %} data-filter-scope="columns"{% endif %} role="group" aria-labelledby="{{ prefix }}-{{ key }}-label">
+  <span class="n4c-filter-label" id="{{ prefix }}-{{ key }}-label">{{ label }}</span>
+  {{ caller() }}
+</div>
+{%- endmacro %}
+
+{#- prefix names the element ids; columns adds the matrix backend group. -#}
+{% macro filter_panel(prefix, cards, families, search_id, columns=none) %}
+{% set statuses = cards | map(attribute='status') | list %}
+{% set originals = cards | selectattr('original') | list | length if sdk_campaign else cards | selectattr('original') | rejectattr('reference') | list | length %}
+{% set referenced = cards | length - originals if sdk_campaign else cards | selectattr('reference') | list | length %}
+{% set pending_references = cards | length - referenced - originals %}
+<div class="n4c-filter-panel" id="{{ prefix }}-filters" data-campaign-filters>
+<div class="n4c-toolbar" role="search" aria-label="Filter methods">
+  <label class="n4c-search"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.9 3.9"/></svg><span class="n4c-sr">Search methods</span>
+    <input type="search" id="{{ search_id }}" placeholder="Search {{ cards | length }} methods, n4m names or references — press /" autocomplete="off"></label>
+  <div class="n4c-sort-controls">
+    <label>Sort <select id="{{ prefix }}-sort" aria-label="Sort" data-sort>
+      <option value="name">Name</option><option value="verdict">Verdict</option>
+      <option value="speed-cli">CLI time ratio</option><option value="speed-sdk">n4a time ratio</option>
+      <option value="diff-cli">CLI difference</option><option value="diff-sdk">n4a difference</option>
+    </select></label>
+    <div class="n4c-segmented" id="{{ prefix }}-direction" role="group" aria-label="Sort direction" data-direction>
+      <button type="button" data-value="asc" aria-pressed="true"><span aria-hidden="true">↑</span> Ascending</button>
+      <button type="button" data-value="desc" aria-pressed="false"><span aria-hidden="true">↓</span> Descending</button>
+    </div>
+    <button type="button" class="n4c-icon-button" id="{{ prefix }}-group" data-grouping aria-label="Group by method family" aria-pressed="true" title="Group by method family">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 4h6m-6 7h6m-4-4h12M5 14h12M5 17h12"/></svg>
+    </button>
+  </div>
+  <button type="button" class="n4c-reset" id="{{ prefix }}-reset" data-reset hidden>Reset filters</button>
+</div>
+<div class="n4c-filter-rows">
+  {% call row(prefix, 'family', 'Family') %}
+  {{ chip('', 'All families', cards | length, pressed=true) }}
+  {% for family in families %}{{ chip(family.key, family.label, family.methods | length, accent=family.accent) }}{% endfor %}
+  {% endcall %}
+  {% call row(prefix, 'verdict', 'Verdict') %}
+  {{ chip('', 'All verdicts', cards | length, pressed=true) }}
+  {% for key in verdict_order %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}{{ chip(key, verdict_labels[key], count, mark=verdict_marks[key], kind=key) }}{% endif %}{% endfor %}
+  {% endcall %}
+  {% call row(prefix, 'reference', 'Reference') %}
+  {{ chip('', 'Any reference', cards | length, pressed=true) }}
+  {% if referenced %}{{ chip('external', 'Primary reference', referenced) }}{% endif %}
+  {% if originals %}{{ chip('original', 'Original (no external reference)', originals) }}{% endif %}
+  {% if pending_references %}{{ chip('pending', 'Reference pending', pending_references) }}{% endif %}
+  {% endcall %}
+  {% if columns %}{% call row(prefix, 'backend', 'Backend') %}
+  {{ chip('', 'All backends', pressed=true) }}
+  {% set seen = [] %}{% for group in columns %}{% for key, label in group.backends or () %}{% if key not in seen %}{% set _ = seen.append(key) %}
+  {{ chip(key, label, icon=key if key in ('rust', 'python', 'r', 'wasm', 'octave') else none, accent=none if key in ('rust', 'python', 'r', 'wasm', 'octave') else '#475569') }}{% endif %}{% endfor %}{% endfor %}
+  {% endcall %}{% endif %}
+</div>
+</div>
+{% endmacro %}

@@ -111,6 +111,16 @@ COLUMN_ICONS = {
     "rust_linked": "rust",
     "rust_dynamic": "rust",
 }
+# Presentation only: the matrix filters its columns by execution backend.
+COLUMN_BACKENDS = {
+    "python": "python",
+    "r": "r",
+    "js_wasm": "wasm",
+    "octave": "octave",
+    "rust_linked": "rust",
+    "rust_dynamic": "rust",
+}
+SDK_SHORT = {"rust": "Rust", "python": "Py", "r": "R", "wasm": "WASM", "octave": "Oct"}
 LANGUAGE_ICONS = {
     "python": "python",
     "r": "r",
@@ -812,28 +822,62 @@ def matrix_columns(catalog):
         for column in mode
     }
     names = {key: (short, name) for key, short, name in COLUMNS}
+    # The SDK cohort shows the primary reference per execution backend: CLI and each in-n4a SDK.
+    sdk = any("sdk_matrix" in card for card in catalog)
 
-    def column(key, short, name):
+    def column(key, short, name, mode="cli", build=None):
         route = key.split("/", 1)[0]
-        return {"key": key, "short": short, "name": name, "icon": COLUMN_ICONS.get(route)}
+        backend = COLUMN_BACKENDS.get(route, "cli")
+        return {"key": key, "short": short, "name": name, "icon": COLUMN_ICONS.get(route), "mode": mode,
+                "backends": f"{backend} {build}" if build else backend}
 
-    groups = [{
+    def sdk_column(key, sdk_key, name):
+        return {"key": key, "sdk": sdk_key, "short": SDK_SHORT[sdk_key], "name": name,
+                "icon": sdk_key, "backends": sdk_key}
+
+    groups = []
+    if sdk:
+        sdks = " ".join(SDK_NAMES)
+        groups += [
+            {"key": "reference", "label": "Primary reference",
+             "backends": [("cli", "CLI"), *SDK_NAMES.items()],
+             "columns": [
+                 column("primary", "CLI", "CLI · portable C++ versus the primary reference (verdict)"),
+                 *(sdk_column("primary", key, f"n4a · {name} SDK versus the primary reference in the same SDK (verdict)")
+                   for key, name in SDK_NAMES.items()),
+             ]},
+            {"key": "n4a", "label": "In-n4a runs vs direct C++",
+             "columns": [
+                 sdk_column("runs", key, f"n4a · the {name} SDK pipeline reproduces direct portable C++")
+                 for key, name in SDK_NAMES.items()
+             ]},
+            {"key": "secondary", "label": "Secondary references",
+             "columns": [
+                 column("secondary", "CLI", "CLI · secondary references versus portable C++ (no verdict)"),
+                 {**column("secondary", "n4a", "n4a · secondary references in their own SDK (no verdict)", "sdk"),
+                  "backends": sdks},
+             ]},
+        ]
+    groups.append({
         "key": "portable",
         "label": "Portable build",
+        "backends": [] if sdk else [("cli", "CLI"), *((COLUMN_BACKENDS[route], SDK_NAMES[COLUMN_BACKENDS[route]])
+                                                     for route in ("rust_linked", "python", "r", "js_wasm", "octave"))],
         "columns": [
             column(key, short, name)
             for key, short, name in COLUMNS
-            if key not in PROFILE_GROUPS
+            if key not in PROFILE_GROUPS and not (sdk and key in {"primary", "secondary"})
         ],
-    }]
+    })
     for build, _, build_name in PROFILES:
-        columns = [column(build, "C++", build_name)]
+        columns = [column(build, "C++", build_name, build=build)]
         for route, _, _ in BINDING_VALIDATION_ROUTES:
             key = f"{route}/{build}"
             if key in measured:
                 short, name = names[route]
-                columns.append(column(key, short, f"{name} · {PROFILE_GROUPS[build]}"))
-        groups.append({"key": build, "label": PROFILE_GROUPS[build], "columns": columns})
+                columns.append(column(key, short, f"{name} · {PROFILE_GROUPS[build]}", build=build))
+        groups.append({"key": build, "label": PROFILE_GROUPS[build], "columns": columns,
+                       "backends": [(build, PROFILE_GROUPS[build])]})
     return groups
 
 
@@ -1052,6 +1096,36 @@ def _matrix_cells(rows, cases):
                 "status": "executed",
                 "description": "\n".join([NATIVE_CELL, *descriptions]),
             }
+    return result
+
+
+def _sdk_matrix(rows, hosts):
+    """Per SDK, the in-n4a primary comparison and the n4a run against direct portable C++."""
+    primary = defaultdict(set)
+    for row in rows:
+        if row["mode"] == "sdk" and row["relation"] == reference_model.PRIMARY:
+            native = next(run for run in (row["left"], row["right"]) if run.get("role") == "native")
+            primary[native["language"].lower()].add(row["status"])
+    keys = {name: key for key, name in SDK_NAMES.items()}
+    parity = defaultdict(Counter)
+    for cell in hosts:
+        parity[keys[cell["sdk"]]][cell["parity"]] += 1
+    result = {}
+    for sdk in SDK_NAMES:
+        entry = {}
+        if primary[sdk]:
+            entry["primary"] = next(
+                state for state in ("fail", reference_model.PENDING, "warning", "pass", "measured")
+                if state in primary[sdk]
+            )
+        if parity[sdk]:
+            passed, total = parity[sdk]["pass"], sum(parity[sdk].values())
+            entry["runs"] = {
+                "status": "pass" if passed == total else "fail" if parity[sdk]["fail"] else "warning",
+                "passed": passed,
+                "total": total,
+            }
+        result[sdk] = entry
     return result
 
 
@@ -1370,7 +1444,8 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             **({"headline": headline, "sdk_name": SDK_NAMES[headline["sdk"]] if headline else None,
                 "cli_only": [r["reference_id"] for r in comparators if r["sdk"] == "cli-only"],
                 "sdk_parity": Counter(cell["parity"] for cell in cohort[identifier]["hosts"]),
-                "sdk_hosts": len({cell["sdk"] for cell in cohort[identifier]["hosts"]})} if cohort else {}),
+                "sdk_hosts": len({cell["sdk"] for cell in cohort[identifier]["hosts"]}),
+                "sdk_matrix": _sdk_matrix(rows, cohort[identifier]["hosts"])} if cohort else {}),
             "timing_review": (
                 "matched" if cohort else "sampled" if matched_review or identifier.startswith("augmentation.") else "historical"
             ),

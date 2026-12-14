@@ -1,66 +1,130 @@
 (() => {
     const table = document.querySelector(".n4-validation-matrix");
     if (!table) return;
-    const query = document.querySelector("#validation-search");
-    const categoryGroup = document.querySelector("#validation-category");
-    const statusGroup = document.querySelector("#validation-status");
+    const panel = document.getElementById("validation-filters");
     const counter = document.querySelector("#validation-count");
-    const columnsGroup = document.querySelector("#validation-columns");
-    const control = group => group?.matches("select") ? group : group && window.n4cButtonFilter(group);
-    const category = control(categoryGroup);
-    const status = control(statusGroup);
-    const columns = control(columnsGroup);
-    const groups = Array.from(table.tBodies, body => ({ body, rows: Array.from(body.querySelectorAll("tr[data-status]")) }));
-    function showColumns() {
-        if (!columns) return;
-        const span = table.querySelectorAll("thead tr:last-child th").length;
-        let shown = 0;
-        for (const cell of table.querySelectorAll("[data-group]")) {
-            cell.hidden = Boolean(columns.value) && cell.dataset.group !== columns.value;
-            if (!cell.hidden && cell.closest("thead tr:last-child")) shown++;
-        }
-        for (const header of table.querySelectorAll(".n4-validation-group th")) {
-            header.colSpan = table.tHead.rows[0].querySelectorAll('th[rowspan]').length + (columns.value ? shown : span);
-        }
-    }
-    function filter() {
-        const terms = query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
-        let count = 0;
-        for (const { body, rows } of groups) {
-            let shown = 0;
-            const group = !category.value || category.value === body.dataset.category;
-            for (const row of rows) {
-                const verdicts = [row.dataset.status, row.dataset.sdkStatus];
-                row.hidden = !group || (status.value && !verdicts.includes(status.value))
-                    || !terms.every(term => row.dataset.search.toLowerCase().includes(term));
-                if (!row.hidden) shown++;
+    // `reveal` clears the filters that hide a targeted row; `columnsChanged` follows column visibility.
+    let reveal;
+    const columnsChanged = new EventTarget();
+    if (panel) {
+        const groups = Array.from(table.querySelectorAll("tbody[data-category]"), body => ({
+            body,
+            rows: Array.from(body.querySelectorAll("tr[data-method]")),
+        }));
+        const rows = groups.flatMap(group => group.rows);
+        const flat = table.querySelector("tbody[data-flat]");
+        const leading = table.tHead.rows[0].querySelectorAll("th[rowspan]").length;
+        const headers = Array.from(table.tHead.rows[1].cells);
+        const spans = Array.from(table.tHead.rows[0].querySelectorAll("th[data-group]"));
+        let backend = "";
+        function showColumns() {
+            const value = view.filters.backend?.value || "";
+            if (value === backend) return;
+            backend = value;
+            const hidden = headers.map(cell => Boolean(value) && !cell.dataset.backends.split(" ").includes(value));
+            headers.forEach((cell, index) => { cell.hidden = hidden[index]; });
+            for (const span of spans) {
+                const shown = headers.filter((cell, index) => cell.dataset.group === span.dataset.group && !hidden[index]).length;
+                span.hidden = shown === 0;
+                span.colSpan = Math.max(shown, 1);
             }
-            body.hidden = shown === 0;
-            count += shown;
+            for (const row of rows) {
+                for (let index = 0; index < headers.length; index++) row.cells[leading + index].hidden = hidden[index];
+            }
+            const width = leading + hidden.filter(value => !value).length;
+            for (const header of table.querySelectorAll(".n4-validation-group th")) header.colSpan = width;
+            columnsChanged.dispatchEvent(new Event("change"));
         }
-        counter.textContent = `${count} ${count === 1 ? "method" : "methods"}`;
-        table.dispatchEvent(new Event("filtered"));
+        function render() {
+            let count = 0;
+            const grouped = view.grouped;
+            for (const { body, rows: members } of groups) {
+                let shown = 0;
+                for (const row of members) {
+                    row.hidden = !view.matches(row);
+                    if (!row.hidden) shown++;
+                }
+                if (grouped) body.append(...[...members].sort(view.compare));
+                body.hidden = !grouped || shown === 0;
+                count += shown;
+            }
+            flat.hidden = grouped || count === 0;
+            if (!grouped) flat.append(...[...rows].sort(view.compare));
+            counter.textContent = `${count} ${count === 1 ? "method" : "methods"}`;
+            showColumns();
+            table.dispatchEvent(new Event("filtered"));
+        }
+        const view = window.n4cCampaignFilters(panel, render);
+        reveal = () => view.clear();
+        render();
+    } else {
+        legacyFilters();
     }
-    query.addEventListener("input", filter);
-    categoryGroup.addEventListener("change", filter);
-    statusGroup.addEventListener("change", filter);
-    columnsGroup?.addEventListener("change", showColumns);
     // A link such as validation.html#method.id selects that method's row.
     function target() {
         const id = decodeURIComponent(location.hash.slice(1));
         const row = id && Array.from(table.querySelectorAll("tr[data-method]")).find(tr => tr.dataset.method === id);
         if (!row) return;
-        if (row.hidden) {
-            query.value = "";
-            category.value = "";
-            status.value = "";
-            filter();
-        }
+        if (row.hidden || row.closest("tbody").hidden) reveal?.();
         row.scrollIntoView({ block: "center" });
         row.querySelector("th a")?.focus({ preventScroll: true });
     }
     addEventListener("hashchange", target);
     target();
+
+    // Select-based filters of the inventory pages without a reference campaign.
+    function legacyFilters() {
+        const query = document.querySelector("#validation-search");
+        const categoryGroup = document.querySelector("#validation-category");
+        const statusGroup = document.querySelector("#validation-status");
+        const counter = document.querySelector("#validation-count");
+        const columnsGroup = document.querySelector("#validation-columns");
+        const control = group => group?.matches("select") ? group : group && window.n4cButtonFilter(group);
+        const category = control(categoryGroup);
+        const status = control(statusGroup);
+        const columns = control(columnsGroup);
+        const groups = Array.from(table.tBodies, body => ({ body, rows: Array.from(body.querySelectorAll("tr[data-status]")) }));
+        function showColumns() {
+            if (!columns) return;
+            const span = table.querySelectorAll("thead tr:last-child th").length;
+            let shown = 0;
+            for (const cell of table.querySelectorAll("[data-group]")) {
+                cell.hidden = Boolean(columns.value) && cell.dataset.group !== columns.value;
+                if (!cell.hidden && cell.closest("thead tr:last-child")) shown++;
+            }
+            for (const header of table.querySelectorAll(".n4-validation-group th")) {
+                header.colSpan = table.tHead.rows[0].querySelectorAll('th[rowspan]').length + (columns.value ? shown : span);
+            }
+        }
+        function filter() {
+            const terms = query.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+            let count = 0;
+            for (const { body, rows } of groups) {
+                let shown = 0;
+                const group = !category.value || category.value === body.dataset.category;
+                for (const row of rows) {
+                    const verdicts = [row.dataset.status, row.dataset.sdkStatus];
+                    row.hidden = !group || (status.value && !verdicts.includes(status.value))
+                        || !terms.every(term => row.dataset.search.toLowerCase().includes(term));
+                    if (!row.hidden) shown++;
+                }
+                body.hidden = shown === 0;
+                count += shown;
+            }
+            counter.textContent = `${count} ${count === 1 ? "method" : "methods"}`;
+            table.dispatchEvent(new Event("filtered"));
+        }
+        query.addEventListener("input", filter);
+        categoryGroup.addEventListener("change", filter);
+        statusGroup.addEventListener("change", filter);
+        columnsGroup?.addEventListener("change", showColumns);
+        reveal = () => {
+            query.value = "";
+            category.value = "";
+            status.value = "";
+            filter();
+        };
+    }
 
     const tooltip = document.querySelector("#validation-tooltip");
     if (tooltip) {
@@ -96,7 +160,7 @@
             clearTimeout(dismiss);
             if (active === cell) return;
             if (!cell.dataset.measurement) {
-                plain(cell, "No comparison is recorded for this column in this mode.");
+                plain(cell, cell.dataset.note || "No comparison is recorded for this column in this mode.");
                 return;
             }
             hide();
@@ -198,7 +262,7 @@
             if (current) current.tabIndex = 0;
         };
         table.addEventListener("filtered", resetRoving);
-        columnsGroup?.addEventListener("change", resetRoving);
+        columnsChanged.addEventListener("change", resetRoving);
         table.addEventListener("click", event => {
             const mark = event.target.closest(".n4-validation-led");
             if (mark) mark.focus();

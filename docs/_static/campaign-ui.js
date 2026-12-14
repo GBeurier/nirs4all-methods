@@ -125,3 +125,137 @@ window.n4cToggleFilter = group => {
     addEventListener("scroll", () => active && place(active), { passive: true, capture: true });
     addEventListener("resize", hide);
 })();
+
+/* Shared search, chip filters, sort and URL state of the catalogue and the matrix.
+ * The panel holds the controls; `update` runs after each change. Items carry the
+ * data-name, data-family, data-verdict, data-reference, data-speed-* and data-diff-*
+ * keys, and data-search for the free-text search. */
+window.n4cCampaignFilters = (panel, update) => {
+    const search = panel.querySelector('input[type="search"]');
+    const sort = panel.querySelector("[data-sort]");
+    const directions = [...panel.querySelectorAll("[data-direction] button[data-value]")];
+    const grouping = panel.querySelector("[data-grouping]");
+    const reset = panel.querySelector("[data-reset]");
+    const groups = [...panel.querySelectorAll("[data-filter]")];
+    const filters = Object.fromEntries(groups.map(group => [group.dataset.filter, window.n4cButtonFilter(group)]));
+    const itemFilters = groups.filter(group => group.dataset.filterScope !== "columns").map(group => group.dataset.filter);
+    const numeric = { "speed-cli": "speedCli", "speed-sdk": "speedSdk", "diff-cli": "diffCli", "diff-sdk": "diffSdk" };
+    const verdictOrder = { fail: 0, warning: 1, gap: 2, "pending-requalification": 2,
+        "insufficient-evidence": 2, "pass-documented": 3, pass: 4 };
+    // Time ratios read best from the largest; every other order starts ascending.
+    const defaultDescending = () => sort.value.startsWith("speed-");
+    let descending = false;
+    let grouped = true;
+
+    function changed() {
+        return Boolean(search.value || Object.values(filters).some(filter => filter.value)
+            || sort.value !== "name" || descending !== defaultDescending() || !grouped);
+    }
+    function sync() {
+        for (const button of directions) {
+            button.setAttribute("aria-pressed", String((button.dataset.value === "desc") === descending));
+        }
+        grouping?.setAttribute("aria-pressed", String(grouped));
+        reset.hidden = !changed();
+    }
+    function remember() {
+        const url = new URL(location.href);
+        const entries = [["q", search.value.trim()],
+            ...Object.entries(filters).map(([key, filter]) => [key, filter.value]),
+            ["sort", sort.value === "name" ? "" : sort.value],
+            ["direction", descending === defaultDescending() ? "" : descending ? "desc" : "asc"],
+            ["group", grouped ? "" : "flat"]];
+        for (const [key, value] of entries) {
+            if (value) url.searchParams.set(key, value);
+            else url.searchParams.delete(key);
+        }
+        url.searchParams.delete("search");
+        if (url.href !== location.href) history.replaceState(null, "", url);
+    }
+    function apply() {
+        sync();
+        remember();
+        update();
+    }
+    function restore() {
+        const query = new URLSearchParams(location.search);
+        search.value = query.get("q") || query.get("search") || "";
+        for (const [key, filter] of Object.entries(filters)) filter.value = query.get(key) || "";
+        sort.value = query.get("sort") || "name";
+        if (!sort.value) sort.value = "name";
+        const direction = query.get("direction");
+        descending = direction ? direction === "desc" : defaultDescending();
+        grouped = query.get("group") !== "flat";
+    }
+    const view = {
+        filters,
+        search,
+        get grouped() { return grouped; },
+        matches(item) {
+            const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+            return itemFilters.every(key => !filters[key].value || item.dataset[key] === filters[key].value)
+                && terms.every(term => item.dataset.search.includes(term));
+        },
+        compare(a, b) {
+            const byName = a.dataset.name.localeCompare(b.dataset.name) || a.id.localeCompare(b.id);
+            const sign = descending ? -1 : 1;
+            if (sort.value === "verdict") {
+                return sign * (verdictOrder[a.dataset.verdict] - verdictOrder[b.dataset.verdict]) || byName;
+            }
+            const field = numeric[sort.value];
+            if (!field) return sign * byName;
+            const left = parseFloat(a.dataset[field]);
+            const right = parseFloat(b.dataset[field]);
+            const hasLeft = Number.isFinite(left);
+            const hasRight = Number.isFinite(right);
+            // Methods without a value stay last in both directions.
+            if (hasLeft !== hasRight) return hasLeft ? -1 : 1;
+            if (hasLeft && sort.value === "speed-sdk" && a.dataset.sdkClock !== b.dataset.sdkClock) {
+                return a.dataset.sdkClock === "operator" ? -1 : 1;
+            }
+            return hasLeft && left !== right ? sign * (left - right) : byName;
+        },
+        clear() {
+            search.value = "";
+            for (const filter of Object.values(filters)) filter.value = "";
+            sort.value = "name";
+            descending = false;
+            grouped = true;
+            apply();
+        },
+        refresh: apply,
+    };
+    search.addEventListener("input", apply);
+    for (const group of groups) group.addEventListener("change", apply);
+    sort.addEventListener("change", () => {
+        descending = defaultDescending();
+        apply();
+    });
+    for (const button of directions) {
+        button.addEventListener("click", () => {
+            descending = button.dataset.value === "desc";
+            apply();
+        });
+    }
+    grouping?.addEventListener("click", () => {
+        grouped = !grouped;
+        apply();
+    });
+    reset.addEventListener("click", () => {
+        view.clear();
+        search.focus();
+    });
+    document.addEventListener("keydown", event => {
+        const typing = event.target.closest?.("input, select, textarea, [contenteditable='true']");
+        if (event.key === "/" && !typing) {
+            event.preventDefault();
+            search.focus();
+        } else if (event.key === "Escape" && event.target === search && search.value) {
+            search.value = "";
+            apply();
+        }
+    });
+    restore();
+    sync();
+    return view;
+};

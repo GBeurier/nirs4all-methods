@@ -122,6 +122,136 @@ def check_dedicated_catalog(page, published):
     assert set(rows.evaluate_all("rows => rows.map(row => row.dataset.method)")) == method_ids
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    if page.locator("#validation-filters").count():
+        check_unified_filters(page, published, len(method_ids))
+
+
+def filter_groups(page, prefix):
+    """Labels and chip names of each filter group, in page order."""
+    return page.locator(f"#{prefix}-filters [data-filter]").evaluate_all(
+        """groups => groups.map(group => [
+            group.querySelector('.n4c-filter-label').textContent.trim(),
+            [...group.querySelectorAll('button[data-value]')].map(button => button.dataset.value),
+        ])"""
+    )
+
+
+def check_unified_filters(page, published, method_count):
+    """The catalogue and the matrix share chip filters, sort direction, reset and URL state."""
+    from playwright.sync_api import expect
+
+    page.goto(f"{published}/")
+    catalogue = filter_groups(page, "catalog")
+    assert [label for label, _ in catalogue] == ["Family", "Verdict", "Reference"]
+    # Only the sort order is a list box; every filter is a chip.
+    expect(page.get_by_role("combobox")).to_have_count(1)
+    cards = page.locator("#method-comparison article[data-algo]")
+    verdicts = page.get_by_role("group", name="Verdict", exact=True)
+    warnings = page.locator('#method-comparison article[data-verdict="warning"]').count()
+    warning = verdicts.get_by_role("button", name=f"Warning {warnings}")
+    warning.focus()
+    page.keyboard.press("Space")
+    expect(warning).to_have_attribute("aria-pressed", "true")
+    expect(verdicts.get_by_role("button", name=re.compile("^All verdicts"))).to_have_attribute("aria-pressed", "false")
+    expect(cards.filter(visible=True)).to_have_count(warnings)
+    expect(page).to_have_url(re.compile(r"[?&]verdict=warning(&|$)"))
+    page.keyboard.press("Enter")
+    expect(warning).to_have_attribute("aria-pressed", "false")
+    expect(cards.filter(visible=True)).to_have_count(method_count)
+    originals = page.locator('#method-comparison article[data-reference="original"]').count()
+    page.get_by_role("group", name="Reference", exact=True).get_by_role(
+        "button", name=re.compile(r"^Original")).click()
+    expect(cards.filter(visible=True)).to_have_count(originals)
+    reset = page.locator("#catalog-reset")
+    expect(reset).to_be_visible()
+    reset.click()
+    expect(reset).to_be_hidden()
+    expect(cards.filter(visible=True)).to_have_count(method_count)
+
+    # Time ratios start from the largest; the direction toggles and persists in the URL.
+    direction = page.get_by_role("group", name="Sort direction")
+    ascending = direction.get_by_role("button", name="Ascending")
+    descending = direction.get_by_role("button", name="Descending")
+    page.get_by_label("Sort", exact=True).select_option("speed-cli")
+    expect(descending).to_have_attribute("aria-pressed", "true")
+    ratios = """sections => sections.map(section =>
+        [...section.querySelectorAll('article[data-speed-cli]:not([data-speed-cli=""])')]
+            .map(card => Number(card.dataset.speedCli)))"""
+    for values in page.locator(".n4c-family").evaluate_all(ratios):
+        assert values == sorted(values, reverse=True)
+    ascending.click()
+    expect(ascending).to_have_attribute("aria-pressed", "true")
+    expect(descending).to_have_attribute("aria-pressed", "false")
+    for values in page.locator(".n4c-family").evaluate_all(ratios):
+        assert values == sorted(values)
+    for state in ("sort=speed-cli", "direction=asc"):
+        expect(page).to_have_url(re.compile(rf"[?&]{state}(&|$)"))
+    page.reload()
+    expect(ascending).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name="Group by method family").click()
+    page.get_by_label("Sort", exact=True).select_option("name")
+    descending.click()
+    names = page.locator("#catalog-flat article[data-algo]").evaluate_all("cards => cards.map(card => card.dataset.name)")
+    assert len(names) == method_count
+    assert page.evaluate("names => names.every((name, i) => !i || names[i - 1].localeCompare(name) >= 0)", names)
+    reset.click()
+    expect(page.locator("#catalog-flat")).to_be_hidden()
+
+    # The matrix has the same groups, chips and controls, plus the backend columns.
+    page.goto(f"{published}/validation.html")
+    matrix = filter_groups(page, "validation")
+    assert matrix[:3] == catalogue
+    assert matrix[3][0] == "Backend"
+    assert {"cli", "rust", "python", "r", "wasm", "octave"} <= set(matrix[3][1])
+    expect(page.get_by_role("combobox")).to_have_count(1)
+    table = page.get_by_role("table", name="Method validation matrix")
+    for group in ("Primary reference", "In-n4a runs vs direct C++"):
+        expect(table.get_by_role("columnheader", name=group, exact=True)).to_be_visible()
+    sdk_names = ["Rust/Core", "Python", "R", "WASM", "Octave"]
+    for name in sdk_names:
+        expect(table.locator(f'thead abbr[title^="n4a · {name} SDK versus"]')).to_have_count(1)
+        expect(table.locator(f'thead abbr[title^="n4a · the {name} SDK pipeline"]')).to_have_count(1)
+    # Each method shows its in-n4a run in every SDK, and its reference only in the SDK that hosts it.
+    runs = table.locator('tbody [aria-label^="n4a · the "]')
+    expect(runs).to_have_count(5 * method_count)
+    airpls = table.locator('tr[data-method="preprocessing.baselines.airpls"]')
+    expect(airpls.locator('[aria-label^="n4a · Octave SDK versus"]')).to_have_attribute("data-measurement", "sdk/primary")
+    expect(airpls.locator('[aria-label^="n4a · Python SDK versus"]')).to_have_attribute(
+        "aria-label", re.compile("No reference in this SDK$"))
+    expect(airpls.locator('[aria-label^="n4a · the Octave SDK pipeline"]')).to_have_attribute(
+        "aria-label", re.compile("Pass$"))
+    airpls.locator('[aria-label^="n4a · the Octave SDK pipeline"]').hover()
+    expect(page.locator("#validation-tooltip")).to_contain_text("reproduce the direct portable C++ output")
+
+    backends = page.get_by_role("group", name="Backend", exact=True)
+    backends.get_by_role("button", name="Python", exact=True).click()
+    expect(table.locator('thead th[data-backends="cli blas-on"]')).to_be_hidden()
+    expect(table.locator('thead th[data-backends="python"]').first).to_be_visible()
+    expect(table.get_by_role("columnheader", name="Primary reference", exact=True)).to_have_attribute("colspan", "1")
+    visible = table.locator("thead tr:last-child th:visible").count()
+    assert airpls.locator("td:visible").count() == 2 + visible
+    page.get_by_role("group", name="Verdict", exact=True).get_by_role("button", name=re.compile("^Warning")).click()
+    expect(table.locator("tr[data-method]:visible")).to_have_count(warnings)
+    page.reload()
+    expect(backends.get_by_role("button", name="Python", exact=True)).to_have_attribute("aria-pressed", "true")
+    expect(table.locator("tr[data-method]:visible")).to_have_count(warnings)
+    page.locator("#validation-reset").click()
+    expect(table.locator("tr[data-method]:visible")).to_have_count(method_count)
+    expect(table.locator('thead th[data-backends="cli blas-on"]')).to_be_visible()
+
+    page.get_by_role("button", name="Group by method family").click()
+    page.get_by_label("Sort", exact=True).select_option("verdict")
+    flat = table.locator("tbody[data-flat] tr[data-method]")
+    expect(flat).to_have_count(method_count)
+    first = flat.evaluate_all("rows => rows.map(row => row.dataset.verdict)")
+    assert first[:warnings] == ["warning"] * warnings
+    page.get_by_role("group", name="Sort direction").get_by_role("button", name="Descending").click()
+    last = flat.evaluate_all("rows => rows.map(row => row.dataset.verdict)")
+    assert last[-warnings:] == ["warning"] * warnings
+    for state in ("sort=verdict", "direction=desc", "group=flat"):
+        expect(page).to_have_url(re.compile(rf"[?&]{state}(&|$)"))
+    page.locator("#validation-reset").click()
 
 
 def check_campaign_pages(page, published):
