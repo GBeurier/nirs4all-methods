@@ -130,7 +130,9 @@ filters.x_outlier:
     The default Mahalanobis rule compares the covariance-adjusted distance with a chi-square-derived limit.
     The robust version estimates a high-coverage low-spread subset. PCA residual and leverage modes flag
     reconstruction error or unusual score positions. Isolation forests score ease of isolation, and LOF
-    compares local densities.
+    compares local densities. LOF includes ties at the k-distance by default (Breunig et al. 2000).
+    Coincident rows can have infinite density. Two such densities give a ratio of one.
+    An infinite LOF exceeds every finite threshold.
   mathematics: >-
     With fitted mean $\mu$ and covariance $S$, the ordinary Mahalanobis statistic is $d=\sqrt{(x-\mu)^\top
     S^{-1}(x-\mu)}$ for spectrum $x$. Its default cutoff is the square root of the 97.5th percentile of
@@ -138,7 +140,10 @@ filters.x_outlier:
     squared distances. Forest and LOF defaults estimate an upper-tail cutoff from the requested contamination.
   quantitative: true
   parameters:
-    preset: "For robust Mahalanobis replay, sklearn_1_9 sets population refit scatter and robustbase_0_99 uses a sample divisor with finite-sample correction."
+    lof_neighbourhood: Include all observations at the k-distance or exactly k nearest neighbours.
+    lof_n_neighbors: Number of neighbours before including ties, capped at the training size minus one.
+    lof_density_offset: Nonnegative offset added to the mean reachability distance before inversion.
+    preset: "For LOF, sklearn_1_9 selects exactly k neighbours and an offset of 1e-10. For robust Mahalanobis replay, sklearn_1_9 sets population refit scatter and robustbase_0_99 uses a sample divisor with finite-sample correction."
     threshold: Detector-specific cutoff on the selected outlier statistic.
     n_components: Retained rank for PCA residual or leverage detection. Mahalanobis modes reduce wide inputs to calibration PCA scores when their dimension exceeds the effective cap, which also depends on the row count.
     contamination: Expected outlying fraction used to establish a score cutoff where supported.

@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from n4m._errors import N4MError
 from n4m.domain_adaptation.metrics import transfer_metrics
-from n4m.roles import Randomization, TransferMetrics, XOutlierFilter
+from n4m.roles import LocalDensity, Randomization, TransferMetrics, XOutlierFilter
 
 
 def test_transfer_metrics_pairing_and_domain():
@@ -60,5 +60,10 @@ def test_outlier_masks_and_record_validation():
     np.testing.assert_array_equal(forest.fit(x).get_mask(x), [True, True, True, False])
 
     x = np.r_[np.zeros(23), 10.0][:, None]
-    lof = XOutlierFilter(method="lof", threshold=1.5)
+    paper = LocalDensity(neighbourhood="k_distance", n_neighbors=20).run(x)
+    np.testing.assert_array_equal(paper["lof_values"].ravel(), np.ones(23))
+    assert paper["lof_status"][-1] == 4  # Infinite LOF is omitted from the finite values.
+    lof = XOutlierFilter(method="lof", threshold=2e11)
     np.testing.assert_array_equal(lof.fit(x).get_mask(x.copy()), x.ravel() == 0)
+    stock = XOutlierFilter(method="lof", threshold=2e11, preset="sklearn_1_9")
+    assert stock.fit(x).get_mask(x).all()

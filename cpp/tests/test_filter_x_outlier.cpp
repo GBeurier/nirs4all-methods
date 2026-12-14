@@ -213,15 +213,19 @@ void test_x_outlier_lof_duplicate_training_rows() {
     std::vector<double> X(24, 0.0);
     X.back() = 10.0;
     auto view = make_rowmajor_view(X.data(), 24, 1);
-    n4m_filter_x_outlier_handle_t* h = nullptr;
-    N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_create(
-        &h, METHOD_LOF, 1, 1.5, 0, 0.1, 42, 100, 256) == N4M_OK);
-    N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_fit(h, view) == N4M_OK);
-    std::uint8_t mask[24]{};
-    N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_apply(h, view, mask, nullptr) == N4M_OK);
-    for (int i = 0; i < 23; ++i) N4M_TEST_REQUIRE(mask[i] == 1);
-    N4M_TEST_REQUIRE(mask[23] == 0);
-    n4m_outlier_detection_x_outlier_destroy(h);
+    // diagnostics.local_density on these rows gives exactly one for the
+    // duplicates and positive infinity for the isolated observation.
+    for (double cutoff : {1.0, std::nextafter(1.0, 2.0), 2e11}) {
+        n4m_filter_x_outlier_handle_t* h = nullptr;
+        N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_create(
+            &h, METHOD_LOF, 1, cutoff, 0, 0.1, 42, 100, 256) == N4M_OK);
+        N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_fit(h, view) == N4M_OK);
+        std::uint8_t mask[24]{};
+        N4M_TEST_REQUIRE(n4m_outlier_detection_x_outlier_apply(h, view, mask, nullptr) == N4M_OK);
+        for (int i = 0; i < 23; ++i) N4M_TEST_REQUIRE(mask[i] == (1.0 < cutoff));
+        N4M_TEST_REQUIRE(mask[23] == 0);
+        n4m_outlier_detection_x_outlier_destroy(h);
+    }
 }
 
 void test_x_outlier_pca_residual_smoke() {

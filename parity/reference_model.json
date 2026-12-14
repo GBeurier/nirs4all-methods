@@ -1960,7 +1960,10 @@
      ],
      "evidence": "registry",
      "status": "equivalent-on-domain",
-     "domain": "Identical tree partitions for Isolation Forest; transductive duplicate training rows for LOF.",
+     "domain": "Identical tree partitions for Isolation Forest. Transductive training rows for LOF with exactly k neighbours and a 1e-10 density offset. The paper default includes k-distance ties and adds no offset.",
+     "native_compatibility": {
+      "preset": "sklearn_1_9"
+     },
      "draws": "shared-draws"
     }
    ],

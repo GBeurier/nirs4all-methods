@@ -2927,6 +2927,9 @@ class XOutlierFilter(NativeSampleFilter):
         "mcd_kmini": "int",
         "mcd_assume_centered": "bool",
         "mcd_finite_sample_correction": "bool",
+        "lof_neighbourhood": "enum",
+        "lof_n_neighbors": "int",
+        "lof_density_offset": "double",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -2969,6 +2972,10 @@ class XOutlierFilter(NativeSampleFilter):
             "raw_support",
             "initial_estimates",
         ),
+        "lof_neighbourhood": (
+            "k_distance",
+            "exactly_k",
+        ),
         "preset": (
             "none",
             "sklearn_1_9",
@@ -3005,6 +3012,9 @@ class XOutlierFilter(NativeSampleFilter):
         mcd_kmini=5,
         mcd_assume_centered=False,
         mcd_finite_sample_correction=False,
+        lof_neighbourhood="k_distance",
+        lof_n_neighbors=20,
+        lof_density_offset=0,
         preset="none",
     ) -> None:
         self.method = method
@@ -3033,6 +3043,9 @@ class XOutlierFilter(NativeSampleFilter):
         self.mcd_kmini = mcd_kmini
         self.mcd_assume_centered = mcd_assume_centered
         self.mcd_finite_sample_correction = mcd_finite_sample_correction
+        self.lof_neighbourhood = lof_neighbourhood
+        self.lof_n_neighbors = lof_n_neighbors
+        self.lof_density_offset = lof_density_offset
         self.preset = preset
 
 

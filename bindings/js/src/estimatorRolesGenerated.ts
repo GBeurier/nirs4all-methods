@@ -3328,6 +3328,12 @@ export interface XOutlierFilterParams {
     mcd_assume_centered?: boolean;
     /** Default false. */
     mcd_finite_sample_correction?: boolean;
+    /** Default "k_distance". */
+    lof_neighbourhood?: "k_distance" | "exactly_k";
+    /** Default 20. */
+    lof_n_neighbors?: number;
+    /** Default 0. */
+    lof_density_offset?: number;
     /** Default "none". */
     preset?: "none" | "sklearn_1_9" | "robustbase_0_99";
 }
@@ -3362,6 +3368,9 @@ export class XOutlierFilter extends NativeEstimator implements SampleFilter {
         mcd_kmini: "int",
         mcd_assume_centered: "bool",
         mcd_finite_sample_correction: "bool",
+        lof_neighbourhood: "enum",
+        lof_n_neighbors: "int",
+        lof_density_offset: "double",
         preset: "enum",
     } as const;
 

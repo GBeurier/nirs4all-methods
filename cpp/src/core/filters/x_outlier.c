@@ -49,6 +49,9 @@ struct n4m_filter_x_outlier_state_t {
     int32_t  n_estimators;
     int64_t  max_samples;
     n4m_mcd_options mcd_options;
+    int32_t lof_neighbors;
+    int32_t lof_include_ties;
+    double lof_density_offset;
 
     /* Fitted state. */
     int      fitted;
@@ -152,8 +155,23 @@ n4m_filter_x_outlier_state_t* n4m_filter_x_outlier_state_new(
     s->n_estimators  = n_estimators;
     s->max_samples   = max_samples;
     s->mcd_options = n4m_mcd_defaults();
+    s->lof_neighbors = 20;
+    s->lof_include_ties = 1;
+    s->lof_density_offset = 0.0;
     s->threshold_value = (double)NAN;
     return s;
+}
+
+n4m_status_t n4m_filter_x_outlier_state_set_lof(n4m_filter_x_outlier_state_t* state,
+                                                int32_t n_neighbors, int include_ties,
+                                                double density_offset) {
+    if (state == NULL) return N4M_ERR_NULL_POINTER;
+    if (n_neighbors < 1 || !isfinite(density_offset) || density_offset < 0.0)
+        return N4M_ERR_INVALID_ARGUMENT;
+    state->lof_neighbors = n_neighbors;
+    state->lof_include_ties = include_ties != 0;
+    state->lof_density_offset = density_offset;
+    return N4M_OK;
 }
 
 void n4m_filter_x_outlier_state_set_mcd(n4m_filter_x_outlier_state_t* state,
@@ -502,10 +520,12 @@ static n4m_status_t fit_lof(n4m_filter_x_outlier_state_t* s,
                               const double* X, int64_t rows, int64_t cols) {
     s->lof = n4m_lof_new();
     if (s->lof == NULL) return N4M_ERR_OUT_OF_MEMORY;
-    int k = 20;
+    int k = s->lof_neighbors;
     if ((int64_t)k > rows - 1) k = (int)(rows - 1);
     if (k < 1) k = 1;
-    n4m_status_t st = n4m_lof_fit(s->lof, X, rows, cols, k, 1e-10);
+    n4m_status_t st = s->lof_include_ties
+        ? n4m_lof_fit_with_ties(s->lof, X, rows, cols, k, s->lof_density_offset)
+        : n4m_lof_fit(s->lof, X, rows, cols, k, s->lof_density_offset);
     if (st != N4M_OK) return st;
     double* scores = (double*)malloc((size_t)rows * sizeof(double));
     if (scores == NULL) return N4M_ERR_OUT_OF_MEMORY;

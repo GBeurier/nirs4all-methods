@@ -1670,3 +1670,12 @@ def test_high_leverage_training_diagnostics_reproduce_mask(n, p, seed, center):
     result = fitted.fit_result_
     assert result["leverages"].shape == (n, 1)
     np.testing.assert_array_equal(result["leverages"][:, 0] <= result["threshold"], fitted.get_mask(x))
+
+
+def test_lof_thresholds_follow_the_k_distance_neighbourhood():
+    grid = np.indices((3, 3)).reshape(2, -1).T.astype(float)
+    paper = roles.LocalDensity(neighbourhood="k_distance", n_neighbors=4).run(grid)
+    scores = paper["lof_values"].ravel()
+    for cutoff in np.unique(scores):
+        model = roles.XOutlierFilter(method="lof", lof_n_neighbors=4, threshold=cutoff)
+        np.testing.assert_array_equal(model.fit(grid).get_mask(grid), scores < cutoff)

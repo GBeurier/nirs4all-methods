@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- X-outlier LOF now includes all ties at the k-distance with zero
+  density offset. Use the sklearn_1_9 preset for exactly k neighbours
+  and a 1e-10 offset.
+
 - pls4all UVESelector completes short selections through the native
   selection.uve role. Completion no longer emits a UserWarning.
 

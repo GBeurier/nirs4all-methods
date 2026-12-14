@@ -299,12 +299,23 @@ std::unique_ptr<Adapter> make_filter_x_outlier(const MethodSpec&) {
     return sample_filter<S>(
         {[](const Params& p) {
              const double threshold = p.get_double("threshold");
+             const auto method = to_i32(p.get_int("method"));
+             const auto neighbors = to_i32(p.get_int("lof_n_neighbors"));
              S* state = n4m_filter_x_outlier_state_new(
-                 to_i32(p.get_int("method")), is_set(threshold), or_zero(threshold),
+                 method, is_set(threshold), or_zero(threshold),
                  to_i32(p.get_int("n_components")), p.get_double("contamination"),
                  static_cast<std::uint64_t>(p.get_int("seed")), to_i32(p.get_int("n_estimators")),
                  p.get_int("max_samples"));
-             if (state != nullptr) {
+             if (state != nullptr && method == N4M_CORE_X_OUTLIER_LOF) {
+                 const auto st = n4m_filter_x_outlier_state_set_lof(
+                     state, neighbors, p.get_int("lof_neighbourhood") == 0,
+                     p.get_double("lof_density_offset"));
+                 if (st != N4M_OK) {
+                     n4m_filter_x_outlier_state_free(state);
+                     return static_cast<S*>(nullptr);
+                 }
+             }
+             if (state != nullptr && method == N4M_CORE_X_OUTLIER_ROBUST_MAHALANOBIS) {
                  const n4m_mcd_options options{
                      to_i32(p.get_int("mcd_start")),
                      to_i32(p.get_int("mcd_h_rounding")),

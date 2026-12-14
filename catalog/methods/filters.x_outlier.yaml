@@ -88,6 +88,7 @@ publications:
   - "Liu, F. T., Ting, K. M. & Zhou, Z.-H. (2008). Isolation Forest. IEEE ICDM, 413–422. https://doi.org/10.1109/ICDM.2008.17"
   - "Breunig, M. M., Kriegel, H.-P., Ng, R. T. & Sander, J. (2000). LOF: Identifying Density-Based Local Outliers. ACM SIGMOD, 93–104. https://doi.org/10.1145/342009.335388"
 notes: |
+  LOF follows Breunig et al. (2000) by including every neighbour at the k-distance, with k capped at the training row count minus one. The sklearn_1_9 preset uses exactly k neighbours and a density denominator offset of 1e-10.
   Robust Mahalanobis follows Rousseeuw and Van Driessen (1999) by default. It uses floor((n+p+1)/2), raw scatter divided by h, the median squared-distance consistency factor, inclusive chi-square .975 reweighting, and scatter divided by m-1 with no further factors. It builds H1 from p+1 elemental observations (augmenting singular starts), takes two C-steps, and refines up to ten distinct finalists. Above 600 rows the default search screens disjoint random blocks, pools them, and extends the best merged solutions to all rows. Full support returns classical population scatter. The univariate case uses the exact minimum-variance window. As in section 4, those two cases return before correction and reweighting. In an exact fit the location and scatter use all points on the fitted affine subspace. The filter scores zero on that subspace and infinity off it.
   sklearn_1_9 uses ceiling by default (or truncation of n times mcd_support_fraction), raw and refit divisors h and m, support-fraction and .975 normal-consistency factors, strict reweighting, and no finite-sample corrections. robustbase_0_99 uses h.alpha.n with mcd_alpha (default .5), divisors h-1 and m-1, strict reweighting, and support-fraction and .975 normal-consistency factors. Its finite-sample factors default on. To disable them pass the fixed settings explicitly with mcd_max_c_steps=200 and no preset. In robustbase_0_99 the reweighting factors are omitted when all rows receive weight one or the refit covariance has a zero column. Compatibility defaults also use a strict final mask cutoff. An explicit threshold keeps the existing inclusive filter rule.
   Set mcd_h to override the default support size. Any p < h <= n is allowed. Going below the paper default reduces breakdown protection. Ceiling rounding requires alpha=0.5. mcd_nsamp counts permutation starts. Recorded starts use the supplied record count. mcd_max_c_steps=0 refines to convergence. mcd_nmini and mcd_kmini control the native nested schedule. mcd_assume_centered applies the scikit-learn zero-centered refit convention. The existing dimension cap and PCA reduction apply before the covariance fit.
@@ -214,10 +215,32 @@ estimator:
     - name: "mcd_finite_sample_correction"
       type: "bool"
       default: false
+    - name: "lof_neighbourhood"
+      active_when:
+        parameter: "method"
+        values: "[lof]"
+      type: "enum"
+      choices: "[k_distance, exactly_k]"
+      default: "k_distance"
+    - name: "lof_n_neighbors"
+      active_when:
+        parameter: "method"
+        values: "[lof]"
+      type: "int"
+      default: 20
+      min: 1
+      max: 2147483647
+    - name: "lof_density_offset"
+      active_when:
+        parameter: "method"
+        values: "[lof]"
+      type: "double"
+      default: 0.0
+      min: 0.0
   presets:
     - id: "sklearn_1_9"
-      reference: "scikit-learn 1.9 MinCovDet / EllipticEnvelope"
-      fixed: "[mcd_start=random_subset, mcd_h_rounding=ceiling, mcd_exact_fit_support=subset, mcd_correct_trivial_fits=true, mcd_raw_consistency=normal, mcd_cutoff=strict, mcd_reweight_ddof=0, mcd_reweight_consistency=normal, mcd_nsamp=30, mcd_max_c_steps=30]"
+      reference: "scikit-learn 1.9 MinCovDet / EllipticEnvelope / LocalOutlierFactor"
+      fixed: "[mcd_start=random_subset, mcd_h_rounding=ceiling, mcd_exact_fit_support=subset, mcd_correct_trivial_fits=true, mcd_raw_consistency=normal, mcd_cutoff=strict, mcd_reweight_ddof=0, mcd_reweight_consistency=normal, mcd_nsamp=30, mcd_max_c_steps=30, lof_neighbourhood=exactly_k, lof_density_offset=1e-10]"
       defaults: "[]"
     - id: "robustbase_0_99"
       reference: "robustbase 0.99 covMcd"

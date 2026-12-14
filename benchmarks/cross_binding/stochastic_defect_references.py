@@ -204,7 +204,7 @@ def main():
 
     for method, case, reference, params in (
         ("isolation_forest", isolation_case, isolation_reference, {"n_estimators": 16}),
-        ("lof", lof_case, lof_reference, {}),
+        ("lof", lof_case, lof_reference, {"preset": "sklearn_1_9"}),
     ):
         data = case()
         scores = reference(data)

@@ -18,6 +18,9 @@ argument list.
 
 - High-leverage fit results expose training leverages and threshold. ABI unchanged.
 
+- Behaviour change for LOF in X-outlier detection. The C and role defaults
+  use the k-distance neighbourhood (Breunig et al. 2000). ABI unchanged.
+
 - UVE `monte_carlo` resampling is available only through the estimator
   role. The RNG kind no longer selects it in the direct C API.
 

@@ -42,6 +42,9 @@ test_that("outlier masks use reweighted MCD, isolation scores and transductive L
                                           threshold = 0.55, n_estimators = 16L), x)
     expect_equal(as.logical(n4m_sample_mask(forest, x)), c(TRUE, TRUE, TRUE, FALSE))
     x <- matrix(c(rep(0, 23), 10), ncol = 1L)
-    lof <- n4m_estimator_fit(n4m_x_outlier(method = "lof", threshold = 1.5), x)
+    lof <- n4m_estimator_fit(n4m_x_outlier(method = "lof", threshold = 2e11), x)
     expect_equal(as.logical(n4m_sample_mask(lof, x)), c(rep(TRUE, 23), FALSE))
+    stock <- n4m_estimator_fit(n4m_x_outlier(method = "lof", threshold = 2e11,
+                                           preset = "sklearn_1_9"), x)
+    expect_true(all(as.logical(n4m_sample_mask(stock, x))))
 })

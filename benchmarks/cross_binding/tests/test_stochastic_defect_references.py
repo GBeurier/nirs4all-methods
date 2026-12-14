@@ -92,7 +92,7 @@ def test_lof_duplicates_published():
     data = lof_case()
     with pytest.warns(UserWarning, match="Duplicate values"):
         expected = lof_reference(data)
-    score_bracket("lof", data, expected)
+    score_bracket("lof", data, expected, preset="sklearn_1_9")
 
 
 def test_lof_uses_transductive_neighbours_for_the_fitted_matrix():
@@ -106,6 +106,6 @@ def test_lof_uses_transductive_neighbours_for_the_fitted_matrix():
     expected = -fitted.negative_outlier_factor_ < threshold
     assert not expected[-1]
     assert -fitted.score_samples(data[-1:])[0] < threshold
-    ours = XOutlierFilter(method="lof", threshold=threshold).fit(data)
+    ours = XOutlierFilter(method="lof", threshold=threshold, preset="sklearn_1_9").fit(data)
     np.testing.assert_array_equal(ours.get_mask(data), expected)
     assert ours.get_mask(data[-1:])[0]
