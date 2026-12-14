@@ -14,8 +14,7 @@ models.classification.pls_lda:
     class maximizing $t^\top\Sigma^{-1}\mu_c-\tfrac12\mu_c^\top\Sigma^{-1}\mu_c+\log\pi_c$.
   quantitative: true
   parameters:
-    profile: Choose the historical latent score fit or the rchemo SVD PLS2 score fit with
-      proportional class priors.
+    solver: Fit SIMPLS scores or use SVD PLS2 with the rchemo preset.
     n_components: Number of latent components extracted (k).
   reference_notes: >-
     rchemo::plslda 0.1-4 is the primary reference. Resolved one-hot PLS2 scores, proportional
@@ -74,8 +73,7 @@ models.classification.pls_qda:
     Each class needs enough independent calibration observations to estimate covariance at the chosen score rank.
   quantitative: true
   parameters:
-    profile: Choose the historical latent score fit or the rchemo SVD PLS2 score fit with class-
-      specific covariance and proportional class priors.
+    solver: Fit SIMPLS scores or use SVD PLS2 with the rchemo preset.
     n_components: Number of latent components extracted (k).
   reference_notes: >-
     rchemo::plsqda 0.1-4 is the primary reference. Resolved one-hot PLS2 scores, proportional
@@ -169,8 +167,9 @@ models.ensembles.componentwise_boosting:
     and subtract that fitted increment from the residual. With row vector $z$ on the
     fitted wavelength grid, the final prediction is $o+z\beta^{(M)}$.
   parameters:
-    profile: The paper profile uses ordinary univariate fits. The mboost profile preserves a unique nonzero constant column as an intercept learner and applies its small-norm rule.
-    center: Subtract calibration wavelength means before fitting the learners, subject to the selected profile.
+    constant_feature: Center all columns or preserve a unique nonzero constant as an intercept learner when centering.
+    zero_scale: Retain the exact predictor norm or replace norms with squared value below machine epsilon by one.
+    center: Subtract calibration wavelength means before fitting the learners, subject to the constant_feature rule.
     nu: Fraction of the selected least-squares update added at each stage. The valid interval is (0, 1].
     mstop: Number of boosting steps. Zero retains the initial constant prediction.
     offset: A single starting prediction. An empty array uses the calibration response mean.
@@ -710,8 +709,8 @@ models.pls.kernel:
     respectively. Here $c_0$ is the kernel offset and $d$ the polynomial degree.
   quantitative: true
   parameters:
-    profile: Use the native double-centered Gram matrix or the rchemo column-centered Gram
-      matrix with an SVD PLS2 score fit.
+    gram_centering: Center the Gram matrix on both sides or only down each column.
+    solver: Use SIMPLS or, with column centering, SVD PLS2.
     n_components: Number of latent components extracted (k).
     gamma: >-
       Kernel coefficient used by the nonlinear kernels. A zero value uses the reciprocal predictor count.
@@ -722,9 +721,9 @@ models.pls.kernel:
     Sijmen de Jong (1993). *SIMPLS: An alternative approach to partial least squares regression*. Chemometrics
     and Intelligent Laboratory Systems 18(3), 251–263. https://doi.org/10.1016/0169-7439(93)85002-X.
   reference_notes: >-
-    The primary comparison uses R rchemo 0.1-4 `dkplsr` with uniform weights and `profile=rchemo`
+    The primary comparison uses R rchemo 0.1-4 `dkplsr` with uniform weights and `preset=rchemo`
     on the generic `models.pls.kernel` regressor, exposed as `n4m.roles.KernelPLS` in Python.
-    That profile fits PLS2 to the column-centred Gram matrix. The double-centred SIMPLS default
+    That preset fits PLS2 to the column-centred Gram matrix. The double-centred SIMPLS default
     has no directly verified primary. The fastPLS 0.1.0 secondary agrees on the RBF and polynomial Gram designs. Its
     linear branch fits SIMPLS directly on the predictor matrix. Use `models.pls` with
     `solver=simpls`, `center_y=True`, scaling disabled and optional predictor centering
@@ -946,7 +945,7 @@ models.regularized.continuum_regression:
     n_components: Number of latent components extracted (k).
     alpha: >-
       Controls the balance between response covariance and predictor score variance in component extraction.
-    root_stop: Use roundoff for the default refinement or jico_0_1 for the reference Newton stopping convention.
+    root_stop: Use roundoff for the default refinement or tolerance for the reference Newton stopping convention.
   references: |-
     Stone, M. & Brooks, R. J. (1990). Continuum regression: cross-validated sequentially
     constructed prediction embracing ordinary least squares, partial least squares and principal
@@ -960,7 +959,7 @@ models.regularized.continuum_regression:
     The generic continuum regressor exposes root_stop and exports the fitted predictor. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
   reference_notes: |-
-    JICO 0.1 `continuum` is the partial-output primary: it returns the first direction, compared as a unit vector with `root_stop=jico_0_1` (one component). Held-out predictions and further components are outside its output. The jico_0_1 option retains the package's root stopping convention.
+    JICO 0.1 `continuum` is the partial-output primary: it returns the first direction, compared as a unit vector with `preset=jico_0_1` (one component). Held-out predictions and further components are outside its output. The jico_0_1 option retains the package's root stopping convention.
   validation: |-
     The native witness checks the stated analytic or limiting prediction through the public binding.
 
@@ -1057,10 +1056,8 @@ models.regularized.weighted_pls:
     and fit without recentering.
   quantitative: true
   parameters:
-    profile: Select the historical positive-weight fit or the IKPLS conventions for zero weights
-      and weighted scaling.
-    ddof: In the IKPLS profile, reduce the number of positive-weight observations by this many
-      degrees of freedom when estimating the weighted standard deviation.
+    uncentered_scale: When scaling without centering, measure spread around zero or around the weighted mean.
+    ddof: Subtract this many degrees of freedom from the positive-weight count when estimating variance.
     n_components: Number of latent components extracted (k).
     center_x: Subtract the column mean of X before fitting.
     scale_x: Standardize X columns to unit variance before fitting.
@@ -1278,12 +1275,12 @@ models.specialized.missing_aware_nipals:
   parameters:
     n_components: Number of latent components extracted (k).
     tol: Must be strictly positive. Stop when both squared changes in the normalized X and Y directions fall below it.
-    max_iter: Per-component sweep budget. The mixOmics exhaustion rule allows one additional sweep.
-    on_exhaustion: Use error to fail on exhaustion, or mixomics to keep the last iterate after max_iter + 1 sweeps.
+    max_iter: Per-component sweep budget.
+    on_exhaustion: Use error to fail on exhaustion, or keep_last to retain the last iterate after max_iter sweeps.
     missing_response: Use drop_rows for complete response rows or observed_entries for cellwise response updates.
   reference_notes: |-
     The primary is R `mixOmics::pls(mode='regression', scale=FALSE)` 6.26.0. Use `tol=1e-6`,
-    `max_iter=100` and `on_exhaustion=mixomics` for stock stopping. Set
+    `max_iter=101` and `on_exhaustion=keep_last` for stock stopping. Set
     `missing_response=observed_entries` to match its cellwise missing-Y handling. The tighter
     replay uses `tol=1e-26` and `max_iter=10000` and can still require the mixOmics exhaustion
     policy. Match the component count for both replays.

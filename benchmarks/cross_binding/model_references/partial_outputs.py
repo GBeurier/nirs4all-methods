@@ -205,7 +205,7 @@ def continuum_cases():
     )
     for name, X, y in fixtures:
         for alpha in (0.0, 0.25, 0.5, 0.75, 0.9):
-            params = {"n_components": 1, "alpha": alpha, "root_stop": "jico_0_1"}
+            params = {"n_components": 1, "alpha": alpha, "preset": "jico_0_1"}
 
             def reference(X=X, y=y, alpha=alpha):
                 Xc, yc = X - X.mean(axis=0), y - y.mean()

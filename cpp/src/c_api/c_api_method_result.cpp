@@ -1667,16 +1667,16 @@ N4M_API n4m_status_t n4m_estimators_weighted_pls_fit(
     const double* sample_weights,
     int64_t sample_weights_size,
     n4m_method_result_t** out_result) {
-    return ::n4m::core::ikpls_weighted_result(
-        ctx, cfg, X, Y, sample_weights, sample_weights_size, -1, out_result);
+    return ::n4m::core::weighted_pls_result(
+        ctx, cfg, X, Y, sample_weights, sample_weights_size, 1, false, out_result);
 }
 
 }  // extern "C"
 
-n4m_status_t n4m::core::ikpls_weighted_result(
+n4m_status_t n4m::core::weighted_pls_result(
     n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y, const double* sample_weights, int64_t sample_weights_size,
-    int64_t ddof, n4m_method_result_t** out_result) {
+    int64_t ddof, bool weighted_mean_scale, n4m_method_result_t** out_result) {
     if (out_result == nullptr) return N4M_ERR_NULL_POINTER;
     *out_result = nullptr;
     if (ctx == nullptr || cfg == nullptr || X == nullptr || Y == nullptr ||
@@ -1694,7 +1694,7 @@ n4m_status_t n4m::core::ikpls_weighted_result(
             sample_weights + static_cast<std::size_t>(sample_weights_size));
         ::n4m::core::WeightedPlsResult res;
         const n4m_status_t status = ::n4m::core::fit_weighted_pls(
-            *as_core(ctx), *as_core(cfg), *X, *Y, weights, res, ddof);
+            *as_core(ctx), *as_core(cfg), *X, *Y, weights, res, ddof, weighted_mean_scale);
         if (status != N4M_OK) return status;
 
         auto handle = std::make_unique<n4m_method_result_s>();

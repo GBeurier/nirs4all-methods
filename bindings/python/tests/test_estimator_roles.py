@@ -1597,3 +1597,26 @@ def test_manifest_lists_every_generated_class():
     assert {m["method_id"] for m in doc["methods"]} == set(_REGISTRY)
     for m in doc["methods"]:
         assert roles.method_class(m["method_id"])._method_id == m["method_id"]
+
+
+def test_kernel_score_solver_and_centering():
+    rng = np.random.default_rng(1)
+    x = rng.normal(size=(30, 20))
+    y = x @ (np.linspace(-1, 1, 20) / 20)
+    model = roles.KernelPLS(gram_centering="column", solver="simpls").fit(x, y)
+    assert np.isfinite(model.predict(x)).all()
+    with pytest.raises(N4MError, match="gram_centering"):
+        roles.KernelPLS(solver="pls2").fit(x, y)
+    with pytest.raises(N4MError, match="center=true"):
+        roles.ComponentwiseBoosting(center=False, constant_feature="intercept").fit(x, y)
+
+
+def test_weighted_pls_counts_positive_weights(data):
+    x, y = data[:2]
+    w = np.ones(len(x))
+    w[::3] = 0
+    model = roles.WeightedPLS(scale_x=True).fit(x, y, sample_weight=w)
+    reduced = roles.WeightedPLS(scale_x=True).fit(x[w > 0], y[w > 0])
+    np.testing.assert_allclose(model.predict(x), reduced.predict(x), atol=1e-12)
+    with pytest.raises(N4MError, match="too few positive"):
+        roles.WeightedPLS(scale_x=True, ddof=int(w.sum())).fit(x, y, sample_weight=w)

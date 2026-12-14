@@ -495,9 +495,8 @@ std::unique_ptr<Adapter> make_affine_weighted_pls(const MethodSpec&) {
             w = ones.data();
             n = in.X->rows;
         }
-        return params.get_int("profile") == 1
-            ? core::ikpls_weighted_result(ctx, cfg, in.X, in.Y, w, n, params.get_int("ddof"), out)
-            : n4m_estimators_weighted_pls_fit(ctx, cfg, in.X, in.Y, w, n, out);
+        return core::weighted_pls_result(ctx, cfg, in.X, in.Y, w, n, params.get_int("ddof"),
+                                         params.get_int("uncentered_scale") == 1, out);
     });
 }
 
@@ -633,9 +632,15 @@ std::unique_ptr<Adapter> make_affine_componentwise_boosting(const MethodSpec&) {
             }
             std::vector<double> coefficients;
             double intercept = 0.0;
+            const bool center = params.get_bool("center");
+            const bool intercept_learner = params.get_int("constant_feature") == 1;
+            if (intercept_learner && !center) {
+                set_error(ctx, "constant_feature=intercept requires center=true");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
             const n4m_status_t status = core::fit_componentwise_boosting(
                 *in.X, *in.Y, params.get_int("mstop"), params.get_double("nu"),
-                params.get_bool("center"), params.get_int("profile") == 1,
+                center, intercept_learner, params.get_int("zero_scale") == 1,
                 params.get_doubles("offset"), coefficients, intercept);
             if (status != N4M_OK) return status;
             n4m_linear_predictor_spec_t spec{};

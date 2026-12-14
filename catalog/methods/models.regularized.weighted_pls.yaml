@@ -75,19 +75,21 @@ estimator:
     - name: "scale_y"
       type: "bool"
       default: true
-    - name: "profile"
-      type: "enum"
-      choices: "[native, ikpls]"
-      default: "native"
-      elided: true
     - name: "ddof"
-      active_when:
-        parameter: "profile"
-        values: "[ikpls]"
       type: "int"
-      default: 0
+      default: 1
       min: 0
       elided: true
+    - name: "uncentered_scale"
+      type: "enum"
+      choices: "[origin, weighted_mean]"
+      default: "origin"
+      elided: true
+  presets:
+    - id: "ikpls"
+      reference: "ikpls 6.3.0 sklearn.PLS algorithm 1"
+      fixed: "[uncentered_scale=weighted_mean]"
+      defaults: "[]"
 fq_name: "n4m.estimators.regression.robust.weighted_pls"
 leaf: "weighted_pls"
 legacy_ids:

@@ -164,17 +164,28 @@ class KernelPlsRegressor final : public CoreRegressor {
                             const FitInputs& in) override {
         core::Config cfg;
         cfg.n_components = to_i32(params.get_int("n_components"));
+        core::KernelPlsFit fit = core::KernelPlsFit::GramSimpls;
+        if (rosipal_trejo_) {
+            fit = params.get_int("deflation") == 0 ? core::KernelPlsFit::Bilateral
+                                                     : core::KernelPlsFit::ResponseOnly;
+        } else {
+            const bool column = param_index(params.spec(), "gram_centering") >= 0 &&
+                                params.get_int("gram_centering") == 1;
+            const bool pls2 = param_index(params.spec(), "solver") >= 0 &&
+                              params.get_int("solver") == 1;
+            if (pls2 && !column) {
+                ctx.set_error("kernel PLS: solver=pls2 requires gram_centering=column");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            if (column) {
+                fit = pls2 ? core::KernelPlsFit::ColumnCenteredPls2
+                           : core::KernelPlsFit::ColumnCenteredSimpls;
+            }
+        }
         return core::fit_kernel_pls(ctx, cfg,
                                     static_cast<core::KernelType>(params.get_int("kernel")),
                                     params.get_double("gamma"), params.get_double("coef0"),
-                                    to_i32(params.get_int("degree")), *in.X, *in.Y, model_,
-                                    rosipal_trejo_
-                                        ? (params.get_int("deflation") == 0
-                                               ? core::KernelPlsFit::Bilateral
-                                               : core::KernelPlsFit::ResponseOnly)
-                                        : (params.get_int("profile") == 1
-                                               ? core::KernelPlsFit::ColumnCenteredPls2
-                                               : core::KernelPlsFit::GramSimpls));
+                                    to_i32(params.get_int("degree")), *in.X, *in.Y, model_, fit);
     }
     n4m_status_t predict_kernel(core::Context& ctx, const n4m_matrix_view_t& X,
                                 std::vector<double>& out) const override {
@@ -206,7 +217,8 @@ class KernelPlsRegressor final : public CoreRegressor {
         model_.kernel_type = static_cast<core::KernelType>(params.get_int("kernel"));
         model_.coef0 = params.get_double("coef0");
         model_.degree = to_i32(params.get_int("degree"));
-        model_.column_centered_only = !rosipal_trejo_ && params.get_int("profile") == 1;
+        model_.column_centered_only = !rosipal_trejo_ &&
+            param_index(params.spec(), "gram_centering") >= 0 && params.get_int("gram_centering") == 1;
         return n >= 2 && read_f64s(r, n * p, model_.x_train) && read_f64s(r, n * q, model_.alpha) &&
                read_f64s(r, q, model_.y_mean) && read_f64s(r, n, model_.K_train_row_means) &&
                n4m_state_read_f64(r, &model_.K_train_global_mean);

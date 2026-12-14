@@ -10,7 +10,8 @@ namespace n4m::core {
 
 n4m_status_t fit_componentwise_boosting(
     const n4m_matrix_view_t& X, const n4m_matrix_view_t& y, std::int64_t steps, double nu,
-    bool center, bool mboost, const std::vector<double>& offset,
+    bool center, bool constant_intercept, bool unit_zero_scale,
+    const std::vector<double>& offset,
     std::vector<double>& coefficients, double& intercept);
 
 }  // namespace n4m::core

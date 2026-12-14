@@ -8,7 +8,8 @@ namespace n4m::core {
 
 n4m_status_t fit_componentwise_boosting(
     const n4m_matrix_view_t& X, const n4m_matrix_view_t& y, std::int64_t steps, double nu,
-    bool center, bool mboost, const std::vector<double>& offset,
+    bool center, bool constant_intercept, bool unit_zero_scale,
+    const std::vector<double>& offset,
     std::vector<double>& coefficients, double& intercept) {
     if (X.dtype != N4M_DTYPE_F64 || y.dtype != N4M_DTYPE_F64) return N4M_ERR_DTYPE_MISMATCH;
     if (X.rows <= 0 || X.cols <= 0 || steps < 0 || !(nu > 0.0 && nu <= 1.0)) {
@@ -51,7 +52,7 @@ n4m_status_t fit_componentwise_boosting(
         }
         if (!center) continue;
         means[j] = static_cast<double>(sum / rows);
-        if (mboost) {
+        if (constant_intercept) {
             double deviation = 0.0;
             double magnitude = 0.0;
             for (std::size_t i = 0; i < rows; ++i) {
@@ -75,7 +76,7 @@ n4m_status_t fit_componentwise_boosting(
             squared += value * value;
         }
         if (!std::isfinite(squared)) return N4M_ERR_INVALID_ARGUMENT;
-        norms[j] = mboost && squared < eps ? 1.0 : std::sqrt(squared);
+        norms[j] = unit_zero_scale && squared < eps ? 1.0 : std::sqrt(squared);
     }
     coefficients.assign(cols, 0.0);
     for (std::int64_t step = 0; step < steps; ++step) {

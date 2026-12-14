@@ -60,7 +60,7 @@ All three cases pass (alpha=0, 0.5 and 1), maximum absolute 5.92e-11 and relativ
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_ecr_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L416). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_ecr_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L417). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 

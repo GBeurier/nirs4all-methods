@@ -758,7 +758,7 @@ def model_profiles() -> Iterator[Profile]:
             )
             both = np.concatenate((boost_x, boost_query))
             params = {
-                "profile": "mboost",
+                **({"preset": "mboost"} if center else {"zero_scale": "unit"}),
                 "mstop": count,
                 "nu": nu,
                 "center": center,
@@ -799,7 +799,7 @@ def model_profiles() -> Iterator[Profile]:
                     weights[::5] = 0.0
                 params = {
                     "n_components": count,
-                    "profile": "ikpls",
+                    "preset": "ikpls",
                     "ddof": int(scale),
                     "center_x": center,
                     "center_y": center,
@@ -825,7 +825,7 @@ def model_profiles() -> Iterator[Profile]:
                 ("plsqda", "predict_proba"),
             ):
                 method = {"plslda": "pls_lda", "plsqda": "pls_qda"}[call]
-                params = {"n_components": count, "profile": "rchemo"}
+                params = {"n_components": count, "preset": "rchemo"}
                 reference = partial(
                     r_reference,
                     call,
@@ -868,7 +868,7 @@ def model_profiles() -> Iterator[Profile]:
                     "gamma": gamma,
                     "coef0": coef0,
                     "degree": degree,
-                    "profile": "rchemo",
+                    "preset": "rchemo",
                 }
                 reference = partial(
                     r_reference,

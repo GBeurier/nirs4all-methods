@@ -11,6 +11,9 @@ ABI 2.28 entry points keep their exact 2.28 signatures and refuse, so a caller
 built on the 2.28 header gets a clean error instead of a call with the wrong
 argument list.
 
+- Weighted PLS accepts zero weights and counts positive weights for scaling.
+  This is a behaviour change with no C surface change.
+
 - In the unreleased VSN v2 configuration and fitted parameters, three
   int32 fields replace `compat` in order. These are `consensus_threshold`,
   `empty_consensus` and `polynomial_correction`. Rebuild clients against

@@ -75,7 +75,8 @@ N4M_API n4m_status_t n4m_estimators_cppls_fit(
 
 /* Weighted PLS (§26). Pre-multiplies the centered (X, Y) rows by
  * sqrt(sample_weights[i]) before SIMPLS. `weights` must point to
- * `n_samples` strictly positive finite doubles. The result contains:
+ * `n_samples` nonnegative finite doubles. Zero weights omit rows. Scaling requires
+ * at least two positive weights. The result contains:
  *   "coefficients", "predictions", "x_mean", "y_mean"
  *   scalar "rmse"
  */

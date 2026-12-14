@@ -120,13 +120,13 @@ void subtract_means(std::vector<double>& mat, std::size_t rows,
 void center_scale_columns(std::vector<double>& values, std::size_t rows,
                           std::size_t cols, const double* weights, bool center,
                           bool scale, std::vector<double>& mean,
-                          std::vector<double>& spread, double ikpls_correction = 0.0) {
+                          std::vector<double>& spread, double scale_correction = 0.0,
+                          bool weighted_mean_scale = false) {
     mean.assign(cols, 0.0);
     spread.assign(cols, 1.0);
     double total = 0.0;
     for (std::size_t r = 0; r < rows; ++r) total += weights != nullptr ? weights[r] : 1.0;
-    const bool ikpls = ikpls_correction > 0.0;
-    if (center || (ikpls && scale)) {
+    if (center || (weighted_mean_scale && scale)) {
         for (std::size_t r = 0; r < rows; ++r) {
             const double w = weights != nullptr ? weights[r] : 1.0;
             for (std::size_t c = 0; c < cols; ++c) mean[c] += w * values[r * cols + c];
@@ -138,18 +138,17 @@ void center_scale_columns(std::vector<double>& values, std::size_t rows,
             for (std::size_t c = 0; c < cols; ++c) values[r * cols + c] -= mean[c];
         }
     }
-    if (!scale || (!ikpls && rows < 2)) return;
-    const double correction = ikpls ? ikpls_correction
+    if (!scale || (weights == nullptr && rows < 2)) return;
+    const double correction = weights != nullptr ? scale_correction
         : static_cast<double>(rows) / static_cast<double>(rows - 1U);
     for (std::size_t c = 0; c < cols; ++c) {
         double ss = 0.0;
         for (std::size_t r = 0; r < rows; ++r) {
-            const double v = values[r * cols + c] - (ikpls && !center ? mean[c] : 0.0);
+            const double v = values[r * cols + c] - (weighted_mean_scale && !center ? mean[c] : 0.0);
             ss += (weights != nullptr ? weights[r] : 1.0) * v * v;
         }
         const double sd = std::sqrt(ss / total * correction);
-        spread[c] = ikpls ? (sd <= std::numeric_limits<double>::epsilon() ? 1.0 : sd)
-                          : detail::guarded_scale(sd);
+        spread[c] = detail::guarded_scale(sd);
         for (std::size_t r = 0; r < rows; ++r) values[r * cols + c] /= spread[c];
     }
     if (!center) std::fill(mean.begin(), mean.end(), 0.0);
@@ -1564,24 +1563,23 @@ n4m_status_t fit_weighted_pls(Context& ctx,
                                const n4m_matrix_view_t& Y,
                                const std::vector<double>& sample_weights,
                                WeightedPlsResult& out,
-                               std::int64_t ikpls_ddof) {
+                               std::int64_t ddof, bool weighted_mean_scale) {
     out = WeightedPlsResult{};
     if (sample_weights.size() != static_cast<std::size_t>(X.rows)) {
         ctx.set_error("sample_weights length must equal X.rows");
         return N4M_ERR_SHAPE_MISMATCH;
     }
     std::int64_t nonzero = 0;
-    const bool ikpls = ikpls_ddof >= 0;
     for (double w : sample_weights) {
-        if (w < 0.0 || (!ikpls && w == 0.0) || !std::isfinite(w)) {
-            ctx.set_error("sample weights must be positive and finite");
+        if (w < 0.0 || !std::isfinite(w)) {
+            ctx.set_error("sample weights must be nonnegative and finite");
             return N4M_ERR_INVALID_ARGUMENT;
         }
         nonzero += w > 0.0 ? 1 : 0;
     }
     const bool scale = cfg.scale_x != 0 || cfg.scale_y != 0;
-    if (ikpls && (nonzero == 0 || (scale && nonzero <= ikpls_ddof))) {
-        ctx.set_error("too few positive sample weights for the IKPLS profile");
+    if (nonzero == 0 || (scale && nonzero <= ddof)) {
+        ctx.set_error("weighted PLS: too few positive sample weights for ddof");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     std::vector<double> X_buf, Y_buf;
@@ -1599,12 +1597,12 @@ n4m_status_t fit_weighted_pls(Context& ctx,
     // Predictions are y_mean + (x - x_mean) B. At full rank this is weighted
     // least squares, and unit weights give the PLS regression model.
     std::vector<double> x_scale, y_scale;
-    const double correction = ikpls ? (scale ? static_cast<double>(nonzero) /
-        static_cast<double>(nonzero - ikpls_ddof) : 1.0) : 0.0;
+    const double correction = scale ? static_cast<double>(nonzero) /
+        static_cast<double>(nonzero - ddof) : 1.0;
     center_scale_columns(X_buf, n, p, sample_weights.data(), cfg.center_x != 0,
-                         cfg.scale_x != 0, out.x_mean, x_scale, correction);
+                         cfg.scale_x != 0, out.x_mean, x_scale, correction, weighted_mean_scale);
     center_scale_columns(Y_buf, n, q, sample_weights.data(), cfg.center_y != 0,
-                         cfg.scale_y != 0, out.y_mean, y_scale, correction);
+                         cfg.scale_y != 0, out.y_mean, y_scale, correction, weighted_mean_scale);
     for (std::size_t r = 0; r < n; ++r) {
         const double sw = std::sqrt(sample_weights[r]);
         for (std::size_t f = 0; f < p; ++f) X_buf[r * p + f] *= sw;
@@ -2259,7 +2257,7 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
     std::vector<double> e(m);
     for (std::size_t i = 0; i < m; ++i) e[i] = sv[i] * sv[i];
     const double gam = alpha / (1.0 - alpha);
-    const bool jico = root_stop == ContinuumRootStop::jico_0_1;
+    const bool tolerance_stop = root_stop == ContinuumRootStop::tolerance;
     const std::size_t a = std::min(requested, m);
     std::size_t fitted = 0;
     for (std::size_t target = 0; target < q; ++target) {
@@ -2280,28 +2278,28 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
             bool converged = false;
             for (int iter = 0; iter < 150; ++iter) {
                 const double f = stone_brooks_residual(e, d, Z, k, gam, rho);
-                if (f == 0.0 || (jico && std::fabs(f) <= 1e-8)) {
+                if (f == 0.0 || (tolerance_stop && std::fabs(f) <= 1e-8)) {
                     converged = true;
                     break;
                 }
-                const double perturbation = jico
+                const double perturbation = tolerance_stop
                     ? std::sqrt(std::numeric_limits<double>::epsilon()) * (1.0 + std::fabs(rho))
                     : 1e-7 * std::max(std::fabs(rho), 1.0);
                 const double next = rho + perturbation;
-                const double h = jico ? next - rho : perturbation;
+                const double h = tolerance_stop ? next - rho : perturbation;
                 const double slope =
                     (stone_brooks_residual(e, d, Z, k, gam, next) - f) / h;
                 if (!(slope != 0.0) || !std::isfinite(slope)) break;
                 const double step = f / slope;
                 const double previous = rho;
                 rho -= step;
-                if (jico ? std::fabs(rho - previous) <= 1e-8 * std::max(std::fabs(rho), 1.0)
+                if (tolerance_stop ? std::fabs(rho - previous) <= 1e-8 * std::max(std::fabs(rho), 1.0)
                          : std::fabs(step) <= 1e-14 * std::fabs(rho)) {
                     converged = true;
                     break;
                 }
             }
-            if ((!converged && !jico) || !std::isfinite(rho)) {
+            if ((!converged && !tolerance_stop) || !std::isfinite(rho)) {
                 ctx.set_errorf("continuum regression: the Stone-Brooks root of component "
                                "%zu did not converge",
                                k + 1);
@@ -3727,7 +3725,7 @@ n4m_status_t fit_mir_pls(Context& ctx,
 // latent pair starts from the dominant singular pair of X'Y and alternates
 // a_x ~ X'u, a_y ~ Y't until both unit loadings change by less than
 // the squared tolerance. By default, rows with incomplete responses are
-// dropped. The mixOmics profile can use observed entries of both blocks.
+// dropped. The observed-entries option can use observed entries of both blocks.
 // Coefficients are B = W (P'W)^-1 C' with
 // P = X0'T and C = Y0'T on the zero-filled centred blocks, as mixOmics
 // predicts; predictions treat a missing query value as its training mean.
@@ -3840,7 +3838,7 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
         }
     };
     const auto iteration_limit =
-        static_cast<std::int64_t>(options.max_iterations) + options.mixomics_exhaustion;
+        options.max_iterations;
     std::size_t resolved = 0;
     for (std::size_t comp = 0; comp < a; ++comp) {
         for (std::size_t c = 0; c < n * p; ++c) {
@@ -3897,7 +3895,7 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
                 break;
             }
         }
-        if (!converged && !options.mixomics_exhaustion) {
+        if (!converged && !options.keep_last_on_exhaustion) {
             ctx.set_errorf("missing-aware NIPALS did not converge at component %zu", comp + 1);
             return N4M_ERR_CONVERGENCE_FAILED;
         }

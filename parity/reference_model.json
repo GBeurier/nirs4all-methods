@@ -2186,7 +2186,7 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "Resolved one-hot PLS2 scores, proportional priors, no X or Y scaling and nonsingular class covariance estimates.",
-    "provenance": "profile=rchemo; nlv=n_components; prior=prop; Xscaling=Yscaling=none. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0."
+    "provenance": "preset=rchemo; nlv=n_components; prior=prop; Xscaling=Yscaling=none. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -2212,7 +2212,7 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "Resolved one-hot PLS2 scores, proportional priors, no X or Y scaling and nonsingular class covariance estimates.",
-    "provenance": "profile=rchemo; nlv=n_components; prior=prop; Xscaling=Yscaling=none. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.94289e-15 and relative 4.42812e-14."
+    "provenance": "preset=rchemo; nlv=n_components; prior=prop; Xscaling=Yscaling=none. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.94289e-15 and relative 4.42812e-14."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -2273,7 +2273,7 @@
     "basis": "authors-code",
     "draws": "deterministic",
     "domain": "Gaussian loss with equal sample weights and a scalar offset.",
-    "provenance": "profile=mboost; Gaussian; matching center, nu, mstop and scalar offset; [] means the calibration mean. 8/8 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 8.49237e-14."
+    "provenance": "preset=mboost for centered designs and zero_scale=unit alone for uncentered designs. Gaussian; matching center, nu, mstop and scalar offset; [] means the calibration mean. 8/8 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 8.49237e-14."
    }
   },
   "models.ensembles.moment_stack": {
@@ -2584,7 +2584,7 @@
     "version": "0.1-4",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "profile=rchemo. It uses column-centered Gram PLS2. Two 50 x 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.",
+    "domain": "preset=rchemo. It uses column-centered Gram PLS2. Two 50 x 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.",
     "provenance": "nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpol for polynomial, ktanh for sigmoid. Match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. The saturated seed-91 sigmoid k=2/k=3 cells exceed the strict budget (ratios 1.07 and 1.48) through cancellation of the separately formed intercept, which depends on the reference's floating-point evaluation order."
    },
    "secondaries": [
@@ -2816,8 +2816,8 @@
     "basis": "established-package",
     "version": "0.1",
     "draws": "deterministic",
-    "domain": "Partial output, single response, n_components=1, root_stop=jico_0_1: continuum(X, Y, lambda=0, gam=alpha/(1-alpha), om=1) on caller-centred X and y returns the unit direction C, compared with the unit-normalized native coefficient vector (the one-component coefficient is a scalar multiple of the direction). Later directions are not in the native result.",
-    "provenance": "10 cells on common.spectra 45 x 8 and latent-reflectance 40 x 60, alpha in {0, 0.25, 0.5, 0.75, 0.9}: maximum absolute 3.86e-13, maximum budget ratio 0.176. JICO 0.1 with nleqslv 3.3.7, R 4.3.3. The default root_stop=roundoff differs by up to 4.54e-11 at alpha 0.9 (register continuum-jico-root-stopping). benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+    "domain": "Partial output, single response, n_components=1, preset=jico_0_1: continuum(X, Y, lambda=0, gam=alpha/(1-alpha), om=1) on caller-centred X and y returns the unit direction C, compared with the unit-normalized native coefficient vector (the one-component coefficient is a scalar multiple of the direction). Later directions are not in the native result.",
+    "provenance": "Use preset=jico_0_1. 10 cells on common.spectra 45 x 8 and latent-reflectance 40 x 60, alpha in {0, 0.25, 0.5, 0.75, 0.9}: maximum absolute 3.86e-13, maximum budget ratio 0.176. JICO 0.1 with nleqslv 3.3.7, R 4.3.3. The default root_stop=roundoff differs by up to 4.54e-11 at alpha 0.9 (register continuum-jico-root-stopping). benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -2885,7 +2885,7 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "Resolved one- and two-response weighted calibrations. Nonnegative weights with positive total and enough positive rows for the scaling degrees of freedom.",
-    "provenance": "profile=ikpls; algorithm=1; matched n_components, center_x, center_y, scale_x, scale_y and ddof. 18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12."
+    "provenance": "preset=ikpls; algorithm=1; matched n_components, center_x, center_y, scale_x, scale_y and ddof. 18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -2985,7 +2985,7 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "Calibrated single- or multiresponse PLS, unscaled, with missing X and optionally missing responses. Match the iteration and exhaustion options.",
-    "provenance": "mixOmics 6.26.0 with tol=1e-26, max.iter=10000 and stock predict. Sixteen cases passed with one to three responses and components; native and package both reached the convergence cap on the second component of one stress design."
+    "provenance": "Use preset=mixomics for stock stopping. Tight replay used mixOmics 6.26.0 with tol=1e-26, max.iter=10000 and stock predict. Sixteen cases passed with one to three responses and components; native and package both reached the convergence cap on the second component of one stress design."
    },
    "secondaries": []
   },

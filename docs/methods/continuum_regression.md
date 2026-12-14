@@ -13,10 +13,19 @@ Stone-Brooks continuum regression (OLS, PLS and PCR)
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `alpha` | `double` | `0.5` |  |
+| `root_stop` | `enum` | `roundoff` | Choices: roundoff, tolerance |
 | `X` | `—` | `required` | current public binding signature |
 | `y` | `—` | `required` | current public binding signature |
-| `alpha` | `float` | `0.5` | current public binding signature |
-| `n_components` | `int` | `2` | current public binding signature |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `jico_0_1` | JICO 0.1 continuum (nleqslv Newton, ftol=xtol=1e-8, 150 iterations) | `root_stop=tolerance` | — |
 
 ## Explanations
 
@@ -62,7 +71,7 @@ The native witness checks the stated analytic or limiting prediction through the
 The generic continuum regressor exposes root_stop and exports the fitted predictor. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
-JICO 0.1 `continuum` is the partial-output primary: it returns the first direction, compared as a unit vector with `root_stop=jico_0_1` (one component). Held-out predictions and further components are outside its output. The jico_0_1 option retains the package's root stopping convention.
+JICO 0.1 `continuum` is the partial-output primary: it returns the first direction, compared as a unit vector with `preset=jico_0_1` (one component). Held-out predictions and further components are outside its output. The jico_0_1 option retains the package's root stopping convention.
 
 ### Sources and provenance
 
@@ -71,7 +80,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 ## Qualification
 
 Primary reference: JICO::continuum (direction C, om=1) 0.1.
-Partial output, single response, n_components=1, root_stop=jico_0_1: continuum(X, Y, lambda=0, gam=alpha/(1-alpha), om=1) on caller-centred X and y returns the unit direction C, compared with the unit-normalized native coefficient vector (the one-component coefficient is a scalar multiple of the direction). Later directions are not in the native result.
+Partial output, single response, n_components=1, preset=jico_0_1: continuum(X, Y, lambda=0, gam=alpha/(1-alpha), om=1) on caller-centred X and y returns the unit direction C, compared with the unit-normalized native coefficient vector (the one-component coefficient is a scalar multiple of the direction). Later directions are not in the native result.
 
 Test OLS at alpha=0, PLS at alpha=0.5 and the PCR limit on held-out rows.
 Analytic OLS and limiting-profile predictions.
@@ -82,7 +91,7 @@ The native witness checks the stated analytic or limiting prediction through the
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_continuum_regression_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L124) · [`n4m_estimators_continuum_regression_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L121). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_continuum_regression_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L125) · [`n4m_estimators_continuum_regression_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L122). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -106,7 +115,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — JICO::continuum (direction C, om=1) (R, established-package): 10 cells on common.spectra 45 x 8 and latent-reflectance 40 x 60, alpha in {0, 0.25, 0.5, 0.75, 0.9}: maximum absolute 3.86e-13, maximum budget ratio 0.176. JICO 0.1 with nleqslv 3.3.7, R 4.3.3. The default root_stop=roundoff differs by up to 4.54e-11 at alpha 0.9 (register continuum-jico-root-stopping). benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference. The native and published calls use the same calibration matrix.
+- 📐 **Primary** — JICO::continuum (direction C, om=1) (R, established-package): Use preset=jico_0_1. 10 cells on common.spectra 45 x 8 and latent-reflectance 40 x 60, alpha in {0, 0.25, 0.5, 0.75, 0.9}: maximum absolute 3.86e-13, maximum budget ratio 0.176. JICO 0.1 with nleqslv 3.3.7, R 4.3.3. The default root_stop=roundoff differs by up to 4.54e-11 at alpha 0.9 (register continuum-jico-root-stopping). benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference. The native and published calls use the same calibration matrix.
 
 - **Parity evidence** — Within atol 1e-12 + rtol 1e-10 (maximum 3.9e-13). `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

@@ -3482,8 +3482,10 @@ NativeMethod.register("model_selection.relative_gain", RelativeGain);
 export interface PLSLDAParams {
     /** Default 2. */
     n_components?: number;
-    /** Default "native". */
-    profile?: "native" | "rchemo";
+    /** Default "simpls". */
+    solver?: "simpls" | "pls2";
+    /** Default "none". */
+    preset?: "none" | "rchemo";
 }
 
 /** Native `models.classification.pls_lda` (classifier). Required fit inputs: labels. */
@@ -3491,7 +3493,8 @@ export class PLSLDA extends NativeEstimator implements Classifier {
     readonly methodId = "models.classification.pls_lda";
     readonly paramTypes = {
         n_components: "int",
-        profile: "enum",
+        solver: "enum",
+        preset: "enum",
     } as const;
     protected readonly labelTarget = true;
 
@@ -3558,8 +3561,10 @@ NativeMethod.register("models.classification.pls_logistic", PLSLogistic);
 export interface PLSQDAParams {
     /** Default 2. */
     n_components?: number;
-    /** Default "native". */
-    profile?: "native" | "rchemo";
+    /** Default "simpls". */
+    solver?: "simpls" | "pls2";
+    /** Default "none". */
+    preset?: "none" | "rchemo";
 }
 
 /** Native `models.classification.pls_qda` (classifier). Required fit inputs: labels. */
@@ -3567,7 +3572,8 @@ export class PLSQDA extends NativeEstimator implements ProbabilisticClassifier {
     readonly methodId = "models.classification.pls_qda";
     readonly paramTypes = {
         n_components: "int",
-        profile: "enum",
+        solver: "enum",
+        preset: "enum",
     } as const;
     protected readonly labelTarget = true;
 
@@ -3656,8 +3662,10 @@ NativeMethod.register("models.ensembles.boosting_pls", BoostingPLS);
 
 /** Parameters of ComponentwiseBoosting; unset values take the native defaults. */
 export interface ComponentwiseBoostingParams {
-    /** Default "paper". */
-    profile?: "paper" | "mboost";
+    /** Default "center". */
+    constant_feature?: "center" | "intercept";
+    /** Default "exact". */
+    zero_scale?: "exact" | "unit";
     /** Default true. */
     center?: boolean;
     /** Default 0.1. */
@@ -3666,17 +3674,21 @@ export interface ComponentwiseBoostingParams {
     mstop?: number;
     /** Default []. */
     offset?: number[];
+    /** Default "none". */
+    preset?: "none" | "mboost";
 }
 
 /** Native `models.ensembles.componentwise_boosting` (regressor). */
 export class ComponentwiseBoosting extends NativeEstimator implements Regressor {
     readonly methodId = "models.ensembles.componentwise_boosting";
     readonly paramTypes = {
-        profile: "enum",
+        constant_feature: "enum",
+        zero_scale: "enum",
         center: "bool",
         nu: "double",
         mstop: "int",
         offset: "double_array",
+        preset: "enum",
     } as const;
 
     constructor(params: ComponentwiseBoostingParams = {}) {
@@ -4102,8 +4114,12 @@ export interface KernelPLSParams {
     coef0?: number;
     /** Default 3. */
     degree?: number;
-    /** Default "native". */
-    profile?: "native" | "rchemo";
+    /** Default "double". */
+    gram_centering?: "double" | "column";
+    /** Default "simpls". */
+    solver?: "simpls" | "pls2";
+    /** Default "none". */
+    preset?: "none" | "rchemo";
 }
 
 /** Native `models.pls.kernel` (regressor). */
@@ -4115,7 +4131,9 @@ export class KernelPLS extends NativeEstimator implements Regressor {
         gamma: "double",
         coef0: "double",
         degree: "int",
-        profile: "enum",
+        gram_centering: "enum",
+        solver: "enum",
+        preset: "enum",
     } as const;
 
     constructor(params: KernelPLSParams = {}) {
@@ -4326,7 +4344,9 @@ export interface ContinuumRegressionParams {
     /** Default 0.5. */
     alpha?: number;
     /** Default "roundoff". */
-    root_stop?: "roundoff" | "jico_0_1";
+    root_stop?: "roundoff" | "tolerance";
+    /** Default "none". */
+    preset?: "none" | "jico_0_1";
 }
 
 /** Native `models.regularized.continuum_regression` (regressor). */
@@ -4336,6 +4356,7 @@ export class ContinuumRegression extends NativeEstimator implements Regressor {
         n_components: "int",
         alpha: "double",
         root_stop: "enum",
+        preset: "enum",
     } as const;
 
     constructor(params: ContinuumRegressionParams = {}) {
@@ -4475,10 +4496,12 @@ export interface WeightedPLSParams {
     center_y?: boolean;
     /** Default true. */
     scale_y?: boolean;
-    /** Default "native". */
-    profile?: "native" | "ikpls";
-    /** Default 0. */
+    /** Default 1. */
     ddof?: number;
+    /** Default "origin". */
+    uncentered_scale?: "origin" | "weighted_mean";
+    /** Default "none". */
+    preset?: "none" | "ikpls";
 }
 
 /** Native `models.regularized.weighted_pls` (regressor). */
@@ -4490,8 +4513,9 @@ export class WeightedPLS extends NativeEstimator implements Regressor {
         scale_x: "bool",
         center_y: "bool",
         scale_y: "bool",
-        profile: "enum",
         ddof: "int",
+        uncentered_scale: "enum",
+        preset: "enum",
     } as const;
 
     constructor(params: WeightedPLSParams = {}) {
@@ -4709,9 +4733,11 @@ export interface MissingAwareNIPALSParams {
     /** Default 10000. */
     max_iter?: number;
     /** Default "error". */
-    on_exhaustion?: "error" | "mixomics";
+    on_exhaustion?: "error" | "keep_last";
     /** Default "drop_rows". */
     missing_response?: "drop_rows" | "observed_entries";
+    /** Default "none". */
+    preset?: "none" | "mixomics";
 }
 
 /** Native `models.specialized.missing_aware_nipals` (regressor). */
@@ -4723,6 +4749,7 @@ export class MissingAwareNIPALS extends NativeEstimator implements Regressor {
         max_iter: "int",
         on_exhaustion: "enum",
         missing_response: "enum",
+        preset: "enum",
     } as const;
 
     constructor(params: MissingAwareNIPALSParams = {}) {

@@ -1088,8 +1088,8 @@ n4m_relative_gain <- function() {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_pls_lda <- function(n_components = 2L, profile = "native") {
-  .n4m_estimator("models.classification.pls_lda", c("classifier"), list(n_components = n_components, profile = profile))
+n4m_pls_lda <- function(n_components = 2L, solver = "simpls", preset = "none") {
+  .n4m_estimator("models.classification.pls_lda", c("classifier"), list(n_components = n_components, solver = solver, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1100,8 +1100,8 @@ n4m_pls_logistic <- function(n_components = 2L, max_iter = 500L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_pls_qda <- function(n_components = 2L, profile = "native") {
-  .n4m_estimator("models.classification.pls_qda", c("classifier"), list(n_components = n_components, profile = profile))
+n4m_pls_qda <- function(n_components = 2L, solver = "simpls", preset = "none") {
+  .n4m_estimator("models.classification.pls_qda", c("classifier"), list(n_components = n_components, solver = solver, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1118,8 +1118,8 @@ n4m_boosting_pls <- function(n_components = 2L, n_estimators = 50L, learning_rat
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_componentwise_boosting <- function(profile = "paper", center = TRUE, nu = 0.1, mstop = 100L, offset = c()) {
-  .n4m_estimator("models.ensembles.componentwise_boosting", c("regressor"), list(profile = profile, center = center, nu = nu, mstop = mstop, offset = offset))
+n4m_componentwise_boosting <- function(constant_feature = "center", zero_scale = "exact", center = TRUE, nu = 0.1, mstop = 100L, offset = c(), preset = "none") {
+  .n4m_estimator("models.ensembles.componentwise_boosting", c("regressor"), list(constant_feature = constant_feature, zero_scale = zero_scale, center = center, nu = nu, mstop = mstop, offset = offset, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1202,8 +1202,8 @@ n4m_cppls <- function(n_components = 2L, gamma = 0.5) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_kernel <- function(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, profile = "native") {
-  .n4m_estimator("models.pls.kernel", c("regressor"), list(n_components = n_components, kernel = kernel, gamma = gamma, coef0 = coef0, degree = degree, profile = profile))
+n4m_kernel <- function(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, gram_centering = "double", solver = "simpls", preset = "none") {
+  .n4m_estimator("models.pls.kernel", c("regressor"), list(n_components = n_components, kernel = kernel, gamma = gamma, coef0 = coef0, degree = degree, gram_centering = gram_centering, solver = solver, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1238,8 +1238,8 @@ n4m_pls_regression <- function(n_components = 2L, solver = "nipals", center_x = 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_continuum_regression <- function(n_components = 2L, alpha = 0.5, root_stop = "roundoff") {
-  .n4m_estimator("models.regularized.continuum_regression", c("regressor"), list(n_components = n_components, alpha = alpha, root_stop = root_stop))
+n4m_continuum_regression <- function(n_components = 2L, alpha = 0.5, root_stop = "roundoff", preset = "none") {
+  .n4m_estimator("models.regularized.continuum_regression", c("regressor"), list(n_components = n_components, alpha = alpha, root_stop = root_stop, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1262,8 +1262,8 @@ n4m_robust_pls <- function(n_components = 2L, huber_k = 1.345, max_irls_iter = 5
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_weighted_pls <- function(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, profile = "native", ddof = 0L) {
-  .n4m_estimator("models.regularized.weighted_pls", c("regressor"), list(n_components = n_components, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, profile = profile, ddof = ddof))
+n4m_weighted_pls <- function(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, ddof = 1L, uncentered_scale = "origin", preset = "none") {
+  .n4m_estimator("models.regularized.weighted_pls", c("regressor"), list(n_components = n_components, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, ddof = ddof, uncentered_scale = uncentered_scale, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1304,8 +1304,8 @@ n4m_gpr_pls <- function(n_components = 2L, length_scale = 1.0, noise_level = 0.0
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_missing_aware_nipals <- function(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_exhaustion = "error", missing_response = "drop_rows") {
-  .n4m_estimator("models.specialized.missing_aware_nipals", c("regressor"), list(n_components = n_components, tol = tol, max_iter = max_iter, on_exhaustion = on_exhaustion, missing_response = missing_response))
+n4m_missing_aware_nipals <- function(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_exhaustion = "error", missing_response = "drop_rows", preset = "none") {
+  .n4m_estimator("models.specialized.missing_aware_nipals", c("regressor"), list(n_components = n_components, tol = tol, max_iter = max_iter, on_exhaustion = on_exhaustion, missing_response = missing_response, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

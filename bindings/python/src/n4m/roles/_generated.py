@@ -3097,11 +3097,16 @@ class PLSLDA(NativeClassifier):
     _method_id = "models.classification.pls_lda"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
-        "profile": "enum",
+        "solver": "enum",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "native",
+        "solver": (
+            "simpls",
+            "pls2",
+        ),
+        "preset": (
+            "none",
             "rchemo",
         ),
     }
@@ -3110,10 +3115,12 @@ class PLSLDA(NativeClassifier):
         self,
         *,
         n_components=2,
-        profile="native",
+        solver="simpls",
+        preset="none",
     ) -> None:
         self.n_components = n_components
-        self.profile = profile
+        self.solver = solver
+        self.preset = preset
 
 
 class PLSLogistic(NativeClassifier):
@@ -3147,11 +3154,16 @@ class PLSQDA(NativeClassifier):
     _method_id = "models.classification.pls_qda"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
-        "profile": "enum",
+        "solver": "enum",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "native",
+        "solver": (
+            "simpls",
+            "pls2",
+        ),
+        "preset": (
+            "none",
             "rchemo",
         ),
     }
@@ -3160,10 +3172,12 @@ class PLSQDA(NativeClassifier):
         self,
         *,
         n_components=2,
-        profile="native",
+        solver="simpls",
+        preset="none",
     ) -> None:
         self.n_components = n_components
-        self.profile = profile
+        self.solver = solver
+        self.preset = preset
 
 
 class BaggingPLS(NativeRegressor):
@@ -3215,15 +3229,25 @@ class ComponentwiseBoosting(NativeRegressor):
 
     _method_id = "models.ensembles.componentwise_boosting"
     _param_types: ClassVar[dict[str, str]] = {
-        "profile": "enum",
+        "constant_feature": "enum",
+        "zero_scale": "enum",
         "center": "bool",
         "nu": "double",
         "mstop": "int",
         "offset": "double_array",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "paper",
+        "constant_feature": (
+            "center",
+            "intercept",
+        ),
+        "zero_scale": (
+            "exact",
+            "unit",
+        ),
+        "preset": (
+            "none",
             "mboost",
         ),
     }
@@ -3231,17 +3255,21 @@ class ComponentwiseBoosting(NativeRegressor):
     def __init__(
         self,
         *,
-        profile="paper",
+        constant_feature="center",
+        zero_scale="exact",
         center=True,
         nu=0.1,
         mstop=100,
         offset=(),
+        preset="none",
     ) -> None:
-        self.profile = profile
+        self.constant_feature = constant_feature
+        self.zero_scale = zero_scale
         self.center = center
         self.nu = nu
         self.mstop = mstop
         self.offset = offset
+        self.preset = preset
 
 
 class RandomSubspacePLS(NativeRegressor):
@@ -3592,7 +3620,9 @@ class KernelPLS(NativeRegressor):
         "gamma": "double",
         "coef0": "double",
         "degree": "int",
-        "profile": "enum",
+        "gram_centering": "enum",
+        "solver": "enum",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "kernel": (
@@ -3601,8 +3631,16 @@ class KernelPLS(NativeRegressor):
             "polynomial",
             "sigmoid",
         ),
-        "profile": (
-            "native",
+        "gram_centering": (
+            "double",
+            "column",
+        ),
+        "solver": (
+            "simpls",
+            "pls2",
+        ),
+        "preset": (
+            "none",
             "rchemo",
         ),
     }
@@ -3615,14 +3653,18 @@ class KernelPLS(NativeRegressor):
         gamma=0,
         coef0=1,
         degree=3,
-        profile="native",
+        gram_centering="double",
+        solver="simpls",
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.kernel = kernel
         self.gamma = gamma
         self.coef0 = coef0
         self.degree = degree
-        self.profile = profile
+        self.gram_centering = gram_centering
+        self.solver = solver
+        self.preset = preset
 
 
 class KernelRosipalTrejo(NativeRegressor):
@@ -3790,10 +3832,15 @@ class ContinuumRegression(NativeRegressor):
         "n_components": "int",
         "alpha": "double",
         "root_stop": "enum",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "root_stop": (
             "roundoff",
+            "tolerance",
+        ),
+        "preset": (
+            "none",
             "jico_0_1",
         ),
     }
@@ -3804,10 +3851,12 @@ class ContinuumRegression(NativeRegressor):
         n_components=2,
         alpha=0.5,
         root_stop="roundoff",
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.alpha = alpha
         self.root_stop = root_stop
+        self.preset = preset
 
 
 class Ridge(NativeRegressor):
@@ -3910,12 +3959,17 @@ class WeightedPLS(NativeRegressor):
         "scale_x": "bool",
         "center_y": "bool",
         "scale_y": "bool",
-        "profile": "enum",
         "ddof": "int",
+        "uncentered_scale": "enum",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "native",
+        "uncentered_scale": (
+            "origin",
+            "weighted_mean",
+        ),
+        "preset": (
+            "none",
             "ikpls",
         ),
     }
@@ -3928,16 +3982,18 @@ class WeightedPLS(NativeRegressor):
         scale_x=True,
         center_y=True,
         scale_y=True,
-        profile="native",
-        ddof=0,
+        ddof=1,
+        uncentered_scale="origin",
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.center_x = center_x
         self.scale_x = scale_x
         self.center_y = center_y
         self.scale_y = scale_y
-        self.profile = profile
         self.ddof = ddof
+        self.uncentered_scale = uncentered_scale
+        self.preset = preset
 
 
 class FusedSparsePLS(NativeRegressor):
@@ -4110,15 +4166,20 @@ class MissingAwareNIPALS(NativeRegressor):
         "max_iter": "int",
         "on_exhaustion": "enum",
         "missing_response": "enum",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "on_exhaustion": (
             "error",
-            "mixomics",
+            "keep_last",
         ),
         "missing_response": (
             "drop_rows",
             "observed_entries",
+        ),
+        "preset": (
+            "none",
+            "mixomics",
         ),
     }
 
@@ -4130,12 +4191,14 @@ class MissingAwareNIPALS(NativeRegressor):
         max_iter=10000,
         on_exhaustion="error",
         missing_response="drop_rows",
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.tol = tol
         self.max_iter = max_iter
         self.on_exhaustion = on_exhaustion
         self.missing_response = missing_response
+        self.preset = preset
 
 
 class RecursivePLS(NativeRegressor, NativeTransformer):

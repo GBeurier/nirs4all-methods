@@ -10,11 +10,13 @@ _Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.componentwis
 
 | Parameter | Type | Default | Scientific meaning |
 |---|---|---|---|
-| `profile` | `enum` | `"paper"` | The paper profile uses ordinary univariate fits. The mboost profile preserves a unique nonzero constant column as an intercept learner and applies its small-norm rule. Values are `paper`, `mboost`. |
-| `center` | `bool` | `true` | Subtract calibration wavelength means before fitting the learners, subject to the selected profile. |
+| `constant_feature` | `enum` | `"center"` | Center all columns or preserve a unique nonzero constant as an intercept learner when centering. Values are `center`, `intercept`. |
+| `zero_scale` | `enum` | `"exact"` | Retain the exact predictor norm or replace norms with squared value below machine epsilon by one. Values are `exact`, `unit`. |
+| `center` | `bool` | `true` | Subtract calibration wavelength means before fitting the learners, subject to the constant_feature rule. |
 | `nu` | `double` | `0.1` | Fraction of the selected least-squares update added at each stage. The valid interval is (0, 1]. Minimum `0.0`. Maximum `1.0`. |
 | `mstop` | `int` | `100` | Number of boosting steps. Zero retains the initial constant prediction. Minimum `0`. |
 | `offset` | `double_array` | `[]` | A single starting prediction. An empty array uses the calibration response mean. |
+| `preset` | `enum` | `"none"` | Values are `none`, `mboost`. |
 
 ### Generic estimator API
 
@@ -30,6 +32,14 @@ y_hat = model.predict(X_test)
 In R, pass `n4m_componentwise_boosting()` to `n4m_estimator_fit()` and call `predict()`.
 C callers use the [generic estimator API](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h)
 with method ID `models.ensembles.componentwise_boosting`. Fitted state supports N4ME export and import.
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `mboost` | mboost 2.9-11 glmboost (bols). With center=false pass only zero_scale=unit. | `constant_feature=intercept`, `zero_scale=unit` | — |
 
 ## Explanations
 
@@ -85,7 +95,7 @@ Gaussian loss with equal sample weights and a scalar offset.
 
 [Package source or manual](https://github.com/cran/mboost/blob/2.9-11/man/glmboost.Rd)
 
-profile=mboost; Gaussian; matching center, nu, mstop and scalar offset; [] means the calibration mean. 8/8 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 8.49237e-14.
+preset=mboost for centered designs and zero_scale=unit alone for uncentered designs. Gaussian; matching center, nu, mstop and scalar offset; [] means the calibration mean. 8/8 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 8.49237e-14.
 
 Two 50 × 14 spectral calibrations, including an explicit intercept column, disabled centering and supplied scalar offsets.
 Calibration and held-out predictions of the final affine predictor.

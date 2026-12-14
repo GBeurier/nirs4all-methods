@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- Weighted PLS accepts zero weights and uses a common zero-spread rule. Scaling
+  requires more positive weights than `ddof` (default one). Missing-aware NIPALS
+  counts actual sweeps in `max_iter`. The mixOmics preset uses `max.iter + 1`.
+  Classifiers, kernel PLS, continuum regression and componentwise boosting
+  expose solver, stopping and scaling options with named package presets.
+
 - `preprocessing.scatter.vsn` replaces `compat` with `consensus_threshold`,
   `empty_consensus` and `polynomial_correction`. Use `preset="matlab"`
   and add `weight_power=2` for fully automatic search. Weight power is

@@ -48,10 +48,14 @@ estimator:
   inputs:
     y: "required"
   params:
-    - name: "profile"
+    - name: "constant_feature"
       type: "enum"
-      choices: "[paper, mboost]"
-      default: "paper"
+      choices: "[center, intercept]"
+      default: "center"
+    - name: "zero_scale"
+      type: "enum"
+      choices: "[exact, unit]"
+      default: "exact"
     - name: "center"
       type: "bool"
       default: true
@@ -67,6 +71,11 @@ estimator:
     - name: "offset"
       type: "double_array"
       default: []
+  presets:
+    - id: "mboost"
+      reference: "mboost 2.9-11 glmboost (bols). With center=false pass only zero_scale=unit."
+      fixed: "[constant_feature=intercept, zero_scale=unit]"
+      defaults: "[]"
 fq_name: "n4m.ensemble.componentwise_boosting"
 leaf: "componentwise_boosting"
 legacy_ids:

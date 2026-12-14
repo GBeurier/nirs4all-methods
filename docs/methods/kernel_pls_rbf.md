@@ -1,7 +1,7 @@
 # `kernel_pls_rbf` — Centered-Gram SIMPLS kernel regression
 
 _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-08`
- · [Qualification](#qualification)
+ · _Parity reference_: **published reference, recorded draws** (rchemo::dkplsr)
 
 ## Description
 
@@ -13,11 +13,22 @@ Non-linear kernel PLS (RBF kernel)
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `4` | registry benchmark cell value |
+| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `kernel` | `enum` | `rbf` | Choices: linear, rbf, polynomial, sigmoid |
+| `gamma` | `double` | `0.0` | RBF kernel bandwidth γ (with K(x, x') = exp(-γ‖x − x'‖²)). |
+| `coef0` | `double` | `1.0` | Independent term in polynomial / sigmoid kernels. |
+| `degree` | `int` | `3` | Degree of the polynomial kernel (ignored otherwise). |
+| `gram_centering` | `enum` | `double` | Choices: double, column |
+| `solver` | `enum` | `simpls` | Choices: simpls, pls2 |
 | `kernel_type` | `int` | `1` | registry benchmark cell value |
-| `gamma` | `float` | `0.02` | registry benchmark cell value |
-| `coef0` | `float` | `1.0` | registry benchmark cell value |
-| `degree` | `int` | `3` | registry benchmark cell value |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `rchemo` | rchemo 0.1-4 dkplsr | `gram_centering=column`, `solver=pls2` | — |
 
 ## Explanations
 
@@ -52,7 +63,7 @@ Current implementation: [cpp/src/core/kernel_pls.cpp](https://github.com/GBeurie
 ## Qualification
 
 Primary reference: rchemo::dkplsr 0.1-4.
-profile=rchemo. It uses column-centered Gram PLS2. Two 50 x 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.
+preset=rchemo. It uses column-centered Gram PLS2. Two 50 x 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.
 
 [Package source or manual](https://github.com/cran/rchemo/blob/0.1-4/R/dkplsr.R)
 
@@ -61,7 +72,7 @@ nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpo
 - Secondary: fastpls.PLS(method='kernelpls') 0.1.0 (`equivalent-on-domain`). RBF and polynomial kernels, scaling=none, native double-centered Gram SIMPLS, matching gamma, degree and offset.
   Stock fastPLS 0.1.0 with OpenBLAS. Twelve nonlinear held-out cells, two 27 × 8 calibration designs, one to three components and nine held-out rows. Maximum absolute error 4.67e-15.
 
-profile=rchemo only. It uses column-centered Gram PLS2. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.
+preset=rchemo only. It uses column-centered Gram PLS2. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.
 Held-out predictions. Retain all measured failures.
 
 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10.
@@ -70,7 +81,7 @@ Held-out predictions. Retain all measured failures.
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_kernel_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L212). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_kernel_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L213). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 
@@ -87,7 +98,11 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📐 **Primary** — rchemo::dkplsr (R, established-package): nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpol for polynomial, ktanh for sigmoid. Match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. The saturated seed-91 sigmoid k=2/k=3 cells exceed the strict budget (ratios 1.07 and 1.48) through cancellation of the separately formed intercept, which depends on the reference's floating-point evaluation order.. The native and published calls use the same calibration matrix.
+
+- **Secondary** — fastpls.PLS(method='kernelpls') (Python) · `equivalent-on-domain` · not run: RBF and polynomial kernels, scaling=none, native double-centered Gram SIMPLS, matching gamma, degree and offset.
+
+- **Parity evidence** — 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

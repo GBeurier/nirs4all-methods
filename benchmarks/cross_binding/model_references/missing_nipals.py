@@ -104,8 +104,8 @@ def mixomics_compatibility_case(
     max_iter = 1 if short else 100
     options = {
         "tol": 1e-6,
-        "max_iter": max_iter,
-        "on_exhaustion": "mixomics",
+        "max_iter": max_iter + 1,
+        "on_exhaustion": "keep_last",
         "missing_response": "observed_entries" if missing_y else "drop_rows",
     }
 

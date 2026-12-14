@@ -599,7 +599,8 @@ n4m_status_t fit_kernel_pls(Context& ctx,
     out.coef0 = coef0;
     out.degree = degree;
     out.x_train = X_buf;
-    out.column_centered_only = fit == KernelPlsFit::ColumnCenteredPls2;
+    out.column_centered_only = fit == KernelPlsFit::ColumnCenteredPls2 ||
+                               fit == KernelPlsFit::ColumnCenteredSimpls;
 
     // Center Y.
     out.y_mean.assign(q, 0.0);
@@ -623,14 +624,18 @@ n4m_status_t fit_kernel_pls(Context& ctx,
     compute_gram(kernel, gamma, coef0, degree, X_buf, n, X_buf, n, p, false,
                  out.column_centered_only, K);
     if (out.column_centered_only) {
-        // Treat each Gram column as an ordinary PLS2 predictor.
+        // Treat each Gram column as an ordinary predictor.
         n4m_matrix_view_t gram{}, target{};
         n4m_matrix_view_init_rowmajor(&gram, K.data(), X.rows, X.rows, N4M_DTYPE_F64);
         n4m_matrix_view_init_rowmajor(&target, Y_buf.data(), Y.rows, Y.cols, N4M_DTYPE_F64);
         Config pls;
         pls.n_components = cfg.n_components;
-        pls.solver = N4M_SOLVER_SVD;
-        pls.tol = 1e-14;
+        if (fit == KernelPlsFit::ColumnCenteredSimpls) {
+            pls.solver = N4M_SOLVER_SIMPLS;
+        } else {
+            pls.solver = N4M_SOLVER_SVD;
+            pls.tol = 1e-14;
+        }
         pls.scale_x = pls.scale_y = pls.center_y = 0;
         std::unique_ptr<Model> fitted;
         status = fit_model(ctx, pls, gram, target, fitted);

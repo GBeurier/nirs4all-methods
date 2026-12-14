@@ -180,7 +180,7 @@
    "paper_rule": "B\u00fchlmann and Yu componentwise L2 boosting selects one univariate least-squares learner at each stage. The separate Zhang, Xu and Massart method uses a shrunken PLS model.",
    "implemented_rule": "Gaussian glmboost selects one predictor per update. It serves as the primary for componentwise boosting.",
    "native_compatibility": {
-    "profile": "mboost",
+    "preset": "mboost",
     "center": true,
     "nu": 0.1,
     "mstop": 30,
@@ -209,7 +209,7 @@
    "paper_rule": "The historical calibrated classifier uses centered SIMPLS scores and calibration-frequency class priors.",
    "implemented_rule": "The package fits kernel PLS2 to the class-indicator response and defaults to equal class priors.",
    "native_compatibility": {
-    "profile": "rchemo",
+    "preset": "rchemo",
     "prior": "prop",
     "Xscaling": "none",
     "Yscaling": "none"
@@ -237,7 +237,7 @@
    "paper_rule": "The historical calibrated classifier uses centered SIMPLS scores and calibration-frequency class priors.",
    "implemented_rule": "The package fits kernel PLS2 to the class-indicator response and defaults to equal class priors.",
    "native_compatibility": {
-    "profile": "rchemo",
+    "preset": "rchemo",
     "prior": "prop",
     "Xscaling": "none",
     "Yscaling": "none"
@@ -265,12 +265,12 @@
    "paper_rule": "The published native profile fits SIMPLS on a doubly centered Gram matrix.",
    "implemented_rule": "rchemo fits PLS2 on the Gram columns, which are centered from calibration as ordinary predictors (plskern), and evaluates mean(Y) - mean(K) B separately from the raw query Gram product.",
    "native_compatibility": {
-    "profile": "rchemo"
+    "preset": "rchemo"
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "22/24 strict portable CLI passes. The two saturated-sigmoid cells seed-91-sigmoid-k2 and k3 differ by 2.2110e-12 (relative 2.065e-10, budget ratio 1.07) and 1.1724e-11 (relative 1.772e-10, ratio 1.48). Mechanism: the saturated sigmoid Gram entries cancel in the intercept, so the result depends on the floating-point evaluation order of the reference BLAS products. That order is not a published convention and is not reproduced. No conditioning allowance.",
    "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.pls.kernel --implementation rchemo::dkplsr --output report.jsonl",
-   "compatibility_requirement": "profile=rchemo fits PLS2 to the column-centered Gram design. Two 50 x 14 calibration designs, 15 held-out rows each, one to three components and four kernel families; the domain excludes saturated-sigmoid designs whose intercept cancellation is rounding-order dependent. The default double-centered SIMPLS has no directly verified primary."
+   "compatibility_requirement": "preset=rchemo fits PLS2 to the column-centered Gram design. Two 50 x 14 calibration designs, 15 held-out rows each, one to three components and four kernel families; the domain excludes saturated-sigmoid designs whose intercept cancellation is rounding-order dependent. The default double-centered SIMPLS has no directly verified primary."
   },
   {
    "id": "weighted-pls-ikpls-scaling-and-zero-weights",
@@ -288,10 +288,10 @@
    "nature": "default",
    "announced": true,
    "announcement": "The IKPLS API describes omission by zero weighting and the standard deviation degrees of freedom. https://ikpls.readthedocs.io/en/latest/source/sklearn.html",
-   "paper_rule": "Historical weighted PLS requires strictly positive weights and uses the sample spread when scaled.",
+   "paper_rule": "Weighted scaling uses the positive-weight count with ddof=1 by default. Without centering it measures spread about the origin.",
    "implemented_rule": "IKPLS accepts zero weights and uses the number of positive weights for its configurable degrees-of-freedom correction. Scaling uses deviations from the weighted mean even if centering is disabled.",
    "native_compatibility": {
-    "profile": "ikpls",
+    "preset": "ikpls",
     "ddof": 0
    },
    "compatibility_status": "reproducible-on-domain",
@@ -317,7 +317,7 @@
    "paper_rule": "The paper profile centers all predictors and initializes with the calibration response mean.",
    "implemented_rule": "The matrix API preserves a single nonzero constant feature as an intercept learner; Gaussian initializes at the response mean unless given an offset. Squared norms below machine epsilon are replaced by one.",
    "native_compatibility": {
-    "profile": "mboost",
+    "preset": "mboost",
     "center": true,
     "offset": [
      0.5
@@ -1634,9 +1634,7 @@
    "paper_rule": "The common observed-entry regression profile is iterative and qualifications compare converged weights.",
    "implemented_rule": "Package defaults use squared loading-change tolerance 1e-6 and 100 iterations. Methods uses 1e-26 and 10000 and refuses unconverged components; the package returns its last iterate with a warning.",
    "native_compatibility": {
-    "tol": 1e-06,
-    "max_iter": 100,
-    "on_exhaustion": "mixomics"
+    "preset": "mixomics"
    },
    "magnitude": "All sixteen stock default cells pass, max absolute 6.67e-15 and relative 1.97e-13. At max.iter=1 the stock returns the second iterate. Its held-out predictions agree to 4.45e-15 absolute and 8.24e-15 relative.",
    "reproduction": "benchmarks/cross_binding/model_references/missing_nipals.py::nipals_case, plus mixomics(..., tight=False) for stock stopping defaults",
@@ -1661,9 +1659,7 @@
    "implemented_rule": "mixOmics centers each response on its observed cells, uses observed entries for response projections and deflation, and treats missing centered cells as zero for the final prediction coefficients.",
    "native_compatibility": {
     "missing_response": "observed_entries",
-    "tol": 1e-06,
-    "max_iter": 100,
-    "on_exhaustion": "mixomics"
+    "preset": "mixomics"
    },
    "magnitude": "Two held-out missing-Y cells, including an entirely missing response row and partially missing multivariate responses, pass. Max absolute 2.67e-15 and relative 2.72e-14.",
    "reproduction": "benchmarks/cross_binding/model_references/missing_nipals.py::mixomics_compatibility_case",
@@ -3399,7 +3395,7 @@
    "paper_rule": "For the Stone\u2013Brooks criterion the converged stationary weight determines the component.",
    "implemented_rule": "The package accepts the root returned by nleqslv at its default 1e-8 stopping tolerance.",
    "native_compatibility": {
-    "root_stop": "jico_0_1"
+    "preset": "jico_0_1"
    },
    "magnitude": "Historical reconstructed prediction comparison. The strict audit retains JICO's direct fitted direction output as a diagnostic only.",
    "reproduction": "native-fixes-lane-a.md; benchmarks/cross_binding/model_references/sparse_local.py::continuum_cases",

@@ -37,8 +37,8 @@ notes: |
   calibration means for missing query predictors. A training predictor score is zero when
   the sum of squared weights over its observed channels is zero. tol must be strictly positive.
   The default drop_rows policy drops incomplete response rows, and the default exhaustion policy
-  raises an error. For stock mixOmics 6.26.0 use tol=1e-6, max_iter=100 and
-  on_exhaustion=mixomics to retain the last iterate after up to max_iter+1 sweeps. Use
+  raises an error. For stock mixOmics 6.26.0 use tol=1e-6, max_iter=101 and
+  on_exhaustion=keep_last (preset=mixomics) for up to 101 sweeps. Use
   missing_response=observed_entries for cellwise response updates.
 c_surface:
   - "n4m_estimators_missing_aware_nipals_fit"
@@ -66,7 +66,7 @@ estimator:
       elided: true
     - name: "on_exhaustion"
       type: "enum"
-      choices: "[error, mixomics]"
+      choices: "[error, keep_last]"
       default: "error"
       elided: true
     - name: "missing_response"
@@ -74,6 +74,11 @@ estimator:
       choices: "[drop_rows, observed_entries]"
       default: "drop_rows"
       elided: true
+  presets:
+    - id: "mixomics"
+      reference: "mixOmics pls NIPALS. Use max_iter = max.iter + 1 and missing_response=observed_entries for missing Y cells."
+      fixed: "[on_exhaustion=keep_last]"
+      defaults: "[tol=1e-6, max_iter=101]"
 fq_name: "n4m.estimators.regression.latent.missing_aware_nipals"
 leaf: "missing_aware_nipals"
 legacy_ids:

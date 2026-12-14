@@ -4,7 +4,7 @@ _Namespace_: **`n4m.estimators.regression.regularized`** · _Fully-qualified_: `
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_estimators_ridge_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L174). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_ridge_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L175). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):** `from n4m.estimators.regression.regularized import ridge`
 

@@ -124,12 +124,12 @@ struct WeightedPlsResult {
     const n4m_matrix_view_t& Y,
     const std::vector<double>& sample_weights,
     WeightedPlsResult& out,
-    std::int64_t ikpls_ddof = -1);
+    std::int64_t ddof = 1, bool weighted_mean_scale = false);
 
-[[nodiscard]] n4m_status_t ikpls_weighted_result(
+[[nodiscard]] n4m_status_t weighted_pls_result(
     n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X,
     const n4m_matrix_view_t* Y, const double* weights, std::int64_t weight_count,
-    std::int64_t ddof, n4m_method_result_t** out);
+    std::int64_t ddof, bool weighted_mean_scale, n4m_method_result_t** out);
 
 // Robust PLS: partial robust M-regression (chemometrics::prm) on X and y
 // centred with medians and optionally scaled by R-compatible MAD.
@@ -159,7 +159,7 @@ struct WeightedPlsResult {
 // gamma = alpha / (1 - alpha), over unit w with X w orthogonal to the earlier
 // scores, solved as JICO::continuum (lambda = 0) does in the eigenbasis of
 // X'X; coefficients are the least-squares fit of y on the scores.
-enum class ContinuumRootStop { roundoff, jico_0_1 };
+enum class ContinuumRootStop { roundoff, tolerance };
 
 [[nodiscard]] n4m_status_t fit_continuum_regression_stone_brooks(
     Context& ctx,
@@ -353,7 +353,7 @@ struct MirPlsResult {
 struct MissingNipalsOptions {
     double tolerance{1e-26};
     std::int32_t max_iterations{10000};
-    bool mixomics_exhaustion{false};
+    bool keep_last_on_exhaustion{false};
     bool observed_responses{false};
 };
 

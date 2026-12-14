@@ -57,11 +57,16 @@ estimator:
       type: "int"
       default: 2
       min: 1
-    - name: "profile"
+    - name: "solver"
       type: "enum"
-      choices: "[native, rchemo]"
-      default: "native"
+      choices: "[simpls, pls2]"
+      default: "simpls"
       elided: true
+  presets:
+    - id: "rchemo"
+      reference: "rchemo 0.1-4 plsqda (plskern PLS2)"
+      fixed: "[solver=pls2]"
+      defaults: "[]"
 fq_name: "n4m.estimators.classification.pls_qda"
 leaf: "pls_qda"
 legacy_ids:

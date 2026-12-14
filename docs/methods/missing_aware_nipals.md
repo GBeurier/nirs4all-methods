@@ -1,6 +1,7 @@
 # `missing_aware_nipals` — Missing-aware NIPALS
 
 _Group_: **Missing data** · _Registry tolerance_: `1e-08`
+ · _Parity reference_: **published reference, recorded draws** (mixOmics::pls(mode='regression', scale=FALSE))
 
 ## Description
 
@@ -12,7 +13,19 @@ Missing-aware NIPALS PLS (§13)
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `4` | registry benchmark cell value |
+| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `tol` | `double` | `1e-26` | Convergence tolerance for iterative solvers (NIPALS / power-iteration). |
+| `max_iter` | `int` | `10000` | Maximum iterations for iterative solvers. |
+| `on_exhaustion` | `enum` | `error` | Choices: error, keep_last |
+| `missing_response` | `enum` | `drop_rows` | Choices: drop_rows, observed_entries |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `mixomics` | mixOmics pls NIPALS. Use max_iter = max.iter + 1 and missing_response=observed_entries for missing Y cells. | `on_exhaustion=keep_last` | `tol=1e-6`, `max_iter=101` |
 
 ## Explanations
 
@@ -54,7 +67,7 @@ controls. Prediction uses the fitted coefficients and training means. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
 The primary is R `mixOmics::pls(mode='regression', scale=FALSE)` 6.26.0. Use `tol=1e-6`,
-`max_iter=100` and `on_exhaustion=mixomics` for stock stopping. Set
+`max_iter=101` and `on_exhaustion=keep_last` for stock stopping. Set
 `missing_response=observed_entries` to match its cellwise missing-Y handling. The tighter
 replay uses `tol=1e-26` and `max_iter=10000` and can still require the mixOmics exhaustion
 policy. Match the component count for both replays.
@@ -66,7 +79,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_missing_aware_nipals_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L373). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_missing_aware_nipals_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L374). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
 
@@ -82,6 +95,8 @@ The source signature has additional required inputs, so no example call is fabri
 
 :::{card}
 :class-card: external-refs
+
+- 📐 **Primary** — mixOmics::pls(mode='regression', scale=FALSE) (R, established-package): Use preset=mixomics for stock stopping. Tight replay used mixOmics 6.26.0 with tol=1e-26, max.iter=10000 and stock predict. Sixteen cases passed with one to three responses and components; native and package both reached the convergence cap on the second component of one stress design.. The native and published calls use the same calibration matrix.
 
 - 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-08) — NIPALS that skips missing X cells. The legacy drop_rows policy removes rows with incomplete responses. On complete inputs the fit is centred, unscaled PLS, so R pls::plsr is the reference here. The missing-value scenarios use mixOmics::pls 6.26.0 in unscaled regression mode.
 

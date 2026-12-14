@@ -1,7 +1,7 @@
 # `pls_qda` — PLS-QDA
 
 _Group_: **Classification & GLM** · _Registry tolerance_: `1e-06`
- · [Qualification](#qualification)
+ · _Parity reference_: **published reference, recorded draws** (rchemo::plsqda)
 
 ## Description
 
@@ -13,8 +13,17 @@ PLS-QDA (§5) — quadratic discriminant on PLS scores
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `4` | registry benchmark cell value |
+| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `solver` | `enum` | `simpls` | Choices: simpls, pls2 |
 | `n_classes` | `int` | `3` | registry benchmark cell value |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `rchemo` | rchemo 0.1-4 plsqda (plskern PLS2) | `solver=pls2` | — |
 
 ## Explanations
 
@@ -49,7 +58,7 @@ Resolved one-hot PLS2 scores, proportional priors, no X or Y scaling and nonsing
 
 [Package source or manual](https://github.com/cran/rchemo/blob/0.1-4/R/plsprobda.R)
 
-profile=rchemo; nlv=n_components; prior=prop; Xscaling=Yscaling=none. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.94289e-15 and relative 4.42812e-14.
+preset=rchemo; nlv=n_components; prior=prop; Xscaling=Yscaling=none. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.94289e-15 and relative 4.42812e-14.
 
 Two 50 × 14 calibration designs, three ordered classes with unequal counts and one to three components.
 Held-out posterior matrix in sorted class order.
@@ -77,7 +86,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📐 **Primary** — rchemo::plsqda (R, established-package): preset=rchemo; nlv=n_components; prior=prop; Xscaling=Yscaling=none. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.94289e-15 and relative 4.42812e-14.. The native and published calls use the same calibration matrix.
+
+- **Parity evidence** — 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.94289e-15 and relative 4.42812e-14. `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

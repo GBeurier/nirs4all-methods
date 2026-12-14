@@ -1,7 +1,7 @@
 # `weighted_pls` — Sample-weighted PLS
 
 _Group_: **Robust / weighted** · _Registry tolerance_: `1e-08`
- · [Qualification](#qualification)
+ · _Parity reference_: **published reference, recorded draws** (ikpls.sklearn.PLS)
 
 ## Description
 
@@ -13,14 +13,24 @@ Sample-weighted PLS (sqrt(w)-prescaled NIPALS)
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `center_x` | `bool` | `True` | Subtract the column mean of X before fitting. |
+| `scale_x` | `bool` | `True` | Standardize X columns to unit variance before fitting. |
+| `center_y` | `bool` | `True` | Subtract the column mean of y before fitting. |
+| `scale_y` | `bool` | `True` | Standardize y columns to unit variance before fitting. |
+| `ddof` | `int` | `1` |  |
+| `uncentered_scale` | `enum` | `origin` | Choices: origin, weighted_mean |
 | `X` | `—` | `required` | current public binding signature |
 | `y` | `—` | `required` | current public binding signature |
 | `sample_weights` | `—` | `None` | current public binding signature |
-| `n_components` | `int` | `2` | current public binding signature |
-| `center_x` | `bool \| None` | `None` | current public binding signature |
-| `scale_x` | `bool \| None` | `None` | current public binding signature |
-| `center_y` | `bool \| None` | `None` | current public binding signature |
-| `scale_y` | `bool \| None` | `None` | current public binding signature |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `ikpls` | ikpls 6.3.0 sklearn.PLS algorithm 1 | `uncentered_scale=weighted_mean` | — |
 
 ## Explanations
 
@@ -55,7 +65,7 @@ Resolved one- and two-response weighted calibrations. Nonnegative weights with p
 
 [Package source or manual](https://pypi.org/project/ikpls/6.3.0/)
 
-profile=ikpls; algorithm=1; matched n_components, center_x, center_y, scale_x, scale_y and ddof. 18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12.
+preset=ikpls; algorithm=1; matched n_components, center_x, center_y, scale_x, scale_y and ddof. 18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12.
 
 Two 50 × 14 designs with unequal weights, one to three components and scaled profiles with zero-weight rows.
 Held-out predictions for centered and uncentered regressions.
@@ -66,7 +76,7 @@ Held-out predictions for centered and uncentered regressions.
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_estimators_weighted_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L82). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_estimators_weighted_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L83). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
@@ -90,7 +100,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📐 **Primary** — ikpls.sklearn.PLS (Python, established-package): preset=ikpls; algorithm=1; matched n_components, center_x, center_y, scale_x, scale_y and ddof. 18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12.. The native and published calls use the same calibration matrix.
+
+- **Parity evidence** — 18/18 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 8.79297e-14 and relative 9.32231e-12. `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 
