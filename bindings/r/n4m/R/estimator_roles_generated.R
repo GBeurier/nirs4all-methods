@@ -1328,14 +1328,14 @@ n4m_di_pls <- function(n_components = 2L, di_lambda = 1.0) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_ds <- function(profile = "native", n_components = 0L, tol = 1e-08) {
-  .n4m_estimator("models.transfer.ds", c("transformer"), list(profile = profile, n_components = n_components, tol = tol))
+n4m_ds <- function(fit_intercept = FALSE, n_components = 0L, tol = 0.0, preset = "none") {
+  .n4m_estimator("models.transfer.ds", c("transformer"), list(fit_intercept = fit_intercept, n_components = n_components, tol = tol, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_pds <- function(window_half_width = 2L, profile = "native", n_components = 2L, scale = TRUE, blend = 0.0) {
-  .n4m_estimator("models.transfer.pds", c("transformer"), list(window_half_width = window_half_width, profile = profile, n_components = n_components, scale = scale, blend = blend))
+n4m_pds <- function(window_half_width = 2L, local_model = "least_squares", n_components = 2L, scale = TRUE, blend = 0.0, preset = "none") {
+  .n4m_estimator("models.transfer.pds", c("transformer"), list(window_half_width = window_half_width, local_model = local_model, n_components = n_components, scale = scale, blend = blend, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

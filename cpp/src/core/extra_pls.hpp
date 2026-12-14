@@ -281,10 +281,10 @@ void predict_pls_cox(const PlsCoxResult& model, const n4m_matrix_view_t& X,
 
 // ---- Calibration transfer + MIR-PLS + missing-aware NIPALS -------------
 
-enum class PdsProfile { Native, SpectralPredict, Chemotools, SpecProc };
+enum class PdsLocalModel { LeastSquares, Pls };
 
 struct PdsOptions {
-    PdsProfile profile{PdsProfile::Native};
+    PdsLocalModel local_model{PdsLocalModel::LeastSquares};
     std::int32_t n_components{2};
     bool scale{true};
     double blend{0.0};
@@ -316,12 +316,6 @@ struct DsResult {
     std::vector<double> transformation;     // p_source × p_target
     std::vector<double> bias;               // p_target
 };
-
-[[nodiscard]] n4m_status_t fit_ds(
-    Context& ctx,
-    const n4m_matrix_view_t& X_source,
-    const n4m_matrix_view_t& X_target,
-    DsResult& out);
 
 [[nodiscard]] n4m_status_t fit_ds_svd(
     Context& ctx, const n4m_matrix_view_t& X_source, const n4m_matrix_view_t& X_target,

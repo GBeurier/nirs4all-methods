@@ -49,9 +49,9 @@ bindings: {}
 publications:
   - "Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). Multivariate instrument standardization. Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016"
 notes: >-
-  Paired calibration standards define a global transfer map. The native profile fits centered
-  ridge, the chemotools profile uses the uncentered minimum-norm solution, and specProc uses
-  a centered SVD with selectable truncation.
+  Fit a minimum-norm map through the origin by SVD, as in chemotools. Zero tolerance
+  uses max(n,p) times machine epsilon as the relative rank cutoff. The specProc preset
+  centers both blocks and uses a relative cutoff of 1e-8 unless overridden.
 c_surface:
   - "n4m_domain_adaptation_ds_fit"
 estimator:
@@ -63,27 +63,25 @@ estimator:
     y: "optional"
     target_domain: "required"
   params:
-    - name: "profile"
-      type: "enum"
-      choices: "[native, chemotools, specproc]"
-      default: "native"
+    - name: "fit_intercept"
+      type: "bool"
+      default: false
       elided: true
     - name: "n_components"
-      active_when:
-        parameter: "profile"
-        values: "[specproc]"
       type: "int"
       default: 0
       min: 0
       elided: true
     - name: "tol"
-      active_when:
-        parameter: "profile"
-        values: "[specproc]"
       type: "double"
-      default: 1e-8
+      default: 0.0
       min: 0.0
       elided: true
+  presets:
+    - id: "specproc"
+      reference: "specProc DS, centered truncated SVD"
+      fixed: "[fit_intercept=true]"
+      defaults: "[tol=1e-8]"
 fq_name: "n4m.domain_adaptation.standardization.ds"
 leaf: "ds"
 legacy_ids:

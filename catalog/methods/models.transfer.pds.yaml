@@ -40,7 +40,7 @@ parity:
       operation: "transform"
       kind: "independent_reference"
       reference: "chemotools.adaptation.PiecewiseDirectStandardization c7a53094c3b4ec789e3e4985c5bea95870426298."
-      scenario: "profile=chemotools maps window_half_width to window_length, with n_components=2 and scale=True. Two diagonal transfer designs and four asymmetric, offset paired designs at half-widths 1/2, including duplicate neighboring calibration columns with at least two resolved latent directions in each local fit."
+      scenario: "preset=chemotools maps window_half_width to window_length, with n_components=2 and scale=True. Two diagonal transfer designs and four asymmetric, offset paired designs at half-widths 1/2, including duplicate neighboring calibration columns with at least two resolved latent directions in each local fit."
       output: "All held-out wavelength predictions, including both window boundaries."
       metric: "6/6 portable CLI cells passed. Maximum absolute 3.55271e-15 and relative 2.65742e-13. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
@@ -54,9 +54,9 @@ bindings: {}
 publications:
   - "Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). Multivariate instrument standardization. Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016"
 notes: >-
-  Piecewise direct standardization fits a clipped window per target channel. The native profile
-  uses a fixed ridge penalty. Spectral Predict uses a through-origin pseudoinverse. Chemotools
-  and specProc fit local centered PLS models; specProc can blend with a global fit.
+  Fit minimum-norm least squares through the origin on a clipped window for each target,
+  as in Spectral Predict. Centered local PLS requires two rows and clips the component count
+  to the window width and sample rank bound. An optional global model can be blended in.
 c_surface:
   - "n4m_domain_adaptation_pds_fit"
 estimator:
@@ -72,35 +72,44 @@ estimator:
       type: "int"
       default: 2
       min: 0
-    - name: "profile"
+    - name: "local_model"
       type: "enum"
-      choices: "[native, spectral_predict, chemotools, specproc]"
-      default: "native"
+      choices: "[least_squares, pls]"
+      default: "least_squares"
       elided: true
     - name: "n_components"
       active_when:
-        parameter: "profile"
-        values: "[chemotools, specproc]"
+        parameter: "local_model"
+        values: "[pls]"
       type: "int"
       default: 2
       min: 1
       elided: true
     - name: "scale"
       active_when:
-        parameter: "profile"
-        values: "[chemotools]"
+        parameter: "local_model"
+        values: "[pls]"
       type: "bool"
       default: true
       elided: true
     - name: "blend"
       active_when:
-        parameter: "profile"
-        values: "[specproc]"
+        parameter: "local_model"
+        values: "[pls]"
       type: "double"
       default: 0.0
       min: 0.0
       max: 1.0
       elided: true
+  presets:
+    - id: "chemotools"
+      reference: "chemotools PiecewiseDirectStandardization"
+      fixed: "[local_model=pls]"
+      defaults: "[]"
+    - id: "specproc"
+      reference: "specProc PDS"
+      fixed: "[local_model=pls, scale=false]"
+      defaults: "[]"
 fq_name: "n4m.domain_adaptation.standardization.pds"
 leaf: "pds"
 legacy_ids:

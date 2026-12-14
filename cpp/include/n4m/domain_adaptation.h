@@ -193,7 +193,7 @@ N4M_API n4m_status_t n4m_domain_adaptation_di_pls_fit(
     n4m_method_result_t** out_result);
 
 /* PDS — Piecewise Direct Standardization (§13). Fits per-target-column
- * windowed least-squares maps from source instrument X_source to target
+ * windowed minimum-norm least-squares maps from source instrument X_source to target
  * X_target. The result contains:
  *   "transformation"  (n_features_target x n_features_source)
  *   "predictions"     (n_samples x n_features_target) — X_source @ T^T
@@ -207,8 +207,8 @@ N4M_API n4m_status_t n4m_domain_adaptation_pds_fit(
     int32_t window_half_width,
     n4m_method_result_t** out_result);
 
-/* DS — Direct Standardization (§13). Fits a full pt × ps least-squares
- * map from centered source X to centered target X plus a bias. The
+/* DS — Direct Standardization (§13). Fits a minimum-norm least-squares
+ * map through the origin by SVD (bias is zero). The
  * result contains:
  *   "transformation" (n_features_source x n_features_target)
  *   "bias"           (1 x n_features_target)

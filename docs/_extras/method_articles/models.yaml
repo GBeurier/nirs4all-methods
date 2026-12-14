@@ -1415,19 +1415,16 @@ models.transfer.ds:
     coverage and conditioning because collinear or unrepresentative standards can produce unstable predictions.
   principle: >-
     Fit a global linear map from paired secondary-instrument spectra to the primary grid. The
-    native default centers both sets and adds a small ridge penalty. The chemotools and specProc
-    profiles use uncentered and centered singular-value solutions, respectively.
+    default fits through the origin by singular value decomposition. The specProc preset
+    adds an intercept and a configurable relative rank threshold.
   mathematics: >-
-    For centred paired standard matrices $X_c,Y_c$, fit $B=(X_c^\top X_c+10^{-6}I)^{-1}X_c^\top Y_c$.
-    With calibration means $\bar x,\bar y$, map a source row to $(x-\bar x)B+\bar y$.
+    For paired standards $X,Y$, fit $B=X^+Y$ and predict $xB$. With an intercept, compute
+    $B$ from centered standards and predict $(x-\bar x)B+\bar y$.
   quantitative: true
   parameters:
-    profile: Fit centered ridge, the chemotools uncentered pseudoinverse or the specProc
-      centered truncated pseudoinverse.
-    n_components: In the specProc profile, limit the number of singular directions retained.
-      Zero retains all directions that pass the rank threshold.
-    tol: In SVD profiles, discard singular values below this fraction of the largest singular
-      value.
+    fit_intercept: Center both blocks and restore the target mean after mapping.
+    n_components: Cap retained singular directions. Zero retains all resolved directions.
+    tol: Relative cutoff. Zero uses machine epsilon times the larger source dimension.
   reference_notes: >-
     chemotools.adaptation.DirectStandardization c7a53094c3b4ec789e3e4985c5bea95870426298 is the
     primary reference. Paired finite standards with an uncentered minimum-norm transfer map and
@@ -1448,26 +1445,24 @@ models.transfer.pds:
     held-out standards. A linear map cannot correct a nonlinear detector response.
   principle: >-
     For each target wavelength, fit a regression using a clipped source window on paired
-    standards. The native default uses ridge and Spectral Predict uses a through-origin
-    pseudoinverse. Chemotools and specProc fit local centered PLS models; specProc can blend in
-    a global PLS fit.
+    standards. The default uses a through-origin pseudoinverse. Local PLS can include
+    a contribution from a global SIMPLS model.
   mathematics: >-
-    Let $J_j$ be the source channel neighbourhood of target channel $j$. For standards $X,Y$, fit $b_j=(X_{:J_j}^\top
-    X_{:J_j}+10^{-6}I)^{-1}X_{:J_j}^\top Y_{:j}$ and predict $x_{J_j}b_j$.
+    On the source neighbourhood $J_j$ of target channel $j$, fit $b_j=X_{:J_j}^+Y_{:j}$
+    by minimum-norm least squares and predict $x_{J_j}b_j$.
   quantitative: true
   parameters:
-    profile: Choose local ridge, the Spectral Predict through-origin pseudoinverse or the local
-      PLS convention from chemotools or specProc.
+    local_model: Fit through-origin least squares or centered PLS with an intercept.
     n_components: Set the number of latent components for each local PLS fit. The fit is bounded
       by the local window width.
-    scale: In the chemotools profile, scale the predictors and target before the local PLS fit.
-    blend: In the specProc profile, assign this fraction of the fitted map to an additional
+    scale: Optionally scale the predictors and target before the local PLS fit.
+    blend: Assign this fraction of the fitted map to an additional
       global PLS regression.
     window_half_width: Half-width (in channels) of the PDS local regression window.
   reference_notes: >-
-    Chemotools PiecewiseDirectStandardization is the primary for `profile=chemotools`. specProc 0.9.0 qualifies the local-only and global-blended profiles. Spectral Predict qualifies its through-origin minimum-norm profile on diagonal designs.
+    Chemotools PiecewiseDirectStandardization is the primary for `preset=chemotools`. specProc 0.9.0 qualifies the local-only and global-blended profiles. Spectral Predict qualifies its through-origin minimum-norm default on diagonal designs.
   validation: >-
-    profile=chemotools maps window_half_width to window_length, with n_components=2 and scale=True. Two diagonal transfer designs and four asymmetric, offset paired designs at half-widths 1/2, including duplicate neighboring calibration columns with at least two resolved latent directions in each local fit. 6/6 portable CLI cells passed. Maximum absolute 3.55271e-15 and relative 2.65742e-13.
+    preset=chemotools maps window_half_width to window_length, with n_components=2 and scale=True. Two diagonal transfer designs and four asymmetric, offset paired designs at half-widths 1/2, including duplicate neighboring calibration columns with at least two resolved latent directions in each local fit. 6/6 portable CLI cells passed. Maximum absolute 3.55271e-15 and relative 2.65742e-13.
   references: >-
     Wang, Y., Veltkamp, D. J. & Kowalski, B. R. (1991). Multivariate instrument standardization.
     Analytical Chemistry 63(23), 2750–2756. https://doi.org/10.1021/ac00023a016

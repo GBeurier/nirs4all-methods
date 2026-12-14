@@ -3173,8 +3173,8 @@ N4M_API n4m_status_t n4m_domain_adaptation_ds_fit(
     }
     try {
         ::n4m::core::DsResult res;
-        const n4m_status_t status = ::n4m::core::fit_ds(
-            *as_core(ctx), *X_source, *X_target, res);
+        const n4m_status_t status = ::n4m::core::fit_ds_svd(
+            *as_core(ctx), *X_source, *X_target, false, 0, 0.0, res);
         if (status != N4M_OK) return status;
 
         auto handle = std::make_unique<n4m_method_result_s>();

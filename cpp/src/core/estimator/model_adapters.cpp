@@ -672,9 +672,9 @@ std::unique_ptr<Adapter> make_tr_on_pls(const MethodSpec&) {
 
 std::unique_ptr<Adapter> make_tr_ds(const MethodSpec&) {
     struct T : core::DsResult {
-        std::int64_t profile{0};
+        bool fit_intercept{false};
         std::int32_t n_components{0};
-        double tolerance{1e-8};
+        double tolerance{0.0};
     };
     FittedKernel<T> kernel = transfer_map<T>(
         [](const T& state, const n4m_matrix_view_t& X, std::vector<double>& out) {
@@ -683,18 +683,14 @@ std::unique_ptr<Adapter> make_tr_ds(const MethodSpec&) {
     kernel.create = [](T** h, const Params& p) {
         const auto count = to_i32(p.get_int("n_components"));
         *h = new T();
-        (*h)->profile = p.get_int("profile");
+        (*h)->fit_intercept = p.get_bool("fit_intercept");
         (*h)->n_components = count;
         (*h)->tolerance = p.get_double("tol");
         return N4M_OK;
     };
     kernel.fit = [](n4m_context_t* ctx, T* h, const FitInputs& in) {
-        if (h->profile != 0) {
-            const bool specproc = h->profile == 2;
-            return core::fit_ds_svd(*ctx, *in.X, *in.X_target, specproc,
-                                   specproc ? h->n_components : 0, h->tolerance, *h);
-        }
-        return core::fit_ds(*ctx, *in.X, *in.X_target, *h);
+        return core::fit_ds_svd(*ctx, *in.X, *in.X_target, h->fit_intercept,
+                                h->n_components, h->tolerance, *h);
     };
     kernel.save = [](const T* h, n4m_state_writer_t* w) {
         write_f64s(w, h->transformation);
@@ -718,10 +714,10 @@ std::unique_ptr<Adapter> make_tr_pds(const MethodSpec&) {
         const auto components = to_i32(p.get_int("n_components"));
         *h = new T();
         (*h)->window_half_width = half_width;
-        (*h)->options.profile = static_cast<core::PdsProfile>(p.get_int("profile"));
+        (*h)->options.local_model = static_cast<core::PdsLocalModel>(p.get_int("local_model"));
         (*h)->options.n_components = components;
         (*h)->options.scale = p.get_bool("scale");
-        (*h)->options.blend = (*h)->options.profile == core::PdsProfile::SpecProc
+        (*h)->options.blend = (*h)->options.local_model == core::PdsLocalModel::Pls
             ? p.get_double("blend") : 0.0;
         return N4M_OK;
     };
@@ -737,8 +733,7 @@ std::unique_ptr<Adapter> make_tr_pds(const MethodSpec&) {
     // diagonal are never fitted and stay zero.
     kernel.load = [](T* h, n4m_state_reader_t* r, std::int64_t p) {
         if (!read_f64s(r, p * p, h->transformation)) return N4M_ERR_CORRUPT_BUFFER;
-        if (h->options.profile == core::PdsProfile::Chemotools ||
-            h->options.profile == core::PdsProfile::SpecProc) {
+        if (h->options.local_model == core::PdsLocalModel::Pls) {
             if (!read_f64s(r, p, h->bias)) return N4M_ERR_CORRUPT_BUFFER;
         }
         if (h->options.blend > 0.0) return N4M_OK;

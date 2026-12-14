@@ -3277,13 +3277,9 @@ n4m_status_t fit_pds(Context& ctx,
     const std::size_t ps = static_cast<std::size_t>(X_source.cols);
     const std::size_t pt = static_cast<std::size_t>(X_target.cols);
     const std::size_t w = static_cast<std::size_t>(window_half_width);
-    const bool chemotools = options.profile == PdsProfile::Chemotools;
-    const bool specproc = options.profile == PdsProfile::SpecProc;
-    const bool local_pls = chemotools || specproc;
-    if ((chemotools && (w == 0 || options.n_components > X_source.rows ||
-                       static_cast<std::size_t>(options.n_components) > w + 1U)) ||
-        (specproc && n < 3)) {
-        ctx.set_error("invalid sample count or window for local PLS");
+    const bool local_pls = options.local_model == PdsLocalModel::Pls;
+    if (local_pls && n < 2) {
+        ctx.set_error("local PLS requires at least two rows");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     out.window_half_width = window_half_width;
@@ -3297,113 +3293,36 @@ n4m_status_t fit_pds(Context& ctx,
         const std::size_t right = std::min(ps - 1, j + w);
         if (left > right) continue;
         const std::size_t window = right - left + 1;
-        if (options.profile != PdsProfile::Native) {
-            n4m_matrix_view_t design{Xs.data() + left, X_source.rows,
-                                     static_cast<std::int64_t>(window), X_source.cols, 1,
-                                     N4M_DTYPE_F64, 0};
-            n4m_matrix_view_t target{Xt.data() + j, X_target.rows, 1, X_target.cols, 1,
-                                     N4M_DTYPE_F64, 0};
-            auto row = out.transformation.begin() + static_cast<std::ptrdiff_t>(j * ps + left);
-            Config config;
-            if (options.profile == PdsProfile::SpectralPredict) {
-                config.scale_x = false;
-                RidgeResult local;
-                status = fit_ridge(ctx, config, design, target, 0.0, RidgeSolver::kAuto, false, local);
-                if (status != N4M_OK) return status;
-                std::copy(local.coefficients.begin(), local.coefficients.end(), row);
-            } else if (options.blend < 1.0) {
-                config.scale_x = config.scale_y = chemotools && options.scale;
-                config.solver = N4M_SOLVER_SVD;
-                config.n_components = static_cast<std::int32_t>(std::min(
-                    static_cast<std::size_t>(options.n_components), std::min(n - 1, window)));
-                std::unique_ptr<Model> local;
-                status = fit_model(ctx, config, design, target, local);
-                if (status != N4M_OK) return status;
-                const double share = 1.0 - options.blend;
-                out.bias[j] = share * local->y_mean[0];
-                for (std::size_t k = 0; k < window; ++k) {
-                    row[static_cast<std::ptrdiff_t>(k)] = share * local->coefficients[k];
-                    out.bias[j] -= row[static_cast<std::ptrdiff_t>(k)] * local->x_mean[k];
-                }
+        n4m_matrix_view_t design{Xs.data() + left, X_source.rows,
+                                 static_cast<std::int64_t>(window), X_source.cols, 1,
+                                 N4M_DTYPE_F64, 0};
+        n4m_matrix_view_t target{Xt.data() + j, X_target.rows, 1, X_target.cols, 1,
+                                 N4M_DTYPE_F64, 0};
+        auto row = out.transformation.begin() + static_cast<std::ptrdiff_t>(j * ps + left);
+        Config config;
+        if (!local_pls) {
+            config.scale_x = false;
+            RidgeResult local;
+            status = fit_ridge(ctx, config, design, target, 0.0, RidgeSolver::kAuto, false, local);
+            if (status != N4M_OK) return status;
+            std::copy(local.coefficients.begin(), local.coefficients.end(), row);
+        } else if (options.blend < 1.0) {
+            config.scale_x = config.scale_y = options.scale;
+            config.solver = N4M_SOLVER_SVD;
+            config.n_components = static_cast<std::int32_t>(std::min(
+                static_cast<std::size_t>(options.n_components), std::min(n - 1, window)));
+            std::unique_ptr<Model> local;
+            status = fit_model(ctx, config, design, target, local);
+            if (status != N4M_OK) return status;
+            const double share = 1.0 - options.blend;
+            out.bias[j] = share * local->y_mean[0];
+            for (std::size_t k = 0; k < window; ++k) {
+                row[static_cast<std::ptrdiff_t>(k)] = share * local->coefficients[k];
+                out.bias[j] -= row[static_cast<std::ptrdiff_t>(k)] * local->x_mean[k];
             }
-            continue;
-        }
-        // Build the window design matrix (n × window).
-        std::vector<double> X_win(n * window, 0.0);
-        for (std::size_t r = 0; r < n; ++r) {
-            for (std::size_t c = 0; c < window; ++c) {
-                X_win[r * window + c] = Xs[r * ps + left + c];
-            }
-        }
-        // Build target column.
-        std::vector<double> t_col(n, 0.0);
-        for (std::size_t r = 0; r < n; ++r) {
-            t_col[r] = Xt[r * pt + j];
-        }
-        // Normal equations: solve (X_win' X_win) b = X_win' t_col.
-        std::vector<double> A(window * window, 0.0);
-        for (std::size_t a_row = 0; a_row < window; ++a_row) {
-            for (std::size_t a_col = 0; a_col < window; ++a_col) {
-                double s = 0.0;
-                for (std::size_t r = 0; r < n; ++r) {
-                    s += X_win[r * window + a_row] * X_win[r * window + a_col];
-                }
-                A[a_row * window + a_col] = s;
-            }
-        }
-        std::vector<double> rhs(window, 0.0);
-        for (std::size_t a_row = 0; a_row < window; ++a_row) {
-            double s = 0.0;
-            for (std::size_t r = 0; r < n; ++r) {
-                s += X_win[r * window + a_row] * t_col[r];
-            }
-            rhs[a_row] = s;
-        }
-        // Tikhonov-regularize to avoid singular matrices.
-        for (std::size_t a_row = 0; a_row < window; ++a_row)
-            A[a_row * window + a_row] += 1e-6;
-        // Gauss-Jordan to solve A b = rhs.
-        std::vector<double> aug(window * (window + 1), 0.0);
-        for (std::size_t a_row = 0; a_row < window; ++a_row) {
-            for (std::size_t a_col = 0; a_col < window; ++a_col) {
-                aug[a_row * (window + 1) + a_col] = A[a_row * window + a_col];
-            }
-            aug[a_row * (window + 1) + window] = rhs[a_row];
-        }
-        for (std::size_t col = 0; col < window; ++col) {
-            std::size_t pivot = col;
-            double pivot_val = std::fabs(aug[col * (window + 1) + col]);
-            for (std::size_t r = col + 1; r < window; ++r) {
-                const double v = std::fabs(aug[r * (window + 1) + col]);
-                if (v > pivot_val) { pivot = r; pivot_val = v; }
-            }
-            if (pivot_val < kEps) continue;
-            if (pivot != col) {
-                for (std::size_t c = 0; c <= window; ++c) {
-                    std::swap(aug[col * (window + 1) + c],
-                              aug[pivot * (window + 1) + c]);
-                }
-            }
-            const double diag = aug[col * (window + 1) + col];
-            for (std::size_t c = 0; c <= window; ++c) {
-                aug[col * (window + 1) + c] /= diag;
-            }
-            for (std::size_t r = 0; r < window; ++r) {
-                if (r == col) continue;
-                const double factor = aug[r * (window + 1) + col];
-                if (std::fabs(factor) < kEps) continue;
-                for (std::size_t c = 0; c <= window; ++c) {
-                    aug[r * (window + 1) + c] -=
-                        factor * aug[col * (window + 1) + c];
-                }
-            }
-        }
-        for (std::size_t a_col = 0; a_col < window; ++a_col) {
-            out.transformation[j * ps + left + a_col] =
-                aug[a_col * (window + 1) + window];
         }
     }
-    if (specproc && options.blend > 0.0) {
+    if (local_pls && options.blend > 0.0) {
         Config config;
         config.scale_x = config.scale_y = 0;
         config.solver = N4M_SOLVER_SIMPLS;
@@ -3449,108 +3368,6 @@ n4m_status_t apply_pds(const PdsResult& model,
     return N4M_OK;
 }
 
-n4m_status_t fit_ds(Context& ctx,
-                     const n4m_matrix_view_t& X_source,
-                     const n4m_matrix_view_t& X_target,
-                     DsResult& out) {
-    out = DsResult{};
-    if (X_source.rows != X_target.rows) {
-        ctx.set_error("source and target rows must match");
-        return N4M_ERR_SHAPE_MISMATCH;
-    }
-    std::vector<double> Xs, Xt;
-    n4m_status_t status = copy_matrix(ctx, X_source, "X_source", Xs);
-    if (status != N4M_OK) return status;
-    status = copy_matrix(ctx, X_target, "X_target", Xt);
-    if (status != N4M_OK) return status;
-    const std::size_t n = static_cast<std::size_t>(X_source.rows);
-    const std::size_t ps = static_cast<std::size_t>(X_source.cols);
-    const std::size_t pt = static_cast<std::size_t>(X_target.cols);
-    std::vector<double> source_mean, target_mean;
-    column_means(Xs, n, ps, source_mean);
-    column_means(Xt, n, pt, target_mean);
-    subtract_means(Xs, n, ps, source_mean);
-    subtract_means(Xt, n, pt, target_mean);
-    // DS: solve X_s * F = X_t in least squares sense for F (ps × pt).
-    // Normal: (Xs' Xs + eps I) F = Xs' Xt.
-    std::vector<double> A(ps * ps, 0.0);
-    for (std::size_t i = 0; i < ps; ++i) {
-        for (std::size_t j = 0; j < ps; ++j) {
-            double s = 0.0;
-            for (std::size_t r = 0; r < n; ++r) {
-                s += Xs[r * ps + i] * Xs[r * ps + j];
-            }
-            A[i * ps + j] = s;
-        }
-        A[i * ps + i] += 1e-6;
-    }
-    std::vector<double> B(ps * pt, 0.0);
-    for (std::size_t i = 0; i < ps; ++i) {
-        for (std::size_t j = 0; j < pt; ++j) {
-            double s = 0.0;
-            for (std::size_t r = 0; r < n; ++r) {
-                s += Xs[r * ps + i] * Xt[r * pt + j];
-            }
-            B[i * pt + j] = s;
-        }
-    }
-    std::vector<double> aug(ps * (ps + pt), 0.0);
-    for (std::size_t i = 0; i < ps; ++i) {
-        for (std::size_t j = 0; j < ps; ++j) {
-            aug[i * (ps + pt) + j] = A[i * ps + j];
-        }
-        for (std::size_t j = 0; j < pt; ++j) {
-            aug[i * (ps + pt) + ps + j] = B[i * pt + j];
-        }
-    }
-    for (std::size_t col = 0; col < ps; ++col) {
-        std::size_t pivot = col;
-        double pivot_val = std::fabs(aug[col * (ps + pt) + col]);
-        for (std::size_t r = col + 1; r < ps; ++r) {
-            const double v = std::fabs(aug[r * (ps + pt) + col]);
-            if (v > pivot_val) { pivot = r; pivot_val = v; }
-        }
-        if (pivot_val < kEps) continue;
-        if (pivot != col) {
-            for (std::size_t c = 0; c < ps + pt; ++c) {
-                std::swap(aug[col * (ps + pt) + c],
-                          aug[pivot * (ps + pt) + c]);
-            }
-        }
-        const double diag = aug[col * (ps + pt) + col];
-        for (std::size_t c = 0; c < ps + pt; ++c) {
-            aug[col * (ps + pt) + c] /= diag;
-        }
-        for (std::size_t r = 0; r < ps; ++r) {
-            if (r == col) continue;
-            const double factor = aug[r * (ps + pt) + col];
-            if (std::fabs(factor) < kEps) continue;
-            for (std::size_t c = 0; c < ps + pt; ++c) {
-                aug[r * (ps + pt) + c] -=
-                    factor * aug[col * (ps + pt) + c];
-            }
-        }
-    }
-    out.transformation.assign(ps * pt, 0.0);
-    for (std::size_t i = 0; i < ps; ++i) {
-        for (std::size_t j = 0; j < pt; ++j) {
-            out.transformation[i * pt + j] =
-                aug[i * (ps + pt) + ps + j];
-        }
-    }
-    // Bias = target_mean - source_mean @ transformation
-    out.bias.assign(pt, 0.0);
-    for (std::size_t j = 0; j < pt; ++j) {
-        double s = target_mean[j];
-        for (std::size_t i = 0; i < ps; ++i) {
-            s -= source_mean[i] * out.transformation[i * pt + j];
-        }
-        out.bias[j] = s;
-    }
-    ctx.clear_error();
-    return N4M_OK;
-}
-
 n4m_status_t apply_ds(const DsResult& model,
                       const n4m_matrix_view_t& X,
                       std::vector<double>& out) {
@@ -3593,7 +3410,8 @@ n4m_status_t fit_ds_svd(Context& ctx, const n4m_matrix_view_t& X_source,
         column_means(target, n, q, target_mean);
         subtract_means(source, n, p, source_mean);
         subtract_means(target, n, q, target_mean);
-    } else {
+    }
+    if (tolerance == 0.0) {
         tolerance = static_cast<double>(std::max(n, p)) * std::numeric_limits<double>::epsilon();
     }
     status = n4m_svd_compact(source.data(), X_source.rows, X_source.cols, u.data(), s.data(), vt.data());

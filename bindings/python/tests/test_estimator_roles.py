@@ -1620,3 +1620,20 @@ def test_weighted_pls_counts_positive_weights(data):
     np.testing.assert_allclose(model.predict(x), reduced.predict(x), atol=1e-12)
     with pytest.raises(N4MError, match="too few positive"):
         roles.WeightedPLS(scale_x=True, ddof=int(w.sum())).fit(x, y, sample_weight=w)
+
+
+def test_transfer_minimum_norm_defaults_and_local_pls():
+    rng = np.random.default_rng(42)
+    x = rng.normal(size=(12, 4))
+    x[:, 1] = x[:, 0]
+    target = rng.normal(size=x.shape) + 2.0
+    query = rng.normal(size=(3, 4))
+    for model in (roles.DS(), roles.PDS(window_half_width=3)):
+        model.fit(x, X_target=target)
+        expected = query @ np.linalg.lstsq(x, target, rcond=None)[0]
+        np.testing.assert_allclose(model.transform(query), expected, atol=1e-12)
+    model = roles.PDS(window_half_width=0, local_model="pls", n_components=20)
+    model.fit(x, X_target=target)
+    assert np.isfinite(model.transform(query)).all()
+    with pytest.raises(N4MError, match="two rows"):
+        model.fit(x[:1], X_target=target[:1])

@@ -392,8 +392,8 @@ n4m_missing_aware_nipals(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_e
 n4m_recursive(n_components = 2L, window_size = NULL, scale_x = TRUE, scale_y = TRUE)
 n4m_tensor_pls(n_components = 2L, mode_j = NULL, mode_k = NULL)
 n4m_di_pls(n_components = 2L, di_lambda = 1.0)
-n4m_ds(profile = "native", n_components = 0L, tol = 1e-08)
-n4m_pds(window_half_width = 2L, profile = "native", n_components = 2L, scale = TRUE, blend = 0.0)
+n4m_ds(fit_intercept = FALSE, n_components = 0L, tol = 0.0, preset = "none")
+n4m_pds(window_half_width = 2L, local_model = "least_squares", n_components = 2L, scale = TRUE, blend = 0.0, preset = "none")
 n4m_cow_align(reference = c(), interval_size = 32L, max_shift = 5L)
 n4m_dtw_align(reference = c())
 n4m_icoshift_align(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual")
@@ -713,6 +713,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{leverage_n_components}{Native parameter (int); defaults come from the n4m manifest.}
 \item{leverage_threshold_multiplier}{Native parameter (double); defaults come from the n4m manifest.}
 \item{limit_type}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{local_model}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{lower_percentile}{Native parameter (double); defaults come from the n4m manifest.}
 \item{lv_rule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{m_max}{Native parameter (int); defaults come from the n4m manifest.}

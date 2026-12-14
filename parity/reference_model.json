@@ -3070,7 +3070,7 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "Paired finite standards with an uncentered minimum-norm transfer map and the NumPy SVD rank cutoff. The measured designs are full-rank paired standards at widths 4 and 9, with binary32 rounding before native and reference fits.",
-    "provenance": "profile=chemotools; secondary-instrument fit rows are X; primary references are X_source. 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14."
+    "provenance": "fit_intercept=false (default), tol=0. The secondary-instrument fit rows are X; primary references are X_source. 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14."
    },
    "secondaries": [
     {
@@ -3084,7 +3084,7 @@
      "draws": "deterministic",
      "domain": "Centered paired standards with a resolved truncated singular subspace.",
      "native_compatibility": {
-      "profile": "specproc",
+      "preset": "specproc",
       "n_components": 3,
       "tol": 1e-08
      },
@@ -3105,7 +3105,7 @@
     "version": "c7a53094c3b4ec789e3e4985c5bea95870426298",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "profile=chemotools maps window_half_width to window_length, with n_components=2 and scale=True. Two diagonal transfer designs and four asymmetric, offset paired designs at half-widths 1/2, including duplicate neighboring calibration columns with at least two resolved latent directions in each local fit.",
+    "domain": "preset=chemotools maps window_half_width to window_length, with n_components=2 and scale=True. Two diagonal transfer designs and four asymmetric, offset paired designs at half-widths 1/2, including duplicate neighboring calibration columns with at least two resolved latent directions in each local fit.",
     "provenance": "Wang-style local PLS. Slave standards are X, master standards are X_source. 6/6 portable CLI cells passed. Maximum absolute 3.55271e-15 and relative 2.65742e-13."
    },
    "secondaries": [
@@ -3118,9 +3118,9 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "profile=specproc, centered unscaled local PLS. Two diagonal cases use blend 0.3; two asymmetric offset cases at half-width 1/2 use blend 0.",
+     "domain": "preset=specproc, centered unscaled local PLS. Two diagonal cases use blend 0.3; two asymmetric offset cases at half-width 1/2 use blend 0.",
      "native_compatibility": {
-      "profile": "specproc",
+      "preset": "specproc",
       "window_half_width": {
        "one_of": [
         1,
@@ -3146,13 +3146,13 @@
      "evidence": "registry",
      "status": "equivalent-on-domain",
      "draws": "deterministic",
-     "domain": "profile=spectral_predict, local through-origin pseudoinverse. Actual test map is diagonal with zero offset, at widths 4 and 9 and half-width 1.",
+     "domain": "local_model=least_squares, local through-origin pseudoinverse. Actual test map is diagonal with zero offset, at widths 4 and 9 and half-width 1.",
      "note": "2/2 portable CLI cells pass. Maximum absolute 2.66454e-15 and relative 4.96388e-15.",
      "register_ids": [
       "pds-spectral-predict-minimum-norm"
      ],
      "native_compatibility": {
-      "profile": "spectral_predict"
+      "local_model": "least_squares"
      }
     }
    ],

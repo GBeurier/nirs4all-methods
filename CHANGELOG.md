@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- DS and PDS now use through-origin minimum-norm least squares in the catalog
+  and direct C API. DS uses a relative SVD cutoff. Local PLS accepts zero
+  half-width and clips component counts to the available dimensions with at
+  least two paired rows. The former fixed ridge penalties are removed.
+
 - Weighted PLS accepts zero weights and uses a common zero-spread rule. Scaling
   requires more positive weights than `ddof` (default one). Missing-aware NIPALS
   counts actual sweeps in `max_iter`. The mixOmics preset uses `max.iter + 1`.

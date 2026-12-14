@@ -4278,14 +4278,14 @@ class DS(NativeTransformer):
 
     _method_id = "models.transfer.ds"
     _param_types: ClassVar[dict[str, str]] = {
-        "profile": "enum",
+        "fit_intercept": "bool",
         "n_components": "int",
         "tol": "double",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "native",
-            "chemotools",
+        "preset": (
+            "none",
             "specproc",
         ),
     }
@@ -4293,13 +4293,15 @@ class DS(NativeTransformer):
     def __init__(
         self,
         *,
-        profile="native",
+        fit_intercept=False,
         n_components=0,
-        tol=1e-08,
+        tol=0,
+        preset="none",
     ) -> None:
-        self.profile = profile
+        self.fit_intercept = fit_intercept
         self.n_components = n_components
         self.tol = tol
+        self.preset = preset
 
 
 class PDS(NativeTransformer):
@@ -4311,15 +4313,19 @@ class PDS(NativeTransformer):
     _method_id = "models.transfer.pds"
     _param_types: ClassVar[dict[str, str]] = {
         "window_half_width": "int",
-        "profile": "enum",
+        "local_model": "enum",
         "n_components": "int",
         "scale": "bool",
         "blend": "double",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "native",
-            "spectral_predict",
+        "local_model": (
+            "least_squares",
+            "pls",
+        ),
+        "preset": (
+            "none",
             "chemotools",
             "specproc",
         ),
@@ -4329,16 +4335,18 @@ class PDS(NativeTransformer):
         self,
         *,
         window_half_width=2,
-        profile="native",
+        local_model="least_squares",
         n_components=2,
         scale=True,
         blend=0,
+        preset="none",
     ) -> None:
         self.window_half_width = window_half_width
-        self.profile = profile
+        self.local_model = local_model
         self.n_components = n_components
         self.scale = scale
         self.blend = blend
+        self.preset = preset
 
 
 class CorrelationOptimizedWarping(NativeTransformer):

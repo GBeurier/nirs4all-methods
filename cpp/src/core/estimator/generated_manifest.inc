@@ -1619,28 +1619,38 @@ const ParamSpec kParams_models_transfer_di_pls[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_transfer_di_pls_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"di_lambda", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_transfer_di_pls_di_lambda, 1, 0.0, kNaN, nullptr, 0, false, false},
 };
-const std::int64_t kDefault_models_transfer_ds_profile[] = {0};
-const char* const kChoices_models_transfer_ds_profile[] = {"native", "chemotools", "specproc"};
+const std::int64_t kDefault_models_transfer_ds_fit_intercept[] = {0};
 const std::int64_t kDefault_models_transfer_ds_n_components[] = {0};
-const double kDefault_models_transfer_ds_tol[] = {1e-08};
+const double kDefault_models_transfer_ds_tol[] = {0.0};
+const std::int64_t kDefault_models_transfer_ds_preset[] = {0};
+const char* const kChoices_models_transfer_ds_preset[] = {"none", "specproc"};
 const ParamSpec kParams_models_transfer_ds[] = {
-    {"profile", N4M_METHOD_PARAM_ENUM, true, kDefault_models_transfer_ds_profile, nullptr, 1, kNaN, kNaN, kChoices_models_transfer_ds_profile, 3, false, false, true},
-    {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_transfer_ds_n_components, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false, true, 0, UINT64_C(4)},
-    {"tol", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_transfer_ds_tol, 1, 0.0, kNaN, nullptr, 0, false, false, true, 0, UINT64_C(4)},
+    {"fit_intercept", N4M_METHOD_PARAM_BOOL, true, kDefault_models_transfer_ds_fit_intercept, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true},
+    {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_transfer_ds_n_components, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false, true},
+    {"tol", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_transfer_ds_tol, 1, 0.0, kNaN, nullptr, 0, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_models_transfer_ds_preset, nullptr, 1, kNaN, kNaN, kChoices_models_transfer_ds_preset, 2, false, false, true},
 };
+const PresetValue kPresetValues_models_transfer_ds_0[] = {{0, INT64_C(1), 0.0, true}, {2, INT64_C(0), 1e-08, false}};
+const PresetSpec kPresets_models_transfer_ds[] = {{"specproc", "specProc DS, centered truncated SVD", kPresetValues_models_transfer_ds_0, 2}};
 const std::int64_t kDefault_models_transfer_pds_window_half_width[] = {2};
-const std::int64_t kDefault_models_transfer_pds_profile[] = {0};
-const char* const kChoices_models_transfer_pds_profile[] = {"native", "spectral_predict", "chemotools", "specproc"};
+const std::int64_t kDefault_models_transfer_pds_local_model[] = {0};
+const char* const kChoices_models_transfer_pds_local_model[] = {"least_squares", "pls"};
 const std::int64_t kDefault_models_transfer_pds_n_components[] = {2};
 const std::int64_t kDefault_models_transfer_pds_scale[] = {1};
 const double kDefault_models_transfer_pds_blend[] = {0.0};
+const std::int64_t kDefault_models_transfer_pds_preset[] = {0};
+const char* const kChoices_models_transfer_pds_preset[] = {"none", "chemotools", "specproc"};
 const ParamSpec kParams_models_transfer_pds[] = {
     {"window_half_width", N4M_METHOD_PARAM_INT, true, kDefault_models_transfer_pds_window_half_width, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
-    {"profile", N4M_METHOD_PARAM_ENUM, true, kDefault_models_transfer_pds_profile, nullptr, 1, kNaN, kNaN, kChoices_models_transfer_pds_profile, 4, false, false, true},
-    {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_transfer_pds_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true, 1, UINT64_C(12)},
-    {"scale", N4M_METHOD_PARAM_BOOL, true, kDefault_models_transfer_pds_scale, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true, 1, UINT64_C(4)},
-    {"blend", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_transfer_pds_blend, 1, 0.0, 1.0, nullptr, 0, false, false, true, 1, UINT64_C(8)},
+    {"local_model", N4M_METHOD_PARAM_ENUM, true, kDefault_models_transfer_pds_local_model, nullptr, 1, kNaN, kNaN, kChoices_models_transfer_pds_local_model, 2, false, false, true},
+    {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_transfer_pds_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true, 1, UINT64_C(2)},
+    {"scale", N4M_METHOD_PARAM_BOOL, true, kDefault_models_transfer_pds_scale, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true, 1, UINT64_C(2)},
+    {"blend", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_transfer_pds_blend, 1, 0.0, 1.0, nullptr, 0, false, false, true, 1, UINT64_C(2)},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_models_transfer_pds_preset, nullptr, 1, kNaN, kNaN, kChoices_models_transfer_pds_preset, 3, false, false, true},
 };
+const PresetValue kPresetValues_models_transfer_pds_0[] = {{1, INT64_C(1), 0.0, true}};
+const PresetValue kPresetValues_models_transfer_pds_1[] = {{1, INT64_C(1), 0.0, true}, {3, INT64_C(0), 0.0, true}};
+const PresetSpec kPresets_models_transfer_pds[] = {{"chemotools", "chemotools PiecewiseDirectStandardization", kPresetValues_models_transfer_pds_0, 1}, {"specproc", "specProc PDS", kPresetValues_models_transfer_pds_1, 2}};
 const double kDefault_preprocessing_alignment_cow_align_reference[] = {0};
 const std::int64_t kDefault_preprocessing_alignment_cow_align_interval_size[] = {32};
 const std::int64_t kDefault_preprocessing_alignment_cow_align_max_shift[] = {5};
@@ -3081,8 +3091,8 @@ const MethodSpec kMethods[] = {
     {"models.specialized.recursive", "n4m.estimators.regression.online.recursive_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_specialized_recursive, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_recursive_pls, nullptr},
     {"models.specialized.tensor_pls", "n4m.estimators.regression.tensor.n_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_specialized_tensor_pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_n_pls, nullptr},
     {"models.transfer.di_pls", "n4m.domain_adaptation.invariant.di_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_transfer_di_pls, 2, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_di_pls, nullptr},
-    {"models.transfer.ds", "n4m.domain_adaptation.standardization.ds", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_models_transfer_ds, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "coef", &make_tr_ds, nullptr},
-    {"models.transfer.pds", "n4m.domain_adaptation.standardization.pds", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_models_transfer_pds, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "coef", &make_tr_pds, nullptr},
+    {"models.transfer.ds", "n4m.domain_adaptation.standardization.ds", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_models_transfer_ds, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "coef", &make_tr_ds, nullptr, nullptr, 0, nullptr, kPresets_models_transfer_ds, 1, 3},
+    {"models.transfer.pds", "n4m.domain_adaptation.standardization.pds", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_models_transfer_pds, 6, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "coef", &make_tr_pds, nullptr, nullptr, 0, nullptr, kPresets_models_transfer_pds, 2, 5},
     {"preprocessing.alignment.cow_align", "n4m.transform.alignment.cow_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_cow_align, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_cow_align, nullptr},
     {"preprocessing.alignment.dtw_align", "n4m.transform.alignment.dtw_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_dtw_align, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_dtw_align, nullptr},
     {"preprocessing.alignment.icoshift_align", "n4m.transform.alignment.icoshift_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_icoshift_align, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_icoshift_align, nullptr},

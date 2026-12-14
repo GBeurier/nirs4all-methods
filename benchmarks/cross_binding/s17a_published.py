@@ -592,7 +592,7 @@ def pds_coupled_profiles() -> Iterator[Profile]:
         if half_width == 2:
             target[:, 2:] += 0.2 * fit[:, :-2]
         params = {
-            "profile": "chemotools",
+            "preset": "chemotools",
             "window_half_width": half_width,
             "n_components": 2,
             "scale": True,
@@ -617,7 +617,7 @@ def pds_coupled_profiles() -> Iterator[Profile]:
                 inputs={"X_target": target},
             )
         params = {
-            "profile": "specproc",
+            "preset": "specproc",
             "window_half_width": half_width,
             "n_components": 2,
             "blend": 0.0,
@@ -662,7 +662,7 @@ def model_profiles() -> Iterator[Profile]:
                 case.method == "preprocessing.transfer.piecewise_direct_standardization"
             ):
                 method = "models.transfer.pds"
-                params = {"window_half_width": 1, "profile": "spectral_predict"}
+                params = {"window_half_width": 1}
                 target = binary32(case.x * np.linspace(0.6, 1.4, width))
                 reference = partial(pds_reference, fit, target, query, 1)
                 name = "spectral_predict.calibration_transfer.estimate_pds/apply_pds"
@@ -680,7 +680,7 @@ def model_profiles() -> Iterator[Profile]:
                     inputs={"X_target": target},
                 )
             operation = method.rsplit(".", 1)[-1]
-            ct_params = {"profile": "chemotools"}
+            ct_params = {"preset": "chemotools"} if operation == "pds" else {}
             if operation == "pds":
                 ct_params |= {"window_half_width": 1, "n_components": 2, "scale": True}
             symbol = (
@@ -700,14 +700,14 @@ def model_profiles() -> Iterator[Profile]:
             )
             if operation == "ds":
                 sp_params = {
-                    "profile": "specproc",
+                    "preset": "specproc",
                     "n_components": min(3, width),
                     "tol": 1e-8,
                 }
                 extra = {"ncomp": sp_params["n_components"], "tol": sp_params["tol"]}
             else:
                 sp_params = {
-                    "profile": "specproc",
+                    "preset": "specproc",
                     "window_half_width": 1,
                     "n_components": 2,
                     "blend": 0.3,

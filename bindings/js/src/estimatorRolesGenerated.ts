@@ -4859,21 +4859,24 @@ NativeMethod.register("models.transfer.di_pls", DIPLS);
 
 /** Parameters of DS; unset values take the native defaults. */
 export interface DSParams {
-    /** Default "native". */
-    profile?: "native" | "chemotools" | "specproc";
+    /** Default false. */
+    fit_intercept?: boolean;
     /** Default 0. */
     n_components?: number;
-    /** Default 1e-08. */
+    /** Default 0. */
     tol?: number;
+    /** Default "none". */
+    preset?: "none" | "specproc";
 }
 
 /** Native `models.transfer.ds` (transformer). Required fit inputs: target_domain. */
 export class DS extends NativeEstimator implements Transformer {
     readonly methodId = "models.transfer.ds";
     readonly paramTypes = {
-        profile: "enum",
+        fit_intercept: "bool",
         n_components: "int",
         tol: "double",
+        preset: "enum",
     } as const;
 
     constructor(params: DSParams = {}) {
@@ -4891,14 +4894,16 @@ NativeMethod.register("models.transfer.ds", DS);
 export interface PDSParams {
     /** Default 2. */
     window_half_width?: number;
-    /** Default "native". */
-    profile?: "native" | "spectral_predict" | "chemotools" | "specproc";
+    /** Default "least_squares". */
+    local_model?: "least_squares" | "pls";
     /** Default 2. */
     n_components?: number;
     /** Default true. */
     scale?: boolean;
     /** Default 0. */
     blend?: number;
+    /** Default "none". */
+    preset?: "none" | "chemotools" | "specproc";
 }
 
 /** Native `models.transfer.pds` (transformer). Required fit inputs: target_domain. */
@@ -4906,10 +4911,11 @@ export class PDS extends NativeEstimator implements Transformer {
     readonly methodId = "models.transfer.pds";
     readonly paramTypes = {
         window_half_width: "int",
-        profile: "enum",
+        local_model: "enum",
         n_components: "int",
         scale: "bool",
         blend: "double",
+        preset: "enum",
     } as const;
 
     constructor(params: PDSParams = {}) {

@@ -1,7 +1,7 @@
 # `pds` — Piecewise Direct Standardisation
 
 _Group_: **Calibration transfer** · _Registry tolerance_: `1e-08`
- · [Qualification](#qualification)
+ · _Parity reference_: **published reference, recorded draws** (chemotools.adaptation.PiecewiseDirectStandardization)
 
 ## Description
 
@@ -13,7 +13,20 @@ PDS — Piecewise Direct Standardization (§13)
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `window_half_width` | `int` | `2` | registry benchmark cell value |
+| `window_half_width` | `int` | `2` | Half-width (in channels) of the PDS local regression window. |
+| `local_model` | `enum` | `least_squares` | Choices: least_squares, pls |
+| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `scale` | `bool` | `True` |  |
+| `blend` | `double` | `0.0` |  |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `chemotools` | chemotools PiecewiseDirectStandardization | `local_model=pls` | — |
+| `specproc` | specProc PDS | `local_model=pls`, `scale=false` | — |
 
 ## Explanations
 
@@ -48,19 +61,19 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 ## Qualification
 
 Primary reference: chemotools.adaptation.PiecewiseDirectStandardization c7a53094c3b4ec789e3e4985c5bea95870426298.
-profile=chemotools maps window_half_width to window_length, with n_components=2 and scale=True. Two diagonal transfer designs and four asymmetric, offset paired designs at half-widths 1/2, including duplicate neighboring calibration columns with at least two resolved latent directions in each local fit.
+preset=chemotools maps window_half_width to window_length, with n_components=2 and scale=True. Two diagonal transfer designs and four asymmetric, offset paired designs at half-widths 1/2, including duplicate neighboring calibration columns with at least two resolved latent directions in each local fit.
 
 [Package source or manual](https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/adaptation/_piecewise_direct_standardization.py)
 
 Wang-style local PLS. Slave standards are X, master standards are X_source. 6/6 portable CLI cells passed. Maximum absolute 3.55271e-15 and relative 2.65742e-13.
 
-- Secondary: specProc::pds 0.9.0 (`equivalent-on-domain`). profile=specproc, centered unscaled local PLS. Two diagonal cases use blend 0.3; two asymmetric offset cases at half-width 1/2 use blend 0.
+- Secondary: specProc::pds 0.9.0 (`equivalent-on-domain`). preset=specproc, centered unscaled local PLS. Two diagonal cases use blend 0.3; two asymmetric offset cases at half-width 1/2 use blend 0.
   4/4 portable CLI cells pass. Maximum absolute 1.00570e-12 and relative 5.45435e-11.
 
-- Secondary: spectral_predict.calibration_transfer.estimate_pds/apply_pds 929dea86755921b5668d6f6179037465eb22e324 (`equivalent-on-domain`). profile=spectral_predict, local through-origin pseudoinverse. Actual test map is diagonal with zero offset, at widths 4 and 9 and half-width 1.
+- Secondary: spectral_predict.calibration_transfer.estimate_pds/apply_pds 929dea86755921b5668d6f6179037465eb22e324 (`equivalent-on-domain`). local_model=least_squares, local through-origin pseudoinverse. Actual test map is diagonal with zero offset, at widths 4 and 9 and half-width 1.
   2/2 portable CLI cells pass. Maximum absolute 2.66454e-15 and relative 4.96388e-15.
 
-profile=chemotools maps window_half_width to window_length, with n_components=2 and scale=True. Two diagonal transfer designs and four asymmetric, offset paired designs at half-widths 1/2, including duplicate neighboring calibration columns with at least two resolved latent directions in each local fit.
+preset=chemotools maps window_half_width to window_length, with n_components=2 and scale=True. Two diagonal transfer designs and four asymmetric, offset paired designs at half-widths 1/2, including duplicate neighboring calibration columns with at least two resolved latent directions in each local fit.
 All held-out wavelength predictions, including both window boundaries.
 
 6/6 portable CLI cells passed. Maximum absolute 3.55271e-15 and relative 2.65742e-13. Elementwise atol 1e-12 + rtol 1e-10.
@@ -89,7 +102,13 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📐 **Primary** — chemotools.adaptation.PiecewiseDirectStandardization (Python, established-package): Wang-style local PLS. Slave standards are X, master standards are X_source. 6/6 portable CLI cells passed. Maximum absolute 3.55271e-15 and relative 2.65742e-13.. The native and published calls use the same calibration matrix.
+
+- **Secondary** — specProc::pds (R) · `equivalent-on-domain` with `preset=specproc`. preset=specproc, centered unscaled local PLS. Two diagonal cases use blend 0.3; two asymmetric offset cases at half-width 1/2 use blend 0. 4/4 portable CLI cells pass. Maximum absolute 1.00570e-12 and relative 5.45435e-11.
+
+- **Secondary** — spectral_predict.calibration_transfer.estimate_pds/apply_pds (Python) · `equivalent-on-domain` · not run: local_model=least_squares, local through-origin pseudoinverse. Actual test map is diagonal with zero offset, at widths 4 and 9 and half-width 1.
+
+- **Parity evidence** — 6/6 portable CLI cells passed. Maximum absolute 3.55271e-15 and relative 2.65742e-13. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

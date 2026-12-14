@@ -1,7 +1,7 @@
 # `ds` — Direct Standardisation
 
 _Group_: **Calibration transfer** · _Registry tolerance_: `1e-08`
- · [Qualification](#qualification)
+ · _Parity reference_: **published reference, recorded draws** (chemotools.adaptation.DirectStandardization)
 
 ## Description
 
@@ -9,7 +9,21 @@ DS — Direct Standardization (§13)
 
 > **Registry note** — Base R augmented QR on all centered bands with the native benchmark's fixed 1e-6 ridge penalty, then restore target means.
 
-_No tunable parameters declared at the binding level._
+### Parameters
+
+| Name | Type | Default | Notes |
+|------|------|---------|-------|
+| `fit_intercept` | `bool` | `False` |  |
+| `n_components` | `int` | `0` | Number of latent components extracted (k). |
+| `tol` | `double` | `0.0` | Convergence tolerance for iterative solvers (NIPALS / power-iteration). |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `specproc` | specProc DS, centered truncated SVD | `fit_intercept=true` | `tol=1e-8` |
 
 ## Explanations
 
@@ -48,7 +62,7 @@ Paired finite standards with an uncentered minimum-norm transfer map and the Num
 
 [Package source or manual](https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/adaptation/_direct_standardization.py)
 
-profile=chemotools; secondary-instrument fit rows are X; primary references are X_source. 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14.
+fit_intercept=false (default), tol=0. The secondary-instrument fit rows are X; primary references are X_source. 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14.
 
 - Secondary: specProc::ds 0.9.0 (`equivalent-on-domain`). Centered paired standards with a resolved truncated singular subspace.
   2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.42109e-14 and relative 1.00836e-14.
@@ -85,7 +99,11 @@ result = n4m.ds(X_source, X_target);
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📐 **Primary** — chemotools.adaptation.DirectStandardization (Python, established-package): fit_intercept=false (default), tol=0. The secondary-instrument fit rows are X; primary references are X_source. 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14.. The native and published calls use the same calibration matrix.
+
+- **Secondary** — specProc::ds (R) · `equivalent-on-domain` with `preset=specproc`. Centered paired standards with a resolved truncated singular subspace. 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.42109e-14 and relative 1.00836e-14.
+
+- **Parity evidence** — 2/2 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.59872e-14 and relative 1.60978e-14. `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 
