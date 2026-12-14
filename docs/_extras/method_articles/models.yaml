@@ -961,10 +961,12 @@ models.regularized.continuum_regression:
     regression. Journal of Computational and Graphical Statistics 33(3), 763-773.
     [DOI](https://doi.org/10.1080/10618600.2023.2284227).
   implementation: |-
-    The generic continuum regressor exposes root_stop and exports the fitted predictor. [Native
+    The fit result reports directions in consecutive target blocks of equal width.
+    The width is the largest fitted component count. Use direction_counts to read the
+    valid columns in each block. Unused columns contain NaN. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
   reference_notes: |-
-    JICO 0.1 `continuum` is the partial-output primary: it returns the first direction, compared as a unit vector with `preset=jico_0_1` (one component). Held-out predictions and further components are outside its output. The jico_0_1 option retains the package's root stopping convention.
+    JICO 0.1 continuum is the partial-output primary. Compare the columns of C up to sign for one to three components with preset=jico_0_1. This preset selects the package's root stopping rule. At alpha zero the first direction already solves ordinary least squares. Further directions then have no remaining response to explain. At alpha 0.9 the third reflectance direction differs by 3.30e-6 even though both roots meet the solver tolerance. Held-out predictions are outside this comparison.
   validation: |-
     The native witness checks the stated analytic or limiting prediction through the public binding.
 

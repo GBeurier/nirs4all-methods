@@ -263,6 +263,10 @@ advances to `n4m` 0.7.0 for ABI 2.29, including the updated `MethodInfo` and
 
 ### Added
 
+- Continuum regression reports unit directions and direction_counts for
+  each target. Each target occupies a fixed-width column block, padded
+  with NaN after the fitted directions.
+
 - Partial-output references for 16 methods previously declared without a
   published implementation (`benchmarks/cross_binding/tests/test_partial_output_references.py`,
   69 cells, stock packages run unchanged). Twelve become primaries on the

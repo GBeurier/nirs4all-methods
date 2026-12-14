@@ -2210,7 +2210,9 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
                                                     const n4m_matrix_view_t& Y,
                                                     double alpha,
                                                     WeightedPlsResult& out,
-                                                    ContinuumRootStop root_stop) {
+                                                    ContinuumRootStop root_stop,
+                                                    std::vector<double>* directions,
+                                                    std::vector<std::int32_t>* direction_counts) {
     if (!(alpha >= 0.0 && alpha < 1.0)) {
         ctx.set_error("continuum regression: alpha must be in [0, 1)");
         return N4M_ERR_INVALID_ARGUMENT;
@@ -2224,6 +2226,8 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
     const std::size_t n = static_cast<std::size_t>(X.rows);
     const std::size_t p = static_cast<std::size_t>(X.cols);
     const std::size_t q = static_cast<std::size_t>(Y.cols);
+    if (directions) directions->clear();
+    if (direction_counts) direction_counts->assign(q, 0);
     column_means(X_buf, n, p, out.x_mean);
     subtract_means(X_buf, n, p, out.x_mean);
     column_means(Y_buf, n, q, out.y_mean);
@@ -2259,6 +2263,8 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
     const double gam = alpha / (1.0 - alpha);
     const bool tolerance_stop = root_stop == ContinuumRootStop::tolerance;
     const std::size_t a = std::min(requested, m);
+    // Retain the compact eigenbasis coordinates only for diagnostics.
+    std::vector<std::vector<double>> bases(directions ? q : 0);
     std::size_t fitted = 0;
     for (std::size_t target = 0; target < q; ++target) {
         // d = V'X'y = diag(sv) U'y.
@@ -2316,6 +2322,7 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
             ++k;
         }
         fitted = std::max(fitted, k);
+        if (direction_counts) (*direction_counts)[target] = static_cast<std::int32_t>(k);
         if (k == 0) continue;
         // beta = V Z (Z'EZ)^-1 Z'd (JICO C2beta with lambda = 0).
         std::vector<double> G(k * k, 0.0), r(k, 0.0);
@@ -2360,6 +2367,28 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
             double sum = 0.0;
             for (std::size_t i = 0; i < m; ++i) sum += Vt[i * p + f] * zr[i];
             out.coefficients[f * q + target] = sum;
+        }
+        if (directions) bases[target] = std::move(Z);
+    }
+    if (directions && fitted > 0) {
+        // C_t = V Z_t in consecutive target blocks. Keep unused columns
+        // distinguishable from any fitted direction when targets stop early.
+        const std::size_t stride = q * fitted;
+        if (stride / q != fitted || p > directions->max_size() / stride) {
+            ctx.set_error("continuum regression: direction matrix is too large");
+            return N4M_ERR_OUT_OF_MEMORY;
+        }
+        directions->assign(p * stride, std::numeric_limits<double>::quiet_NaN());
+        for (std::size_t target = 0; target < q; ++target) {
+            const auto& basis = bases[target];
+            const std::size_t k = basis.size() / m;
+            for (std::size_t f = 0; f < p; ++f) {
+                for (std::size_t c = 0; c < k; ++c) {
+                    double sum = 0.0;
+                    for (std::size_t i = 0; i < m; ++i) sum += Vt[i * p + f] * basis[i * k + c];
+                    (*directions)[f * stride + target * fitted + c] = sum;
+                }
+            }
         }
     }
     out.n_components = static_cast<std::int32_t>(fitted);

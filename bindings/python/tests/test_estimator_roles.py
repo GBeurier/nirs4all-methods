@@ -1637,3 +1637,23 @@ def test_transfer_minimum_norm_defaults_and_local_pls():
     assert np.isfinite(model.transform(query)).all()
     with pytest.raises(N4MError, match="two rows"):
         model.fit(x[:1], X_target=target[:1])
+
+
+@pytest.mark.parametrize("with_constant_target", [False, True])
+def test_continuum_direction_blocks_and_counts(with_constant_target):
+    x = np.random.default_rng(433).normal(size=(45, 8))
+    y = np.column_stack((x[:, 0] + x[:, 2], x[:, 3] - x[:, 6]))
+    params = {}
+    if with_constant_target:
+        # The tolerance stop permits an exhausted target with zero directions.
+        y[:, 1] = 0.0
+        params["preset"] = "jico_0_1"
+    fit = roles.ContinuumRegression(n_components=3, **params).fit(x, y).fit_result_
+    counts = fit["direction_counts"]
+    np.testing.assert_array_equal(counts, [3, 0 if with_constant_target else 3])
+    directions = fit["directions"]
+    assert directions.shape == (8, 6)
+    for t, count in enumerate(counts):
+        block = directions[:, 3 * t : 3 * (t + 1)]
+        np.testing.assert_allclose(np.linalg.norm(block[:, :count], axis=0), 1.0, rtol=1e-12, atol=0)
+        assert np.isnan(block[:, count:]).all()

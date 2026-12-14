@@ -168,7 +168,9 @@ enum class ContinuumRootStop { roundoff, tolerance };
     const n4m_matrix_view_t& Y,
     double alpha,
     WeightedPlsResult& out,
-    ContinuumRootStop root_stop = ContinuumRootStop::roundoff);
+    ContinuumRootStop root_stop = ContinuumRootStop::roundoff,
+    std::vector<double>* directions = nullptr,
+    std::vector<std::int32_t>* direction_counts = nullptr);
 
 [[nodiscard]] n4m_status_t continuum_regression_result(
     n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_matrix_view_t* X,

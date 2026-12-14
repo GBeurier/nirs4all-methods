@@ -201,51 +201,43 @@ def wvc_cases():
 
 
 def continuum_cases():
-    """JICO 0.1 continuum: the first Stone-Brooks direction (om = 1)."""
+    """Compare unit Stone–Brooks directions on both fixtures up to column sign."""
     fixtures = (
         ("spectra-45x8-seed121", *spectra(121, 45, 8, k=4, noise=0.3)[:2]),
         ("reflectance-40x60-seed21", *reflectance(40, 60)[:2]),
     )
     for name, X, y in fixtures:
-        for alpha in (0.0, 0.25, 0.5, 0.75, 0.9):
-            params = {"n_components": 1, "alpha": alpha, "preset": "jico_0_1"}
+        for k in (1, 2, 3):
+            for alpha in (0.0, 0.25, 0.5, 0.75, 0.9):
+                params = {"n_components": k, "alpha": alpha, "preset": "jico_0_1"}
 
-            def reference(X=X, y=y, alpha=alpha):
-                Xc, yc = X - X.mean(axis=0), y - y.mean()
-                out = run_r(
-                    "partial_outputs.R",
-                    {"X": Xc, "y": yc},
-                    {"kind": "jico", "gam": alpha / (1.0 - alpha), "om": 1},
+                def reference(X=X, y=y, alpha=alpha, k=k):
+                    return run_r(
+                        "partial_outputs.R",
+                        {"X": X - X.mean(axis=0), "y": y - y.mean()},
+                        {"kind": "jico", "gam": alpha / (1.0 - alpha), "om": k},
+                    )
+
+                def native(X=X, y=y, params=params):
+                    from n4m import roles
+
+                    fit = roles.ContinuumRegression(**params).fit(X, y).fit_result_
+                    return {"directions": fit["directions"]}
+
+                yield Case(
+                    "models.regularized.continuum_regression",
+                    "r-jico-continuum",
+                    "primary",
+                    "JICO::continuum (directions C)",
+                    f"{name}-k{k}-alpha{alpha}",
+                    reference,
+                    native,
+                    {"directions": "directions"},
+                    params,
+                    "gam=alpha/(1-alpha), lambda=0, om=n_components. X and y centred by "
+                    "the caller. Each native unit direction is aligned to the sign of its R column.",
+                    aligned=("directions",),
                 )
-                (c,) = largest_positive(out["outputs"]["directions"])
-                return {"outputs": {"direction": c}, "versions": out["versions"]}
-
-            def native(X=X, y=y, params=params):
-                from n4m import roles
-
-                beta = np.asarray(
-                    roles.ContinuumRegression(**params)
-                    .fit(X, y)
-                    .fit_result_["coefficients"]
-                )
-                (c,) = largest_positive(beta / np.linalg.norm(beta))
-                return {"direction": c}
-
-            yield Case(
-                "models.regularized.continuum_regression",
-                "r-jico-continuum",
-                "primary",
-                "JICO::continuum (direction C, om=1)",
-                f"{name}-alpha{alpha}",
-                reference,
-                native,
-                {"direction": "direction"},
-                params,
-                "gam=alpha/(1-alpha), lambda=0, om=n_components=1, X and y centred by the caller "
-                "(JICO does not centre). With one component the native coefficient vector is the "
-                "direction times a scalar, so it is compared after unit normalization. The largest "
-                "|entry| is made positive on both sides.",
-            )
 
 
 # ---------------------------------------------- preprocessing.derivatives.second_derivative

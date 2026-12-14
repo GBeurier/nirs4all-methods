@@ -1,7 +1,7 @@
 # `continuum_regression` — Continuum regression (Stone and Brooks 1990)
 
 _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-06`
- · _Parity reference_: **published reference, recorded draws** (JICO::continuum (direction C, om=1))
+ · _Parity reference_: **published reference, recorded draws** (JICO::continuum (directions C))
 
 ## Description
 
@@ -68,10 +68,12 @@ The native witness checks the stated analytic or limiting prediction through the
 
 ### Implementation
 
-The generic continuum regressor exposes root_stop and exports the fitted predictor. [Native
+The fit result reports directions in consecutive target blocks of equal width.
+The width is the largest fitted component count. Use direction_counts to read the
+valid columns in each block. Unused columns contain NaN. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
-JICO 0.1 `continuum` is the partial-output primary: it returns the first direction, compared as a unit vector with `preset=jico_0_1` (one component). Held-out predictions and further components are outside its output. The jico_0_1 option retains the package's root stopping convention.
+JICO 0.1 continuum is the partial-output primary. Compare the columns of C up to sign for one to three components with preset=jico_0_1. This preset selects the package's root stopping rule. At alpha zero the first direction already solves ordinary least squares. Further directions then have no remaining response to explain. At alpha 0.9 the third reflectance direction differs by 3.30e-6 even though both roots meet the solver tolerance. Held-out predictions are outside this comparison.
 
 ### Sources and provenance
 
@@ -79,8 +81,8 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ## Qualification
 
-Primary reference: JICO::continuum (direction C, om=1) 0.1.
-Partial output, single response, n_components=1, preset=jico_0_1: continuum(X, Y, lambda=0, gam=alpha/(1-alpha), om=1) on caller-centred X and y returns the unit direction C, compared with the unit-normalized native coefficient vector (the one-component coefficient is a scalar multiple of the direction). Later directions are not in the native result.
+Primary reference: JICO::continuum (directions C) 0.1.
+Partial output for one response with preset=jico_0_1. Compare directions against the columns of JICO continuum(X, Y, lambda=0, gam=alpha/(1-alpha), om=n_components) up to sign, with caller-centred X and y and one to three components.
 
 Test OLS at alpha=0, PLS at alpha=0.5 and the PCR limit on held-out rows.
 Analytic OLS and limiting-profile predictions.
@@ -115,9 +117,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — JICO::continuum (direction C, om=1) (R, established-package): Use preset=jico_0_1. 10 cells on common.spectra 45 x 8 and latent-reflectance 40 x 60, alpha in {0, 0.25, 0.5, 0.75, 0.9}: maximum absolute 3.86e-13, maximum budget ratio 0.176. JICO 0.1 with nleqslv 3.3.7, R 4.3.3. The default root_stop=roundoff differs by up to 4.54e-11 at alpha 0.9 (register continuum-jico-root-stopping). benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference. The native and published calls use the same calibration matrix.
+- 📐 **Primary** — JICO::continuum (directions C) (R, established-package): Use preset=jico_0_1. Of 30 direction comparisons, 25 meet the elementwise budget. Four request directions after OLS (continuum-jico-exhausted-ols). The third direction at alpha 0.9 on reflectance differs by 3.30e-6 within the Newton stopping tolerance on the root (continuum-jico-root-stopping). For the original one-component comparison against normalized coefficients, 10 cells on common.spectra 45 x 8 and latent-reflectance 40 x 60, alpha in {0, 0.25, 0.5, 0.75, 0.9}: maximum absolute 3.86e-13, maximum budget ratio 0.176. JICO 0.1 with nleqslv 3.3.7, R 4.3.3. The default root_stop=roundoff differs by up to 4.54e-11 at alpha 0.9 (register continuum-jico-root-stopping). benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference. The native and published calls use the same calibration matrix.
 
-- **Parity evidence** — Within atol 1e-12 + rtol 1e-10 (maximum 3.9e-13). `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- **Parity evidence** — Elementwise atol 1e-12 + rtol 1e-10 for the fitted directions. Additional columns after OLS are outside the identifiable subspace. The third reflectance direction at alpha=0.9 exceeds the elementwise budget by root stopping sensitivity. `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

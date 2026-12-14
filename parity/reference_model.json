@@ -2813,12 +2813,12 @@
    "primary": {
     "id": "r-jico-continuum",
     "language": "R",
-    "implementation": "JICO::continuum (direction C, om=1)",
+    "implementation": "JICO::continuum (directions C)",
     "basis": "established-package",
     "version": "0.1",
     "draws": "deterministic",
-    "domain": "Partial output, single response, n_components=1, preset=jico_0_1: continuum(X, Y, lambda=0, gam=alpha/(1-alpha), om=1) on caller-centred X and y returns the unit direction C, compared with the unit-normalized native coefficient vector (the one-component coefficient is a scalar multiple of the direction). Later directions are not in the native result.",
-    "provenance": "Use preset=jico_0_1. 10 cells on common.spectra 45 x 8 and latent-reflectance 40 x 60, alpha in {0, 0.25, 0.5, 0.75, 0.9}: maximum absolute 3.86e-13, maximum budget ratio 0.176. JICO 0.1 with nleqslv 3.3.7, R 4.3.3. The default root_stop=roundoff differs by up to 4.54e-11 at alpha 0.9 (register continuum-jico-root-stopping). benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+    "domain": "Partial output for one response with preset=jico_0_1. Compare directions against the columns of JICO continuum(X, Y, lambda=0, gam=alpha/(1-alpha), om=n_components) up to sign, with caller-centred X and y and one to three components.",
+    "provenance": "Use preset=jico_0_1. Of 30 direction comparisons, 25 meet the elementwise budget. Four request directions after OLS (continuum-jico-exhausted-ols). The third direction at alpha 0.9 on reflectance differs by 3.30e-6 within the Newton stopping tolerance on the root (continuum-jico-root-stopping). For the original one-component comparison against normalized coefficients, 10 cells on common.spectra 45 x 8 and latent-reflectance 40 x 60, alpha in {0, 0.25, 0.5, 0.75, 0.9}: maximum absolute 3.86e-13, maximum budget ratio 0.176. JICO 0.1 with nleqslv 3.3.7, R 4.3.3. The default root_stop=roundoff differs by up to 4.54e-11 at alpha 0.9 (register continuum-jico-root-stopping). benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
    },
    "secondaries": [],
    "retired_composed_references": [

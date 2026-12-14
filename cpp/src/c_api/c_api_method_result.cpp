@@ -1820,12 +1820,17 @@ n4m_status_t n4m::core::continuum_regression_result(
     }
     try {
         ::n4m::core::WeightedPlsResult res;
+        std::vector<double> directions;
+        std::vector<std::int32_t> direction_counts;
         const n4m_status_t status = ::n4m::core::fit_continuum_regression_stone_brooks(
-            *as_core(ctx), *as_core(cfg), *X, *Y, alpha, res, root_stop);
+            *as_core(ctx), *as_core(cfg), *X, *Y, alpha, res, root_stop, &directions, &direction_counts);
         if (status != N4M_OK) return status;
 
         auto handle = std::make_unique<n4m_method_result_s>();
         pack_weighted_result(*handle, res, *X, *Y);
+        handle->set_double_matrix("directions", std::move(directions),
+                                  X->cols, Y->cols * res.n_components);
+        handle->set_int_vector("direction_counts", std::move(direction_counts));
         handle->set_scalar("alpha", alpha);
         handle->set_scalar("affine_predictor", 1.0);
 

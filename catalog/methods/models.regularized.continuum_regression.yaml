@@ -22,7 +22,7 @@ parity:
   references:
     - library: "JICO"
       version: "0.1"
-      function: "continuum (direction C, om=1)"
+      function: "continuum (directions C)"
       doi_or_url: "https://cran.r-project.org/package=JICO"
   tolerances: []
   profiles:
@@ -30,14 +30,14 @@ parity:
       operation: "fit"
       kind: "independent_reference"
       reference: "R JICO 0.1 continuum with nleqslv 3.3.7, run unchanged on caller-centred data."
-      scenario: "common.spectra 45 x 8 and latent-reflectance 40 x 60; one component, preset=jico_0_1, alpha 0, 0.25, 0.5, 0.75 and 0.9 (gam = alpha/(1-alpha))."
-      output: "The unit direction C against the unit-normalized native coefficient vector."
-      metric: "Within atol 1e-12 + rtol 1e-10 (maximum 3.9e-13)."
+      scenario: "common.spectra 45 x 8 and latent-reflectance 40 x 60; one to three components, preset=jico_0_1, alpha 0, 0.25, 0.5, 0.75 and 0.9 (gam = alpha/(1-alpha))."
+      output: "Columns of C against fitted directions up to column sign."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10 for the fitted directions. Additional columns after OLS are outside the identifiable subspace. The third reflectance direction at alpha=0.9 exceeds the elementwise budget by root stopping sensitivity."
       test: "benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference"
     - id: "audited_analytic_v1"
       operation: "fit_predict"
       kind: "analytic_witness"
-      reference: "Analytic OLS, PLS and PCR limits. JICO::continuum is the partial-output primary for the one-component direction."
+      reference: "Analytic OLS, PLS and PCR limits. JICO::continuum is the partial-output primary for the direction matrix."
       scenario: "Test OLS at alpha=0, PLS at alpha=0.5 and the PCR limit on held-out rows."
       output: "Analytic OLS and limiting-profile predictions."
       metric: "The native witness checks the stated analytic or limiting prediction through the public binding."

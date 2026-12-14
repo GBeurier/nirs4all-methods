@@ -14,6 +14,8 @@ argument list.
 - WVC result entry shape fix. The cumulative scores have one row per variable
   and one column per component. ABI unchanged.
 
+- Continuum regression adds directions and direction_counts to fit results. ABI unchanged.
+
 - UVE `monte_carlo` resampling is available only through the estimator
   role. The RNG kind no longer selects it in the direct C API.
 
