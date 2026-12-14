@@ -117,6 +117,53 @@ def permutation(x, y, seed):
     return dict(selected_indices=np.flatnonzero(p <= 0.1))
 
 
+def calibration(x, y, folds, alphas):
+    """Select the raw one-stage branch by fold-mean RMSE on the strict ten views."""
+    from sklearn.model_selection import GridSearchCV, PredefinedSplit
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import FunctionTransformer
+
+    def transform(x, kind):
+        if kind == "identity":
+            return x
+        if isinstance(kind, str) and kind.startswith("detrend"):
+            t = np.linspace(-1, 1, x.shape[1])
+            return x - np.polynomial.polynomial.polyval(
+                t, np.polynomial.polynomial.polyfit(t, x.T, int(kind[-1]))
+            )
+        if isinstance(kind, str) and kind.startswith("gauss"):
+            sigma = int(kind[-1])
+            kernel = stats.norm.pdf(np.arange(-4 * sigma, 4 * sigma + 1), scale=sigma)
+        else:
+            kernel = signal.savgol_coeffs(*kind)
+        return signal.convolve2d(x, kernel[None, :], mode="same")
+
+    views = [
+        "identity",
+        (11, 2, 0),
+        (21, 3, 0),
+        (11, 2, 1),
+        (21, 3, 1),
+        (11, 2, 2),
+        "detrend1",
+        "detrend2",
+        "gauss1",
+        "gauss2",
+    ]
+    pipe = Pipeline(
+        [("view", FunctionTransformer(transform)), ("ridge", Ridge(solver="svd"))]
+    )
+    grid = {"view__kw_args": [{"kind": k} for k in views], "ridge__alpha": alphas}
+    stock = GridSearchCV(
+        pipe,
+        grid,
+        cv=PredefinedSplit(folds),
+        scoring="neg_root_mean_squared_error",
+        error_score="raise",
+    )
+    return dict(predict=stock.fit(x, y).predict(x).reshape(len(x), 1))
+
+
 def profile(method, x, y, seed):
     from benchmarks.cross_binding.run_domain_transform_qualification import (
         CenteringReference,
@@ -279,6 +326,16 @@ def profile(method, x, y, seed):
             lambda: dict(
                 candidate_scores=score_candidates(x, y, folds, params["ridge_lambdas"])
             ),
+        )
+    if name == "calibration":
+        folds = np.arange(n) % 3
+        params = dict(head="ridge", cv=3, branches=[0], alphas=[0.125, 1.0])
+        return (
+            x,
+            params,
+            dict(fold_ids=folds, y=y),
+            "predict",
+            lambda: calibration(x, y, folds, params["alphas"]),
         )
     if name == "linear_stack_compress":
         x = x[:, :2]

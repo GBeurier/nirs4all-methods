@@ -126,7 +126,7 @@ def run(label, revision, out, samples, selection=None):
         archive=ARCHIVE,
         operation=label.removeprefix("archived-"),
         jobs=4,
-        extra=[],
+        extra=["--secondary"] if label == "vsn-mba" else [],
     )
     if selection:
         args.timing_cases = {tuple(k) for k in json.loads(selection.read_text())[label]}

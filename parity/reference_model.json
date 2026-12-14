@@ -17,7 +17,10 @@
     "draws": "deterministic",
     "domain": "Fixed central difference with centered ridge."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "numpy.ridge"
+   ]
   },
   "aom_pop.aom_chain_ridge_pls": {
    "stochastic": false,
@@ -58,7 +61,10 @@
     "draws": "deterministic",
     "domain": "Three folds, identity and central difference chains, two ridge penalties."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "numpy.ridge"
+   ]
   },
   "aom_pop.aom_pls": {
    "stochastic": false,
@@ -77,7 +83,10 @@
     "draws": "deterministic",
     "domain": "One component, unscaled identity and central difference blocks."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "numpy.rank-one-pls"
+   ]
   },
   "aom_pop.aom_preprocessing": {
    "stochastic": false,
@@ -105,8 +114,15 @@
   },
   "aom_pop.calibration": {
    "stochastic": false,
-   "primary": null,
-   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "primary": {
+    "id": "python-stock-calibration",
+    "language": "Python",
+    "implementation": "scipy.signal + sklearn GridSearchCV with SVD Ridge",
+    "basis": "composed-primitives",
+    "provenance": "Composed stock primitives. SciPy convolutions, NumPy polynomial detrending and scikit-learn SVD Ridge with predefined folds.",
+    "draws": "deterministic",
+    "domain": "Raw one-stage ten-view grid, two penalties, mean validation RMSE and full-fit predictions."
+   },
    "secondaries": []
   },
   "aom_pop.linear_ridge_grid": {
@@ -137,7 +153,10 @@
     "provenance": "Composed stock primitives. NumPy affine matrix product.",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "numpy.composed-affine"
+   ]
   },
   "aom_pop.operator_pls_stack": {
    "stochastic": false,
@@ -174,7 +193,10 @@
     "draws": "deterministic",
     "domain": "Three folds, identity and central difference operators, two ridge penalties."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "numpy.ridge"
+   ]
   },
   "aom_pop.ridge_mkl_superblock": {
    "stochastic": false,
@@ -193,7 +215,10 @@
     "draws": "deterministic",
     "domain": "Three folds, unscaled stacked identity and central difference, two ridge penalties."
    },
-   "secondaries": []
+   "secondaries": [],
+   "retired_composed_references": [
+    "numpy.ridge"
+   ]
   },
   "aom_pop.robust_hpo": {
    "stochastic": false,
