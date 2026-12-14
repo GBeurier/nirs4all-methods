@@ -1650,6 +1650,57 @@
       "links": [
         {
           "kind": "doi",
+          "value": "10.1007/b138696"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1007/b138696"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp"
+        }
+      ],
+      "page": "diagnostics_preflight_factor_association"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
+          "value": "10.1021/ac60214a047"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1021/ac60214a047"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp"
+        }
+      ],
+      "page": "diagnostics_preflight_noise_proxy"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
+          "value": "10.1080/14786440109462720"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1080/14786440109462720"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp"
+        }
+      ],
+      "page": "diagnostics_preflight_pca"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
           "value": "10.1021/ac60214a047"
         },
         {
@@ -1674,6 +1725,40 @@
         }
       ],
       "page": "diagnostics_preflight_qualification"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
+          "value": "10.1037/0033-2909.86.2.420"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1037/0033-2909.86.2.420"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp"
+        }
+      ],
+      "page": "diagnostics_preflight_repeatability"
+    },
+    {
+      "links": [
+        {
+          "kind": "doi",
+          "value": "10.1366/0003702894202201"
+        },
+        {
+          "kind": "url",
+          "value": "https://doi.org/10.1366/0003702894202201"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp"
+        }
+      ],
+      "page": "diagnostics_preflight_snv"
     },
     {
       "links": [
@@ -5379,7 +5464,7 @@
     "catalog/methods/selection.vip_spa.yaml": "8c173211a3b9b0368115d0b32e31ebfcd07d5351ade820452197b6985a69a901",
     "catalog/methods/selection.wvc.yaml": "7670664abd8676e764e67cdb547d6db43dcab14fc3ada7fcdcbebd93fbd6935b",
     "catalog/methods/selection.wvc_threshold.yaml": "88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b",
-    "docs/_extras/method_articles/diagnostics.yaml": "a74512d21f68a7120498c5d0841ab5d00e65e83af7021dd81e3f962a0e9c82a0",
+    "docs/_extras/method_articles/diagnostics.yaml": "87067aa2ec2c91df889ecb6d886c50a4da4bb7a4a3999337127deda2a7af72c8",
     "docs/_extras/method_articles/model_selection.yaml": "4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1",
     "docs/_extras/method_articles/models.yaml": "050c8553b2330e2bcd4a62c6bd3c72d235b90405ac35860912007570ef5ac2ce",
     "docs/_extras/method_articles/preprocessing.yaml": "bb338cb1abfa3e47698a990a0eebbd770fbad7c8b0f9262e89e5d0875e8396d6",
@@ -5388,6 +5473,6 @@
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "007b95d8b1b60ff9c6ab6ade3cac96b242b94f3c72f04e49af24e47d88499eec",
     "docs/_extras/scientific_legacy.py": "d2c46e19082c1b857e72b923c50596d1b5090db00e9a4dafa79136e43e03e27e",
-    "docs/_extras/scientific_remaining.py": "80ecd7cef7e7f55a11ce8ed92d2b6042daead35639c90fedf16c8b03e674d244"
+    "docs/_extras/scientific_remaining.py": "e5073adb41e34f18508698157b184484fb9267b4254abe07f9b9de5ec2926627"
   }
 }

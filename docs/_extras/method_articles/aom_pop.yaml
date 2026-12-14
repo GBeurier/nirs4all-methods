@@ -103,7 +103,34 @@ aom_pop.aom_chain_screen_refit:
     and quotas. Choose the member of $S$ minimizing exact cross-validation error and fit the chosen calibration
     on all available training rows.
   quantitative: true
-  parameters: {}
+  parameters:
+    chain_offsets: Boundaries separating complete preprocessing chains in the candidate bank.
+    op_kinds: Linear preprocessing operations available to the calibration search or applied by the selected chain.
+    param_offsets: Boundaries separating the controls for successive preprocessing operations.
+    chain_params: Ordered settings for the preprocessing operations in the chain or bank.
+    cv: Number of validation folds used to compare calibration candidates.
+    ridge_lambdas: Candidate strengths of squared-coefficient shrinkage.
+    pls_components: Candidate numbers of PLS components to evaluate.
+    heads: Regression head or family of regression heads to evaluate.
+    center_x: Subtract calibration predictor means before fitting.
+    scale_x: Standardize X columns to unit variance before fitting.
+    center_y: Subtract calibration response means before fitting.
+    scale_y: Standardize y columns to unit variance before fitting.
+    moment_policy: Controls use of cross-product summaries when scoring eligible linear calibrations.
+    pls_score_mode: Use held-out PLS errors or their generalized cross-validation approximation for screening.
+    top_k: Number of best screen scores retained in each stage.
+    refit_top_k: Global retention quota for exact validation. Zero inherits the screen quota.
+    refit_per_head_top_k: Additional candidates retained per head before duplicate removal.
+    final_rank: Zero-based rank of the calibration selected by exact validation error.
+    chain_chunk_size: Number of chains evaluated together during screening.
+    split_head_scoring: Score PLS and Ridge separately during screening.
+    refit_execution: Choose how exact validation groups the retained candidates.
+    refit_auto_max_extra_fraction: Allowable fractional increase in candidate evaluations when batching exact validation.
+    refit_moment_policy: Use of sufficient statistics during exact validation.
+    final_moment_policy: Use of sufficient statistics during final fitting.
+    cuda_pls_parallel_folds: Evaluate independent PLS folds concurrently on the device.
+    cuda_pls_many_batched: Evaluate multiple PLS candidates together on the device.
+    cuda_pls_min_device_features: Minimum spectral width for device-based PLS evaluation.
   validation: >-
     The [portable workflow qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows)
     covers explicit chains, head grids and retention quotas.
@@ -262,7 +289,35 @@ aom_pop.aom_staged_chain_campaign:
     If screening stages retain sets $S_1,\ldots,S_J$, exact cross-validation considers their union $\bigcup_j
     S_j$, scoring each distinct candidate once under the agreed split plan.
   quantitative: true
-  parameters: {}
+  parameters:
+    chain_offsets: Boundaries separating complete preprocessing chains in the candidate bank.
+    op_kinds: Linear preprocessing operations available to the calibration search or applied by the selected chain.
+    param_offsets: Boundaries separating the controls for successive preprocessing operations.
+    chain_params: Ordered settings for the preprocessing operations in the chain or bank.
+    cv: Number of validation folds used to compare calibration candidates.
+    ridge_lambdas: Candidate strengths of squared-coefficient shrinkage.
+    pls_components: Candidate numbers of PLS components to evaluate.
+    heads: Regression head or family of regression heads to evaluate.
+    center_x: Subtract calibration predictor means before fitting.
+    scale_x: Standardize X columns to unit variance before fitting.
+    center_y: Subtract calibration response means before fitting.
+    scale_y: Standardize y columns to unit variance before fitting.
+    moment_policy: Controls use of cross-product summaries when scoring eligible linear calibrations.
+    stage_offsets: Boundaries between successive stages of the chain bank.
+    pls_score_mode: Use held-out PLS errors or their generalized cross-validation approximation for screening.
+    top_k: Number of best screen scores retained in each stage.
+    refit_top_k: Global retention quota for exact validation. Zero inherits the screen quota.
+    refit_per_head_top_k: Additional candidates retained per head before duplicate removal.
+    final_rank: Zero-based rank of the calibration selected by exact validation error.
+    chain_chunk_size: Number of chains evaluated together during screening.
+    split_head_scoring: Score PLS and Ridge separately during screening.
+    refit_execution: Choose how exact validation groups the retained candidates.
+    refit_auto_max_extra_fraction: Allowable fractional increase in candidate evaluations when batching exact validation.
+    refit_moment_policy: Use of sufficient statistics during exact validation.
+    final_moment_policy: Use of sufficient statistics during final fitting.
+    cuda_pls_parallel_folds: Evaluate independent PLS folds concurrently on the device.
+    cuda_pls_many_batched: Evaluate multiple PLS candidates together on the device.
+    cuda_pls_min_device_features: Minimum spectral width for device-based PLS evaluation.
   validation: >-
     The [portable workflow qualification](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/SCIENTIFIC_QUALIFICATION.md#named-portable-aom-workflows)
     covers a complete sequence of explicitly declared stages.

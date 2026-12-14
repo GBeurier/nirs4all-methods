@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **269**
+- Curated records: **274**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -18,7 +18,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.vip_spa.yaml` — SHA-256 `8c173211a3b9b0368115d0b32e31ebfcd07d5351ade820452197b6985a69a901`
 - `catalog/methods/selection.wvc.yaml` — SHA-256 `7670664abd8676e764e67cdb547d6db43dcab14fc3ada7fcdcbebd93fbd6935b`
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b`
-- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `a74512d21f68a7120498c5d0841ab5d00e65e83af7021dd81e3f962a0e9c82a0`
+- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `87067aa2ec2c91df889ecb6d886c50a4da4bb7a4a3999337127deda2a7af72c8`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1`
 - `docs/_extras/method_articles/models.yaml` — SHA-256 `050c8553b2330e2bcd4a62c6bd3c72d235b90405ac35860912007570ef5ac2ce`
 - `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `bb338cb1abfa3e47698a990a0eebbd770fbad7c8b0f9262e89e5d0875e8396d6`
@@ -27,7 +27,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `007b95d8b1b60ff9c6ab6ade3cac96b242b94f3c72f04e49af24e47d88499eec`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `d2c46e19082c1b857e72b923c50596d1b5090db00e9a4dafa79136e43e03e27e`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `80ecd7cef7e7f55a11ce8ed92d2b6042daead35639c90fedf16c8b03e674d244`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `e5073adb41e34f18508698157b184484fb9267b4254abe07f9b9de5ec2926627`
 
 ## References by documentation page
 
@@ -595,11 +595,41 @@ Chemometrics and Intelligent Laboratory Systems 58(2), 109-130.
 
 **Provenance:** https://doi.org/10.1214/aoms/1177732979; https://doi.org/10.1080/00401706.1979.10489779; https://doi.org/10.1016/S0169-7439(01)00155-1; https://doi.org/10.1016/j.chemolab.2020.103937; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/pls_diagnostics.cpp
 
+### [`diagnostics_preflight_factor_association`](diagnostics_preflight_factor_association.md) — Factor association
+
+Good (2005), Permutation, Parametric, and Bootstrap Tests of Hypotheses. https://doi.org/10.1007/b138696.
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp
+
+### [`diagnostics_preflight_noise_proxy`](diagnostics_preflight_noise_proxy.md) — Spectral noise proxy
+
+Savitzky and Golay (1964), Smoothing and Differentiation of Data by Simplified Least Squares Procedures. https://doi.org/10.1021/ac60214a047
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp
+
+### [`diagnostics_preflight_pca`](diagnostics_preflight_pca.md) — Resolved spectral PCA
+
+Pearson (1901), On Lines and Planes of Closest Fit to Systems of Points in Space. https://doi.org/10.1080/14786440109462720.
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp
+
 ### [`diagnostics_preflight_qualification`](diagnostics_preflight_qualification.md) — Preflight dataset-qualification diagnostics
 
 This kernel bundle has no single canonical paper. The noise proxy smooths with the Savitzky–Golay filter (Savitzky & Golay, 1964, *Smoothing and Differentiation of Data by Simplified Least Squares Procedures*, https://doi.org/10.1021/ac60214a047). Repeatability reports the one-way random-effects ICC(1,1) (Shrout & Fleiss, 1979, *Intraclass correlations: uses in assessing rater reliability*, https://doi.org/10.1037/0033-2909.86.2.420). Factor association uses eta² with the one-way ANOVA F statistic, or Cramér's V with the Pearson chi-square statistic.
 
 **Provenance:** https://doi.org/10.1021/ac60214a047; https://doi.org/10.1037/0033-2909.86.2.420; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_preflight.cpp
+
+### [`diagnostics_preflight_repeatability`](diagnostics_preflight_repeatability.md) — Spectral repeatability
+
+Shrout and Fleiss (1979), Intraclass correlations. https://doi.org/10.1037/0033-2909.86.2.420
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp
+
+### [`diagnostics_preflight_snv`](diagnostics_preflight_snv.md) — Grouped standard normal variate
+
+Barnes, Dhanoa and Lister (1989), Standard Normal Variate Transformation and De-Trending of Near-Infrared Diffuse Reflectance Spectra. https://doi.org/10.1366/0003702894202201.
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp
 
 ### [`diagnostics_regression_metrics`](diagnostics_regression_metrics.md) — Regression and NIR prediction metrics
 

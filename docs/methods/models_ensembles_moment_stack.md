@@ -50,7 +50,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/e
 
 ## Catalog note
 
-Train-only out-of-fold linear stack over native moment-compatible Ridge, PLS sweep, PCR, continuum, ECR and CPPLS heads. The final reusable estimator refits the same heads on all training rows and applies a Ridge meta-model to their predictions. The Python estimator and portable DAG-ML profiles expose different execution entry points.
+Train-only out-of-fold linear stack over native moment-compatible Ridge, PLS sweep, PCR, continuum, ECR and CPPLS heads. The final reusable estimator refits the same heads on all training rows and applies a Ridge meta-model to their predictions. Python convenience estimator. The portable recipe uses DAG-ML stacking of registered roles. AOMChainSweep consumes training-scope fold_ids. Held-out base predictions form the OOF matrix for a Ridge meta-model. Eligible affine bases support a single coefficient vector through export_affine.
 
 _Timing benchmark_: `benchmarks/cross_binding/bench_moment_stack_timing.py`
 

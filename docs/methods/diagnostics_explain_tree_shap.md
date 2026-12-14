@@ -4,11 +4,11 @@ _Namespace_: **`n4m.explain`** · _Fully-qualified_: `n4m.explain.tree_shap` · 
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_explain_tree_path_dependent_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L265). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_explain_tree_path_dependent_v1`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/explain.h#L287). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):** `from n4m.explain import tree_shap`
 
-**Signature:** [`tree_shap(X: ArrayLike, ensemble: TreeEnsemble, *, feature_group: ArrayLike | None = None, n_groups: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/explain.py#L568)
+**Signature:** [`tree_shap(X: ArrayLike, ensemble: TreeEnsemble, *, feature_group: ArrayLike | None = None, n_groups: int | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/explain.py#L600)
 
 **R (source-verified):** [`tree_shap(x, ensemble, feature_group = NULL, n_groups = if (is.null(feature_group)) ncol(x) else max(feature_group) + 1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/tree_shap.R).
 

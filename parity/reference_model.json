@@ -1454,6 +1454,36 @@
     "Independent rank-one PLS geometry and empirical phase-one quantiles"
    ]
   },
+  "diagnostics.preflight_pca": {
+   "stochastic": false,
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. The independent Preflight profile in bindings/python/tests/test_catalog_preflight_references.py checks the full Resolved spectral PCA output by composition."
+  },
+  "diagnostics.preflight_repeatability": {
+   "stochastic": false,
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. The independent Preflight profile in bindings/python/tests/test_catalog_preflight_references.py checks the full Spectral repeatability output by composition."
+  },
+  "diagnostics.preflight_snv": {
+   "stochastic": false,
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. The independent Preflight profile in bindings/python/tests/test_catalog_preflight_references.py checks the full Grouped standard normal variate output by composition."
+  },
+  "diagnostics.preflight_noise_proxy": {
+   "stochastic": false,
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. The independent Preflight profile in bindings/python/tests/test_catalog_preflight_references.py checks the full Spectral noise proxy output by composition."
+  },
+  "diagnostics.preflight_factor_association": {
+   "stochastic": true,
+   "primary": null,
+   "secondaries": [],
+   "no_reference": "No published implementation verified. The independent Preflight profile in bindings/python/tests/test_catalog_preflight_references.py checks the full Factor association output by composition."
+  },
   "diagnostics.preflight_qualification": {
    "stochastic": false,
    "primary": null,

@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **264**
-- Curated scientific records: **269**
-- Resolved documentation pages: **264**
+- Catalog entries: **269**
+- Curated scientific records: **274**
+- Resolved documentation pages: **269**
 
 | Catalog id | Documentation page | Scientific record |
 |---|---|---|
@@ -92,7 +92,12 @@ This generated report records the documentation source used for each catalog ent
 | `diagnostics.permdisp` | [diagnostics_permdisp](diagnostics_permdisp.md) | curated |
 | `diagnostics.pls_diagnostics` | [diagnostics_pls_diagnostics](diagnostics_pls_diagnostics.md) | curated |
 | `diagnostics.pls_monitoring` | [pls_monitoring](pls_monitoring.md) | curated |
+| `diagnostics.preflight_factor_association` | [diagnostics_preflight_factor_association](diagnostics_preflight_factor_association.md) | curated |
+| `diagnostics.preflight_noise_proxy` | [diagnostics_preflight_noise_proxy](diagnostics_preflight_noise_proxy.md) | curated |
+| `diagnostics.preflight_pca` | [diagnostics_preflight_pca](diagnostics_preflight_pca.md) | curated |
 | `diagnostics.preflight_qualification` | [diagnostics_preflight_qualification](diagnostics_preflight_qualification.md) | curated |
+| `diagnostics.preflight_repeatability` | [diagnostics_preflight_repeatability](diagnostics_preflight_repeatability.md) | curated |
+| `diagnostics.preflight_snv` | [diagnostics_preflight_snv](diagnostics_preflight_snv.md) | curated |
 | `diagnostics.regression_metrics` | [diagnostics_regression_metrics](diagnostics_regression_metrics.md) | curated |
 | `diagnostics.regression_scores` | [diagnostics_regression_scores](diagnostics_regression_scores.md) | curated |
 | `diagnostics.spectral_events_qc` | [diagnostics_spectral_events_qc](diagnostics_spectral_events_qc.md) | curated |

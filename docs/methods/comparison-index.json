@@ -633,10 +633,43 @@
     "name": "PLS monitoring (Hotelling T\u00b2 and Q with empirical limits)"
   },
   {
+    "id": "diagnostics.preflight_factor_association",
+    "family": "diagnostics",
+    "page": "diagnostics_preflight_factor_association",
+    "name": "preflight factor association",
+    "seedParameters": [
+      "seed"
+    ]
+  },
+  {
+    "id": "diagnostics.preflight_noise_proxy",
+    "family": "diagnostics",
+    "page": "diagnostics_preflight_noise_proxy",
+    "name": "preflight noise proxy"
+  },
+  {
+    "id": "diagnostics.preflight_pca",
+    "family": "diagnostics",
+    "page": "diagnostics_preflight_pca",
+    "name": "preflight pca"
+  },
+  {
     "id": "diagnostics.preflight_qualification",
     "family": "diagnostics",
     "page": "diagnostics_preflight_qualification",
     "name": "preflight qualification"
+  },
+  {
+    "id": "diagnostics.preflight_repeatability",
+    "family": "diagnostics",
+    "page": "diagnostics_preflight_repeatability",
+    "name": "preflight repeatability"
+  },
+  {
+    "id": "diagnostics.preflight_snv",
+    "family": "diagnostics",
+    "page": "diagnostics_preflight_snv",
+    "name": "preflight snv"
   },
   {
     "id": "diagnostics.regression_metrics",

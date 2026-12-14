@@ -2,7 +2,7 @@
 
 Every native method in the library, grouped by the `n4m.<role>` namespace (ABI 2.0). Each row links to the method's documentation page and shows its fully-qualified name `n4m.<role>.<sub>...<leaf>`. Parameters, bibliographic sources, mathematical principles, binding signatures, and benchmark rows are on the linked pages. The [current method-science reference index](scientific-references.md) collects every rendered citation and source provenance.
 
-_Total catalogued native methods_: **264**. Additional Python reference
+_Total catalogued native methods_: **269**. Additional Python reference
 surfaces are documented where relevant.
 
 Python facade guides: [AOM calibration contracts](aom_calibration.md), [moment-based fitting and diagnostics](moments.md), [moment sweeps](sweep_run.md), [moment stacks](moment_stack.md), and the [direct Ridge facade](ridge.md).
@@ -108,7 +108,12 @@ diagnostics_pca_reference_qc
 diagnostics_permanova
 diagnostics_permdisp
 diagnostics_pls_diagnostics
+diagnostics_preflight_factor_association
+diagnostics_preflight_noise_proxy
+diagnostics_preflight_pca
 diagnostics_preflight_qualification
+diagnostics_preflight_repeatability
+diagnostics_preflight_snv
 diagnostics_regression_metrics
 diagnostics_regression_scores
 diagnostics_spectral_events_qc
@@ -586,7 +591,12 @@ wvc_threshold_select
 | [`pls_monitoring`](pls_monitoring.md) | `n4m.metrics.diagnostics.pls_monitoring` | `n4m.metrics.diagnostics` | C, ref |
 | [`bh_adjust`](diagnostics_bh_adjust.md) | `n4m.metrics.multiple_testing.bh_adjust` | `n4m.metrics.multiple_testing` | C, ref |
 | [`holm_adjust`](diagnostics_holm_adjust.md) | `n4m.metrics.multiple_testing.holm_adjust` | `n4m.metrics.multiple_testing` | C, ref |
+| [`factor_association`](diagnostics_preflight_factor_association.md) | `n4m.metrics.preflight.factor_association` | `n4m.metrics.preflight` | C |
+| [`noise_proxy`](diagnostics_preflight_noise_proxy.md) | `n4m.metrics.preflight.noise_proxy` | `n4m.metrics.preflight` | C |
+| [`pca`](diagnostics_preflight_pca.md) | `n4m.metrics.preflight.pca` | `n4m.metrics.preflight` | C |
 | [`qualification`](diagnostics_preflight_qualification.md) | `n4m.metrics.preflight.qualification` | `n4m.metrics.preflight` | C, Py |
+| [`repeatability`](diagnostics_preflight_repeatability.md) | `n4m.metrics.preflight.repeatability` | `n4m.metrics.preflight` | C |
+| [`snv`](diagnostics_preflight_snv.md) | `n4m.metrics.preflight.snv` | `n4m.metrics.preflight` | C |
 | [`approximate_press`](approximate_press.md) | `n4m.metrics.scoring.approximate_press` | `n4m.metrics.scoring` | C, ref |
 | [`one_se_rule`](one_se_rule.md) | `n4m.metrics.scoring.one_se_rule` | `n4m.metrics.scoring` | C, ref |
 | [`regression_metrics`](diagnostics_regression_metrics.md) | `n4m.metrics.scoring.regression_metrics` | `n4m.metrics.scoring` | C, ref |

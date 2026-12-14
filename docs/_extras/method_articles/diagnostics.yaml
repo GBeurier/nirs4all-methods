@@ -927,3 +927,68 @@ diagnostics.variance_components:
     API also accepts cluster IDs, an interval confidence level, a bootstrap count and a seed, and
     returns the number of valid replicates. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_variance_components.cpp).
+
+diagnostics.preflight_pca:
+  purpose: Estimate the dominant directions of variation and identify components that cannot be resolved reliably.
+  when_to_use: Inspect rank and cumulative spectral variance on calibration spectra before choosing a dimension.
+  principle: Diagonalize the covariance of the centered spectra and retain the leading scores and loadings. Report full spectral
+    moments alongside the selected axes.
+  mathematics: For centered spectra $X$, the eigenvalues of $X^T X/(n-1)$ give sample variances. Their sum and sum of squares
+    include the omitted directions.
+  quantitative: true
+  parameters:
+    n_components: Number of leading spectral directions requested.
+  reference_notes: Nearly tied eigenvalues make individual axes unstable. Inspect the retained subspace and resolution flags
+    before interpreting loadings.
+
+diagnostics.preflight_repeatability:
+  purpose: Measure within-sample scatter separately from variability between physical samples.
+  when_to_use: Assess repeated acquisitions at each wavelength before averaging replicates.
+  principle: Pool within-group squared deviations using the residual degrees of freedom and report the intraclass correlation
+    for balanced complete groups.
+  mathematics: For $r$ repeats and between and within mean squares $B,W$, the intraclass correlation is $(B-W)/(B+(r-1)W)$.
+  quantitative: true
+  parameters:
+    valid_mask: Row-major cell indicators selecting usable measurements.
+  reference_notes: Incomplete or unbalanced groups can make the correlation unavailable. Inspect the per-band status and complete-group
+    counts.
+
+diagnostics.preflight_snv:
+  purpose: Reduce additive and multiplicative scatter before comparing replicate spectra.
+  when_to_use: Compare spectral shapes across repeated scans with different baselines and amplitudes.
+  principle: Center each spectrum and divide by its population standard deviation before averaging within replicate groups.
+  mathematics: For a nonconstant spectrum $x$ of width $p$, use $z_j=(x_j-\bar x)/\sqrt{\sum_i(x_i-\bar x)^2/p}$.
+  quantitative: true
+  parameters: {}
+  reference_notes: Absolute intensity information is lost. Inspect near-constant rows and the reported error bounds before
+    comparing groups.
+
+diagnostics.preflight_noise_proxy:
+  purpose: Estimate high-frequency residual variation at each usable wavelength.
+  when_to_use: Compare instrument noise on equally spaced spectral bands where the signal is locally smooth.
+  principle: Subtract a local polynomial smooth and normalize the residual root mean square by the gain of the residual filter.
+  mathematics: With smoothing weights $w$ and center impulse $e$, the noise gain is $\lVert e-w\rVert_2$. Only complete windows
+    contribute.
+  quantitative: true
+  parameters:
+    valid_mask: Cell indicators defining which windows contain usable values.
+    window_length: Odd number of bands in each local smoothing window.
+    polyorder: Degree of the polynomial used to smooth each window.
+  reference_notes: Sharp spectral peaks also produce large residuals. Band counts distinguish missing estimates at the edges
+    from low noise.
+
+diagnostics.preflight_factor_association:
+  purpose: Quantify association between a categorical factor and the measured response.
+  when_to_use: Screen acquisition batches or instrument identifiers for possible confounding before splitting a calibration
+    population.
+  principle: Compare between-level and total variation for a continuous response or compare observed and expected contingency
+    counts for a categorical response.
+  mathematics: For a continuous target, $\eta^2=SS_{between}/SS_{total}$. For a contingency table with $r$ rows and $c$ columns,
+    $V=\sqrt{\chi^2/(n\min(r-1,c-1))}$.
+  quantitative: true
+  parameters:
+    categorical: Use the contingency table statistic for categorical targets.
+    n_permutations: Number of target permutations for the randomization test.
+    seed: Seed for the target permutation sequence.
+  reference_notes: Unrestricted permutations require exchangeable units. Repeated scans of one physical specimen violate that
+    assumption.
