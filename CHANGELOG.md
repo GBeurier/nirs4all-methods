@@ -128,6 +128,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Fixed
 
+- `preprocessing.scatter.robust_snv` propagates a NaN to the whole row
+  when centering or scaling with `nan_policy="propagate"`, regardless of
+  column order. The output policy still applies.
+
 - `preprocessing.scatter.piecewise_snv` no longer ignores `ddof` and `eps`
   when `segments > 0`; `preset="psnv"` gives the former behaviour.
 

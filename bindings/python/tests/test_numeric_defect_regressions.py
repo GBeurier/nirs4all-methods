@@ -117,6 +117,20 @@ def test_package_profiles_stay_finite_on_degenerate_rows() -> None:
     np.testing.assert_array_equal(robust[1], 0.0)
 
 
+def test_robust_snv_propagates_nan_independently_of_position() -> None:
+    x = np.stack([np.roll([np.nan, 1.0, 3.0, 5.0, 7.0], i) for i in range(5)])
+    for role in (
+        roles.RNV(),
+        roles.RNV(with_scale=False),
+        roles.RNV(with_center=False),
+        roles.RNV(nan_policy="propagate", zero_spread="zero"),
+    ):
+        assert np.isnan(role.fit_transform(x)).all()
+    np.testing.assert_array_equal(roles.RNV(nonfinite_output="zero").fit_transform(x), 0.0)
+    identity = roles.RNV(with_center=False, with_scale=False)
+    np.testing.assert_array_equal(identity.fit_transform(x), x)
+
+
 def test_robust_snv_policies_are_orthogonal() -> None:
     rng = np.random.default_rng(4)
     steps = rng.normal(scale=0.05, size=(10, 20))

@@ -186,6 +186,17 @@ n4m_status_t n4m_pp_rnv_apply(const n4m_pp_rnv_state_t* state,
     for (int64_t i = 0; i < rows; ++i) {
         const double* row_in  = X + (size_t)i * (size_t)cols;
         double*       row_out = out + (size_t)i * (size_t)cols;
+        /* NaNs are unordered. Propagate before selecting either the median or
+         * the MAD, then apply the output policy. An identity uses neither. */
+        if (!state->nan_omit && (state->with_center || state->with_scale)) {
+            int64_t j = 0;
+            while (j < cols && !isnan(row_in[j])) ++j;
+            if (j < cols) {
+                const double value = state->nonfinite_zero ? 0.0 : row_in[j];
+                for (j = 0; j < cols; ++j) row_out[j] = value;
+                continue;
+            }
+        }
         if (state->zero_spread_zero || state->nan_omit || state->nonfinite_zero) {
             policy_row(row_in, cols, state->k, state->zero_spread_zero, state->nan_omit,
                        state->nonfinite_zero, scratch, row_out);
