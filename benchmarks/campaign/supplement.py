@@ -1,0 +1,333 @@
+"""Additional reference profiles with qualified spectra and recorded derivations."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from functools import partial
+from unittest.mock import patch
+
+import numpy as np
+from measure import fixture
+
+from benchmarks.cross_binding import fixture_domain
+from benchmarks.cross_binding.model_references.partial_outputs import reflectance
+
+
+def generate(args):
+    """Reuse the stock callbacks, changing only the designated data generators."""
+    import current_references as current
+    import lanes
+
+    parents = {}
+
+    def bands(n, p, seed=21):
+        full, y, _ = reflectance(max(n, 40), max(120, p), seed)
+        if fixture_domain.classify(full) != fixture_domain.NIRS:
+            raise ValueError(f"{seed}: unqualified source")
+        columns = np.linspace(0, full.shape[1] - 1, p, dtype=int)
+        signature = fixture(full)
+        parents[signature] = dict(
+            channels=columns.tolist(), seed=seed, shape=list(full.shape)
+        )
+        return full[:n, columns], y[:n]
+
+    def spectra(seed, n, p, k=3, noise=0.05):
+        x, y = bands(n, p, seed)
+        return x, y, x[:, :k]
+
+    if args.label == "s17a":
+        from benchmarks.cross_binding import s17a_published as source
+        from benchmarks.cross_binding.model_references import common
+
+        def profiles():
+            seen = set()
+            for item in source.model_profiles():
+                if item.fixture.startswith("seed-91-") and item.method not in seen:
+                    seen.add(item.method)
+                    yield replace(item, fixture="derived-" + item.fixture)
+
+        with (
+            patch.object(source, "cases", profiles),
+            patch.object(common, "spectra", spectra),
+        ):
+            result = lanes.s17a(args)
+    elif args.label == "s17b":
+        from benchmarks.cross_binding import qualify_published_diagnostics as diag
+
+        originals = list(diag.cases())
+
+        def cases():
+            for method, label, material, options, profile in originals:
+                if label == "balanced-6x4x3":
+                    # Quarter-scale within-group variation around each standard.
+                    x, _ = bands(30, 3)
+                    measured = x[:6][np.asarray(options["groups"])] + 0.25 * x[6:]
+                elif label == "earlier-within-one-se":
+                    x, y = bands(40, 4)
+                    measured = np.array(
+                        [
+                            np.sqrt(
+                                np.mean((block[:, 1:] - block[:, 0, None]) ** 2, axis=0)
+                            )
+                            for block in np.split(np.column_stack((y, x)), 4)
+                        ]
+                    )
+                else:
+                    continue
+                yield (
+                    method,
+                    label + "-reflectance",
+                    dict(material, X=measured),
+                    options,
+                    profile,
+                )
+
+        with patch.object(diag, "cases", cases):
+            result = lanes.s17b(args)
+    elif args.label == "current-registry-models":
+
+        def models():
+            from inspect import signature
+
+            seen = set()
+            for spec in current.model_cases():
+                if spec.method in seen or spec.method not in (
+                    "models.heads.pls_glm",
+                    "models.sparse.sparse_simpls",
+                    "models.pls.cppls",
+                ):
+                    continue
+                seen.add(spec.method)
+                x, _, q = spec.inputs
+                data, target = bands(len(x) + len(q), x.shape[1])
+                x, y, q = data[: len(x)], target[: len(x), None], data[len(x) :]
+                signature(spec.reference).bind(x=x, y=y, query=q)
+                yield replace(
+                    spec,
+                    scenario="bands-" + spec.scenario,
+                    inputs=(x, y, q),
+                    native=partial(
+                        current.predict, spec.method, spec.parameters, x, y, q
+                    ),
+                    reference=partial(spec.reference, x=x, y=y, query=q),
+                )
+
+        result = current.measure(args, models())
+    elif args.label == "current-kernel-trejo":
+        x, y = bands(35, 4)
+        result = current.measure(
+            args,
+            [
+                s
+                for s in current.trejo_cases((x[:28], y[:28, None], x[28:]))
+                if s.scenario.endswith("-rbf-1y-3lv")
+            ],
+        )
+    elif args.label == "current-stock":
+
+        def comparisons():
+            from n4m.roles import method_class
+            from sklearn.feature_selection import VarianceThreshold
+            from sklearn.preprocessing import MinMaxScaler
+
+            from benchmarks.cross_binding import diagnostic_live_cases as live
+            from benchmarks.cross_binding import reference_model
+
+            x, _ = bands(48, 120)
+            for spec in current.stock_cases(signal_sample=lambda n, p: bands(n, p)[0]):
+                if spec.method in {
+                    "preprocessing.alignment.cow_align",
+                    "preprocessing.alignment.dtw_align",
+                    current.BEADS,
+                } and (
+                    spec.scenario
+                    in ("unstructured-115-channels", "separated-grid", "gaussian")
+                ):
+                    yield replace(spec, scenario="bands-" + spec.scenario)
+            data = np.column_stack((x[:, 17], x[:, 42], x[:, 77] * 0.001))
+            decl = reference_model.declaration(live.RELATIVE_GAIN)["primary"]
+            yield current.Comparison(
+                live.RELATIVE_GAIN,
+                decl["id"],
+                "paired-channel-gains",
+                (data,),
+                {},
+                partial(live.binding, live.RELATIVE_GAIN, data, None, {}),
+                partial(live.relative_gain_array, data),
+                "statsmodels",
+                decl["implementation"],
+            )
+            from benchmarks.cross_binding.qualify_registry_splitters import twinning
+
+            name = "splitters.split_splitter"
+            declaration = reference_model.declaration(name)["primary"]
+            paired = bands(48, 8)[0].astype(np.float32).astype(float)
+            settings = dict(test_size=0.25, seed=0)
+            start = int(np.random.default_rng(settings["seed"]).random() * len(paired))
+
+            def membership(split):
+                return {"test_membership": np.isin(np.arange(len(paired)), split[1])}
+
+            def split_native():
+                return membership(
+                    next(iter(method_class(name)(**settings).split(paired)))
+                )
+
+            def split_reference():
+                return membership(twinning(paired, settings["test_size"], start))
+
+            yield current.Comparison(
+                name,
+                declaration["id"],
+                "sampled-48x8",
+                (paired,),
+                settings,
+                split_native,
+                split_reference,
+                "twinning",
+                declaration["implementation"],
+            )
+            for method in ("filters.variance", "preprocessing.scaling.simple_scale"):
+                decl = reference_model.declaration(method)["primary"]
+                if method == "filters.variance":
+                    params = dict(threshold=0.001)
+
+                    def native(method=method, params=params):
+                        return {
+                            "selected_indices": np.sort(
+                                method_class(method)(**params).fit(x).selected_indices_
+                            )
+                        }
+
+                    def stock():
+                        return {
+                            "selected_indices": VarianceThreshold(0.001)
+                            .fit(x)
+                            .get_support(indices=True)
+                        }
+                else:
+                    params = {}
+
+                    def native(method=method, params=params):
+                        return method_class(method)(**params).fit(x).transform(x)
+
+                    def stock():
+                        return MinMaxScaler().fit_transform(x)
+
+                yield current.Comparison(
+                    method,
+                    decl["id"],
+                    "reflectance-48x120",
+                    (x,),
+                    params,
+                    native,
+                    stock,
+                    "scikit-learn",
+                    decl["implementation"],
+                )
+
+        result = current.measure(args, comparisons())
+        from benchmarks.cross_binding import mcd_profiles as mcd
+
+        sample, _ = bands(60, 3)
+        with patch.object(mcd, "cases", lambda: [("bands-60x3", sample, None, 0.5)]):
+            controls = current.recorded_stock(args)
+        result["cases"].extend(
+            r for r in controls["cases"] if r["method"] == "filters.x_outlier"
+        )
+        result["gaps"].extend(
+            r for r in controls["gaps"] if r["method"] == "filters.x_outlier"
+        )
+    elif args.label == "current-mixed":
+        from parity import generate_mixed_effects_reference as models
+
+        design = models.design
+
+        def measured(kind):
+            x, y, g = design(kind)
+            features, targets = bands(len(x), 2)
+            x[:, [0, 2]] = features
+            return x, y + targets, g
+
+        with patch.object(models, "design", measured):
+            result = current.diagnostics(args)
+    elif args.label == "current-keras":
+        from benchmarks.cross_binding import qualify_draws_published as draws
+
+        with patch.object(draws, "band_data", lambda seed, n, p: bands(n, p, seed)):
+            result = current.diagnostics(args)
+    elif args.label == "current-diagnostics":
+        result = current.diagnostics(args, sampled=bands)
+    elif args.label == "compat-models":
+        from scipy.stats import pearsonr
+
+        from benchmarks.cross_binding.model_references import (
+            ari,
+            diagnostics,
+            multiplicity,
+            opls,
+            run,
+            sparse_local,
+            tensor,
+        )
+
+        def shap_data(outputs, seed=7, background=50, rows=12):
+            x, _ = bands(rows + background, 6)
+            rng = np.random.default_rng(seed)
+            return (
+                x[:background],
+                x[background:],
+                rng.normal(size=(6, outputs)),
+                rng.normal(size=outputs),
+            )
+
+        def tensor_data(seed):
+            x, y = bands(52, 30, seed)
+            matrix = x.reshape(52, 6, 5)
+            return matrix[:40], y[:40], matrix[40:]
+
+        def latent(seed, n, p, k, m):
+            x, y = bands(n + 15, p, seed)
+            return x[:n], y[:n, None], x[n:]
+
+        def probabilities():
+            x, y = bands(40, 20)
+            yield "bands-pearson", np.array([pearsonr(col, y).pvalue for col in x.T])
+
+        def profiles(only):
+            x, y = bands(40, 3)
+            yield ari.ari_case(
+                "reflectance-labels",
+                np.argsort(np.argsort(x[:, 1])) // 10,
+                np.argsort(np.argsort(y)) // 10,
+                False,
+            )
+            yield from multiplicity.cases()
+            yield opls.opls_case(False, 2)
+            yield next(tensor.tensor_pls_cases())
+            yield next(sparse_local.robust_pls_cases())
+            yield next(sparse_local.sparse_pls_da_cases())
+            yield next(diagnostics.linear_shap_cases())
+
+        with (
+            patch.object(run, "all_cases", profiles),
+            patch.object(sparse_local, "spectra", spectra),
+            patch.object(diagnostics, "shap_data", shap_data),
+            patch.object(tensor, "tensor_data", tensor_data),
+            patch.object(opls, "data", latent),
+            patch.object(multiplicity, "p_values", probabilities),
+        ):
+            result = lanes.compat_models(args)
+            result["cases"] = [
+                r
+                for r in result["cases"]
+                if r["method"] != "preprocessing.baselines.rolling_ball"
+            ]
+    else:
+        raise ValueError(args.label)
+    if not parents:
+        raise ValueError("missing source operands")
+    for row in result["cases"]:
+        row["fixture_domain"] = fixture_domain.classify(derived=True)
+        row["derived_from"] = parents
+    return result

@@ -8,11 +8,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
-from benchmarks.cross_binding import fixture_domain
-from benchmarks.cross_binding.model_references.partial_outputs import reflectance
 from campaign import write
 from lanes import ERRORS, compat_models, problem, s17a
 from measure import HOST, document, fixture
+
+from benchmarks.cross_binding import fixture_domain
+from benchmarks.cross_binding.model_references.partial_outputs import reflectance
 
 
 def spectrum(seed, n, p, noise=0.1):
@@ -26,6 +27,7 @@ def spectrum(seed, n, p, noise=0.1):
 
 def selectors(args):
     import n4m
+
     from benchmarks.cross_binding import qualify_selector_published as lane
     from benchmarks.cross_binding import selector_published_campaign as projector
 
@@ -74,6 +76,7 @@ def selectors(args):
 def diagnostic_profiles(args):
     """Reuse the diagnostic shapes and group plans with reflectance-derived operands."""
     import lanes
+
     from benchmarks.cross_binding import qualify_published_diagnostics as diag
 
     originals = list(diag.cases())
@@ -160,11 +163,12 @@ def finite_assignment(x, maximize):
 
 
 def finite_quantiles(x):
+    from n4m.roles import FiniteColumnQuantiles
+
     from benchmarks.cross_binding.model_references.partial_outputs import (
         Case,
         python_versions,
     )
-    from n4m.roles import FiniteColumnQuantiles
 
     params = dict(probabilities=[0.0, 0.05, 0.25, 0.5, 0.9, 1.0])
 

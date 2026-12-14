@@ -887,11 +887,12 @@ class Campaign:
                 },
             )
             if not self.args.smoke:
+                from lanes import OPTIONAL
+
                 from benchmarks.cross_binding.campaign_binding_matrix import (
                     MATRIX_SCHEMA,
                     requirements,
                 )
-                from lanes import OPTIONAL
 
                 method_ids = sorted(
                     path.stem for path in (ROOT / "catalog/methods").glob("*.yaml")

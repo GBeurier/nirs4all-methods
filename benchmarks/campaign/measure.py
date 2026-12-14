@@ -13,14 +13,6 @@ from copy import deepcopy
 from pathlib import Path
 
 import numpy as np
-from benchmarks.cross_binding import fixture_domain, reference_model
-from benchmarks.cross_binding.execution_host import execution_host
-from benchmarks.cross_binding.qualification_validation import (
-    POLICY,
-    observation_fields,
-    score_output,
-)
-from benchmarks.cross_binding.report_anchored_campaign import VERSION, project_scope
 from campaign import (
     ARCHIVE,
     ROOT,
@@ -34,6 +26,15 @@ from campaign import (
     sha,
     write,
 )
+
+from benchmarks.cross_binding import fixture_domain, reference_model
+from benchmarks.cross_binding.execution_host import execution_host
+from benchmarks.cross_binding.qualification_validation import (
+    POLICY,
+    observation_fields,
+    score_output,
+)
+from benchmarks.cross_binding.report_anchored_campaign import VERSION, project_scope
 
 HOST = execution_host()
 CLI_ONLY = "Phase 2 will execute and attest a separate SDK recipe on Methods 1.7.0."
@@ -155,6 +156,45 @@ def field_edges(method, left, right):
 
 
 def edge(method, left, right, metric):
+    if left["role"] in ("variant", "binding") and right["role"] == "native":
+        from benchmarks.cross_binding.qualification_validation import COORDINATES
+
+        actual, expected = (
+            observation_fields(run["output"])[metric] for run in (left, right)
+        )
+        if "values" in actual and "values" in expected:
+            a, b = (
+                np.asarray(block["values"], dtype=float) for block in (actual, expected)
+            )
+            # The floating-point budget has no denominator on undefined
+            # outputs. Test the returned structure and non-finite pattern,
+            # without treating an undefined value as a scientific match.
+            empty_persistence = (
+                method == "diagnostics.hdbscan"
+                and metric == "persistence"
+                and not b.size
+            )
+            if (b.size and not np.isfinite(b).any()) or empty_persistence:
+                same_shape = (
+                    actual.get("shape") == expected.get("shape") and a.size == b.size
+                )
+                same_axes = all(actual.get(k) == expected.get(k) for k in COORDINATES)
+                invalid = int(not (same_shape and same_axes))
+                if not invalid:
+                    identical = (a.ravel() == b.ravel()) | (
+                        np.isnan(a.ravel()) & np.isnan(b.ravel())
+                    )
+                    invalid = int(np.count_nonzero(~identical))
+                return dict(
+                    mode="cli",
+                    left=left["id"],
+                    right=right["id"],
+                    metric=f"Nonfinite output mismatches · {metric}",
+                    delta=invalid,
+                    atol=0,
+                    status="fail" if invalid else "pass",
+                    timing_paired=False,
+                )
     row = {
         "mode": "cli",
         "left": left["id"],
@@ -213,12 +253,13 @@ def verify_build(args):
 
 
 def smoke(args):
+    from n4m import roles
+
     from benchmarks.cross_binding.model_references import pls, snv
     from benchmarks.cross_binding.spectral_estimator_probe import (
         find_probe,
         probe_transform,
     )
-    from n4m import roles
 
     released = library("dev-release").resolve()
     probe = find_probe(released)
@@ -557,6 +598,7 @@ def assemble(args):
         raise ValueError("Unsupported CLI host-matrix plan")
     matrix_missing = []
     scopes, archived_refusals = [], []
+    archived_controls = []
     for key, raw in sorted(cases.items()):
         if key[0] not in wanted:
             gaps.append(
@@ -567,6 +609,59 @@ def assemble(args):
                 }
             )
             continue
+        if not raw["runs"]["cli"] and raw.get("gaps"):
+            # A refused archive replay has no operand to score. Its actual
+            # refusal remains in the per-lane gaps and the refusal inventory.
+            archived_refusals.append(
+                dict(
+                    method=key[0],
+                    scenario=key[1],
+                    fixture_sha256=key[2],
+                    reason=raw["gaps"][0]["reason"],
+                )
+            )
+            continue
+        if key[0] in {
+            "diagnostics.approximate_press",
+            "diagnostics.pls_diagnostics",
+            "utilities.transfer_metrics",
+            "model_selection.relative_gain",
+        }:
+            controls = {
+                r["id"]: r["implementation"]
+                for r in raw["runs"]["cli"]
+                if r["role"] == "reference"
+                and reference_model.classify_reference(key[0], r)[0]
+                == reference_model.UNQUALIFIED
+            }
+            if controls:
+                # Archived analytic controls are independent of today's
+                # declared references. Keep their edges as separate evidence.
+                archived_controls.append(
+                    dict(
+                        method=key[0],
+                        scenario=key[1],
+                        fixture_sha256=key[2],
+                        controls=controls,
+                        comparisons=[
+                            e
+                            for e in raw["comparisons"]
+                            if {e["left"], e["right"]} & controls.keys()
+                        ],
+                    )
+                )
+                raw = dict(
+                    raw,
+                    runs=dict(
+                        raw["runs"],
+                        cli=[r for r in raw["runs"]["cli"] if r["id"] not in controls],
+                    ),
+                    comparisons=[
+                        e
+                        for e in raw["comparisons"]
+                        if not {e["left"], e["right"]} & controls.keys()
+                    ],
+                )
         try:
             raw.setdefault("fixture_domain", fixture_domain.OTHER)
             scope = project_scope(
@@ -751,6 +846,7 @@ def assemble(args):
         "scientific_failures": failures,
         "secondary_divergences": secondary_divergences,
         "archived_parameter_refusals": archived_refusals,
+        "archived_controls": archived_controls,
         "host_matrix_missing": matrix_missing,
     }
     write(args.receipt_root / "coverage.json", report)

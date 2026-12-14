@@ -8,6 +8,7 @@ from inspect import signature
 from unittest.mock import patch
 
 import numpy as np
+
 from benchmarks.cross_binding.run_standalone_originals import mat
 
 
@@ -58,7 +59,7 @@ def descriptors(output):
     return []
 
 
-def jobs(row, calls):
+def jobs(row, calls, *, output_schema=None):
     if row.get("host_replay"):
         return row["host_replay"]
     if row.get("native_request"):
@@ -68,7 +69,7 @@ def jobs(row, calls):
     if not calls:
         return []
     output = row["runs"]["cli"][0]["output"]
-    members = descriptors(output)
+    members = output_schema or descriptors(output)
     if not members:
         return []
     req = next((r for r in reversed(calls) if r["inputs"].get("draws")), calls[-1])
@@ -77,6 +78,8 @@ def jobs(row, calls):
         "augmenter": "augment",
         "transform": "transform",
         "predict": "predict",
+        "predict_labels": "predict_labels",
+        "predict_proba": "predict_proba",
         "classifier": "predict",
         "splitter": "folds",
     }
@@ -130,19 +133,40 @@ def jobs(row, calls):
         )
     if not selected:
         return []
+    if row["method"] == "augmentation.random.random_x_op" and len(selected) == 1:
+        shape = selected[0]["shape"]
+        if len(calls) != np.prod(shape):
+            raise ValueError("Missing a stock cell draw")
+        # AddElementwise has one scalar draw per cell. Each equal-bound
+        # operation takes the same complete operand and contributes only
+        # the cell associated with that draw, with parent order checked.
+        matrix = mat(
+            np.asarray([c["inputs"]["X"]["data"][0] for c in calls]).reshape(shape)
+        )
+        return [
+            dict(
+                request=dict(c, inputs={"X": matrix}),
+                fields=[dict(selected[0], shape=[1])],
+                concatenate=True,
+                cell=i,
+            )
+            for i, c in enumerate(calls)
+        ]
     if (
         role == "augmenter"
         and len(calls) > 1
         and all(r["inputs"]["X"]["rows"] == 1 for r in calls)
         and len(calls) == selected[0]["shape"][0]
     ):
+        matrix = mat(np.asarray([c["inputs"]["X"]["data"] for c in calls]))
         return [
             dict(
-                request=one,
+                request=dict(one, inputs={"X": matrix}),
+                probe_row=i,
                 fields=[dict(selected[0], shape=[1, *selected[0]["shape"][1:]])],
                 concatenate=True,
             )
-            for one in calls
+            for i, one in enumerate(calls)
         ]
     return [dict(request=req, fields=selected)]
 

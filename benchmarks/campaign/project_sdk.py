@@ -14,7 +14,7 @@ from measure import case, fields, observation, project_scope
 from reference_tasks import digest
 
 
-def join(record, observations, revision):
+def join(record, observations, revision, operands=None):
     sdk = record["sdk"]
     projected = defaultdict(list)
     times = []
@@ -29,6 +29,23 @@ def join(record, observations, revision):
         if measured["status"] != "measured":
             raise ValueError(measured["reason"])
         raw = measured["output"]
+        if record["method"] == "preprocessing.baselines.beads":
+            from sdk_runner import matrix
+
+            x = matrix(operands[step["key"]]["request"]["inputs"]["X"])
+            raw = dict(raw, baseline=x - np.asarray(raw["transform"]))
+        if record["method"] == "model_selection.relative_gain":
+            names = (
+                "n",
+                "mean_gain",
+                "sample_sd",
+                "pooled_gain",
+                "standard_error",
+                "tau_squared",
+                "q",
+                "i_squared",
+            )
+            raw = dict(raw, paired_gains=[raw[name] for name in names])
         if record["method"] == "utilities.sweep" and "candidate_scores" in raw:
             raw = dict(
                 raw, ridge_heldout_rmse=np.asarray(raw["candidate_scores"])[:, 3]
@@ -49,6 +66,13 @@ def join(record, observations, revision):
             f["name"] == "interior" for f in step["fields"]
         ):
             raw = dict(raw, transform=np.asarray(raw["transform"])[:, 2:-2])
+        if any(f["source"] == "unit_contrasts" for f in step["fields"]):
+            y = np.asarray(raw["predict"]).ravel()
+            raw = dict(raw, unit_contrasts=y[1:] - y[0])
+        if any(f["source"] == "unit_direction" for f in step["fields"]):
+            y = np.asarray(raw["predict"]).ravel()
+            slope = y[1:] - y[0]
+            raw = dict(raw, unit_direction=slope / np.linalg.norm(slope))
         reports = []
         for f in step["fields"]:
             if f["source"] not in raw:
@@ -69,7 +93,34 @@ def join(record, observations, revision):
     observed = {
         k: np.concatenate(v) if len(v) > 1 else v[0] for k, v in projected.items()
     }
+    if "selected" in observed:
+        from benchmarks.cross_binding import reference_model
+
+        declaration = reference_model.declaration(record["method"])
+        if (
+            "ordered_ranking" not in declaration.get("selection_outputs", ())
+            or declaration.get("ranking_field") is not None
+        ):
+            observed["selected"] = np.sort(observed["selected"])
     reference = record["output"]
+    if isinstance(reference, dict) and "fields" in reference:
+        reference = [dict(f, name=k) for k, f in reference["fields"].items()]
+    if "membership" in observed and record["method"] == "filters.x_outlier":
+        observed["membership"] = observed["membership"].reshape(reference[0]["shape"])
+    if record["method"] == "augmentation.random.random_x_op" and len(times) > 1:
+        observed["X"] = observed["X"].reshape(reference[0]["shape"])
+    # Component signs are arbitrary. Both arms are compared in the
+    # orientation in which their largest absolute loading is positive.
+    for name in ("joint_scores", "directions"):
+        if name in observed and isinstance(reference, list):
+            f = next(f for f in reference if f["name"] == name)
+
+            def orient(x):
+                x = np.asarray(x)
+                return x * np.sign(x[np.argmax(abs(x), axis=0), np.arange(x.shape[1])])
+
+            f["values"] = orient(f["values"]).tolist()
+            observed[name] = orient(observed[name])
     actual = fields(observed)
     if isinstance(reference, list):
         omitted = [f["name"] for f in reference if f["name"] not in observed]
@@ -83,6 +134,62 @@ def join(record, observations, revision):
         if "sample_ids" in reference:
             actual["sample_ids"] = ids
     method = record["method"]
+    if (
+        method == "diagnostics.variance_components"
+        and record["scenario"].startswith("balanced-")
+        and operands
+    ):
+        from sdk_runner import matrix
+
+        from benchmarks.cross_binding.published_references.variance_optimum import (
+            balanced_reml_evidence,
+        )
+
+        inputs = operands[times[0]["key"]]["request"]["inputs"]
+        vectors = {f["name"]: np.asarray(f["values"]).ravel() for f in reference}
+        optimum = balanced_reml_evidence(
+            matrix(inputs["X"]),
+            inputs["groups"],
+            {k: v.ravel() for k, v in observed.items()},
+            vectors,
+        )
+        if optimum:
+            actual, reference = (
+                dict(
+                    fields={f["name"]: f for f in collection},
+                    convergence=[v[side] for v in optimum],
+                )
+                for side, collection in (("native", actual), ("reference", reference))
+            )
+    if (
+        method == "model_selection.mixed_effects"
+        and record["reference_role"] == "primary"
+    ):
+        from sdk_runner import matrix
+
+        from benchmarks.cross_binding.diagnostics_live_evidence import mixed_convergence
+
+        req = operands[times[0]["key"]]["request"]
+        op = req["numerical"]
+        data = dict(
+            X=matrix(req["inputs"]["X"]),
+            Y=np.asarray(op["response"]["y"]),
+            group_matrix=np.column_stack([c["values"] for c in op["group_columns"]]),
+        )
+
+        def parameters(collection):
+            return {f["name"]: np.asarray(f["values"]).ravel() for f in collection}
+
+        evidence = (
+            mixed_convergence(data, op, parameters(actual), parameters(reference)) or {}
+        )
+        actual, reference = (
+            dict(
+                fields={f["name"]: f for f in collection},
+                convergence=evidence.get(side),
+            )
+            for side, collection in (("native", actual), ("reference", reference))
+        )
     entry = {
         "python": "nirs4all.run / analyze",
         "r": "nirs4all_run_pipeline / nirs4all_analyze",
@@ -112,6 +219,7 @@ def join(record, observations, revision):
         reference,
         record["operator_ns"] / 1e6,
         version=record["version"],
+        versions=record.get("versions", {}),
         reference_id=record["reference_id"],
         reference_role=record["reference_role"],
         sdk_execution=dict(
@@ -135,6 +243,8 @@ def join(record, observations, revision):
         run["mode"] = "sdk"
     for edge in row["comparisons"]:
         edge["mode"] = "sdk"
+        if record.get("measurement_only"):
+            edge.update(status="measured", reason=record["measurement_only"])
     scope = project_scope(row, validate_outputs=True, preserve_retired_controls=True)
     scope["sdk"] = sdk
     scope["omitted_reference_fields"] = omitted
@@ -170,9 +280,39 @@ def project(args):
                     if obs["key"] in observed:
                         raise ValueError("repeated SDK receipt " + obs["key"])
                     observed[obs["key"]] = obs
+        operands = {
+            r["key"]: r
+            for r in load(path.with_suffix(".tasks"))
+            if r["method"]
+            in (
+                "diagnostics.variance_components",
+                "preprocessing.baselines.beads",
+                "model_selection.mixed_effects",
+            )
+        }
+        controls = {}
+        label = "compat-models" if path.stem == "dedicated-fit" else path.stem
+        if label in (
+            "compat-models",
+            "reflectance-compat-models",
+            "partial-outputs",
+            "reflectance-partial-outputs",
+        ):
+            for c in json.loads((args.cli / "raw" / (label + ".json")).read_bytes())[
+                "cases"
+            ]:
+                if c["comparisons"] and all(
+                    e["status"] == "measured" for e in c["comparisons"]
+                ):
+                    controls[c["method"], c["scenario"], c["fixture_sha256"]] = (
+                        c["comparisons"][0]["reason"] or "Out-of-domain probe"
+                    )
         for record in load(path):
+            record["measurement_only"] = controls.get(
+                (record["method"], record["scenario"], record["fixture_sha256"])
+            )
             try:
-                scope = join(record, observed, args.revision)
+                scope = join(record, observed, args.revision, operands)
                 groups[record["sdk"]].append(scope)
             except (TypeError, KeyError, ValueError, IndexError) as err:
                 failures.append(
@@ -202,4 +342,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("revision")
+    parser.add_argument("--cli", type=Path, required=True)
     project(parser.parse_args())

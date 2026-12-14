@@ -8,11 +8,12 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from benchmarks.cross_binding import method_verdict
-from benchmarks.cross_binding import reference_model as model
 from campaign import ROOT, read, sha
 from reference_routes import specifications
 from reference_tasks import host
+
+from benchmarks.cross_binding import method_verdict
+from benchmarks.cross_binding import reference_model as model
 
 
 def save(path, data):
@@ -110,7 +111,7 @@ def census(scopes, coverage):
     missing = defaultdict(list)
     for row in all_refs.values():
 
-        def scored(mode):
+        def scored(mode, row=row):
             return sum(row[mode][k] for k in ("pass", "fail", "documented", "warning"))
 
         row.update(cli_scored=scored("cli"), sdk_scored=scored("in_n4a"))
@@ -158,6 +159,17 @@ def publish(cli, root, out):
         raise ValueError("owner mismatch")
     if campaign["reference_model_sha256"] != sha(model.PATH):
         raise ValueError("reference declarations changed")
+    from measure import project_scope
+
+    for extra in sorted((root / "supplement").glob("*.json")):
+        for row in read(extra)["cases"]:
+            if row["revision"] != catalog["revision"]:
+                raise ValueError("supplement owner mismatch")
+            campaign["scopes"].append(
+                project_scope(
+                    row, validate_outputs=True, preserve_retired_controls=True
+                )
+            )
     companions = {}
     for sdk, proof in catalog["cohort"].items():
         path = root / (sdk + ".json.gz")

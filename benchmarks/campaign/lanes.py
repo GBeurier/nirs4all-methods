@@ -15,9 +15,6 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import numpy as np
-from benchmarks.cross_binding import reference_model
-from benchmarks.cross_binding.model_references.common import SkipCell, sign_align
-from benchmarks.cross_binding.qualification_fixture_inventory import read_record
 from campaign import (
     CONDA,
     LOCK,
@@ -42,6 +39,10 @@ from measure import (
     native_run,
     observation,
 )
+
+from benchmarks.cross_binding import reference_model
+from benchmarks.cross_binding.model_references.common import SkipCell, sign_align
+from benchmarks.cross_binding.qualification_fixture_inventory import read_record
 
 ERRORS = (
     ArithmeticError,
@@ -646,8 +647,9 @@ def prediction_case(root, scope, builds, baseline, selected):
 
 
 def live_archived_diagnostic(method, data, node):
-    from benchmarks.cross_binding import run_diagnostic_qualification as diagnostic
     from current_references import cox_stock, r_version
+
+    from benchmarks.cross_binding import run_diagnostic_qualification as diagnostic
     from parity.generate_mixed_effects_reference import (
         convergence,
         live_mixed_effects_reference,
@@ -691,12 +693,13 @@ def live_archived_diagnostic(method, data, node):
 
 
 def archived_identical_lof(method, scenario, data, builds, baseline, selected):
+    from sklearn.neighbors import LocalOutlierFactor
+
     from benchmarks.cross_binding.run_diagnostic_qualification import (
         decode_tensor,
         tensor,
     )
     from benchmarks.cross_binding.spectral_estimator_probe import probe_transform
-    from sklearn.neighbors import LocalOutlierFactor
 
     x = decode_tensor(data["fit"]["x"])
     stock, stock_ms = elapsed(LocalOutlierFactor(n_neighbors=len(x) - 1).fit, x)
@@ -781,10 +784,11 @@ def native_archived_transfer_metrics(data, recipe, build, scenario, schema):
 
 
 def typed_case(root, scope, builds, baseline, selected):
+    from capture_host_inputs import measured, plan
+
     from benchmarks.cross_binding import r_typed_reference
     from benchmarks.cross_binding import run_anchored_partition_fixtures as anch
     from benchmarks.cross_binding.pipeline_qualification import diagnostic_fields
-    from capture_host_inputs import measured, plan
 
     method, scenario, operation = scope["method"], scope["scenario"], scope["operation"]
     data, recipes = anch.operands(scope, root)
@@ -1263,9 +1267,10 @@ def specialized_archive(args, builds):
 
 
 def stack_case(root, scope, builds, baseline, selected):
+    from sklearn.model_selection import KFold
+
     from benchmarks.cross_binding.run_stack_sdk_qualification import METHODS, measure
     from benchmarks.cross_binding.standalone_prediction_evidence import _ridge_stack
-    from sklearn.model_selection import KFold
 
     method, scenario = scope["method"], scope["scenario"]
     if method != "aom_pop.linear_ridge_stack":
@@ -1373,10 +1378,11 @@ def archive(args):
 
 def archived_request_refusal(root, scope, operation, builds, baseline, selected):
     """Measure the exact archived recipe at the current native parameter boundary."""
+    from n4m._types import Status
+
     from benchmarks.cross_binding.method_operations import role_method
     from benchmarks.cross_binding.run_archived_selection_hosts import native_manifest
     from benchmarks.cross_binding.run_standalone_originals import mat, run_role_request
-    from n4m._types import Status
 
     method, scenario = scope["method"], scope["scenario"]
     if operation != "selection" and method != "models.regularized.continuum_regression":
@@ -1522,9 +1528,10 @@ def captured_fit(events):
 
 
 def compat_models(args):
+    from capture_host_inputs import measured, plan
+
     from benchmarks.cross_binding.model_references import kneen_pascal
     from benchmarks.cross_binding.model_references.run import all_cases
-    from capture_host_inputs import measured, plan
 
     rows, gaps, controls = [], [], []
     split_methods = {
@@ -1741,8 +1748,9 @@ def hashlib_record(record):
 
 
 def s17a(args):
-    from benchmarks.cross_binding import s17a_published as source
     from reference_routes import s17a_lane
+
+    from benchmarks.cross_binding import s17a_published as source
 
     rows, gaps = [], []
     for spec in source.cases():
@@ -1795,8 +1803,9 @@ def s17a(args):
 
 
 def s17b(args):
-    from benchmarks.cross_binding import qualify_published_diagnostics as source
     from capture_host_inputs import measured, plan
+
+    from benchmarks.cross_binding import qualify_published_diagnostics as source
 
     rows, gaps = [], []
     released = library("dev-release").resolve()
@@ -1907,8 +1916,9 @@ def s17b(args):
 
 
 def vsn(args):
-    from benchmarks.cross_binding import vsn_reference as source
     from n4m.roles import VariableSortingNormalization
+
+    from benchmarks.cross_binding import vsn_reference as source
 
     distribution = "fruitnir" if args.label.endswith("fruitnir") else "mba"
     method = "preprocessing.scatter.vsn"
@@ -2086,7 +2096,7 @@ def special(args):
     }[args.label](args)
 
 
-def swpa_classification(args):
+def swpa_classification(args, operands=None):
     """Measure the libPLS classification secondary on its declared domain."""
     method = "selection.swpa_pls"
     scenario = "libpls-classification"
@@ -2096,6 +2106,8 @@ def swpa_classification(args):
     rng = np.random.default_rng(5155)
     x = rng.normal(size=(64, 6))
     y = (2 * x[:, 1] - x[:, 4] > 0).astype(int) + 1
+    if operands is not None:
+        x, y = operands
     try:
         with TemporaryDirectory(prefix="swpa-classification-") as work:
             inputs = Path(work) / "inputs.json"
@@ -2120,6 +2132,13 @@ def swpa_classification(args):
                 cwd=work,
             )
             result = read(outputs)
+        if operands is not None:
+            return dict(
+                records=[
+                    (np.asarray(r["value"], dtype=int) - 1).tolist()
+                    for r in result["draws"]
+                ]
+            )
         p_values = np.asarray(result["output"]["p_values"])
         baseline = np.asarray(result["output"]["classification_errors"])
         permuted = np.asarray(result["output"]["permuted_classification_errors"])
@@ -2400,10 +2419,11 @@ def stage_bindings(profile, work, wasm_preset):
 
 
 def bindings(args):
+    from n4m import roles
+
     from benchmarks.cross_binding import campaign_typed_hosts as typed
     from benchmarks.cross_binding import run_matched_direct_spectral_hosts as hosts
     from benchmarks.cross_binding.run_reference_transform_fixtures import matrix
-    from n4m import roles
 
     profile = args.profile
     wasm_preset = {
@@ -3050,8 +3070,9 @@ def s16_r(args):
             )
         except ERRORS as error:
             gaps.append(problem(method, scenario, error))
-    from benchmarks.cross_binding.qualify_selector_published import band_data
     from n4m.roles import method_class
+
+    from benchmarks.cross_binding.qualify_selector_published import band_data
 
     scopes = (
         (

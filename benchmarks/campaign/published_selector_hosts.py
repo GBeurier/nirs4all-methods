@@ -6,6 +6,9 @@ from pathlib import Path
 
 import n4m
 import numpy as np
+from campaign import read, runner, runtime, sha
+from measure import elapsed, native_run, observation
+
 from benchmarks.cross_binding import qualify_selector_published as selectors
 from benchmarks.cross_binding import reference_model
 from benchmarks.cross_binding import run_matched_direct_spectral_hosts as hosts
@@ -17,8 +20,6 @@ from benchmarks.cross_binding.run_standalone_originals import (
 )
 from benchmarks.cross_binding.selector_published_campaign import fixture_sha256, output
 from benchmarks.cross_binding.standalone_diagnostic_bindings import typed_host_outputs
-from campaign import read, runner, runtime, sha
-from measure import elapsed, native_run, observation
 
 
 def prepare(root, work, entries):

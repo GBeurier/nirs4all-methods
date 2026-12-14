@@ -24,6 +24,28 @@ def matrix(value):
     return np.array(value["data"], dtype=float).reshape(value["rows"], value["cols"])
 
 
+def ordered_transport(task):
+    """Preserve input order through the catalog's lexical origin ordering.
+
+    Keep an injective map back to the exact reference IDs. Paired domains and
+    fold records use the same calibration keys. Never reorder feature rows.
+    """
+    if "numerical" in task["request"]:
+        return task, {}
+    train = task.get("train_ids", [])
+    query = task.get("query_ids", [])
+    if train == sorted(train) and query == sorted(query):
+        return task, {}
+    if len(set(train)) != len(train) or len(set(query)) != len(query):
+        raise ValueError("duplicate IDs")
+    originals = list(dict.fromkeys(train + query))
+    names = {original: f"{i:09}-{original}" for i, original in enumerate(originals)}
+    encoded = dict(task, train_ids=[names[x] for x in train])
+    if query:
+        encoded["query_ids"] = [names[x] for x in query]
+    return encoded, {value: key for key, value in names.items()}
+
+
 def prepare(task, entry):
     from run import dataset
 
@@ -51,7 +73,7 @@ def prepare(task, entry):
         params.pop("return_lineage", None)
     role = request.get("roles", ["procedure"])[0]
     role = {"transform": "transformer", "predict": "regressor"}.get(role, role)
-    if role == "predict_labels":
+    if role in ("predict_labels", "predict_proba"):
         role = "classifier"
     if role == "classifier" and "labels" in inputs:
         inputs = dict(inputs)
@@ -184,6 +206,10 @@ def prepare(task, entry):
                 else:
                     raise ValueError(f"{name}: undeclared domain relation")
             paired = domain == "paired"
+            if paired and validation:
+                raise ValueError(
+                    "Held-out transformer requires paired standards for validation IDs. Calibration is measured separately."
+                )
             keys = population if paired else ids(len(t), "r")
             mapping["target_domain"] = "reference"
             aux["domains"] = {
@@ -202,7 +228,7 @@ def prepare(task, entry):
                     candidate=params,
                     phase="REFIT",
                     fold_id=None,
-                    sample_ids=train,
+                    sample_ids=population,
                     records=v,
                 )
             ]
@@ -212,13 +238,18 @@ def prepare(task, entry):
                         mapping[key][0],
                         phase="FIT_CV",
                         fold_id="core.fold." + str(draw["fold"]),
-                        sample_ids=[train[i] for i in draw["fit"]],
+                        sample_ids=[population[i] for i in draw["fit"]],
                         records=draw["records"],
                     )
                 )
         else:
             raise ValueError(f"unmapped {key}")
     message = {"dataset": data, "pipeline": {"steps": [step], "candidates": [{}]}}
+    if request.get("roles") == ["predict_proba"]:
+        message["prediction_names"] = ds["target_names"]
+    if name == "models.heads.pls_cox":
+        message["prediction_names"] = ["risk"]
+        ds["target_names"] = ["time", "event"]
     if mapping:
         step["fit_inputs"] = mapping
         message["operands"] = aux
@@ -314,11 +345,18 @@ def extract(blocks, role, expected):
             raise ValueError("filter identity mismatch")
         return {"keep": mask["keep"], "mask": mask["keep"]}
     if block["sample_ids"] != expected:
-        raise ValueError("SDK result IDs or order differ")
+        raise ValueError(
+            f"SDK result IDs or order differ: {block['sample_ids'][:3]} vs {expected[:3]}"
+        )
     if role == "selector":
         return {"selected_indices": [int(k[1:]) for k in block["feature_ids"]]}
     if role == "classifier":
-        return {"predict_labels": block["values"], "predict": block["values"]}
+        result = {"predict_labels": block["values"], "predict": block["values"]}
+        if "probabilities" in block:
+            if block["classes"] != list(range(len(block["classes"]))):
+                raise ValueError(f"unmatched probability classes {block['classes']}")
+            result["predict_proba"] = block["probabilities"]
+        return result
     return {
         {
             "transformer": "transform",
@@ -347,10 +385,18 @@ def probe_host(sdk, case, workers):
     request = {
         k: json.dumps(case[k]) for k in ("dataset", "pipeline", "operands") if k in case
     }
+    if "prediction_names" in case:
+        request["prediction_names"] = case["prediction_names"]
+        request["probabilities"] = case["pipeline"]["steps"][0]["role"] == "classifier"
     result = worker.call(dict(request, ids=probe["sample_ids"], count=a.size))
     if result["status"] == "pass":
         cold = json.loads((worker.root / "result").read_bytes())
-        result["output"] = [cold["outputs"][0]["predictions"][0]]
+        if "prediction_names" in case and "values" in cold:
+            if len(cold["values"]) != len(probe["sample_ids"]):
+                raise ValueError("unexpected held-out prediction count")
+            result["output"] = [dict(cold, sample_ids=probe["sample_ids"])]
+        else:
+            result["output"] = [cold["outputs"][0]["predictions"][0]]
     return result
 
 
@@ -392,8 +438,9 @@ def main():
                 }
                 try:
                     start = time.perf_counter_ns()
+                    ordered, original_ids = ordered_transport(task)
                     case, expected, role = prepare(
-                        task,
+                        ordered,
                         {}
                         if "numerical" in task["request"]
                         else entries[task["method"]],
@@ -411,7 +458,7 @@ def main():
 
                         probe = case.pop("probe")
 
-                        def predict():
+                        def predict(case=case, probe=probe):
                             fitted = nirs4all.run(engine="native", **case)
                             if fitted.execution_lane != "native_methods":
                                 raise ValueError("wrong engine")
@@ -426,6 +473,14 @@ def main():
                     if result["status"] != "pass":
                         raise ValueError(result["reason"])
                     observed = extract(result["output"], role, expected)
+                    if "mask_row" in task:
+                        observed = {"mask": [observed["mask"][task["mask_row"]]]}
+                    if "probe_row" in task:
+                        observed = {"augment": [observed["augment"][task["probe_row"]]]}
+                    if "cell" in task:
+                        observed = {
+                            "augment": [np.ravel(observed["augment"])[task["cell"]]]
+                        }
                     if role == "selector":
                         observed["selected_support"] = np.isin(
                             np.arange(task["request"]["inputs"]["X"]["cols"]),
@@ -435,7 +490,8 @@ def main():
                         status="measured",
                         output=observed,
                         recipe_sha256=recipe_hash,
-                        ids=expected,
+                        ids=[original_ids.get(k, k) for k in expected],
+                        ordered_transport=bool(original_ids),
                         operator_ns=result["elapsed_ns"],
                         pipeline_ns=time.perf_counter_ns() - start,
                     )

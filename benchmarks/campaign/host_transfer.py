@@ -51,9 +51,8 @@ def materialize(row, design):
 
 
 def run(args):
-    from run import invoke
-
     from browser import Browser
+    from run import invoke
 
     wasm = Browser(args.runner, args.entry)
     if (

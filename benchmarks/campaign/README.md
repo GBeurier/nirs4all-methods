@@ -49,12 +49,12 @@ native Methods library as the catalog measurement.
 
 ```bash
 python benchmarks/campaign/cohort.py "$catalog" "$owner" "$sdk/catalog.json.gz"
-benchmarks/campaign/run_sdk.sh "$cli" "$sdk" s17a s17a-numpy126 s17a-mdatools016
-python benchmarks/campaign/project_sdk.py "$sdk" "$owner"
+benchmarks/campaign/run_sdk.sh "$cli" "$sdk" --all
+python benchmarks/campaign/project_sdk.py "$sdk" "$owner" --cli "$cli"
 python benchmarks/campaign/publish.py "$cli" "$sdk" "$destination"
 ```
 
-Pass the complete list of measured stock lanes for a full campaign.
+Replace `--all` with individual stock lane names to refresh those inputs.
 Use `SDK_ONLY=1` to replay existing SDK requests. The reference runs in its
 pinned environment. The SDK worker receives operands and ordered identities
 without reference values. It executes the public SDK entry point in the
@@ -83,3 +83,33 @@ the same option to the CLI assembler. This records every attempted design.
 A match only establishes identity for the measured inputs. For Octave
 selectors the restored N4ME step exposes selected indices. Intermediate
 fit traces are explicitly excluded from that host projection.
+
+
+## Interpret the projections
+
+The supplemental profiles derive channel subsets, responses, losses or
+partitions from the qualification suite's latent reflectance spectra.
+The same in-memory callback produces a CLI observation and the reference
+input to the language-matched run. The SDK runs in a separate process.
+Partial checks name the outputs shared by both public APIs.
+
+* OnPLS uses joint scores, with component signs oriented by the largest
+  absolute entry. The CLI additionally measures block reconstruction.
+* WVC uses the support of the largest final scores. MC-UVE ranks absolute
+  reliability for the top-k operation while the CLI also compares the
+  signed order reported by libPLS.
+* Linear regression slopes are obtained from predictions on the zero row
+  and the coordinate basis. At rank one, the normalized slope is the
+  continuum direction up to sign. No higher rank uses this projection.
+* Missing-aware NIPALS has a complete-observation profile on the finite
+  JSON route. The CLI exercises the non-finite observations.
+* The catalog orders some training identities lexically. When necessary
+  the transport attaches an ordinal and decodes each returned ID through
+  the inverse map. The original arrays stay in order.
+
+The manifest names one combined campaign, a companion for each shipped
+SDK, and a register projection. Each companion carries the campaign hash,
+direct catalog measurements and external comparisons for that language.
+The Rust and browser companions have only binding measurements when there
+is no declared external implementation in those languages. A candidate
+with `complete: false` must not replace a qualified default campaign.

@@ -9,11 +9,12 @@ import time
 from pathlib import Path
 
 import numpy as np
-from benchmarks.cross_binding import reference_model
-from benchmarks.cross_binding.run_standalone_originals import mat
 from campaign import ARCHIVE, read
 from lanes import ERRORS, archived_scopes, reference_by_id
 from measure import fixture
+
+from benchmarks.cross_binding import reference_model
+from benchmarks.cross_binding.run_standalone_originals import mat
 
 
 def host(spec):
@@ -50,6 +51,7 @@ def write_pair(args, row, reference, jobs, wall_ns):
         "scenario": key[2],
         "language": spec["language"],
         "version": reference.get("version"),
+        "versions": reference.get("versions", {}),
         "implementation": reference["implementation"],
         "operator_ns": int(reference["elapsed_ms"] * 1e6),
         "pipeline_ns": wall_ns,
@@ -75,7 +77,14 @@ def write_pair(args, row, reference, jobs, wall_ns):
             "sdk": sdk,
             "request": request,
         }
-        for field in ("train_ids", "query_ids", "domain"):
+        for field in (
+            "train_ids",
+            "query_ids",
+            "domain",
+            "cell",
+            "probe_row",
+            "mask_row",
+        ):
             if field in job:
                 task[field] = job[field]
         from sdk_runner import ids
@@ -108,6 +117,9 @@ def write_pair(args, row, reference, jobs, wall_ns):
 
 
 def archived_spectra(args, rows):
+    from lanes import numpy_archived_transform
+    from n4m import roles
+
     from benchmarks.cross_binding.run_augmentation_qualification import (
         direct_augmentation,
     )
@@ -116,8 +128,6 @@ def archived_spectra(args, rows):
         matrix,
         operands,
     )
-    from lanes import numpy_archived_transform
-    from n4m import roles
 
     entries = {m["method_id"]: m for m in roles.manifest()["methods"]}
     for root, scope, key in archived_scopes(ARCHIVE, "spectra"):
@@ -139,13 +149,14 @@ def archived_spectra(args, rows):
                 augmentation = method.startswith("augmentation.")
                 if augmentation:
                     if method == "augmentation.splines.spline_smoothing":
+                        from measure import elapsed
+
                         from benchmarks.cross_binding.augmentation_spline_reference import (
                             spline_smoothing,
                         )
                         from benchmarks.cross_binding.run_augmentation_qualification import (
                             augmentation_output,
                         )
-                        from measure import elapsed
 
                         output, ms = elapsed(spline_smoothing, matrix(data["fit"]))
                         output = augmentation_output(data, output)
@@ -223,7 +234,7 @@ def remeasure(args, rows, label):
     from measure import case, elapsed
 
     args.revision = next(iter(rows.values()))["revision"]
-    args.label = label.removeprefix("reflectance-")
+    args.label = label.removeprefix("reflectance-").removeprefix("extra-")
     args.samples = 5
     args.extra = ["--secondary"] if args.label == "vsn-mba" else []
     clocks = {}
@@ -235,6 +246,11 @@ def remeasure(args, rows, label):
         start = time.perf_counter_ns()
         value, ms = elapsed(fn, *a, **kw)
         clocks[ms] = time.perf_counter_ns() - start
+        if getattr(getattr(fn, "func", None), "__name__", None) in (
+            "relative_gain_array",
+            "beads_baseline_with_condition",
+        ):
+            materials[ms] = fn.args[0]
         if args.label == "current-mixed":
             if getattr(fn, "__name__", None) == "live_mixed_effects_reference":
                 materials[ms] = a
@@ -256,7 +272,40 @@ def remeasure(args, rows, label):
             relevant = [req for req in calls if "eval" in req]
             if row["scenario"].endswith("calibration"):
                 relevant = relevant[:1]
-        plans[key(row)] = serial(jobs(row, relevant))
+        if args.label == "current-swpa-classification":
+            from measure import fields
+
+            ref = row["runs"]["cli"][1]
+            p = next(x for x in ref["output"] if x["name"] == "p_values")
+            ref["output"] = fields({"selected_support": np.ravel(p["values"]) < 0.05})
+            schema = [
+                {k: f[k] for k in ("name", "shape", "dtype")} for f in ref["output"]
+            ]
+            plans[key(row)] = serial(jobs(row, relevant, output_schema=schema))
+        else:
+            plans[key(row)] = serial(jobs(row, relevant))
+        if row["scenario"] == "vsn-nirapi-affine-secondary":
+            req = next(
+                r for r in calls if r.get("eval", {}).get("X") == r["inputs"].get("X")
+            )
+            field = next(
+                f for f in row["runs"]["cli"][1]["output"] if f["name"] == "calibration"
+            )
+            plans[key(row)] = serial(
+                [
+                    dict(
+                        request=req,
+                        fields=[
+                            dict(
+                                source="transform",
+                                name="calibration",
+                                shape=field["shape"],
+                                dtype=field["dtype"],
+                            )
+                        ],
+                    )
+                ]
+            )
         if (
             args.label in {"s17b", "current-diagnostics"}
             and not row.get("host_replay")
@@ -267,8 +316,56 @@ def remeasure(args, rows, label):
             plans[key(row)] = serial(
                 diagnostics(row, materials[row["runs"]["cli"][1]["elapsed_ms"]])
             )
+        if (
+            row["method"] in {"model_selection.relative_gain", current.BEADS}
+            and (key_ms := row["runs"]["cli"][1]["elapsed_ms"]) in materials
+        ):
+            x = materials[key_ms]
+            beads = row["method"] == current.BEADS
+            req = dict(
+                method_id=row["method"],
+                inputs=dict(X=mat(x)),
+                params=row["parameters"],
+                roles=["transform" if beads else "procedure"],
+            )
+            f = row["runs"]["cli"][0]["output"][0]
+            plans[key(row)] = [
+                dict(
+                    request=req,
+                    fields=[
+                        dict(
+                            source="baseline" if beads else "paired_gains",
+                            name=f["name"],
+                            shape=f["shape"],
+                            dtype=f["dtype"],
+                        )
+                    ],
+                )
+            ]
+        if row["method"] == "filters.x_outlier" and "thresholds" in row:
+            masks = [c for c in calls if c["method_id"] == row["method"]]
+            if len(masks) != 4:
+                raise ValueError("Missing outlier bracket calls")
+            plans[key(row)] = serial(
+                [
+                    dict(
+                        request=req,
+                        mask_row=0 if i < 2 else -1,
+                        concatenate=True,
+                        fields=[
+                            dict(
+                                name="membership",
+                                source="mask",
+                                shape=[1],
+                                dtype="bool",
+                            )
+                        ],
+                    )
+                    for i, req in enumerate(masks)
+                ]
+            )
         if args.label == "current-mixed":
-            x, y, g, reml = materials[row["runs"]["cli"][1]["elapsed_ms"]]
+            x, y, g, _ = materials[row["runs"]["cli"][1]["elapsed_ms"]]
             from sdk_runner import ids
 
             train = ids(len(x), "s")
@@ -300,7 +397,16 @@ def remeasure(args, rows, label):
         for module in (lanes, current, ecosystem):
             stack.enter_context(patch.object(module, "case", track))
             stack.enter_context(patch.object(module, "elapsed", timed))
-        if label.startswith("reflectance-"):
+        if label.startswith("extra-"):
+            from campaign import write
+            from supplement import generate
+
+            fresh = generate(args)
+            directory = args.out.parent / "supplement"
+            directory.mkdir(exist_ok=True)
+            write(directory / (label + ".json"), fresh)
+            rows = {key(c): c for c in fresh["cases"]}
+        elif label.startswith("reflectance-"):
             from realistic import supplemental_profiles
 
             fresh = supplemental_profiles(args)
@@ -309,7 +415,12 @@ def remeasure(args, rows, label):
                 args
             )
         else:
+            begin = time.perf_counter_ns()
             fresh = lanes.special(args)
+            if args.label == "current-swpa-classification" and fresh["cases"]:
+                clocks[fresh["cases"][0]["runs"]["cli"][1]["elapsed_ms"]] = (
+                    time.perf_counter_ns() - begin
+                )
     for row in fresh["cases"]:
         if key(row) not in rows:
             continue
@@ -328,7 +439,52 @@ def remeasure(args, rows, label):
                     )
                 wall = clocks.get(ref["elapsed_ms"])
                 recorded = row.get("host_replay") or plans.get(key(row))
+                if (
+                    recorded
+                    and len(recorded) > 1
+                    and any(j["request"].get("roles") == ["predict"] for j in recorded)
+                ):
+                    # The frozen public regressor returns held-out predictions,
+                    # not a transform of the held-out latent scores.
+                    recorded = [
+                        j
+                        for j in recorded
+                        if j["request"].get("roles") != ["transform"]
+                    ]
                 for job in recorded or ():
+                    if args.label.startswith("vsn-"):
+                        vsn_draws(row, job, args.label.split("-")[-1])
+                    if (
+                        row["method"] == "filters.x_outlier"
+                        and "draws" in job["request"]["inputs"]
+                    ):
+                        import os
+
+                        from benchmarks.cross_binding import mcd_profiles as mcd
+
+                        def support(x, y, seed, params=row["parameters"]):
+                            if params.get("preset") == "robustbase_0_99":
+                                result = mcd.robustbase_reference(
+                                    x,
+                                    params["mcd_alpha"],
+                                    True,
+                                    os.environ["N4M_RSCRIPT"],
+                                )
+                            else:
+                                result = mcd.sklearn_reference(
+                                    x, params.get("mcd_support_fraction")
+                                )
+                            return dict(
+                                records=[np.asarray(result["raw_support"]).tolist()]
+                            )
+
+                        fold_records(job["request"], None, support)
+                    if args.label == "current-swpa-classification":
+                        fold_records(
+                            job["request"],
+                            271,
+                            lambda x, y, seed: lanes.swpa_classification(args, (x, y)),
+                        )
                     if args.label == "current-keras":
                         from benchmarks.cross_binding.stochastic_augmentation_references import (
                             keras_mixup,
@@ -338,7 +494,7 @@ def remeasure(args, rows, label):
                         fold_records(
                             job["request"],
                             19,
-                            lambda x, y, seed: dict(
+                            lambda x, y, seed, alpha=alpha: dict(
                                 records=keras_mixup(
                                     x, y.reshape(len(x), -1), alpha, seed
                                 )[1]
@@ -379,11 +535,13 @@ def exact_explainer(args, rows):
     background = np.array([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])
     target = np.array([0.0, 1.0, 2.0, 6.0])
     for seed in (21, 42):
-        x = np.random.default_rng(seed).normal(size=(12, 2))
+        from realistic import spectrum
+
+        x, _ = spectrum(seed, 12, 2)
         start = time.perf_counter_ns()
         ridge = method_class("models.regularized.ridge")().fit(background, target)
 
-        def predict(z):
+        def predict(z, ridge=ridge):
             return ridge.predict(z).ravel()
 
         explainer = shap.ExactExplainer(
@@ -402,7 +560,8 @@ def exact_explainer(args, rows):
         wall = time.perf_counter_ns() - start
         row = dict(
             method=method,
-            scenario=f"exact-shap-catalog-ridge-{seed}",
+            scenario=f"exact-shap-catalog-ridge-reflectance-{seed}",
+            fixture_domain="nirs",
             fixture_sha256=fixture(x, background, target),
             runs={"cli": [{}]},
         )
@@ -438,8 +597,9 @@ def predictions(args, rows):
     """Replay only the external arms of the archived fit/evaluate routes."""
     from tempfile import TemporaryDirectory
 
-    from benchmarks.cross_binding import run_anchored_prediction_fixtures as anch
     from lanes import config, r_prediction, read_record
+
+    from benchmarks.cross_binding import run_anchored_prediction_fixtures as anch
 
     for root, scope, k in archived_scopes(ARCHIVE, "prediction"):
         if k not in rows:
@@ -626,10 +786,11 @@ def diagnostic_jobs(method, data, node, output):
 
 
 def typed(args, rows, label):
-    from benchmarks.cross_binding import run_anchored_domain_fixtures as domain
-    from benchmarks.cross_binding import run_anchored_partition_fixtures as anch
     from lanes import typed_case
     from measure import fields
+
+    from benchmarks.cross_binding import run_anchored_domain_fixtures as domain
+    from benchmarks.cross_binding import run_anchored_partition_fixtures as anch
 
     operation = label.removeprefix("archived-")
     for root, scope, k in archived_scopes(ARCHIVE, operation):
@@ -733,10 +894,11 @@ def published(args, rows, label):
     from unittest.mock import patch
 
     import n4m
-    from benchmarks.cross_binding import qualify_selector_published as lane
-    from benchmarks.cross_binding import selector_published_campaign as projector
     from capture_sdk import jobs, observe, serial
     from realistic import spectrum
+
+    from benchmarks.cross_binding import qualify_selector_published as lane
+    from benchmarks.cross_binding import selector_published_campaign as projector
 
     realistic = label.startswith("reflectance")
     plan = (
@@ -744,6 +906,8 @@ def published(args, rows, label):
         if realistic
         else lane.planned_cases(label == "selectors-deterministic", set())
     )
+    if label == "projected-stability":
+        plan = list(lane.mcuve_cases())
     seen = set()
     for item in plan:
         if not (item.uses_draws or item.deterministic):
@@ -756,7 +920,7 @@ def published(args, rows, label):
 
             walls = []
 
-            def run_package(*args, run=item.runner):
+            def run_package(*args, run=item.runner, walls=walls):
                 start = time.perf_counter_ns()
                 result = run(*args)
                 walls.append(time.perf_counter_ns() - start)
@@ -770,9 +934,41 @@ def published(args, rows, label):
                 observe() as calls,
             ):
                 cell = lane.run_case(replace(item, runner=run_package))
+            cells = [cell]
+            wall_by_id = {cell["id"]: walls[0]}
+            if item.method == "selection.spa" and item.deterministic:
+                # The two same-acronym controls compare their supports on
+                # the same rows against deterministic successive projections.
+                for control in plan:
+                    if (
+                        control.method == item.method
+                        and control.shape == item.shape
+                        and control.data_seed == item.data_seed
+                        and not control.deterministic
+                    ):
+                        offset = len(walls)
+                        with (
+                            patch.object(lane, "TIME_REPEATS", 1),
+                            patch.object(
+                                lane,
+                                "band_data",
+                                spectrum if realistic else lane.band_data,
+                            ),
+                        ):
+                            cells.append(
+                                lane.run_case(
+                                    replace(
+                                        control,
+                                        runner=lambda *a, run=control.runner: (
+                                            run_package(*a, run=run)
+                                        ),
+                                    )
+                                )
+                            )
+                        wall_by_id[control.id] = walls[offset]
             artifact = {
                 "time_repeats": 1,
-                "cells": [cell],
+                "cells": cells,
                 "source_revision": next(iter(rows.values()))["revision"],
                 "native_version": n4m.version(),
                 "host": "linux",
@@ -792,18 +988,48 @@ def published(args, rows, label):
             for ref in row["runs"]["cli"]:
                 if not ref.get("reference_id"):
                     continue
-                recorded = serial(jobs(row, calls))
+                schema = None
+                if item.method == "selection.stability":
+                    from measure import fields
+
+                    # libPLS SortedVariable ranks signed RI. Its RI output
+                    # also determines the paper's top-k by absolute RI.
+                    # The CLI separately compares the full signed ordering.
+                    ri = next(
+                        f for f in ref["output"] if f["name"] == "reliability_index"
+                    )
+                    order = np.argsort(-np.abs(np.ravel(ri["values"])), kind="stable")
+                    if len(order) != item.shape[1]:
+                        raise ValueError("Invalid reliability index width")
+                    score = fields(
+                        {
+                            "selected_support": np.isin(
+                                np.arange(len(order)), order[: item.params["top_k"]]
+                            )
+                        }
+                    )
+                    ref = dict(ref, output=score)
+                    schema = [
+                        {k: f[k] for k in ("name", "shape", "dtype")} for f in score
+                    ]
+                recorded = serial(jobs(row, calls, output_schema=schema))
                 for job in recorded:
                     req = job["request"]
                     if "draws" in req["inputs"]:
                         fold_records(
                             req,
                             item.data_seed,
-                            lambda x, y, seed: item.runner(
+                            lambda x, y, seed, item=item: item.runner(
                                 x, y, item.reference_params, seed
                             ),
                         )
-                write_pair(args, row, ref, recorded, walls[0])
+                index = next(
+                    i
+                    for i, c in enumerate(cells)
+                    if projector.declared_reference(item.method, c)[0]["id"]
+                    == ref["reference_id"]
+                )
+                write_pair(args, row, ref, recorded, wall_by_id[cells[index]["id"]])
         except ERRORS as error:
             args.gap(item.method, item.reference, item.id, str(error))
 
@@ -828,6 +1054,56 @@ def fold_records(req, seed, callback):
             )
         )
     req["fold_draws"] = traces
+
+
+def vsn_draws(row, job, distribution):
+    """Regenerate the author draws on the exact CV fit subsets."""
+    from dataclasses import replace
+    from unittest.mock import patch
+
+    from sdk_runner import matrix
+
+    from benchmarks.cross_binding import vsn_reference as source
+
+    req = job["request"]
+    spec = next(
+        (
+            c
+            for c in source.CASES
+            if row["scenario"].startswith("vsn-" + distribution + "-" + c.name + "-")
+        ),
+        None,
+    )
+    nirapi = row["scenario"] == "vsn-nirapi-affine-secondary"
+    if nirapi:
+        spec = source.CASES[1]
+    if spec is None and "-reflectance-" in row["scenario"]:
+        spec = source.Case("reflectance", 24, 120, 2, 19, 23, 21)
+    if not spec:
+        raise ValueError("unmatched VSN source")
+    x = matrix(req["inputs"]["X"])
+    probe = matrix(req["eval"]["X"])
+    split = np.array_equal(x, probe)
+
+    def generate(population):
+        with patch.object(
+            source.Case, "matrices", lambda c: (population, population[:3])
+        ):
+            local = replace(spec, train_rows=len(population))
+            if nirapi:
+                return source.nirapi_comparison(local, include_operands=True)["draws"]
+            return source.octave_reference(local, distribution).records
+
+    if split:
+        fold_records(req, None, lambda part, y, seed: dict(records=generate(part)))
+    else:
+        n = len(x)
+        req["fold_draws"] = [
+            dict(fold=0, fit=list(range(n, n + len(probe))), records=generate(probe)),
+            dict(fold=1, fit=list(range(n)), records=req["inputs"]["draws"]),
+        ]
+        # Core refits the full population after fold evaluation.
+        req["inputs"]["draws"] = generate(np.vstack([x, probe]))
 
 
 def selector_draws(req, scenario, source):
@@ -870,9 +1146,10 @@ def selector_draws(req, scenario, source):
 
 
 def draws(args, rows):
-    from benchmarks.cross_binding import qualify_draws_published as lane
     from capture_sdk import jobs, observe, serial
     from measure import fields
+
+    from benchmarks.cross_binding import qualify_draws_published as lane
 
     by_id = {s: row for row in rows.values() for s in row.get("source_cells", [])}
     for item in lane.all_cases():
@@ -906,15 +1183,17 @@ def draws(args, rows):
                     fold_records(
                         req,
                         item.data_seed,
-                        lambda a, b, c: lane.run_bagging_sklearn(
-                            a, b, query, item.params, c
+                        lambda a, b, c, query=query, item=item: (
+                            lane.run_bagging_sklearn(a, b, query, item.params, c)
                         ),
                     )
                 elif item.method.endswith("gaussian_noise"):
                     fold_records(
                         req,
                         item.data_seed,
-                        lambda a, b, c: lane.run_gaussian_noise(a, item.params, c),
+                        lambda a, b, c, item=item: lane.run_gaussian_noise(
+                            a, item.params, c
+                        ),
                     )
             ms = stock.get("elapsed_ms")
             write_pair(
@@ -930,13 +1209,139 @@ def draws(args, rows):
             args.gap(item.method, item.reference_id, item.id, str(error))
 
 
+def dedicated_fit(args, rows):
+    """Match diagnostics and estimator probes with a dedicated SDK observation."""
+    from inspect import getclosurevars, signature
+
+    from measure import elapsed, fields
+
+    from benchmarks.cross_binding.model_references.run import all_cases
+
+    methods = {
+        "diagnostics.explain.linear_shap",
+        "model_selection.mixed_effects",
+        "models.regularized.robust_pls",
+        "models.sparse.sparse_pls_da",
+    }
+    for spec in all_cases(methods):
+        m = spec.method
+        scenario = f"compat-{spec.reference_id}-{spec.scenario}"
+        try:
+            row = next(
+                c
+                for c in rows.values()
+                if c["method"] == m and c["scenario"] == scenario
+            )
+            ref = next(
+                r
+                for r in row["runs"]["cli"]
+                if r.get("reference_id") == spec.reference_id
+            )
+            before = time.perf_counter_ns()
+            stock, ms = elapsed(spec.reference)
+            if ref.get("version") and ref["version"] not in stock["versions"].values():
+                raise ValueError("stock release changed")
+            output = fields(stock["outputs"])
+            wall = time.perf_counter_ns() - before
+            argspec = getclosurevars(spec.native).nonlocals
+            argspec.update(
+                {k: v.default for k, v in signature(spec.native).parameters.items()}
+            )
+            x = argspec["X"]
+            req = dict(method_id=m, params=spec.parameters, inputs={"X": mat(x)})
+            if m.endswith(".mixed_effects"):
+                from sdk_runner import ids
+
+                train = ids(len(x), "s")
+                opts = argspec["options"]
+                req["numerical"] = dict(
+                    method_id=m,
+                    response=dict(
+                        sample_ids=train, y=argspec["y"].ravel().tolist(), cols=1
+                    ),
+                    group_columns=[
+                        dict(
+                            sample_ids=train, values=argspec["groups"].ravel().tolist()
+                        )
+                    ],
+                    reml=bool(opts["reml"]),
+                    tolerance=opts["tolerance"],
+                    max_evaluations=opts["max_evaluations"],
+                )
+                mapping = {k: k for k in spec.compare_keys}
+            elif m.endswith(".linear_shap"):
+                req["numerical"] = dict(
+                    method_id=m,
+                    model=dict(
+                        kind="affine",
+                        coefficients=argspec["coef"].ravel().tolist(),
+                        intercept=np.atleast_1d(argspec["intercept"]).tolist(),
+                        reference=argspec["background"].mean(axis=0).tolist(),
+                    ),
+                )
+                mapping = {k: k for k in ("attributions", "expected", "predictions")}
+            elif m.endswith(".robust_pls"):
+                # Identify the slopes of the public, linear refit using unit
+                # contrasts. No coefficient from the direct binding is read.
+                req.update(
+                    roles=["predict"],
+                    eval={
+                        "X": mat(np.vstack((np.zeros(x.shape[1]), np.eye(x.shape[1]))))
+                    },
+                )
+                req["inputs"]["Y"] = mat(argspec["y"].reshape(len(x), 1))
+                mapping = {"coefficients": "unit_contrasts"}
+            else:
+                req.update(roles=["classifier"], eval={"X": mat(argspec["Xt"])})
+                req["inputs"]["labels"] = argspec["labels"].astype(int).tolist()
+                mapping = {"classes": "predict_labels"}
+            reports = [
+                dict(
+                    name=f["name"],
+                    source=mapping[f["name"]],
+                    shape=f["shape"],
+                    dtype=f["dtype"],
+                )
+                for f in output
+                if f["name"] in mapping
+            ]
+            write_pair(
+                args,
+                row,
+                dict(ref, elapsed_ms=ms, output=output),
+                [dict(request=req, fields=reports)],
+                wall,
+            )
+        except (*ERRORS, StopIteration) as error:
+            args.gap(
+                m,
+                spec.reference_id,
+                scenario,
+                str(error) or "No corresponding CLI scenario",
+            )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("raw", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--supplement", action="store_true")
+    parser.add_argument("--dedicated-fit", action="store_true")
+    parser.add_argument(
+        "--projection",
+        choices=[
+            "projected-diagnostics",
+            "projected-stability",
+            "projected-onpls",
+            "projected-nipals",
+            "projected-partial",
+        ],
+    )
     args = parser.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)
-    label = args.raw.stem
+    label = "dedicated-fit" if args.dedicated_fit else args.projection or args.raw.stem
+    if args.supplement:
+        label = "extra-" + label
     rows = {key(c): c for c in read(args.raw)["cases"]}
     with (
         (args.out / (label + ".tasks")).open("w") as tasks,
@@ -953,7 +1358,19 @@ def main():
             )
 
         args.gap = gap
-        if label == "archived-spectra":
+        if label == "projected-diagnostics":
+            from sdk_projections import diagnostic_profiles
+
+            diagnostic_profiles(args, rows, write_pair, diagnostic_jobs)
+        elif label == "projected-stability":
+            published(args, rows, label)
+        elif args.projection:
+            from sdk_projections import project
+
+            project(args, rows, label, write_pair)
+        elif label == "dedicated-fit":
+            dedicated_fit(args, rows)
+        elif label == "archived-spectra":
             archived_spectra(args, rows)
         else:
             if label == "archived-prediction":

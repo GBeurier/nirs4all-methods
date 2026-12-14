@@ -6,10 +6,28 @@ import numpy as np
 from cohort import digest
 from project_sdk import join
 from reference_tasks import fold_records, host
-from sdk_runner import extract
+from sdk_runner import extract, ordered_transport
 
 
 class TestPairing(unittest.TestCase):
+    def test_undefined_binding_pattern(self):
+        from measure import edge, fields
+
+        native = dict(id="owner", role="native", output=fields({"a": [np.nan, np.inf]}))
+        for value, status in (
+            ([np.nan, np.inf], "pass"),
+            ([np.nan, -np.inf], "fail"),
+            ([np.nan], "fail"),
+        ):
+            host = dict(id="host", role="binding", output=fields({"a": value}))
+            result = edge("diagnostics.regression_metrics", host, native, "a")
+            self.assertEqual(result["status"], status)
+            self.assertEqual(result["metric"], "Nonfinite output mismatches · a")
+        stock = dict(host, role="reference")
+        self.assertEqual(
+            edge("diagnostics.regression_metrics", native, stock, "a")["metric"], "a"
+        )
+
     def test_registration(self):
         for language, expected in [
             ("Python · scikit-learn", "python"),
@@ -51,6 +69,37 @@ class TestPairing(unittest.TestCase):
                 "splitter",
                 ["a", "b"],
             )
+
+    def test_sorting_in_sdk_preserves_observations(self):
+        names = ["fit-1", "fit-2", "fit-10"]
+        request = {"request": {}, "train_ids": names, "query_ids": names}
+        ordered, inverse = ordered_transport(request)
+        self.assertEqual(ordered["train_ids"], ordered["query_ids"])
+        self.assertEqual([inverse[k] for k in sorted(ordered["train_ids"])], names)
+        self.assertIs(ordered["request"], request["request"])
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            ordered_transport(dict(request, train_ids=["a", "a"]))
+
+    def test_probability_column_order(self):
+        block = dict(
+            sample_ids=["a"], classes=[0, 1], values=[[1]], probabilities=[[0.1, 0.9]]
+        )
+        self.assertEqual(
+            extract([block], "classifier", ["a"])["predict_proba"], [[0.1, 0.9]]
+        )
+        with self.assertRaisesRegex(ValueError, "classes"):
+            extract([dict(block, classes=[1, 0])], "classifier", ["a"])
+
+    def test_filter_mask(self):
+        mask = {"sample_ids": ["a", "b"], "keep": [False, True]}
+        self.assertEqual(
+            extract([dict(mask=mask, sample_ids=["b"])], "sample_filter", ["a", "b"])[
+                "mask"
+            ],
+            [False, True],
+        )
+        with self.assertRaisesRegex(ValueError, "identity"):
+            extract([dict(mask=mask, sample_ids=["a"])], "sample_filter", ["a", "b"])
 
     def test_fold_replay(self):
         req = {
