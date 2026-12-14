@@ -4,11 +4,13 @@
 \alias{n4m_aom_chain_fixed_fit}
 \alias{n4m_aom_chain_ridge_pls}
 \alias{n4m_aom_chain_scores}
+\alias{n4m_aom_chain_screen_refit}
 \alias{n4m_aom_chain_sweep}
 \alias{n4m_aom_pls}
 \alias{n4m_aom_pls_superblock}
 \alias{n4m_aom_preprocessing}
 \alias{n4m_aom_ridge_pls_superblock}
+\alias{n4m_aom_staged_chain_campaign}
 \alias{n4m_aom_sweep}
 \alias{n4m_calibration}
 \alias{n4m_linear_ridge_grid}
@@ -265,11 +267,13 @@
 n4m_aom_chain_fixed_fit(op_kinds = NULL, param_offsets = NULL, chain_params = c(), head = "ridge", param = 0.1, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto")
 n4m_aom_chain_ridge_pls(chain_offsets = c(0L, 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 11L, 13L, 15L), op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L, 7L, 9L, 7L, 10L, 8L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L, 17L, 20L, 21L, 24L, 26L, 27L), chain_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0, 1.0, 7.0, 2.0, 1.0, 1.0, 5.0, 5.0, 1.0, 5.0, 2.0, 1.0), pls_components = c(2L), ridge_lambdas = c(0.0, 0.1, 1.0, 10.0), cv = 5L, center_x = TRUE, center_y = TRUE)
 n4m_aom_chain_scores(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto", pls_score_mode = "cv")
+n4m_aom_chain_screen_refit(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto", pls_score_mode = "cv", top_k = 50L, refit_top_k = 0L, refit_per_head_top_k = 0L, final_rank = 0L, chain_chunk_size = 4096L, split_head_scoring = TRUE, refit_execution = "auto", refit_auto_max_extra_fraction = 1.0, refit_moment_policy = "inherit", final_moment_policy = "inherit", cuda_pls_parallel_folds = FALSE, cuda_pls_many_batched = FALSE, cuda_pls_min_device_features = 1024L)
 n4m_aom_chain_sweep(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto")
 n4m_aom_pls(max_components = 3L, op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), cv = 3L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
 n4m_aom_pls_superblock(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), pls_components = c(2L), cv = 5L, block_scaling = "rms", center_x = TRUE, center_y = TRUE)
 n4m_aom_preprocessing(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), gating_mode = "soft")
 n4m_aom_ridge_pls_superblock(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), pls_components = c(2L), ridge_lambdas = c(0.0, 0.1, 1.0, 10.0), cv = 5L, block_scaling = "rms", center_x = TRUE)
+n4m_aom_staged_chain_campaign(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto", stage_offsets = NULL, pls_score_mode = "cv", top_k = 50L, refit_top_k = 0L, refit_per_head_top_k = 10L, final_rank = 0L, chain_chunk_size = 4096L, split_head_scoring = TRUE, refit_execution = "auto", refit_auto_max_extra_fraction = 1.0, refit_moment_policy = "inherit", final_moment_policy = "inherit", cuda_pls_parallel_folds = FALSE, cuda_pls_many_batched = FALSE, cuda_pls_min_device_features = 1024L)
 n4m_aom_sweep(profile = "compact", cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto")
 n4m_calibration(head = "pls", fast = FALSE, max_components = 25L, alphas = c(), cv = 3L, branches = c(0L, 1L, 2L), max_depth = 1L, rank = 200L)
 n4m_linear_ridge_grid()
@@ -576,6 +580,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{center}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{center_x}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{center_y}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{chain_chunk_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{chain_offsets}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{chain_params}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{channel_half_widths}{Native parameter (int_array); defaults come from the n4m manifest.}
@@ -607,6 +612,9 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{crop_max}{Native parameter (double); defaults come from the n4m manifest.}
 \item{crop_min}{Native parameter (double); defaults come from the n4m manifest.}
 \item{crossover_probability}{Native parameter (double); defaults come from the n4m manifest.}
+\item{cuda_pls_many_batched}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{cuda_pls_min_device_features}{Native parameter (int); defaults come from the n4m manifest.}
+\item{cuda_pls_parallel_folds}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{curvature_strength}{Native parameter (double); defaults come from the n4m manifest.}
 \item{curvature_type}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{cv}{Native parameter (int); defaults come from the n4m manifest.}
@@ -663,6 +671,8 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{features_per_subspace}{Native parameter (int); defaults come from the n4m manifest.}
 \item{fill_value}{Native parameter (double); defaults come from the n4m manifest.}
 \item{filters}{Native parameter (int); defaults come from the n4m manifest.}
+\item{final_moment_policy}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{final_rank}{Native parameter (int); defaults come from the n4m manifest.}
 \item{fit_intercept}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{fit_samples_ratio}{Native parameter (double); defaults come from the n4m manifest.}
 \item{formulation}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -917,6 +927,11 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{reference_spectrum}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{reference_valid_mask}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{reference_water_activity}{Native parameter (double); defaults come from the n4m manifest.}
+\item{refit_auto_max_extra_fraction}{Native parameter (double); defaults come from the n4m manifest.}
+\item{refit_execution}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{refit_moment_policy}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{refit_per_head_top_k}{Native parameter (int); defaults come from the n4m manifest.}
+\item{refit_top_k}{Native parameter (int); defaults come from the n4m manifest.}
 \item{region_specific}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{regularization}{Native parameter (double); defaults come from the n4m manifest.}
 \item{regularizer}{Native parameter (double); defaults come from the n4m manifest.}
@@ -973,7 +988,9 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{splices}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{spline_degree}{Native parameter (int); defaults come from the n4m manifest.}
 \item{spline_points}{Native parameter (int); defaults come from the n4m manifest.}
+\item{split_head_scoring}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{stability_threshold}{Native parameter (double); defaults come from the n4m manifest.}
+\item{stage_offsets}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{standardize}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{start}{Native parameter (int); defaults come from the n4m manifest.}
 \item{std_penalty}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1064,11 +1081,13 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_aom_chain_fixed_fit}: \code{aom_pop.aom_chain_fixed_fit} (regressor)
 \item \code{n4m_aom_chain_ridge_pls}: \code{aom_pop.aom_chain_ridge_pls} (regressor)
 \item \code{n4m_aom_chain_scores}: \code{aom_pop.aom_chain_scores} (generic)
+\item \code{n4m_aom_chain_screen_refit}: \code{aom_pop.aom_chain_screen_refit} (regressor)
 \item \code{n4m_aom_chain_sweep}: \code{aom_pop.aom_chain_sweep} (regressor)
 \item \code{n4m_aom_pls}: \code{aom_pop.aom_pls} (regressor)
 \item \code{n4m_aom_pls_superblock}: \code{aom_pop.aom_pls_superblock} (regressor)
 \item \code{n4m_aom_preprocessing}: \code{aom_pop.aom_preprocessing} (transformer)
 \item \code{n4m_aom_ridge_pls_superblock}: \code{aom_pop.aom_ridge_pls_superblock} (regressor)
+\item \code{n4m_aom_staged_chain_campaign}: \code{aom_pop.aom_staged_chain_campaign} (regressor)
 \item \code{n4m_aom_sweep}: \code{aom_pop.aom_sweep} (regressor)
 \item \code{n4m_calibration}: \code{aom_pop.calibration} (regressor)
 \item \code{n4m_linear_ridge_grid}: \code{aom_pop.linear_ridge_grid} (generic)

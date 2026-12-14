@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Added
 
+- Native AOM screen-refit and staged regressors consume explicit banks and fold IDs.
+  Both expose screen_scores and exact_scores with columns for stage, bank chain,
+  head, parameter and RMSE. The fitted affine state belongs to the exact-CV winner.
+
 - Explain fitted affine estimators and pipelines directly against a background matrix.
 
 - Five Preflight diagnostics now expose generic procedure roles.

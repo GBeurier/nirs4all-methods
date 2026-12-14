@@ -73,6 +73,65 @@ const ParamSpec kParams_aom_pop_aom_chain_scores[] = {
     {"moment_policy", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_chain_scores_moment_policy, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_chain_scores_moment_policy, 3, false, false},
     {"pls_score_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_chain_scores_pls_score_mode, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_chain_scores_pls_score_mode, 2, false, false},
 };
+const double kDefault_aom_pop_aom_chain_screen_refit_chain_params[] = {0};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_cv[] = {5};
+const double kDefault_aom_pop_aom_chain_screen_refit_ridge_lambdas[] = {0.01, 0.1, 1.0, 10.0};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_pls_components[] = {0};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_heads[] = {0};
+const char* const kChoices_aom_pop_aom_chain_screen_refit_heads[] = {"ridge", "pls", "ridge_pls"};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_center_x[] = {1};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_scale_x[] = {1};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_center_y[] = {1};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_scale_y[] = {1};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_moment_policy[] = {0};
+const char* const kChoices_aom_pop_aom_chain_screen_refit_moment_policy[] = {"auto", "materialized", "force"};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_pls_score_mode[] = {0};
+const char* const kChoices_aom_pop_aom_chain_screen_refit_pls_score_mode[] = {"cv", "gcv_proxy"};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_top_k[] = {50};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_refit_top_k[] = {0};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_refit_per_head_top_k[] = {0};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_final_rank[] = {0};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_chain_chunk_size[] = {4096};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_split_head_scoring[] = {1};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_refit_execution[] = {0};
+const char* const kChoices_aom_pop_aom_chain_screen_refit_refit_execution[] = {"auto", "batched_score", "union_batched_score", "grouped_score", "individual"};
+const double kDefault_aom_pop_aom_chain_screen_refit_refit_auto_max_extra_fraction[] = {1.0};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_refit_moment_policy[] = {0};
+const char* const kChoices_aom_pop_aom_chain_screen_refit_refit_moment_policy[] = {"inherit", "auto", "materialized", "force"};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_final_moment_policy[] = {0};
+const char* const kChoices_aom_pop_aom_chain_screen_refit_final_moment_policy[] = {"inherit", "auto", "materialized", "force"};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_cuda_pls_parallel_folds[] = {0};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_cuda_pls_many_batched[] = {0};
+const std::int64_t kDefault_aom_pop_aom_chain_screen_refit_cuda_pls_min_device_features[] = {1024};
+const ParamSpec kParams_aom_pop_aom_chain_screen_refit[] = {
+    {"chain_offsets", N4M_METHOD_PARAM_INT_ARRAY, false, nullptr, nullptr, 0, 0.0, kNaN, nullptr, 0, false, false},
+    {"op_kinds", N4M_METHOD_PARAM_INT_ARRAY, false, nullptr, nullptr, 0, 0.0, 18.0, nullptr, 0, false, false},
+    {"param_offsets", N4M_METHOD_PARAM_INT_ARRAY, false, nullptr, nullptr, 0, 0.0, kNaN, nullptr, 0, false, false},
+    {"chain_params", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_aom_pop_aom_chain_screen_refit_chain_params, 0, kNaN, kNaN, nullptr, 0, false, false},
+    {"cv", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_chain_screen_refit_cv, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
+    {"ridge_lambdas", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_aom_pop_aom_chain_screen_refit_ridge_lambdas, 4, 0.0, kNaN, nullptr, 0, false, false},
+    {"pls_components", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_chain_screen_refit_pls_components, nullptr, 0, 1.0, kNaN, nullptr, 0, false, false},
+    {"heads", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_chain_screen_refit_heads, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_chain_screen_refit_heads, 3, false, false},
+    {"center_x", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_chain_screen_refit_center_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"scale_x", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_chain_screen_refit_scale_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"center_y", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_chain_screen_refit_center_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_chain_screen_refit_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"moment_policy", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_chain_screen_refit_moment_policy, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_chain_screen_refit_moment_policy, 3, false, false},
+    {"pls_score_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_chain_screen_refit_pls_score_mode, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_chain_screen_refit_pls_score_mode, 2, false, false},
+    {"top_k", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_chain_screen_refit_top_k, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"refit_top_k", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_chain_screen_refit_refit_top_k, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"refit_per_head_top_k", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_chain_screen_refit_refit_per_head_top_k, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"final_rank", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_chain_screen_refit_final_rank, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"chain_chunk_size", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_chain_screen_refit_chain_chunk_size, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"split_head_scoring", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_chain_screen_refit_split_head_scoring, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"refit_execution", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_chain_screen_refit_refit_execution, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_chain_screen_refit_refit_execution, 5, false, false},
+    {"refit_auto_max_extra_fraction", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_aom_pop_aom_chain_screen_refit_refit_auto_max_extra_fraction, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"refit_moment_policy", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_chain_screen_refit_refit_moment_policy, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_chain_screen_refit_refit_moment_policy, 4, false, false},
+    {"final_moment_policy", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_chain_screen_refit_final_moment_policy, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_chain_screen_refit_final_moment_policy, 4, false, false},
+    {"cuda_pls_parallel_folds", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_chain_screen_refit_cuda_pls_parallel_folds, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"cuda_pls_many_batched", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_chain_screen_refit_cuda_pls_many_batched, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"cuda_pls_min_device_features", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_chain_screen_refit_cuda_pls_min_device_features, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+};
 const double kDefault_aom_pop_aom_chain_sweep_chain_params[] = {0};
 const std::int64_t kDefault_aom_pop_aom_chain_sweep_cv[] = {5};
 const double kDefault_aom_pop_aom_chain_sweep_ridge_lambdas[] = {0.01, 0.1, 1.0, 10.0};
@@ -168,6 +227,66 @@ const ParamSpec kParams_aom_pop_aom_ridge_pls_superblock[] = {
     {"cv", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_ridge_pls_superblock_cv, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
     {"block_scaling", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_ridge_pls_superblock_block_scaling, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_ridge_pls_superblock_block_scaling, 2, false, false},
     {"center_x", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_ridge_pls_superblock_center_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+};
+const double kDefault_aom_pop_aom_staged_chain_campaign_chain_params[] = {0};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_cv[] = {5};
+const double kDefault_aom_pop_aom_staged_chain_campaign_ridge_lambdas[] = {0.01, 0.1, 1.0, 10.0};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_pls_components[] = {0};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_heads[] = {0};
+const char* const kChoices_aom_pop_aom_staged_chain_campaign_heads[] = {"ridge", "pls", "ridge_pls"};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_center_x[] = {1};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_scale_x[] = {1};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_center_y[] = {1};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_scale_y[] = {1};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_moment_policy[] = {0};
+const char* const kChoices_aom_pop_aom_staged_chain_campaign_moment_policy[] = {"auto", "materialized", "force"};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_pls_score_mode[] = {0};
+const char* const kChoices_aom_pop_aom_staged_chain_campaign_pls_score_mode[] = {"cv", "gcv_proxy"};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_top_k[] = {50};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_refit_top_k[] = {0};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_refit_per_head_top_k[] = {10};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_final_rank[] = {0};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_chain_chunk_size[] = {4096};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_split_head_scoring[] = {1};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_refit_execution[] = {0};
+const char* const kChoices_aom_pop_aom_staged_chain_campaign_refit_execution[] = {"auto", "batched_score", "union_batched_score", "grouped_score", "individual"};
+const double kDefault_aom_pop_aom_staged_chain_campaign_refit_auto_max_extra_fraction[] = {1.0};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_refit_moment_policy[] = {0};
+const char* const kChoices_aom_pop_aom_staged_chain_campaign_refit_moment_policy[] = {"inherit", "auto", "materialized", "force"};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_final_moment_policy[] = {0};
+const char* const kChoices_aom_pop_aom_staged_chain_campaign_final_moment_policy[] = {"inherit", "auto", "materialized", "force"};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_cuda_pls_parallel_folds[] = {0};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_cuda_pls_many_batched[] = {0};
+const std::int64_t kDefault_aom_pop_aom_staged_chain_campaign_cuda_pls_min_device_features[] = {1024};
+const ParamSpec kParams_aom_pop_aom_staged_chain_campaign[] = {
+    {"chain_offsets", N4M_METHOD_PARAM_INT_ARRAY, false, nullptr, nullptr, 0, 0.0, kNaN, nullptr, 0, false, false},
+    {"op_kinds", N4M_METHOD_PARAM_INT_ARRAY, false, nullptr, nullptr, 0, 0.0, 18.0, nullptr, 0, false, false},
+    {"param_offsets", N4M_METHOD_PARAM_INT_ARRAY, false, nullptr, nullptr, 0, 0.0, kNaN, nullptr, 0, false, false},
+    {"chain_params", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_aom_pop_aom_staged_chain_campaign_chain_params, 0, kNaN, kNaN, nullptr, 0, false, false},
+    {"cv", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_staged_chain_campaign_cv, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
+    {"ridge_lambdas", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_aom_pop_aom_staged_chain_campaign_ridge_lambdas, 4, 0.0, kNaN, nullptr, 0, false, false},
+    {"pls_components", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_aom_pop_aom_staged_chain_campaign_pls_components, nullptr, 0, 1.0, kNaN, nullptr, 0, false, false},
+    {"heads", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_staged_chain_campaign_heads, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_staged_chain_campaign_heads, 3, false, false},
+    {"center_x", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_staged_chain_campaign_center_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"scale_x", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_staged_chain_campaign_scale_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"center_y", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_staged_chain_campaign_center_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_staged_chain_campaign_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"moment_policy", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_staged_chain_campaign_moment_policy, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_staged_chain_campaign_moment_policy, 3, false, false},
+    {"stage_offsets", N4M_METHOD_PARAM_INT_ARRAY, false, nullptr, nullptr, 0, 0.0, kNaN, nullptr, 0, false, false},
+    {"pls_score_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_staged_chain_campaign_pls_score_mode, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_staged_chain_campaign_pls_score_mode, 2, false, false},
+    {"top_k", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_staged_chain_campaign_top_k, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"refit_top_k", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_staged_chain_campaign_refit_top_k, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"refit_per_head_top_k", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_staged_chain_campaign_refit_per_head_top_k, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"final_rank", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_staged_chain_campaign_final_rank, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"chain_chunk_size", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_staged_chain_campaign_chain_chunk_size, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"split_head_scoring", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_staged_chain_campaign_split_head_scoring, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"refit_execution", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_staged_chain_campaign_refit_execution, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_staged_chain_campaign_refit_execution, 5, false, false},
+    {"refit_auto_max_extra_fraction", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_aom_pop_aom_staged_chain_campaign_refit_auto_max_extra_fraction, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"refit_moment_policy", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_staged_chain_campaign_refit_moment_policy, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_staged_chain_campaign_refit_moment_policy, 4, false, false},
+    {"final_moment_policy", N4M_METHOD_PARAM_ENUM, true, kDefault_aom_pop_aom_staged_chain_campaign_final_moment_policy, nullptr, 1, kNaN, kNaN, kChoices_aom_pop_aom_staged_chain_campaign_final_moment_policy, 4, false, false},
+    {"cuda_pls_parallel_folds", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_staged_chain_campaign_cuda_pls_parallel_folds, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"cuda_pls_many_batched", N4M_METHOD_PARAM_BOOL, true, kDefault_aom_pop_aom_staged_chain_campaign_cuda_pls_many_batched, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"cuda_pls_min_device_features", N4M_METHOD_PARAM_INT, true, kDefault_aom_pop_aom_staged_chain_campaign_cuda_pls_min_device_features, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
 };
 const std::int64_t kDefault_aom_pop_aom_sweep_profile[] = {0};
 const char* const kChoices_aom_pop_aom_sweep_profile[] = {"compact", "wide"};
@@ -3141,11 +3260,13 @@ const MethodSpec kMethods[] = {
     {"aom_pop.aom_chain_fixed_fit", "n4m.model_selection.aom_search.aom_chain_fixed_fit", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_chain_fixed_fit, 10, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_chain_fixed_fit, nullptr},
     {"aom_pop.aom_chain_ridge_pls", "n4m.model_selection.aom_search.aom_chain_ridge_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_chain_ridge_pls, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_chain_ridge_pls, nullptr},
     {"aom_pop.aom_chain_scores", "n4m.model_selection.aom_search.aom_chain_scores", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_aom_pop_aom_chain_scores, 14, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_aom_chain_scores},
+    {"aom_pop.aom_chain_screen_refit", "n4m.model_selection.aom_campaign.aom_chain_screen_refit", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_chain_screen_refit, 27, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_chain_screen_refit, nullptr},
     {"aom_pop.aom_chain_sweep", "n4m.model_selection.aom_search.aom_chain_sweep", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_chain_sweep, 13, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_chain_sweep, nullptr},
     {"aom_pop.aom_pls", "n4m.model_selection.aom_search.aom_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_pls, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_pls, nullptr},
     {"aom_pop.aom_pls_superblock", "n4m.compose.aom_superblock.aom_pls_superblock", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_pls_superblock, 8, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_pls_superblock, nullptr},
     {"aom_pop.aom_preprocessing", "n4m.model_selection.aom_search.aom_preprocessing", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_aom_pop_aom_preprocessing, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_aom_preprocessing, nullptr},
     {"aom_pop.aom_ridge_pls_superblock", "n4m.compose.aom_superblock.aom_ridge_pls_superblock", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_ridge_pls_superblock, 8, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_ridge_pls_superblock, nullptr},
+    {"aom_pop.aom_staged_chain_campaign", "n4m.model_selection.aom_campaign.aom_staged_chain_campaign", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_staged_chain_campaign, 28, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_staged_chain_campaign, nullptr},
     {"aom_pop.aom_sweep", "n4m.model_selection.aom_search.aom_sweep", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_aom_sweep, 10, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_aom_sweep, nullptr},
     {"aom_pop.calibration", "n4m.model_selection.aom_calibration.calibration", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_aom_pop_calibration, 8, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "aom_calibration", &make_aom_calibration, nullptr},
     {"aom_pop.linear_ridge_grid", "n4m.ensemble.linear_ridge_grid", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_linear_ridge_grid},

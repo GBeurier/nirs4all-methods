@@ -6,11 +6,13 @@
   "aom_pop.aom_chain_fixed_fit" = c("regressor"),
   "aom_pop.aom_chain_ridge_pls" = c("regressor"),
   "aom_pop.aom_chain_scores" = c("generic"),
+  "aom_pop.aom_chain_screen_refit" = c("regressor"),
   "aom_pop.aom_chain_sweep" = c("regressor"),
   "aom_pop.aom_pls" = c("regressor"),
   "aom_pop.aom_pls_superblock" = c("regressor"),
   "aom_pop.aom_preprocessing" = c("transformer"),
   "aom_pop.aom_ridge_pls_superblock" = c("regressor"),
+  "aom_pop.aom_staged_chain_campaign" = c("regressor"),
   "aom_pop.aom_sweep" = c("regressor"),
   "aom_pop.calibration" = c("regressor"),
   "aom_pop.linear_ridge_grid" = c("generic"),
@@ -268,11 +270,13 @@
   "aom_pop.aom_chain_fixed_fit" = "n4m_aom_chain_fixed_fit",
   "aom_pop.aom_chain_ridge_pls" = "n4m_aom_chain_ridge_pls",
   "aom_pop.aom_chain_scores" = "n4m_aom_chain_scores",
+  "aom_pop.aom_chain_screen_refit" = "n4m_aom_chain_screen_refit",
   "aom_pop.aom_chain_sweep" = "n4m_aom_chain_sweep",
   "aom_pop.aom_pls" = "n4m_aom_pls",
   "aom_pop.aom_pls_superblock" = "n4m_aom_pls_superblock",
   "aom_pop.aom_preprocessing" = "n4m_aom_preprocessing",
   "aom_pop.aom_ridge_pls_superblock" = "n4m_aom_ridge_pls_superblock",
+  "aom_pop.aom_staged_chain_campaign" = "n4m_aom_staged_chain_campaign",
   "aom_pop.aom_sweep" = "n4m_aom_sweep",
   "aom_pop.calibration" = "n4m_calibration",
   "aom_pop.linear_ridge_grid" = "n4m_linear_ridge_grid",
@@ -546,6 +550,12 @@ n4m_aom_chain_scores <- function(chain_offsets = NULL, op_kinds = NULL, param_of
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
+n4m_aom_chain_screen_refit <- function(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto", pls_score_mode = "cv", top_k = 50L, refit_top_k = 0L, refit_per_head_top_k = 0L, final_rank = 0L, chain_chunk_size = 4096L, split_head_scoring = TRUE, refit_execution = "auto", refit_auto_max_extra_fraction = 1.0, refit_moment_policy = "inherit", final_moment_policy = "inherit", cuda_pls_parallel_folds = FALSE, cuda_pls_many_batched = FALSE, cuda_pls_min_device_features = 1024L) {
+  .n4m_estimator("aom_pop.aom_chain_screen_refit", c("regressor"), list(chain_offsets = chain_offsets, op_kinds = op_kinds, param_offsets = param_offsets, chain_params = chain_params, cv = cv, ridge_lambdas = ridge_lambdas, pls_components = pls_components, heads = heads, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, moment_policy = moment_policy, pls_score_mode = pls_score_mode, top_k = top_k, refit_top_k = refit_top_k, refit_per_head_top_k = refit_per_head_top_k, final_rank = final_rank, chain_chunk_size = chain_chunk_size, split_head_scoring = split_head_scoring, refit_execution = refit_execution, refit_auto_max_extra_fraction = refit_auto_max_extra_fraction, refit_moment_policy = refit_moment_policy, final_moment_policy = final_moment_policy, cuda_pls_parallel_folds = cuda_pls_parallel_folds, cuda_pls_many_batched = cuda_pls_many_batched, cuda_pls_min_device_features = cuda_pls_min_device_features))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
 n4m_aom_chain_sweep <- function(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto") {
   .n4m_estimator("aom_pop.aom_chain_sweep", c("regressor"), list(chain_offsets = chain_offsets, op_kinds = op_kinds, param_offsets = param_offsets, chain_params = chain_params, cv = cv, ridge_lambdas = ridge_lambdas, pls_components = pls_components, heads = heads, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, moment_policy = moment_policy))
 }
@@ -572,6 +582,12 @@ n4m_aom_preprocessing <- function(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 
 #' @export
 n4m_aom_ridge_pls_superblock <- function(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), pls_components = c(2L), ridge_lambdas = c(0.0, 0.1, 1.0, 10.0), cv = 5L, block_scaling = "rms", center_x = TRUE) {
   .n4m_estimator("aom_pop.aom_ridge_pls_superblock", c("regressor"), list(op_kinds = op_kinds, param_offsets = param_offsets, op_params = op_params, pls_components = pls_components, ridge_lambdas = ridge_lambdas, cv = cv, block_scaling = block_scaling, center_x = center_x))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_aom_staged_chain_campaign <- function(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto", stage_offsets = NULL, pls_score_mode = "cv", top_k = 50L, refit_top_k = 0L, refit_per_head_top_k = 10L, final_rank = 0L, chain_chunk_size = 4096L, split_head_scoring = TRUE, refit_execution = "auto", refit_auto_max_extra_fraction = 1.0, refit_moment_policy = "inherit", final_moment_policy = "inherit", cuda_pls_parallel_folds = FALSE, cuda_pls_many_batched = FALSE, cuda_pls_min_device_features = 1024L) {
+  .n4m_estimator("aom_pop.aom_staged_chain_campaign", c("regressor"), list(chain_offsets = chain_offsets, op_kinds = op_kinds, param_offsets = param_offsets, chain_params = chain_params, cv = cv, ridge_lambdas = ridge_lambdas, pls_components = pls_components, heads = heads, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, moment_policy = moment_policy, stage_offsets = stage_offsets, pls_score_mode = pls_score_mode, top_k = top_k, refit_top_k = refit_top_k, refit_per_head_top_k = refit_per_head_top_k, final_rank = final_rank, chain_chunk_size = chain_chunk_size, split_head_scoring = split_head_scoring, refit_execution = refit_execution, refit_auto_max_extra_fraction = refit_auto_max_extra_fraction, refit_moment_policy = refit_moment_policy, final_moment_policy = final_moment_policy, cuda_pls_parallel_folds = cuda_pls_parallel_folds, cuda_pls_many_batched = cuda_pls_many_batched, cuda_pls_min_device_features = cuda_pls_min_device_features))
 }
 
 #' @rdname n4m_estimator_role_constructors

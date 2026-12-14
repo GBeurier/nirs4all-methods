@@ -1364,7 +1364,9 @@ fn linear_ridge_grid_uses_only_the_supplied_training_trace() {
 fn preset_reproduces_the_explicit_option() {
     let ctx = Context::new().unwrap();
     let id = "preprocessing.signal_conversion.reflectance_from_references";
-    let x = [-0.5, 1.0, 2.0, 3.0, 9.0, 0.5, 1.25, 2.0, 2.75, 3.5, 1.2, 2.9, 3.4, 4.5, 1.0];
+    let x = [
+        -0.5, 1.0, 2.0, 3.0, 9.0, 0.5, 1.25, 2.0, 2.75, 3.5, 1.2, 2.9, 3.4, 4.5, 1.0,
+    ];
     let view = MatrixRef::row_major(&x, 3, 5).unwrap();
     let run = |name: &str, value: &str| {
         let mut params = Params::new(&ctx, id).unwrap();
@@ -1397,4 +1399,36 @@ fn crop_reports_zero_based_input_positions() {
     let positions = result.double_matrix("axis_positions").unwrap();
     assert_eq!((positions.rows, positions.cols), (1, 2));
     assert_eq!(positions.data, vec![1.0, 2.0]);
+}
+
+#[test]
+fn explicit_campaign_banks() {
+    let ctx = Context::new().unwrap();
+    let data = fixture();
+    let x = Dense::new(&data["x_train"]);
+    let y = Dense::new(&data["y_train"]);
+    for id in [
+        "aom_pop.aom_chain_screen_refit",
+        "aom_pop.aom_staged_chain_campaign",
+    ] {
+        let mut p = Params::new(&ctx, id).unwrap();
+        p.set("chain_offsets", &ParamValue::IntArray(vec![0, 1, 2]))
+            .unwrap();
+        p.set("op_kinds", &ParamValue::IntArray(vec![0, 7]))
+            .unwrap();
+        p.set("param_offsets", &ParamValue::IntArray(vec![0, 0, 1]))
+            .unwrap();
+        p.set("chain_params", &ParamValue::DoubleArray(vec![1.0]))
+            .unwrap();
+        if id.contains("staged") {
+            p.set("stage_offsets", &ParamValue::IntArray(vec![0, 1, 2]))
+                .unwrap();
+        }
+        let mut est = Estimator::new(&ctx, id, Some(&p)).unwrap();
+        est.fit(&ctx, &FitInputs::new(x.view()).y(y.view()))
+            .unwrap();
+        let result = est.fit_result().unwrap().unwrap();
+        assert_eq!(result.double_matrix("exact_scores").unwrap().cols, 5);
+        assert_eq!(est.predict(&ctx, x.view()).unwrap().rows, x.view().rows());
+    }
 }

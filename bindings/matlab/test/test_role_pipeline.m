@@ -15,6 +15,14 @@ if ~strcmp(extension, '.m') && exist('OCTAVE_VERSION', 'builtin')
 end
 X = [1 0 2; 0 1 -1; -1 0 1; 0 -1 1; 1 1 1; -1 -1 -2];
 Y = [2 1; 3 -1; -2 -1; -3 1; 5 0; -5 0];
+bank = struct('chain_offsets', [0 1 2], 'op_kinds', [0 7], 'param_offsets', [0 0 1], 'chain_params', 1);
+for campaign = {'aom_pop.aom_chain_screen_refit', 'aom_pop.aom_staged_chain_campaign'}
+    if strcmp(campaign{1}, 'aom_pop.aom_staged_chain_campaign'), bank.stage_offsets = [0 1 2]; end
+    fitted = n4m.RolePipeline({step(campaign{1}, bank)});
+    fitted.fit(X, Y(:,1));
+    assert(all(isfinite(fitted.predict(X))));
+    fitted.close();
+end
 featureNames = {'source:nir/first.column', 'source:nir/second', 'source:nir/third'};
 steps = {step('models.regularized.ridge', struct('alpha', 0, ...
     'center_x', true, 'scale_x', false, 'center_y', true))};

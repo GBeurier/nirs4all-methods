@@ -373,3 +373,13 @@ testthat::test_that("crop exposes zero-based input positions", {
   fit <- n4m_estimator_fit(n4m_crop(start = 1L, end = 3L), fx$x_train)
   testthat::expect_equal(as.numeric(n4m_fit_result(fit)$axis_positions), c(1, 2))
 })
+
+testthat::test_that("native AOM campaigns use explicit banks", {
+  fx <- estimator_roles_fixture
+  bank <- list(chain_offsets = 0:2, op_kinds = c(0, 7), param_offsets = c(0, 0, 1), chain_params = 1)
+  for (model in list(do.call(n4m_aom_chain_screen_refit, bank),
+                     do.call(n4m_aom_staged_chain_campaign, c(bank, list(stage_offsets = 0:2))))) {
+    fit <- n4m_estimator_fit(model, fx$x_train, fx$y_train)
+    testthat::expect_equal(NROW(predict(fit, fx$x_test)), nrow(fx$x_test))
+  }
+})

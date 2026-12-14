@@ -66,6 +66,7 @@ const classes = Object.values(n4m).filter(
     (c) => typeof c === "function" && c.prototype instanceof n4m.NativeEstimator);
 const byMethod = new Map(classes.map((c) => [new c().methodId, c]));
 const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
+    "aom_pop.aom_chain_screen_refit", "aom_pop.aom_staged_chain_campaign",
     "models.multiblock.mb_pls_standardized_simpls",
     "preprocessing.scaling.row_l2_normalize", "preprocessing.scaling.block_rms", "models.neural.multibranch_regressor",
     "preprocessing.signal_conversion.reflectance_from_references", "preprocessing.signal_conversion.from_kubelka_munk", "preprocessing.resampling.axis_unit_conversion",
@@ -346,4 +347,15 @@ try {
 } finally {
     affineModel.dispose();
     nonAffine.dispose();
+}
+
+const campaignBank = {chain_offsets: [0, 1, 2], op_kinds: [0, 7], param_offsets: [0, 0, 1], chain_params: [1]};
+for (const model of [new n4m.AomChainScreenRefit(campaignBank),
+    new n4m.AomStagedChainCampaign({...campaignBank, stage_offsets: [0, 1, 2]})]) {
+    try {
+        model.fit(xTrain, yTrain);
+        assert.equal(model.predict(xTrain).rows, xTrain.rows);
+    } finally {
+        model.dispose();
+    }
 }

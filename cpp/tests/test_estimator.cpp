@@ -183,7 +183,8 @@ void fill_required(int32_t index, n4m_params_t* params) {
             CHECK(n4m_params_set_int(params, pi.name, 10) == N4M_OK);
         } else if (std::strcmp(pi.name, "window_size") == 0) {
             CHECK(n4m_params_set_int(params, pi.name, 12) == N4M_OK);
-        } else if (std::strcmp(pi.name, "chain_offsets") == 0) {
+        } else if (std::strcmp(pi.name, "chain_offsets") == 0 ||
+                   std::strcmp(pi.name, "stage_offsets") == 0) {
             // AOM chains: identity, then a first-order detrend (chain_params {1}).
             const int64_t v[] = {0, 1, 2};
             CHECK(n4m_params_set_int_array(params, pi.name, v, 3) == N4M_OK);

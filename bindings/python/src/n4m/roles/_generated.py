@@ -188,6 +188,135 @@ class AomChainScores(NativeProcedure):
         self.pls_score_mode = pls_score_mode
 
 
+class AomChainScreenRefit(NativeRegressor):
+    """Native ``aom_pop.aom_chain_screen_refit`` (regressor)."""
+
+    _method_id = "aom_pop.aom_chain_screen_refit"
+    _param_types: ClassVar[dict[str, str]] = {
+        "chain_offsets": "int_array",
+        "op_kinds": "int_array",
+        "param_offsets": "int_array",
+        "chain_params": "double_array",
+        "cv": "int",
+        "ridge_lambdas": "double_array",
+        "pls_components": "int_array",
+        "heads": "enum",
+        "center_x": "bool",
+        "scale_x": "bool",
+        "center_y": "bool",
+        "scale_y": "bool",
+        "moment_policy": "enum",
+        "pls_score_mode": "enum",
+        "top_k": "int",
+        "refit_top_k": "int",
+        "refit_per_head_top_k": "int",
+        "final_rank": "int",
+        "chain_chunk_size": "int",
+        "split_head_scoring": "bool",
+        "refit_execution": "enum",
+        "refit_auto_max_extra_fraction": "double",
+        "refit_moment_policy": "enum",
+        "final_moment_policy": "enum",
+        "cuda_pls_parallel_folds": "bool",
+        "cuda_pls_many_batched": "bool",
+        "cuda_pls_min_device_features": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "heads": (
+            "ridge",
+            "pls",
+            "ridge_pls",
+        ),
+        "moment_policy": (
+            "auto",
+            "materialized",
+            "force",
+        ),
+        "pls_score_mode": (
+            "cv",
+            "gcv_proxy",
+        ),
+        "refit_execution": (
+            "auto",
+            "batched_score",
+            "union_batched_score",
+            "grouped_score",
+            "individual",
+        ),
+        "refit_moment_policy": (
+            "inherit",
+            "auto",
+            "materialized",
+            "force",
+        ),
+        "final_moment_policy": (
+            "inherit",
+            "auto",
+            "materialized",
+            "force",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        chain_offsets=None,
+        op_kinds=None,
+        param_offsets=None,
+        chain_params=(),
+        cv=5,
+        ridge_lambdas=(0.01, 0.1, 1, 10),
+        pls_components=(),
+        heads="ridge",
+        center_x=True,
+        scale_x=True,
+        center_y=True,
+        scale_y=True,
+        moment_policy="auto",
+        pls_score_mode="cv",
+        top_k=50,
+        refit_top_k=0,
+        refit_per_head_top_k=0,
+        final_rank=0,
+        chain_chunk_size=4096,
+        split_head_scoring=True,
+        refit_execution="auto",
+        refit_auto_max_extra_fraction=1,
+        refit_moment_policy="inherit",
+        final_moment_policy="inherit",
+        cuda_pls_parallel_folds=False,
+        cuda_pls_many_batched=False,
+        cuda_pls_min_device_features=1024,
+    ) -> None:
+        self.chain_offsets = chain_offsets
+        self.op_kinds = op_kinds
+        self.param_offsets = param_offsets
+        self.chain_params = chain_params
+        self.cv = cv
+        self.ridge_lambdas = ridge_lambdas
+        self.pls_components = pls_components
+        self.heads = heads
+        self.center_x = center_x
+        self.scale_x = scale_x
+        self.center_y = center_y
+        self.scale_y = scale_y
+        self.moment_policy = moment_policy
+        self.pls_score_mode = pls_score_mode
+        self.top_k = top_k
+        self.refit_top_k = refit_top_k
+        self.refit_per_head_top_k = refit_per_head_top_k
+        self.final_rank = final_rank
+        self.chain_chunk_size = chain_chunk_size
+        self.split_head_scoring = split_head_scoring
+        self.refit_execution = refit_execution
+        self.refit_auto_max_extra_fraction = refit_auto_max_extra_fraction
+        self.refit_moment_policy = refit_moment_policy
+        self.final_moment_policy = final_moment_policy
+        self.cuda_pls_parallel_folds = cuda_pls_parallel_folds
+        self.cuda_pls_many_batched = cuda_pls_many_batched
+        self.cuda_pls_min_device_features = cuda_pls_min_device_features
+
+
 class AOMChainSweep(NativeRegressor):
     """Native ``aom_pop.aom_chain_sweep`` (regressor)."""
 
@@ -407,6 +536,138 @@ class AOMRidgePLSSuperblock(NativeRegressor):
         self.cv = cv
         self.block_scaling = block_scaling
         self.center_x = center_x
+
+
+class AomStagedChainCampaign(NativeRegressor):
+    """Native ``aom_pop.aom_staged_chain_campaign`` (regressor)."""
+
+    _method_id = "aom_pop.aom_staged_chain_campaign"
+    _param_types: ClassVar[dict[str, str]] = {
+        "chain_offsets": "int_array",
+        "op_kinds": "int_array",
+        "param_offsets": "int_array",
+        "chain_params": "double_array",
+        "cv": "int",
+        "ridge_lambdas": "double_array",
+        "pls_components": "int_array",
+        "heads": "enum",
+        "center_x": "bool",
+        "scale_x": "bool",
+        "center_y": "bool",
+        "scale_y": "bool",
+        "moment_policy": "enum",
+        "stage_offsets": "int_array",
+        "pls_score_mode": "enum",
+        "top_k": "int",
+        "refit_top_k": "int",
+        "refit_per_head_top_k": "int",
+        "final_rank": "int",
+        "chain_chunk_size": "int",
+        "split_head_scoring": "bool",
+        "refit_execution": "enum",
+        "refit_auto_max_extra_fraction": "double",
+        "refit_moment_policy": "enum",
+        "final_moment_policy": "enum",
+        "cuda_pls_parallel_folds": "bool",
+        "cuda_pls_many_batched": "bool",
+        "cuda_pls_min_device_features": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "heads": (
+            "ridge",
+            "pls",
+            "ridge_pls",
+        ),
+        "moment_policy": (
+            "auto",
+            "materialized",
+            "force",
+        ),
+        "pls_score_mode": (
+            "cv",
+            "gcv_proxy",
+        ),
+        "refit_execution": (
+            "auto",
+            "batched_score",
+            "union_batched_score",
+            "grouped_score",
+            "individual",
+        ),
+        "refit_moment_policy": (
+            "inherit",
+            "auto",
+            "materialized",
+            "force",
+        ),
+        "final_moment_policy": (
+            "inherit",
+            "auto",
+            "materialized",
+            "force",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        chain_offsets=None,
+        op_kinds=None,
+        param_offsets=None,
+        chain_params=(),
+        cv=5,
+        ridge_lambdas=(0.01, 0.1, 1, 10),
+        pls_components=(),
+        heads="ridge",
+        center_x=True,
+        scale_x=True,
+        center_y=True,
+        scale_y=True,
+        moment_policy="auto",
+        stage_offsets=None,
+        pls_score_mode="cv",
+        top_k=50,
+        refit_top_k=0,
+        refit_per_head_top_k=10,
+        final_rank=0,
+        chain_chunk_size=4096,
+        split_head_scoring=True,
+        refit_execution="auto",
+        refit_auto_max_extra_fraction=1,
+        refit_moment_policy="inherit",
+        final_moment_policy="inherit",
+        cuda_pls_parallel_folds=False,
+        cuda_pls_many_batched=False,
+        cuda_pls_min_device_features=1024,
+    ) -> None:
+        self.chain_offsets = chain_offsets
+        self.op_kinds = op_kinds
+        self.param_offsets = param_offsets
+        self.chain_params = chain_params
+        self.cv = cv
+        self.ridge_lambdas = ridge_lambdas
+        self.pls_components = pls_components
+        self.heads = heads
+        self.center_x = center_x
+        self.scale_x = scale_x
+        self.center_y = center_y
+        self.scale_y = scale_y
+        self.moment_policy = moment_policy
+        self.stage_offsets = stage_offsets
+        self.pls_score_mode = pls_score_mode
+        self.top_k = top_k
+        self.refit_top_k = refit_top_k
+        self.refit_per_head_top_k = refit_per_head_top_k
+        self.final_rank = final_rank
+        self.chain_chunk_size = chain_chunk_size
+        self.split_head_scoring = split_head_scoring
+        self.refit_execution = refit_execution
+        self.refit_auto_max_extra_fraction = refit_auto_max_extra_fraction
+        self.refit_moment_policy = refit_moment_policy
+        self.final_moment_policy = final_moment_policy
+        self.cuda_pls_parallel_folds = cuda_pls_parallel_folds
+        self.cuda_pls_many_batched = cuda_pls_many_batched
+        self.cuda_pls_min_device_features = cuda_pls_min_device_features
 
 
 class AOMSweep(NativeRegressor):
@@ -8200,6 +8461,8 @@ __all__ = [
     "AdjustedRandIndex",
     "AirPLS",
     "AomChainScores",
+    "AomChainScreenRefit",
+    "AomStagedChainCampaign",
     "ApproximatePress",
     "ArPLS",
     "AreaNormalization",

@@ -11,7 +11,11 @@
 // arguments and frame the state.
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <map>
+#include <set>
+#include <tuple>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -231,6 +235,276 @@ n4m_status_t fit_aom_chain_sweep(n4m_context_t* ctx, n4m_config_t* cfg, const Pa
         size_of(ops.offsets), data_or_null(ops.values), size_of(ops.values),
         data_or_null(g.lambdas), size_of(g.lambdas), data_or_null(g.components),
         size_of(g.components), g.heads, out);
+}
+
+// A campaign uses one validation plan throughout. Screen scores (possibly
+// proxy) only admit candidates; only exact held-out scores choose the fit.
+using Chain = std::vector<std::pair<int32_t, std::vector<double>>>;
+
+struct CampaignBank {
+    std::vector<int32_t> offsets{0};
+    Operators ops{{}, {0}, {}};
+
+    void append(const Chain& chain) {
+        for (const auto& [kind, values] : chain) {
+            ops.kinds.push_back(kind);
+            ops.values.insert(ops.values.end(), values.begin(), values.end());
+            ops.offsets.push_back(to_i32(size_of(ops.values)));
+        }
+        offsets.push_back(to_i32(size_of(ops.kinds)));
+    }
+};
+
+struct Candidate {
+    int32_t chain, head, stage, local;
+    double param, score;
+    int32_t canonical;
+    auto key() const { return std::make_tuple(canonical, head, param); }
+};
+
+bool partition(const std::vector<int32_t>& offsets, int64_t end, bool empty_ok = false) {
+    return offsets.size() >= 2 && offsets.front() == 0 && offsets.back() == end &&
+           std::adjacent_find(offsets.begin(), offsets.end(), [=](int32_t a, int32_t b) {
+               return empty_ok ? a > b : a >= b;
+           }) == offsets.end();
+}
+
+template <bool Staged>
+n4m_status_t fit_campaign(n4m_context_t* ctx, n4m_config_t* cfg, const Params& params,
+                           const FitInputs& in, n4m_method_result_t** out) {
+    Grid grid;
+    auto st = sweep_grid(ctx, params, grid);
+    if (st == N4M_OK) st = set_moment_policy(params, cfg);
+    if (st == N4M_OK) st = n4m_config_set_aom_score_only(cfg, 1);
+    if (st == N4M_OK) st = n4m_config_set_aom_pls_score_mode(
+        cfg, static_cast<n4m_aom_pls_score_mode_t>(params.get_int("pls_score_mode")));
+    if (st != N4M_OK) return st;
+    st = n4m_config_set_cuda_pls_parallel_folds(cfg, params.get_bool("cuda_pls_parallel_folds"));
+    if (st == N4M_OK)
+        st = n4m_config_set_cuda_pls_many_batched(cfg, params.get_bool("cuda_pls_many_batched"));
+    if (st == N4M_OK)
+        st = n4m_config_set_cuda_pls_min_device_features(
+            cfg, to_i32(params.get_int("cuda_pls_min_device_features")));
+    if (st != N4M_OK) return st;
+    const auto folds = folds_of(params, in);
+    const auto offsets = i32s(params.get_ints("chain_offsets"));
+    const auto ops = operators_of(params, "chain_params");
+    const auto stages = Staged ? i32s(params.get_ints("stage_offsets"))
+                               : std::vector<int32_t>{0, to_i32(size_of(offsets) - 1)};
+    if (!partition(stages, size_of(offsets) - 1) || !partition(offsets, size_of(ops.kinds)) ||
+        ops.offsets.size() != ops.kinds.size() + 1 ||
+        !partition(ops.offsets, size_of(ops.values), true)) {
+        set_error(ctx, "invalid AOM stage, chain or parameter offsets");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    std::vector<Chain> chains;
+    std::map<Chain, int32_t> canonical;
+    std::vector<int32_t> ids;
+    for (size_t i = 1; i < offsets.size(); ++i) {
+        Chain chain;
+        for (auto op = offsets[i - 1]; op < offsets[i]; ++op) {
+            chain.emplace_back(ops.kinds[static_cast<size_t>(op)], std::vector<double>(
+                ops.values.begin() + ops.offsets[static_cast<size_t>(op)], ops.values.begin() + ops.offsets[static_cast<size_t>(op + 1)]));
+        }
+        ids.push_back(canonical.emplace(chain, to_i32(size_of(chains))).first->second);
+        chains.push_back(std::move(chain));
+    }
+
+    std::map<std::string, double> counters;
+    auto score = [&](const CampaignBank& bank, const Grid& g, const std::string& phase,
+                     ResultPtr& result) {
+        const auto& op = bank.ops;
+        n4m_method_result_t* raw = nullptr;
+        const auto status = n4m_model_selection_aom_chain_sweep_run(
+            ctx, cfg, in.X, in.Y, folds.cv, data_or_null(folds.ids), size_of(folds.ids),
+            bank.offsets.data(), size_of(bank.offsets), op.kinds.data(), size_of(op.kinds),
+            op.offsets.data(), size_of(op.offsets), data_or_null(op.values), size_of(op.values),
+            data_or_null(g.lambdas), size_of(g.lambdas), data_or_null(g.components),
+            size_of(g.components), g.heads, &raw);
+        result.reset(raw);
+        if (status == N4M_OK) {
+            for (const auto& [key, value] : result->scalars)
+                if (key.rfind("n_", 0) == 0) counters[phase + key] += value;
+        }
+        return status;
+    };
+
+    using Rows = std::vector<Candidate>;
+    // Global and per-head lists are trimmed independently in every stage.
+    std::array<Rows, 3> merged;
+    const auto top = params.get_int("top_k");
+    const auto chunk = params.get_int("chain_chunk_size");
+    const bool split = params.get_bool("split_head_scoring") && grid.heads == 3;
+    std::vector<double> screen;
+    for (int32_t s = 0; s + 1 < size_of(stages); ++s) {
+        std::array<Rows, 3> stage;
+        for (int32_t start = stages[static_cast<size_t>(s)]; start < stages[static_cast<size_t>(s + 1)];) {
+            const auto stop = start + std::min<int64_t>(chunk, stages[static_cast<size_t>(s + 1)] - start);
+            CampaignBank bank;
+            for (auto i = start; i < stop; ++i) bank.append(chains[static_cast<size_t>(i)]);
+            if (split) ++counters["screen_n_split_head_chunks"];
+            for (int pass = 0; pass < (split ? 2 : 1); ++pass) {
+                Grid g = grid;
+                if (split) g.heads = 1 << pass;
+                ResultPtr result;
+                st = score(bank, g, "screen_", result);
+                if (st != N4M_OK) return st;
+                ++counters["screen_n_chunk_score_calls"];
+                const auto& a = result->double_arrays.at("candidate_scores");
+                for (size_t i = 0; i < a.size(); i += 5) {
+                    const auto id = start + static_cast<int32_t>(a[i + 1]);
+                    const auto head = static_cast<int32_t>(a[i + 2]);
+                    const Candidate c{id, head, s, id - stages[static_cast<size_t>(s)], a[i + 3], a[i + 4], ids[static_cast<size_t>(id)]};
+                    screen.insert(screen.end(), {double(s), double(id), double(head), c.param, c.score});
+                    if (std::isfinite(c.score)) {
+                        stage[0].push_back(c);
+                        stage[static_cast<size_t>(head + 1)].push_back(c);
+                    }
+                }
+            }
+            start = static_cast<int32_t>(stop);
+        }
+        for (size_t h = 0; h < stage.size(); ++h) {
+            auto& rows = stage[static_cast<size_t>(h)];
+            std::stable_sort(rows.begin(), rows.end(), [](const Candidate& a, const Candidate& b) {
+                return a.score < b.score;
+            });
+            rows.resize(static_cast<size_t>(std::min(size_of(rows), top)));
+            merged[static_cast<size_t>(h)].insert(merged[static_cast<size_t>(h)].end(), rows.begin(), rows.end());
+        }
+    }
+    const auto keep = params.get_int("refit_top_k");
+    const auto per_head = params.get_int("refit_per_head_top_k");
+    using Key = decltype(Candidate{}.key());
+    std::set<Key> seen;
+    Rows retained;
+    for (int h : {0, 2, 1}) {  // global, then heads in lexical order (pls, ridge)
+        auto& rows = merged[static_cast<size_t>(h)];
+        if (Staged) {
+            std::stable_sort(rows.begin(), rows.end(), [](const Candidate& a, const Candidate& b) {
+                return std::make_tuple(a.score, a.local, -a.head, a.param) <
+                       std::make_tuple(b.score, b.local, -b.head, b.param);
+            });
+            std::set<Key> distinct;
+            rows.erase(std::remove_if(rows.begin(), rows.end(), [&](const Candidate& c) {
+                return !distinct.insert(c.key()).second;
+            }), rows.end());
+        }
+        if (!h) counters["n_merged_global_candidates"] = static_cast<double>(rows.size());
+        const auto n = std::min(size_of(rows), h ? per_head : (keep ? keep : top));
+        counters[h ? "n_refit_per_head_candidates" : "n_refit_global_candidates"] += static_cast<double>(n);
+        for (int64_t j = 0; j < n; ++j) {
+            if (seen.insert(rows[static_cast<size_t>(j)].key()).second) {
+                retained.push_back(rows[static_cast<size_t>(j)]);
+                if (h) ++counters["n_refit_per_head_extra_candidates"];
+            }
+        }
+    }
+    const auto rank = params.get_int("final_rank");
+    if (rank >= size_of(retained)) {
+        set_error(ctx, "final_rank is outside the available finite refit rows");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+
+    // Batch identical parameter grids. A head-wide union may score extra
+    // cells for efficiency; these never enter the retained set.
+    st = n4m_config_set_aom_pls_score_mode(cfg, static_cast<n4m_aom_pls_score_mode_t>(0));
+    auto policy = [&](const char* name) {
+        const auto value = params.get_int(name);
+        return value == 0 ? N4M_OK : n4m_config_set_aom_moment_policy(
+            cfg, static_cast<n4m_aom_moment_policy_t>(value - 1));
+    };
+    if (st == N4M_OK) st = policy("refit_moment_policy");
+    if (st != N4M_OK) return st;
+    using Signature = std::set<double>;
+    std::map<std::pair<int, int>, Signature> by_chain;
+    std::map<int, Signature> by_head;
+    for (const auto& c : retained) {
+        by_chain[{c.head, c.canonical}].insert(c.param);
+        by_head[c.head].insert(c.param);
+    }
+    using Batch = std::tuple<int, Signature, int>;
+    std::map<Batch, std::vector<int>> batches;
+    size_t union_size = 0;
+    for (const auto& [key, values] : by_chain) {
+        batches[{key.first, values, 0}].push_back(key.second);
+        union_size += by_head[key.first].size();
+    }
+    auto mode = params.get_int("refit_execution");
+    if (mode == 0) {
+        const auto budget = params.get_double("refit_auto_max_extra_fraction") * static_cast<double>(retained.size());
+        mode = by_head.size() < batches.size() && static_cast<double>(union_size - retained.size()) <= budget ? 2 : 1;
+    }
+    if (mode != 1) {
+        batches.clear();
+        if (mode == 4) {
+            for (const auto& c : retained)
+                batches[{c.head, {c.param}, c.canonical}].push_back(c.canonical);
+        } else {
+            for (const auto& [key, values] : by_chain)
+                batches[{key.first, mode == 2 ? by_head[key.first] : values, mode == 3 ? key.second : 0}]
+                    .push_back(key.second);
+        }
+    }
+    std::map<Key, double> scores;
+    for (const auto& [batch, indices] : batches) {
+        CampaignBank bank;
+        for (auto id : indices) bank.append(chains[static_cast<size_t>(id)]);
+        Grid g;
+        g.heads = 1 << std::get<0>(batch);
+        for (auto value : std::get<1>(batch)) {
+            if (g.heads == 1) g.lambdas.push_back(value);
+            else g.components.push_back(static_cast<int32_t>(value));
+        }
+        ResultPtr result;
+        st = score(bank, g, "refit_", result);
+        if (st != N4M_OK) return st;
+        const auto& a = result->double_arrays.at("candidate_scores");
+        for (size_t i = 0; i < a.size(); i += 5)
+            scores[{indices[static_cast<size_t>(a[i + 1])], std::get<0>(batch), a[i + 3]}] = a[i + 4];
+    }
+    std::vector<double> exact;
+    std::vector<size_t> order;
+    for (size_t i = 0; i < retained.size(); ++i) {
+        auto& c = retained[i];
+        c.score = scores.at(c.key());
+        exact.insert(exact.end(), {double(c.stage), double(c.chain), double(c.head), c.param, c.score});
+        if (std::isfinite(c.score)) order.push_back(i);
+    }
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        return retained[a].score < retained[b].score;
+    });
+    if (rank >= size_of(order)) {
+        set_error(ctx, "not enough finite exact CV scores for final_rank");
+        return N4M_ERR_NUMERICAL_FAILURE;
+    }
+    const auto& best = retained[order[static_cast<size_t>(rank)]];
+    CampaignBank final_bank;
+    final_bank.append(chains[static_cast<size_t>(best.chain)]);
+    const auto& op = final_bank.ops;
+    st = n4m_config_set_aom_score_only(cfg, 0);
+    if (st == N4M_OK) st = policy("final_moment_policy");
+    if (st != N4M_OK) return st;
+    n4m_method_result_t* raw = nullptr;
+    st = n4m_model_selection_aom_chain_fixed_fit_run(
+        ctx, cfg, in.X, in.Y, final_bank.offsets.data(), 2, op.kinds.data(), size_of(op.kinds),
+        op.offsets.data(), size_of(op.offsets), data_or_null(op.values), size_of(op.values),
+        best.head, best.param, &raw);
+    ResultPtr result(raw);
+    if (st != N4M_OK) return st;
+    const auto rows = size_of(screen) / 5;
+    result->set_double_matrix("screen_scores", std::move(screen), rows, 5);
+    result->set_double_matrix("exact_scores", std::move(exact), size_of(retained), 5);
+    result->set_scalar("selected_source_index", static_cast<double>(order[static_cast<size_t>(rank)]));
+    result->set_scalar("selected_bank_chain", best.chain);
+    result->set_scalar("selected_stage", best.stage);
+    result->set_scalar("selected_cv_rmse", best.score);
+    result->double_arrays.at("candidate_scores").back() = best.score;
+    result->set_scalar("refit_execution", static_cast<double>(mode));
+    result->set_scalar("n_refit_groups", static_cast<double>(batches.size()));
+    for (const auto& [key, value] : counters) result->set_scalar(key, value);
+    *out = result.release();
+    return N4M_OK;
 }
 
 // One chain (the operator list) with one head and parameter, fitted on every
@@ -976,6 +1250,14 @@ class AomPreprocessingAdapter final : public Adapter {
 
 std::unique_ptr<Adapter> make_aom_sweep(const MethodSpec&) {
     return input_affine(fit_aom_sweep, "intercept");
+}
+
+std::unique_ptr<Adapter> make_aom_chain_screen_refit(const MethodSpec&) {
+    return input_affine(fit_campaign<false>, "intercept");
+}
+
+std::unique_ptr<Adapter> make_aom_staged_chain_campaign(const MethodSpec&) {
+    return input_affine(fit_campaign<true>, "intercept");
 }
 
 std::unique_ptr<Adapter> make_aom_chain_sweep(const MethodSpec&) {

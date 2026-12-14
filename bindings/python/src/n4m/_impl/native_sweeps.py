@@ -108,6 +108,9 @@ class _NativeLinearResultRegressor(RegressorMixin, BaseEstimator):
         X_arr = _as_X(X)
         y_arr, y_was_1d = _as_y(y, X_arr.shape[0])
         result = self._fit_native_result(X_arr, y_arr)
+        return self._adopt_result(X, X_arr, y_was_1d, result)
+
+    def _adopt_result(self, X, X_arr, y_was_1d, result):
         coef = np.asarray(result[self._result_coef_key], dtype=np.float64)
         intercept = np.asarray(result["intercept"], dtype=np.float64).reshape(-1)
         if coef.ndim != 2 or coef.shape[0] != X_arr.shape[1]:
@@ -1699,11 +1702,296 @@ class NativeAOMFixedCandidateRegressor(_NativeLinearResultRegressor):
         return report
 
 
+def _campaign_role_fit(est, X, y, staged):
+    """Expand named banks, fit native roles and present the retained diagnostics."""
+    from ..roles import AomChainScreenRefit, AomStagedChainCampaign
+
+    x = _as_X(X)
+    target, vector = _as_y(y, len(x))
+    defaults = vars(est)
+    specs = (
+        _native._normalize_staged_chain_stages(
+            est.stages, plan=est.plan, defaults=defaults
+        )
+        if staged
+        else [dict(defaults, name=est.profile)]
+    )
+    checkpoint = est.checkpoint_dir if staged else est.checkpoint_path
+    if checkpoint is not None or est.max_chunks_per_run is not None:
+        raise ValueError(
+            "use the Python campaign function for incremental checkpoint/resume"
+        )
+    chains, offsets = [], [0]
+    for stage in specs:
+        if (
+            tuple(stage["heads"]) != tuple(est.heads)
+            or not np.array_equal(stage["ridge_lambdas"], est.ridge_lambdas)
+            or not np.array_equal(stage["pls_components"], est.pls_components)
+            or any(
+                stage[k] != defaults[k]
+                for k in (
+                    "top_k",
+                    "moment_policy",
+                    "pls_score_mode",
+                    "split_head_scoring",
+                )
+            )
+        ):
+            raise ValueError(
+                "heterogeneous stage grids require aom_staged_chain_campaign"
+            )
+        if not staged and est.chains is not None:
+            bank = [_native._canonicalize_aom_chain(c) for c in est.chains][
+                : est.max_chains
+            ]
+        else:
+            bank = _native.build_aom_strict_chain_grid(
+                stage["profile"],
+                families=stage["families"],
+                templates=stage["templates"],
+                max_chains=stage["max_chains"],
+            )
+        order = _native._normalize_aom_chain_ordering(stage["chain_ordering"])
+        chains.extend(
+            chain for _, chain in _native._ordered_aom_chain_records(bank, order)
+        )
+        offsets.append(len(chains))
+    params = dict(
+        zip(
+            ("chain_offsets", "op_kinds", "param_offsets", "chain_params"),
+            (v.tolist() for v in _native._flatten_aom_chains(chains)),
+            strict=True,
+        )
+    )
+    for key in (
+        "cv",
+        "ridge_lambdas",
+        "pls_components",
+        "center_x",
+        "center_y",
+        "scale_y",
+        "chain_chunk_size",
+        "top_k",
+        "refit_top_k",
+        "final_rank",
+        "refit_execution",
+        "refit_auto_max_extra_fraction",
+        "cuda_pls_parallel_folds",
+        "cuda_pls_min_device_features",
+        "cuda_pls_many_batched",
+    ):
+        if defaults[key] is not None:
+            params[key] = defaults[key]
+    for k in ("refit_top_k", "refit_per_head_top_k"):
+        if defaults[k] is not None and defaults[k] < 1:
+            raise ValueError(f"{k} must be positive when provided")
+    for key in ("moment_policy", "refit_moment_policy", "final_moment_policy"):
+        if defaults[key] is not None:
+            params[key] = ("auto", "materialized", "force")[
+                _native._AOM_MOMENT_POLICIES[defaults[key]]
+            ]
+    params["heads"] = ("ridge", "pls", "ridge_pls")[
+        _native._sweep_heads_mask(est.heads) - 1
+    ]
+    params["pls_score_mode"] = _native._aom_pls_score_mode_name(est.pls_score_mode)
+    split = _native._normalize_aom_split_head_scoring(est.split_head_scoring)
+    if split == "force" and params["heads"] != "ridge_pls":
+        raise ValueError("split_head_scoring='force' requires both heads")
+    params["split_head_scoring"] = split != "off"
+    params["refit_per_head_top_k"] = est.refit_per_head_top_k or 0
+    scales = [est.scale_x]
+    if staged:
+        params["stage_offsets"] = offsets
+        if est.scale_x_values is not None:
+            scales = _native._normalize_optional_bool_grid(
+                est.scale_x_values, "scale_x_values"
+            )
+    cls = AomStagedChainCampaign if staged else AomChainScreenRefit
+    fits = []
+    for scale in scales:
+        role = cls(**params, scale_x=True if scale is None else scale)
+        role.fit(x, target, fold_ids=est.fold_ids)
+        result = role.fit_result_
+        fits.append((np.nanmin(result["exact_scores"][:, 4]), role, result, scale))
+    config = min(range(len(fits)), key=lambda i: fits[i][0])
+    _, est.role_, result, scale = fits[config]
+    screen, refit = {}, {}
+    for key, value in result.items():
+        for prefix, section in (("screen_", screen), ("refit_", refit)):
+            if key.startswith(prefix + "n_"):
+                section[key[len(prefix) :]] = int(value)
+
+    def decode(scores):
+        return [
+            dict(
+                chain=chains[int(i)],
+                chain_id=int(i),
+                head=_native._sweep_head_name(int(h)),
+                head_id=int(h),
+                param=float(p),
+                cv_rmse=float(rmse),
+                campaign_stage=specs[int(s)]["name"],
+            )
+            for s, i, h, p, rmse in scores
+        ]
+
+    rows = decode(result["screen_scores"])
+    scores = {(r["chain_id"], r["head_id"], r["param"]): r["cv_rmse"] for r in rows}
+    rows.sort(key=lambda r: r["cv_rmse"])
+    screen.update(
+        top_k=est.top_k,
+        n_chains=len(chains),
+        top_candidates=rows[: est.top_k],
+        pls_score_mode=params["pls_score_mode"],
+        top_candidates_by_head={
+            h: [r for r in rows if r["head"] == h][: est.top_k] for h in est.heads
+        },
+    )
+    exact = decode(result["exact_scores"])
+    for i, row in enumerate(exact):
+        proxy = scores[row["chain_id"], row["head_id"], row["param"]]
+        row.update(
+            source_index=i,
+            refit_cv_rmse=row["cv_rmse"],
+            screen_cv_rmse=proxy,
+            cv_rmse=proxy,
+        )
+    selected = exact[int(result["selected_source_index"])]
+    if est.refit_sort_by is not None:
+        exact.sort(key=lambda row: row[est.refit_sort_by])
+    mode = (
+        "auto",
+        "batched_score",
+        "union_batched_score",
+        "grouped_score",
+        "individual",
+    )[int(result["refit_execution"])]
+    refit.update(
+        rows=exact,
+        n_refit_groups=int(result["n_refit_groups"]),
+        n_refit_scored_candidates=refit["n_candidates"],
+        n_refit_extra_scored_candidates=refit["n_candidates"] - len(exact),
+        n_candidates=len(exact),
+    )
+    retention = {k: int(v) for k, v in result.items() if k.startswith("n_refit_")}
+    retention.update(
+        refit_top_k=est.refit_top_k or est.top_k,
+        refit_per_head_top_k=est.refit_per_head_top_k,
+        n_refit_union_candidates=len(exact),
+    )
+    report = dict(
+        report_schema="n4m.aom_staged_chain_campaign.v1"
+        if staged
+        else "n4m.aom_chain_screen_refit_campaign.v1",
+        screen=screen,
+        refit=refit,
+        rows=exact,
+        best=min(exact, key=lambda row: row["refit_cv_rmse"]),
+        complete=True,
+        screen_complete=True,
+        refit_complete=True,
+        audit=None,
+        selection_uses_test_set=False,
+        selection_metric="refit_cv_rmse",
+        selection_policy="exact_cv_refit_train_only",
+        n_screen_candidates=len(rows),
+        n_screen_top_candidates=len(screen["top_candidates"]),
+        n_refit_candidates=len(exact),
+        retention=retention,
+        **retention,
+        pls_score_mode=params["pls_score_mode"],
+        refit_pls_score_mode="cv",
+        refit_execution=mode,
+        refit_execution_requested=est.refit_execution,
+        refit_auto_max_extra_fraction=est.refit_auto_max_extra_fraction,
+        refit_execution_auto_reason=(
+            "union_reduces_native_groups_within_extra_budget"
+            if mode == "union_batched_score"
+            else "batched_preserves_parameter_signatures"
+        )
+        if est.refit_execution == "auto"
+        else None,
+        chain_ordering=est.chain_ordering,
+        split_head_scoring=split,
+        scale_x=scale,
+        n_split_head_chunks=screen.get("n_split_head_chunks", 0),
+        n_chunk_score_calls=screen["n_chunk_score_calls"],
+        cuda_pls_parallel_folds=est.cuda_pls_parallel_folds,
+        cuda_pls_min_device_features=est.cuda_pls_min_device_features,
+        cuda_pls_many_batched=est.cuda_pls_many_batched,
+        backend_min_cuda_product=est.backend_min_cuda_product,
+        moment_backend_recommendations=_native._aom_campaign_backend_recommendations(
+            n_samples=len(x),
+            n_features=x.shape[1],
+            heads=est.heads,
+            cuda_available=est.backend_cuda_available,
+            backend_min_cuda_product=est.backend_min_cuda_product,
+            cuda_pls_min_device_features=est.cuda_pls_min_device_features,
+            cuda_pls_many_batched=est.cuda_pls_many_batched,
+        ),
+        refit_moment_policy=est.moment_policy
+        if est.refit_moment_policy is None
+        else est.refit_moment_policy,
+    )
+    if staged:
+        report.update(
+            plan=est.plan,
+            n_stages=len(specs),
+            stages=[dict(name=s["name"], profile=s["profile"]) for s in specs],
+            n_screen_candidates_total=len(rows),
+            n_merged_global_candidates=int(result["n_merged_global_candidates"]),
+            selected_model_config=dict(model_config_id=config, scale_x=scale),
+        )
+        for phase, entries in (("screen", screen), ("refit", refit)):
+            for k, v in entries.items():
+                if k.startswith("n_"):
+                    report["n_" + phase + "_" + k[2:]] = v
+        if est.return_stage_screens:
+            report["stage_screens"] = [
+                dict(
+                    top_candidates=[
+                        r for r in rows if r["campaign_stage"] == s["name"]
+                    ][: est.top_k]
+                )
+                for s in specs
+            ]
+        if est.impact:
+            report["impact"] = _native.aom_candidate_preprocessing_impact(
+                exact,
+                score_key="refit_cv_rmse",
+                top_k=est.impact_top_k,
+                higher_is_better=False,
+            )
+        if est.rank_diagnostics and len(exact) >= 2:
+            report["rank_diagnostics"] = _native.aom_candidate_rank_diagnostics(
+                exact, screen_score_key="screen_cv_rmse", eval_score_key="refit_cv_rmse"
+            )
+    final_policy = (
+        est.final_moment_policy
+        if est.final_moment_policy is not None
+        else report["refit_moment_policy"]
+    )
+    model = NativeAOMFixedCandidateRegressor.from_candidate(
+        selected,
+        cv=est.cv,
+        fold_ids=est.fold_ids,
+        center_x=est.center_x,
+        scale_x=scale,
+        center_y=est.center_y,
+        scale_y=est.scale_y,
+        moment_policy=final_policy,
+        fit_mode="final_only",
+        precomputed_cv_rmse=selected["refit_cv_rmse"],
+    )
+    model._adopt_result(X, x, vector, result)
+    return report, selected, model, scale
+
+
 class NativeAOMScreenRefitRegressor(RegressorMixin, BaseEstimator):
     """Two-pass AOM preprocessing screen with exact-CV candidate reuse.
 
-    The estimator runs ``aom_chain_screen_refit_campaign`` during ``fit`` and
-    then fits one verified candidate through ``NativeAOMFixedCandidateRegressor``.
+    The native screen-refit role selects by exact CV and fits the final model.
+    Use the Python campaign function for checkpoint and resume requests.
     This keeps the broad screen and exact refit reports inspectable while
     exposing a normal sklearn-style reusable linear model for ``predict``.
 
@@ -1804,78 +2092,7 @@ class NativeAOMScreenRefitRegressor(RegressorMixin, BaseEstimator):
         self.refit_auto_max_extra_fraction = float(refit_auto_max_extra_fraction)
 
     def fit(self, X, y):
-        X_arr = _as_X(X)
-        y_arr, _ = _as_y(y, X_arr.shape[0])
-        report = _native.aom_chain_screen_refit_campaign(
-            X_arr,
-            y_arr,
-            chains=self.chains,
-            profile=self.profile,
-            families=self.families,
-            templates=self.templates,
-            max_chains=self.max_chains,
-            chain_chunk_size=self.chain_chunk_size,
-            top_k=self.top_k,
-            refit_top_k=self.refit_top_k,
-            refit_per_head_top_k=self.refit_per_head_top_k,
-            cv=self.cv,
-            fold_ids=self.fold_ids,
-            ridge_lambdas=tuple(float(v) for v in self.ridge_lambdas),
-            pls_components=(
-                None if self.pls_components is None
-                else tuple(int(v) for v in self.pls_components)
-            ),
-            heads=tuple(self.heads),
-            center_x=self.center_x,
-            scale_x=self.scale_x,
-            center_y=self.center_y,
-            scale_y=self.scale_y,
-            moment_policy=self.moment_policy,
-            refit_moment_policy=self.refit_moment_policy,
-            pls_score_mode=self.pls_score_mode,
-            chain_ordering=self.chain_ordering,
-            split_head_scoring=self.split_head_scoring,
-            checkpoint_path=self.checkpoint_path,
-            resume=self.resume,
-            max_chunks_per_run=self.max_chunks_per_run,
-            backend_cuda_available=self.backend_cuda_available,
-            backend_min_cuda_product=self.backend_min_cuda_product,
-            cuda_pls_parallel_folds=self.cuda_pls_parallel_folds,
-            cuda_pls_min_device_features=self.cuda_pls_min_device_features,
-            cuda_pls_many_batched=self.cuda_pls_many_batched,
-            refit_sort_by=self.refit_sort_by,
-            refit_execution=self.refit_execution,
-            refit_auto_max_extra_fraction=self.refit_auto_max_extra_fraction,
-        )
-
-        ordered_rows = sorted(
-            list(report["rows"]),
-            key=lambda row: (
-                float(row.get("refit_cv_rmse", np.inf)),
-                int(row.get("source_index", 0)),
-            ),
-        )
-        selected_row = ordered_rows[self.final_rank]
-        final_policy = self.final_moment_policy
-        if final_policy is None:
-            final_policy = (
-                self.refit_moment_policy
-                if self.refit_moment_policy is not None
-                else self.moment_policy
-            )
-        selected_model = NativeAOMFixedCandidateRegressor.from_candidate(
-            selected_row,
-            cv=self.cv,
-            fold_ids=self.fold_ids,
-            center_x=self.center_x,
-            scale_x=self.scale_x,
-            center_y=self.center_y,
-            scale_y=self.scale_y,
-            moment_policy=final_policy,
-            cuda_pls_min_device_features=self.cuda_pls_min_device_features,
-            fit_mode="final_only",
-            precomputed_cv_rmse=float(selected_row["refit_cv_rmse"]),
-        ).fit(X_arr, y)
+        report, selected_row, selected_model, final_scale_x = _campaign_role_fit(self, X, y, False)
 
         self.campaign_report_ = report
         self.screen_report_ = report["screen"]
@@ -2252,99 +2469,7 @@ class NativeAOMStagedChainCampaignRegressor(RegressorMixin, BaseEstimator):
         self.return_stage_screens = bool(return_stage_screens)
 
     def fit(self, X, y):
-        X_arr = _as_X(X)
-        y_arr, _ = _as_y(y, X_arr.shape[0])
-        report = _native.aom_staged_chain_campaign(
-            X_arr,
-            y_arr,
-            stages=self.stages,
-            plan=self.plan,
-            cv=self.cv,
-            fold_ids=self.fold_ids,
-            ridge_lambdas=tuple(float(v) for v in self.ridge_lambdas),
-            pls_components=(
-                None if self.pls_components is None
-                else tuple(int(v) for v in self.pls_components)
-            ),
-            heads=tuple(self.heads),
-            top_k=self.top_k,
-            refit_top_k=self.refit_top_k,
-            refit_per_head_top_k=self.refit_per_head_top_k,
-            families=self.families,
-            templates=self.templates,
-            max_chains=self.max_chains,
-            chain_chunk_size=self.chain_chunk_size,
-            checkpoint_dir=self.checkpoint_dir,
-            resume=self.resume,
-            max_chunks_per_run=self.max_chunks_per_run,
-            center_x=self.center_x,
-            scale_x=self.scale_x,
-            scale_x_values=(
-                None if self.scale_x_values is None
-                else tuple(None if value is None else bool(value) for value in self.scale_x_values)
-            ),
-            center_y=self.center_y,
-            scale_y=self.scale_y,
-            moment_policy=self.moment_policy,
-            refit_moment_policy=self.refit_moment_policy,
-            pls_score_mode=self.pls_score_mode,
-            chain_ordering=self.chain_ordering,
-            split_head_scoring=self.split_head_scoring,
-            backend_cuda_available=self.backend_cuda_available,
-            backend_min_cuda_product=self.backend_min_cuda_product,
-            cuda_pls_parallel_folds=self.cuda_pls_parallel_folds,
-            cuda_pls_min_device_features=self.cuda_pls_min_device_features,
-            cuda_pls_many_batched=self.cuda_pls_many_batched,
-            refit_sort_by=self.refit_sort_by,
-            refit_execution=self.refit_execution,
-            refit_auto_max_extra_fraction=self.refit_auto_max_extra_fraction,
-            return_predictions=False,
-            impact=self.impact,
-            rank_diagnostics=self.rank_diagnostics,
-            impact_top_k=self.impact_top_k,
-            return_stage_screens=self.return_stage_screens,
-        )
-
-        rank_index = int(self.final_rank)
-        if rank_index < 0:
-            raise ValueError("final_rank must be >= 0")
-        ordered_rows = sorted(
-            list(report["rows"]),
-            key=lambda row: (
-                float(row.get("refit_cv_rmse", np.inf)),
-                int(row.get("source_index", 0)),
-            ),
-        )
-        if rank_index >= len(ordered_rows):
-            raise ValueError("final_rank is outside the available refit rows")
-        selected_row = ordered_rows[rank_index]
-
-        final_policy = self.final_moment_policy
-        if final_policy is None:
-            final_policy = (
-                self.refit_moment_policy
-                if self.refit_moment_policy is not None
-                else self.moment_policy
-            )
-        selected_config = report.get("selected_model_config", {})
-        final_scale_x = (
-            selected_config["scale_x"]
-            if isinstance(selected_config, dict) and "scale_x" in selected_config
-            else self.scale_x
-        )
-        selected_model = NativeAOMFixedCandidateRegressor.from_candidate(
-            selected_row,
-            cv=self.cv,
-            fold_ids=self.fold_ids,
-            center_x=self.center_x,
-            scale_x=final_scale_x,
-            center_y=self.center_y,
-            scale_y=self.scale_y,
-            moment_policy=final_policy,
-            cuda_pls_min_device_features=self.cuda_pls_min_device_features,
-            fit_mode="final_only",
-            precomputed_cv_rmse=float(selected_row["refit_cv_rmse"]),
-        ).fit(X_arr, y)
+        report, selected_row, selected_model, final_scale_x = _campaign_role_fit(self, X, y, True)
 
         self.campaign_report_ = report
         self.staged_report_ = report

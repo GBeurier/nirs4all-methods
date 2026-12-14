@@ -60,6 +60,7 @@ def manifest_methods() -> set[str]:
 REQUIRED_MODEL_PARAMS = {
     "kernel": "linear",
     "chain_offsets": (0, 1, 2),
+    "stage_offsets": (0, 1, 2),
     "op_kinds": (0, 7),
     "param_offsets": (0, 0, 1),
     "chain_params": (1.0,),
@@ -387,6 +388,8 @@ def test_cross_language_fixture_states_replay():
     assert doc["abi"] == "2.15.0"
     legacy_methods = {case["method_id"] for case in doc["cases"]}
     new_methods = {
+        "aom_pop.aom_chain_screen_refit",
+        "aom_pop.aom_staged_chain_campaign",
         "preprocessing.scaling.standard_scale",
         "models.pls.opls",
         "models.multiblock.mb_pls_standardized_simpls",
@@ -1732,3 +1735,19 @@ def test_output_axis_positions_survive_import(operator, positions):
 def test_single_column_resampling_identity_position():
     model = roles.ResampleTransformer(num_samples=-1).fit(np.ones((2, 1)))
     np.testing.assert_array_equal(model.fit_result_["axis_positions"], [[0.0]])
+
+
+def test_staged_campaign_deduplicates_before_exact_ranking():
+    x = np.random.default_rng(42).normal(size=(30, 8))
+    y = x[:, 0] + x[:, 2]
+    folds = np.arange(len(y)) % 3
+    bank = dict(chain_offsets=[0, 1, 2], stage_offsets=[0, 1, 2], op_kinds=[0, 0], param_offsets=[0, 0, 0],
+                heads="ridge_pls", ridge_lambdas=[0.1], pls_components=[1, 2], pls_score_mode="gcv_proxy")
+    model = roles.AomStagedChainCampaign(**bank, final_rank=1).fit(x, y, fold_ids=folds)
+    result = model.fit_result_
+    assert result["screen_scores"].shape == (6, 5)
+    assert result["exact_scores"].shape == (3, 5)
+    assert result["selected_cv_rmse"] == sorted(result["exact_scores"][:, 4])[1]
+    for invalid in ([0, 3], [0, 0, 2], [1, 2]):
+        with pytest.raises(N4MError, match="offset"):
+            roles.AomStagedChainCampaign(**dict(bank, stage_offsets=invalid)).fit(x, y, fold_ids=folds)

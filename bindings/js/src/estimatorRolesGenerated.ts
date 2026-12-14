@@ -185,6 +185,108 @@ export class AomChainScores extends NativeProcedure implements Procedure {
 }
 NativeMethod.register("aom_pop.aom_chain_scores", AomChainScores);
 
+/** Parameters of AomChainScreenRefit; unset values take the native defaults. */
+export interface AomChainScreenRefitParams {
+    /** Required. */
+    chain_offsets?: number[];
+    /** Required. */
+    op_kinds?: number[];
+    /** Required. */
+    param_offsets?: number[];
+    /** Default []. */
+    chain_params?: number[];
+    /** Default 5. */
+    cv?: number;
+    /** Default [0.01, 0.1, 1, 10]. */
+    ridge_lambdas?: number[];
+    /** Default []. */
+    pls_components?: number[];
+    /** Default "ridge". */
+    heads?: "ridge" | "pls" | "ridge_pls";
+    /** Default true. */
+    center_x?: boolean;
+    /** Default true. */
+    scale_x?: boolean;
+    /** Default true. */
+    center_y?: boolean;
+    /** Default true. */
+    scale_y?: boolean;
+    /** Default "auto". */
+    moment_policy?: "auto" | "materialized" | "force";
+    /** Default "cv". */
+    pls_score_mode?: "cv" | "gcv_proxy";
+    /** Default 50. */
+    top_k?: number;
+    /** Default 0. */
+    refit_top_k?: number;
+    /** Default 0. */
+    refit_per_head_top_k?: number;
+    /** Default 0. */
+    final_rank?: number;
+    /** Default 4096. */
+    chain_chunk_size?: number;
+    /** Default true. */
+    split_head_scoring?: boolean;
+    /** Default "auto". */
+    refit_execution?: "auto" | "batched_score" | "union_batched_score" | "grouped_score" | "individual";
+    /** Default 1. */
+    refit_auto_max_extra_fraction?: number;
+    /** Default "inherit". */
+    refit_moment_policy?: "inherit" | "auto" | "materialized" | "force";
+    /** Default "inherit". */
+    final_moment_policy?: "inherit" | "auto" | "materialized" | "force";
+    /** Default false. */
+    cuda_pls_parallel_folds?: boolean;
+    /** Default false. */
+    cuda_pls_many_batched?: boolean;
+    /** Default 1024. */
+    cuda_pls_min_device_features?: number;
+}
+
+/** Native `aom_pop.aom_chain_screen_refit` (regressor). */
+export class AomChainScreenRefit extends NativeEstimator implements Regressor {
+    readonly methodId = "aom_pop.aom_chain_screen_refit";
+    readonly paramTypes = {
+        chain_offsets: "int_array",
+        op_kinds: "int_array",
+        param_offsets: "int_array",
+        chain_params: "double_array",
+        cv: "int",
+        ridge_lambdas: "double_array",
+        pls_components: "int_array",
+        heads: "enum",
+        center_x: "bool",
+        scale_x: "bool",
+        center_y: "bool",
+        scale_y: "bool",
+        moment_policy: "enum",
+        pls_score_mode: "enum",
+        top_k: "int",
+        refit_top_k: "int",
+        refit_per_head_top_k: "int",
+        final_rank: "int",
+        chain_chunk_size: "int",
+        split_head_scoring: "bool",
+        refit_execution: "enum",
+        refit_auto_max_extra_fraction: "double",
+        refit_moment_policy: "enum",
+        final_moment_policy: "enum",
+        cuda_pls_parallel_folds: "bool",
+        cuda_pls_many_batched: "bool",
+        cuda_pls_min_device_features: "int",
+    } as const;
+
+    constructor(params: AomChainScreenRefitParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    predict(X: Matrix): Matrix {
+        return this.predictMatrix(X);
+    }
+}
+NativeMethod.register("aom_pop.aom_chain_screen_refit", AomChainScreenRefit);
+
 /** Parameters of AOMChainSweep; unset values take the native defaults. */
 export interface AOMChainSweepParams {
     /** Required. */
@@ -415,6 +517,111 @@ export class AOMRidgePLSSuperblock extends NativeEstimator implements Regressor 
     }
 }
 NativeMethod.register("aom_pop.aom_ridge_pls_superblock", AOMRidgePLSSuperblock);
+
+/** Parameters of AomStagedChainCampaign; unset values take the native defaults. */
+export interface AomStagedChainCampaignParams {
+    /** Required. */
+    chain_offsets?: number[];
+    /** Required. */
+    op_kinds?: number[];
+    /** Required. */
+    param_offsets?: number[];
+    /** Default []. */
+    chain_params?: number[];
+    /** Default 5. */
+    cv?: number;
+    /** Default [0.01, 0.1, 1, 10]. */
+    ridge_lambdas?: number[];
+    /** Default []. */
+    pls_components?: number[];
+    /** Default "ridge". */
+    heads?: "ridge" | "pls" | "ridge_pls";
+    /** Default true. */
+    center_x?: boolean;
+    /** Default true. */
+    scale_x?: boolean;
+    /** Default true. */
+    center_y?: boolean;
+    /** Default true. */
+    scale_y?: boolean;
+    /** Default "auto". */
+    moment_policy?: "auto" | "materialized" | "force";
+    /** Required. */
+    stage_offsets?: number[];
+    /** Default "cv". */
+    pls_score_mode?: "cv" | "gcv_proxy";
+    /** Default 50. */
+    top_k?: number;
+    /** Default 0. */
+    refit_top_k?: number;
+    /** Default 10. */
+    refit_per_head_top_k?: number;
+    /** Default 0. */
+    final_rank?: number;
+    /** Default 4096. */
+    chain_chunk_size?: number;
+    /** Default true. */
+    split_head_scoring?: boolean;
+    /** Default "auto". */
+    refit_execution?: "auto" | "batched_score" | "union_batched_score" | "grouped_score" | "individual";
+    /** Default 1. */
+    refit_auto_max_extra_fraction?: number;
+    /** Default "inherit". */
+    refit_moment_policy?: "inherit" | "auto" | "materialized" | "force";
+    /** Default "inherit". */
+    final_moment_policy?: "inherit" | "auto" | "materialized" | "force";
+    /** Default false. */
+    cuda_pls_parallel_folds?: boolean;
+    /** Default false. */
+    cuda_pls_many_batched?: boolean;
+    /** Default 1024. */
+    cuda_pls_min_device_features?: number;
+}
+
+/** Native `aom_pop.aom_staged_chain_campaign` (regressor). */
+export class AomStagedChainCampaign extends NativeEstimator implements Regressor {
+    readonly methodId = "aom_pop.aom_staged_chain_campaign";
+    readonly paramTypes = {
+        chain_offsets: "int_array",
+        op_kinds: "int_array",
+        param_offsets: "int_array",
+        chain_params: "double_array",
+        cv: "int",
+        ridge_lambdas: "double_array",
+        pls_components: "int_array",
+        heads: "enum",
+        center_x: "bool",
+        scale_x: "bool",
+        center_y: "bool",
+        scale_y: "bool",
+        moment_policy: "enum",
+        stage_offsets: "int_array",
+        pls_score_mode: "enum",
+        top_k: "int",
+        refit_top_k: "int",
+        refit_per_head_top_k: "int",
+        final_rank: "int",
+        chain_chunk_size: "int",
+        split_head_scoring: "bool",
+        refit_execution: "enum",
+        refit_auto_max_extra_fraction: "double",
+        refit_moment_policy: "enum",
+        final_moment_policy: "enum",
+        cuda_pls_parallel_folds: "bool",
+        cuda_pls_many_batched: "bool",
+        cuda_pls_min_device_features: "int",
+    } as const;
+
+    constructor(params: AomStagedChainCampaignParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    predict(X: Matrix): Matrix {
+        return this.predictMatrix(X);
+    }
+}
+NativeMethod.register("aom_pop.aom_staged_chain_campaign", AomStagedChainCampaign);
 
 /** Parameters of AOMSweep; unset values take the native defaults. */
 export interface AOMSweepParams {
