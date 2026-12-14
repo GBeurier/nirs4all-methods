@@ -10,7 +10,7 @@ struct BinaryGaParams {
     std::int64_t population_size;
     std::int64_t generations;
     std::int64_t zero_to_one_ratio;
-    bool retain_mutated_fitness;
+    bool use_parent_fitness;
 };
 
 // Draws: initialization/retries use binary draws; each evaluated support of

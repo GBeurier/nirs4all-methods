@@ -7437,8 +7437,8 @@ export interface GAParams {
     generations?: number;
     /** Default 10. */
     zero_to_one_ratio?: number;
-    /** Default false. */
-    retain_mutated_fitness?: boolean;
+    /** Default "recompute". */
+    mutation_fitness?: "recompute" | "parent";
     /** Default "none". */
     preset?: "none" | "plsvarsel";
 }
@@ -7463,7 +7463,7 @@ export class GA extends NativeEstimator implements Selector {
         binary_population_size: "int",
         generations: "int",
         zero_to_one_ratio: "int",
-        retain_mutated_fitness: "bool",
+        mutation_fitness: "enum",
         preset: "enum",
     } as const;
 
@@ -7781,8 +7781,8 @@ export interface RandomFrogParams {
     acceptance_factor?: number;
     /** Default 3. */
     cv?: number;
-    /** Default false. */
-    legacy_coefficient_order?: boolean;
+    /** Default "wavelength". */
+    coefficient_order?: "wavelength" | "position";
     /** Default "none". */
     preset?: "none" | "auswahl_0_9";
 }
@@ -7802,7 +7802,7 @@ export class RandomFrog extends NativeEstimator implements Selector {
         subset_expansion_factor: "int",
         acceptance_factor: "double",
         cv: "int",
-        legacy_coefficient_order: "bool",
+        coefficient_order: "enum",
         preset: "enum",
     } as const;
 
@@ -8185,8 +8185,8 @@ export interface SwpaPLSParams {
     alpha?: number;
     /** Default "rank_sum". */
     significance_test?: "rank_sum" | "signed_rank";
-    /** Default false. */
-    legacy_selection?: boolean;
+    /** Default "matched_model". */
+    permutation_rule?: "matched_model" | "cumulative_prefixes";
     /** Default 0. */
     seed?: number;
     /** Default "none". */
@@ -8203,7 +8203,7 @@ export class SwpaPLS extends NativeEstimator implements Selector {
         ratio: "double",
         alpha: "double",
         significance_test: "enum",
-        legacy_selection: "bool",
+        permutation_rule: "enum",
         seed: "int",
         preset: "enum",
     } as const;

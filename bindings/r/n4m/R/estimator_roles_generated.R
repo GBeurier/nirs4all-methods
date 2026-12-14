@@ -1796,8 +1796,8 @@ n4m_enpls_fs <- function(top_k = NULL, max_components = 0L, cv_folds = 5L, n_run
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_ga <- function(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L, procedure = "hybrid_stepwise", binary_population_size = 100L, generations = 5L, zero_to_one_ratio = 10L, retain_mutated_fitness = FALSE, preset = "none") {
-  .n4m_estimator("selection.ga", c("selector"), list(autoscaling = autoscaling, n_deletion_groups = n_deletion_groups, population_size = population_size, initial_variables_mean = initial_variables_mean, max_variables = max_variables, mutation_probability = mutation_probability, crossover_probability = crossover_probability, backward_frequency = backward_frequency, n_runs = n_runs, max_components = max_components, n_evaluations = n_evaluations, seed = seed, procedure = procedure, binary_population_size = binary_population_size, generations = generations, zero_to_one_ratio = zero_to_one_ratio, retain_mutated_fitness = retain_mutated_fitness, preset = preset))
+n4m_ga <- function(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L, procedure = "hybrid_stepwise", binary_population_size = 100L, generations = 5L, zero_to_one_ratio = 10L, mutation_fitness = "recompute", preset = "none") {
+  .n4m_estimator("selection.ga", c("selector"), list(autoscaling = autoscaling, n_deletion_groups = n_deletion_groups, population_size = population_size, initial_variables_mean = initial_variables_mean, max_variables = max_variables, mutation_probability = mutation_probability, crossover_probability = crossover_probability, backward_frequency = backward_frequency, n_runs = n_runs, max_components = max_components, n_evaluations = n_evaluations, seed = seed, procedure = procedure, binary_population_size = binary_population_size, generations = generations, zero_to_one_ratio = zero_to_one_ratio, mutation_fitness = mutation_fitness, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1838,8 +1838,8 @@ n4m_pso <- function(n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_random_frog <- function(top_k = NULL, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, seed = 0L, procedure = "rmsecv_chain", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 3L, legacy_coefficient_order = FALSE, preset = "none") {
-  .n4m_estimator("selection.random_frog", c("selector"), list(top_k = top_k, n_components = n_components, pretreatment = pretreatment, n_iterations = n_iterations, initial_size = initial_size, seed = seed, procedure = procedure, variance_factor = variance_factor, subset_expansion_factor = subset_expansion_factor, acceptance_factor = acceptance_factor, cv = cv, legacy_coefficient_order = legacy_coefficient_order, preset = preset))
+n4m_random_frog <- function(top_k = NULL, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, seed = 0L, procedure = "rmsecv_chain", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 3L, coefficient_order = "wavelength", preset = "none") {
+  .n4m_estimator("selection.random_frog", c("selector"), list(top_k = top_k, n_components = n_components, pretreatment = pretreatment, n_iterations = n_iterations, initial_size = initial_size, seed = seed, procedure = procedure, variance_factor = variance_factor, subset_expansion_factor = subset_expansion_factor, acceptance_factor = acceptance_factor, cv = cv, coefficient_order = coefficient_order, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1892,8 +1892,8 @@ n4m_stability <- function(top_k = NULL, n_components = 2L, pretreatment = "cente
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_swpa_pls <- function(n_components = 2L, n_runs = 1000L, window_size = 0L, ratio = 0.75, alpha = 0.05, significance_test = "rank_sum", legacy_selection = FALSE, seed = 0L, preset = "none") {
-  .n4m_estimator("selection.swpa_pls", c("selector"), list(n_components = n_components, n_runs = n_runs, window_size = window_size, ratio = ratio, alpha = alpha, significance_test = significance_test, legacy_selection = legacy_selection, seed = seed, preset = preset))
+n4m_swpa_pls <- function(n_components = 2L, n_runs = 1000L, window_size = 0L, ratio = 0.75, alpha = 0.05, significance_test = "rank_sum", permutation_rule = "matched_model", seed = 0L, preset = "none") {
+  .n4m_estimator("selection.swpa_pls", c("selector"), list(n_components = n_components, n_runs = n_runs, window_size = window_size, ratio = ratio, alpha = alpha, significance_test = significance_test, permutation_rule = permutation_rule, seed = seed, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

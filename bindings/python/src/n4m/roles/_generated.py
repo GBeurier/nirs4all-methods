@@ -6613,7 +6613,7 @@ class GA(NativeSelector):
         "binary_population_size": "int",
         "generations": "int",
         "zero_to_one_ratio": "int",
-        "retain_mutated_fitness": "bool",
+        "mutation_fitness": "enum",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -6625,6 +6625,10 @@ class GA(NativeSelector):
         "procedure": (
             "hybrid_stepwise",
             "elitist_binary",
+        ),
+        "mutation_fitness": (
+            "recompute",
+            "parent",
         ),
         "preset": (
             "none",
@@ -6651,7 +6655,7 @@ class GA(NativeSelector):
         binary_population_size=100,
         generations=5,
         zero_to_one_ratio=10,
-        retain_mutated_fitness=False,
+        mutation_fitness="recompute",
         preset="none",
     ) -> None:
         self.autoscaling = autoscaling
@@ -6670,7 +6674,7 @@ class GA(NativeSelector):
         self.binary_population_size = binary_population_size
         self.generations = generations
         self.zero_to_one_ratio = zero_to_one_ratio
-        self.retain_mutated_fitness = retain_mutated_fitness
+        self.mutation_fitness = mutation_fitness
         self.preset = preset
 
 
@@ -6935,7 +6939,7 @@ class RandomFrog(NativeSelector):
         "subset_expansion_factor": "int",
         "acceptance_factor": "double",
         "cv": "int",
-        "legacy_coefficient_order": "bool",
+        "coefficient_order": "enum",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -6946,6 +6950,10 @@ class RandomFrog(NativeSelector):
         "procedure": (
             "rmsecv_chain",
             "mse_chain",
+        ),
+        "coefficient_order": (
+            "wavelength",
+            "position",
         ),
         "preset": (
             "none",
@@ -6967,7 +6975,7 @@ class RandomFrog(NativeSelector):
         subset_expansion_factor=3,
         acceptance_factor=0.1,
         cv=3,
-        legacy_coefficient_order=False,
+        coefficient_order="wavelength",
         preset="none",
     ) -> None:
         self.top_k = top_k
@@ -6981,7 +6989,7 @@ class RandomFrog(NativeSelector):
         self.subset_expansion_factor = subset_expansion_factor
         self.acceptance_factor = acceptance_factor
         self.cv = cv
-        self.legacy_coefficient_order = legacy_coefficient_order
+        self.coefficient_order = coefficient_order
         self.preset = preset
 
 
@@ -7294,7 +7302,7 @@ class SwpaPLS(NativeSelector):
         "ratio": "double",
         "alpha": "double",
         "significance_test": "enum",
-        "legacy_selection": "bool",
+        "permutation_rule": "enum",
         "seed": "int",
         "preset": "enum",
     }
@@ -7302,6 +7310,10 @@ class SwpaPLS(NativeSelector):
         "significance_test": (
             "rank_sum",
             "signed_rank",
+        ),
+        "permutation_rule": (
+            "matched_model",
+            "cumulative_prefixes",
         ),
         "preset": (
             "none",
@@ -7318,7 +7330,7 @@ class SwpaPLS(NativeSelector):
         ratio=0.75,
         alpha=0.05,
         significance_test="rank_sum",
-        legacy_selection=False,
+        permutation_rule="matched_model",
         seed=0,
         preset="none",
     ) -> None:
@@ -7328,7 +7340,7 @@ class SwpaPLS(NativeSelector):
         self.ratio = ratio
         self.alpha = alpha
         self.significance_test = significance_test
-        self.legacy_selection = legacy_selection
+        self.permutation_rule = permutation_rule
         self.seed = seed
         self.preset = preset
 

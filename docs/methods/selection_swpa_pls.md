@@ -16,7 +16,7 @@ _Namespace_: **`n4m.feature_selection.wrapper`** · _Fully-qualified_: `n4m.feat
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `plsvarsel` | plsVarSel 0.10.0 spa_pls | `significance_test=signed_rank` | — |
+| `plsvarsel` | plsVarSel 0.10.0 spa_pls | `significance_test=signed_rank`, `permutation_rule=cumulative_prefixes` | — |
 
 ## Explanations
 
@@ -38,7 +38,7 @@ One numeric response. The paper demonstrates classification with PLS-LDA. The na
 
 ### Implementation
 
-Python uses `n4m.roles.method_class('selection.swpa_pls')(...)` and R uses `n4m::n4m_constructor('selection.swpa_pls')(...)`. The generic fit and transform use `cpp/include/n4m/estimator.h`. n_components caps latent variables, n_runs sets the replicate count, ratio sets the calibration share, window_size sets the number of predictors (0 means min(10, p)), alpha sets the strict cutoff and seed controls the native stream. preset='plsvarsel' uses paired signed ranks. legacy_selection=true additionally replays the package's tail, loss aggregation, unvisited p-value and fallback decisions. Each draw group contains row and feature permutations followed by one validation-row permutation per sampled column.
+Python uses `n4m.roles.method_class('selection.swpa_pls')(...)` and R uses `n4m::n4m_constructor('selection.swpa_pls')(...)`. The generic fit and transform use `cpp/include/n4m/estimator.h`. n_components caps latent variables, n_runs sets the replicate count, ratio sets the calibration share, window_size sets the number of predictors (0 means min(10, p)), alpha sets the strict cutoff and seed controls the native stream. preset='plsvarsel' uses paired signed ranks. permutation_rule=cumulative_prefixes additionally replays the package's tail, loss aggregation, unvisited p-value and fallback decisions. Each draw group contains row and feature permutations followed by one validation-row permutation per sampled column.
 
 ### Sources and provenance
 
@@ -51,9 +51,9 @@ subwindow and compare held-out prediction errors before and after independently
 permuting each sampled feature. The default uses the two-sample rank-sum
 test and requires a positive mean loss increase. This is the regression
 adaptation of the paper's PLS-LDA procedure. The plsvarsel preset uses
-paired signed ranks. Setting legacy_selection=true additionally matches
+paired signed ranks and sets permutation_rule=cumulative_prefixes to match
 plsVarSel's cumulative permuted loss, reverse one-sided alternative, unvisited
-p-values of zero and decreasing-p fallback. Use this flag for stock replay.
+p-values of zero and decreasing-p fallback. Use this preset for stock replay.
 
 
 _See also_: [methods index](index.md).

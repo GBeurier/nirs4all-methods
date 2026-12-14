@@ -25,7 +25,6 @@ METHODS = {
         "cv": 4,
         "n_iterations": 45,
         "initial_size": 5,
-        "legacy_coefficient_order": True,
     },
     "irf": {
         "n_intervals_to_select": 2,
@@ -74,6 +73,8 @@ def parameters(method: str, case: int) -> dict:
                 }[method],
                 pretreatment="center",
             )
+            if method == "random_frog":
+                options["coefficient_order"] = "position"
             if method == "irf":
                 options["interval_output"] = "greedy_disjoint"
     return options

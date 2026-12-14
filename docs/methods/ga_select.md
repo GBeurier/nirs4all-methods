@@ -27,7 +27,7 @@ GA-PLS genetic algorithm selection
 | `binary_population_size` | `int` | `100` |  |
 | `generations` | `int` | `5` |  |
 | `zero_to_one_ratio` | `int` | `10` |  |
-| `retain_mutated_fitness` | `bool` | `False` |  |
+| `mutation_fitness` | `enum` | `recompute` | Choices: recompute, parent |
 
 ### Presets
 
@@ -35,7 +35,7 @@ GA-PLS genetic algorithm selection
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `plsvarsel` | plsVarSel 0.10.0 ga_pls (genalg 0.2.1) | `procedure=elitist_binary` | — |
+| `plsvarsel` | plsVarSel 0.10.0 ga_pls (genalg 0.2.1) | `procedure=elitist_binary`, `mutation_fitness=parent` | — |
 
 ## Explanations
 
@@ -57,7 +57,7 @@ The search is stochastic and reuses the CV data heavily; set the number of evalu
 
 ### Implementation
 
-`cpp/src/core/ga_selection.cpp`, a port of the authors' MATLAB `gapls.m` with its defaults (100 runs). Primary reference: Leardi's `gapls.m` from the PLS-Genetic Algorithm toolbox ([genpls.zip](https://ucphchemometrics.com/pls-genetic/)), run in GNU Octave. Its sources carry no license, so they are never redistributed; the harness reads them from the `N4M_SELECTOR_REFERENCES` directory and pins them by SHA-256. Secondary reference: R plsVarSel 0.10.0 `ga_pls` with genalg 0.2.1. Set preset=plsvarsel for its ranked binary search, generations for iters, binary_population_size for popSize, and zero_to_one_ratio for GA.threshold. Its fitness is 10-fold PRESS at the penultimate fitted component, or 100 when a chromosome has fewer than two features. retain_mutated_fitness=true replays genalg’s stale cache for mutated crossover endpoints. The native selection takes the first chromosome of minimum terminal fitness. The package returns the widest terminal chromosome. The Leardi profile is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
+`cpp/src/core/ga_selection.cpp`, a port of the authors' MATLAB `gapls.m` with its defaults (100 runs). Primary reference: Leardi's `gapls.m` from the PLS-Genetic Algorithm toolbox ([genpls.zip](https://ucphchemometrics.com/pls-genetic/)), run in GNU Octave. Its sources carry no license, so they are never redistributed; the harness reads them from the `N4M_SELECTOR_REFERENCES` directory and pins them by SHA-256. Secondary reference: R plsVarSel 0.10.0 `ga_pls` with genalg 0.2.1. Set preset=plsvarsel for its ranked binary search, generations for iters, binary_population_size for popSize, and zero_to_one_ratio for GA.threshold. Its fitness is 10-fold PRESS at the penultimate fitted component, or 100 when a chromosome has fewer than two features. mutation_fitness=parent replays genalg’s stale cache for mutated crossover endpoints. The native selection takes the first chromosome of minimum terminal fitness. The package returns the widest terminal chromosome. The Leardi profile is proven against the primary reference with its recorded random draws injected through the `draws` fit input: the selected variables and the exposed criteria agree within atol 1e-12 + rtol 1e-10 ([selector published references](../parity/selector_published_references.md)).
 
 ### Sources and provenance
 
@@ -97,7 +97,7 @@ result = n4m.ga_select(X, Y);
 
 - 📐 **Primary** — Leardi gapls.m (stock) (GNU Octave, authors-code): R. Leardi's SHA-256-pinned gapls.m and helpers from genpls.zip, byte-identical in GNU Octave 10.3.0. RNG initialization and graphics use path shims. Unmodified function output determines support, returned rank, frequencies and stepwise table. Native output compared with the recorded reference draws injected.
 
-- **Secondary** — plsVarSel 0.10.0 ga_pls (genalg 0.2.1) (R) · `known-divergence` · not run: Stock ga_pls returns the widest final chromosome. The optional profile replays its search and chooses the first terminal minimum fitness.
+- **Secondary** — plsVarSel 0.10.0 ga_pls (genalg 0.2.1) (R) · `known-divergence` · not run: Stock ga_pls returns the widest final chromosome. The plsvarsel preset replays its search and chooses the first terminal minimum fitness.
 
 - **Parity evidence** — Four stock replays. Support, ordering and frequencies are exact; stepwise table maximum absolute difference 1.42e-14. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_ga_leardi_gapls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

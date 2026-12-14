@@ -173,7 +173,7 @@ namespace {
 
 std::vector<double> frog_weights(const Model& model, const Indices& columns,
                                  const Indices& explore, const FrogOptions& p) {
-    if (!p.interval && p.legacy_coefficient_order) {
+    if (!p.interval && p.positional_coefficients) {
         std::vector<double> weights(explore.size());
         for (std::size_t j = 0; j < weights.size(); ++j) {
             weights[j] = absolute_coefficient(model, j);

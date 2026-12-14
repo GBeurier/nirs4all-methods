@@ -44,7 +44,7 @@ parity:
       operation: "fit"
       kind: "independent_reference"
       reference: "auswahl 0.9.0 RandomFrog run unchanged."
-      scenario: "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. No visit-count tie crosses the support cutoff. The legacy coefficient ordering option is required."
+      scenario: "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. No visit-count tie crosses the support cutoff. The preset assigns coefficients by position."
       output: "Ordered support and all point visit counts."
       metric: "3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies."
       test: "benchmarks/cross_binding/tests/test_selector_package_profiles.py:test_package_selector_profile"
@@ -59,7 +59,7 @@ publications:
 notes: |
   Exact libPLS randomfrog_pls reversible-jump chain; top_k is required.
 
-  preset=auswahl_0_9 follows auswahl 0.9.0 RandomFrog. Draw the initial support without replacement. Round the Gaussian subset size with ties to even and clip it to the original component count and feature count. An unchanged size counts a visit without fitting or drawing an acceptance uniform. Expansion draws from the complement and sorts the union. Rank by absolute PLS coefficient and persist the component cap reduced by each fit and scored support. Accept a candidate with no greater mean fold MSE or with probability acceptance_factor × current MSE / proposed MSE. Return top_k by visit count in input-column order. Set initial_size, n_iterations, top_k, n_components, cv, pretreatment, variance_factor, subset_expansion_factor and acceptance_factor. Enable legacy_coefficient_order to replay the package coefficient-alignment defect.
+  preset=auswahl_0_9 follows auswahl 0.9.0 RandomFrog. Draw the initial support without replacement. Round the Gaussian subset size with ties to even and clip it to the original component count and feature count. An unchanged size counts a visit without fitting or drawing an acceptance uniform. Expansion draws from the complement and sorts the union. Rank by absolute PLS coefficient and persist the component cap reduced by each fit and scored support. Accept a candidate with no greater mean fold MSE or with probability acceptance_factor × current MSE / proposed MSE. Return top_k by visit count in input-column order. Set initial_size, n_iterations, top_k, n_components, cv, pretreatment, variance_factor, subset_expansion_factor and acceptance_factor. Use coefficient_order=position to replay the package coefficient-alignment defect.
 c_surface:
   - "n4m_feature_selection_random_frog_select_v2"
   - "n4m_feature_selection_random_frog_select"
@@ -121,17 +121,18 @@ estimator:
       default: 3
       min: 2
       elided: true
-    - name: "legacy_coefficient_order"
+    - name: "coefficient_order"
       active_when:
         parameter: "procedure"
         values: "[mse_chain]"
-      type: "bool"
-      default: false
+      type: "enum"
+      choices: "[wavelength, position]"
+      default: "wavelength"
       elided: true
   presets:
     - id: "auswahl_0_9"
       reference: "auswahl 0.9.0 RandomFrog"
-      fixed: "[procedure=mse_chain]"
+      fixed: "[procedure=mse_chain, coefficient_order=position]"
       defaults: "[pretreatment=autoscaling, cv=5]"
 fq_name: "n4m.feature_selection.wrapper.random_frog"
 leaf: "random_frog"

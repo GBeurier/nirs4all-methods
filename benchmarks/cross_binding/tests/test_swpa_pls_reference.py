@@ -40,8 +40,7 @@ def test_swpa_pls_live_reference(
         window_size=window,
         ratio=0.75,
         alpha=alpha,
-        significance_test="signed_rank",
-        legacy_selection=True,
+        preset="plsvarsel",
     ).fit(x, y, draws=reference["draws"])
     result = fitted.fit_result_
     np.testing.assert_array_equal(fitted.selected_indices_, reference["selected"])

@@ -66,11 +66,11 @@ double exact_signed_upper(std::size_t n, double statistic) {
 }
 
 double paired_upper(const std::vector<double>& baseline, const std::vector<double>& permuted,
-                    bool legacy) {
+                    bool cumulative) {
     std::vector<std::pair<double, bool>> ranks;
     bool has_zero = false;
     for (std::size_t i = 0; i < baseline.size(); ++i) {
-        const double delta = legacy ? baseline[i] - permuted[i] : permuted[i] - baseline[i];
+        const double delta = cumulative ? baseline[i] - permuted[i] : permuted[i] - baseline[i];
         if (delta != 0.0) ranks.emplace_back(std::abs(delta), delta > 0.0);
         else has_zero = true;
     }
@@ -116,11 +116,11 @@ n4m_status_t select_by_swpa(Context& ctx, const n4m_matrix_view_t& X,
     const Index calibration = static_cast<Index>(std::floor(static_cast<double>(x.rows) * params.ratio));
     const Index validation = x.rows - calibration;
     const Index window = params.window_size == 0 ? std::min<Index>(10, x.cols) : params.window_size;
-    const bool legacy = params.legacy_selection;
+    const bool cumulative = params.cumulative_prefixes;
     if (calibration < 3 || validation < 2 || window < 2 || window > x.cols ||
-        (legacy && (!params.signed_rank || params.n_components > x.cols))) {
+        (cumulative && (!params.signed_rank || params.n_components > x.cols))) {
         ctx.set_error("SwPA-PLS requires >= 3 calibration rows, >= 2 validation rows and a "
-                      "window in [2, p]; legacy_selection requires signed_rank and n_components <= p");
+                      "window in [2, p]; cumulative_prefixes requires signed_rank and n_components <= p");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     const auto max_components = std::min(params.n_components, window - 1);
@@ -153,7 +153,7 @@ n4m_status_t select_by_swpa(Context& ctx, const n4m_matrix_view_t& X,
         const Index best = selpls::which_min(cv.press.v) + 1;
         components[size(k)] = static_cast<double>(best);
         const auto fit = selpls::kernelpls_fit(x_train, y_train, best);
-        const double divisor = legacy ? 1.0 : static_cast<double>(validation);
+        const double divisor = cumulative ? 1.0 : static_cast<double>(validation);
         original[size(k)] = std::sqrt(error_sum(y_test, selpls::kernelpls_predict(fit, x_test, best)) /
                                       divisor);
         for (Index j = 0; j < window; ++j) {
@@ -165,7 +165,7 @@ n4m_status_t select_by_swpa(Context& ctx, const n4m_matrix_view_t& X,
                 changed.at(i, j) = x_test.at(permutation[size(i)], j);
             }
             double sum = 0.0;
-            for (Index a = legacy ? 1 : best; a <= best; ++a) {
+            for (Index a = cumulative ? 1 : best; a <= best; ++a) {
                 sum += error_sum(y_test, selpls::kernelpls_predict(fit, changed, a));
             }
             const Index feature = features[size(j)];
@@ -176,7 +176,7 @@ n4m_status_t select_by_swpa(Context& ctx, const n4m_matrix_view_t& X,
     status = draws.finish(ctx);
     if (status != N4M_OK) return status;
 
-    std::vector<double> p_values(size(x.cols), legacy ? 0.0 : 1.0);
+    std::vector<double> p_values(size(x.cols), cumulative ? 0.0 : 1.0);
     std::vector<double> changes(size(x.cols), 0.0);
     std::vector<Index> selected;
     for (Index j = 0; j < x.cols; ++j) {
@@ -190,14 +190,14 @@ n4m_status_t select_by_swpa(Context& ctx, const n4m_matrix_view_t& X,
         }
         if (!base.empty()) {
             changes[size(j)] = delta / static_cast<double>(base.size());
-            p_values[size(j)] = params.signed_rank ? paired_upper(base, changed, legacy)
+            p_values[size(j)] = params.signed_rank ? paired_upper(base, changed, cumulative)
                                                 : mann_whitney(base, changed);
         }
-        if (p_values[size(j)] < params.alpha && (legacy || changes[size(j)] > 0.0)) {
+        if (p_values[size(j)] < params.alpha && (cumulative || changes[size(j)] > 0.0)) {
             selected.push_back(j);
         }
     }
-    if (legacy && selected.size() <= size(params.n_components + 1)) {
+    if (cumulative && selected.size() <= size(params.n_components + 1)) {
         selected.resize(size(x.cols));
         std::iota(selected.begin(), selected.end(), Index{0});
         std::stable_sort(selected.begin(), selected.end(), [&](Index a, Index b) {

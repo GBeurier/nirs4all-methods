@@ -504,7 +504,7 @@ n4m_status_t fit_mse_chain_frog(core::Context& ctx, const Params& p, const FitIn
         p.get_int(interval ? "n_intervals_to_select" : "top_k"),
         interval ? p.get_int("window_size") : 1,
         p.get_double("variance_factor"), p.get_int("subset_expansion_factor"),
-        p.get_double("acceptance_factor"), !interval && p.get_bool("legacy_coefficient_order"),
+        p.get_double("acceptance_factor"), !interval && p.get_int("coefficient_order") == 1,
         interval};
     return core::mse_cv::frog(ctx, X, Y, options, draws, out);
 }
@@ -794,7 +794,7 @@ std::unique_ptr<Adapter> make_select_swpa_pls(const MethodSpec&) {
            core::MethodResult& out) {
             const core::SwpaParams params{p.get_int("n_components"), p.get_int("n_runs"),
                 p.get_int("window_size"), p.get_double("ratio"), p.get_double("alpha"),
-                p.get_int("significance_test") == 1, p.get_bool("legacy_selection")};
+                p.get_int("significance_test") == 1, p.get_int("permutation_rule") == 1};
             return core::select_by_swpa(ctx, *in.X, *in.Y, params, draws, out);
         },
         {nullptr, {}, true});
@@ -876,7 +876,7 @@ std::unique_ptr<Adapter> make_select_ga(const MethodSpec&) {
         if (p.get_int("procedure") == 1) {
             const auto population = p.get_int("binary_population_size");
             const core::BinaryGaParams params{population, p.get_int("generations"),
-                p.get_int("zero_to_one_ratio"), p.get_bool("retain_mutated_fitness")};
+                p.get_int("zero_to_one_ratio"), p.get_int("mutation_fitness") == 1};
             return core::select_by_binary_ga(ctx, *in.X, *in.Y, params, draws, out);
         }
         core::GaParams gp;

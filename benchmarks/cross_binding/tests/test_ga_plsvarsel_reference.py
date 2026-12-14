@@ -29,11 +29,10 @@ def test_ga_plsvarsel_live_reference(
         pytest.skip(str(error))
     cls = method_class("selection.ga")
     fitted = cls(
-        procedure="elitist_binary",
+        preset="plsvarsel",
         binary_population_size=pop,
         generations=generations,
         zero_to_one_ratio=ratio,
-        retain_mutated_fitness=True,
     ).fit(x, y, draws=reference["draws"])
     result = fitted.fit_result_
     np.testing.assert_array_equal(

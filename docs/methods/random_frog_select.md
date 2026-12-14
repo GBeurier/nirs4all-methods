@@ -22,7 +22,7 @@ Random Frog selection
 | `subset_expansion_factor` | `int` | `3` |  |
 | `acceptance_factor` | `double` | `0.1` |  |
 | `cv` | `int` | `3` |  |
-| `legacy_coefficient_order` | `bool` | `False` |  |
+| `coefficient_order` | `enum` | `wavelength` | Choices: wavelength, position |
 
 ### Presets
 
@@ -30,7 +30,7 @@ Random Frog selection
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `auswahl_0_9` | auswahl 0.9.0 RandomFrog | `procedure=mse_chain` | `pretreatment=autoscaling`, `cv=5` |
+| `auswahl_0_9` | auswahl 0.9.0 RandomFrog | `procedure=mse_chain`, `coefficient_order=position` | `pretreatment=autoscaling`, `cv=5` |
 
 ## Explanations
 
@@ -89,7 +89,7 @@ result = n4m.random_frog_select(X, Y);
 
 - 📐 **Primary** — libPLS 1.95 randomfrog_pls (GNU Octave, authors-code): libPLS 1.95 (H. D. Li, co-author of Random Frog) randomfrog_pls with the regression-coefficient criterion, GNU Octave 10.3. Native output compared with the recorded reference draws injected.
 
-- **Secondary** — auswahl 0.9.0 RandomFrog (Python) · `equivalent-on-domain` with `preset=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. No visit-count tie crosses the support cutoff. The legacy coefficient ordering option is required. 3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
+- **Secondary** — auswahl 0.9.0 RandomFrog (Python) · `equivalent-on-domain` with `preset=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. No visit-count tie crosses the support cutoff. The preset assigns coefficients by position. 3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
 
 - **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_random_frog_libpls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

@@ -805,7 +805,7 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                  'and zero_to_one_ratio for GA.threshold. Its fitness is '
                                  '10-fold PRESS at the penultimate fitted component, or 100 '
                                  'when a chromosome has fewer than two features. '
-                                 'retain_mutated_fitness=true replays genalg’s stale cache '
+                                 'mutation_fitness=parent replays genalg’s stale cache '
                                  'for mutated crossover endpoints. The native selection '
                                  'takes the first chromosome of minimum terminal fitness. '
                                  'The package returns the widest terminal chromosome. '

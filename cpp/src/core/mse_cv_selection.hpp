@@ -48,7 +48,7 @@ struct FrogOptions {
     double variance;
     Index expansion;
     double acceptance;
-    bool legacy_coefficient_order;
+    bool positional_coefficients;
     bool interval;
 };
 

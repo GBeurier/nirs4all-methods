@@ -13,7 +13,7 @@ struct SwpaParams {
     double ratio;
     double alpha;
     bool signed_rank;
-    bool legacy_selection;
+    bool cumulative_prefixes;
 };
 
 // Draws per replicate: permutation of rows, permutation of features, and

@@ -744,8 +744,7 @@
    "paper_rule": "Compare the original and permuted error of the same model.",
    "implemented_rule": "The original error uses the selected PLS model; the permuted error sums squares over all coefficient prefixes up to that count. Both are root sums of squares.",
    "native_compatibility": {
-    "preset": "plsvarsel",
-    "legacy_selection": true
+    "preset": "plsvarsel"
    },
    "compatibility_status": "reproducible-on-domain",
    "reproduction": "benchmarks/cross_binding/tests/test_swpa_pls_reference.py::test_swpa_pls_live_reference",
@@ -769,8 +768,7 @@
    "paper_rule": "Positive permutation loss is evidence that a feature contributes to prediction. The Li formulation compares the two error distributions.",
    "implemented_rule": "Wilcoxon signed-rank paired on each fit uses alternative=greater for original minus permuted loss. A small p-value favors a larger original error.",
    "native_compatibility": {
-    "preset": "plsvarsel",
-    "legacy_selection": true
+    "preset": "plsvarsel"
    },
    "compatibility_status": "reproducible-on-domain",
    "reproduction": "benchmarks/cross_binding/tests/test_swpa_pls_reference.py::test_swpa_pls_live_reference",
@@ -794,8 +792,7 @@
    "paper_rule": "Require evidence that permutation increases prediction error.",
    "implemented_rule": "Unvisited variables keep p=0; a threshold result of size at most ncomp+1 is replaced by ncomp variables of largest p-value, in decreasing p-value order.",
    "native_compatibility": {
-    "preset": "plsvarsel",
-    "legacy_selection": true
+    "preset": "plsvarsel"
    },
    "compatibility_status": "reproducible-on-domain",
    "reproduction": "benchmarks/cross_binding/tests/test_swpa_pls_reference.py::test_swpa_pls_live_reference",
@@ -945,14 +942,13 @@
    "announced": false,
    "announcement": "The genalg help describes mutation and evaluation without disclosing stale fitness. https://cran.r-project.org/web/packages/genalg/refman/genalg.html",
    "paper_rule": "Evaluate fitness for the subset represented by the chromosome.",
-   "implemented_rule": "An endpoint crossover inherits the parent's evaluation and mutation can change its mask without clearing that cached value.",
+   "implemented_rule": "The cache defect occurs when an endpoint crossover inherits the parent's evaluation and mutation can change its mask without clearing that cached value.",
    "native_compatibility": {
-    "preset": "plsvarsel",
-    "retain_mutated_fitness": true
+    "preset": "plsvarsel"
    },
    "compatibility_status": "reproducible-on-domain",
    "reproduction": "benchmarks/cross_binding/tests/test_ga_plsvarsel_reference.py::test_ga_plsvarsel_live_reference",
-   "magnitude": "The trajectory test checks the opt-in legacy cache with the stock RNG stream."
+   "magnitude": "The trajectory test checks the parent fitness cache with the stock RNG stream."
   },
   {
    "id": "modpoly-r-baseline-stop-rule",
@@ -3066,13 +3062,12 @@
    "paper_rule": "The Leardi profile uses a hybrid genetic search and backward stepwise refinement.",
    "implemented_rule": "ga_pls calls genalg 0.2.1. Its binary-chromosome fitness uses pls::plsr with validation=CV, up to five components, and PRESS at the penultimate fitted component. It returns a preset fitness for fewer than two selected features.",
    "native_compatibility": {
-    "preset": "plsvarsel",
-    "retain_mutated_fitness": true
+    "preset": "plsvarsel"
    },
    "magnitude": "Four full population trajectories match exactly. Maximum absolute and relative PRESS errors are 5.12e-13 and 2.20e-15.",
    "reproduction": "benchmarks/cross_binding/tests/test_ga_plsvarsel_reference.py::test_ga_plsvarsel_live_reference",
    "reference_id": "r-plsvarsel-ga",
-   "compatibility_requirement": "Replay complete genalg RNG draws with the legacy cache enabled. Compare monitored search trajectories.",
+   "compatibility_requirement": "Replay complete genalg RNG draws with mutation_fitness=parent. Compare monitored search trajectories.",
    "compatibility_status": "reproducible-on-domain"
   },
   {
@@ -3167,8 +3162,7 @@
    "paper_rule": "libPLS uses a minimum subset size of two, libPLS coefficient weighting, response-sorted CV and RMSECV over components. It draws an acceptance uniform on each iteration.",
    "implemented_rule": "Draw the initial support without replacement. Round the Gaussian subset size with ties to even and clip it to the original component count and feature count. An unchanged size counts a visit without fitting or drawing an acceptance uniform. Expansion draws from the complement and sorts the union. Rank by absolute PLS coefficient and persist the component cap reduced by each fit and scored support. Accept a candidate with no greater mean fold MSE or with probability acceptance_factor \u00d7 current MSE / proposed MSE. Return top_k by visit count in input-column order. With scale enabled, scikit-learn 1.4.2 exposes coefficients in standardized predictor units; the profile ranks on that scale. The mean is unweighted over contiguous folds, including when the first folds contain an extra row.",
    "native_compatibility": {
-    "preset": "auswahl_0_9",
-    "legacy_coefficient_order": true
+    "preset": "auswahl_0_9"
    },
    "magnitude": "3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (random_frog)",
@@ -3215,16 +3209,15 @@
    "nature": "defect",
    "announced": false,
    "announcement": "The public API and guide omit this failure or alignment error. https://auswahl.readthedocs.io/en/latest/point_selection.html",
-   "paper_rule": "Use wavelength-aligned coefficients by default. Explicit legacy_coefficient_order=true enables the historical permutation for replay.",
-   "implemented_rule": "The model fits ascending masked columns, but the positional coefficient scores are used directly with the active vector in its current order.",
+   "paper_rule": "Use wavelength-aligned coefficients by default. Explicit coefficient_order=position enables the historical permutation for replay.",
+   "implemented_rule": "The coefficient alignment defect occurs when the model fits ascending masked columns, but the positional coefficient scores are used directly with the active vector in its current order.",
    "native_compatibility": {
-    "preset": "auswahl_0_9",
-    "legacy_coefficient_order": true
+    "preset": "auswahl_0_9"
    },
    "magnitude": "3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (random_frog)",
    "reference_id": "python-auswahl-randomfrog",
-   "compatibility_requirement": "Use wavelength-aligned coefficients by default. Explicit legacy_coefficient_order=true enables the historical permutation for replay.",
+   "compatibility_requirement": "Use wavelength-aligned coefficients by default. Explicit coefficient_order=position enables the historical permutation for replay.",
    "compatibility_status": "reproducible-on-domain"
   },
   {

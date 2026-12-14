@@ -2474,7 +2474,8 @@ const char* const kChoices_selection_ga_procedure[] = {"hybrid_stepwise", "eliti
 const std::int64_t kDefault_selection_ga_binary_population_size[] = {100};
 const std::int64_t kDefault_selection_ga_generations[] = {5};
 const std::int64_t kDefault_selection_ga_zero_to_one_ratio[] = {10};
-const std::int64_t kDefault_selection_ga_retain_mutated_fitness[] = {0};
+const std::int64_t kDefault_selection_ga_mutation_fitness[] = {0};
+const char* const kChoices_selection_ga_mutation_fitness[] = {"recompute", "parent"};
 const std::int64_t kDefault_selection_ga_preset[] = {0};
 const char* const kChoices_selection_ga_preset[] = {"none", "plsvarsel"};
 const ParamSpec kParams_selection_ga[] = {
@@ -2494,11 +2495,11 @@ const ParamSpec kParams_selection_ga[] = {
     {"binary_population_size", N4M_METHOD_PARAM_INT, true, kDefault_selection_ga_binary_population_size, nullptr, 1, 5.0, kNaN, nullptr, 0, false, false, true, 12, UINT64_C(2)},
     {"generations", N4M_METHOD_PARAM_INT, true, kDefault_selection_ga_generations, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true, 12, UINT64_C(2)},
     {"zero_to_one_ratio", N4M_METHOD_PARAM_INT, true, kDefault_selection_ga_zero_to_one_ratio, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true, 12, UINT64_C(2)},
-    {"retain_mutated_fitness", N4M_METHOD_PARAM_BOOL, true, kDefault_selection_ga_retain_mutated_fitness, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true, 12, UINT64_C(2)},
+    {"mutation_fitness", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_ga_mutation_fitness, nullptr, 1, kNaN, kNaN, kChoices_selection_ga_mutation_fitness, 2, false, false, true, 12, UINT64_C(2)},
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_ga_preset, nullptr, 1, kNaN, kNaN, kChoices_selection_ga_preset, 2, false, false, true},
 };
-const PresetValue kPresetValues_selection_ga_0[] = {{12, INT64_C(1), 0.0, true}};
-const PresetSpec kPresets_selection_ga[] = {{"plsvarsel", "plsVarSel 0.10.0 ga_pls (genalg 0.2.1)", kPresetValues_selection_ga_0, 1}};
+const PresetValue kPresetValues_selection_ga_0[] = {{12, INT64_C(1), 0.0, true}, {16, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_selection_ga[] = {{"plsvarsel", "plsVarSel 0.10.0 ga_pls (genalg 0.2.1)", kPresetValues_selection_ga_0, 2}};
 const std::int64_t kDefault_selection_interval_interval_size[] = {32};
 const std::int64_t kDefault_selection_interval_step[] = {0};
 const ParamSpec kParams_selection_interval[] = {
@@ -2621,7 +2622,8 @@ const double kDefault_selection_random_frog_variance_factor[] = {0.3};
 const std::int64_t kDefault_selection_random_frog_subset_expansion_factor[] = {3};
 const double kDefault_selection_random_frog_acceptance_factor[] = {0.1};
 const std::int64_t kDefault_selection_random_frog_cv[] = {3};
-const std::int64_t kDefault_selection_random_frog_legacy_coefficient_order[] = {0};
+const std::int64_t kDefault_selection_random_frog_coefficient_order[] = {0};
+const char* const kChoices_selection_random_frog_coefficient_order[] = {"wavelength", "position"};
 const std::int64_t kDefault_selection_random_frog_preset[] = {0};
 const char* const kChoices_selection_random_frog_preset[] = {"none", "auswahl_0_9"};
 const ParamSpec kParams_selection_random_frog[] = {
@@ -2636,11 +2638,11 @@ const ParamSpec kParams_selection_random_frog[] = {
     {"subset_expansion_factor", N4M_METHOD_PARAM_INT, true, kDefault_selection_random_frog_subset_expansion_factor, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true},
     {"acceptance_factor", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_selection_random_frog_acceptance_factor, 1, 0.0, 1.0, nullptr, 0, false, false, true},
     {"cv", N4M_METHOD_PARAM_INT, true, kDefault_selection_random_frog_cv, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false, true},
-    {"legacy_coefficient_order", N4M_METHOD_PARAM_BOOL, true, kDefault_selection_random_frog_legacy_coefficient_order, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true, 6, UINT64_C(2)},
+    {"coefficient_order", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_random_frog_coefficient_order, nullptr, 1, kNaN, kNaN, kChoices_selection_random_frog_coefficient_order, 2, false, false, true, 6, UINT64_C(2)},
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_random_frog_preset, nullptr, 1, kNaN, kNaN, kChoices_selection_random_frog_preset, 2, false, false, true},
 };
-const PresetValue kPresetValues_selection_random_frog_0[] = {{6, INT64_C(1), 0.0, true}, {2, INT64_C(1), 0.0, false}, {10, INT64_C(5), 0.0, false}};
-const PresetSpec kPresets_selection_random_frog[] = {{"auswahl_0_9", "auswahl 0.9.0 RandomFrog", kPresetValues_selection_random_frog_0, 3}};
+const PresetValue kPresetValues_selection_random_frog_0[] = {{6, INT64_C(1), 0.0, true}, {11, INT64_C(1), 0.0, true}, {2, INT64_C(1), 0.0, false}, {10, INT64_C(5), 0.0, false}};
+const PresetSpec kPresets_selection_random_frog[] = {{"auswahl_0_9", "auswahl 0.9.0 RandomFrog", kPresetValues_selection_random_frog_0, 4}};
 const std::int64_t kDefault_selection_randomization_n_components[] = {2};
 const std::int64_t kDefault_selection_randomization_n_permutations[] = {200};
 const std::int64_t kDefault_selection_randomization_randomization_seed[] = {0};
@@ -2773,7 +2775,8 @@ const double kDefault_selection_swpa_pls_ratio[] = {0.75};
 const double kDefault_selection_swpa_pls_alpha[] = {0.05};
 const std::int64_t kDefault_selection_swpa_pls_significance_test[] = {0};
 const char* const kChoices_selection_swpa_pls_significance_test[] = {"rank_sum", "signed_rank"};
-const std::int64_t kDefault_selection_swpa_pls_legacy_selection[] = {0};
+const std::int64_t kDefault_selection_swpa_pls_permutation_rule[] = {0};
+const char* const kChoices_selection_swpa_pls_permutation_rule[] = {"matched_model", "cumulative_prefixes"};
 const std::int64_t kDefault_selection_swpa_pls_seed[] = {0};
 const std::int64_t kDefault_selection_swpa_pls_preset[] = {0};
 const char* const kChoices_selection_swpa_pls_preset[] = {"none", "plsvarsel"};
@@ -2784,12 +2787,12 @@ const ParamSpec kParams_selection_swpa_pls[] = {
     {"ratio", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_selection_swpa_pls_ratio, 1, 0.0, 1.0, nullptr, 0, false, false},
     {"alpha", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_selection_swpa_pls_alpha, 1, 0.0, 1.0, nullptr, 0, false, false},
     {"significance_test", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_swpa_pls_significance_test, nullptr, 1, kNaN, kNaN, kChoices_selection_swpa_pls_significance_test, 2, false, false},
-    {"legacy_selection", N4M_METHOD_PARAM_BOOL, true, kDefault_selection_swpa_pls_legacy_selection, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, false, 5, UINT64_C(2)},
+    {"permutation_rule", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_swpa_pls_permutation_rule, nullptr, 1, kNaN, kNaN, kChoices_selection_swpa_pls_permutation_rule, 2, false, false, false, 5, UINT64_C(2)},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_selection_swpa_pls_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_swpa_pls_preset, nullptr, 1, kNaN, kNaN, kChoices_selection_swpa_pls_preset, 2, false, false, true},
 };
-const PresetValue kPresetValues_selection_swpa_pls_0[] = {{5, INT64_C(1), 0.0, true}};
-const PresetSpec kPresets_selection_swpa_pls[] = {{"plsvarsel", "plsVarSel 0.10.0 spa_pls", kPresetValues_selection_swpa_pls_0, 1}};
+const PresetValue kPresetValues_selection_swpa_pls_0[] = {{5, INT64_C(1), 0.0, true}, {6, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_selection_swpa_pls[] = {{"plsvarsel", "plsVarSel 0.10.0 spa_pls", kPresetValues_selection_swpa_pls_0, 2}};
 const std::int64_t kDefault_selection_t2_n_components[] = {10};
 const double kDefault_selection_t2_alpha_thresholds[] = {0.2, 0.15, 0.1, 0.05, 0.01};
 const double kDefault_selection_t2_ratio[] = {0.75};

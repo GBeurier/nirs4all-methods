@@ -223,7 +223,7 @@ selection.ga:
     A chromosome with fewer than two variables has preset fitness 100.
   quantitative: true
   parameters:
-    preset: "plsvarsel selects the elitist binary search."
+    preset: "plsvarsel selects the elitist binary search with mutation_fitness=parent."
     population_size: Number of candidate feature subsets per generation.
     seed: Seed that makes random draws reproducible.
     mutation_probability: Probability controlling random edits to a candidate wavelength mask.
@@ -240,7 +240,7 @@ selection.ga:
     binary_population_size: Number of chromosomes per generation in the plsVarSel preset.
     generations: Number of scored generations in the plsVarSel preset.
     zero_to_one_ratio: Relative weight of zero versus one in initial and replacement bits.
-    retain_mutated_fitness: Keep the parent fitness even after mutating an endpoint crossover for legacy genalg replay.
+    mutation_fitness: Recompute after mutation by default. The plsvarsel preset can retain stale parent fitness after an endpoint crossover.
   reference_notes: >-
     Leardi's gapls.m in GNU Octave remains primary for the default. The secondary uses
     plsVarSel 0.10.0 ga_pls and genalg 0.2.1. Its stock monitor provides the population
@@ -472,13 +472,13 @@ selection.random_frog:
     Visit counts determine the fixed-size output.
   quantitative: true
   parameters:
-    preset: "auswahl_0_9 uses the mean-fold-MSE chain with autoscaling and five folds."
+    preset: "auswahl_0_9 uses the mean-fold-MSE chain with positional coefficients, autoscaling and five folds."
     procedure: Optimize RMSECV across components or compare mean fold MSE at fixed component count.
     cv: Fold count for response-sorted RMSECV or contiguous mean fold MSE.
     variance_factor: Gaussian proposal standard deviation divided by the current subset size.
     subset_expansion_factor: Scale the increase in candidate size before ranking the expanded set.
     acceptance_factor: Multiplier applied to the error ratio when the proposal scores worse.
-    legacy_coefficient_order: Enable the historical coefficient mapping on shrinking unsorted subsets for package replay.
+    coefficient_order: Align by wavelength. The auswahl_0_9 preset maps coefficients by position even on unsorted subsets.
     top_k: Number of features to retain.
     n_components: Number of latent components extracted (k).
     n_iterations: Number of selection iterations or Monte-Carlo passes.
@@ -765,19 +765,19 @@ selection.swpa_pls:
     Retain $j$ when the rank-sum p-value is below $\alpha$ and $\overline{e_{rj}-e_r}>0$.
   quantitative: true
   parameters:
-    preset: "plsvarsel pairs each submodel with its permutation for signed ranks."
+    preset: "plsvarsel pairs each submodel with its permutation for signed ranks and uses permutation_rule=cumulative_prefixes."
     n_components: Maximum number of latent components tried per subwindow.
     n_runs: Number of independently sampled submodels.
     window_size: Number of sampled features per fit. Zero uses the smaller of ten and the input width.
     ratio: Fraction of rows sampled for calibration, rounded down.
     alpha: Strict significance cutoff.
     significance_test: Compare prediction losses by rank sum or paired signed ranks.
-    legacy_selection: Enable the stock plsVarSel loss, tail, unvisited scores and fallback.
+    permutation_rule: Compare matched models by default. The plsvarsel preset accumulates permuted losses over prefixes, reverses the signed-rank tail, gives unvisited features zero p-values and falls back to the largest p-values.
     seed: Seed for native row, feature and validation permutations.
   reference_notes: >-
     Li et al. demonstrate SwPA for class discrimination. The Li default adapts
     that procedure to numeric PLS1. The primary regression reference is plsVarSel
-    0.10.0 spa_pls, with known divergences reproduced by legacy_selection.
+    0.10.0 spa_pls, with known divergences reproduced by permutation_rule=cumulative_prefixes.
     The libPLS 1.95 classification implementation is secondary with known divergence.
   interface_notes: >-
     Python uses `n4m.roles.method_class("selection.swpa_pls")(...)`.

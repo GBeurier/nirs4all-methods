@@ -110,7 +110,7 @@ n4m_status_t breed(Context& ctx, DrawSource& draws, const BinaryGaParams& params
             if (u >= mutation) continue;
             status = draws.choices(ctx, "binary_ga.mutation_bit", 1, 2, bit_weights, draw);
             if (status != N4M_OK) return status;
-            if (!params.retain_mutated_fitness && bit != draw[0]) {
+            if (!params.use_parent_fitness && bit != draw[0]) {
                 child.fitness = std::numeric_limits<double>::quiet_NaN();
             }
             bit = draw[0];

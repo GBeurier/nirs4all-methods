@@ -47,9 +47,9 @@ notes: |
   permuting each sampled feature. The default uses the two-sample rank-sum
   test and requires a positive mean loss increase. This is the regression
   adaptation of the paper's PLS-LDA procedure. The plsvarsel preset uses
-  paired signed ranks. Setting legacy_selection=true additionally matches
+  paired signed ranks and sets permutation_rule=cumulative_prefixes to match
   plsVarSel's cumulative permuted loss, reverse one-sided alternative, unvisited
-  p-values of zero and decreasing-p fallback. Use this flag for stock replay.
+  p-values of zero and decreasing-p fallback. Use this preset for stock replay.
 c_surface: "none"
 estimator:
   kind: "estimator"
@@ -86,12 +86,13 @@ estimator:
       type: "enum"
       choices: "[rank_sum, signed_rank]"
       default: "rank_sum"
-    - name: "legacy_selection"
+    - name: "permutation_rule"
       active_when:
         parameter: "significance_test"
         values: "[signed_rank]"
-      type: "bool"
-      default: false
+      type: "enum"
+      choices: "[matched_model, cumulative_prefixes]"
+      default: "matched_model"
     - name: "seed"
       type: "int"
       default: 0
@@ -99,7 +100,7 @@ estimator:
   presets:
     - id: "plsvarsel"
       reference: "plsVarSel 0.10.0 spa_pls"
-      fixed: "[significance_test=signed_rank]"
+      fixed: "[significance_test=signed_rank, permutation_rule=cumulative_prefixes]"
       defaults: "[]"
 fq_name: "n4m.feature_selection.wrapper.swpa_pls"
 leaf: "swpa_pls"
