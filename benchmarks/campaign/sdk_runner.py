@@ -68,7 +68,7 @@ def prepare(task, entry):
             "numerical",
         )
     params = dict(request["params"])
-    if name == "augmentation.mixup.mixup":
+    if name in ("augmentation.mixup.mixup", "augmentation.mixup.local_mixup"):
         # The DAG always owns and emits lineage for MixUp.
         params.pop("return_lineage", None)
     role = request.get("roles", ["procedure"])[0]
@@ -92,9 +92,11 @@ def prepare(task, entry):
         if "X_target" in inputs:
             t = matrix(inputs["X_target"])
             op["target_domain"] = [
-                "independent",
+                "paired" if params.get("paired") else "independent",
                 dict(
-                    sample_ids=ids(len(t), "r"), x=t.ravel().tolist(), cols=t.shape[1]
+                    sample_ids=train if params.get("paired") else ids(len(t), "r"),
+                    x=t.ravel().tolist(),
+                    cols=t.shape[1],
                 ),
             ]
         if "draws" in inputs:

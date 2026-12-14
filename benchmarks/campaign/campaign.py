@@ -126,6 +126,7 @@ class Campaign:
             ":(exclude)benchmarks/campaign",
             ":(exclude)parity/discrepancy_register.json",
             ":(exclude)benchmarks/cross_binding/qualification_drivers/direct_spectral.R",
+            ":(exclude)benchmarks/cross_binding/qualification_drivers/direct_spectral.m",
         ):
             raise ValueError(
                 "Only campaign driver and register changes may follow the frozen owner build"
@@ -717,6 +718,7 @@ class Campaign:
             ":(exclude)benchmarks/campaign",
             ":(exclude)parity/discrepancy_register.json",
             ":(exclude)benchmarks/cross_binding/qualification_drivers/direct_spectral.R",
+            ":(exclude)benchmarks/cross_binding/qualification_drivers/direct_spectral.m",
         )
         if changed:
             raise ValueError("Replay cannot cross owner or reference model changes")

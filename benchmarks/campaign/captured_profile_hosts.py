@@ -53,6 +53,14 @@ def host_request(work, key, index, spec, entries):
         "method": key["method"],
         "scenario": {"id": f"{tag}-{index}", "parameters": request["params"]},
     }
+    if key["method"] == "diagnostics.spectral_events_qc":
+        # NaN is the manifest default for the absent clipping bounds.
+        # Keep the original request in the proof. Only JSON needs omission.
+        cell["scenario"]["parameters"] = {
+            k: v
+            for k, v in request["params"].items()
+            if k not in ("clip_lower", "clip_upper") or not np.isnan(v)
+        }
     host, material = hosts.write_array_request(
         work, cell, entries[key["method"]], arrays
     )

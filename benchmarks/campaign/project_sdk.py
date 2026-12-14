@@ -93,6 +93,11 @@ def join(record, observations, revision, operands=None):
     observed = {
         k: np.concatenate(v) if len(v) > 1 else v[0] for k, v in projected.items()
     }
+    if "selected_indices" in observed and record["method"] in {
+        "selection.st",
+        "filters.correlation",
+    }:
+        observed["selected_indices"] = np.sort(observed["selected_indices"])
     if "selected" in observed:
         from benchmarks.cross_binding import reference_model
 
@@ -105,6 +110,8 @@ def join(record, observations, revision, operands=None):
     reference = record["output"]
     if isinstance(reference, dict) and "fields" in reference:
         reference = [dict(f, name=k) for k, f in reference["fields"].items()]
+    if record["method"] == "splitters.kennard_stone" and "test_membership" in observed:
+        observed["test_membership"] = np.flatnonzero(observed["test_membership"])
     if "membership" in observed and record["method"] == "filters.x_outlier":
         observed["membership"] = observed["membership"].reshape(reference[0]["shape"])
     if record["method"] == "augmentation.random.random_x_op" and len(times) > 1:
@@ -123,11 +130,27 @@ def join(record, observations, revision, operands=None):
             observed[name] = orient(observed[name])
     actual = fields(observed)
     if isinstance(reference, list):
+        # Archived diagnostic tensors store a flat buffer and explicit
+        # dimensions. Recover the declared dimensions on both arms.
+        reference = [
+            dict(f, values=np.asarray(f["values"]).reshape(f["shape"]).tolist())
+            if "shape" in f
+            else f
+            for f in reference
+        ]
         omitted = [f["name"] for f in reference if f["name"] not in observed]
     else:
         omitted = []
     if isinstance(reference, dict) and "values" in reference:
         primary = actual[0]
+        if reference.get("partition") == "generated_calibration":
+            if reference["origin_ids"] != ids or reference[
+                "origin_sample_indices"
+            ] != list(range(len(ids))):
+                raise ValueError("stock augmentation parents or order differ")
+            # Generated sample names are local to the hosts. Compare by
+            # parent ID after checking the one-child-per-parent contract.
+            reference = dict(reference, sample_ids=ids)
         if "sample_ids" in reference and reference["sample_ids"] != ids:
             raise ValueError("reference and SDK identity order differ")
         actual = {**primary, "name": reference.get("name", "values")}

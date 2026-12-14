@@ -120,6 +120,11 @@ def census(scopes, coverage):
         ):
             missing[row["method"]].append(row["reference_id"])
     incomplete = {gap["method"] for gap in coverage.get("host_identity_missing", [])}
+    incomplete.update(
+        gap["method"]
+        for gap in coverage.get("gaps", [])
+        if gap.get("required") and gap.get("method")
+    )
     for m, declaration in model.load()["methods"].items():
         rows = by_method[m]
         status, evidence = method_verdict.method_status(

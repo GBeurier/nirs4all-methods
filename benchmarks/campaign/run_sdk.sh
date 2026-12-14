@@ -18,10 +18,10 @@ if (( $# == 1 )) && [[ $1 == --all ]]; then
         selectors-deterministic selectors-published reflectance-compat-models reflectance-partial-outputs \
         reflectance-s17a reflectance-s17a-numpy126 reflectance-s17a-mdatools016 reflectance-current-stock \
         reflectance-s17b reflectance-selectors reflectance-s16-r reflectance-s16-auswahl \
-        reflectance-vsn-mba dedicated-fit projected-diagnostics projected-onpls \
+        reflectance-vsn-mba dedicated-fit projected-diagnostics projected-stability projected-onpls \
         projected-nipals projected-partial extra-current-stock extra-current-registry-models \
         extra-current-kernel-trejo extra-current-keras extra-current-diagnostics extra-current-mixed \
-        extra-s17a extra-s17b extra-compat-models
+        extra-s17a extra-s17b extra-compat-models extra-partial-outputs
 fi
 if (( $# == 0 )); then
     echo "Specify --all or one or more stock lane names" >&2

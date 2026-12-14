@@ -134,14 +134,54 @@ def generate(args):
             from benchmarks.cross_binding import reference_model
 
             x, _ = bands(48, 120)
+            from n4m.roles import XOutlierFilter
+
+            from benchmarks.cross_binding import stochastic_defect_references as outlier
+
+            label = "filters.x_outlier"
+            rid = "python-sklearn-x-outlier"
+            config = dict(method="lof", preset="sklearn_1_9", threshold=1.5)
+            yield current.Comparison(
+                label,
+                rid,
+                "lof-reflectance-calibration",
+                (x,),
+                config,
+                lambda: {"mask": XOutlierFilter(**config).fit(x).get_mask(x)},
+                lambda: {"mask": outlier.lof_reference(x) <= config["threshold"]},
+                "scikit-learn",
+                lanes.reference_by_id(label, rid)["implementation"],
+            )
+            from benchmarks.cross_binding.published_references import baselines
+
+            lam = dict(lam=10.0, max_iter=12, tol=0.001)
+            settings = dict(**lam, edge_fraction=0.0, edge_weight=0.0)
+            identity = current.STOCK[current.AIRPLS][2]
+            yield current.Comparison(
+                current.AIRPLS,
+                identity,
+                "pybaselines-reflectance-calibration",
+                (x,),
+                settings,
+                partial(baselines.native_baseline, "AirPLS", x, x, **settings),
+                partial(baselines.pybaselines_baseline, "airpls", x, **lam),
+                "pybaselines",
+                lanes.reference_by_id(current.AIRPLS, identity)["implementation"],
+            )
             for spec in current.stock_cases(signal_sample=lambda n, p: bands(n, p)[0]):
                 if spec.method in {
                     "preprocessing.alignment.cow_align",
                     "preprocessing.alignment.dtw_align",
                     current.BEADS,
+                    "preprocessing.resampling.axis_unit_conversion",
                 } and (
                     spec.scenario
-                    in ("unstructured-115-channels", "separated-grid", "gaussian")
+                    in (
+                        "unstructured-115-channels",
+                        "separated-grid",
+                        "gaussian",
+                        "nm-cm-1",
+                    )
                 ):
                     yield replace(spec, scenario="bands-" + spec.scenario)
             data = np.column_stack((x[:, 17], x[:, 42], x[:, 77] * 0.001))
@@ -258,6 +298,35 @@ def generate(args):
             result = current.diagnostics(args)
     elif args.label == "current-diagnostics":
         result = current.diagnostics(args, sampled=bands)
+    elif args.label == "partial-outputs":
+        from n4m.roles import RecursivePLS
+
+        from benchmarks.cross_binding.model_references import partial_outputs as suite
+
+        example = next(suite.recursive_cases())
+        x, y = bands(60, 120)
+        params = {**example.parameters, "window_size": 15}
+
+        def profiles():
+            yield replace(
+                example,
+                scenario="bands-48x120-window15",
+                parameters=params,
+                reference=partial(
+                    suite.run_r,
+                    "partial_outputs.R",
+                    {"X": x[33:48], "y": y[33:48], "Xt": x[48:]},
+                    {"kind": "plsr", "ncomp": 2},
+                ),
+                native=lambda: {
+                    "predictions": RecursivePLS(**params)
+                    .fit(x[:48], y[:48])
+                    .predict(x[48:])
+                },
+            )
+
+        with patch.object(suite, "cases", profiles):
+            result = lanes.compat_models(args)
     elif args.label == "compat-models":
         from scipy.stats import pearsonr
 

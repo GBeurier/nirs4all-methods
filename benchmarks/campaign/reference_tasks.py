@@ -173,6 +173,22 @@ def archived_spectra(args, rows):
                     output, ms, _ = numpy_archived_transform(data, recipe, spec)
                 else:
                     output, ms = direct_transform(data, recipe)
+                    if "final_weights" in ref["output"]:
+                        from benchmarks.cross_binding.published_references.baselines import (
+                            pybaselines_transform,
+                        )
+
+                        values, weights = pybaselines_transform(
+                            ref["implementation"].rsplit(".", 1)[-1],
+                            matrix(data["evaluate"]),
+                            recipe["pipeline"][0]["params"],
+                            final_weights=True,
+                        )
+                        if not np.array_equal(values, output["values"]):
+                            raise ValueError(
+                                "Reference conditioning replay changed the output"
+                            )
+                        output["final_weights"] = weights.tolist()
                 wall = time.perf_counter_ns() - start
                 for field in ("values", "sample_ids"):
                     if output[field] != ref["output"][field]:
@@ -479,6 +495,33 @@ def remeasure(args, rows, label):
                             )
 
                         fold_records(job["request"], None, support)
+                    if (
+                        row["method"] == "augmentation.noise.multiplicative_noise"
+                        and "draws" in job["request"]["inputs"]
+                    ):
+                        from benchmarks.cross_binding.stochastic_augmentation_references import (
+                            uchida_scaling,
+                        )
+
+                        fold_records(
+                            job["request"],
+                            73,
+                            lambda x, y, seed, sigma=row["parameters"]["sigma_gain"]: (
+                                dict(records=uchida_scaling(x, sigma, seed)[1])
+                            ),
+                        )
+                    if row["method"] == "selection.st":
+                        from benchmarks.cross_binding.qualify_selector_published import (
+                            run_plsvarsel,
+                        )
+
+                        fold_records(
+                            job["request"],
+                            7,
+                            lambda x, y, seed, params=row["parameters"]: run_plsvarsel(
+                                "st", x, y, params, seed
+                            ),
+                        )
                     if args.label == "current-swpa-classification":
                         fold_records(
                             job["request"],

@@ -4,10 +4,9 @@ function direct_spectral(package, request_path, out_path)
 %
 %   direct_spectral(PACKAGE, REQUEST.json, OUT.json)
 %
-% n4m.RolePipeline is the generic estimator transport of the package. It ends with one regressor
-% or classifier, so each case fits the tested step followed by the shared terminal Ridge of the
+% The standard transform case fits the tested step followed by the shared terminal Ridge of the
 % matched transform cohort (spectral_replay_evidence.WASM_TERMINAL), exactly as role_transform.m
-% does; transform() returns the input of that terminal learner, i.e. the tested step's output.
+% does. SNV with zero_spread=nan runs alone because Ridge rejects undefined rows.
 % A case without targets fits the terminal on row indices, as role_transform.R does
 % (terminal_row_targets), and says so in its result. Matrices are row-major little-endian float64
 % files; doubles in the request are IEEE-754 bit patterns.
@@ -241,7 +240,13 @@ try
     end
     steps = {struct('method_id', item.method_id, 'params', params)};
     if strcmp(kind, 'transform')
-      steps{end + 1} = struct('method_id', terminal.method_id, 'params', tail);
+      if strcmp(item.method_id, 'preprocessing.scatter.snv') && ...
+          isfield(params, 'zero_spread') && strcmp(params.zero_spread, 'nan')
+        result.terminal_targets = 'none';
+        if isempty(item.files.y), Y = []; end
+      else
+        steps{end + 1} = struct('method_id', terminal.method_id, 'params', tail);
+      end
     end
     model = n4m.RolePipeline(steps, {}, struct('num_threads', 1));
     cleanup = onCleanup(@() model.close()); %#ok<NASGU>

@@ -906,6 +906,10 @@ def stock_cases(*, sampled=None, signal_sample=None):
     if sampled:
         x = sampled(32, 4)
 
+    if signal_sample:
+        axis = np.sort(axis)
+        x = signal_sample(24, 4)
+
     def astropy_axis(axis=axis, x=x):
         from astropy import units
 
