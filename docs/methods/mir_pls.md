@@ -41,7 +41,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ## Qualification
 
-No published implementation verified. The former reference fits a reverse PLS model and constructs the regularized inverse in the adapter.
+original (no external reference). No published implementation of this reverse PLS and regularized inverse profile was verified. The one-component calibration checks the slope 2 / (4 + 1e-6) on separate queries in bindings/python/tests/test_catalog_analytic_profiles.py::test_mir_pls_inverts_one_dimensional_calibration_with_regularization.
 
 Four scalar training pairs and separate evaluation inputs, with one component.
 Closed-form regularized inverse slope 2/(4+1e-6) around the calibration means.

@@ -1,7 +1,7 @@
 # `scars_select` — SCARS — Stability-CARS
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · [Qualification](#qualification)
+ · _Parity reference_: **paper-only** (No published implementation verified for this native profile.)
 
 ## Description
 
@@ -47,10 +47,6 @@ The native kernel uses one draw stream for calibration subsets and adaptive resa
 
 Current implementation: [cpp/src/core/scars_selection.cpp](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/scars_selection.cpp).
 
-## Qualification
-
-No published implementation verified for Zheng et al.'s stability-weighted resampling procedure. The libPLS CARS implementations rank by coefficient magnitude.
-
 
 ### API and bindings
 
@@ -83,7 +79,7 @@ result = n4m.scars_select(X, Y);
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📜 **Paper-only** — no executable parity reference; the paper citation is recorded in *Bibliographic source*.
 
 :::
 

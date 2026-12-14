@@ -43,7 +43,7 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 ## Qualification
 
-No published implementation verified. The SIMPLS-based coefficient shrinkage and four neighborhood smoothing passes form a native heuristic.
+original (no external reference). The native post-fit heuristic shrinks SIMPLS coefficients and applies four simultaneous neighbor-averaging passes. The closed-form three-feature and zero-coefficient limits are checked in bindings/python/tests/test_catalog_analytic_profiles.py::test_fused_sparse_pls_three_feature_fusion_has_closed_form.
 
 Three features with closed-form affine coefficients and four smoothing passes.
 Closed-form fused coefficients and predictions.

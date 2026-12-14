@@ -64,7 +64,7 @@ useful directions early, for example after one OLS direction at $\alpha=0$.
 
 ### Limits and validation
 
-The native witness checks the stated analytic or limiting prediction through the public binding.
+At alpha zero the first direction solves ordinary least squares. The 50- and 80-digit controls confirm exhaustion on all three designs. JICO normalizes residual noise into additional columns. On the sampled bands at alpha 0.9 the third root has residual 1.007e-4 for JICO and 8.94e-18 for Methods. On the other two disputed directions both roots satisfy the declared 1e-8 tolerance.
 
 ### Implementation
 
@@ -73,7 +73,7 @@ The width is the largest fitted component count. Use direction_counts to read th
 valid columns in each block. Unused columns contain NaN. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
-JICO 0.1 continuum is the partial-output primary. Compare the columns of C up to sign for one to three components with preset=jico_0_1. This preset selects the package's root stopping rule. At alpha zero the first direction already solves ordinary least squares. Further directions then have no remaining response to explain. At alpha 0.9 the third reflectance direction differs by 3.30e-6 even though both roots meet the solver tolerance. Held-out predictions are outside this comparison.
+JICO 0.1 continuum is the partial-output primary. Compare the columns of C up to sign for one to three components with `preset=jico_0_1`. The preset uses the package's Newton stopping rule. When Newton fails near a pole, Methods brackets a root and checks the residual. JICO retains the last iterate. Held-out predictions are outside this comparison.
 
 ### Sources and provenance
 
@@ -117,7 +117,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — JICO::continuum (directions C) (R, established-package): Use preset=jico_0_1. Of 30 direction comparisons, 25 meet the elementwise budget. Four request directions after OLS (continuum-jico-exhausted-ols). The third direction at alpha 0.9 on reflectance differs by 3.30e-6 within the Newton stopping tolerance on the root (continuum-jico-root-stopping). For the original one-component comparison against normalized coefficients, 10 cells on common.spectra 45 x 8 and latent-reflectance 40 x 60, alpha in {0, 0.25, 0.5, 0.75, 0.9}: maximum absolute 3.86e-13, maximum budget ratio 0.176. JICO 0.1 with nleqslv 3.3.7, R 4.3.3. The default root_stop=roundoff differs by up to 4.54e-11 at alpha 0.9 (register continuum-jico-root-stopping). benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference. The native and published calls use the same calibration matrix.
+- 📐 **Primary** — JICO::continuum (directions C) (R, established-package): JICO 0.1 with nleqslv 3.3.7. Six requests for additional directions after OLS normalize numerical noise in JICO. Of three other disagreements, two reflect tolerance-sensitive stopping and one is an unconverged stock root. See benchmarks/campaign/model_precision.py for 50- and 80-digit OLS and stationary equation checks.. The native and published calls use the same calibration matrix.
 
 - **Parity evidence** — Elementwise atol 1e-12 + rtol 1e-10 for the fitted directions. Additional columns after OLS are outside the identifiable subspace. The third reflectance direction at alpha=0.9 exceeds the elementwise budget by root stopping sensitivity. `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

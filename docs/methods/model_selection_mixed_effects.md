@@ -84,7 +84,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/backends/mixeff/src/l
 ## Qualification
 
 Primary reference: R lme4 lmer (bobyqa), vcov and summary 2.0.1.
-Four 96-row crossed and nested two-intercept fixtures with three fixed effects and positive variance estimates for ML and REML. Native uses TrustBQ and a COBYLA polish (tolerance=1e-10, max_evaluations=3000). lme4 uses minqa 1.2.8 BOBYQA (maxfun=1e6, npt=4, rhobeg=min(0.95, 0.2*max(abs(theta_start))), rhoend=1e-6*rhobeg).
+Four 96-row crossed and nested interior designs and four reflectance designs with three fixed effects for ML and REML. The nested reflectance fits have zero child variance. Native uses TrustBQ, COBYLA and local Newton refinement (tolerance=1e-10, max_evaluations=3000). lme4 uses minqa 1.2.8 BOBYQA (maxfun=1e6, npt=4, rhobeg=min(0.95, 0.2*max(abs(theta_start))), rhoend=1e-6*rhobeg).
 
 [Package source or manual](https://rdrr.io/cran/lme4/man/vcov.merMod.html)
 

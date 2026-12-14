@@ -28,6 +28,14 @@ The source signature has additional required inputs, so no example call is fabri
 | `selection` | `str` | `'eom'` |
 | `allow_single_cluster` | `bool` | `False` |
 
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `hdbscan_generic` | hdbscan.HDBSCAN 0.8.44 generic with runtime tie permutation | `count_self=false` | — |
+
 ## Explanations
 
 ### Bibliographic source
@@ -61,13 +69,13 @@ https://doi.org/10.1007/978-3-642-37456-2_14; https://doi.org/10.1145/2733381; h
 ## Qualification
 
 Primary reference: hdbscan.HDBSCAN.fit 0.8.44.
-Generic Euclidean HDBSCAN (hdbscan 0.8.44 algorithm=generic, metric=euclidean, alpha=1) in its stock NumPy 2.4.6 runtime, with package min_samples equal to native min_samples minus one (native count >= 2). Equivalence is observed for density hierarchies insensitive to order among equal-weight mutual-reachability edges. Broad noise, continuous density gradients and repeated rows can yield order-dependent condensation or extraction.
+Generic Euclidean HDBSCAN with hdbscan_generic. Supply the number of other neighbors and the installed NumPy argsort permutation of the generic Prim edges as mst_tie_order. Only ties in native weights use that order.
 
 [Package source or manual](https://github.com/scikit-learn-contrib/hdbscan/tree/release-0.8.44)
 
 Partition and noise, membership, GLOSH and cluster persistence. Cluster labels are aligned by member identity.
 
-4/8 strict passes (maximum absolute 5.720e-14 and relative 1.323e-12 among passing cases). Two pure-noise cases, a continuum and duplicate rows retain their measured divergences, caused by the unstable NumPy sort of equal-weight edges in the stock runtime. Elementwise atol 1e-12 + rtol 1e-10.
+All eight seeded cases including noise, a continuum and duplicates agree with hdbscan 0.8.44. The two-band reflectance control isolates distance cancellation in GLOSH. Elementwise atol 1e-12 + rtol 1e-10.
 `benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic`
 
 ## Catalog note

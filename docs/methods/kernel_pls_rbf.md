@@ -67,7 +67,7 @@ preset=rchemo. It uses column-centered Gram PLS2. Two 50 x 14 calibration design
 
 [Package source or manual](https://github.com/cran/rchemo/blob/0.1-4/R/dkplsr.R)
 
-nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpol for polynomial, ktanh for sigmoid. Match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. The saturated seed-91 sigmoid k=2/k=3 cells exceed the strict budget (ratios 1.07 and 1.48) through cancellation of the separately formed intercept, which depends on the reference's floating-point evaluation order.
+nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpol for polynomial, ktanh for sigmoid. Match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. The saturated seed-91 sigmoid k=2/k=3 cells exceed the strict budget (ratios 1.07 and 1.48) through cancellation of the separately formed intercept, which depends on the reference's floating-point evaluation order. Independent 50- and 80-digit PLS2 deflation confirms all Methods predictions within budget and two rchemo disagreements.
 
 - Secondary: fastpls.PLS(method='kernelpls') 0.1.0 (`equivalent-on-domain`). RBF and polynomial kernels, scaling=none, native double-centered Gram SIMPLS, matching gamma, degree and offset.
   Stock fastPLS 0.1.0 with OpenBLAS. Twelve nonlinear held-out cells, two 27 × 8 calibration designs, one to three components and nine held-out rows. Maximum absolute error 4.67e-15.
@@ -98,7 +98,7 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — rchemo::dkplsr (R, established-package): nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpol for polynomial, ktanh for sigmoid. Match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. The saturated seed-91 sigmoid k=2/k=3 cells exceed the strict budget (ratios 1.07 and 1.48) through cancellation of the separately formed intercept, which depends on the reference's floating-point evaluation order.. The native and published calls use the same calibration matrix.
+- 📐 **Primary** — rchemo::dkplsr (R, established-package): nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpol for polynomial, ktanh for sigmoid. Match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. The saturated seed-91 sigmoid k=2/k=3 cells exceed the strict budget (ratios 1.07 and 1.48) through cancellation of the separately formed intercept, which depends on the reference's floating-point evaluation order. Independent 50- and 80-digit PLS2 deflation confirms all Methods predictions within budget and two rchemo disagreements.. The native and published calls use the same calibration matrix.
 
 - **Secondary** — fastpls.PLS(method='kernelpls') (Python) · `equivalent-on-domain` · not run: RBF and polynomial kernels, scaling=none, native double-centered Gram SIMPLS, matching gamma, degree and offset.
 

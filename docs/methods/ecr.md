@@ -1,7 +1,7 @@
 # `ecr` — ECR — Elastic Component Regression
 
 _Group_: **Calibration transfer** · _Registry tolerance_: `1e-10`
- · [Qualification](#qualification)
+ · _Parity reference_: **published reference, recorded draws** (libPLS::ecr + ecrpred)
 
 ## Description
 
@@ -13,10 +13,19 @@ Elastic Component Regression
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `alpha` | `double` | `0.5` | Elastic-net mixing weight (0 = pure L2, 1 = pure L1) applied to the PLS coefficient path. |
+| `eigenvector_stop` | `enum` | `certified` | Choices: certified, relative_change |
 | `X` | `—` | `required` | current public binding signature |
 | `y` | `—` | `required` | current public binding signature |
-| `alpha` | `float` | `0.5` | current public binding signature |
-| `n_components` | `int` | `2` | current public binding signature |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `libpls_1_95` | libPLS 1.95 ecr (powermethod relative eigenvector change) | `eigenvector_stop=relative_change` | — |
 
 ## Explanations
 
@@ -47,14 +56,14 @@ Current implementation: [cpp/src/core/ecr.cpp](https://github.com/GBeurier/nirs4
 ## Qualification
 
 Primary reference: libPLS::ecr + ecrpred 1.95.
-Centered PLS1 profile. Map n_components to A and pass alpha unchanged.
+Centered PLS1 with preset=libpls_1_95. Map n_components to A and pass alpha unchanged.
 
 [Package source or manual](https://www.libpls.net/)
 
-Centered PLS1 profile. Map n_components to A and pass alpha unchanged.
+Centered PLS1 with preset=libpls_1_95. Map n_components to A and pass alpha unchanged. The power iteration stops at relative change 1e-10.
 Held-out predictions.
 
-All three cases pass (alpha=0, 0.5 and 1), maximum absolute 5.92e-11 and relative 4.92e-11. Elementwise atol 1e-12 + rtol 1e-10.
+Predictions for alpha=0, 0.5 and 1. Elementwise atol 1e-12 + rtol 1e-10.
 `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
 
 
@@ -84,7 +93,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📐 **Primary** — libPLS::ecr + ecrpred (GNU Octave, authors-code): The relative eigenvector change criterion of libPLS powermethod.m gives maximum absolute error 2.67e-15 on three synthetic and one sampled reflectance case.. The native and published calls use the same calibration matrix.
+
+- **Parity evidence** — Predictions for alpha=0, 0.5 and 1. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

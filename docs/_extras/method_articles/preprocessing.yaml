@@ -73,19 +73,16 @@ preprocessing.alignment.icoshift_align:
     interval_size: Nominal number of channels in one wavelength alignment region.
     tail_mode: With `align`, align all intervals. With `keep_last`, copy the final interval unchanged, including when it is full-width.
     lag_bounds: With `manual`, each aligned interval of length $L$ must satisfy $L>\mathrm{max\_shift}$. With `half_interval`, use $\lfloor L/2\rfloor$ in each direction and ignore `max_shift` for the search.
+    correlation_peak: Maximize signed correlation by default. The magnitude option scores absolute correlation on complete windows and signed correlation on a short tail.
+    preset: The icoshift_octave preset selects magnitude_full_intervals for the tested Octave transforms.
   reference_notes: >-
-    Under GNU Octave 10.3.0 the stock icoshift 3.0 code receives its exactly conjugate-symmetric
-    correlation as a complex array with roundoff imaginary parts, and Octave's max then orders by
-    magnitude, so an anticorrelation can win. MATLAB returns a real array for such input. This is a
-    property of the reference runtime, not of the published algorithm. For pyicoshift 0.0.3 use the
-    explicit interval or whole-spectrum profiles in Qualification.
+    GNU Octave 10.3.0 can return a complex inverse FFT with tiny imaginary parts. Its maximum then
+    orders correlations by magnitude, so an anticorrelation can win. For real correlations use the
+    signed default. For pyicoshift 0.0.3 use the explicit interval or whole-spectrum profiles in Qualification.
   validation: >-
-    The translated Gaussian-peak case agrees exactly with the stock code under Octave. On two
-    Laplace campaign inputs and the random walks the stock output differs on exactly the
-    row-intervals where Octave's magnitude winner is not the signed winner (max absolute 7.06, 3.71
-    and 6.18); these remain measured differences. Stock pyicoshift 0.0.3 selects the same lags as
-    the native on every non-final interval of all four fixtures. The unmodified code has not been
-    run under MATLAB.
+    The translated peaks, both Laplace inputs and the random walks agree with the Octave profile.
+    Stock pyicoshift 0.0.3 selects the same lags as the default on every non-final interval of
+    all four fixtures. The authors' code has not been run under MATLAB.
   references: |-
     Savorani, F., Tomasi, G. & Engelsen, S. B. (2010). icoshift: A versatile tool for the rapid
     alignment of 1D NMR spectra. Journal of Magnetic Resonance 202(2), 190-202.
@@ -143,13 +140,15 @@ preprocessing.baselines.airpls:
     tol: Tolerance on negative-residual mass relative to the input L1 norm.
     endpoint_mode: Use a fixed edge window by default or adaptive weights at the two endpoints as in the authors' R code.
     difference_order: Difference penalty order, two by default or one for the R listing.
-    preset: '`preset="authors_r"` sets `endpoint_mode=adaptive_endpoints` and defaults to `difference_order=1` (airPLS.R 3.0.0).'
+    residual_mode: Use the normal equations at positive weights to preserve small residuals, or subtract the fitted baseline directly.
+    solve_policy: Check structural rank by default or use positive Cholesky pivots alone. Rounding can make a singular system appear solvable under the pivot rule.
+    preset: The authors_r preset sets adaptive endpoints and defaults to order one. The authors_m preset uses direct subtraction and the Cholesky pivot rule.
     edge_fraction: Fraction of channels at each end eligible for endpoint anchoring.
     edge_weight: Fixed weight for eligible nonnegative residuals near the endpoints.
   reference_notes: |-
     The defaults `edge_fraction` = 0.1 and `edge_weight` = 0.05 are the authors' edge weights (wep, p), which keep the baseline anchored at both ends; `edge_fraction` = `edge_weight` = 0 is Eq. 9 of the paper (as corrected by the authors) and the rule of pybaselines.
 
-    Without edge weights a single negative residual leaves one positive weight and a singular system: such rows are refused (`N4M_ERR_NUMERICAL_FAILURE`), never returned from a rounding-determined solve.
+    With no edge weights, one negative residual leaves only one positive weight. The default refuses this singular second-order system. The authors_m preset can accept it depending on rounding. This preset agrees with Octave on smooth spectra at lambda 10 and 100.
 
     At lambda 4000, rounding the residual at a heavily weighted channel changes later weights. On 15 late rows native follows the 80-digit replay within 4.825e-09. Octave differs by 0.117 to 2.08 on 14 normal-tall rows and by 2.98e-12 on heavy-square row 5. The late rows are checked against the control with the final Whittaker conditioning budget.
 

@@ -56,7 +56,7 @@ Use for fast correction of piecewise-constant channel shifts when peak order is 
 
 ### Limits and validation
 
-The translated Gaussian-peak case agrees exactly with the stock code under Octave. On two Laplace campaign inputs and the random walks the stock output differs on exactly the row-intervals where Octave's magnitude winner is not the signed winner (max absolute 7.06, 3.71 and 6.18); these remain measured differences. Stock pyicoshift 0.0.3 selects the same lags as the native on every non-final interval of all four fixtures. The unmodified code has not been run under MATLAB.
+The translated peaks, both Laplace inputs and the random walks agree with the Octave profile. Stock pyicoshift 0.0.3 selects the same lags as the default on every non-final interval of all four fixtures. The authors' code has not been run under MATLAB.
 
 ### Implementation
 
@@ -64,7 +64,7 @@ The generic transformer stores the provided reference spectrum or the calibratio
 applies the interval alignment to later spectra. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advanced.cpp).
 
-Under GNU Octave 10.3.0 the stock icoshift 3.0 code receives its exactly conjugate-symmetric correlation as a complex array with roundoff imaginary parts, and Octave's max then orders by magnitude, so an anticorrelation can win. MATLAB returns a real array for such input. This is a property of the reference runtime, not of the published algorithm. For pyicoshift 0.0.3 use the explicit interval or whole-spectrum profiles in Qualification.
+GNU Octave 10.3.0 can return a complex inverse FFT with tiny imaginary parts. Its maximum then orders correlations by magnitude, so an anticorrelation can win. For real correlations use the signed default. For pyicoshift 0.0.3 use the explicit interval or whole-spectrum profiles in Qualification.
 
 The ABI-2 implementation is the `n4m_transform_icoshift_align_*` lifecycle in libn4m.
 
@@ -75,18 +75,18 @@ https://doi.org/10.1016/j.jmr.2009.11.012; https://sid.erda.dk/share_redirect/ah
 ## Qualification
 
 Primary reference: Authors' icoshift.m 3.0.
-Finite spectra, explicit consecutive windows longer than max_shift, fixed positive integer max_shift, previous-point filling and aligned last interval. Every row and interval has a separated positive maximum of signed correlation that also maximizes its magnitude.
+Explicit consecutive windows with unique maxima, manual lags and previous-point filling. The icoshift_octave preset scores magnitude on complete windows and signed correlation on a short tail.
 
 [Package source or manual](https://sid.erda.dk/share_redirect/ahniduE2Fz/icoshift%203.0.zip)
 
-Unmodified University of Copenhagen icoshift 3.0 under GNU Octave 10.3.0 agrees exactly on the translated Gaussian peaks, where Octave returns a real inverse FFT. On two Laplace campaign inputs and the random walks Octave returns the exactly conjugate-symmetric correlation as a complex array with roundoff imaginary parts, and its max orders by magnitude: the stock output differs from the native exactly on the row-intervals whose magnitude winner is not the signed winner (max absolute 7.0602623, 3.7053278 and 6.1843920). Those fixtures are outside this domain and remain measured differences (register icoshift-stock-octave-ifft). MATLAB returns a real array for conjugate-symmetric input; the unmodified code under MATLAB has not been measured.
+All four stock fixtures agree with icoshift 3.0 under GNU Octave 10.3.0. Complex inverse FFT results use magnitude ordering. A real transform can use the signed default. MATLAB was unavailable.
 
 - Secondary: pyicoshift.Icoshift 0.0.3 (`equivalent-on-domain`). For finite spectra with explicit consecutive windows and adjacent filling, use tail_mode=keep_last and lag_bounds=manual with matching integer lags. For whole-spectrum alignment use one interval, tail_mode=align and lag_bounds=half_interval. With one interval, keep_last copies the entire input.
 
-Four translated Gaussian spectra with 64 channels, 16-channel intervals and max_shift=3. The qualified fixed-window domain requires a unique positive signed maximum that also uniquely maximizes magnitude in every row and interval.
+Explicit consecutive windows with unique maxima, manual lags and previous-point filling. The icoshift_octave preset scores magnitude on complete windows and signed correlation on a short tail.
 Complete held-out array.
 
-Exact on the translated peaks at elementwise atol 1e-12 + rtol 1e-10. Two Laplace campaign inputs and random-walk spectra are outside the domain and remain measured differences (7.0602623, 3.7053278 and 6.1843920 max absolute): GNU Octave returns the conjugate-symmetric correlation as a complex array and its max orders by magnitude. The stock output differs on exactly those row-intervals.
+All four stock fixtures agree with icoshift 3.0 under GNU Octave 10.3.0. Complex inverse FFT results use magnitude ordering. A real transform can use the signed default. MATLAB was unavailable. Elementwise atol 1e-12 + rtol 1e-10.
 `benchmarks/cross_binding/tests/test_published_references_alignment.py:test_icoshift_matches_the_authors_code`
 
 

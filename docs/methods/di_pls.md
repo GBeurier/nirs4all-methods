@@ -1,7 +1,7 @@
 # `di_pls` — Domain-Invariant PLS (di-PLS)
 
 _Group_: **Calibration transfer** · _Registry tolerance_: `1e-10`
- · [Qualification](#qualification)
+ · _Parity reference_: **published reference, recorded draws** (diPLSlib.models.DIPLS)
 
 ## Description
 
@@ -13,11 +13,20 @@ Domain-invariant PLS
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `di_lambda` | `double` | `1.0` | Domain-invariance penalty weight balancing covariance alignment vs response fit. |
+| `target_deflation` | `enum` | `nonzero_score` | Choices: nonzero_score, nonzero_sum |
 | `X_source` | `—` | `required` | current public binding signature |
 | `y_source` | `—` | `required` | current public binding signature |
 | `X_target` | `—` | `required` | current public binding signature |
-| `n_components` | `int` | `2` | current public binding signature |
-| `di_lambda` | `float` | `1.0` | current public binding signature |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `diplslib_2_5` | diPLSlib 2.5.0 DIPLS with a single target matrix | `target_deflation=nonzero_sum` | — |
 
 ## Explanations
 
@@ -39,9 +48,10 @@ Use when source labels are available but the target cohort is unlabeled. Include
 
 ### Limits and validation
 
-Seeds 341 and 343 pass with maximum absolute error 4.45e-15 and relative error 5.62e-14.
-Seeds 342 and 344 trigger the stock zero-sum defect and differ by up to 0.03436 absolute
-and 0.01444 relative. Native uses the eigensolver precision floor for the covariance penalty.
+Seeds 341, 343 and 344 pass with maximum absolute error 4.45e-15. Seed 344 has a mirrored
+target with exact zero sum. On seed 342 only the package obtains a rounded zero after the
+first update. The 50- and 80-digit paper controls agree with Methods within 1.34e-15 and
+differ from diPLSlib by up to 0.0016311.
 
 ### Implementation
 
@@ -52,8 +62,7 @@ implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c
 diPLSlib 2.5.0 uses `centering=True`, `rescale="Target"`, `A=n_components` and
 `l=di_lambda`, with the source predictors also passed as `xs` and one unlabeled target
 array as `xt`. Its target-array branch skips deflation when the residual block sums to zero,
-even with nonzero target scores. With a positive penalty, such fits are outside the qualified
-domain if the skipped update can affect a later component.
+even with nonzero target scores. Use `preset=diplslib_2_5` for this rounding-sensitive guard.
 
 ### Sources and provenance
 
@@ -62,14 +71,14 @@ Current implementation: [cpp/src/core/model.cpp](https://github.com/GBeurier/nir
 ## Qualification
 
 Primary reference: diPLSlib.models.DIPLS 2.5.0.
-Centered, unscaled PLS1 with a single unlabeled target array and rescale='Target'. A=n_components and l=di_lambda. With positive penalty, exclude cases where a zero sum causes stock diPLSlib to skip nonzero target deflation before a later component. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.
+Centered, unscaled PLS1 with one unlabeled target array and rescale='Target'. A=n_components and l=di_lambda. The preset diplslib_2_5 requires a nonzero sum of the target residual before deflation.
 
 [Package source or manual](https://di-pls.readthedocs.io/en/latest/_modules/diPLSlib/models.html)
 
-Centered, unscaled PLS1 with one unlabeled target array and rescale='Target'. A=n_components and l=di_lambda. The reference domain excludes fits where the stock zero-sum guard skips target deflation relevant to a later regularized component. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.
+Centered, unscaled PLS1 with one unlabeled target array and rescale='Target'. A=n_components and l=di_lambda. The preset diplslib_2_5 skips deflation when the sum of the target residual is zero. This guard can depend on rounding. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.
 Held-out predictions.
 
-Both eligible seeds (341 and 343) pass. Maximum absolute 4.45e-15 and relative 5.62e-14. Seeds 342 and 344 reproduce the package defect and are outside the reference domain. Elementwise atol 1e-12 + rtol 1e-10.
+Compare all seeds, including both guard probes 342 and 344. Elementwise atol 1e-12 + rtol 1e-10.
 `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
 
 
@@ -100,7 +109,9 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📐 **Primary** — diPLSlib.models.DIPLS (Python, authors-code): Seeds 341, 343 and 344 pass. The mirrored target of seed 344 has exact zero sum. Seed 342 yields a rounded zero in diPLSlib only. Its disagreement is measured against an independent 50- and 80-digit deflation control.. The native and published calls use the same calibration matrix.
+
+- **Parity evidence** — Compare all seeds, including both guard probes 342 and 344. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

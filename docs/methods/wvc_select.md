@@ -85,9 +85,9 @@ result = n4m.wvc_select(X, Y);
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — plsVarSel::WVC_pls (threshold=NULL) (R, established-package): 6 cells on the band 40 x 30 and latent-reflectance 40 x 120 designs, three profiles each: maximum absolute 1.1e-11, maximum budget ratio 2.25. The two reflectance cells with 3 and 5 components exceed the budget only in components 3 to 5 (maximum absolute 1.10e-11, budget ratio 2.25), an expected failure of the test. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference. The native and published calls use the same calibration matrix.
+- 📐 **Primary** — plsVarSel::WVC_pls (threshold=NULL) (R, established-package): Six profiles cover the band 40 x 30 and latent-reflectance 40 x 120 designs. Only W and P exceed budget on reflectance at three and five components (maximum absolute 4.41e-12, maximum ratio 1.49). The 50- and 80-digit control verifies the native values. See benchmarks/campaign/pls_precision.py and benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference.. The native and published calls use the same calibration matrix.
 
-- **Parity evidence** — Within atol 1e-12 + rtol 1e-10 except components 3-5 of the reflectance design (up to 1.10e-11, register wvc-plsvarsel-residual-component-rounding), asserted against their measured bound. `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- **Parity evidence** — Within atol 1e-12 + rtol 1e-10 except stock W and P in the three- and five-component reflectance fits (up to 4.41e-12, register wvc-plsvarsel-residual-component-rounding). The decimal PLS1 control verifies the native weights and loadings. `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

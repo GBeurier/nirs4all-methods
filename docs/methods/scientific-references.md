@@ -16,12 +16,12 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.t2.yaml` — SHA-256 `7e9dab52f6c05a8a4249866b11f0e1f39342fb52e5c55b7eaaebd382edadfa3c`
 - `catalog/methods/selection.variable_select.yaml` — SHA-256 `94abc511eb3577676a7292f46e792cc65fa253e16178ee9a5f43d89fe4a8c1ce`
 - `catalog/methods/selection.vip_spa.yaml` — SHA-256 `8c173211a3b9b0368115d0b32e31ebfcd07d5351ade820452197b6985a69a901`
-- `catalog/methods/selection.wvc.yaml` — SHA-256 `7670664abd8676e764e67cdb547d6db43dcab14fc3ada7fcdcbebd93fbd6935b`
+- `catalog/methods/selection.wvc.yaml` — SHA-256 `09d391af6b5055d12bbd398044d8b998396baae995f6dfbceadc3e78aa8bb419`
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b`
-- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `87067aa2ec2c91df889ecb6d886c50a4da4bb7a4a3999337127deda2a7af72c8`
+- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `3686083464c8fe5be4c64986d3fd4369e6dcb3c2c3991ba6db1985a977d5fbc8`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1`
-- `docs/_extras/method_articles/models.yaml` — SHA-256 `050c8553b2330e2bcd4a62c6bd3c72d235b90405ac35860912007570ef5ac2ce`
-- `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `bb338cb1abfa3e47698a990a0eebbd770fbad7c8b0f9262e89e5d0875e8396d6`
+- `docs/_extras/method_articles/models.yaml` — SHA-256 `8a2215f22643ec09b4925e19c929794155d57e105bf09c0bad80495394a3f6c1`
+- `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `ba3de74d8d2771c794a4bf5625aff6452ee90e499510776584f9e0c68e02e58e`
 - `docs/_extras/method_articles/selection.yaml` — SHA-256 `d4335985a21545f45311f1744d2b58cb6dc20e815a96f037fcf0916dd1d0b32d`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `84ce7cb17e85e1090f6eddb2342972277baa4d6fb75a7a7ec074fc422509b763`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
