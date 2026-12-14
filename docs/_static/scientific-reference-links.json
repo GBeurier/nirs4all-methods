@@ -5006,6 +5006,10 @@
         {
           "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_finite_column_quantiles.c"
+        },
+        {
+          "kind": "url",
+          "value": "https://numpy.org/doc/1.26/reference/generated/numpy.nanquantile.html"
         }
       ],
       "page": "utilities_finite_column_quantiles"
@@ -5384,6 +5388,6 @@
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "007b95d8b1b60ff9c6ab6ade3cac96b242b94f3c72f04e49af24e47d88499eec",
     "docs/_extras/scientific_legacy.py": "d2c46e19082c1b857e72b923c50596d1b5090db00e9a4dafa79136e43e03e27e",
-    "docs/_extras/scientific_remaining.py": "faf7393f0ff7d048e37cd221d088f0e66480490e3a7753a9a2f3da8098d717d5"
+    "docs/_extras/scientific_remaining.py": "80ecd7cef7e7f55a11ce8ed92d2b6042daead35639c90fedf16c8b03e674d244"
   }
 }

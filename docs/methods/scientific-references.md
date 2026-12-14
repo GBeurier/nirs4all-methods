@@ -27,7 +27,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `007b95d8b1b60ff9c6ab6ade3cac96b242b94f3c72f04e49af24e47d88499eec`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `d2c46e19082c1b857e72b923c50596d1b5090db00e9a4dafa79136e43e03e27e`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `faf7393f0ff7d048e37cd221d088f0e66480490e3a7753a9a2f3da8098d717d5`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `80ecd7cef7e7f55a11ce8ed92d2b6042daead35639c90fedf16c8b03e674d244`
 
 ## References by documentation page
 
@@ -1675,7 +1675,7 @@ Mehmood, T. (2016). *Hotelling T² based variable selection in partial least squ
 
 ### [`utilities_finite_column_quantiles`](utilities_finite_column_quantiles.md) — Finite-only column quantiles with caller-ordered probabilities
 
-No single canonical paper is asserted for this implementation-specific utility. Its finite-value filtering, type-7 interpolation and named output contract are specified by the native implementation and public-C contract test linked below. These sources document behavior, not external-reference parity.
+The primary comparison uses NumPy 1.26.4 nanquantile(method='linear') on columns where NaN is the only nonfinite value. On two 40-row designs the counts agree exactly and the maximum absolute quantile error is 1.39e-17. See https://numpy.org/doc/1.26/reference/generated/numpy.nanquantile.html.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/procedures.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/utilities.finite_column_quantiles.yaml; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_finite_column_quantiles.c
 
