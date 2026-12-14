@@ -199,22 +199,11 @@ namespace {
 }
 
 // ---------------------------------------------------------------------------
-// R-exact MCUVE path (opt-in via cfg.rng_kind == N4M_RNG_MT_R).
-//
-// Reproduces R `plsVarSel::mcuve_pls` for-the-selected-set:
-//   W   <- matrix(runif(Nx*Mx,0,1), Mx, Nx)   (R-MT, column-major, NOT scaled)
-//   Z   <- cbind(X, W);  K <- floor(Mx*ratio)  (== first MC fold's train size)
-//   for it in 1..N: calk <- sample(Mx)[1:K]
-//                   opt  <- which.min(LOO-PRESS over 1..ncomp comps)
-//                   C[it,] <- coef(plsr(scale=FALSE), opt)
-//   RI  <- colMeans(C)/colSd(C);  thr <- max|RI[noise]|
-//   sel <- which(|RI[real]| > thr); too-few fallback -> top-ncomp |RI[real]|.
-// Every primitive is bit-exact / parity-validated; proven Jaccard 1.0 vs R in
-// parity/scripts/uve_r_exact_reference.py and the doctest. The default
-// rng_kind (SPLITMIX64) keeps the historical path untouched — this is additive.
-// ---------------------------------------------------------------------------
-
-[[nodiscard]] ::n4m::core::Config r_exact_pls_cfg(const ::n4m::core::Config& base,
+// Monte Carlo UVE draws noise in column-major order, then samples each
+// calibration subset by permutation. Within that subset, LOO PRESS selects
+// the component count. Keep the raw threshold support here. The estimator
+// applies any requested minimum and small-support rule once, after cutoff.
+[[nodiscard]] ::n4m::core::Config monte_carlo_pls_cfg(const ::n4m::core::Config& base,
                                                   std::int32_t k) noexcept {
     ::n4m::core::Config cfg = base;
     cfg.algorithm = N4M_ALGO_PLS_REGRESSION;
@@ -228,7 +217,7 @@ namespace {
     return cfg;
 }
 
-[[nodiscard]] n4m_status_t r_exact_fit_coef(::n4m::core::Context& ctx,
+[[nodiscard]] n4m_status_t monte_carlo_fit_coef(::n4m::core::Context& ctx,
                                             const ::n4m::core::Config& base,
                                             const std::vector<double>& Zrows,
                                             std::size_t n_rows,
@@ -236,7 +225,7 @@ namespace {
                                             const std::vector<double>& yrows,
                                             std::int32_t k,
                                             std::vector<double>& out_coef) {
-    ::n4m::core::Config cfg = r_exact_pls_cfg(base, k);
+    ::n4m::core::Config cfg = monte_carlo_pls_cfg(base, k);
     auto Zv = const_cast<std::vector<double>&>(Zrows);
     auto Yv = const_cast<std::vector<double>&>(yrows);
     n4m_matrix_view_t Xview = rowmajor_f64_view(Zv, static_cast<std::int64_t>(n_rows),
@@ -250,7 +239,7 @@ namespace {
     return N4M_OK;
 }
 
-[[nodiscard]] double r_exact_loo_predict(::n4m::core::Context& ctx,
+[[nodiscard]] double monte_carlo_loo_predict(::n4m::core::Context& ctx,
                                          const ::n4m::core::Config& base,
                                          const std::vector<double>& Ztrain,
                                          std::size_t train_rows,
@@ -259,7 +248,7 @@ namespace {
                                          std::int32_t k,
                                          const double* xrow,
                                          bool& ok) {
-    ::n4m::core::Config cfg = r_exact_pls_cfg(base, k);
+    ::n4m::core::Config cfg = monte_carlo_pls_cfg(base, k);
     auto Zv = const_cast<std::vector<double>&>(Ztrain);
     auto Yv = const_cast<std::vector<double>&>(ytrain);
     n4m_matrix_view_t Xview = rowmajor_f64_view(Zv, static_cast<std::int64_t>(train_rows),
@@ -282,7 +271,7 @@ namespace {
     return pred[0];
 }
 
-[[nodiscard]] n4m_status_t select_by_uve_r_exact(::n4m::core::Context& ctx,
+[[nodiscard]] n4m_status_t select_by_uve_monte_carlo(::n4m::core::Context& ctx,
                                                  const ::n4m::core::Config& cfg,
                                                  const n4m_matrix_view_t& X,
                                                  const n4m_matrix_view_t& Y,
@@ -290,7 +279,7 @@ namespace {
                                                  std::uint64_t seed,
                                                  ::n4m::core::DrawSource& draws,
                                                  ::n4m::core::UveSelectionResult& out,
-                                                 bool complete_selection) {
+                                                 double noise_scale) {
     const auto Mx = static_cast<std::size_t>(X.rows);
     const auto Nx = static_cast<std::size_t>(X.cols);
     const std::size_t total = 2U * Nx;                       // [X | W]
@@ -316,13 +305,13 @@ namespace {
     n4m_rng_mt_r_set_seed(&rng, static_cast<std::uint32_t>(seed));
     std::vector<double> noise;
     if (draws.external()) {
-        const auto status = draws.uniforms(ctx, "uve.plsvarsel.noise", Mx * Nx, noise);
+        const auto status = draws.uniforms(ctx, "uve.monte_carlo.noise", Mx * Nx, noise);
         if (status != N4M_OK) return status;
     }
     for (std::size_t j = 0; j < Nx; ++j) {  // Column-major R matrix.
         for (std::size_t i = 0; i < Mx; ++i) {
             Z[idx(i, total, Nx + j)] =
-                draws.external() ? noise[j * Mx + i] : n4m_rng_mt_r_unif(&rng);
+                noise_scale * (draws.external() ? noise[j * Mx + i] : n4m_rng_mt_r_unif(&rng));
         }
     }
 
@@ -331,7 +320,7 @@ namespace {
     std::vector<std::int64_t> recorded;
     for (std::size_t it = 0; it < N; ++it) {
         if (draws.external()) {
-            const auto status = draws.permutation(ctx, "uve.plsvarsel.calibration", Mx, recorded);
+            const auto status = draws.permutation(ctx, "uve.monte_carlo.calibration", Mx, recorded);
             if (status != N4M_OK) return status;
             std::copy(recorded.begin(), recorded.end(), perm.begin());
         } else {
@@ -366,7 +355,7 @@ namespace {
                     ytr[w] = ycal[r];
                     ++w;
                 }
-                const double pred = r_exact_loo_predict(ctx, cfg, Ztr, k_rows - 1, total,
+                const double pred = monte_carlo_loo_predict(ctx, cfg, Ztr, k_rows - 1, total,
                                                         ytr, k, &Zcal[idx(hold, total, 0)], ok);
                 const double e = ycal[hold] - pred;
                 press += e * e;
@@ -378,7 +367,7 @@ namespace {
         }
 
         std::vector<double> coef;
-        const n4m_status_t st = r_exact_fit_coef(ctx, cfg, Zcal, k_rows, total, ycal, opt, coef);
+        const n4m_status_t st = monte_carlo_fit_coef(ctx, cfg, Zcal, k_rows, total, ycal, opt, coef);
         if (st != N4M_OK) {
             out = ::n4m::core::UveSelectionResult{};
             return st;
@@ -414,18 +403,8 @@ namespace {
     std::vector<std::int64_t> sel;
     for (std::size_t j = 0; j < Nx; ++j)
         if (std::fabs(RI[j]) > thr) sel.push_back(static_cast<std::int64_t>(j));
-    // R too-few fallback: take the top-ncomp |RI[real]| when the threshold rule
-    // keeps no more than ncomp+1 features.
     out.raw_selected_indices = sel;
-    if (complete_selection && sel.size() <= static_cast<std::size_t>(ncomp + 1)) {
-        std::vector<std::int64_t> order = rank_descending(out.real_stability_scores);
-        order.resize(static_cast<std::size_t>(ncomp));
-        std::sort(order.begin(), order.end());
-        sel = order;
-    } else {
-        std::sort(sel.begin(), sel.end());
-    }
-
+    std::sort(sel.begin(), sel.end());
     out.selected_indices = sel;
     out.n_features = static_cast<std::int32_t>(Nx);
     out.n_targets = static_cast<std::int32_t>(Y.cols);
@@ -450,7 +429,7 @@ n4m_status_t select_by_uve(Context& ctx,
                            double noise_scale,
                            std::uint64_t noise_seed,
                            DrawSource& draws,
-                           UveSelectionResult& out, bool complete_r_selection,
+                           UveSelectionResult& out, bool monte_carlo,
                            UveCutoff cutoff) {
     try {
         out = UveSelectionResult{};
@@ -460,24 +439,24 @@ n4m_status_t select_by_uve(Context& ctx,
             return status;
         }
 
-        // Opt-in R-exact MCUVE path (additive): reproduces R
-        // plsVarSel::mcuve_pls bit-for-set. The default rng_kind
-        // (SPLITMIX64) falls through to the historical path below, unchanged.
-        if (cutoff == UveCutoff::legacy &&
-            cfg.rng_kind == static_cast<std::int32_t>(N4M_RNG_MT_R)) {
-            if (Y.cols != 1 || plan.folds.front().train_indices.size() < 3) {
-                ctx.set_error("plsVarSel UVE requires one response and at least three calibration rows");
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            return select_by_uve_r_exact(ctx, cfg, X, Y, plan, noise_seed, draws, out,
-                                         complete_r_selection);
-        }
-
-        std::vector<double> augmented;
         if (!(noise_scale > 0.0) || !std::isfinite(noise_scale)) {
             ctx.set_error("noise_scale must be finite and > 0");
             return N4M_ERR_INVALID_ARGUMENT;
         }
+        if (monte_carlo) {
+            if (cfg.rng_kind != static_cast<std::int32_t>(N4M_RNG_MT_R)) {
+                ctx.set_error("monte_carlo UVE resampling needs the R Mersenne-Twister stream");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            if (Y.cols != 1 || plan.folds.front().train_indices.size() < 3) {
+                ctx.set_error("monte_carlo UVE resampling requires one response and at least three calibration rows");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            return select_by_uve_monte_carlo(ctx, cfg, X, Y, plan, noise_seed, draws, out,
+                                             noise_scale);
+        }
+
+        std::vector<double> augmented;
         status = build_augmented_matrix(ctx, X, noise_features, noise_scale, draws, augmented);
         if (status != N4M_OK) {
             return status;

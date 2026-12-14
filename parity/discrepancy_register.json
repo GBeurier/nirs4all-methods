@@ -919,7 +919,7 @@
    "paper_rule": "Use artificial variables to define the elimination cutoff.",
    "implemented_rule": "The package aggregates many coefficient fits once and performs one selection pass. MCUVE.threshold can replace the artificial cutoff.",
    "native_compatibility": {
-    "profile": "plsvarsel",
+    "preset": "plsvarsel",
     "n_runs": "N",
     "ratio": "ratio",
     "stability_threshold": "MCUVE.threshold, or -1 for automatic"
@@ -1952,7 +1952,7 @@
    "paper_rule": "Centner's jackknife compares coefficient stability with the largest stability of very small artificial variables.",
    "implemented_rule": "mcuve_pls appends U(0,1) columns, samples calibration subsets, optimizes components by LOO PRESS within each subset and replaces any raw support of size at most ncomp+1 with its ncomp highest-stability predictors.",
    "native_compatibility": {
-    "profile": "plsvarsel",
+    "preset": "plsvarsel",
     "min_features": -1,
     "n_runs": "N",
     "ratio": "ratio",

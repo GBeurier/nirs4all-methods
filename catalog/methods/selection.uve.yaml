@@ -29,7 +29,7 @@ parity:
     - id: "plsvarsel_compatibility_v1"
       operation: "fit"
       kind: "analytic_witness"
-      reference: "Published comparison to plsVarSel 0.10.0 mcuve_pls (profile=plsvarsel)."
+      reference: "Published comparison to plsVarSel 0.10.0 mcuve_pls (preset=plsvarsel)."
       scenario: "Nondegenerate single-response band designs with recorded unit-scale noise and calibration draws."
       output: "Raw and completed supports, stability scores and noise threshold."
       metric: "Exact support sets and atol 1e-12 + rtol 1e-10 elementwise for numeric scores."
@@ -59,14 +59,14 @@ notes: |
   support. The default min_features=0 preserves the raw support, as in Centner et al. (1996),
   so it can hold fewer than n_components variables or none; min_features=-1 completes it to
   n_components with the highest stability scores. The primary compatibility reference
-  profile=plsvarsel uses unit-amplitude noise, n_runs random calibration subsets of
+  preset=plsvarsel uses unit-amplitude noise, n_runs random calibration subsets of
   floor(ratio times n) rows and LOO PRESS to choose the component count within each subset.
   stability_threshold=-1 uses the largest artificial reliability, and a nonnegative value
   supplies the cutoff directly. It
-  assigns zero stability when the sample SD is zero. With min_features=-1 (stock mcuve_pls), it falls
+  assigns zero stability when the sample SD is zero. With small_support_fallback=true and min_features=-1 (stock mcuve_pls), it falls
   back to the top A features if the raw support has at most A+1 features, where A=min(k,n,p)
   for k requested components, n rows and p variables. The generic minimum then applies.
-  This compatibility profile takes
+  Monte Carlo resampling takes
   one column-major noise record followed by n_runs row permutations. Both raw and
   completed supports and the stability scores are compared with plsVarSel 0.10.0.
   No published implementation has been verified for the Centner profile. Cai et al.'s
@@ -90,15 +90,12 @@ estimator:
       min: 1
     - name: "noise_features"
       active_when:
-        parameter: "profile"
-        values: "[centner]"
+        parameter: "resampling"
+        values: "[plan]"
       type: "int"
       default: 0
       min: 0
     - name: "noise_scale"
-      active_when:
-        parameter: "profile"
-        values: "[centner]"
       type: "double"
       default: 1e-10
       min: 0.0
@@ -113,28 +110,28 @@ estimator:
       min: -1
     - name: "cv"
       active_when:
-        parameter: "profile"
-        values: "[centner]"
+        parameter: "resampling"
+        values: "[plan]"
       type: "int"
       default: 0
       min: 0
-    - name: "profile"
+    - name: "resampling"
       type: "enum"
-      default: "centner"
-      choices: "[centner, plsvarsel]"
+      choices: "[plan, monte_carlo]"
+      default: "plan"
       elided: true
     - name: "n_runs"
       active_when:
-        parameter: "profile"
-        values: "[plsvarsel]"
+        parameter: "resampling"
+        values: "[monte_carlo]"
       type: "int"
       default: 3
       min: 2
       elided: true
     - name: "ratio"
       active_when:
-        parameter: "profile"
-        values: "[plsvarsel]"
+        parameter: "resampling"
+        values: "[monte_carlo]"
       type: "double"
       default: 0.75
       min: 0.0
@@ -142,12 +139,21 @@ estimator:
       elided: true
     - name: "stability_threshold"
       active_when:
-        parameter: "profile"
-        values: "[plsvarsel]"
+        parameter: "resampling"
+        values: "[monte_carlo]"
       type: "double"
       default: -1.0
       min: -1.0
       elided: true
+    - name: "small_support_fallback"
+      type: "bool"
+      default: false
+      elided: true
+  presets:
+    - id: "plsvarsel"
+      reference: "plsVarSel 0.10.0 mcuve_pls"
+      fixed: "[resampling=monte_carlo]"
+      defaults: "[noise_scale=1.0, small_support_fallback=true]"
 fq_name: "n4m.feature_selection.wrapper.uve"
 leaf: "uve"
 legacy_ids:

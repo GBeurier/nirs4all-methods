@@ -7369,14 +7369,20 @@ class UVE(NativeSelector):
         "noise_seed": "int",
         "min_features": "int",
         "cv": "int",
-        "profile": "enum",
+        "resampling": "enum",
         "n_runs": "int",
         "ratio": "double",
         "stability_threshold": "double",
+        "small_support_fallback": "bool",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "centner",
+        "resampling": (
+            "plan",
+            "monte_carlo",
+        ),
+        "preset": (
+            "none",
             "plsvarsel",
         ),
     }
@@ -7390,10 +7396,12 @@ class UVE(NativeSelector):
         noise_seed=None,
         min_features=0,
         cv=0,
-        profile="centner",
+        resampling="plan",
         n_runs=3,
         ratio=0.75,
         stability_threshold=-1,
+        small_support_fallback=False,
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.noise_features = noise_features
@@ -7401,10 +7409,12 @@ class UVE(NativeSelector):
         self.noise_seed = noise_seed
         self.min_features = min_features
         self.cv = cv
-        self.profile = profile
+        self.resampling = resampling
         self.n_runs = n_runs
         self.ratio = ratio
         self.stability_threshold = stability_threshold
+        self.small_support_fallback = small_support_fallback
+        self.preset = preset
 
 
 class VariableSelect(NativeSelector):

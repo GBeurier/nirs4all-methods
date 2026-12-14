@@ -119,7 +119,7 @@ N4M_API n4m_status_t n4m_feature_selection_stability_select_v2(
  * folds of [X, noise_scale U(0, 1)] with noise_features artificial
  * variables (0: as many as X has columns; the paper uses noise_scale 1e-10);
  * a variable is kept when its |stability| exceeds the largest artificial
- * one. cfg->rng_kind N4M_RNG_MT_R instead runs R plsVarSel mcuve_pls. */
+ * one. Monte Carlo resampling is available through the estimator role. */
 N4M_API n4m_status_t n4m_feature_selection_uve_select_v2(
     n4m_context_t* ctx,
     const n4m_config_t* cfg,

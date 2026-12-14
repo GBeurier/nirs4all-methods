@@ -2,7 +2,7 @@
 //
 // Tier C: R-exact MCUVE parity (internal-core test).
 //
-// Proves that the additive R-exact UVE path (cfg.rng_kind == N4M_RNG_MT_R)
+// Proves that Monte Carlo UVE with the R Mersenne-Twister stream
 // reproduces R `plsVarSel::mcuve_pls`'s selected feature set EXACTLY
 // (Jaccard 1.0). The fixture is regenerated bit-exactly from R's own rnorm
 // stream via n4m_rng_mt_r_norm (set.seed(1)), so the test is fully
@@ -19,7 +19,9 @@
 // uses the local CHECK macro defined in test_internal_rng_choice.cpp's main
 // translation unit's style (a small self-contained failure counter).
 
+#include <algorithm>
 #include <cstddef>
+#include <numeric>
 #include <cstdint>
 #include <cstdio>
 #include <vector>
@@ -30,7 +32,7 @@
 #include "core/uve_selection.hpp"
 #include "core/validation.hpp"
 
-int run_uve_r_exact_tests();
+int run_uve_monte_carlo_tests();
 
 namespace {
 
@@ -124,7 +126,7 @@ void test_select_by_uve_matches_r() {
     n4m_matrix_view_t y_view = make_view(y, static_cast<std::int64_t>(n), 1);
 
     Config cfg;                       // defaults: PLS_REGRESSION / NIPALS, centered, scaled
-    cfg.rng_kind = N4M_RNG_MT_R;      // opt into the R-exact MCUVE path
+    cfg.rng_kind = N4M_RNG_MT_R;      // stream for Monte Carlo sampling
     cfg.n_components = 5;             // R mcuve_pls ncomp
 
     // R: N = 3 Monte-Carlo iterations, ratio = 0.75 -> K = floor(40*0.75) = 30.
@@ -136,26 +138,47 @@ void test_select_by_uve_matches_r() {
     const n4m_status_t status =
         select_by_uve(ctx, cfg, x_view, y_view, plan,
                       /*noise_features=*/static_cast<std::int32_t>(p),
-                      /*noise_scale=*/1e-10, /*noise_seed=*/11ULL, draws, result);
+                      /*noise_scale=*/1.0, /*noise_seed=*/11ULL, draws, result, true);
     UVE_CHECK(status == N4M_OK);
 
     const std::vector<std::int64_t> expected = {2, 3, 4, 7, 8};
-    UVE_CHECK(result.selected_indices == expected);
+    auto selected = result.selected_indices;
+    if (selected.size() <= 6) {
+        // Reproduce the role's optional small-support replacement for the R witness.
+        selected.resize(p);
+        std::iota(selected.begin(), selected.end(), 0);
+        const auto& scores = result.real_stability_scores;
+        std::stable_sort(selected.begin(), selected.end(), [&](auto i, auto j) {
+            return scores[static_cast<std::size_t>(i)] > scores[static_cast<std::size_t>(j)];
+        });
+        selected.resize(5);
+        std::sort(selected.begin(), selected.end());
+    }
+    UVE_CHECK(selected == expected);
     UVE_CHECK(result.n_features == static_cast<std::int32_t>(p));
     UVE_CHECK(result.n_repeats == 3);
+
+    // Stream choice must never implicitly switch procedures.
+    UveSelectionResult by_plan;
+    UVE_CHECK(select_by_uve(ctx, cfg, x_view, y_view, plan, 2, 1e-10, 11ULL,
+                            draws, by_plan, false) == N4M_OK);
+    UVE_CHECK(by_plan.noise_stability_scores.size() == 2);
+    cfg.rng_kind = N4M_RNG_SPLITMIX64;
+    UVE_CHECK(select_by_uve(ctx, cfg, x_view, y_view, plan, 0, 1.0, 11ULL,
+                            draws, result, true) == N4M_ERR_INVALID_ARGUMENT);
 }
 
 }  // namespace
 
 // Entry point invoked from the n4m_internal_tests main (test_internal_rng_choice.cpp).
 // Returns the number of failures so the caller can fold it into its exit code.
-int run_uve_r_exact_tests() {
+int run_uve_monte_carlo_tests() {
     test_fixture_regen_is_deterministic();
     test_select_by_uve_matches_r();
     if (g_uve_failures == 0) {
-        std::printf("=== uve_r_exact: MCUVE R-exact selection parity OK ===\n");
+        std::printf("=== uve_monte_carlo: MCUVE R-exact selection parity OK ===\n");
     } else {
-        std::printf("=== uve_r_exact: %d failure(s) ===\n", g_uve_failures);
+        std::printf("=== uve_monte_carlo: %d failure(s) ===\n", g_uve_failures);
     }
     return g_uve_failures;
 }

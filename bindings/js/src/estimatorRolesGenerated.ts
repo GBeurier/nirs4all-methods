@@ -8274,14 +8274,18 @@ export interface UVEParams {
     min_features?: number;
     /** Default 0. */
     cv?: number;
-    /** Default "centner". */
-    profile?: "centner" | "plsvarsel";
+    /** Default "plan". */
+    resampling?: "plan" | "monte_carlo";
     /** Default 3. */
     n_runs?: number;
     /** Default 0.75. */
     ratio?: number;
     /** Default -1. */
     stability_threshold?: number;
+    /** Default false. */
+    small_support_fallback?: boolean;
+    /** Default "none". */
+    preset?: "none" | "plsvarsel";
 }
 
 /** Native `selection.uve` (selector). */
@@ -8294,10 +8298,12 @@ export class UVE extends NativeEstimator implements Selector {
         noise_seed: "int",
         min_features: "int",
         cv: "int",
-        profile: "enum",
+        resampling: "enum",
         n_runs: "int",
         ratio: "double",
         stability_threshold: "double",
+        small_support_fallback: "bool",
+        preset: "enum",
     } as const;
 
     constructor(params: UVEParams = {}) {

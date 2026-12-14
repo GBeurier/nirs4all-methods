@@ -36,7 +36,7 @@ def test_mc_uve_plsvarsel_live_reference(
         pytest.skip(str(error))
     cls = method_class("selection.uve")
     fitted = cls(
-        profile="plsvarsel",
+        preset="plsvarsel",
         min_features=-1,
         n_components=n_components,
         n_runs=n_runs,

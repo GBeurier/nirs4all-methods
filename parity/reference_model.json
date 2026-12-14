@@ -5183,8 +5183,8 @@
     "basis": "established-package",
     "version": "0.10.0",
     "draws": "injection-required",
-    "domain": "profile=plsvarsel, nondegenerate numeric single response, at least three calibration rows and ratio below one. Matches stock N, ratio and MCUVE.threshold, including support order.",
-    "provenance": "CRAN plsVarSel 0.10.0 with pls 2.8-5. Stock runif and sample draws are injected. The Centner jackknife default has no independently verified implementation."
+    "domain": "preset=plsvarsel, nondegenerate numeric single response, at least three calibration rows and ratio below one. Matches stock N, ratio and MCUVE.threshold, including support order.",
+    "provenance": "Use preset=plsvarsel for Monte Carlo resampling. CRAN plsVarSel 0.10.0 with pls 2.8-5. Stock runif and sample draws are injected. The Centner jackknife default has no independently verified implementation."
    },
    "secondaries": [],
    "selection_outputs": [

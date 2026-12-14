@@ -1904,8 +1904,8 @@ n4m_t2 <- function(n_components = 10L, alpha_thresholds = c(0.2, 0.15, 0.1, 0.05
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_uve <- function(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = 0L, cv = 0L, profile = "centner", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0) {
-  .n4m_estimator("selection.uve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed, min_features = min_features, cv = cv, profile = profile, n_runs = n_runs, ratio = ratio, stability_threshold = stability_threshold))
+n4m_uve <- function(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = 0L, cv = 0L, resampling = "plan", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0, small_support_fallback = FALSE, preset = "none") {
+  .n4m_estimator("selection.uve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed, min_features = min_features, cv = cv, resampling = resampling, n_runs = n_runs, ratio = ratio, stability_threshold = stability_threshold, small_support_fallback = small_support_fallback, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

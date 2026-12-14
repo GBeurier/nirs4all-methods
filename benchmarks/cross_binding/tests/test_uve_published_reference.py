@@ -33,7 +33,7 @@ def test_plsvarsel_raw_and_completed_uve(seed, n_components):
     constructor = method_class("selection.uve")
     for minimum, key in [(0, "raw_selected_indices"), (-1, "selected_indices")]:
         model = constructor(
-            n_components=n_components, profile="plsvarsel", min_features=minimum
+            n_components=n_components, preset="plsvarsel", min_features=minimum
         )
         model.fit(x, y, draws=reference["records"])
         np.testing.assert_array_equal(

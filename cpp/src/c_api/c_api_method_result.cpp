@@ -686,11 +686,11 @@ n4m_status_t uve_select(n4m_context_t* ctx, const n4m_config_t* cfg, const n4m_m
                         const n4m_matrix_view_t* Y, const n4m_validation_plan_t* plan,
                         int32_t noise_features, double noise_scale, uint64_t noise_seed,
                         ::n4m::core::DrawSource& draws, n4m_method_result_s* handle,
-                        bool complete_r_selection) {
+                        bool monte_carlo) {
     ::n4m::core::UveSelectionResult res;
     const n4m_status_t status = ::n4m::core::select_by_uve(
         *as_core(ctx), *as_core(cfg), *X, *Y, *as_core(plan), noise_features, noise_scale,
-        noise_seed, draws, res, complete_r_selection);
+        noise_seed, draws, res, monte_carlo);
     if (status != N4M_OK) return status;
         const auto p = static_cast<std::int64_t>(res.n_features);
     const auto nn = static_cast<std::int64_t>(res.n_noise_features);
@@ -3950,7 +3950,7 @@ N4M_API n4m_status_t n4m_feature_selection_uve_select_v2(
         ::n4m::core::DrawSource draws(noise_seed);
         auto handle = std::make_unique<n4m_method_result_s>();
         const n4m_status_t status = ::n4m::capi::uve_select(
-            ctx, cfg, X, Y, plan, noise_features, noise_scale, noise_seed, draws, handle.get());
+            ctx, cfg, X, Y, plan, noise_features, noise_scale, noise_seed, draws, handle.get(), false);
         if (status != N4M_OK) return status;
         *out_result = handle.release();
         return N4M_OK;

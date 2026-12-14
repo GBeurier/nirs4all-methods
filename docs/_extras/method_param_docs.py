@@ -33,7 +33,7 @@ PARAM_DOCS: dict[str, str] = {
     "n_folds": "Number of cross-validation folds used inside the selector.",
     "seed": "Random seed for reproducible sampling/initialization.",
     "n_iterations": "Number of selection iterations or Monte-Carlo passes.",
-    "min_features": "Minimum number of variables the selector is allowed to keep (defaults to `n_components`).",
+    "min_features": "Minimum retained count. Zero disables completion. Minus one requests `n_components`.",
     "min_selected": "Lower bound on the surviving feature count after thresholding.",
     "normalize": "Normalize per-variable scores to sum to one before ranking.",
 

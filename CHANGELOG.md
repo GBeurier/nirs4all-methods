@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- UVE now selects plan or Monte Carlo resampling explicitly. Noise amplitude
+  applies to both. The estimator applies small-support replacement once when
+  enabled. The direct C route always uses the supplied plan.
+
 - SPA, VIP-SPA, GA, SwPA, backward iPLS and interval selection name
   their search and scoring procedures separately from package presets.
   Both VIP-SPA procedures accept an explicit VIP threshold.

@@ -389,7 +389,7 @@ SelectionRule exactly_top_k() {
 SelectionRule uve_minimum() {
     return {"min_features", [](const Params& p, std::int64_t n_features, const Selected& s) {
                 const std::int64_t v = p.get_int("min_features");
-                if (v < 0 && p.get_int("profile") == 1) return !s.empty();
+                if (v < 0 && p.get_int("resampling") == 1) return !s.empty();
                 return count(s) >= std::min(v < 0 ? p.get_int("n_components") : v, n_features);
             }, true};
 }
@@ -671,7 +671,7 @@ std::unique_ptr<Adapter> make_select_stability(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
     auto kernel = [](auto ctx, auto cfg, auto plan, const Params& p, const FitInputs& in,
                         n4m_method_result_t** out) {
-        const bool compat = p.get_int("profile") == 1;
+        const bool monte_carlo = p.get_int("resampling") == 1;
         const auto seed = u64(p, "noise_seed");
         auto& core_ctx = static_cast<core::Context&>(*ctx);
         core::DrawSource draws = draw_source(p, in, "noise_seed");
@@ -680,18 +680,18 @@ std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
         const auto minimum = p.get_int("min_features");
         auto owned = std::make_unique<n4m_method_result_s>();
         st = capi::uve_select(ctx, cfg, in.X, in.Y, plan,
-                              compat ? 0 : i32(p.get_int("noise_features")),
-                              compat ? 1.0 : p.get_double("noise_scale"), seed, draws,
-                              owned.get(), !compat && minimum != 0);
+                              monte_carlo ? 0 : i32(p.get_int("noise_features")),
+                              p.get_double("noise_scale"), seed, draws,
+                              owned.get(), monte_carlo);
         if (st == N4M_OK) st = draws.finish(core_ctx);
         if (st != N4M_OK) return st;
         const auto requested = p.get_int("n_components");
-        const auto components = compat ? std::min({requested, in.X->rows, in.X->cols}) : requested;
+        const auto components = monte_carlo ? std::min({requested, in.X->rows, in.X->cols}) : requested;
         const std::int64_t min_features = minimum < 0 ? components : minimum;
         auto& result = *owned;
         auto& selected = result.int64_arrays["selected_indices"];
         const double cutoff = p.get_double("stability_threshold");
-        if (compat && cutoff >= 0.0) {
+        if (monte_carlo && cutoff >= 0.0) {
             const auto& scores = result.double_arrays.at("real_stability_scores");
             selected.clear();
             for (std::size_t j = 0; j < scores.size(); ++j) {
@@ -701,8 +701,9 @@ std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
             result.set_scalar("noise_threshold", cutoff);
             result.set_scalar("selected_count", static_cast<double>(selected.size()));
         }
-        const bool package_fallback = compat && minimum != 0 && count(selected) <= components + 1;
-        if (!package_fallback && count(selected) >= min_features) {
+        const bool replace_support = p.get_bool("small_support_fallback") &&
+                                      minimum != 0 && count(selected) <= components + 1;
+        if (!replace_support && count(selected) >= min_features) {
             *out = owned.release();
             return N4M_OK;
         }
@@ -722,8 +723,8 @@ std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
         };
         std::stable_sort(order.begin(), order.end(),
                          [&](std::int64_t a, std::int64_t b) { return score(a) > score(b); });
-        if (package_fallback) {
-            selected.assign(order.begin(), order.begin() + components);
+        if (replace_support) {
+            selected.assign(order.begin(), order.begin() + std::min(components, n_features));
         }
         for (std::int64_t j : order) {
             if (static_cast<std::int64_t>(selected.size()) >= min_features) break;
@@ -742,13 +743,13 @@ std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
             auto status = selector_config(p, false, cfg);
             if (status != N4M_OK) return status;
             PlanPtr plan;
-            if (p.get_int("profile") == 1) {
+            if (p.get_int("resampling") == 1) {
                 const auto n = in.X->rows;
                 const auto calibration = static_cast<std::int64_t>(
                     std::floor(static_cast<double>(n) * p.get_double("ratio")));
                 if (in.fold_ids != nullptr || p.get_int("cv") != 0 ||
                     calibration < 3 || calibration >= n || in.Y->cols != 1) {
-                    set_error(ctx, "the plsvarsel UVE profile needs one response, at least three "
+                    set_error(ctx, "monte_carlo UVE resampling needs one response, at least three "
                                    "calibration rows and its own calibration subsets");
                     return N4M_ERR_INVALID_ARGUMENT;
                 }

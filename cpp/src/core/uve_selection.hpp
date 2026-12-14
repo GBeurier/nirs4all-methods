@@ -41,9 +41,9 @@ struct UveSelectionResult {
     const ValidationPlan& plan,
     std::int32_t noise_features,  // 0: as many as X has columns (Centner 1996)
     double noise_scale,           // artificial variables noise_scale U(0, 1)
-    std::uint64_t noise_seed,     // N4M_RNG_MT_R (plsVarSel mcuve_pls) path only
+    std::uint64_t noise_seed,     // Monte Carlo stream seed
     DrawSource& draws,            // artificial variables of the default path
-    UveSelectionResult& out, bool complete_r_selection = true,
+    UveSelectionResult& out, bool monte_carlo = false,
     UveCutoff cutoff = UveCutoff::legacy);
 
 }  // namespace n4m::core
