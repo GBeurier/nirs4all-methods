@@ -138,6 +138,13 @@ def prepare(task, entry):
     population = train + eval_ids if validation else train
     data = dataset(role == "classifier", count, max(width, 3))
     data["origin_ids"] = population
+    if (
+        name == "augmentation.mixup.local_mixup"
+        and count - 1 == params["k_neighbors"] + 1
+    ):
+        # For this five-row stock fixture a two-fold calibration cannot
+        # contain three neighbours. Each leave-one-out fit has four rows.
+        data["fold_ids"] = list(population)
     if validation:
         data["fold_ids"] = ["calibration"] * n + ["probe"] * len(query)
     ds = data["dataset"]

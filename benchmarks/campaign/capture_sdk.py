@@ -133,9 +133,16 @@ def jobs(row, calls, *, output_schema=None):
         )
     if not selected:
         return []
-    if row["method"] == "augmentation.random.random_x_op" and len(selected) == 1:
+    if (
+        row["method"] == "augmentation.random.random_x_op"
+        and len(selected) == 1
+        and len(calls) > 1
+    ):
         shape = selected[0]["shape"]
-        if len(calls) != np.prod(shape):
+        size = np.prod(shape)
+        if len(calls) == 2 * size and calls[:size] == calls[size:]:
+            calls = calls[:size]
+        if len(calls) != size:
             raise ValueError("Missing a stock cell draw")
         # AddElementwise has one scalar draw per cell. Each equal-bound
         # operation takes the same complete operand and contributes only
@@ -152,6 +159,14 @@ def jobs(row, calls, *, output_schema=None):
             )
             for i, c in enumerate(calls)
         ]
+    if role == "augmenter" and len(selected) == 1 and selected[0]["shape"]:
+        # capture_host_inputs.measured executes twice, once for timing
+        # and once to capture the ABI trace. Match both complete sequences.
+        n = selected[0]["shape"][0]
+        if len(calls) == 2 * n and all(c["inputs"]["X"]["rows"] == 1 for c in calls):
+            if calls[:n] != calls[n:]:
+                raise ValueError("Augmenter draws changed on capture replay")
+            calls = calls[:n]
     if (
         role == "augmenter"
         and len(calls) > 1

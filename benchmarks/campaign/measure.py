@@ -160,7 +160,7 @@ def edge(method, left, right, metric):
         from benchmarks.cross_binding.qualification_validation import COORDINATES
 
         actual, expected = (
-            observation_fields(run["output"])[metric] for run in (left, right)
+            observation_fields(run["output"]).get(metric, {}) for run in (left, right)
         )
         if "values" in actual and "values" in expected:
             a, b = (

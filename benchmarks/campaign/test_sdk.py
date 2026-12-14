@@ -123,5 +123,46 @@ class TestPairing(unittest.TestCase):
         )
 
 
+class TestAugmentation(unittest.TestCase):
+    def test_row_draw_replay(self):
+        from capture_sdk import jobs
+        from measure import fields
+
+        x = np.arange(12.0).reshape(4, 3)
+        method = "augmentation.spectral.gauss_jitter"
+        row = dict(method=method, runs={"cli": [dict(output=fields({"X": x}))]})
+        calls = [
+            dict(
+                method_id=method,
+                roles=["augmenter"],
+                inputs={"X": {"rows": 1, "cols": 3, "data": v.tolist()}},
+                params={"sigma_lo": i + 1},
+            )
+            for i, v in enumerate(x)
+        ]
+        replay = jobs(row, calls + calls)
+        self.assertEqual([x["probe_row"] for x in replay], list(range(4)))
+        for job in replay:
+            self.assertEqual(job["request"]["inputs"]["X"]["data"], x.ravel().tolist())
+        with self.assertRaisesRegex(ValueError, "draws changed"):
+            jobs(row, calls + calls[::-1])
+
+    def test_composite_metric_is_scored_by_the_selector_contract(self):
+        from unittest.mock import patch
+
+        from measure import edge, fields
+
+        native = dict(id="owner", role="native", output=fields({"selected": [0, 1]}))
+        binding = dict(native, id="octave", role="binding")
+        with patch(
+            "measure.score_output", return_value=dict(max_abs_diff=0.25)
+        ) as score:
+            row = edge(
+                "selection.uve", binding, native, "Selected values absolute error"
+            )
+        score.assert_called_once()
+        self.assertEqual(row["delta"], 0.25)
+
+
 if __name__ == "__main__":
     unittest.main()

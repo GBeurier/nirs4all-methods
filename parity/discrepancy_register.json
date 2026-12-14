@@ -5567,9 +5567,43 @@
     "window_size": "2*win+1"
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Eight cases with full local rank and alpha=0; worst budget ratio 0.807.",
+   "magnitude": "Eight cases with full local rank and alpha=0; worst budget ratio 0.807. On sampled reflectance, the full-width specProc SIMPLS fit differs by 9.52e-11 on band 12 (zero-based). The independent QR control puts four stock values above budget.",
    "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_transfer",
-   "compatibility_requirement": "Use odd native window_size and ncomp at least the local width, with alpha=0."
+   "compatibility_requirement": "Use odd native window_size and ncomp at least the local width, with alpha=0.",
+   "affected_comparisons": [
+    {
+     "mode": "cli",
+     "scenario": "current-reflectance-pds",
+     "fixture_sha256": "2587f8f3e7196af8f382bf89db7e2572a6a5c7a0a8b9356b38173321d743f6bc",
+     "metric": "values",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "current-reflectance-pds",
+     "fixture_sha256": "2587f8f3e7196af8f382bf89db7e2572a6a5c7a0a8b9356b38173321d743f6bc",
+     "metric": "values",
+     "rule": "absolute-relative"
+    }
+   ],
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "specProc::pds and specProc:::pls_coef, calling pls::simpls.fit with center=FALSE on centered local windows.",
+     "statement": "At alpha zero and full column rank, three latent components span the local predictors. SIMPLS deflation accumulates rounding on the correlated window at band 12. High-precision QR places the error on the stock side. A separate binary64 least-squares SVD also differs from the native fit by less than 3e-15 on that window. The SDK and CLI agree on all returned values for both arms."
+    },
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Intercept and local channel slopes fitted independently by mpmath 1.3.0 QR. At 50 and 80 decimal digits the fitted values round identically. All 640 Methods values pass with maximum budget ratio 0.00244. Four stock values fail with maximum ratio 1.806.",
+     "max_abs_diff": 3.1885605267234496e-13,
+     "within_budget": true,
+     "evidence": "python benchmarks/campaign/pds_precision.py CLI_ROOT SDK_ROOT using the matching reflectance-current-stock receipts.",
+     "fixtures": [
+      "2587f8f3e7196af8f382bf89db7e2572a6a5c7a0a8b9356b38173321d743f6bc"
+     ]
+    },
+    "probe_fixtures": []
+   }
   },
   {
    "id": "spxy-ios-degenerate-maxima",

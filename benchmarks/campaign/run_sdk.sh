@@ -21,7 +21,7 @@ if (( $# == 1 )) && [[ $1 == --all ]]; then
         reflectance-vsn-mba dedicated-fit projected-diagnostics projected-stability projected-onpls \
         projected-nipals projected-partial extra-current-stock extra-current-registry-models \
         extra-current-kernel-trejo extra-current-keras extra-current-diagnostics extra-current-mixed \
-        extra-s17a extra-s17b extra-compat-models extra-partial-outputs
+        extra-s17a extra-s17b extra-compat-models extra-compat-models-imgaug extra-partial-outputs projected-draws
 fi
 if (( $# == 0 )); then
     echo "Specify --all or one or more stock lane names" >&2
@@ -47,6 +47,8 @@ stock() (
     case $label in
         extra-*) source_lane=$base; extra=(--supplement);;
         projected-diagnostics) source_lane=archived-diagnostics; base=current-mixed; extra=(--projection "$label");;
+        projected-draws) source_lane=draws-published; extra=(--projection "$label");;
+        projected-spa) source_lane=selectors-deterministic; extra=(--projection "$label");;
         projected-stability) source_lane=selectors-published; extra=(--projection "$label");;
         projected-onpls) source_lane=compat-models-onpls; extra=(--projection "$label");;
         projected-nipals) source_lane=compat-models; extra=(--projection "$label");;

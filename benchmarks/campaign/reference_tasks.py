@@ -284,6 +284,16 @@ def remeasure(args, rows, label):
     def track(*a, **kw):
         row = case(*a, **kw)
         relevant = calls
+        if label == "extra-compat-models-imgaug":
+            scalar_jobs = jobs(row, relevant)
+            matrix = scalar_jobs[0]["request"]["inputs"]["X"]
+            row.update(
+                scenario=row["scenario"] + "-reflectance",
+                fixture_sha256=fixture(
+                    np.asarray(matrix["data"]).reshape(matrix["rows"], matrix["cols"])
+                ),
+                fixture_identity_kind="sampled reflectance, float32 promoted to binary64",
+            )
         if row["method"] == "preprocessing.scatter.vsn" and "draws" in row:
             relevant = [req for req in calls if "eval" in req]
             if row["scenario"].endswith("calibration"):
@@ -418,6 +428,20 @@ def remeasure(args, rows, label):
             from supplement import generate
 
             fresh = generate(args)
+            if label == "extra-compat-models":
+                for sample in fresh["cases"]:
+                    # These adapters identify a generated fixture by the
+                    # case ID. Bind the substituted input bytes as well.
+                    previous = key(sample)
+                    requests = plans.get(previous, [])
+                    sample["fixture_sha256"] = digest(
+                        [sample["fixture_sha256"], sample["derived_from"], requests]
+                    )
+                    sample["scenario"] += "-reflectance"
+                    sample["fixture_identity_kind"] = (
+                        "source spectra, adapter and captured SDK inputs"
+                    )
+                    plans[key(sample)] = requests
             directory = args.out.parent / "supplement"
             directory.mkdir(exist_ok=True)
             write(directory / (label + ".json"), fresh)
@@ -949,6 +973,8 @@ def published(args, rows, label):
         if realistic
         else lane.planned_cases(label == "selectors-deterministic", set())
     )
+    if label == "projected-spa":
+        plan = lane.planned_cases(True, {"selection.spa"})
     if label == "projected-stability":
         plan = list(lane.mcuve_cases())
     seen = set()
@@ -985,6 +1011,7 @@ def published(args, rows, label):
                 for control in plan:
                     if (
                         control.method == item.method
+                        and control.params == item.params
                         and control.shape == item.shape
                         and control.data_seed == item.data_seed
                         and not control.deterministic
@@ -1188,15 +1215,51 @@ def selector_draws(req, scenario, source):
         fold_records(req, None, generate)
 
 
-def draws(args, rows):
+def spectral_draws(args, rows):
+    """Reuse the recorded-draw profiles with channel samples from reflectance."""
+    from unittest.mock import patch
+
+    from benchmarks.cross_binding import fixture_domain
+    from benchmarks.cross_binding import qualify_draws_published as lane
+    from benchmarks.cross_binding.model_references.partial_outputs import reflectance
+
+    design = lane.design_data
+
+    def sampled(seed, n, p):
+        x, y, _ = reflectance(max(40, n), 120, seed)
+        if fixture_domain.classify(x) != fixture_domain.NIRS:
+            raise ValueError(f"{seed}: source failed NIR checks")
+        return x[:n, np.linspace(0, 119, p, dtype=int)], y[:n]
+
+    def groups(seed, n, p):
+        _, labels, strata = design(seed, n, p)
+        return sampled(seed, n, p)[0], labels, strata
+
+    with (
+        patch.object(lane, "band_data", sampled),
+        patch.object(lane, "design_data", groups),
+    ):
+        draws(args, rows, derived=True)
+
+
+def draws(args, rows, derived=False):
     from capture_sdk import jobs, observe, serial
     from measure import fields
 
     from benchmarks.cross_binding import qualify_draws_published as lane
 
+    extra = []
+    seen = set()
     by_id = {s: row for row in rows.values() for s in row.get("source_cells", [])}
     for item in lane.all_cases():
         try:
+            if derived:
+                if item.method in seen or not (
+                    item.method.startswith("models.ensembles")
+                    or item.method == "diagnostics.permanova"
+                ):
+                    continue
+                seen.add(item.method)
             row = by_id[item.id]
             ref = next(
                 r
@@ -1207,13 +1270,41 @@ def draws(args, rows):
             x, stock = item.recorded()
             wall = time.perf_counter_ns() - start
             with observe() as calls:
-                item.native(x, stock["records"])
+                from measure import elapsed
+
+                native, native_ms = elapsed(item.native, x, stock["records"])
             output = fields(
                 {
                     k: np.asarray(v, dtype=float).reshape(-1)
                     for k, v in stock["result"].items()
                 }
             )
+            if derived:
+                from measure import case, native_run
+
+                from benchmarks.cross_binding import fixture_domain
+
+                observed = fields(
+                    {
+                        k: np.asarray(v, dtype=float).reshape(-1)
+                        for k, v in native.items()
+                    }
+                )
+                ms = stock.get("elapsed_ms")
+                ref = dict(
+                    ref, elapsed_ms=np.median(ms) if ms else wall / 1e6, output=output
+                )
+                row = case(
+                    item.method,
+                    "reflectance-" + row["scenario"],
+                    fixture(x, *stock["records"]),
+                    row["revision"],
+                    [native_run(observed, native_ms), ref],
+                    parameters=item.params,
+                    source_cells=[item.id],
+                    fixture_domain=fixture_domain.classify(derived=True),
+                )
+                extra.append(row)
             recorded = serial(jobs(row, calls))
             for job in recorded:
                 req = job["request"]
@@ -1250,6 +1341,14 @@ def draws(args, rows):
             )
         except (*ERRORS, StopIteration) as error:
             args.gap(item.method, item.reference_id, item.id, str(error))
+
+    if derived:
+        from campaign import write
+        from measure import document
+
+        directory = args.out.parent / "supplement"
+        directory.mkdir(exist_ok=True)
+        write(directory / "projected-draws.json", document(extra))
 
 
 def dedicated_fit(args, rows):
@@ -1375,6 +1474,8 @@ def main():
         choices=[
             "projected-diagnostics",
             "projected-stability",
+            "projected-spa",
+            "projected-draws",
             "projected-onpls",
             "projected-nipals",
             "projected-partial",
@@ -1401,11 +1502,13 @@ def main():
             )
 
         args.gap = gap
-        if label == "projected-diagnostics":
+        if label == "projected-draws":
+            spectral_draws(args, rows)
+        elif label == "projected-diagnostics":
             from sdk_projections import diagnostic_profiles
 
             diagnostic_profiles(args, rows, write_pair, diagnostic_jobs)
-        elif label == "projected-stability":
+        elif label in {"projected-stability", "projected-spa"}:
             published(args, rows, label)
         elif args.projection:
             from sdk_projections import project

@@ -227,6 +227,34 @@ def generate(args):
                 "twinning",
                 declaration["implementation"],
             )
+            from benchmarks.cross_binding.qualify_registry_splitters import (
+                kennard_stone,
+            )
+
+            method_id = "splitters.kennard_stone"
+            params = dict(n_train=12)
+            ks = reference_model.declaration(method_id)["primary"]
+
+            def split_result(split):
+                return {
+                    "training_order": split[0],
+                    "test_membership": np.sort(split[1]),
+                }
+
+            yield current.Comparison(
+                method_id,
+                ks["id"],
+                "sampled-48x8-training-order",
+                (paired,),
+                params,
+                lambda: split_result(
+                    next(iter(method_class(method_id)(**params).split(paired)))
+                ),
+                lambda: split_result(kennard_stone(paired, 12)),
+                "prospectr",
+                ks["implementation"],
+            )
+
             for method in ("filters.variance", "preprocessing.scaling.simple_scale"):
                 decl = reference_model.declaration(method)["primary"]
                 if method == "filters.variance":
@@ -270,13 +298,28 @@ def generate(args):
         from benchmarks.cross_binding import mcd_profiles as mcd
 
         sample, _ = bands(60, 3)
-        with patch.object(mcd, "cases", lambda: [("bands-60x3", sample, None, 0.5)]):
+        from benchmarks.cross_binding import qualify_selector_published
+
+        with (
+            patch.object(mcd, "cases", lambda: [("bands-60x3", sample, None, 0.5)]),
+            patch.object(
+                qualify_selector_published,
+                "band_data",
+                lambda seed, n, p: bands(n, p, seed),
+            ),
+        ):
             controls = current.recorded_stock(args)
         result["cases"].extend(
-            r for r in controls["cases"] if r["method"] == "filters.x_outlier"
+            r
+            for r in controls["cases"]
+            if r["method"]
+            in {"filters.x_outlier", "augmentation.noise.multiplicative_noise"}
         )
         result["gaps"].extend(
-            r for r in controls["gaps"] if r["method"] == "filters.x_outlier"
+            r
+            for r in controls["gaps"]
+            if r["method"]
+            in {"filters.x_outlier", "augmentation.noise.multiplicative_noise"}
         )
     elif args.label == "current-mixed":
         from parity import generate_mixed_effects_reference as models
@@ -327,6 +370,22 @@ def generate(args):
 
         with patch.object(suite, "cases", profiles):
             result = lanes.compat_models(args)
+    elif args.label == "compat-models-imgaug":
+        from benchmarks.cross_binding.model_references import run, spectral_augmentation
+
+        with (
+            patch.object(
+                spectral_augmentation,
+                "spectra",
+                lambda seed, columns: bands(6, columns, seed)[0],
+            ),
+            patch.object(
+                run,
+                "all_cases",
+                lambda only: [spectral_augmentation.random_x_op_case(19, (-0.5, 0.5))],
+            ),
+        ):
+            result = lanes.compat_models(args)
     elif args.label == "compat-models":
         from scipy.stats import pearsonr
 
@@ -370,6 +429,30 @@ def generate(args):
                 np.argsort(np.argsort(x[:, 1])) // 10,
                 np.argsort(np.argsort(y)) // 10,
                 False,
+            )
+            from benchmarks.cross_binding import (
+                published_spectral_augmentation as published,
+            )
+            from benchmarks.cross_binding.model_references.spectral_augmentation import (
+                case,
+            )
+
+            data = bands(24, 42)[0]
+            levels = np.rint(1 + 254 * (data - data.min()) / np.ptp(data)).astype(
+                np.uint8
+            )
+            yield case(
+                "augmentation.spectral.channel_dropout",
+                "python-albumentations-pixel-dropout",
+                "albumentations.PixelDropout",
+                "albumentations",
+                "2.0.8",
+                dict(dropout_prob=0.25, seed=107, quantization="reflectance-uint8"),
+                "Shared PCG64 stream on linearly quantized reflectance.",
+                lambda: (published.zero_dropout(levels, 0.25, 107),),
+                lambda role: role(dropout_prob=0.25, mode="zero", seed=107).augment(
+                    levels.astype(float)
+                ),
             )
             yield from multiplicity.cases()
             yield opls.opls_case(False, 2)
