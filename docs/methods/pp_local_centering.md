@@ -56,7 +56,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advan
 
 ## Qualification
 
-No published implementation verified. Searched NumPy mean, scikit-learn StandardScaler and calibration transfer packages. The paired fit learns the differences of two column means.
+The primary reference uses numpy.mean (paired local centering) (composed stock primitives).
 
 A known paired mean translation is added to held-out spectra.
 The complete analytic invariant of the fixture.

@@ -55,7 +55,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/in
 
 ## Qualification
 
-No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.linalg.lstsq.html and https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.cosine.html.
+The primary reference uses NumPy least squares, quantiles and spectral angle (composed stock primitives).
 
 For x=2+3r the fit recovers offset 2, gain 3 and zero residual RMS. The angle of an exact positive multiple along a coordinate axis is zero.
 

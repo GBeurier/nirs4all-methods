@@ -59,7 +59,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advan
 
 ## Qualification
 
-No published implementation verified. The centered bounded lag search and edge-replicated shift form a method-specific contract.
+The primary reference uses scipy.signal.correlate (composed stock primitives).
 
 One-bin translation with a unique correlation maximum.
 Exact aligned reference spectrum.

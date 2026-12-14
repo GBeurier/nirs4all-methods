@@ -57,7 +57,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/in
 
 ## Qualification
 
-No published implementation verified. Sources checked include https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html and https://github.com/cran/mdatools/blob/0.16.0/R/prep.R.
+The primary reference uses NumPy adjacent derivatives and independent masked population MAD (composed stock primitives).
 
 Identical ramps yield zero events at zero dispersion. Adding an isolated spike changes two first differences and three second differences in the perturbed row.
 

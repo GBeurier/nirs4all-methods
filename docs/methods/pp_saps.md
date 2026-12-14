@@ -61,7 +61,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advan
 
 ## Qualification
 
-No published implementation verified. No single callable was verified for the score-augmented paired calibration and its intercept penalty.
+The primary reference uses sklearn.linear_model (paired transfer) (composed stock primitives).
 
 Planted transfer with an axis-aligned leading score.
 Held-out rows match the closed-form augmented fit.

@@ -61,7 +61,7 @@ https://doi.org/10.1109/34.192463; https://doi.org/10.1007/BF02288367; https://g
 
 ## Qualification
 
-No published implementation verified. Searched PyWavelets, scikit-learn TruncatedSVD, wavFeatExt and MATLAB wmulden. The declared fit is an uncentered SVD of the concatenated coefficient bank.
+The primary reference uses pywt.wavedec+sklearn.decomposition (composed stock primitives).
 
 An orthonormal nonredundant transform preserves the uncentered sample Gram matrix and singular values.
 The complete analytic invariant of the fixture.

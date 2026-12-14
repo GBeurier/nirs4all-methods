@@ -58,6 +58,11 @@ This operation performs no independent model selection and cannot repair leakage
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_method_result.cpp
 
+## Qualification
+
+The primary reference uses sklearn.linear_model.Ridge on explicit identity or derivative chain (composed stock primitives).
+Fixed central difference with centered ridge.
+
 ## Catalog note
 
 Native final-only reusable fit for one already-selected caller-provided strict-linear AOM chain/head/parameter. This is the individual winner reuse surface behind `NativeAOMFixedCandidateRegressor(fit_mode="final_only")` and the final model-building step of `NativeAOMScreenRefitRegressor`: it fits the selected Ridge lambda or PLS component count on all training rows, folds transformed coefficients back into original input space, and returns final predictions, input_coefficients and intercept without running CV. It is not a ranking endpoint: OOF/fold outputs are empty and CV score fields are NaN unless a higher-level wrapper injects an exact-CV score that was already verified by `aom_refit_candidates`.

@@ -56,7 +56,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator
 
 ## Qualification
 
-No published implementation verified. Sources checked include https://tsfresh.readthedocs.io/en/stable/api/tsfresh.feature_extraction.html and https://numpy.org/doc/1.26/reference/generated/numpy.std.html.
+The primary reference uses NumPy per-series population moments and endpoint durations (composed stock primitives).
 
 The series [2,4] at times [1,4] gives mean 3, population SD 1, extrema 2 and 4, length 2 and duration 3. An absent series emits zeros and a zero presence flag.
 

@@ -55,7 +55,8 @@ https://doi.org/10.1007/b138696; https://github.com/GBeurier/nirs4all-methods/bl
 
 ## Qualification
 
-No published implementation verified. Sources checked include https://rdrr.io/cran/coin/f/inst/doc/Implementation.pdf.
+The primary reference uses scipy.stats.permutation_test + scipy.stats.f_oneway (composed stock primitives).
+Exact upper-tail probability over 252 balanced allocations.
 
 The six balanced allocations give p=p_min=1/3 and maximum eta²=4/5 or V²=1.
 

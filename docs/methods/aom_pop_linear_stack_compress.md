@@ -49,6 +49,10 @@ Every preprocessing and base predictor must already be affine in the supplied in
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/linear_stack.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_linear_stack.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/linear_ridge_stack.py
 
+## Qualification
+
+The primary reference uses NumPy affine matrix product (composed stock primitives).
+
 ## Catalog note
 
 Native affine coefficient/intercept composition, including multiple outputs. No fitting or prediction changes; fully affine inputs required.

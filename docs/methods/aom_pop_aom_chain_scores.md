@@ -61,7 +61,8 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_sweep.cp
 
 ## Qualification
 
-No published implementation verified. Fold-local scoring of explicit AOM chains is qualified by analytic witnesses.
+The primary reference uses sklearn Ridge + NumPy finite differences (composed stock primitives).
+Fold-local centered ridge RMSE for the identity and central difference.
 
 ## Catalog note
 

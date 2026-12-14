@@ -1,7 +1,7 @@
 # `randomization_select` — Randomisation test (Y-permutation)
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · [Qualification](#qualification)
+ · _Parity reference_: **published reference, recorded draws** (scipy.stats.monte_carlo_test + sklearn.cross_decomposition.PLSRegression)
 
 ## Description
 
@@ -44,7 +44,8 @@ Current implementation: [cpp/src/core/randomization_selection.cpp](https://githu
 
 ## Qualification
 
-No published implementation verified for the per-variable PLS coefficient permutation selector. Null calibration is tested independently.
+The primary reference uses scipy.stats.monte_carlo_test + sklearn.cross_decomposition.PLSRegression (composed stock primitives).
+One component, one response. Per-feature Monte Carlo tails on 19 shared seeded permutations. Compare selected support at alpha 0.1.
 
 
 ### API and bindings
@@ -75,7 +76,7 @@ result = n4m.randomization_select(X, Y);
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📐 **Primary** — scipy.stats.monte_carlo_test + sklearn.cross_decomposition.PLSRegression (Python, composed-primitives): Composed stock primitives. scipy.stats.monte_carlo_test + sklearn.cross_decomposition.PLSRegression.. Native output compared with the recorded reference draws injected.
 
 :::
 

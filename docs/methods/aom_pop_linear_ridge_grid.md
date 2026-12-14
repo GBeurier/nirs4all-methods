@@ -42,7 +42,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_calibrat
 
 ## Qualification
 
-No published implementation verified. The variance floor and fixed grid are qualified by an analytic witness.
+The primary reference uses NumPy population variance and logspace (composed stock primitives).
 
 ## Catalog note
 

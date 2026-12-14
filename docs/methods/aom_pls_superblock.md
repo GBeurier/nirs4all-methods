@@ -58,6 +58,11 @@ Block construction changes the feature geometry and can overweight blocks with m
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/compose/aom_superblock.py
 
+## Qualification
+
+The primary reference uses sklearn PLSRegression on stacked identity and finite difference (composed stock primitives).
+One component, unscaled identity and central difference blocks.
+
 ## Catalog note
 
 Native AOM-PLS superblock over strict-linear single-operator AOM views (core fit_aom_superblock). It concatenates the operator outputs with train-fold centering and optional block RMS scaling, selects the PLS component count by train-fold CV, fits the native moment/materialized PLS final fit, and folds the final superblock coefficients back to original-input input_coefficients plus intercept (affine N4MM state). It excludes row-reference-dependent preprocessing, nonlinear lifts and dataset/source routing.

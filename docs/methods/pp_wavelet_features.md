@@ -61,7 +61,7 @@ https://doi.org/10.1109/34.192463; https://github.com/GBeurier/nirs4all-methods/
 
 ## Qualification
 
-No published implementation verified. Searched PyWavelets, wavFeatExt and specProc wavelet_features. None exposed the declared four per-band statistics in one call.
+The primary reference uses pywt.wavedec+scipy.stats.entropy (composed stock primitives).
 
 One-level Haar on [1, 0, 1, 0] gives two identical bands with mean 1/√2, spread zero, energy one and entropy log(2).
 The complete analytic invariant of the fixture.

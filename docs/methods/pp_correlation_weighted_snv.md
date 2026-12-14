@@ -65,7 +65,7 @@ https://doi.org/10.1002/cem.3164; https://github.com/GBeurier/nirs4all-methods/b
 
 ## Qualification
 
-No published implementation verified. This is the original Methods absolute-correlation weighting variant. Closed-form and NumPy witnesses cover the native contract.
+The primary reference uses numpy.corrcoef+numpy.average (correlation-weighted SNV) (composed stock primitives).
 
 ## Catalog note
 

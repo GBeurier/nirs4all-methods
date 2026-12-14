@@ -69,7 +69,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_advan
 
 ## Qualification
 
-No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.lib.stride_tricks.sliding_window_view.html and https://numpy.org/doc/1.26/reference/generated/numpy.concatenate.html.
+The primary reference uses numpy.concatenate (ordered interval slices) (composed stock primitives).
 
 Width 3 and step 2 preserve repeated columns, and the final two-column interval is retained.
 

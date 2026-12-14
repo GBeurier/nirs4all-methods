@@ -54,7 +54,8 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_prefl
 
 ## Qualification
 
-No published implementation verified. The independent Preflight profile in bindings/python/tests/test_catalog_preflight_references.py checks the full Spectral repeatability output by composition.
+The primary reference uses NumPy within-group sum of squares and pooled standard deviation (composed stock primitives).
+Balanced triplicates, pooled standard deviation and ICC.
 
 Identical replicates with distinct group means give pooled within-group SD zero and ICC one. This checks the repeatability component of the preflight protocol.
 

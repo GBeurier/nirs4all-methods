@@ -56,6 +56,11 @@ It cannot model interactions among sequential operators. A low CV score after se
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_search.py
 
+## Qualification
+
+The primary reference uses sklearn GridSearchCV over identity, finite difference and Ridge (composed stock primitives).
+Three folds, identity and central difference operators, two ridge penalties.
+
 ## Catalog note
 
 Python-backed donor-style AOM Ridge global selector constrained to strict-linear single-operator AOM views. It delegates scoring and final fit to the native aom_chain_sweep_run Ridge-only path, selects one operator plus one positive Ridge alpha by train CV, and returns folded input_coefficients plus intercept for replay through NativeAOMRidgeGlobalRegressor. It intentionally excludes donor branch_global, MKL/kernel, row-reference-dependent preprocessing and nonlinear AOM Ridge modes; native v1 builds in CUDA-enabled configurations but this is not yet a fused GPU grinder.

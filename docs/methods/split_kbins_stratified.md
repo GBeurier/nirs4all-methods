@@ -61,7 +61,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/kb
 
 ## Qualification
 
-No published implementation verified. The native continuous-target operation composes binning with stratified shuffle allocation.
+The primary reference uses sklearn KBinsDiscretizer and StratifiedShuffleSplit (composed stock primitives).
 
 Two balanced occupied strata, exact half holdout, both binning strategies.
 Disjoint exhaustive train and test splits with two rows from each stratum in both subsets.

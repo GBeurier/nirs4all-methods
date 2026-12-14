@@ -53,7 +53,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/in
 
 ## Qualification
 
-No published implementation verified. Sources checked include https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html.
+The primary reference uses NumPy second differences and Gaussian MAD normalization (composed stock primitives).
 
 The row [0,0,-1,-2,-2] has second differences [-1,0,1] and noise estimate 1.4826/sqrt(6).
 

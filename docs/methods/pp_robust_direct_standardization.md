@@ -61,7 +61,8 @@ https://doi.org/10.1021/ac00023a016; https://github.com/GBeurier/nirs4all-method
 
 ## Qualification
 
-No published implementation verified. Searched specProc, pycaltransfer and chemotools direct standardization. Iterated residual-norm trimming of paired standards requires a different fit.
+The primary reference uses sklearn.linear_model (paired transfer) (composed stock primitives).
+Trimmed refits. With positive ridge include the intercept as a penalized design column.
 
 An exact planted affine map is recovered from full-rank paired standards.
 The complete analytic invariant of the fixture.

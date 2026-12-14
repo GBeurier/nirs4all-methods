@@ -55,6 +55,11 @@ Column scale and block width affect Ridge regularization; centering, RMS scaling
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/compose/aom_superblock.py
 
+## Qualification
+
+The primary reference uses sklearn GridSearchCV + Ridge on stacked identity and finite difference (composed stock primitives).
+Three folds, unscaled stacked identity and central difference, two ridge penalties.
+
 ## Catalog note
 
 Native AOM Ridge superblock over strict-linear single-operator AOM views (core fit_aom_superblock). It concatenates the operator outputs, centers the columns and optionally scales each block to unit RMS with train-fold statistics, selects the Ridge alpha by train-fold CV, and folds the final superblock coefficients back to original-input input_coefficients plus intercept, so the role state is an affine N4MM predictor. It excludes donor branch_global, MKL/kernel, row-reference-dependent preprocessing and nonlinear AOM Ridge modes.

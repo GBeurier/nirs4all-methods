@@ -62,7 +62,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/filters/high
 
 ## Qualification
 
-No published implementation verified. Sources checked include https://chemotools.org/_modules/chemotools/outliers/_leverage.html and https://www.statsmodels.org/stable/generated/statsmodels.stats.outliers_influence.OLSInfluence.html.
+The primary reference uses NumPy SVD leverage (composed stock primitives).
 
 The centered column [-2,0,2] has leverages [0.5,0,0.5] and retained rank one. At cutoff 0.25 only the middle row passes.
 

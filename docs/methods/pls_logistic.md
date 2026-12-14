@@ -44,7 +44,8 @@ Current implementation: [cpp/src/core/pls_logistic.cpp](https://github.com/GBeur
 
 ## Qualification
 
-No published implementation verified. Searched plsRglm and Bioconductor gpls. Both implement PLS–GLM fitting procedures rather than multinomial logistic regression on a fixed SIMPLS score matrix with a free intercept and slope penalty.
+The primary reference uses sklearn.cross_decomposition.PLSRegression + sklearn.linear_model.LogisticRegression (composed stock primitives).
+Binary class labels from normalized one-component PLS scores with unpenalized intercept and slope penalty 1e-4.
 
 Baseline logit equals zero and posterior probabilities sum to one.
 The complete analytic invariant of the fixture.

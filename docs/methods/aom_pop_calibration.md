@@ -40,6 +40,11 @@ The fast protocol screens candidates and does not prove that discarded candidate
 
 https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_calibration.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_aom_calibration.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/model_selection/aom_calibration.py
 
+## Qualification
+
+The primary reference uses scipy.signal + sklearn GridSearchCV with SVD Ridge (composed stock primitives).
+Raw one-stage ten-view grid, two penalties, mean validation RMSE and full-fit predictions.
+
 ## Catalog note
 
 Versioned strict10 native global/Fast PLS and Ridge branch-CV protocols. Also exposes AOMRidgeRegressor, FastAOMPLSRegressor and experimental FastAOMRidgeRegressor. See docs/methods/aom_calibration.md.

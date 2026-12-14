@@ -59,7 +59,8 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/spectral_enc
 
 ## Qualification
 
-No published implementation verified. Searched NumPy SVD, scikit-learn NMF and published NIR encoding descriptions. Training-dependent wavelength windows, preprocessing and the LVSE/GCU feature mapping require the full encoding algorithm.
+The primary reference uses NumPy SVD + sklearn.decomposition.NMF (composed stock primitives).
+Window SVD or rank-one nonnegative coding. The additional SDK control compares window scores up to column signs.
 
 The rank-one standardized LVSE sample Gram matrix is preserved. The GCU rank-one scores preserve the nonnegative training ratios.
 The complete analytic invariant of the fixture.

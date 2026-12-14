@@ -56,7 +56,8 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_prefl
 
 ## Qualification
 
-No published implementation verified. The independent Preflight profile in bindings/python/tests/test_catalog_preflight_references.py checks the full Factor association output by composition.
+The primary reference uses scipy.stats.f_oneway (composed stock primitives).
+Continuous response and two factor levels, F statistic.
 
 ## Catalog note
 

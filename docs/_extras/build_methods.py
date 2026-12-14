@@ -963,7 +963,7 @@ def render_published_references(entry: dict, cat: dict) -> list[str]:
 
 
 def catalog_qualification(cat: dict | None) -> list[str]:
-    """Render the declared reference and exact scope for the live stochastic profiles."""
+    """Render the measured reference and the scope of its qualification."""
     if cat is None:
         return []
     entry = _reference_model().get(cat["method_id"], {})
@@ -977,12 +977,16 @@ def catalog_qualification(cat: dict | None) -> list[str]:
                              "published_preprocessing_v1", "analytic_preprocessing_v1"}
     ]
     reason = entry.get("no_reference", "")
-    if not profiles and not reason.startswith("No published implementation verified"):
+    primary = entry.get("primary")
+    composed = primary and primary["basis"] == "composed-primitives"
+    if not profiles and not composed and not reason.startswith("No published implementation verified"):
         return []
     lines = ["## Qualification", ""]
-    primary = entry.get("primary")
     if primary:
-        lines.append(f"Primary reference: {primary['implementation']} {primary.get('version', '')}.")
+        if composed:
+            lines.append(f"The primary reference uses {primary['implementation']} (composed stock primitives).")
+        else:
+            lines.append(f"Primary reference: {primary['implementation']} {primary.get('version', '')}.")
         if primary.get("domain"):
             lines.append(primary["domain"])
         if any(profile["id"] in {"audited_published_v1", "published_diagnostic_v1", "s17a_published_v1",

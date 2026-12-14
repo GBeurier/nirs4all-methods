@@ -61,7 +61,7 @@ https://doi.org/10.1109/34.192463; https://doi.org/10.1080/14786440109462720; ht
 
 ## Qualification
 
-No published implementation verified. Searched PyWavelets, scikit-learn PCA, wavFeatExt and MATLAB wmspca. MATLAB uses per-band multiscale denoising with reconstructed spectra. The native method fits PCA on one concatenated DWT coefficient vector.
+The primary reference uses pywt.wavedec+sklearn.decomposition (composed stock primitives).
 
 An orthonormal nonredundant transform preserves the centered sample Gram matrix and singular values.
 The complete analytic invariant of the fixture.

@@ -59,7 +59,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/filters/comp
 
 ## Qualification
 
-No published implementation verified. Sources checked include https://chemotools.org/api/outliers.html and https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html.
+The primary reference uses NumPy SVD leverage, spectral quality and Boolean masks (composed stock primitives).
 
 The four Boolean keep combinations verify that any rejection intersects the keep masks, and all rejection takes their union.
 

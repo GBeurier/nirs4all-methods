@@ -47,7 +47,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/bl
 
 ## Qualification
 
-No published implementation verified. The uncentered training-fitted row RMS and zero-block fallback form the Methods block scaler.
+The primary reference uses numpy.linalg.norm (block RMS) (composed stock primitives).
 
 Planted training RMS, held-out rows and zero training block.
 Scaled held-out values and exact fitted-state replay.

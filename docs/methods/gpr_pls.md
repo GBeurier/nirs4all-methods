@@ -46,7 +46,7 @@ Current implementation: [cpp/src/core/gpr_pls.cpp](https://github.com/GBeurier/n
 
 ## Qualification
 
-No published implementation verified. Searched scikit-learn GaussianProcessRegressor and KF-PLS. A fit of centered SIMPLS before a fixed RBF Gaussian process with white noise is required.
+The primary reference uses sklearn PLSRegression + GaussianProcessRegressor (composed stock primitives).
 
 Antisymmetric centered targets on symmetric rank-one predictors give the target mean at the origin.
 The complete analytic invariant of the fixture.

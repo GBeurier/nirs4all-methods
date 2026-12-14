@@ -59,7 +59,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/in
 
 ## Qualification
 
-No published implementation verified. Sources checked include https://github.com/cran/mdatools/blob/0.16.0/R/prep.R and https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html.
+The primary reference uses NumPy differences and independent robust event counting (composed stock primitives).
 
 An affine spectrum has no jumps or spikes.
 

@@ -53,7 +53,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_compo
 
 ## Qualification
 
-No published implementation verified. The positive-baseline ratio and refusal contract are qualified by an analytic witness.
+The primary reference uses numpy.divide (positive loss baseline) (composed stock primitives).
 
 ## Catalog note
 

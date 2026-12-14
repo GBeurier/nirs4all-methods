@@ -50,7 +50,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/l
 
 ## Qualification
 
-No published implementation verified. Sources checked include https://numpy.org/doc/1.26/reference/generated/numpy.matmul.html and https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.moment.html.
+The primary reference uses NumPy raw and centered cross-products (composed stock primitives).
 
 Centered XX, XY and YY subtract the respective outer products of column sums divided by sample count. Raw moments add over disjoint subsets.
 

@@ -51,7 +51,8 @@ https://doi.org/10.1021/ac60214a047; https://doi.org/10.1037/0033-2909.86.2.420;
 
 ## Qualification
 
-No published implementation verified. Sources checked include https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.distance.cdist.html and https://rdrr.io/cran/mdatools/man/pca.html.
+The primary reference uses NumPy / SciPy preflight kernels (composed stock primitives).
+Archived SciPy and NumPy kernels. The additional Python SDK control compares PCA eigenvalues.
 
 Identical replicates with distinct group means give pooled within-group SD zero and ICC one. This checks the repeatability component of the preflight protocol.
 

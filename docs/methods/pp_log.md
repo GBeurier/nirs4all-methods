@@ -61,7 +61,7 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessin
 
 ## Qualification
 
-No published implementation verified. Searched NumPy log and Feature-engine LogCpTransformer. The n4m fit uses one global calibration shift and a held-out floor. Feature-engine derives per-column shifts.
+The primary reference uses numpy.log (fitted offset) (composed stock primitives).
 
 Calibration minimum −2 and floor 0.5 yield shift 2.5 before transforming held-out entries.
 The complete analytic invariant of the fixture.
