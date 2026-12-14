@@ -139,8 +139,9 @@ preprocessing.baselines.airpls:
     lam: Strength of the Whittaker difference penalty.
     max_iter: Maximum number of solves minus one.
     tol: Tolerance on negative-residual mass relative to the input L1 norm.
-    endpoint_mode: Use authors_r for the R listing's adaptive endpoint weights.
-    difference_order: Difference penalty order. Zero selects order 2 for MATLAB or order 1 for R.
+    endpoint_mode: Use a fixed edge window by default or adaptive weights at the two endpoints as in the authors' R code.
+    difference_order: Difference penalty order, two by default or one for the R listing.
+    preset: '`preset="authors_r"` sets `endpoint_mode=adaptive_endpoints` and defaults to `difference_order=1` (airPLS.R 3.0.0).'
     edge_fraction: Fraction of channels at each end eligible for endpoint anchoring.
     edge_weight: Fixed weight for eligible nonnegative residuals near the endpoints.
   reference_notes: |-
@@ -150,7 +151,7 @@ preprocessing.baselines.airpls:
 
     Methods releases before 1.7.0 used the pybaselines rule (no edge weights, weight exponent capped at 50, early exit with fewer than two negative residuals).
 
-    The authors' R airPLS 3.0.0 resets both endpoints to exp(j max(d⁻)/s). Use `endpoint_mode='authors_r'` and match `lam`, `difference_order` and `max_iter=itermax-1`. Six cells pass at order 1 and lam 10 or order 2 and lam 1. The tall order-2 case at lam 10 remains outside budget.
+    The authors' R airPLS 3.0.0 resets both endpoints to exp(j max(d⁻)/s). Use `preset=authors_r` for order one or `endpoint_mode=adaptive_endpoints` for order two. Match `lam` and `max_iter=itermax-1`. Six cells pass at order 1 and lam 10 or order 2 and lam 1. The tall order-2 case at lam 10 remains outside budget.
 
 preprocessing.baselines.arpls:
   purpose: >-
@@ -407,30 +408,31 @@ preprocessing.baselines.rolling_ball:
     right-edge running sum and edge denominators for smoothing.
   quantitative: true
   parameters:
-    half_window: Morphology radius in the fixed-width and Liland profiles. Match R baseline wm for Liland.
-    smooth_half_window: Smoothing radius in the fixed-width and Liland profiles. Zero disables smoothing only with fixed-width windows. Match R baseline ws for Liland.
-    edge_mode: Boundary treatment of fixed-width smoothing, using truncated windows or linear extrapolation.
-    profile: >-
-      Choose fixed windows, channel-dependent windows following Kneen and Annegarn, or the Liland running-window
-      convention.
+    half_window: Morphology radius for fixed windows. Match wm in R baseline.
+    smooth_half_window: Smoothing radius for fixed windows. Zero disables smoothing for truncated or extrapolated edges.
+    edge_mode: Truncate by default, extrapolate linearly for pybaselines or use staggered windows including the right-edge indexing defect of R baseline.
+    radius_rule: Use fixed radii by default or channel-dependent radii for all passes as in Kneen and Annegarn.
+    preset: >-
+      `preset="kneen_1996"` sets `radius_rule=per_channel` and `round_background=true` (corrected 1996 listing).
+      `preset="liland_2010"` sets `edge_mode=staggered` (R baseline 1.3-7).
     channel_half_widths: >-
       Optional integer radius per channel. An empty vector uses the 1996 energy formula with negative
       radii clipped to zero.
-    round_background: In the Kneen profile, round the estimated background to the nearest integer, with ties to even, before subtraction.
+    round_background: Optionally round the estimated background to the nearest integer, with ties to even, before subtraction.
   reference_notes: |-
-    The primary is Liland's R baseline 1.3-7 `baseline.rollingBall`. Set `profile=liland_2010`,
+    The primary is Liland's R baseline 1.3-7 `baseline.rollingBall`. Set `preset=liland_2010`,
     `half_window=wm` and `smooth_half_window=ws`. Use finite spectra, both radii at least two and
-    at least `2 * max(wm, ws) + 2` channels. This profile reproduces the package's endpoint
+    at least `2 * max(wm, ws) + 2` channels. This preset reproduces the package's endpoint
     recurrences. <a href="../divergence-register.html#rolling-ball-r-baseline-window-recurrence">Liland recurrence</a>.
 
-    To reproduce secondary pybaselines 1.2.1 `Baseline.rolling_ball`, use `profile=fixed_width`,
+    To reproduce secondary pybaselines 1.2.1 `Baseline.rolling_ball`, use `radius_rule=fixed`,
     `edge_mode=linear_extrapolate` and match its morphology and smoothing radii. <a href="../divergence-register.html#rolling-ball-pybaselines-extrapolate-edges">pybaselines endpoint extrapolation</a>.
 
     Kneen and Annegarn's 1996 Pascal listing (pp. 210–211) is a CLI-only secondary. Its printed
     minimum and maximum comparisons are inverted, a documentation defect that leaves the extrema
     at their initial sentinels on the measured nonnegative counts. The printed width formula also
     gives negative radii on channels 1–263. The corrected harness reverses both comparisons and
-    clamps negative radii to zero so the smoothing window is nonempty. Use `profile=kneen_1996`,
+    clamps negative radii to zero so the smoothing window is nonempty. Use `preset=kneen_1996`,
     empty `channel_half_widths` and `round_background=true` to reproduce that harness. <a href="../divergence-register.html#rolling-ball-kneen-printed-comparisons">Printed Pascal listing defect</a>.
   validation: |-
     The R primary matched exactly on 12 CLI and 10 paired in-n4a outputs. pybaselines passed all

@@ -26,10 +26,12 @@ typedef struct n4m_pp_rolling_ball_state_t n4m_pp_rolling_ball_state_t;
 
 n4m_pp_rolling_ball_state_t* n4m_pp_rolling_ball_state_new(
     int32_t half_window, int32_t smooth_half_window, int32_t extrapolate_edges);
-n4m_pp_rolling_ball_state_t* n4m_pp_rolling_ball_state_new_kneen(
+n4m_pp_rolling_ball_state_t* n4m_pp_rolling_ball_state_new_per_channel(
     const int64_t* widths, int64_t n_widths, int32_t round_background);
-n4m_pp_rolling_ball_state_t* n4m_pp_rolling_ball_state_new_liland(
-    int32_t half_window, int32_t smooth_half_window);
+n4m_pp_rolling_ball_state_t* n4m_pp_rolling_ball_state_new_staggered(
+    int32_t half_window, int32_t smooth_half_window, int32_t round_background);
+void n4m_pp_rolling_ball_state_set_round(n4m_pp_rolling_ball_state_t* state, int32_t enabled);
+
 n4m_status_t n4m_pp_rolling_ball_check_width(
     const n4m_pp_rolling_ball_state_t* state, int64_t width);
 void n4m_pp_rolling_ball_state_free(n4m_pp_rolling_ball_state_t* state);

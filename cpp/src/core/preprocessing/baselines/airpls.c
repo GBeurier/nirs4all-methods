@@ -36,20 +36,20 @@ struct n4m_pp_airpls_state_t {
     double  tol;
     double  edge_fraction;
     double  edge_weight;
-    int32_t authors_r;
+    int32_t adaptive_endpoints;
     int32_t difference_order;
 };
 
 n4m_pp_airpls_state_t* n4m_pp_airpls_state_new(double lam, int32_t max_iter,
                                                  double tol, double edge_fraction,
                                                  double edge_weight) {
-    return n4m_pp_airpls_state_new_profile(lam, max_iter, tol, edge_fraction,
+    return n4m_pp_airpls_state_new_ex(lam, max_iter, tol, edge_fraction,
                                           edge_weight, 0, 2);
 }
 
-n4m_pp_airpls_state_t* n4m_pp_airpls_state_new_profile(
+n4m_pp_airpls_state_t* n4m_pp_airpls_state_new_ex(
     double lam, int32_t max_iter, double tol, double edge_fraction, double edge_weight,
-    int32_t authors_r, int32_t difference_order) {
+    int32_t adaptive_endpoints, int32_t difference_order) {
     if (!(lam > 0.0) || max_iter < 0 || !(tol >= 0.0) ||
         !(edge_fraction >= 0.0 && edge_fraction <= 0.5) || !(edge_weight >= 0.0) ||
         !isfinite(edge_weight) || (difference_order != 1 && difference_order != 2)) {
@@ -62,7 +62,7 @@ n4m_pp_airpls_state_t* n4m_pp_airpls_state_new_profile(
     s->tol           = tol;
     s->edge_fraction = edge_fraction;
     s->edge_weight   = edge_weight;
-    s->authors_r     = authors_r;
+    s->adaptive_endpoints     = adaptive_endpoints;
     s->difference_order = difference_order;
     return s;
 }
@@ -118,7 +118,7 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
         }
     } else {
         n4m_second_diff_penalty_pent5(n, lam, pen_main, pen_sup1, pen_sup2);
-        if (state->authors_r && n == 3) pen_main[1] = 4.0 * lam;
+        if (state->adaptive_endpoints && n == 3) pen_main[1] = 4.0 * lam;
     }
     const double clip_hi = log(DBL_MAX);
     /* airPLS.m: wi = [1:ceil(n*wep) floor(n-n*wep):n], here 0-based. */
@@ -161,20 +161,20 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
                 }
             }
             dssn = fabs(dssn);
-            if (dssn < tol * y_l1 || (state->authors_r && j == max_iter + 1)) break;
+            if (dssn < tol * y_l1) break;
             for (int64_t i = 0; i < n; ++i) {
                 const double d = y[i] - z[i];
                 if (d < 0.0) {
                     double inner = ((double)j * fabs(d)) / dssn;
                     if (inner > clip_hi) inner = clip_hi;
                     w[i] = exp(inner);
-                } else if (!state->authors_r && (i < head_end || i >= tail_beg)) {
+                } else if (!state->adaptive_endpoints && (i < head_end || i >= tail_beg)) {
                     w[i] = edge_w;
                 } else {
                     w[i] = 0.0;
                 }
             }
-            if (state->authors_r) {
+            if (state->adaptive_endpoints) {
                 const double endpoint = exp(((double)j * largest_negative) / dssn);
                 w[0] = endpoint;
                 w[n - 1] = endpoint;

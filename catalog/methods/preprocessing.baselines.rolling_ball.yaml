@@ -46,7 +46,7 @@ parity:
     - id: "rolling_ball_r_baseline_v1"
       operation: "transform"
       kind: "independent_reference"
-      reference: "Primary R baseline 1.3-7 baseline.rollingBall, with profile=liland_2010 and wm and ws mapped to the native half-windows."
+      reference: "Primary R baseline 1.3-7 baseline.rollingBall, with preset=liland_2010 and wm and ws mapped to the native half-windows."
       scenario: "The three campaign spectra and four positive half-window pairs."
       output: "The complete baseline-corrected matrix."
       metric: "12 of 12 CLI and 10 of 10 in-n4a comparisons within atol 1e-12 + rtol 1e-10, with zero absolute and relative differences."
@@ -70,11 +70,11 @@ publications:
   - "Liland, K. H., Almøy, T. and Mevik, B.-H. (2010). Optimal Choice of Baseline Correction for Multivariate Calibration of Spectra. Applied Spectroscopy 64(9), 1007-1016. https://doi.org/10.1366/000370210792434350"
 notes: >-
   Subtract the baseline estimated by a centred minimum filter, a centred maximum filter and
-  optional smoothing. The fixed_width default truncates windows at both ends. Use
-  profile=liland_2010 with half_window=wm and smooth_half_window=ws for primary R baseline 1.3-7.
+  optional smoothing. The fixed-radius default truncates windows at both ends. Use
+  preset=liland_2010 with half_window=wm and smooth_half_window=ws for primary R baseline 1.3-7.
   It requires finite spectra, both radii at least two and width at least twice the larger radius
-  plus two. Use fixed_width and edge_mode=linear_extrapolate for secondary pybaselines 1.2.1. Use
-  kneen_1996 with the default calculated radii and integer background rounding for the corrected
+  plus two. Use radius_rule=fixed and edge_mode=linear_extrapolate for secondary pybaselines 1.2.1. Use
+  preset=kneen_1996 with the default calculated radii and integer background rounding for the corrected
   1996 Pascal secondary, measured in CLI only. The printed extrema comparisons are inverted, and
   the corrected harness also floors negative radii at zero.
 c_surface:
@@ -91,47 +91,50 @@ estimator:
   params:
     - name: "half_window"
       active_when:
-        parameter: "profile"
-        values: "[fixed_width, liland_2010]"
+        parameter: "radius_rule"
+        values: "[fixed]"
       type: "int"
       default: 20
       min: 1
     - name: "smooth_half_window"
       active_when:
-        parameter: "profile"
-        values: "[fixed_width, liland_2010]"
+        parameter: "radius_rule"
+        values: "[fixed]"
       type: "int"
       default: 0
       min: 0
     - name: "edge_mode"
-      active_when:
-        parameter: "profile"
-        values: "[fixed_width]"
       type: "enum"
-      choices: "[truncate, linear_extrapolate]"
+      choices: "[truncate, linear_extrapolate, staggered]"
       default: "truncate"
       elided: true
-    - name: "profile"
+    - name: "radius_rule"
       type: "enum"
-      choices: "[fixed_width, kneen_1996, liland_2010]"
-      default: "fixed_width"
+      choices: "[fixed, per_channel]"
+      default: "fixed"
       elided: true
     - name: "channel_half_widths"
       active_when:
-        parameter: "profile"
-        values: "[kneen_1996]"
+        parameter: "radius_rule"
+        values: "[per_channel]"
       type: "int_array"
       default: []
       min: 0
       max: 2147483647
       elided: true
     - name: "round_background"
-      active_when:
-        parameter: "profile"
-        values: "[kneen_1996]"
       type: "bool"
-      default: true
+      default: false
       elided: true
+  presets:
+    - id: "kneen_1996"
+      reference: "Kneen & Annegarn 1996 corrected listing (Free Pascal)"
+      fixed: "[radius_rule=per_channel, round_background=true]"
+      defaults: "[]"
+    - id: "liland_2010"
+      reference: "R baseline 1.3-7 rollingBall"
+      fixed: "[edge_mode=staggered]"
+      defaults: "[]"
 fq_name: "n4m.transform.baseline.rolling_ball"
 leaf: "rolling_ball"
 legacy_ids:

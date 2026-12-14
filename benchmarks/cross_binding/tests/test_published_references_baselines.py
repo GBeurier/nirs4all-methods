@@ -79,13 +79,13 @@ def test_airpls_matches_the_authors_r_code():
     not sources.available("airpls/airPLS.R"),
     reason="the authors' airPLS.R is not in the published sources directory",
 )
-@pytest.mark.parametrize("difference_order", [0, 2])
+@pytest.mark.parametrize("difference_order", [1, 2])
 @pytest.mark.parametrize("scenario", SCENARIO_IDS)
 def test_airpls_authors_r_profile(scenario, difference_order):
     fit, evaluate = scenario_data(scenario)
     lam = 1.0 if difference_order == 2 else 10.0
     run = baselines.airpls_authors_r(
-        evaluate, lam=lam, itermax=8, differences=difference_order or 1
+        evaluate, lam=lam, itermax=8, differences=difference_order
     )
     native = baselines.native_baseline(
         "AirPLS",
@@ -93,8 +93,11 @@ def test_airpls_authors_r_profile(scenario, difference_order):
         evaluate,
         lam=lam,
         max_iter=7,
-        endpoint_mode="authors_r",
-        difference_order=difference_order,
+        **(
+            {"preset": "authors_r"}
+            if difference_order == 1
+            else {"endpoint_mode": "adaptive_endpoints", "difference_order": 2}
+        ),
     )
     comparison = runtime.compare(native, run.outputs["corrected"])
     print(scenario, difference_order, comparison)

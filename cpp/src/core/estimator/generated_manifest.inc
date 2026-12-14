@@ -1638,17 +1638,22 @@ const double kDefault_preprocessing_baselines_airpls_tol[] = {0.001};
 const double kDefault_preprocessing_baselines_airpls_edge_fraction[] = {0.1};
 const double kDefault_preprocessing_baselines_airpls_edge_weight[] = {0.05};
 const std::int64_t kDefault_preprocessing_baselines_airpls_endpoint_mode[] = {0};
-const char* const kChoices_preprocessing_baselines_airpls_endpoint_mode[] = {"authors_matlab", "authors_r"};
-const std::int64_t kDefault_preprocessing_baselines_airpls_difference_order[] = {0};
+const char* const kChoices_preprocessing_baselines_airpls_endpoint_mode[] = {"edge_window", "adaptive_endpoints"};
+const std::int64_t kDefault_preprocessing_baselines_airpls_difference_order[] = {2};
+const std::int64_t kDefault_preprocessing_baselines_airpls_preset[] = {0};
+const char* const kChoices_preprocessing_baselines_airpls_preset[] = {"none", "authors_r"};
 const ParamSpec kParams_preprocessing_baselines_airpls[] = {
     {"lam", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_baselines_airpls_lam, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"max_iter", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_baselines_airpls_max_iter, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"tol", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_baselines_airpls_tol, 1, 0.0, kNaN, nullptr, 0, false, false},
-    {"edge_fraction", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_baselines_airpls_edge_fraction, 1, 0.0, 0.5, nullptr, 0, false, false},
-    {"edge_weight", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_baselines_airpls_edge_weight, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"edge_fraction", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_baselines_airpls_edge_fraction, 1, 0.0, 0.5, nullptr, 0, false, false, false, 5, UINT64_C(1)},
+    {"edge_weight", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_baselines_airpls_edge_weight, 1, 0.0, kNaN, nullptr, 0, false, false, false, 5, UINT64_C(1)},
     {"endpoint_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_baselines_airpls_endpoint_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_baselines_airpls_endpoint_mode, 2, false, false, true},
-    {"difference_order", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_baselines_airpls_difference_order, nullptr, 1, 0.0, 2.0, nullptr, 0, false, false, true},
+    {"difference_order", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_baselines_airpls_difference_order, nullptr, 1, 1.0, 2.0, nullptr, 0, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_baselines_airpls_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_baselines_airpls_preset, 2, false, false, true},
 };
+const PresetValue kPresetValues_preprocessing_baselines_airpls_0[] = {{5, INT64_C(1), 0.0, true}, {6, INT64_C(1), 0.0, false}};
+const PresetSpec kPresets_preprocessing_baselines_airpls[] = {{"authors_r", "Authors’ airPLS.R 3.0.0 (Zhang 2010)", kPresetValues_preprocessing_baselines_airpls_0, 2}};
 const double kDefault_preprocessing_baselines_arpls_lam[] = {100000.0};
 const std::int64_t kDefault_preprocessing_baselines_arpls_max_iter[] = {50};
 const double kDefault_preprocessing_baselines_arpls_tol[] = {0.001};
@@ -1729,19 +1734,25 @@ const ParamSpec kParams_preprocessing_baselines_modpoly[] = {
 const std::int64_t kDefault_preprocessing_baselines_rolling_ball_half_window[] = {20};
 const std::int64_t kDefault_preprocessing_baselines_rolling_ball_smooth_half_window[] = {0};
 const std::int64_t kDefault_preprocessing_baselines_rolling_ball_edge_mode[] = {0};
-const char* const kChoices_preprocessing_baselines_rolling_ball_edge_mode[] = {"truncate", "linear_extrapolate"};
-const std::int64_t kDefault_preprocessing_baselines_rolling_ball_profile[] = {0};
-const char* const kChoices_preprocessing_baselines_rolling_ball_profile[] = {"fixed_width", "kneen_1996", "liland_2010"};
+const char* const kChoices_preprocessing_baselines_rolling_ball_edge_mode[] = {"truncate", "linear_extrapolate", "staggered"};
+const std::int64_t kDefault_preprocessing_baselines_rolling_ball_radius_rule[] = {0};
+const char* const kChoices_preprocessing_baselines_rolling_ball_radius_rule[] = {"fixed", "per_channel"};
 const std::int64_t kDefault_preprocessing_baselines_rolling_ball_channel_half_widths[] = {0};
-const std::int64_t kDefault_preprocessing_baselines_rolling_ball_round_background[] = {1};
+const std::int64_t kDefault_preprocessing_baselines_rolling_ball_round_background[] = {0};
+const std::int64_t kDefault_preprocessing_baselines_rolling_ball_preset[] = {0};
+const char* const kChoices_preprocessing_baselines_rolling_ball_preset[] = {"none", "kneen_1996", "liland_2010"};
 const ParamSpec kParams_preprocessing_baselines_rolling_ball[] = {
-    {"half_window", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_baselines_rolling_ball_half_window, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, false, 3, UINT64_C(5)},
-    {"smooth_half_window", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_baselines_rolling_ball_smooth_half_window, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false, false, 3, UINT64_C(5)},
-    {"edge_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_baselines_rolling_ball_edge_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_baselines_rolling_ball_edge_mode, 2, false, false, true, 3, UINT64_C(1)},
-    {"profile", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_baselines_rolling_ball_profile, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_baselines_rolling_ball_profile, 3, false, false, true},
+    {"half_window", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_baselines_rolling_ball_half_window, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, false, 3, UINT64_C(1)},
+    {"smooth_half_window", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_baselines_rolling_ball_smooth_half_window, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false, false, 3, UINT64_C(1)},
+    {"edge_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_baselines_rolling_ball_edge_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_baselines_rolling_ball_edge_mode, 3, false, false, true},
+    {"radius_rule", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_baselines_rolling_ball_radius_rule, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_baselines_rolling_ball_radius_rule, 2, false, false, true},
     {"channel_half_widths", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_preprocessing_baselines_rolling_ball_channel_half_widths, nullptr, 0, 0.0, 2147483647.0, nullptr, 0, false, false, true, 3, UINT64_C(2)},
-    {"round_background", N4M_METHOD_PARAM_BOOL, true, kDefault_preprocessing_baselines_rolling_ball_round_background, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true, 3, UINT64_C(2)},
+    {"round_background", N4M_METHOD_PARAM_BOOL, true, kDefault_preprocessing_baselines_rolling_ball_round_background, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_baselines_rolling_ball_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_baselines_rolling_ball_preset, 3, false, false, true},
 };
+const PresetValue kPresetValues_preprocessing_baselines_rolling_ball_0[] = {{3, INT64_C(1), 0.0, true}, {5, INT64_C(1), 0.0, true}};
+const PresetValue kPresetValues_preprocessing_baselines_rolling_ball_1[] = {{2, INT64_C(2), 0.0, true}};
+const PresetSpec kPresets_preprocessing_baselines_rolling_ball[] = {{"kneen_1996", "Kneen & Annegarn 1996 corrected listing (Free Pascal)", kPresetValues_preprocessing_baselines_rolling_ball_0, 2}, {"liland_2010", "R baseline 1.3-7 rollingBall", kPresetValues_preprocessing_baselines_rolling_ball_1, 1}};
 const std::int64_t kDefault_preprocessing_baselines_saps_n_components[] = {5};
 const double kDefault_preprocessing_baselines_saps_score_weight[] = {1.0};
 const std::int64_t kDefault_preprocessing_baselines_saps_fit_intercept[] = {1};
@@ -3024,7 +3035,7 @@ const MethodSpec kMethods[] = {
     {"preprocessing.alignment.dtw_align", "n4m.transform.alignment.dtw_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_dtw_align, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_dtw_align, nullptr},
     {"preprocessing.alignment.icoshift_align", "n4m.transform.alignment.icoshift_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_icoshift_align, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_icoshift_align, nullptr},
     {"preprocessing.alignment.xcorr_align", "n4m.transform.alignment.xcorr_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_xcorr_align, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_xcorr_align, nullptr},
-    {"preprocessing.baselines.airpls", "n4m.transform.baseline.airpls", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_airpls, 7, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_airpls, nullptr},
+    {"preprocessing.baselines.airpls", "n4m.transform.baseline.airpls", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_airpls, 8, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_airpls, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_baselines_airpls, 1, 7},
     {"preprocessing.baselines.arpls", "n4m.transform.baseline.arpls", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_arpls, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_arpls, nullptr},
     {"preprocessing.baselines.asls", "n4m.transform.baseline.asls", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_asls, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_asls, nullptr},
     {"preprocessing.baselines.beads", "n4m.transform.baseline.beads", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_beads, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_beads, nullptr},
@@ -3032,7 +3043,7 @@ const MethodSpec kMethods[] = {
     {"preprocessing.baselines.iasls", "n4m.transform.baseline.iasls", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_iasls, 7, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_iasls, nullptr},
     {"preprocessing.baselines.imodpoly", "n4m.transform.baseline.imodpoly", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_imodpoly, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_imodpoly, nullptr},
     {"preprocessing.baselines.modpoly", "n4m.transform.baseline.modpoly", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_modpoly, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_modpoly, nullptr},
-    {"preprocessing.baselines.rolling_ball", "n4m.transform.baseline.rolling_ball", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_rolling_ball, 6, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_rolling_ball, nullptr},
+    {"preprocessing.baselines.rolling_ball", "n4m.transform.baseline.rolling_ball", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_rolling_ball, 7, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_rolling_ball, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_baselines_rolling_ball, 2, 6},
     {"preprocessing.baselines.saps", "n4m.transform.baseline.saps", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_saps, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "projection_map", &make_tr_saps, nullptr},
     {"preprocessing.baselines.snip", "n4m.transform.baseline.snip", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_snip, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_snip, nullptr},
     {"preprocessing.derivatives.derivate", "n4m.transform.smoothing.derivative", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_derivatives_derivate, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_derivate, nullptr},

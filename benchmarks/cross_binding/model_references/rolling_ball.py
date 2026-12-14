@@ -33,7 +33,7 @@ def baseline_rolling_ball(x, *, half_window, smooth_half_window, axis=1):
 
 def liland_case(scenario, x, query, half_window, smoothing):
     params = {"half_window": half_window, "smooth_half_window": smoothing}
-    options = {**params, "profile": "liland_2010"}
+    options = {**params, "preset": "liland_2010"}
 
     def reference():
         corrected, versions = baseline_rolling_ball(query, **params)

@@ -4385,10 +4385,15 @@ class AirPLS(NativeTransformer):
         "edge_weight": "double",
         "endpoint_mode": "enum",
         "difference_order": "int",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "endpoint_mode": (
-            "authors_matlab",
+            "edge_window",
+            "adaptive_endpoints",
+        ),
+        "preset": (
+            "none",
             "authors_r",
         ),
     }
@@ -4401,8 +4406,9 @@ class AirPLS(NativeTransformer):
         tol=0.001,
         edge_fraction=0.1,
         edge_weight=0.05,
-        endpoint_mode="authors_matlab",
-        difference_order=0,
+        endpoint_mode="edge_window",
+        difference_order=2,
+        preset="none",
     ) -> None:
         self.lam = lam
         self.max_iter = max_iter
@@ -4411,6 +4417,7 @@ class AirPLS(NativeTransformer):
         self.edge_weight = edge_weight
         self.endpoint_mode = endpoint_mode
         self.difference_order = difference_order
+        self.preset = preset
 
 
 class ArPLS(NativeTransformer):
@@ -4619,17 +4626,23 @@ class RollingBall(NativeTransformer):
         "half_window": "int",
         "smooth_half_window": "int",
         "edge_mode": "enum",
-        "profile": "enum",
+        "radius_rule": "enum",
         "channel_half_widths": "int_array",
         "round_background": "bool",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "edge_mode": (
             "truncate",
             "linear_extrapolate",
+            "staggered",
         ),
-        "profile": (
-            "fixed_width",
+        "radius_rule": (
+            "fixed",
+            "per_channel",
+        ),
+        "preset": (
+            "none",
             "kneen_1996",
             "liland_2010",
         ),
@@ -4641,16 +4654,18 @@ class RollingBall(NativeTransformer):
         half_window=20,
         smooth_half_window=0,
         edge_mode="truncate",
-        profile="fixed_width",
+        radius_rule="fixed",
         channel_half_widths=(),
-        round_background=True,
+        round_background=False,
+        preset="none",
     ) -> None:
         self.half_window = half_window
         self.smooth_half_window = smooth_half_window
         self.edge_mode = edge_mode
-        self.profile = profile
+        self.radius_rule = radius_rule
         self.channel_half_widths = channel_half_widths
         self.round_background = round_background
+        self.preset = preset
 
 
 class ScoreAugmentedProjectionStandardization(NativeTransformer):

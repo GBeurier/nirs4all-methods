@@ -8,6 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- `preprocessing.baselines.airpls` names its endpoint rules `edge_window`
+  and `adaptive_endpoints`. The default penalty order is two. Order zero
+  is removed. Use `preset="authors_r"` for order one or explicit adaptive
+  endpoints for order two. Edge window controls apply only to that window.
+- `preprocessing.baselines.rolling_ball` replaces `profile` with `radius_rule`
+  and `edge_mode`. Background rounding is optional for every radius rule
+  and off by default. The `kneen_1996` and `liland_2010` presets reproduce
+  the former reference outputs bit for bit, including the latter's
+  right-edge indexing defect.
+
 - `preprocessing.derivatives.norris_williams` replaces `profile` with
   `formulation`. The default smooths once over available samples and uses
   one-sided differences at the edges (Yang et al., 2019). It requires at

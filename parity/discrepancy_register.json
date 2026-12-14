@@ -2905,19 +2905,13 @@
    "paper_rule": "Equation 9 weights negative residuals and zeros nonnegative residuals. The authors' MATLAB profile exposes explicit edge settings.",
    "implemented_rule": "The R source overwrites both endpoint weights with exp(i * max(negative residual) / sum(abs(negative residual))) and defaults to a first-order difference penalty.",
    "native_compatibility": {
-    "endpoint_mode": "authors_r",
-    "difference_order": {
-     "one_of": [
-      0,
-      1,
-      2
-     ]
-    }
+    "preset": "authors_r",
+    "max_iter": "itermax - 1"
    },
-   "magnitude": "Former native default differs by about 0.0101 on the matched-order smooth case. New profile passes all six tested comparisons at lam=10/order 1 and lam=1/order 2 (max absolute 3.308110e-11, worst budget ratio 0.0444). The lam=10/order 2 tall case still differs by 6.266632e-11, budget ratio 2.97.",
+   "magnitude": "Former native default differs by about 0.0101 on the matched-order smooth case. The matched options pass all six tested comparisons at lam=10/order 1 and lam=1/order 2 (max absolute 3.308110e-11, worst budget ratio 0.0444). The lam=10/order 2 tall case still differs by 6.266632e-11, budget ratio 2.97.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_airpls_authors_r_profile; register-triage-s10.md",
    "reference_id": "r-authors-airpls-r",
-   "compatibility_requirement": "Use difference_order=0 for auto (the R default is order 1) and set max_iter to R's itermax minus one. Order above 2 and strict equivalence on ill-conditioned paths would need the wider R sparse penalty and matched factorization and accumulation.",
+   "compatibility_requirement": "Use preset=authors_r for order 1 or endpoint_mode=adaptive_endpoints for order 2 and set max_iter to R's itermax minus one. Order above 2 and strict equivalence on ill-conditioned paths would need the wider R sparse penalty and matched factorization and accumulation.",
    "compatibility_status": "reproducible-on-domain"
   },
   {
@@ -3428,9 +3422,9 @@
    "announced": false,
    "announcement": "baseline baseline.rollingBall help, Arguments (wm and ws), Details and References. https://search.r-project.org/CRAN/refmans/baseline/html/baseline.rollingBall.html The cycling and indexing rules are in R/baseline.rollingBall.R.",
    "paper_rule": "Apply a fixed-radius minimum and maximum, then average the available opened channels at each channel's truncated smoothing window.",
-   "implemented_rule": "Stock grows and shrinks endpoint windows using alternating widths. Its running extrema shortcut indexes the incoming sample and tests a prior sample. Its right-edge smoothing uses a separate running sum update.",
+   "implemented_rule": "Stock grows and shrinks endpoint windows using alternating widths. Its running extrema shortcut indexes the incoming sample and tests a prior sample. Its right-edge smoothing has an indexing defect. It subtracts the same channel twice and retains the preceding channel, which can create negative weights. The staggered option reproduces this recurrence.",
    "native_compatibility": {
-    "profile": "liland_2010",
+    "preset": "liland_2010",
     "half_window": "wm",
     "smooth_half_window": "ws"
    },
@@ -3458,7 +3452,7 @@
    "paper_rule": "Apply the minimum, maximum and rounded local average over a width that varies with channel energy.",
    "implemented_rule": "The printed comparisons preserve the extrema sentinels. Negative half-widths produce an empty smoothing window at channels 1 through 263.",
    "native_compatibility": null,
-   "magnitude": "Free Pascal 3.2.2 in Turbo Pascal mode exits 207 with the printed calibration, even after reversing the comparisons. Applying only the width floor produces a zero background on all 1024 channels. Applying both changes yields exact corrected-spectrum agreement with the native kneen_1996 profile.",
+   "magnitude": "Free Pascal 3.2.2 in Turbo Pascal mode exits 207 with the printed calibration, even after reversing the comparisons. Applying only the width floor produces a zero background on all 1024 channels. Applying both changes yields exact corrected-spectrum agreement with the kneen_1996 preset.",
    "reproduction": "benchmarks/cross_binding/tests/test_kneen_pascal.py",
    "compatibility_requirement": "Documentation defect. The separately declared corrected CLI secondary applies the width floor and the minimum-then-maximum comparisons.",
    "compatibility_status": "documentation-only"

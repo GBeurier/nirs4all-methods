@@ -1364,8 +1364,8 @@ n4m_xcorr_align <- function(reference = c(), max_shift = 5L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_airpls <- function(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "authors_matlab", difference_order = 0L) {
-  .n4m_estimator("preprocessing.baselines.airpls", c("transformer"), list(lam = lam, max_iter = max_iter, tol = tol, edge_fraction = edge_fraction, edge_weight = edge_weight, endpoint_mode = endpoint_mode, difference_order = difference_order))
+n4m_airpls <- function(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "edge_window", difference_order = 2L, preset = "none") {
+  .n4m_estimator("preprocessing.baselines.airpls", c("transformer"), list(lam = lam, max_iter = max_iter, tol = tol, edge_fraction = edge_fraction, edge_weight = edge_weight, endpoint_mode = endpoint_mode, difference_order = difference_order, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1412,8 +1412,8 @@ n4m_modpoly <- function(polyorder = 2L, max_iter = 250L, tol = 0.001, reference_
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_rolling_ball <- function(half_window = 20L, smooth_half_window = 0L, edge_mode = "truncate", profile = "fixed_width", channel_half_widths = c(), round_background = TRUE) {
-  .n4m_estimator("preprocessing.baselines.rolling_ball", c("transformer"), list(half_window = half_window, smooth_half_window = smooth_half_window, edge_mode = edge_mode, profile = profile, channel_half_widths = channel_half_widths, round_background = round_background))
+n4m_rolling_ball <- function(half_window = 20L, smooth_half_window = 0L, edge_mode = "truncate", radius_rule = "fixed", channel_half_widths = c(), round_background = FALSE, preset = "none") {
+  .n4m_estimator("preprocessing.baselines.rolling_ball", c("transformer"), list(half_window = half_window, smooth_half_window = smooth_half_window, edge_mode = edge_mode, radius_rule = radius_rule, channel_half_widths = channel_half_widths, round_background = round_background, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

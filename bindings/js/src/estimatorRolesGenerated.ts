@@ -5025,10 +5025,12 @@ export interface AirPLSParams {
     edge_fraction?: number;
     /** Default 0.05. */
     edge_weight?: number;
-    /** Default "authors_matlab". */
-    endpoint_mode?: "authors_matlab" | "authors_r";
-    /** Default 0. */
+    /** Default "edge_window". */
+    endpoint_mode?: "edge_window" | "adaptive_endpoints";
+    /** Default 2. */
     difference_order?: number;
+    /** Default "none". */
+    preset?: "none" | "authors_r";
 }
 
 /** Native `preprocessing.baselines.airpls` (transformer). */
@@ -5042,6 +5044,7 @@ export class AirPLS extends NativeEstimator implements Transformer {
         edge_weight: "double",
         endpoint_mode: "enum",
         difference_order: "int",
+        preset: "enum",
     } as const;
 
     constructor(params: AirPLSParams = {}) {
@@ -5299,13 +5302,15 @@ export interface RollingBallParams {
     /** Default 0. */
     smooth_half_window?: number;
     /** Default "truncate". */
-    edge_mode?: "truncate" | "linear_extrapolate";
-    /** Default "fixed_width". */
-    profile?: "fixed_width" | "kneen_1996" | "liland_2010";
+    edge_mode?: "truncate" | "linear_extrapolate" | "staggered";
+    /** Default "fixed". */
+    radius_rule?: "fixed" | "per_channel";
     /** Default []. */
     channel_half_widths?: number[];
-    /** Default true. */
+    /** Default false. */
     round_background?: boolean;
+    /** Default "none". */
+    preset?: "none" | "kneen_1996" | "liland_2010";
 }
 
 /** Native `preprocessing.baselines.rolling_ball` (transformer). */
@@ -5315,9 +5320,10 @@ export class RollingBall extends NativeEstimator implements Transformer {
         half_window: "int",
         smooth_half_window: "int",
         edge_mode: "enum",
-        profile: "enum",
+        radius_rule: "enum",
         channel_half_widths: "int_array",
         round_background: "bool",
+        preset: "enum",
     } as const;
 
     constructor(params: RollingBallParams = {}) {

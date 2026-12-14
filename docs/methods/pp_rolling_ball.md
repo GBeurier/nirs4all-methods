@@ -71,19 +71,19 @@ The generic rolling-ball transformer exposes the filter profiles, and it returns
 corrected spectrum after subtracting the estimated background. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessing/baselines/rolling_ball.c).
 
-The primary is Liland's R baseline 1.3-7 `baseline.rollingBall`. Set `profile=liland_2010`,
+The primary is Liland's R baseline 1.3-7 `baseline.rollingBall`. Set `preset=liland_2010`,
 `half_window=wm` and `smooth_half_window=ws`. Use finite spectra, both radii at least two and
-at least `2 * max(wm, ws) + 2` channels. This profile reproduces the package's endpoint
+at least `2 * max(wm, ws) + 2` channels. This preset reproduces the package's endpoint
 recurrences. <a href="../divergence-register.html#rolling-ball-r-baseline-window-recurrence">Liland recurrence</a>.
 
-To reproduce secondary pybaselines 1.2.1 `Baseline.rolling_ball`, use `profile=fixed_width`,
+To reproduce secondary pybaselines 1.2.1 `Baseline.rolling_ball`, use `radius_rule=fixed`,
 `edge_mode=linear_extrapolate` and match its morphology and smoothing radii. <a href="../divergence-register.html#rolling-ball-pybaselines-extrapolate-edges">pybaselines endpoint extrapolation</a>.
 
 Kneen and Annegarn's 1996 Pascal listing (pp. 210–211) is a CLI-only secondary. Its printed
 minimum and maximum comparisons are inverted, a documentation defect that leaves the extrema
 at their initial sentinels on the measured nonnegative counts. The printed width formula also
 gives negative radii on channels 1–263. The corrected harness reverses both comparisons and
-clamps negative radii to zero so the smoothing window is nonempty. Use `profile=kneen_1996`,
+clamps negative radii to zero so the smoothing window is nonempty. Use `preset=kneen_1996`,
 empty `channel_half_widths` and `round_background=true` to reproduce that harness. <a href="../divergence-register.html#rolling-ball-kneen-printed-comparisons">Printed Pascal listing defect</a>.
 
 The ABI-2 implementation is the `n4m_transform_rolling_ball_*` lifecycle in libn4m.

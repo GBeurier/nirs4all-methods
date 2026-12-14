@@ -3281,8 +3281,7 @@
       "airpls-authors-r-endpoint-weights"
      ],
      "native_compatibility": {
-      "endpoint_mode": "authors_r",
-      "difference_order": "0 for auto (R default order 1), or 1 or 2",
+      "preset": "authors_r",
       "max_iter": "itermax - 1"
      },
      "domain": "First- and second-order penalties on the tested converging, well-conditioned spectra with matched iteration limit and tolerance."
@@ -3452,7 +3451,7 @@
     "version": "1.3-7",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "CRAN baseline 1.3-7 called directly. Set profile=liland_2010 and match half_window=wm and smooth_half_window=ws. All 12 CLI comparisons and ten strict DAG-ML callback comparisons are exact.",
+    "provenance": "CRAN baseline 1.3-7 called directly. Set preset=liland_2010 and match half_window=wm and smooth_half_window=ws. All 12 CLI comparisons and ten strict DAG-ML callback comparisons are exact.",
     "domain": "Finite rows, both half-windows at least two channels, and row width at least twice the larger half-window plus two."
    },
    "secondaries": [
@@ -3510,7 +3509,7 @@
       "cli"
      ],
      "native_compatibility": {
-      "profile": "kneen_1996"
+      "preset": "kneen_1996"
      },
      "domain": "One 1024-channel nonnegative integer count fixture with 16-bit-safe sums, both printed comparisons corrected, and negative widths clamped to zero.",
      "note": "Exact corrected spectrum agreement under Free Pascal 3.2.2 in Turbo Pascal mode. CLI only."

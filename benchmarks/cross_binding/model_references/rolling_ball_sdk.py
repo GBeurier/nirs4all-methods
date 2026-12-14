@@ -50,7 +50,7 @@ class RollingBallCapture(TransformerMixin, BaseEstimator):
             if self.route == "native_extrapolate":
                 params["edge_mode"] = "linear_extrapolate"
             else:
-                params["profile"] = "liland_2010"
+                params["preset"] = "liland_2010"
             output = roles.RollingBall(**params).fit_transform(values)
             versions = {"n4m": version()}
         key = hashlib.sha256(values.tobytes()).hexdigest()

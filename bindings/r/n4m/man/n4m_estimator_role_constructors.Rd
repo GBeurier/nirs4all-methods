@@ -398,7 +398,7 @@ n4m_cow_align(reference = c(), interval_size = 32L, max_shift = 5L)
 n4m_dtw_align(reference = c())
 n4m_icoshift_align(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual")
 n4m_xcorr_align(reference = c(), max_shift = 5L)
-n4m_airpls(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "authors_matlab", difference_order = 0L)
+n4m_airpls(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "edge_window", difference_order = 2L, preset = "none")
 n4m_arpls(lam = 100000.0, max_iter = 50L, tol = 0.001)
 n4m_asls(lam = 1000000.0, p = 0.01, max_iter = 50L, tol = 0.001)
 n4m_beads(lam_0 = 100.0, lam_1 = 0.5, lam_2 = 0.5, max_iter = 50L, tol = 0.001)
@@ -406,7 +406,7 @@ n4m_detrend(polyorder = 1L)
 n4m_iasls(lam = 1000000.0, p = 0.01, lam_1 = 0.0001, polyorder = 2L, diff_order = 2L, max_iter = 50L, tol = 0.001)
 n4m_imodpoly(polyorder = 2L, max_iter = 250L, tol = 0.05, mask_initial_peaks = TRUE, deviation_points = "retained")
 n4m_modpoly(polyorder = 2L, max_iter = 250L, tol = 0.001, reference_spectrum = "original", stop_rule = "paper")
-n4m_rolling_ball(half_window = 20L, smooth_half_window = 0L, edge_mode = "truncate", profile = "fixed_width", channel_half_widths = c(), round_background = TRUE)
+n4m_rolling_ball(half_window = 20L, smooth_half_window = 0L, edge_mode = "truncate", radius_rule = "fixed", channel_half_widths = c(), round_background = FALSE, preset = "none")
 n4m_saps(n_components = 5L, score_weight = 1.0, fit_intercept = TRUE, ridge = 0.0)
 n4m_snip(max_half_window = 20L)
 n4m_derivate(order = 1L, delta = 1.0)
@@ -874,6 +874,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{quality_max_zero_ratio}{Native parameter (double); defaults come from the n4m manifest.}
 \item{quality_min_value}{Native parameter (double); defaults come from the n4m manifest.}
 \item{quality_min_variance}{Native parameter (double); defaults come from the n4m manifest.}
+\item{radius_rule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{randomization_seed}{Native parameter (int); defaults come from the n4m manifest.}
 \item{rank}{Native parameter (int); defaults come from the n4m manifest.}
 \item{rank_method}{Native parameter (enum); defaults come from the n4m manifest.}

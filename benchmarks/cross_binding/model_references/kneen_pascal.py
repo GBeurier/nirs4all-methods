@@ -60,7 +60,7 @@ def run_pascal(
 def cases():
     compiler = shlex.split(os.environ.get("N4M_FPC", "fpc"))
     x = spectrum()
-    params = {"profile": "kneen_1996"}
+    params = {"preset": "kneen_1996"}
 
     def reference():
         result = run_pascal(x, corrected=True, clamp_width=True)

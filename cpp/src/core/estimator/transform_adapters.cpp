@@ -234,12 +234,12 @@ std::unique_ptr<Adapter> make_tr_airpls(const MethodSpec&) {
              const auto iterations = i32(p.get_int("max_iter"));
              const auto order = i32(p.get_int("difference_order"));
              const auto lam = p.get_double("lam");
-             const bool authors_r = p.get_int("endpoint_mode") == 1;
+             const bool adaptive_endpoints = p.get_int("endpoint_mode") == 1;
              if (!(lam > 0.0) || iterations == std::numeric_limits<std::int32_t>::max())
                  return N4M_ERR_INVALID_ARGUMENT;
-             *h = n4m_pp_airpls_state_new_profile(
+             *h = n4m_pp_airpls_state_new_ex(
                  lam, iterations, p.get_double("tol"), p.get_double("edge_fraction"),
-                 p.get_double("edge_weight"), authors_r, order ? order : (authors_r ? 1 : 2));
+                 p.get_double("edge_weight"), adaptive_endpoints, order);
              return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
          [](const auto* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
@@ -309,29 +309,24 @@ std::unique_ptr<Adapter> make_tr_modpoly(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_tr_rolling_ball(const MethodSpec&) {
-    return with_traits(stateless<n4m_pp_rolling_ball_state_t>(
-        {[](auto** h, const Params& p) {
-             const auto widths = p.get_ints("channel_half_widths");
+    Kernel<n4m_pp_rolling_ball_state_t> kernel{
+         [](auto** h, const Params& p) {
              const auto edge_mode = i32(p.get_int("edge_mode"));
-             const auto profile = p.get_int("profile");
-             if (profile == 1) {
-                 if (edge_mode != 0) return N4M_ERR_INVALID_ARGUMENT;
-                 *h = n4m_pp_rolling_ball_state_new_kneen(
-                     widths.data(), static_cast<std::int64_t>(widths.size()),
-                     p.get_bool("round_background"));
-             } else if (profile == 2) {
-                 const auto half_window = i32(p.get_int("half_window"));
-                 const auto smoothing = i32(p.get_int("smooth_half_window"));
-                 if (edge_mode != 0 || !widths.empty() || !p.get_bool("round_background") ||
-                     half_window < 2 || smoothing < 2)
-                     return N4M_ERR_INVALID_ARGUMENT;
-                 *h = n4m_pp_rolling_ball_state_new_liland(half_window, smoothing);
+             const bool round = p.get_bool("round_background");
+             if (p.get_int("radius_rule") == 1) {
+                 const auto widths = p.get_ints("channel_half_widths");
+                 *h = n4m_pp_rolling_ball_state_new_per_channel(
+                     widths.data(), static_cast<std::int64_t>(widths.size()), round);
              } else {
-                 if (!widths.empty() || !p.get_bool("round_background"))
-                     return N4M_ERR_INVALID_ARGUMENT;
-                 *h = n4m_pp_rolling_ball_state_new(i32(p.get_int("half_window")),
-                                                   i32(p.get_int("smooth_half_window")),
-                                                   edge_mode);
+                 const auto radius = i32(p.get_int("half_window"));
+                 const auto smoothing = i32(p.get_int("smooth_half_window"));
+                 if (edge_mode == 2) {
+                     if (radius < 2 || smoothing < 2) return N4M_ERR_INVALID_ARGUMENT;
+                     *h = n4m_pp_rolling_ball_state_new_staggered(radius, smoothing, round);
+                 } else {
+                     *h = n4m_pp_rolling_ball_state_new(radius, smoothing, edge_mode);
+                     if (*h) n4m_pp_rolling_ball_state_set_round(*h, round);
+                 }
              }
              return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
@@ -344,7 +339,18 @@ std::unique_ptr<Adapter> make_tr_rolling_ball(const MethodSpec&) {
          [](const auto* h, std::int64_t width, std::int64_t* cols) {
              *cols = width;
              return n4m_pp_rolling_ball_check_width(h, width);
-         }}), kAligned);
+         }};
+    kernel.validate_params = [](n4m_context_t* ctx, const Params& p) {
+        const auto edge = p.get_int("edge_mode");
+        if (p.get_int("radius_rule") == 0 || edge == 0) return N4M_OK;
+        const std::string message =
+            std::string("preprocessing.baselines.rolling_ball: radius_rule=per_channel "
+                        "is not implemented with edge_mode=") +
+            (edge == 1 ? "linear_extrapolate" : "staggered");
+        set_error(ctx, message.c_str());
+        return N4M_ERR_INVALID_ARGUMENT;
+    };
+    return with_traits(stateless(std::move(kernel)), kAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_snip(const MethodSpec&) {
