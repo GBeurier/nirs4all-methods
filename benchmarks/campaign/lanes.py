@@ -1492,11 +1492,14 @@ def collect_archived_case(request):
             runs,
             refused,
             fit=operand,
+            comparisons=(
+                None
+                if operation in {"spectra", "prediction", "stack"}
+                else typed_edges(method, operation, runs)
+            ),
         )
         if host_replay:
             row["host_replay"] = host_replay
-        if operation not in {"spectra", "prediction", "stack"}:
-            row["comparisons"] = typed_edges(method, operation, runs)
         return row, None
     except ERRORS as error:
         return None, problem(method, scenario, error, inputs=str(root))

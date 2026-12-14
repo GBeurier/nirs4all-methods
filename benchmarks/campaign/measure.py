@@ -100,7 +100,18 @@ def native_run(output, ms, profile="dev-release", baseline="dev-release", **meta
     )
 
 
-def case(method, scenario, digest, revision, runs, gaps=(), *, fit=None, **extra):
+def case(
+    method,
+    scenario,
+    digest,
+    revision,
+    runs,
+    gaps=(),
+    *,
+    fit=None,
+    comparisons=None,
+    **extra,
+):
     return {
         "method": method,
         "scenario": scenario,
@@ -109,7 +120,7 @@ def case(method, scenario, digest, revision, runs, gaps=(), *, fit=None, **extra
         "revision": revision,
         "host": HOST,
         "runs": {"cli": runs, "sdk": []},
-        "comparisons": edges(method, runs),
+        "comparisons": edges(method, runs) if comparisons is None else comparisons,
         "gaps": list(gaps),
         **extra,
     }

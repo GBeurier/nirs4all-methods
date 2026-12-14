@@ -10,6 +10,28 @@ from sdk_runner import extract, ordered_transport
 
 
 class TestPairing(unittest.TestCase):
+    def test_typed_labels_do_not_enter_numeric_comparison(self):
+        from measure import case
+
+        runs = [
+            dict(
+                id=role,
+                role=role,
+                output=[dict(name="prediction_labels", values=[label])],
+            )
+            for role, label in (("native", "cedar"), ("variant", "fir"))
+        ]
+        differences = [dict(metric="Different class labels", delta=1, status="fail")]
+        row = case(
+            "models.classification.pls_lda",
+            "labels",
+            "digest",
+            "rev",
+            runs,
+            comparisons=differences,
+        )
+        self.assertEqual(row["comparisons"], differences)
+
     def test_undefined_binding_pattern(self):
         from measure import edge, fields
 
