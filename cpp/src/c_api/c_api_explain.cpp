@@ -65,12 +65,13 @@ n4m_status_t explain_fitted(n4m_context_t* ctx, const Model* model, Dim width, D
     if (background->cols != p || !checked_mul(p, q, size)) {
         return fail(ctx, N4M_ERR_SHAPE_MISMATCH, "incompatible affine background or dimensions");
     }
-    std::vector<double> B(size), b(q), reference(p);
+    std::vector<double> B(static_cast<size_t>(size)), b(static_cast<size_t>(q)),
+                        reference(static_cast<size_t>(p));
     st = affine(ctx, model, B.data(), size, b.data(), q);
     if (st != N4M_OK) return st;
     // Sum in row order before dividing, also for non-contiguous views.
     for (int64_t i = 0; i < background->rows; ++i) {
-        for (int64_t j = 0; j < p; ++j) reference[j] += view_at(*background, i, j);
+        for (int64_t j = 0; j < p; ++j) reference[static_cast<size_t>(j)] += view_at(*background, i, j);
     }
     for (auto& value : reference) value /= static_cast<double>(background->rows);
     n4m_matrix_view_t coefficients{};

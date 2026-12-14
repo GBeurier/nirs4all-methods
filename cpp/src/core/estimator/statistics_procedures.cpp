@@ -548,8 +548,8 @@ n4m_status_t run_preflight_pca(n4m_context_t* ctx, const Params& params, const F
     if (k > std::min(n, p)) {
         return refuse(ctx, N4M_ERR_INVALID_ARGUMENT, "too many components", "n_components");
     }
-    std::vector<double> scores(n * k), loadings(p * k), values(k), moments(2);
-    std::vector<std::uint8_t> flags(k);
+    std::vector<double> scores(static_cast<size_t>(n * k)), loadings(static_cast<size_t>(p * k)), values(static_cast<size_t>(k)), moments(2);
+    std::vector<std::uint8_t> flags(static_cast<size_t>(k));
     double resolution;
     n4m_matrix_view_t s{}, l{};
     n4m_matrix_view_init_rowmajor(&s, scores.data(), n, k, N4M_DTYPE_F64);
@@ -576,9 +576,9 @@ n4m_status_t run_preflight_repeatability(n4m_context_t* ctx, const Params& param
     std::vector<std::uint8_t> mask;
     auto st = validity_mask(ctx, params, *in.X, mask);
     if (st != N4M_OK) return st;
-    std::vector<double> sd(p), icc(p);
-    std::vector<std::int64_t> counts(p);
-    std::vector<std::int32_t> status(p);
+    std::vector<double> sd(static_cast<size_t>(p)), icc(static_cast<size_t>(p));
+    std::vector<std::int64_t> counts(static_cast<size_t>(p));
+    std::vector<std::int32_t> status(static_cast<size_t>(p));
     st = n4m_preflight_repeatability_compute(ctx, in.X, in.groups, mask.empty() ? nullptr : mask.data(),
                                              sd.data(), icc.data(), counts.data(), status.data());
     if (st != N4M_OK) return st;
@@ -596,8 +596,8 @@ n4m_status_t run_preflight_noise_proxy(n4m_context_t* ctx, const Params& params,
     std::vector<std::uint8_t> mask;
     auto st = validity_mask(ctx, params, *in.X, mask);
     if (st != N4M_OK) return st;
-    std::vector<double> noise(p), summary(2);
-    std::vector<std::int64_t> counts(p);
+    std::vector<double> noise(static_cast<size_t>(p)), summary(2);
+    std::vector<std::int64_t> counts(static_cast<size_t>(p));
     st = n4m_preflight_noise_proxy_compute(ctx, in.X, mask.empty() ? nullptr : mask.data(),
           int32_param(params, "window_length"), int32_param(params, "polyorder"),
           noise.data(), counts.data(), summary.data());
@@ -619,7 +619,7 @@ n4m_status_t run_preflight_snv(n4m_context_t* ctx, const Params&, const FitInput
         }
         rows = largest + 1;
     }
-    std::vector<double> values(rows * in.X->cols), bounds(rows);
+    std::vector<double> values(static_cast<size_t>(rows * in.X->cols)), bounds(static_cast<size_t>(rows));
     n4m_matrix_view_t v{};
     n4m_matrix_view_init_rowmajor(&v, values.data(), rows, in.X->cols, N4M_DTYPE_F64);
     const auto st = n4m_preflight_snv_compute(ctx, in.X, in.groups, rows, &v, bounds.data());
