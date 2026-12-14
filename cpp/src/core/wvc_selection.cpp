@@ -161,6 +161,16 @@ void center_scale_columns(std::vector<double>& values,
     }
 }
 
+// Every score is a linear combination of centered columns, including after
+// thresholding and deflation. Removing the response offset leaves the exact
+// projections unchanged and prevents residual X column sums from amplifying it.
+void center_response(std::vector<double>& y) {
+    const double mean = std::accumulate(y.begin(), y.end(), 0.0) / static_cast<double>(y.size());
+    for (double& value : y) {
+        value -= mean;
+    }
+}
+
 [[nodiscard]] double dot(const std::vector<double>& lhs,
                          const std::vector<double>& rhs) noexcept {
     double out = 0.0;
@@ -203,6 +213,7 @@ n4m_status_t select_by_wvc(Context& ctx,
         const auto cols = static_cast<std::size_t>(X.cols);
         const auto comps = static_cast<std::size_t>(n_components);
         center_scale_columns(xwork, rows, cols);
+        center_response(ywork);
 
         out.weights_w.assign(cols * comps, 0.0);
         out.loadings_p.assign(cols * comps, 0.0);
@@ -377,6 +388,7 @@ n4m_status_t select_by_wvc_threshold(Context& ctx,
         const auto cols = static_cast<std::size_t>(X.cols);
         const auto comps = static_cast<std::size_t>(n_components);
         center_scale_columns(xwork, rows, cols);
+        center_response(ywork);
 
         std::vector<double> weights(cols * comps, 0.0);
         std::vector<double> loadings(cols * comps, 0.0);

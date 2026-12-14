@@ -33,3 +33,21 @@ def test_wvc_cumulative_scores_cover_every_component():
     result = roles.WVC(n_components=3, top_k=3).fit(x, x[:, 2] - x[:, 7]).fit_result_
     assert result["wvc_scores"].shape == (x.shape[1], 3)
     np.testing.assert_array_equal(result["wvc_scores"][:, -1], result["final_scores"].ravel())
+
+
+@pytest.mark.parametrize(
+    ("selector", "options"),
+    [(roles.WVC, {"top_k": 3}), (roles.WVCThreshold, {"threshold": 0.0})],
+)
+def test_wvc_response_offset_cannot_drive_residual_components(selector, options):
+    rng = np.random.default_rng(42)
+    x = rng.normal(size=(32, 12))
+    # Both the shift and the mean of these integer responses are exactly representable.
+    y = rng.integers(-32, 33, len(x)).astype(float)
+    expected, shifted = (
+        selector(n_components=4, **options).fit(x, y + offset)
+        for offset in (0.0, 2.0**20)
+    )
+    np.testing.assert_array_equal(expected.selected_indices_, shifted.selected_indices_)
+    for field in ("weights_w", "loadings_p", "y_loadings_q", "wvc_scores"):
+        np.testing.assert_array_equal(expected.fit_result_[field], shifted.fit_result_[field])
