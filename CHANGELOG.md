@@ -72,10 +72,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
   also part of the plsVarSel compatibility (`profile="plsvarsel"`). The
   portable `uve_select` names return the raw support again.
 
-- Bagging PLS fits and centers each member on its own bootstrap sample. The
-  ensemble averages the fitted member predictions, including their intercepts.
-  Newly fitted models can produce different predictions for the same seed.
-
 - Package compatibility profiles no longer emulate floating-point or tie
   order of one installation. Kernel PLS `profile=rchemo` fits column-centred
   Gram PLS2 without the transcribed BLAS summation order. HDBSCAN loses the
@@ -228,6 +224,10 @@ advances to `n4m` 0.7.0 for ABI 2.29, including the updated `MethodInfo` and
   `n4m_feature_selection_uve_select` and `n4m_feature_selection_emcuve_select`.
 
 ### Changed
+
+- Bagging PLS fits and centers each member on its own bootstrap sample. The
+  ensemble averages the fitted member predictions, including their intercepts.
+  Newly fitted models can produce different predictions for the same seed.
 
 - Regression metrics and pooled cross-validation use sample SD and
   bias-corrected sample SEP for RPD, without an epsilon floor. Perfect
@@ -402,6 +402,10 @@ advances to `n4m` 0.7.0 for ABI 2.29, including the updated `MethodInfo` and
   symbol refuses.
 
 ### Fixed
+
+- N-PLS now uses the leading singular vectors of the supervised
+  cross-covariance matrix. The previous iteration could miss the dominant
+  tensor direction when it was orthogonal to the largest column.
 
 - Transfer metrics correct trustworthiness and reject neighbor counts at
   or above half the shorter domain. Set `paired=true` to compute linear CKA
