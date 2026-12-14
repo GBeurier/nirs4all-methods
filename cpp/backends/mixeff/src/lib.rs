@@ -143,6 +143,171 @@ fn identifiable(groups: &[Vec<usize>], levels: &[usize], u: &DMatrix<f64>, tol: 
     eigen.iter().all(|v| v.is_finite() && *v > tol * largest)
 }
 
+/// A flat objective can stop the derivative-free fit before the variance score
+/// vanishes. Take local Newton steps on variance ratios (including exact zero)
+/// using the profiled ML/REML information. Each factorization counts against the
+/// caller's budget. Retain the converged fit if the local curvature is unsuitable.
+#[allow(clippy::too_many_arguments)]
+fn refine(
+    result: &mut Outcome,
+    groups: &[Vec<usize>],
+    levels: &[usize],
+    u: &DMatrix<f64>,
+    back: &DMatrix<f64>,
+    log_det_x: f64,
+    y: &DVector<f64>,
+    o: Options,
+) {
+    let (n, p) = u.shape();
+    let (q, k) = (levels.iter().sum::<usize>(), levels.len());
+    let df = if o.reml == 1 { n - p } else { n } as f64;
+    let mut gram = DMatrix::<f64>::zeros(q + p, q + p);
+    let mut rhs = DVector::zeros(q + p);
+    let mut blocks = Vec::new();
+    let mut start = 0;
+    for &size in levels {
+        blocks.push(start..start + size);
+        start += size;
+    }
+    // Cross-products with the indicator matrix Z require only level counts.
+    // The thin left singular basis U keeps the fixed block well-conditioned.
+    for (g, a) in groups.iter().zip(&blocks) {
+        for (i, &id) in g.iter().enumerate() {
+            let row = a.start + id;
+            for (h, b) in groups.iter().zip(&blocks) {
+                gram[(row, b.start + h[i])] += 1.0;
+            }
+            for j in 0..p {
+                gram[(row, q + j)] += u[(i, j)];
+            }
+            rhs[row] += y[i];
+        }
+    }
+    let lower = gram.view((0, q), (q, p)).transpose();
+    gram.view_mut((q, 0), (p, q)).copy_from(&lower);
+    gram.view_mut((q, q), (p, p))
+        .copy_from(&(u.transpose() * u));
+    rhs.rows_mut(q, p).copy_from(&(u.transpose() * y));
+    let mut ratios = DVector::from_iterator(
+        k,
+        result.variances[1..]
+            .iter()
+            .map(|x| x / result.variances[0]),
+    );
+    let mut scale = DVector::from_element(q + p, 1.0);
+    // Evaluate the starting ratios in this same orthonormal basis. Comparing
+    // two factorizations of a poorly scaled X would hide small improvements.
+    let mut previous = f64::INFINITY;
+    for _ in 0..(o.max_evaluations - result.summary.evaluations).min(5) {
+        result.summary.evaluations += 1;
+        for (g, b) in blocks.iter().enumerate() {
+            scale.rows_mut(b.start, b.len()).fill(ratios[g].sqrt());
+        }
+        // Penalized least squares for M=[Z diag(sqrt(ratios)), U].
+        let mut a = gram.clone();
+        let mut cross = gram.columns(0, q).into_owned();
+        for j in 0..q {
+            a.column_mut(j).scale_mut(scale[j]);
+            a.row_mut(j).scale_mut(scale[j]);
+            a[(j, j)] += 1.0;
+            cross.row_mut(j).scale_mut(scale[j]);
+        }
+        let Some(chol) = a.cholesky() else { break };
+        let solution = chol.solve(&rhs.component_mul(&scale));
+        let beta = solution.rows(q, p);
+        let mut residual = y - u * beta;
+        for (g, b) in groups.iter().zip(&blocks) {
+            for (i, &id) in g.iter().enumerate() {
+                residual[i] -= scale[b.start] * solution[b.start + id];
+            }
+        }
+        let sigma2 = (residual.norm_squared() + solution.rows(0, q).norm_squared()) / df;
+        let l = chol.l_dirty();
+        let terms = if o.reml == 1 { q + p } else { q };
+        let log_det = 2.0 * (0..terms).map(|j| l[(j, j)].ln()).sum::<f64>()
+            + if o.reml == 1 { log_det_x } else { 0.0 };
+        let objective = df * (1.0 + std::f64::consts::TAU.ln() + sigma2.ln()) + log_det;
+        // Allow objective ties to working precision as the score approaches zero.
+        let roundoff = 64.0 * f64::EPSILON * (n as f64 + objective.abs());
+        if !objective.is_finite() || objective > previous + roundoff {
+            break;
+        }
+        previous = objective;
+        result.summary.objective = objective;
+        result.summary.log_likelihood = -0.5 * objective;
+        result.beta.copy_from_slice((back * beta).as_slice());
+        result.variances[0] = sigma2;
+        for j in 0..k {
+            result.variances[j + 1] = sigma2 * ratios[j];
+        }
+        let mut identity = DMatrix::zeros(q + p, p);
+        identity.rows_mut(q, p).fill_diagonal(1.0);
+        let covariance = back * chol.solve(&identity).rows(q, p) * back.transpose() * sigma2;
+        for i in 0..p {
+            result.standard_errors[i] = covariance[(i, i)].sqrt();
+            for j in 0..p {
+                result.covariance[i * p + j] = covariance[(i, j)];
+            }
+        }
+        // B=Z'PZ with P the residual precision at unit scale. For ML the
+        // log-determinant uses Z'V^-1 Z (first q rows of the triangular solve).
+        if !l.solve_lower_triangular_mut(&mut cross) {
+            break;
+        }
+        let mut b = gram.view((0, 0), (q, q)).into_owned();
+        b.gemm_tr(-1.0, &cross, &cross, 1.0);
+        let ml = (o.reml == 0).then(|| {
+            let fixed = cross.rows(q, p);
+            &b + fixed.transpose() * fixed
+        });
+        let c = ml.as_ref().unwrap_or(&b);
+        let mut z = DVector::<f64>::zeros(q);
+        for (g, block) in groups.iter().zip(&blocks) {
+            for (i, &id) in g.iter().enumerate() {
+                z[block.start + id] += residual[i];
+            }
+        }
+        let mut score = DVector::zeros(k);
+        let mut information = DMatrix::zeros(k, k);
+        for (i, rows) in blocks.iter().enumerate() {
+            let zi = z.rows(rows.start, rows.len());
+            let norm = zi.norm_squared() / sigma2;
+            score[i] = 0.5
+                * (norm
+                    - c.view((rows.start, rows.start), (rows.len(), rows.len()))
+                        .trace());
+            for (j, cols) in blocks.iter().enumerate() {
+                let zj = z.rows(cols.start, cols.len());
+                let ij = (rows.start, cols.start);
+                let shape = (rows.len(), cols.len());
+                information[(i, j)] = (zi.dot(&(b.view(ij, shape) * zj))
+                    - 0.5 * norm * zj.norm_squared() / df)
+                    / sigma2
+                    - 0.5 * c.view(ij, shape).norm_squared();
+            }
+        }
+        for j in 0..k {
+            // At zero variance the likelihood can only improve to the right.
+            if ratios[j] <= f64::EPSILON.sqrt() && score[j] < 0.0 {
+                score[j] = -ratios[j];
+                information.row_mut(j).fill(0.0);
+                information.column_mut(j).fill(0.0);
+                information[(j, j)] = 1.0;
+            }
+        }
+        let Some(h) = information.cholesky() else {
+            break;
+        };
+        let step = h.solve(&score);
+        if !step.iter().all(|v| v.is_finite())
+            || step.amax() <= f64::EPSILON * (1.0 + ratios.amax())
+        {
+            break;
+        }
+        ratios = (ratios + step).map(|v| v.max(0.0));
+    }
+}
+
 fn fit(
     x: &[f64],
     y: &[f64],
@@ -178,7 +343,7 @@ fn fit(
         return Ok(result.refuse(2, 1));
     }
     let matrix = DMatrix::from_row_slice(n, p, x).map(|v| v / maximum);
-    let Some(svd) = matrix.try_svd(true, false, 1e-14, 1000) else {
+    let Some(svd) = matrix.try_svd(true, true, 1e-14, 1000) else {
         return Ok(result.refuse(5, 10));
     };
     let largest = svd.singular_values.iter().copied().fold(0.0, f64::max);
@@ -307,11 +472,12 @@ fn fit(
                     .with_initial_step(vec![step; theta.len()]),
             );
         if let Ok(mut polished) = LinearMixedModel::new(formula, &data, None) {
-            if polished.fit_with_options(fit_options(control)).is_ok()
+            let ok = polished.fit_with_options(fit_options(control)).is_ok();
+            result.summary.evaluations += polished.optsum().feval.max(0);
+            if ok
                 && polished.convergence_status() == ConvergenceStatus::Converged
                 && polished.objective() <= model.objective()
             {
-                result.summary.evaluations += polished.optsum().feval.max(0);
                 model = polished;
             }
         }
@@ -353,29 +519,46 @@ fn fit(
             cov.push(covariance[(i, j)]);
         }
     }
-    if !coefficients
+    result.beta = coefficients;
+    result.covariance = cov;
+    result.standard_errors = se;
+    result.variances = variances;
+    if result.summary.evaluations < o.max_evaluations {
+        let v = svd.v_t.expect("SVD requested right vectors").transpose();
+        let inverse = svd.singular_values.map(|s| (1.0 / s) / maximum);
+        let back = v * DMatrix::from_diagonal(&inverse);
+        let log_det_x = -2.0 * inverse.iter().map(|s| s.ln()).sum::<f64>();
+        refine(
+            &mut result,
+            &groups,
+            &levels,
+            &u,
+            &back,
+            log_det_x,
+            &DVector::from_column_slice(y),
+            o,
+        );
+    }
+    if !result
+        .beta
         .iter()
-        .chain(&cov)
-        .chain(&se)
-        .chain(&variances)
+        .chain(&result.covariance)
+        .chain(&result.standard_errors)
+        .chain(&result.variances)
         .all(|v| v.is_finite())
-        || variances[0] <= 0.0
+        || result.variances[0] <= 0.0
         || !result.summary.objective.is_finite()
         || !result.summary.log_likelihood.is_finite()
     {
         return Ok(result.refuse(5, 10));
     }
-    let boundary = variances[1..]
+    let boundary = result.variances[1..]
         .iter()
-        .any(|v| *v / variances[0] <= o.boundary_tolerance);
+        .any(|v| *v / result.variances[0] <= o.boundary_tolerance);
     result.summary.fit_state = if boundary { 1 } else { 0 };
     result.summary.reason = 0;
     result.summary.boundary = i32::from(boundary);
     result.summary.singular = i32::from(boundary);
-    result.beta = coefficients;
-    result.covariance = cov;
-    result.standard_errors = se;
-    result.variances = variances;
     Ok(result)
 }
 
@@ -461,7 +644,7 @@ mod tests {
             assert_eq!(r.summary.fit_state, 0, "{:?}", r.summary);
             assert!((r.beta[0] - 2.0).abs() < 1e-8);
             assert!(
-                (r.variances[0] - 1.0 / 15.0).abs() < 1e-5,
+                (r.variances[0] - 1.0 / 15.0).abs() < 1e-12,
                 "{:?}",
                 r.variances
             );
@@ -470,8 +653,8 @@ mod tests {
             } else {
                 119.0 / 60.0
             };
-            assert!((r.variances[1] - group).abs() < 1e-4, "{:?}", r.variances);
-            assert!((r.covariance[0] - if reml == 1 { 0.5 } else { 0.4 }).abs() < 1e-4);
+            assert!((r.variances[1] - group).abs() < 1e-10, "{:?}", r.variances);
+            assert!((r.covariance[0] - if reml == 1 { 0.5 } else { 0.4 }).abs() < 1e-10);
             assert!(r.summary.evaluations > 0 && r.summary.evaluations <= 1000);
         }
     }

@@ -30,8 +30,9 @@ normalization or implicit fixed intercept. The adapter builds an internal AST
 from fixed numeric columns and intercept-only random terms; users cannot supply
 arbitrary formulas. ML and REML are selectable. Tolerances and a bounded maximum
 number of optimizer evaluations are explicit options. The optimizer is native
-TrustBQ, followed by a COBYLA polish bounded by the same evaluation budget. The bound concerns optimizer objective evaluations, not rank checks or
-matrix construction; no wall-clock cancellation interface is claimed.
+TrustBQ, followed by COBYLA and local Newton refinement of the variance ratios.
+All three stages share one objective evaluation budget. Rank checks and matrix
+construction are separate. No wall-clock cancellation interface is claimed.
 
 Resource limits are n <= 8192, p <= 64, 1 <= k <= 8, n*p <= 262144, summed distinct
 group levels <= 1024, and n*sum(levels) <= 4194304. These bounds limit the engine's
@@ -146,13 +147,17 @@ API's target rather than a full observed-Hessian parameter coupling. The native
 adapter agrees within beta atol 1e-8/rtol 1e-5, variance/covariance atol
 1e-8/rtol 5e-5, and log-likelihood absolute tolerance 1e-6.
 
-The `tolerance` option is the relative stopping tolerance of a COBYLA polish
-started at the TrustBQ optimum (on the objective and on theta). The TrustBQ
-stage stops on its own criteria, typically 1e-6 to 1e-5 relative in the
-variances on unbalanced designs; a smaller `tolerance` with enough
-`max_evaluations` moves them closer to the optimum (about 3e-6 at 1e-12 and
-2e-6 at 1e-14 on the development designs). The polished fit is kept only when
-it converged and its objective is not worse.
+The `tolerance` option controls the relative changes in objective and theta
+used to stop COBYLA after TrustBQ. A nearly flat objective can meet this
+criterion while the variance score is still appreciable. With budget left,
+the adapter evaluates the profiled variance score and observed information
+in the fixed design's orthonormal basis. Up to five evaluations refine
+nonnegative ratios of random to residual variance. Each Newton step requires
+positive curvature of the free deviance directions and a nonincreasing
+objective within working precision. A zero variance with negative likelihood
+score satisfies the one-sided optimality condition. The refinement uses
+matrices of order at most the summed group levels plus fixed columns.
+The estimates, conditional covariance and likelihood use the same final point.
 
 Regenerate with R and lme4 (`Rscript` on `PATH`, or the R prefix in `N4M_R_ENV`):
 

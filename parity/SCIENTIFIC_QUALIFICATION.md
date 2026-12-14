@@ -859,7 +859,11 @@ ordered typed outputs exactly. The results preserve the field-level
 differences and tolerances.
 The mixed-effects reference uses R lme4 2.0.1 with the bobyqa optimizer.
 The native fit refines TrustBQ with a budgeted COBYLA pass controlled by
-the requested relative objective and parameter tolerance.
+the requested relative objective and parameter tolerance. A final Newton
+refinement uses the remaining budget to reduce the profile variance score.
+The independent control in `benchmarks/campaign/optimizer_precision.py`
+checks the reflectance fixtures using orthogonal variance subspaces at
+50 and 80 digits, including one-sided scores at a zero variance.
 
 The PLS monitoring comparison runs `mdatools::pls` with SIMPLS in the R SDK
 on the stored centered and uncentered rank-one datasets. The stock run

@@ -59,6 +59,38 @@ def test_mixed_effects_against_lme4(case):
 
 
 @pytest.mark.skipif(
+    not lib.n4m_mixed_effects_backend_available_v1(),
+    reason="requires the mixed-effects backend",
+)
+@pytest.mark.parametrize("nested", [False, True])
+@pytest.mark.parametrize("reml", [False, True])
+def test_mixed_effects_profile_score_near_intercept(nested, reml):
+    """Check stationarity when the covariates are close to a fixed intercept."""
+    from parity.generate_mixed_effects_reference import convergence
+
+    rng = np.random.default_rng(42)
+    site, plot, _ = (a.ravel() for a in np.indices((6, 4, 4)))
+    groups = np.column_stack([site, 4 * site + plot if nested else plot])
+    x = 0.6 + rng.normal(0, 0.008, (len(site), 3))
+    x[:, 1] = 1
+    y = 4 + np.sin(site) + rng.normal(size=len(site))
+    if not nested:
+        y += 0.7 * np.cos(plot)
+    fit = ca.mixed_effects(
+        x, y, groups, reml=reml, tolerance=1e-10, max_evaluations=3000
+    )
+    assert fit["state"] == "ready"
+    fit["log_likelihood"] = fit["diagnostics"]["log_likelihood"]
+    scores = convergence(x, y, groups, reml, fit)["variance_score"]
+    assert fit["diagnostics"]["evaluations"] <= 3000
+    if nested:
+        assert fit["variances"][-1] == 0
+        assert scores[-1] < 0  # one-sided KKT condition
+        scores = scores[:-1]
+    assert max(map(abs, scores)) < 1e-9
+
+
+@pytest.mark.skipif(
     not lib.n4m_fanova_backend_available_v1(), reason="requires the fANOVA backend"
 )
 @pytest.mark.parametrize("seed", [31, 227])
