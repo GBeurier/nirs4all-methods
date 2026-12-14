@@ -107,6 +107,34 @@ def selector_cases(args):
         cell["timing"] = dict(repeats=1, **clocks)
         return cell
 
+    if args.label == "selectors-deterministic":
+        import n4m
+        from measure import HOST, document
+
+        from benchmarks.cross_binding import selector_published_campaign as projector
+
+        plan = lane.planned_cases(True, set())
+        cells = [
+            paired(spec)
+            for spec in plan
+            if not getattr(args, "timing_cases", None)
+            or (spec.method, spec.id) in args.timing_cases
+        ]
+        artifact = dict(
+            time_repeats=1,
+            cells=cells,
+            source_revision=args.revision,
+            native_version=n4m.version(),
+            host=HOST,
+            tolerance=dict(atol=1e-12, rtol=1e-10),
+        )
+        return document(
+            [
+                projector.case(k, v, artifact)
+                for k, v in projector.scopes(artifact).items()
+            ]
+        )
+
     with patch.object(lane, "run_case", paired):
         return realistic.selectors(args)
 
@@ -121,7 +149,9 @@ def run(label, revision, out, samples, selection=None):
         label=label.removeprefix("reflectance-"),
         revision=revision,
         out=out,
-        profile=[profile],
+        profile=[profile, "analysis-fanova"]
+        if label == "archived-diagnostics"
+        else [profile],
         samples=1,
         archive=ARCHIVE,
         operation=label.removeprefix("archived-"),
@@ -132,7 +162,7 @@ def run(label, revision, out, samples, selection=None):
         args.timing_cases = {tuple(k) for k in json.loads(selection.read_text())[label]}
     if label == "draws-published":
         fn = draw_cases
-    elif label == "reflectance-selectors":
+    elif label in {"reflectance-selectors", "selectors-deterministic"}:
         fn = selector_cases
     elif label.startswith("reflectance-"):
         fn = realistic.supplemental_profiles
@@ -185,7 +215,15 @@ def run(label, revision, out, samples, selection=None):
                             scenario=row["scenario"],
                             fixture_sha256=row["fixture_sha256"],
                             revision=revision,
-                            library=os.environ["N4M_EXPECTED_LIBRARY_SHA256"],
+                            library=next(
+                                (
+                                    r["native_library_sha256"]
+                                    for r in row["runs"]["cli"]
+                                    if r["role"] == "native"
+                                    and "native_library_sha256" in r
+                                ),
+                                os.environ["N4M_EXPECTED_LIBRARY_SHA256"],
+                            ),
                             runs=runs,
                         )
                     ),

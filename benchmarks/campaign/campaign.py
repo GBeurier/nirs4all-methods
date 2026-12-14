@@ -570,6 +570,8 @@ class Campaign:
                         "measure.py",
                         "special",
                         *common,
+                        "--samples",
+                        self.args.samples,
                         "--out",
                         out,
                         "--label",

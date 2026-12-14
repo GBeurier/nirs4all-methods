@@ -200,3 +200,36 @@ def test_per_method_host_proof_retains_refusals():
     cases = [{"method_coverage": evidence}, {"sdk": "python"}]
     gaps = list(_coverage_gaps([], cases, False, "example"))
     assert [gap["profile"] for gap in gaps] == ["wasm", "matlab-wden"]
+
+
+def test_secondary_adapter_clocks_require_both_digests_and_all_trials():
+    method = "augmentation.edge_artifacts.edge_artifacts"
+    row = {
+        "mode": "cli", "relation": "secondary", "fixture": "sample", "fixture_sha256": "a" * 64,
+        "left": {"id": "ref", "output_sha256": "b" * 64},
+        "right": {"id": "native", "output_sha256": "c" * 64},
+    }
+    pair = {
+        "protocol": "n4m.cli-adapter-pair.v1", "fixture": "sample", "fixture_sha256": "a" * 64,
+        "native": "native", "reference": "ref", "native_library_sha256": "d" * 64,
+        "native_output": "c" * 64, "reference_output": "b" * 64, "scope": "adapter",
+        "samples": 5, "native_ms": 1.0, "reference_ms": 2.0,
+        "clock_samples": {
+            name: {"warmup_ms": [7.0], "samples_ms": [value] * 5}
+            for name, value in (("native", 1.0), ("reference", 2.0))
+        },
+    }
+
+    def pairs(**changes):
+        return _cli_timing_pairs(method, [row], {method: [{**pair, **changes}]}, include_secondary=True)
+
+    assert _cli_timing_pairs(method, [row], {method: [pair]}) == {}
+    assert next(iter(pairs().values()))["ratio"] == 2.0
+    for field in ("native_output", "reference_output"):
+        with pytest.raises(ValueError, match="Invalid paired"):
+            pairs(**{field: "e" * 64})
+    with pytest.raises(ValueError, match="Incomplete CLI adapter"):
+        pairs(samples=4)
+    pair["clock_samples"]["native"]["samples_ms"].pop()
+    with pytest.raises(ValueError, match="invalid clock observations"):
+        pairs()

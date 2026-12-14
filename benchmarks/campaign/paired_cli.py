@@ -53,11 +53,20 @@ def trials(root, count):
                     observed = [
                         a for r in rows for a in r["runs"] if a["id"] == identifier
                     ]
-                    if (
-                        len(observed) != len(rows)
-                        or len({a["sha256"] for a in observed}) != 1
+                    if len(observed) != len(rows) or any(
+                        any(
+                            a.get(k) != observed[0].get(k)
+                            for k in (
+                                "sha256",
+                                "role",
+                                "implementation",
+                                "language",
+                                "version",
+                            )
+                        )
+                        for a in observed[1:]
                     ):
-                        print("Unstable output", key, identifier)
+                        print("Unstable output or identity", key, identifier)
                         break
                     runs.append(observed[0])
                     samples[name] = dict(
@@ -114,7 +123,10 @@ def merge(timings, cli, root, scopes):
         for pair in pairs:
             key = method, pair["fixture"], pair["fixture_sha256"]
             methods[method][key, pair["reference"]] = pair
-    hashes = {build: sha(library(build)) for build in ("dev-release", "analysis-all")}
+    hashes = {
+        build: sha(library(build))
+        for build in ("dev-release", "analysis-all", "analysis-fanova")
+    }
     for key, arms, samples, lib, revision, lane in chain(
         trials(root, count), composed_clocks(cli)
     ):
