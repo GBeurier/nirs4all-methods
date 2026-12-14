@@ -29,6 +29,9 @@ typedef struct n4m_aug_spline_smooth_state_t n4m_aug_spline_smooth_state_t;
 n4m_aug_spline_smooth_state_t* n4m_aug_spline_smooth_state_new(void);
 void n4m_aug_spline_smooth_state_free(n4m_aug_spline_smooth_state_t* state);
 
+n4m_status_t n4m_aug_spline_smooth_fit(const double* X, int64_t rows, int64_t cols,
+                                        double* out, int full_search);
+
 n4m_status_t n4m_aug_spline_smooth_state_apply(
     const n4m_aug_spline_smooth_state_t* state,
     void* rng,

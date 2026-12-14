@@ -173,7 +173,15 @@ n4m_status_t select_by_binary_ga(Context& ctx, const n4m_matrix_view_t& X,
     if (status != N4M_OK) return status;
     const auto selected = std::min_element(population.begin(), population.end(),
         [](const Chromosome& a, const Chromosome& b) { return a.fitness < b.fitness; });
-    out.set_int64_vector("selected_indices", selected->support());
+    auto reported = selected;
+    if (params.first_widest) {
+        reported = std::max_element(population.begin(), population.end(),
+            [](const Chromosome& a, const Chromosome& b) {
+                return std::count(a.bits.begin(), a.bits.end(), 1) <
+                       std::count(b.bits.begin(), b.bits.end(), 1);
+            });
+    }
+    out.set_int64_vector("selected_indices", reported->support());
     out.set_double_matrix("population_by_generation", std::move(chromosomes.v),
                           chromosomes.rows, chromosomes.cols);
     out.set_double_matrix("fitness_by_generation", std::move(fitness.v), fitness.rows, fitness.cols);

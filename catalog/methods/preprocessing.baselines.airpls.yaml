@@ -108,16 +108,15 @@ estimator:
       min: 1
       max: 2
       elided: true
+  internal:
     - name: "residual_mode"
       type: "enum"
       choices: "[normal_equation, subtraction]"
       default: "normal_equation"
-      elided: true
     - name: "solve_policy"
       type: "enum"
       choices: "[structural_rank, cholesky_pivots]"
       default: "structural_rank"
-      elided: true
   presets:
     - id: "authors_m"
       reference: "Authors' airPLS.m 3.0.0, residual subtraction and chol acceptance"

@@ -18,6 +18,7 @@
 namespace n4m::core {
 
 struct IrivParams {
+    bool report_infeasible = false;
     std::int32_t max_components{10};                          // A_max
     std::int32_t n_folds{5};                                  // fold
     selpls::Pretreat pretreatment{selpls::Pretreat::center};  // method

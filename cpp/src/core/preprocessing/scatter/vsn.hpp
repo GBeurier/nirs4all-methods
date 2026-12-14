@@ -8,6 +8,8 @@
 
 namespace n4m::core {
 
+enum class Normalization { spectral, matrix_reduction, sampled_pair, sampled_pair_integer };
+
 struct VsnConfig {
     int q;
     int pairs;
@@ -20,6 +22,8 @@ struct VsnConfig {
     std::int32_t polynomial_correction;
     std::uint64_t seed;
     std::vector<double> reference;
+    Normalization normalization = Normalization::spectral;
+    bool prompted = false;
 };
 
 struct VsnState {
@@ -32,6 +36,15 @@ struct VsnState {
     std::vector<double> raw_weights;
     std::vector<double> effective_weights;
     std::vector<double> reference;
+    Normalization normalization = Normalization::spectral;
+
+    bool scalar_weight() const {
+        return normalization == Normalization::matrix_reduction && pairs == 1;
+    }
+    bool sampled_pair() const {
+        return normalization == Normalization::sampled_pair ||
+               normalization == Normalization::sampled_pair_integer;
+    }
 
     // Derived correction state (reconstructed from frequencies and reference).
     std::vector<double> probabilities;

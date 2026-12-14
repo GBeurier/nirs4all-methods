@@ -54,7 +54,7 @@ void n4m_pp_wavelet_denoise_state_free(n4m_pp_wavelet_denoise_state_t* state);
 n4m_pp_wavelet_denoise_state_t* n4m_pp_wavelet_denoise_state_new_ex(
     n4m_wavelet_family_t family, int32_t level, n4m_pp_wavelet_threshold_mode_t threshold_mode,
     n4m_wavelet_mode_t mode, n4m_pp_wavelet_noise_estimator_t noise_estimator,
-    double mad_divisor, int exclude_zero_details);
+    double mad_divisor, int exclude_zero_details, int nan_on_empty);
 
 n4m_status_t n4m_pp_wavelet_denoise_state_apply(
     const n4m_pp_wavelet_denoise_state_t* state,

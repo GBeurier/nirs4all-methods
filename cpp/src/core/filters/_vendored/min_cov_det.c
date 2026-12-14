@@ -246,11 +246,11 @@ static void check_exact_fit(mcd_search* s) {
     memcpy(s->best, s->order, (size_t)count * sizeof(*s->best));
 }
 
-static void keep_finalist(mcd_pool* pool, const int64_t* rows, double det) {
+static void keep_finalist(mcd_pool* pool, const int64_t* rows, double det, int unique) {
     int worst = 0;
     const size_t width = (size_t)pool->h;
     for (int i = 0; i < pool->count; ++i) {
-        if (memcmp(rows, pool->supports + (size_t)i * width, width * sizeof(*rows)) == 0) return;
+        if (unique && memcmp(rows, pool->supports + (size_t)i * width, width * sizeof(*rows)) == 0) return;
         if (pool->determinants[i] > pool->determinants[worst]) worst = i;
     }
     if (pool->count < N4M_MCD_FINALISTS) worst = pool->count++;
@@ -327,7 +327,7 @@ static n4m_status_t screen_starts(mcd_search* s, mcd_domain domain, int64_t star
         }
         check_exact_fit(s);
         if (s->best_det == -HUGE_VAL) return N4M_OK;
-        keep_finalist(pool, s->indices, det);
+        keep_finalist(pool, s->indices, det, s->options->schedule != 1);
     }
     return N4M_OK;
 }
@@ -357,11 +357,13 @@ static n4m_status_t extend_pool(mcd_search* s, const mcd_pool* source,
             if (finalists == NULL) {
                 keep_best(s, target.h, det);
                 if (det >= previous) break;
+            } else if (s->options->schedule == 1 && det >= previous) {
+                break;
             }
         }
         check_exact_fit(s);
         if (s->best_det == -HUGE_VAL) return N4M_OK;
-        if (finalists != NULL) keep_finalist(finalists, s->indices, det);
+        if (finalists != NULL) keep_finalist(finalists, s->indices, det, s->options->schedule != 1);
     }
     return N4M_OK;
 }
@@ -371,9 +373,80 @@ static int64_t scaled_support(const mcd_search* s, int64_t size) {
     return h > s->cols ? h : s->cols + 1;
 }
 
+/* DetMCD with explicit initHsets compares every converged start. There
+ * is no two-step screening or ten-candidate cutoff on this route. */
+static n4m_status_t refine_all(mcd_search* s, n4m_draws* draws, mcd_domain full,
+                                int64_t starts, int64_t limit) {
+    if (s->options->input != MCD_INITIAL_SUPPORTS) return N4M_ERR_INVALID_ARGUMENT;
+    for (int64_t trial = 0; trial < starts; ++trial) {
+        double det;
+        n4m_status_t st = start_search(s, full, draws, &det);
+        if (st != N4M_OK) return st;
+        for (int64_t step = 1; step < limit && !s->singular; ++step) {
+            memcpy(s->order, s->indices, (size_t)s->h * sizeof(int64_t));
+            st = concentrate(s, full, &det);
+            if (st != N4M_OK) return st;
+            if (memcmp(s->order, s->indices, (size_t)s->h * sizeof(int64_t)) == 0) break;
+        }
+        if (s->singular) return N4M_ERR_NUMERICAL_FAILURE;
+        keep_best(s, s->h, det);
+    }
+    return N4M_OK;
+}
+
+/* MinCovDet draws the merge permutation after screening the disjoint
+ * partitions. Retain the ten h-subsets per partition until that draw. */
+static n4m_status_t partition_500(mcd_search* s, n4m_draws* draws, int64_t limit) {
+    const int64_t blocks = s->rows / 300;
+    const int64_t size = s->rows / blocks;
+    const double fraction = (double)s->h / (double)s->rows;
+    const int64_t h = (int64_t)ceil((double)size * fraction);
+    const int64_t total = s->rows < 1500 ? s->rows : 1500;
+    int64_t* order = malloc((size_t)s->rows * sizeof(*order));
+    const mcd_domain merged = {order, total, total == s->rows ? s->h :
+                                            (int64_t)ceil((double)total * fraction)};
+    if (h <= s->cols || merged.h <= s->cols) {
+        free(order);
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    const size_t stride = N4M_MCD_FINALISTS * (size_t)h;
+    int64_t* sets = malloc((size_t)blocks * stride * sizeof(*sets));
+    mcd_pool pool = {malloc(N4M_MCD_FINALISTS * (size_t)merged.h * sizeof(int64_t)),
+                     merged.h, 0, {0}};
+    n4m_status_t st = N4M_ERR_OUT_OF_MEMORY;
+    if (order && sets && pool.supports) {
+        st = n4m_draws_permutation(draws, "mcd.partition", s->rows, order);
+        const int64_t trials = 500 / blocks < 10 ? 10 : 500 / blocks;
+        for (int64_t i = 0; i < blocks && st == N4M_OK; ++i) {
+            const mcd_domain block = {order + i * size, size, h};
+            mcd_pool local = {sets + (size_t)i * stride, h, 0, {0}};
+            st = screen_starts(s, block, trials, draws, &local);
+            if (st == N4M_OK && local.count != N4M_MCD_FINALISTS)
+                st = N4M_ERR_NUMERICAL_FAILURE;
+        }
+        if (st == N4M_OK)
+            st = n4m_draws_permutation(draws, "mcd.merge", s->rows, order);
+        for (int64_t i = 0; i < blocks && st == N4M_OK; ++i) {
+            const mcd_pool local = {sets + (size_t)i * stride, h, N4M_MCD_FINALISTS, {0}};
+            st = extend_pool(s, &local, merged, 1, total == s->rows ? NULL : &pool, limit);
+        }
+        if (st == N4M_OK && total < s->rows) {
+            const mcd_domain full = {NULL, s->rows, s->h};
+            st = extend_pool(s, &pool, full, 1, NULL, limit);
+        }
+    }
+    free(order);
+    free(sets);
+    free(pool.supports);
+    return st;
+}
+
 static n4m_status_t search_multivariate(mcd_search* s, n4m_draws* draws, int64_t starts,
                                        int64_t limit) {
     const mcd_domain full = {NULL, s->rows, s->h};
+    if (s->options->schedule == 2) return refine_all(s, draws, full, starts, limit);
+    if (s->options->schedule == 1 && s->rows > 500 && s->options->input == MCD_PERMUTATIONS)
+        return partition_500(s, draws, limit);
     int64_t blocks = 1, merged_size = s->rows;
     const int64_t nmini = s->options->nmini, kmini = s->options->kmini;
     if (s->options->input == MCD_PERMUTATIONS && (s->rows - 1) / nmini >= 2 &&
@@ -390,7 +463,7 @@ static n4m_status_t search_multivariate(mcd_search* s, n4m_draws* draws, int64_t
         if (!pool.supports) return N4M_ERR_OUT_OF_MEMORY;
         n4m_status_t st = screen_starts(s, full, starts, draws, &pool);
         if (st == N4M_OK && s->best_det != -HUGE_VAL)
-            st = extend_pool(s, &pool, full, 0, NULL, limit);
+            st = extend_pool(s, &pool, full, s->options->schedule == 1, NULL, limit);
         free(pool.supports);
         return st;
     }
@@ -642,6 +715,7 @@ n4m_status_t n4m_mcd_fit(n4m_mcd_t* mcd, const double* X, int64_t rows, int64_t 
         o->max_c_steps < 0 || o->alpha < 0.5 || !(o->alpha <= 1.0) ||
         (!isnan(o->support_fraction) && !(o->support_fraction > 0 && o->support_fraction <= 1)) ||
         (o->h_rounding == 1 && o->alpha != 0.5) ||
+        (o->schedule == 2 && o->input != MCD_INITIAL_SUPPORTS) ||
         (o->input != MCD_PERMUTATIONS && !n4m_draws_is_external(draws)))
         return N4M_ERR_INVALID_ARGUMENT;
     const int64_t h = support_size(rows, cols, o);

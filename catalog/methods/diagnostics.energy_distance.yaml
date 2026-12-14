@@ -78,6 +78,16 @@ estimator:
       default: 0
       optional: true
       min: 0
+  internal:
+    - name: "permutation_tail"
+      type: "enum"
+      choices: "[inclusive_tolerance, strict]"
+      default: "inclusive_tolerance"
+  presets:
+    - id: "energy"
+      reference: "energy eqdist.etest"
+      fixed: "[permutation_tail=strict]"
+      defaults: "[]"
 fq_name: "n4m.stats.energy_distance"
 leaf: "energy_distance"
 legacy_ids:

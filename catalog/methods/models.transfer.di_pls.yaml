@@ -67,11 +67,11 @@ estimator:
       type: "double"
       default: 1.0
       min: 0.0
+  internal:
     - name: "target_deflation"
       type: "enum"
       choices: "[nonzero_score, nonzero_sum]"
       default: "nonzero_score"
-      elided: true
   presets:
     - id: "diplslib_2_5"
       reference: "diPLSlib 2.5.0 DIPLS with a single target matrix"

@@ -48,7 +48,7 @@ def test_ga_plsvarsel_live_reference(
     )
     np.testing.assert_allclose(actual, expected, atol=1e-12, rtol=1e-10)
     np.testing.assert_array_equal(
-        fitted.selected_indices_, reference["best_fitness_support"]
+        fitted.selected_indices_, reference["returned_support"]
     )
     if seed == 1:
         assert reference["returned_support"] == [0, 1, 4, 6]

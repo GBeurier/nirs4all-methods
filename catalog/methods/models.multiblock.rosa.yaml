@@ -70,6 +70,16 @@ estimator:
       choices: "[canonical, pls2]"
       default: "canonical"
       elided: true
+  internal:
+    - name: "response_means"
+      type: "enum"
+      choices: "[column, recycled]"
+      default: "column"
+  presets:
+    - id: "multiblock_0_8_10"
+      reference: "multiblock 0.8.10 rosa.fit repeats response means in column-major order"
+      fixed: "[response_means=recycled]"
+      defaults: "[]"
 fq_name: "n4m.estimators.multiblock.rosa"
 leaf: "rosa"
 legacy_ids:

@@ -119,7 +119,7 @@ static double percentile_linear(const double* sorted, int64_t n, double pct) {
 }
 
 /* Compute bounds for the IQR method on a pre-sorted array. */
-static void compute_bounds_iqr(const double* sorted, int64_t n,
+static int compute_bounds_iqr(const double* sorted, int64_t n,
                                 double threshold,
                                 double* lo_out, double* hi_out) {
     const double q1  = percentile_linear(sorted, n, 25.0);
@@ -127,10 +127,11 @@ static void compute_bounds_iqr(const double* sorted, int64_t n,
     const double iqr = q3 - q1;
     *lo_out = q1 - threshold * iqr;
     *hi_out = q3 + threshold * iqr;
+    return iqr == 0.0;
 }
 
 /* Compute bounds for the Z-score method on the NaN-filtered array. */
-static void compute_bounds_zscore(const double* y_valid, int64_t n,
+static int compute_bounds_zscore(const double* y_valid, int64_t n,
                                    double threshold,
                                    double* lo_out, double* hi_out) {
     /* mean. */
@@ -151,19 +152,21 @@ static void compute_bounds_zscore(const double* y_valid, int64_t n,
         *lo_out = mean - threshold * std_;
         *hi_out = mean + threshold * std_;
     }
+    return std_ == 0.0;
 }
 
 /* Compute bounds for the percentile method. */
-static void compute_bounds_percentile(const double* sorted, int64_t n,
+static int compute_bounds_percentile(const double* sorted, int64_t n,
                                        double lower_pct, double upper_pct,
                                        double* lo_out, double* hi_out) {
     *lo_out = percentile_linear(sorted, n, lower_pct);
     *hi_out = percentile_linear(sorted, n, upper_pct);
+    return *lo_out == *hi_out;
 }
 
 /* Compute bounds for the MAD method on the NaN-filtered array. Needs a
  * scratch buffer of size n for the |y - median| sort. */
-static void compute_bounds_mad(const double* sorted_y, int64_t n,
+static int compute_bounds_mad(const double* sorted_y, int64_t n,
                                 double threshold,
                                 double* lo_out, double* hi_out,
                                 double* scratch) {
@@ -184,11 +187,17 @@ static void compute_bounds_mad(const double* sorted_y, int64_t n,
         *lo_out = median - threshold * mad_scaled;
         *hi_out = median + threshold * mad_scaled;
     }
+    return mad == 0.0;
 }
 
 n4m_status_t n4m_filter_y_outlier_state_fit(
     n4m_filter_y_outlier_state_t* state,
     const double* y, int64_t n) {
+    return n4m_filter_y_outlier_fit_span(state, y, n, 0);
+}
+
+n4m_status_t n4m_filter_y_outlier_fit_span(
+    n4m_filter_y_outlier_state_t* state, const double* y, int64_t n, int refuse_zero) {
     if (state == NULL) {
         return N4M_ERR_NULL_POINTER;
     }
@@ -223,6 +232,7 @@ n4m_status_t n4m_filter_y_outlier_state_fit(
         }
     }
 
+    int constant = n_valid == 1;
     if (n_valid == 0) {
         /* Mirror the Python reference: empty-valid input keeps everything
          * within +/- inf bounds. */
@@ -234,16 +244,16 @@ n4m_status_t n4m_filter_y_outlier_state_fit(
         switch (state->method) {
             case N4M_CORE_Y_OUTLIER_IQR: {
                 qsort(y_valid, (size_t)n_valid, sizeof(double), compare_double_asc);
-                compute_bounds_iqr(y_valid, n_valid, state->threshold, &lo, &hi);
+                constant = compute_bounds_iqr(y_valid, n_valid, state->threshold, &lo, &hi);
                 break;
             }
             case N4M_CORE_Y_OUTLIER_ZSCORE: {
-                compute_bounds_zscore(y_valid, n_valid, state->threshold, &lo, &hi);
+                constant = compute_bounds_zscore(y_valid, n_valid, state->threshold, &lo, &hi);
                 break;
             }
             case N4M_CORE_Y_OUTLIER_PERCENTILE: {
                 qsort(y_valid, (size_t)n_valid, sizeof(double), compare_double_asc);
-                compute_bounds_percentile(y_valid, n_valid,
+                constant = compute_bounds_percentile(y_valid, n_valid,
                                            state->lower_pct, state->upper_pct,
                                            &lo, &hi);
                 break;
@@ -255,7 +265,7 @@ n4m_status_t n4m_filter_y_outlier_state_fit(
                     free(y_valid);
                     return N4M_ERR_OUT_OF_MEMORY;
                 }
-                compute_bounds_mad(y_valid, n_valid, state->threshold,
+                constant = compute_bounds_mad(y_valid, n_valid, state->threshold,
                                     &lo, &hi, scratch);
                 free(scratch);
                 break;
@@ -267,6 +277,7 @@ n4m_status_t n4m_filter_y_outlier_state_fit(
     }
 
     free(y_valid);
+    if (refuse_zero && constant) return N4M_ERR_NUMERICAL_FAILURE;
     state->lower_bound = lo;
     state->upper_bound = hi;
     state->fitted      = 1;

@@ -292,7 +292,8 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
     out.coefficients.assign(coef_size, 0.0);
     out.intercept.assign(targets, 0.0);
     for (std::size_t feature = 0; feature < cols; ++feature) {
-        const double factor = feature_weights[feature] / out.x_scale[feature];
+        const double factor = cfg.query_centering ? feature_weights[feature]
+                                                      : feature_weights[feature] / out.x_scale[feature];
         for (std::size_t target = 0; target < targets; ++target) {
             out.coefficients[idx(feature, targets, target)] =
                 model->coefficients[idx(feature, targets, target)] * factor;
@@ -303,8 +304,8 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
         for (std::size_t feature = 0; feature < cols; ++feature) {
             value -= model->x_mean[feature] *
                      model->coefficients[idx(feature, targets, target)];
-            value -= out.x_mean[feature] *
-                     out.coefficients[idx(feature, targets, target)];
+            if (!cfg.query_centering)
+                value -= out.x_mean[feature] * out.coefficients[idx(feature, targets, target)];
         }
         out.intercept[target] = value;
     }
@@ -320,6 +321,18 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
 }  // namespace
 
 namespace n4m::core {
+
+n4m_status_t predict_mb_query(n4m_context_t* ctx, const n4m_model_t* model,
+                               const n4m_matrix_view_t& x, bool standardize, n4m_matrix_view_t& out) {
+    // Width weights are already in the coefficients. Only per-column
+    // location and sample scale are estimated again on the query cohort.
+    std::vector<double> data, means, scales, features, blocks;
+    const auto status = transform_blocks(*ctx, x, standardize, MbBlockWeight::none, &x.cols, 1,
+                                         data, means, scales, features, blocks);
+    if (status != N4M_OK) return status;
+    const auto query = rowmajor_f64_view(data, x.rows, x.cols);
+    return n4m_model_predict(ctx, model, &query, &out);
+}
 
 n4m_status_t fit_predict_mb_pls(Context& ctx,
                                 const Config& cfg,

@@ -71,6 +71,16 @@ estimator:
       type: "int"
       default: 0
       min: 0
+  internal:
+    - name: "small_round"
+      type: "enum"
+      choices: "[guard, infeasible]"
+      default: "guard"
+  presets:
+    - id: "libpls_1_95"
+      reference: "libPLS 1.95 iriv, impossible binary mask at three or fewer columns"
+      fixed: "[small_round=infeasible]"
+      defaults: "[]"
 fq_name: "n4m.feature_selection.wrapper.iriv"
 leaf: "iriv"
 legacy_ids:

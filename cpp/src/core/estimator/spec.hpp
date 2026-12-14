@@ -115,6 +115,10 @@ struct MethodSpec {
     const AlignmentRule* target_domain_alignment = nullptr;
     std::int32_t n_target_domain_alignment = 0;
     const char* axis_unit_required = nullptr;
+
+    std::int32_t public_count() const noexcept {
+        return preset_param < 0 ? n_params : preset_param + 1;
+    }
 };
 
 // Registry over the generated table.

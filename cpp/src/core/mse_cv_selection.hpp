@@ -30,11 +30,11 @@ std::size_t size(Index value);
 Indices indices(Index count);
 double absolute_coefficient(const Model& model, std::size_t column);
 Indices ascending_rank(const std::vector<double>& values);
-Indices top(const std::vector<double>& values, Index count);
+Indices top(const std::vector<double>& values, Index count, bool partition = false);
 Index cardinality(Index requested, Index width);
 
 n4m_status_t spa(Context&, const Matrix&, const Matrix&, const Indices& columns, Index top_k,
-                 PlsOptions, MethodResult&);
+                 PlsOptions, MethodResult&, bool first_remaining = false);
 
 n4m_status_t vip_spa(Context&, const Matrix&, const Matrix&, Index top_k, double threshold,
                      PlsOptions, MethodResult&);
@@ -50,6 +50,7 @@ struct FrogOptions {
     double acceptance;
     bool positional_coefficients;
     bool interval;
+    bool package_order = false;
 };
 
 // Initial choice; per iteration, Gaussian size, expansion choice when growing,
@@ -71,6 +72,6 @@ n4m_status_t cars(Context&, const Matrix&, const Matrix&, CarsOptions, DrawSourc
 
 // One permutation per feature per round of weighted binary mask sampling.
 n4m_status_t vissa(Context&, const Matrix&, const Matrix&, PlsOptions, Index top_k,
-                   Index n_submodels, double ratio, Index max_iter, DrawSource&, MethodResult&);
+                   Index n_submodels, double ratio, Index max_iter, DrawSource&, MethodResult&, bool partition = false);
 
 }  // namespace n4m::core::mse_cv

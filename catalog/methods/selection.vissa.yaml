@@ -119,11 +119,20 @@ estimator:
       default: 100
       min: 1
       elided: true
+  internal:
+    - name: "cutoff_order"
+      type: "enum"
+      choices: "[index, median_partition]"
+      default: "index"
   presets:
     - id: "auswahl_0_9"
       reference: "auswahl 0.9.0 VISSA"
-      fixed: "[procedure=frequency_top_k]"
+      fixed: "[procedure=frequency_top_k, cutoff_order=median_partition]"
       defaults: "[pretreatment=autoscaling, n_submodels=1000]"
+    - id: "auswahl_0_9_center"
+      reference: "Centered PLS, auswahl 0.9.0 VISSA"
+      fixed: "[procedure=frequency_top_k, cutoff_order=median_partition]"
+      defaults: "[n_submodels=1000]"
 fq_name: "n4m.feature_selection.wrapper.vissa"
 leaf: "vissa"
 legacy_ids:

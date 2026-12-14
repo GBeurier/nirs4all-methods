@@ -174,7 +174,7 @@ N4M_API n4m_status_t n4m_outlier_detection_q_residuals(n4m_matrix_view_t X,
             return N4M_ERR_SHAPE_MISMATCH;
         }
         return n4m_util_q_residuals_impl(xp, xr, xc, n_components, alpha,
-                                          q_per_sample, ucl_out);
+                                          q_per_sample, ucl_out, 0);
     } catch (...) {
         return N4M_ERR_INTERNAL;
     }

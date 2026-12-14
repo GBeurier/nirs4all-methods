@@ -135,11 +135,20 @@ estimator:
       default: 1
       min: 1
       elided: true
+  internal:
+    - name: "exhausted_windows"
+      type: "enum"
+      choices: "[refuse, first]"
+      default: "refuse"
   presets:
     - id: "auswahl_0_9"
       reference: "auswahl 0.9.0 IntervalRandomFrog"
-      fixed: "[procedure=mse_chain, interval_output=greedy_disjoint]"
+      fixed: "[procedure=mse_chain, interval_output=greedy_disjoint, exhausted_windows=first]"
       defaults: "[pretreatment=autoscaling, cv=5]"
+    - id: "auswahl_0_9_center"
+      reference: "Centered PLS, auswahl 0.9.0 IntervalRandomFrog"
+      fixed: "[procedure=mse_chain, interval_output=greedy_disjoint, exhausted_windows=first]"
+      defaults: "[cv=5]"
 fq_name: "n4m.feature_selection.wrapper.irf"
 leaf: "irf"
 legacy_ids:

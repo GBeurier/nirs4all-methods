@@ -11,6 +11,7 @@ struct BinaryGaParams {
     std::int64_t generations;
     std::int64_t zero_to_one_ratio;
     bool use_parent_fitness;
+    bool first_widest = false;
 };
 
 // Draws: initialization/retries use binary draws; each evaluated support of

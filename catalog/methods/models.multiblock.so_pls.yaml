@@ -52,6 +52,16 @@ estimator:
     - name: "n_components_per_block"
       type: "int_array"
       min: 0
+  internal:
+    - name: "prediction_basis"
+      type: "enum"
+      choices: "[sequential, pooled]"
+      default: "sequential"
+  presets:
+    - id: "multiblock_0_8_10"
+      reference: "multiblock 0.8.10 predict.sopls pools active block cross-products for every component"
+      fixed: "[prediction_basis=pooled]"
+      defaults: "[]"
 fq_name: "n4m.estimators.multiblock.so_pls"
 leaf: "so_pls"
 legacy_ids:

@@ -49,7 +49,7 @@ n4m_status_t n4m_util_q_residuals_impl(const double* X,
                                         int32_t n_components,
                                         double alpha,
                                         double* q_per_sample,
-                                        double* ucl_out);
+                                        double* ucl_out, int near_zero);
 
 #ifdef __cplusplus
 }  /* extern "C" */

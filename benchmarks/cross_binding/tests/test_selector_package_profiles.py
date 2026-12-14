@@ -63,26 +63,12 @@ def parameters(method: str, case: int) -> dict:
             options["preset"] = "carsalgo_0_5"
         elif case % 2 == 0:
             options["preset"] = "auswahl_0_9"
+        elif method == "cars":
+            options.update(procedure="independent_fixed_size_chains", pretreatment="center")
         else:
-            options.update(
-                procedure={
-                    "cars": "independent_fixed_size_chains",
-                    "irf": "mse_chain",
-                    "random_frog": "mse_chain",
-                    "vissa": "frequency_top_k",
-                }[method],
-                pretreatment="center",
-            )
-            if method == "random_frog":
-                options["coefficient_order"] = "position"
-            if method == "irf":
-                options["interval_output"] = "greedy_disjoint"
+            options["preset"] = "auswahl_0_9_center"
+            options["pretreatment"] = "center"
     return options
-
-
-# The pinned package uses an unstable argsort. Its selected members of a
-# cutoff tie can depend on the NumPy build and available CPU instruction set.
-CUTOFF_TIE_CASES = {("random_frog", 2), ("vissa", 2), ("vissa", 3)}
 
 
 def compare_case(method: str, case: int) -> dict:
@@ -112,17 +98,7 @@ def compare_case(method: str, case: int) -> dict:
         if key == "selected_indices":
             support_equal = bool(np.array_equal(a, b))
             symmetric_difference = np.setxor1d(a, b).astype(int).tolist()
-            if (method, case) not in CUTOFF_TIE_CASES:
-                np.testing.assert_array_equal(a, b)
-            else:
-                frequencies = reference.outputs["frequencies"].ravel()
-                cutoff = np.sort(frequencies)[-len(a)]
-                assert np.count_nonzero(frequencies == cutoff) > 1
-                assert all(frequencies[j] == cutoff for j in symmetric_difference)
-                assert np.all(np.diff(a) > 0) and np.all(np.diff(b) > 0)
-                assert set(np.flatnonzero(frequencies > cutoff)) <= set(a) & set(b)
-            if not support_equal:
-                continue
+            np.testing.assert_array_equal(a, b)
         else:
             np.testing.assert_allclose(a, b, atol=ATOL, rtol=RTOL)
         absolute = np.abs(a - b)

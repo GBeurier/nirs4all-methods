@@ -40,6 +40,7 @@ typedef struct {
     int64_t kmini;
     int assume_centered;
     int finite_sample_correction;
+    int schedule; /* paper, partition_500, refine_all */
 } n4m_mcd_options;
 
 typedef struct {

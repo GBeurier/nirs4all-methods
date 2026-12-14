@@ -231,7 +231,7 @@ class ModelFitAdapter final : public ModelAdapter {
 };
 
 // MethodResult kernels promoted to a predict-only affine N4MM model.
-class AffineResultAdapter final : public ModelAdapter {
+class AffineResultAdapter : public ModelAdapter {
   public:
     using FitFn = std::function<n4m_status_t(n4m_context_t*, const n4m_config_t*,
                                              const Params&, const FitInputs&,
@@ -264,6 +264,36 @@ class AffineResultAdapter final : public ModelAdapter {
   private:
     FitFn fit_fn_;
     Configure configure_;
+};
+
+// An independently centered batch does not have a row-wise affine map.
+class MbAdapter final : public AffineResultAdapter {
+  public:
+    using AffineResultAdapter::AffineResultAdapter;
+
+    n4m_status_t fit(n4m_context_t* ctx, const Params& p, const FitInputs& in) override {
+        query_ = p.get_int("query_scope") ? (param_index(p.spec(), "solver") >= 0 ? 1 : 2) : 0;
+        return AffineResultAdapter::fit(ctx, p, in);
+    }
+    n4m_status_t load_state(n4m_context_t* ctx, const Params& p,
+                            const std::vector<StateBlock>& blocks) override {
+        query_ = p.get_int("query_scope") ? (param_index(p.spec(), "solver") >= 0 ? 1 : 2) : 0;
+        return ModelAdapter::load_state(ctx, p, blocks);
+    }
+    std::uint64_t capabilities() const noexcept override {
+        return query_ ? N4M_CAP_PREDICT | N4M_CAP_SERIALIZABLE : ModelAdapter::capabilities();
+    }
+    const n4m_model_t* linear_model() const noexcept override {
+        return query_ ? nullptr : model_.get();
+    }
+    n4m_status_t predict(n4m_context_t* ctx, const n4m_matrix_view_t& x,
+                         n4m_matrix_view_t& out) const override {
+        if (!query_) return ModelAdapter::predict(ctx, x, out);
+        return core::predict_mb_query(ctx, model_.get(), x, query_ == 2, out);
+    }
+
+  private:
+    std::int64_t query_ = 0;
 };
 
 // The input-space predictor of a kernel result as a linear N4MM model; the
@@ -444,6 +474,9 @@ std::unique_ptr<Adapter> make_affine_continuum_regression(const MethodSpec&) {
         return core::continuum_regression_result(
             ctx, cfg, in.X, in.Y, p.get_double("alpha"),
             static_cast<core::ContinuumRootStop>(p.get_int("root_stop")), out);
+    }, [](const Params& p, n4m_config_t* cfg) {
+        cfg->normalize_nonzero_direction = p.get_int("direction_stop") != 0;
+        return N4M_OK;
     });
 }
 
@@ -523,7 +556,7 @@ std::unique_ptr<Adapter> make_affine_mir_pls(const MethodSpec&) {
 std::unique_ptr<Adapter> make_affine_mb_pls(const MethodSpec& spec) {
     const bool standardized =
         std::strcmp(spec.method_id, "models.multiblock.mb_pls_standardized_simpls") == 0;
-    return affine(
+    return std::make_unique<MbAdapter>(
         [standardized](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
             const auto weight = standardized ? core::MbBlockWeight::sqrt_width
                 : static_cast<core::MbBlockWeight>(p.get_int("block_weighting"));
@@ -531,6 +564,9 @@ std::unique_ptr<Adapter> make_affine_mb_pls(const MethodSpec& spec) {
                 ctx, cfg, in.X, in.Y, in.block_sizes, in.n_blocks, weight, out);
         },
         [standardized](const Params& p, n4m_config_t* cfg) {
+            cfg->query_centering = p.get_int("query_scope") != 0;
+            if (cfg->query_centering && !standardized && p.get_int("block_weighting") != 0)
+                return N4M_ERR_INVALID_ARGUMENT;
             const n4m_status_t st = n4m_config_set_scale_x(cfg, standardized ? 1 : 0);
             if (st != N4M_OK) return st;
             return n4m_config_set_solver(
@@ -584,6 +620,9 @@ std::unique_ptr<Adapter> make_affine_so_pls(const MethodSpec&) {
         return n4m_estimators_so_pls_fit(ctx, cfg, views.data(), narrow(in.n_blocks), in.Y,
                                          components.data(),
                                          static_cast<std::int64_t>(components.size()), out);
+    }, [](const Params& p, n4m_config_t* cfg) {
+        cfg->pooled_prediction = p.get_int("prediction_basis") != 0;
+        return N4M_OK;
     });
 }
 
@@ -595,6 +634,9 @@ std::unique_ptr<Adapter> make_affine_rosa(const MethodSpec&) {
         return n4m_estimators_rosa_fit_v2(ctx, cfg, views.data(), narrow(in.n_blocks), in.Y,
                                           narrow(p.get_int("n_components")),
                                           p.get_int("weight_rule") == 0 ? 1 : 0, out);
+    }, [](const Params& p, n4m_config_t* cfg) {
+        cfg->recycle_response_means = p.get_int("response_means") != 0;
+        return N4M_OK;
     });
 }
 

@@ -77,7 +77,7 @@ n4m_status_t Params::set_ints(const char* name, n4m_method_param_type_t type, co
                               std::int64_t n) {
     const std::int32_t i = param_index(*spec_, name);
     // An empty array may come without storage (values NULL, n 0).
-    if (i < 0) return N4M_ERR_INVALID_ARGUMENT;
+    if (i < 0 || i >= spec_->public_count()) return N4M_ERR_INVALID_ARGUMENT;
     if (v == nullptr && n != 0) return N4M_ERR_NULL_POINTER;
     const ParamSpec& p = spec_->params[i];
     if (p.type != type || (is_array_type(type) ? n < 0 : n != 1)) {
@@ -104,7 +104,7 @@ n4m_status_t Params::set_doubles(const char* name, n4m_method_param_type_t type,
                                  std::int64_t n) {
     const std::int32_t i = param_index(*spec_, name);
     // An empty array may come without storage (values NULL, n 0).
-    if (i < 0) return N4M_ERR_INVALID_ARGUMENT;
+    if (i < 0 || i >= spec_->public_count()) return N4M_ERR_INVALID_ARGUMENT;
     if (v == nullptr && n != 0) return N4M_ERR_NULL_POINTER;
     const ParamSpec& p = spec_->params[i];
     if (p.type != type || (is_array_type(type) ? n < 0 : n != 1)) {

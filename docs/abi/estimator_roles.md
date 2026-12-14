@@ -41,7 +41,26 @@ preset ids. The manifest JSON publishes every method's `"presets"` array, which
 is empty for a method without presets:
 `{"id", "reference", "fixed": {name: value}, "defaults": {name: value}}`.
 
-The core resolves each parameter in this order:
+### Preset-scoped options (ABI 2.30)
+
+Use `estimator.params` for independently selectable conventions and
+`estimator.internal` for package-specific behaviour. Each internal option
+declares only its name, enum type, choices and default. The first choice
+is the paper default. Bind each option in at least one preset's `fixed`
+map. The generator rejects name collisions, unused options and internal
+assignments in `defaults`.
+
+For example, the `energy` preset fixes `permutation_tail=strict`.
+Callers select `EnergyDistance(preset="energy")`. Passing
+`permutation_tail` directly fails. The C descriptors, public option tables
+and generated Python, R, JS and MATLAB constructors expose the selector.
+The manifest and documentation show the fixed values on each preset row.
+The core stores resolved non-default choices in N4ME. Loading checks these
+values against the selector and refuses missing or contradictory choices.
+Recreate old fits that set a removed option explicitly using the package
+preset. The public parameter round trip uses the selector.
+
+The core resolves each public parameter in this order:
 
 1. an explicit value that differs from the catalog default;
 2. otherwise the value the selected preset assigns;
@@ -63,6 +82,25 @@ values, so a preset's values appear explicitly in the payload, and
 reproduce the estimator. For example,
 `preprocessing.signal_conversion.reflectance_from_references` with
 `preset="plantcv"` resolves `clip="unit_interval"`.
+
+### Package profiles
+
+| Method | Preset | Behaviour and inputs |
+| --- | --- | --- |
+| X outlier | `sklearn_1_9` | `mcd_schedule=partition_500` uses random h-subsets and retains duplicate finalists. Above 500 rows provide partition, local-start and merge permutations in draw order. |
+| X outlier | `robustbase_0_99_det` | `mcd_schedule=refine_all` concentrates every recorded zero-based initial support. The FAST-MCD preset `robustbase_0_99` uses the partition sizes and trial budget. Neither generates R random streams. |
+| Spline smoothing | `scipy_1_18_1` | Restart the knot search with full workspace after exhaustion. |
+| SO-PLS, ROSA, MB-PLS and standardized SIMPLS | `multiblock_0_8_10` | Use pooled prediction, recycled means and query-local preprocessing respectively. Query-dependent predictions have no fixed affine export. |
+| Continuum regression | `jico_0_1` | Normalize nonzero residual directions even after numerical exhaustion. Only the first OLS direction is identifiable. |
+| GA | `plsvarsel` | Keep parent fitness and return the first widest chromosome. |
+| Random Frog, IRF, SPA, VISSA | `auswahl_0_9` | Match scalar partition ties, exhausted interval starts and zero-norm projection. The centered profile uses the same rules. |
+| CARS, IRIV | `carsalgo_0_5_no_plot`, `libpls_1_95` | Report the missing plot object or the infeasible sampling loop at three or fewer variables. |
+| VSN | `matlab` | MBA-GUI scalar one-pair reduction, nonfinite normalization and undefined weights for mixed automatic controls. |
+| VSN | `matlab_prompt` | Supply the two answers as tolerance and order. Replay only the final fit draws after the interactive grid. The frozen Octave case uses 0.1 and 2. |
+| VSN | `nirapi_1_0`, `nirapi_1_0_integer` | Sample two wavelengths, retry singular draws, use strict residual scoring, mean of products and population SD. One row receives unit weights. Select integer storage explicitly because the matrix input is double. |
+| Energy, Q residuals | `energy`, `specproc` | Strict permutation tail and limiting formula for absolute Jackson power below 0.001. |
+| Y outlier | `feature_engine_1_9` | Refuse a zero fitted span. |
+| Local SNV, robust SNV, wavelet denoise | `psnv`, `desctools`, `skimage` | Preserve nonfinite values from zero SD, zero MAD and empty detail median respectively. |
 
 Use the method's own scientific page for its output convention, observed
 comparison profiles and tolerances. The public header specifies the status,

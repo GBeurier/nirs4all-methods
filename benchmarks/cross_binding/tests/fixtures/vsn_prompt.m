@@ -1,0 +1,17 @@
+args = argv();
+addpath(args{1});
+global vsn_original_randi vsn_draw_file;
+vsn_original_randi = @randi;
+warning("off", "Octave:shadowed-function");
+addpath(args{2}, "-begin");
+graphics_toolkit("gnuplot");
+set(0,"defaultfigurevisible","off");
+rng(47,"twister");
+X=rand(6,9)+2;
+dlmwrite('X.csv',X,'precision','%.17g');
+vsn_draw_file=fopen('draws.txt','w');
+[z,res]=vsn(X,struct('nparameters','prompt','tolerance','prompt','ncouples',4,'niterations',3));
+fclose(vsn_draw_file);
+disp(res);
+dlmwrite('weights.csv',res.weights,'precision','%.17g');
+dlmwrite('z.csv',z,'precision','%.17g');

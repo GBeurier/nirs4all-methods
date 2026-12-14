@@ -1,5 +1,23 @@
 # ABI — Changes Log
 
+## 2026-12-14 — ABI 2.30.0 (unreleased)
+
+The exported symbol set is unchanged. The estimator manifest separates
+public parameters from [preset-scoped options](estimator_roles.md).
+Regenerate clients against the new descriptors. The following constructor
+keywords are now fixed by package presets.
+
+| Removed keyword | Preset |
+| --- | --- |
+| airPLS `residual_mode`, `solve_policy` | `authors_m` |
+| HDBSCAN `mst_tie_order` | `hdbscan_generic` with the edge permutation supplied as one `draws` record |
+| di-PLS `target_deflation` | `diplslib_2_5` |
+| icoshift `correlation_peak` | `icoshift_octave` |
+| ECR `eigenvector_stop` | `libpls_1_95` |
+| GA `mutation_fitness` | `plsvarsel` |
+| Random Frog `coefficient_order` | `auswahl_0_9` |
+
+
 ## 2026-12-12 — ABI 2.29.0: EPO from a difference matrix, recorded draws, published selectors and VSN (unreleased)
 
 Forty-one exported symbols, new descriptors and one appended fit input. `N4M_ABI_VERSION_MINOR` is 29; the Python, JavaScript and Rust bindings

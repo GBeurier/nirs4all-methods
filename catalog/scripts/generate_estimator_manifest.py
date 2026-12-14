@@ -397,7 +397,30 @@ def load_specs() -> list[dict[str, Any]]:
         unit = block.get("axis_unit_required")
         if unit is not None and (unit != "nm" or inputs.get("axis") != "required"):
             raise ManifestError(f"{method_id}: axis_unit_required needs a required axis in nm")
-        presets = parse_presets(method_id, block.get("presets"), params)
+        # Public descriptors end at the preset selector. The remaining typed
+        # slots participate in resolution and N4ME, never in constructor generation.
+        public_count = len(params)
+        internal = []
+        for raw in block.get("internal") or []:
+            option = parse_param(method_id, raw)
+            if (set(raw) != {"name", "type", "choices", "default"} or option["type"] != "enum"
+                    or option["default"] != [0] or option["name"] in names + [PRESET_PARAM]
+                    or len(set(option["choices"])) != len(option["choices"])):
+                raise ManifestError(f"{method_id}: invalid preset-only enum {raw!r}")
+            names.append(option["name"])
+            option.update(elided=True, active_parameter=-1, active_choices=0)
+            internal.append(option)
+        presets = parse_presets(method_id, block.get("presets"), params + internal)
+        unused = set(range(public_count, public_count + len(internal)))
+        for preset in presets:
+            for i, (index, iv, dv, fixed) in enumerate(preset["values"]):
+                if index >= public_count:
+                    if not fixed:
+                        raise ManifestError(f"{method_id}: internal options must be fixed")
+                    unused.discard(index)
+                    preset["values"][i] = index + 1, iv, dv, fixed
+        if unused:
+            raise ManifestError(f"{method_id}: unused internal options")
         if presets:
             params.append(
                 {
@@ -415,6 +438,7 @@ def load_specs() -> list[dict[str, Any]]:
                     "active_choices": 0,
                 }
             )
+        params.extend(internal)
         specs.append(
             {
                 "method_id": method_id,
@@ -429,6 +453,7 @@ def load_specs() -> list[dict[str, Any]]:
                 "alignment": alignment,
                 "axis_unit": unit,
                 "presets": presets,
+                "preset_param": public_count,
                 "former_ids": [i for i in doc.get("legacy_ids") or [] if i != method_id],
             }
         )
@@ -579,7 +604,7 @@ def render(specs: list[dict[str, Any]]) -> str:
         elif s["presets"] or metadata:
             entry += ", nullptr"
         if s["presets"]:
-            entry += f", kPresets_{ident}, {len(s['presets'])}, {len(s['params']) - 1}"
+            entry += f", kPresets_{ident}, {len(s['presets'])}, {s['preset_param']}"
         elif metadata:
             entry += ", nullptr, 0, -1"
         if metadata:

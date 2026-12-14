@@ -85,6 +85,16 @@ estimator:
       default: 99.0
       min: 0.0
       max: 100.0
+  internal:
+    - name: "constant_span"
+      type: "enum"
+      choices: "[retain, refuse]"
+      default: "retain"
+  presets:
+    - id: "feature_engine_1_9"
+      reference: "feature-engine 1.9.4 OutlierTrimmer rejects a zero fitted span"
+      fixed: "[constant_span=refuse]"
+      defaults: "[]"
 fq_name: "n4m.outlier_detection.y_outlier"
 leaf: "y_outlier"
 legacy_ids:

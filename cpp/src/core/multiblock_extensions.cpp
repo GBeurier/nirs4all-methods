@@ -1079,6 +1079,8 @@ n4m_status_t fit_so_pls(Context& ctx,
     std::vector<std::vector<double>> score_maps;
     block_scores.reserve(X_blocks.size());
     score_maps.reserve(X_blocks.size());
+    std::vector<double> active_x, response_scores, loadings, scores;
+    if (cfg.pooled_prediction) active_x.resize(n * p_total);
 
     std::size_t offset = 0;
     for (std::size_t block = 0; block < X_blocks.size(); ++block) {
@@ -1092,6 +1094,10 @@ n4m_status_t fit_so_pls(Context& ctx,
         subtract_means(X_buf, n, p, x_mean);
         std::copy(x_mean.begin(), x_mean.end(),
                   out.x_mean.begin() + static_cast<std::ptrdiff_t>(offset));
+        if (cfg.pooled_prediction && n_components_per_block[block] > 0) {
+            for (std::size_t i = 0; i < n; ++i)
+                std::copy_n(&X_buf[i * p], p, &active_x[i * p_total + offset]);
+        }
         // M (p_total × p) maps the centered concatenated row to this block
         // after orthogonalization against the previous block scores.
         std::vector<double> M(p_total * p, 0.0);
@@ -1150,6 +1156,28 @@ n4m_status_t fit_so_pls(Context& ctx,
             }
         }
 
+        if (cfg.pooled_prediction) {
+            // Recover each residual response score up to a column multiplier.
+            // That multiplier cancels in the pooled prediction solve below.
+            auto residual = Y_residual;
+            for (std::size_t a = 0; a < k_b; ++a) {
+                double norm2 = 0;
+                for (std::size_t i = 0; i < n; ++i) {
+                    const double score = T[i * k_b + a];
+                    norm2 += score * score;
+                    scores.push_back(score);
+                    double ry = 0;
+                    for (std::size_t j = 0; j < q; ++j) {
+                        const double loading = Q_load[j * k_b + a] * B[a];
+                        ry += residual[i * q + j] * loading;
+                        residual[i * q + j] -= score * loading;
+                    }
+                    response_scores.push_back(ry);
+                }
+                for (std::size_t j = 0; j < q; ++j)
+                    loadings.push_back(Q_load[j * k_b + a] * B[a] * norm2);
+            }
+        }
         // In-sample block contribution T diag(B) Q', removed from the residual.
         for (std::size_t i = 0; i < n; ++i) {
             for (std::size_t target = 0; target < q; ++target) {
@@ -1165,6 +1193,30 @@ n4m_status_t fit_so_pls(Context& ctx,
         // Store scores for orthogonalization of the next block.
         block_scores.push_back(T);
         score_maps.push_back(std::move(map));
+    }
+
+    if (cfg.pooled_prediction && !loadings.empty()) {
+        // predict.sopls uses X'Ry across *all* active blocks, including
+        // earlier blocks for later scores. Solve (T'XX'Ry) A = T'Y.
+        const auto k = loadings.size() / q;
+        std::vector<double> weights(p_total * k), cross, gram, u, sigma, v;
+        for (std::size_t j = 0; j < p_total; ++j)
+            for (std::size_t a = 0; a < k; ++a)
+                for (std::size_t i = 0; i < n; ++i)
+                    weights[j * k + a] += active_x[i * p_total + j] * response_scores[a * n + i];
+        matmul(active_x, weights, n, p_total, k, cross);
+        matmul(scores, cross, k, n, k, gram);
+        if (!thin_svd(gram, k, k, u, sigma, v) || svd_rank(sigma, k, k) < k) {
+            ctx.set_error("multiblock predict.sopls: singular pooled score matrix");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        std::vector<double> projected(k * q), solution;
+        for (std::size_t a = 0; a < k; ++a)
+            for (std::size_t j = 0; j < q; ++j)
+                for (std::size_t b = 0; b < k; ++b)
+                    projected[a * q + j] += u[b * k + a] * loadings[b * q + j] / sigma[a];
+        matmul(v, projected, k, k, q, solution);
+        matmul(weights, solution, p_total, k, q, out.coefficients);
     }
 
     ctx.clear_error();
@@ -2046,7 +2098,14 @@ n4m_status_t fit_rosa(Context& ctx,
         }
     }
     column_means(Y_buf, n, q, out.y_mean);
-    subtract_means(Y_buf, n, q, out.y_mean);
+    const auto original = cfg.recycle_response_means ? Y_buf : std::vector<double>{};
+    if (cfg.recycle_response_means) {
+        for (std::size_t i = 0; i < n; ++i)
+            for (std::size_t j = 0; j < q; ++j)
+                Y_buf[i * q + j] -= out.y_mean[(j * n + i) % q];
+    } else {
+        subtract_means(Y_buf, n, q, out.y_mean);
+    }
 
     out.n_components = n_components;
     out.selected_block_per_component.assign(
@@ -2144,11 +2203,20 @@ n4m_status_t fit_rosa(Context& ctx,
             }
             q_load[target] = s / tt;
         }
-        // Add t @ q_load' to predictions and subtract from residual.
+        // rosa.fit uses the recycled response for block selection only.
+        // Its final loadings project the original response on each score.
+        auto reported = q_load;
+        if (cfg.recycle_response_means) {
+            for (std::size_t j = 0; j < q; ++j) {
+                double dot = 0;
+                for (std::size_t i = 0; i < n; ++i) dot += original[i * q + j] * best_t[i];
+                reported[j] = dot / tt;
+            }
+        }
         for (std::size_t i = 0; i < n; ++i) {
             for (std::size_t target = 0; target < q; ++target) {
                 const double contribution = best_t[i] * q_load[target];
-                out.predictions[i * q + target] += contribution;
+                out.predictions[i * q + target] += best_t[i] * reported[target];
                 Y_residual[i * q + target] -= contribution;
             }
         }
@@ -2175,7 +2243,7 @@ n4m_status_t fit_rosa(Context& ctx,
             score_map[r] = s;
             for (std::size_t f = 0; f < pb; ++f) x_maps[bb][r * pb + f] -= s * p_load[f];
             for (std::size_t target = 0; target < q; ++target) {
-                out.coefficients[r * q + target] += s * q_load[target];
+                out.coefficients[r * q + target] += s * reported[target];
             }
         }
         // Deflate the chosen X block by t.

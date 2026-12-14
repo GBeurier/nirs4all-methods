@@ -65,11 +65,11 @@ estimator:
       default: 0.5
       min: 0.0
       max: 1.0
+  internal:
     - name: "eigenvector_stop"
       type: "enum"
       choices: "[certified, relative_change]"
       default: "certified"
-      elided: true
   presets:
     - id: "libpls_1_95"
       reference: "libPLS 1.95 ecr (powermethod relative eigenvector change)"

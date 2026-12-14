@@ -505,7 +505,7 @@ n4m_status_t fit_mse_chain_frog(core::Context& ctx, const Params& p, const FitIn
         interval ? p.get_int("window_size") : 1,
         p.get_double("variance_factor"), p.get_int("subset_expansion_factor"),
         p.get_double("acceptance_factor"), !interval && p.get_int("coefficient_order") == 1,
-        interval};
+        interval, interval ? p.get_int("exhausted_windows") != 0 : p.get_int("cutoff_order") != 0};
     return core::mse_cv::frog(ctx, X, Y, options, draws, out);
 }
 
@@ -623,9 +623,9 @@ std::unique_ptr<Adapter> make_select_spa(const MethodSpec&) {
                              const n4m_matrix_view_t* Yv, const core::SpaParams& sp,
                              core::MethodResult& out) {
         return core::select_by_spa(ctx, X, Y, Xv, Yv, {}, sp, out);
-    }, [](auto& ctx, const auto& X, const auto& Y, auto k, const Params&, auto options, auto& out) {
+    }, [](auto& ctx, const auto& X, const auto& Y, auto k, const Params& p, auto options, auto& out) {
         return core::mse_cv::spa(ctx, X, Y, core::mse_cv::indices(X.cols),
-                                  core::mse_cv::cardinality(k, X.cols), options, out);
+                                  core::mse_cv::cardinality(k, X.cols), options, out, p.get_int("null_projection") != 0);
     });
 }
 
@@ -815,6 +815,10 @@ std::unique_ptr<Adapter> make_select_cars(const MethodSpec&) {
             return core::mse_cv::cars(ctx, X, Y, options, draws, out);
         }
         if (procedure == 2) {
+            if (p.get_int("plot_result")) {
+                ctx.set_error("carsAlgo 0.5.0 plot=FALSE: object 'p' not found");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
             return core::select_by_cars_replicate_path(ctx, *in.X, *in.Y, p.get_int("n_components"),
                                            p.get_int("n_folds"), p.get_int("max_iter"),
                                            p.get_int("n_monte_carlo"), draws, out);
@@ -876,7 +880,8 @@ std::unique_ptr<Adapter> make_select_ga(const MethodSpec&) {
         if (p.get_int("procedure") == 1) {
             const auto population = p.get_int("binary_population_size");
             const core::BinaryGaParams params{population, p.get_int("generations"),
-                p.get_int("zero_to_one_ratio"), p.get_int("mutation_fitness") == 1};
+                p.get_int("zero_to_one_ratio"), p.get_int("mutation_fitness") == 1,
+                p.get_int("terminal_rule") == 1};
             return core::select_by_binary_ga(ctx, *in.X, *in.Y, params, draws, out);
         }
         core::GaParams gp;
@@ -938,7 +943,7 @@ std::unique_ptr<Adapter> make_select_vissa(const MethodSpec&) {
             return core::mse_cv::vissa(ctx, X, Y, mse_cv_options(p, "n_folds", p.get_int("pretreatment") == 1),
                                        core::mse_cv::cardinality(p.get_int("top_k"), X.cols),
                                        p.get_int("n_submodels"), p.get_double("ratio"),
-                                       p.get_int("max_iter"), draws, out);
+                                       p.get_int("max_iter"), draws, out, p.get_int("cutoff_order") != 0);
         }
         core::VissaParams vp;
         vp.n_components = i32(p.get_int("n_components"));
@@ -1096,6 +1101,7 @@ std::unique_ptr<Adapter> make_select_iriv(const MethodSpec&) {
     return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
                          core::DrawSource& draws, core::MethodResult& out) {
         core::IrivParams ip;
+        ip.report_infeasible = p.get_int("small_round") != 0;
         ip.max_components = i32(p.get_int("n_components"));
         ip.n_folds = i32(p.get_int("n_folds"));
         ip.pretreatment = pretreatment(p);

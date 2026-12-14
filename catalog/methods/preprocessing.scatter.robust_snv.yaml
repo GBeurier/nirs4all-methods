@@ -82,10 +82,19 @@ estimator:
       choices: "[keep, zero]"
       default: "keep"
       elided: true
+  internal:
+    - name: "mad_denominator"
+      type: "enum"
+      choices: "[guarded, literal]"
+      default: "guarded"
   presets:
     - id: "mioxpektron"
       reference: "mioXpektron 0.0.4 robust SNV"
       fixed: "[zero_spread=zero, nan_policy=omit, nonfinite_output=zero]"
+      defaults: "[]"
+    - id: "desctools"
+      reference: "DescTools median/MAD formula (zero denominator retained)"
+      fixed: "[mad_denominator=literal]"
       defaults: "[]"
 fq_name: "n4m.transform.scatter.robust_snv"
 leaf: "robust_snv"

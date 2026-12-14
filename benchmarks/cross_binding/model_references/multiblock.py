@@ -99,7 +99,11 @@ def mb_pls_cases():
                         lambda X=X, Y=Y, Xt=Xt, j=job: r_multiblock(
                             X, Y, Xt, kind="mbpls", **j
                         ),
-                        native, {"predictions": "predictions"}, {**params, "blocks": sizes},
+                        lambda r=role, p=params, X=X, Y=Y, Xt=Xt, b=sizes: native_predict(
+                            r, dict(p, preset="multiblock_0_8_10"), X, Y, Xt, sizes=b
+                        ),
+                        {"predictions": "predictions"},
+                        {**params, "blocks": sizes, "preset": "multiblock_0_8_10"},
                         f"scale={standardized}; blockScale='sqrtnvar'; stock predict.mbpls.",
                     )
 
@@ -142,7 +146,7 @@ def rosa_cases():
     for responses in (2, 3):
         X, Y, Xt = block_data(50 + responses, responses)
         Y = Y - Y.mean(axis=0) + np.arange(1, responses + 1) * 5
-        params = {"n_components": 3, "weight_rule": "canonical"}
+        params = {"n_components": 3, "weight_rule": "canonical", "preset": "multiblock_0_8_10"}
         yield Case(
             method,
             "r-multiblock-rosa-cycled-means",
@@ -196,13 +200,12 @@ def sopls_cases():
                 lambda X=X, Y=Y, Xt=Xt, j=job: _sopls_view(
                     r_multiblock(X, Y, Xt, **j), "predictions"
                 ),
-                native,
+                lambda X=X, Y=Y, Xt=Xt, p=params: native_predict(
+                    "SOPLS", dict(p, preset="multiblock_0_8_10"), X, Y, Xt
+                ),
                 {"predictions": "predictions"},
-                params,
-                "as the calibration cell, then predict(newdata = held-out rows)",
-                domain_note="predict.sopls does not reproduce sopls$fitted on the calibration rows "
-                "(max difference 1.0 on a 40 x 24 fixture), so held-out rows are outside the "
-                "domain of the stock implementation",
+                dict(params, preset="multiblock_0_8_10"),
+                "predict.sopls pools active blocks when projecting held-out rows.",
             )
 
             yield Case(
@@ -233,12 +236,11 @@ def sopls_cases():
                 r_multiblock(X, Y, X, **j), "predictions"
             ),
             lambda X=X, Y=Y, Xt=Xt: native_predict(
-                "SOPLS", {"n_components_per_block": [1, 2, 0]}, X, Y, Xt
+                "SOPLS", {"n_components_per_block": [1, 2, 0], "preset": "multiblock_0_8_10"}, X, Y, Xt
             ),
             {"predictions": "calibration"},
-            {"n_components_per_block": [1, 2, 0]},
+            {"n_components_per_block": [1, 2, 0], "preset": "multiblock_0_8_10"},
             "Call stock predict.sopls with the original calibration rows.",
-            domain_note="The package's predict method should reproduce its calibration fit.",
         )
 
 

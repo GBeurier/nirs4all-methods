@@ -77,6 +77,9 @@ n4m_status_t n4m_filter_y_outlier_state_fit(
     n4m_filter_y_outlier_state_t* state,
     const double* y, int64_t n);
 
+n4m_status_t n4m_filter_y_outlier_fit_span(
+    n4m_filter_y_outlier_state_t* state, const double* y, int64_t n, int refuse_zero);
+
 /* Apply the fitted bounds to a (possibly different) y vector. Returns
  * N4M_ERR_INVALID_STATE when called on an unfitted state. */
 n4m_status_t n4m_filter_y_outlier_state_apply(

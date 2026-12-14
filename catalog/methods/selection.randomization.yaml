@@ -21,7 +21,15 @@ parity:
   divergence_id: null
   references: []
   tolerances: []
-  profiles: []
+  profiles:
+    - id: "python_stock_randomization"
+      operation: "select"
+      kind: "independent_reference"
+      reference: "scipy.stats.monte_carlo_test and sklearn.cross_decomposition.PLSRegression"
+      scenario: "One component and one response with 19 shared permutations at alpha 0.1."
+      output: "Selected column indices."
+      metric: "Exact set equality."
+      test: "benchmarks/cross_binding/tests/test_preset_outputs.py:test_randomization_campaign_reference"
 bench:
   bench_id: "selection.randomization"
   registry_entry: null

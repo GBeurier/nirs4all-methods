@@ -44,13 +44,13 @@ def test_matlab_replay(case):
         assert checks["native_vs_independent_stable"]["within_budget"]
 
 
-def test_nirapi_known_divergence():
+def test_nirapi_recorded_replay():
     if importlib.util.find_spec("nirapi") is None:
         pytest.skip("nirapi 1.0.0 is absent")
     result = nirapi_comparison(CASES[1])
     assert result["secondary_weight_sum"] == pytest.approx(2)
-    assert not result["raw_weights"]["within_budget"]
-    assert not result["held_out"]["within_budget"]
+    assert result["raw_weights"]["within_budget"]
+    assert result["held_out"]["within_budget"]
 
 
 def test_paper_consensus():
@@ -150,14 +150,16 @@ def test_draw_refusals(draws):
 
 
 def test_mixed_automatic_mode_and_explicit_weight_power():
+    with pytest.raises(N4MError, match="MBA-GUI"):
+        roles.VariableSortingNormalization(preset="matlab", n_parameters=2, tolerance=0.0).fit(TRAIN)
     role = roles.VariableSortingNormalization(
-        preset="matlab", n_parameters=2, tolerance=0.0, weight_power=1.5
+        n_parameters=2, tolerance=0.0, weight_power=1.5
     ).fit(TRAIN)
     state = role.fit_result_
     assert state["tolerance"] > 0
     assert state["weight_power"] == 1.5
     for name in ("consensus_threshold", "empty_consensus", "polynomial_correction"):
-        assert state[name] == 1
+        assert state[name] == 0
     restored = roles.NativeEstimator.from_n4me(role.to_n4me())
     np.testing.assert_array_equal(restored.transform(QUERY), role.transform(QUERY))
 

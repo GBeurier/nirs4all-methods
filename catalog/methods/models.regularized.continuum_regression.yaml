@@ -80,10 +80,15 @@ estimator:
       choices: "[roundoff, tolerance]"
       default: "roundoff"
       elided: true
+  internal:
+    - name: "direction_stop"
+      type: "enum"
+      choices: "[identified, nonzero]"
+      default: "identified"
   presets:
     - id: "jico_0_1"
       reference: "JICO 0.1 continuum (nleqslv Newton, ftol=xtol=1e-8, 150 iterations)"
-      fixed: "[root_stop=tolerance]"
+      fixed: "[root_stop=tolerance, direction_stop=nonzero]"
       defaults: "[]"
 fq_name: "n4m.estimators.regression.latent.continuum_regression"
 leaf: "continuum_regression"

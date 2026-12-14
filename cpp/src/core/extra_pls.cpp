@@ -2339,7 +2339,7 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
                 return N4M_ERR_CONVERGENCE_FAILED;
             }
             const double kept = stone_brooks_direction(e, d, Z, k, gam, rho, z);
-            if (!(kept > 1e-10)) break;  // no direction left (e.g. OLS reached)
+            if (!(kept > (cfg.normalize_nonzero_direction ? 0.0 : 1e-10))) break;  // no direction left (e.g. OLS reached)
             std::vector<double> grown(m * (k + 1), 0.0);
             for (std::size_t i = 0; i < m; ++i) {
                 for (std::size_t c = 0; c < k; ++c) grown[i * (k + 1) + c] = Z[i * k + c];

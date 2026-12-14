@@ -126,6 +126,10 @@ n4m_status_t select_by_iriv(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
         std::vector<double> rmsecv_origin, rmsecv_replace;
         for (;;) {
             const Index nx = static_cast<Index>(varnumber.size());
+            if (params.report_infeasible && nx <= 3) {
+                ctx.set_error("libPLS 1.95 IRIV would loop indefinitely with at most three variables");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
             if (nx < 5) {
                 ctx.set_errorf("IRIV round with %lld retained variables: IRIV draws its binary "
                                "matrix until every row holds at least two variables, which cannot "

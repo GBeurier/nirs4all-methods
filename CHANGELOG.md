@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.8.0] - Unreleased
+
+Methods 1.8.0 uses ABI 2.30.0. Package presets now own conventions that
+reproduce package defects, including documented failures. The paper profile
+remains the default. See the [migration table](docs/abi/changes_log.md) for
+removed constructor keywords and the [preset contract](docs/abi/estimator_roles.md)
+for MCD schedules, recorded draws and changes to fitted-state validation.
+
 ## [1.7.0] - 2026-12-12
 
 Methods 1.7.0 changes numerical results for the profiles below. The release

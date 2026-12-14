@@ -2,6 +2,7 @@
 // Reusable, caller-buffer diagnostics for Preflight and other C ABI clients.
 #include "n4m/metrics.h"
 
+#include "c_api/energy_distance.hpp"
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -3154,6 +3155,16 @@ N4M_API n4m_status_t n4m_stats_energy_distance(
     n4m_context_t* ctx, const n4m_matrix_view_t* X, const int64_t* group_codes,
     int32_t n_groups, int32_t n_permutations, uint64_t seed, double* energy,
     double* energy_bounds, double* mean_distances, double* out_five, int64_t* out_three) {
+    return energy_distance_impl(false, ctx, X, group_codes, n_groups, n_permutations, seed,
+                                energy, energy_bounds, mean_distances, out_five, out_three);
+}
+}  // extern "C"
+
+n4m_status_t energy_distance_impl(
+    bool strict,
+    n4m_context_t* ctx, const n4m_matrix_view_t* X, const int64_t* group_codes,
+    int32_t n_groups, int32_t n_permutations, uint64_t seed, double* energy,
+    double* energy_bounds, double* mean_distances, double* out_five, int64_t* out_three) {
     if (!ctx) return N4M_ERR_NULL_POINTER;
     const auto st = check_view(ctx, X);
     if (st != N4M_OK) return st;
@@ -3244,7 +3255,7 @@ N4M_API n4m_status_t n4m_stats_energy_distance(
         // A draw whose difference to that threshold is within 2 bound(T)
         // (the rounding of both statistics) is also counted as undecidable;
         // the conservative p-value counts every undecidable draw as a tie.
-        const double threshold = -std::sqrt(std::numeric_limits<double>::epsilon()) * std::abs(t_obs);
+        const double threshold = strict ? 0.0 : -std::sqrt(std::numeric_limits<double>::epsilon()) * std::abs(t_obs);
         const double band = 2.0 * statistic_bound;
         int64_t at_least = 0, undecidable = 0, conservative = 0;
         for (int32_t b = 0; b < n_permutations; ++b) {
@@ -3254,7 +3265,7 @@ N4M_API n4m_status_t n4m_stats_energy_distance(
             kernel.accumulate(labels.data());
             const DD diff = dd_add(kernel.statistic().first, dd_neg(observed));
             const double d = diff.hi + diff.lo;
-            if (d >= threshold) ++at_least;
+            if (strict ? d > 0.0 : d >= threshold) ++at_least;
             if (std::abs(d - threshold) <= band) ++undecidable;
             if (d >= threshold - band) ++conservative;
         }
@@ -3269,6 +3280,8 @@ N4M_API n4m_status_t n4m_stats_energy_distance(
         return fail(ctx, N4M_ERR_OUT_OF_MEMORY, "energy distance allocation failed");
     } catch (...) { return fail(ctx, N4M_ERR_INTERNAL, "energy distance internal error"); }
 }
+
+extern "C" {
 
 N4M_API n4m_status_t n4m_stats_pca_monitor(
     n4m_context_t* ctx, const n4m_matrix_view_t* reference, const n4m_matrix_view_t* monitored,

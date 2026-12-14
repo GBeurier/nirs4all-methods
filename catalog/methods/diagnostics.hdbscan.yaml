@@ -77,6 +77,8 @@ estimator:
   kind: "procedure"
   adapter: "hdbscan"
   roles: "[generic]"
+  inputs:
+    draws: "optional"
   params:
     - name: "min_cluster_size"
       type: "int"
@@ -98,14 +100,15 @@ estimator:
       type: "bool"
       default: true
       elided: true
+  internal:
     - name: "mst_tie_order"
-      type: "int_array"
-      default: []
-      elided: true
+      type: "enum"
+      choices: "[native, recorded]"
+      default: "native"
   presets:
     - id: "hdbscan_generic"
       reference: "hdbscan.HDBSCAN 0.8.44 generic with runtime tie permutation"
-      fixed: "[count_self=false]"
+      fixed: "[count_self=false, mst_tie_order=recorded]"
       defaults: "[]"
 fq_name: "n4m.cluster.hdbscan"
 leaf: "hdbscan"

@@ -30,6 +30,11 @@ n4m_status_t n4m_aug_spline_smooth_state_apply(
     double* out) {
     (void)state;
     (void)rng_void;
+    return n4m_aug_spline_smooth_fit(X, rows, cols, out, 0);
+}
+
+n4m_status_t n4m_aug_spline_smooth_fit(const double* X, int64_t rows, int64_t cols,
+                                        double* out, int full_search) {
     if (X == NULL || out == NULL) return N4M_ERR_NULL_POINTER;
     if (rows < 0 || cols < 0) return N4M_ERR_INVALID_ARGUMENT;
 
@@ -68,7 +73,9 @@ n4m_status_t n4m_aug_spline_smooth_state_apply(
     const int k1 = k + 1;
     const int m = (int)cols;
     const int max_nest = m + k1;
-    int default_nest = m / 2;
+    /* A fresh workspace on retry resets the FITPACK interval residuals.
+     * Starting at full capacity yields the same uninterrupted knot search. */
+    int default_nest = full_search ? max_nest : m / 2;
     if (default_nest < 2 * k1) default_nest = 2 * k1;
     if (default_nest > max_nest) default_nest = max_nest;
     const int lwrk = m * k1 + max_nest * (7 + 3 * k);

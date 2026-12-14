@@ -103,10 +103,15 @@ estimator:
       type: "bool"
       default: false
       elided: true
+  internal:
+    - name: "empty_median"
+      type: "enum"
+      choices: "[zero, nan]"
+      default: "zero"
   presets:
     - id: "skimage"
       reference: "scikit-image 0.25.2 denoise_wavelet (VisuShrink, symmetric extension)"
-      fixed: "[mode=symmetric, mad_divisor=0.6744897501960817, exclude_zero_details=true]"
+      fixed: "[mode=symmetric, mad_divisor=0.6744897501960817, exclude_zero_details=true, empty_median=nan]"
       defaults: "[]"
 fq_name: "n4m.transform.wavelet.wavelet_denoise"
 leaf: "wavelet_denoise"

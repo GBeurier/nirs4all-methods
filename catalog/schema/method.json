@@ -268,6 +268,21 @@
             }
           }
         },
+        "internal": {
+          "type": "array",
+          "description": "Preset-only enums. Every entry must be assigned in fixed. The first choice is the paper default.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "type", "choices", "default"],
+            "properties": {
+              "name": {"type": "string"},
+              "type": {"const": "enum"},
+              "choices": {"type": "string"},
+              "default": {"type": "string"}
+            }
+          }
+        },
         "presets": {
           "type": "array",
           "description": "Named parameter values that reproduce a published package (docs/abi/estimator_roles.md, Presets). The generator appends an enum parameter `preset` with choices [none, <ids>] and checks that ids are unique and not `none`, that the reference is non-empty, that every name is a scalar param with a default, that every value parses to its type and differs from the catalog default, and that no name repeats.",

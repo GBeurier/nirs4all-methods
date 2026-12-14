@@ -58,6 +58,7 @@ n4m_status_t load(Vsn* handle, n4m_state_reader_t* r, std::int64_t width) {
         || s.power != c.power) {
         return N4M_ERR_CORRUPT_BUFFER;
     }
+    s.normalization = c.normalization;
     s.q = to_i32(q);
     s.pairs = to_i32(pairs);
     s.iterations = to_i32(iterations);
@@ -86,8 +87,13 @@ n4m_method_result_t* fit_result(const Vsn* h, const Params&) {
     const auto& state = h->state;
     auto result = std::make_unique<n4m_method_result_t>();
     const auto width = static_cast<std::int64_t>(state.raw_weights.size());
-    result->set_double_matrix("raw_weights", state.raw_weights, 1, width);
-    result->set_double_matrix("effective_weights", state.effective_weights, 1, width);
+    if (state.scalar_weight()) {
+        result->set_scalar("raw_weights", state.raw_weights.front());
+        result->set_scalar("effective_weights", state.effective_weights.front());
+    } else {
+        result->set_double_matrix("raw_weights", state.raw_weights, 1, width);
+        result->set_double_matrix("effective_weights", state.effective_weights, 1, width);
+    }
     result->set_scalar("n_parameters", state.q);
     result->set_scalar("n_pairs", state.pairs);
     result->set_scalar("n_iterations", state.iterations);
@@ -117,7 +123,9 @@ std::unique_ptr<Adapter> make_tr_vsn_v2(const MethodSpec&) {
                                                 to_i32(p.get_int("empty_consensus")),
                                                 to_i32(p.get_int("polynomial_correction")),
                                                 static_cast<std::uint64_t>(p.get_int("seed")),
-                                                p.get_doubles("reference")};
+                                                p.get_doubles("reference"),
+                                                static_cast<core::Normalization>(p.get_int("normalization")),
+                                                p.get_int("grid_selection") == 1};
                          const auto status = core::validate_vsn_config(config);
                          if (status == N4M_OK)
                              *out = new Vsn{std::move(config), {}};

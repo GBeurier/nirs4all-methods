@@ -21,6 +21,7 @@
 // each result that is indexed by group publishes the ascending `group_ids` it
 // follows.
 
+#include "c_api/energy_distance.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -301,20 +302,17 @@ n4m_status_t run_hdbscan(n4m_context_t* ctx, const Params& params, const FitInpu
     const auto k = params.get_bool("count_self") || min_samples >= n
                        ? min_samples
                        : min_samples + 1;
-    auto order = params.get_ints("mst_tie_order");
-    if (!order.empty()) {
-        if (static_cast<std::int64_t>(order.size()) != n - 1) {
-            set_error(ctx, "mst_tie_order must contain one index per Prim edge");
+    std::vector<std::int64_t> order;
+    if (in.n_draw_calls || in.n_draws) {
+        if (!params.get_int("mst_tie_order") || n < 2) {
+            set_error(ctx, "Prim edge replay requires hdbscan_generic and at least two rows");
             return N4M_ERR_INVALID_ARGUMENT;
         }
-        std::vector<bool> seen(order.size());
-        for (const auto i : order) {
-            if (i < 0 || i >= n - 1 || seen[static_cast<std::size_t>(i)]) {
-                set_error(ctx, "mst_tie_order must be a permutation of zero-based edge indices");
-                return N4M_ERR_INVALID_ARGUMENT;
-            }
-            seen[static_cast<std::size_t>(i)] = true;
-        }
+        auto draws = fit_draws(in, core::DrawSource::pcg64(0));
+        auto st = with_fit_draws(ctx, draws, [&](core::DrawSource& source) {
+            return source.permutation(*ctx, "Prim edge order", static_cast<std::size_t>(n - 1), order);
+        });
+        if (st != N4M_OK) return st;
     }
     const core::hdbscan::Params options{
         min_cluster_size, k, static_cast<Selection>(params.get_int("selection_method")),
@@ -523,8 +521,8 @@ n4m_status_t run_energy_distance(n4m_context_t* ctx, const Params& params, const
     std::vector<double> energy(cells), bounds(cells), mean_distances(cells);
     double five[5];
     std::int64_t three[3];
-    const n4m_status_t st = n4m_stats_energy_distance(
-        ctx, &X, dense.codes.data(), to_i32(groups), int32_param(params, "n_permutations"),
+    const n4m_status_t st = energy_distance_impl(
+        params.get_int("permutation_tail") == 1, ctx, &X, dense.codes.data(), to_i32(groups), int32_param(params, "n_permutations"),
         seed_of(params), energy.data(), bounds.data(), mean_distances.data(), five, three);
     if (st != N4M_OK) return st;
     auto result = std::make_unique<n4m_method_result_s>();

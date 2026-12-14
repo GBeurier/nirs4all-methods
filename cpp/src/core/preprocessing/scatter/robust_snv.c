@@ -23,7 +23,7 @@ struct n4m_pp_rnv_state_t {
     int    with_center;
     int    with_scale;
     double k;
-    int    zero_spread_zero;
+    int    zero_spread;
     int    nan_omit;
     int    nonfinite_zero;
 };
@@ -36,21 +36,21 @@ n4m_pp_rnv_state_t* n4m_pp_rnv_state_new(int with_center, int with_scale, double
     s->with_center = with_center ? 1 : 0;
     s->with_scale  = with_scale  ? 1 : 0;
     s->k           = k;
-    s->zero_spread_zero = 0;
+    s->zero_spread = 0;
     s->nan_omit = 0;
     s->nonfinite_zero = 0;
     return s;
 }
 
 n4m_pp_rnv_state_t* n4m_pp_rnv_state_new_policies(int with_center, int with_scale, double k,
-                                                 int zero_spread_zero, int nan_omit,
+                                                 int zero_spread, int nan_omit,
                                                  int nonfinite_zero) {
-    if ((zero_spread_zero || nan_omit || nonfinite_zero) && (!with_center || !with_scale)) {
+    if ((zero_spread || nan_omit || nonfinite_zero) && (!with_center || !with_scale)) {
         return NULL;
     }
     n4m_pp_rnv_state_t* state = n4m_pp_rnv_state_new(with_center, with_scale, k);
     if (state != NULL) {
-        state->zero_spread_zero = zero_spread_zero;
+        state->zero_spread = zero_spread;
         state->nan_omit = nan_omit;
         state->nonfinite_zero = nonfinite_zero;
     }
@@ -141,7 +141,7 @@ static double median_destructive(double* buf, int64_t n) {
     return (lower + upper) * 0.5;
 }
 
-static void policy_row(const double* row, int64_t cols, double k, int zero_spread_zero,
+static void policy_row(const double* row, int64_t cols, double k, int zero_spread,
                        int nan_omit, int nonfinite_zero, double* scratch, double* out) {
     int64_t count = 0;
     for (int64_t j = 0; j < cols; ++j) {
@@ -154,11 +154,11 @@ static void policy_row(const double* row, int64_t cols, double k, int zero_sprea
         if (!nan_omit || !isnan(deviation)) scratch[count++] = deviation;
     }
     double scale = k * median_destructive(scratch, count);
-    if (zero_spread_zero && (!isfinite(scale) || scale <= 0.0)) {
+    if (zero_spread == 1 && (!isfinite(scale) || scale <= 0.0)) {
         for (int64_t j = 0; j < cols; ++j) out[j] = 0.0;
         return;
     }
-    if (scale == 0.0) scale = 1.0;
+    if (scale == 0.0 && zero_spread != 2) scale = 1.0;
     for (int64_t j = 0; j < cols; ++j) {
         const double value = (row[j] - med) / scale;
         out[j] = nonfinite_zero && !isfinite(value) ? 0.0 : value;
@@ -197,8 +197,8 @@ n4m_status_t n4m_pp_rnv_apply(const n4m_pp_rnv_state_t* state,
                 continue;
             }
         }
-        if (state->zero_spread_zero || state->nan_omit || state->nonfinite_zero) {
-            policy_row(row_in, cols, state->k, state->zero_spread_zero, state->nan_omit,
+        if (state->zero_spread || state->nan_omit || state->nonfinite_zero) {
+            policy_row(row_in, cols, state->k, state->zero_spread, state->nan_omit,
                        state->nonfinite_zero, scratch, row_out);
             continue;
         }

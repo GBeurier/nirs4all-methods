@@ -44,7 +44,7 @@ struct FilterKernel {
     std::function<S*(const Params&)> create;  // nullptr on invalid parameters
     void (*destroy)(S*);
     bool reads_y;
-    n4m_status_t (*fit)(S*, const Rows&);
+    n4m_status_t (*fit)(S*, const Rows&, const Params&, n4m_context_t*);
     n4m_status_t (*apply)(const S*, const Rows&, std::uint8_t*);
     n4m_status_t (*save)(const S*, n4m_state_writer_t*);  // nullptr: not serializable
     n4m_status_t (*load)(S*, n4m_state_reader_t*, std::int64_t n_features);
@@ -76,7 +76,7 @@ class SampleFilterAdapter final : public Adapter {
                 return kernel_.fit_draws(state_.get(), rows, source.c());
             });
         } else if (st == N4M_OK) {
-            st = kernel_.fit(state_.get(), rows);
+            st = kernel_.fit(state_.get(), rows, params, ctx);
         }
         if (st != N4M_OK) {
             reset();
@@ -266,7 +266,7 @@ std::unique_ptr<Adapter> make_filter_composite(const MethodSpec&) {
     using S = CompositeState;
     return sample_filter<S>(
         {[](const Params& p) { return composite_new(p); }, composite_free, false,
-         [](S* s, const Rows& r) {
+         [](S* s, const Rows& r, const Params&, n4m_context_t*) {
              return s->leverage != nullptr
                         ? n4m_filter_leverage_state_fit(s->leverage, r.data, r.rows, r.cols)
                         : N4M_OK;
@@ -283,7 +283,13 @@ std::unique_ptr<Adapter> make_filter_y_outlier(const MethodSpec&) {
                  p.get_double("lower_percentile"), p.get_double("upper_percentile"));
          },
          n4m_filter_y_outlier_state_free, true,
-         [](S* s, const Rows& r) { return n4m_filter_y_outlier_state_fit(s, r.data, r.rows); },
+         [](S* s, const Rows& r, const Params& params, n4m_context_t* ctx) {
+             const auto status = n4m_filter_y_outlier_fit_span(
+                 s, r.data, r.rows, params.get_int("constant_span") != 0);
+             if (status == N4M_ERR_NUMERICAL_FAILURE)
+                 set_error(ctx, "feature-engine OutlierTrimmer: low variation (zero fitted span)");
+             return status;
+         },
          [](const S* s, const Rows& r, std::uint8_t* mask) {
              n4m_core_filter_stats_t stats{};
              return n4m_filter_y_outlier_state_apply(s, r.data, r.rows, mask, &stats);
@@ -331,13 +337,13 @@ std::unique_ptr<Adapter> make_filter_x_outlier(const MethodSpec&) {
                      p.get_double("mcd_alpha"), p.get_int("mcd_nsamp"),
                      p.get_int("mcd_max_c_steps"), p.get_int("mcd_nmini"), p.get_int("mcd_kmini"),
                      p.get_bool("mcd_assume_centered"),
-                     p.get_bool("mcd_finite_sample_correction")};
+                     p.get_bool("mcd_finite_sample_correction"), to_i32(p.get_int("mcd_schedule"))};
                  n4m_filter_x_outlier_state_set_mcd(state, options);
              }
              return state;
          },
          n4m_filter_x_outlier_state_free, false,
-         [](S* s, const Rows& r) { return n4m_filter_x_outlier_state_fit(s, r.data, r.rows, r.cols); },
+         [](S* s, const Rows& r, const Params&, n4m_context_t*) { return n4m_filter_x_outlier_state_fit(s, r.data, r.rows, r.cols); },
          [](const S* s, const Rows& r, std::uint8_t* mask) {
              return n4m_filter_x_outlier_state_apply(s, r.data, r.rows, r.cols, mask, nullptr);
          },
@@ -382,7 +388,7 @@ std::unique_ptr<Adapter> make_filter_high_leverage(const MethodSpec&) {
                  p.get_bool("center") ? 1 : 0);
          },
          n4m_filter_leverage_state_free, false,
-         [](S* s, const Rows& r) { return n4m_filter_leverage_state_fit(s, r.data, r.rows, r.cols); },
+         [](S* s, const Rows& r, const Params&, n4m_context_t*) { return n4m_filter_leverage_state_fit(s, r.data, r.rows, r.cols); },
          [](const S* s, const Rows& r, std::uint8_t* mask) {
              return n4m_filter_leverage_state_apply(s, r.data, r.rows, r.cols, mask, nullptr,
                                                     nullptr, nullptr);
@@ -412,7 +418,7 @@ std::unique_ptr<Adapter> make_filter_spectral_quality(const MethodSpec&) {
                  is_set(min_value), or_zero(min_value), p.get_bool("check_inf") ? 1 : 0);
          },
          n4m_filter_quality_state_free, false,
-         [](S*, const Rows&) { return N4M_OK; },
+         [](S*, const Rows&, const Params&, n4m_context_t*) { return N4M_OK; },
          [](const S* s, const Rows& r, std::uint8_t* mask) {
              return n4m_filter_quality_state_apply(s, r.data, r.rows, r.cols, mask, nullptr,
                                                    nullptr, nullptr);

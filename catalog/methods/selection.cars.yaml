@@ -181,6 +181,11 @@ estimator:
       default: 50
       min: 1
       elided: true
+  internal:
+    - name: "plot_result"
+      type: "enum"
+      choices: "[available, unassigned]"
+      default: "available"
   presets:
     - id: "auswahl_0_9"
       reference: "auswahl 0.9.0 CARS"
@@ -189,6 +194,10 @@ estimator:
     - id: "carsalgo_0_5"
       reference: "carsAlgo 0.5.0 fit.CARSAlgorithm"
       fixed: "[procedure=replicate_path]"
+      defaults: "[]"
+    - id: "carsalgo_0_5_no_plot"
+      reference: "carsAlgo 0.5.0 fit with plot=FALSE in a clean R session"
+      fixed: "[procedure=replicate_path, plot_result=unassigned]"
       defaults: "[]"
 fq_name: "n4m.feature_selection.wrapper.cars"
 leaf: "cars"

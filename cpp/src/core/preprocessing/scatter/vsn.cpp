@@ -122,7 +122,11 @@ n4m_status_t estimate_weights(Context& ctx,
     const auto q = static_cast<std::size_t>(setting.q);
     const auto width = static_cast<std::size_t>(X.cols);
     const auto basis = polynomial_basis(width, q - 1);
-    std::vector<int> counts(width);
+    if (setting.sampled_pair() && X.rows == 1) {
+        weights.assign(width, 1.0);
+        return N4M_OK;
+    }
+    std::vector<std::int64_t> counts(width);
     std::vector<unsigned char> best(width), mask(width);
     std::vector<std::int64_t> pair, subset;
     for (int i = 0; i < setting.pairs; ++i) {
@@ -133,10 +137,41 @@ n4m_status_t estimate_weights(Context& ctx,
         const auto response = static_cast<std::size_t>(pair[0]);
         const auto predictor = static_cast<std::size_t>(pair[1]);
         std::size_t best_score = 0;
+        std::size_t left = 0, right = 0;
+        if (setting.sampled_pair()) {
+            bool distinct = false;
+            for (std::size_t j = 0; j < width; ++j)
+                distinct |= value(X, response, j) != value(X, predictor, j);
+            if (!distinct) {
+                ctx.set_error("nirapi VSN would retry indefinitely on identical spectra");
+                return N4M_ERR_NUMERICAL_FAILURE;
+            }
+        }
         for (int attempt = 0; attempt < setting.iterations; ++attempt) {
             status = draws.distinct(ctx, "vsn.variable_subset", q, width, {}, subset);
             if (status != N4M_OK)
                 return status;
+            if (setting.sampled_pair()) {
+                const auto a = static_cast<std::size_t>(subset[0]);
+                const auto b = static_cast<std::size_t>(subset[1]);
+                const double x = value(X, response, b);
+                const double delta = x - value(X, predictor, b);
+                if (delta == 0) {
+                    --attempt;
+                    continue;
+                }
+                const double slope = (value(X, response, a) - value(X, predictor, a)) / delta;
+                const double intercept = value(X, response, a) - slope * x;
+                std::size_t score = 0;
+                for (std::size_t j = 0; j < width; ++j)
+                    score += std::abs(value(X, response, j) - slope * x - intercept) < setting.tolerance;
+                if (score > best_score) {
+                    best_score = score;
+                    left = a;
+                    right = b;
+                }
+                continue;
+            }
             Square design{};
             Row coefficients{};
             for (std::size_t k = 0; k < q; ++k) {
@@ -165,6 +200,11 @@ n4m_status_t estimate_weights(Context& ctx,
                 best.swap(mask);
             }
         }
+        if (setting.sampled_pair()) {
+            ++counts[left];
+            ++counts[right];
+            continue;
+        }
         if (best_score == 0) {
             if (config.empty_consensus == N4M_VSN_EMPTY_CONSENSUS_REFUSE) {
                 ctx.set_errorf("VSN pair %d has no valid consensus (order %d)", i, setting.q);
@@ -174,6 +214,12 @@ n4m_status_t estimate_weights(Context& ctx,
         }
         for (std::size_t j = 0; j < width; ++j)
             counts[j] += best[j];
+    }
+    // sum(ind) reduces the only non-singleton dimension of a one-pair
+    // matrix. Broadcast its scalar only for the correction and state storage.
+    if (setting.scalar_weight()) {
+        weights.assign(width, std::accumulate(counts.begin(), counts.end(), 0.0));
+        return N4M_OK;
     }
     weights.resize(width);
     for (std::size_t j = 0; j < width; ++j) {
@@ -254,6 +300,10 @@ int vsn_correction(const VsnConfig& config, int q) {
 }
 
 n4m_status_t validate_vsn_config(const VsnConfig& c) {
+    if (c.normalization >= Normalization::sampled_pair &&
+        (c.q != 2 || c.power != 1 || c.tolerance <= 0 ||
+         (c.correction != N4M_VSN_CORRECTION_AUTO && c.correction != N4M_VSN_WEIGHTED_SNV)))
+        return N4M_ERR_INVALID_ARGUMENT;
     if (c.q < 0 || c.q > kMaxOrder || c.pairs < 0 || c.iterations < 0 || !std::isfinite(c.tolerance)
         || c.tolerance < 0 || !std::isfinite(c.power) || c.power <= 0
         || c.correction < N4M_VSN_CORRECTION_AUTO || c.correction > N4M_VSN_WEIGHTED_DETREND_SNV
@@ -274,17 +324,23 @@ n4m_status_t prepare_vsn_correction(VsnState& state) {
     state.probabilities.resize(width);
     for (std::size_t j = 0; j < width; ++j) {
         const double w = state.raw_weights[j];
-        if (!std::isfinite(w) || w < 0 || w > 1)
+        const double upper = state.scalar_weight() ? static_cast<double>(width)
+                                                   : (state.sampled_pair() ? 2.0 : 1.0);
+        if (!std::isfinite(w) || w < 0 || w > upper ||
+            (state.scalar_weight() && w != state.raw_weights.front()))
             return N4M_ERR_NUMERICAL_FAILURE;
         state.effective_weights[j] = std::pow(w, state.power);
     }
     state.weight_sum =
         std::accumulate(state.effective_weights.begin(), state.effective_weights.end(), 0.0);
+    if (state.scalar_weight())
+        state.weight_sum = state.effective_weights.front();
     if (!(state.weight_sum > 0) || !std::isfinite(state.weight_sum)) {
         return N4M_ERR_NUMERICAL_FAILURE;
     }
     for (std::size_t j = 0; j < width; ++j) {
-        state.probabilities[j] = state.effective_weights[j] / state.weight_sum;
+        state.probabilities[j] = state.sampled_pair() ? state.effective_weights[j]
+            : state.effective_weights[j] / state.weight_sum;
     }
     const bool emsc = state.correction == N4M_VSN_WEIGHTED_EMSC;
     if (!emsc && (state.q == 1 || state.correction == N4M_VSN_WEIGHTED_SNV)) {
@@ -296,7 +352,13 @@ n4m_status_t prepare_vsn_correction(VsnState& state) {
 
 n4m_status_t fit_vsn(
     Context& ctx, const VsnConfig& config, n4m_matrix_view_t X, DrawSource& draws, VsnState& out) {
-    if (X.rows < 2 || X.cols < 2 || X.cols < config.q
+    if (config.normalization == Normalization::matrix_reduction &&
+        ((config.q == 0) != (config.tolerance == 0) ||
+         (config.prompted && (config.q == 0 || config.tolerance == 0)))) {
+        ctx.set_error("MBA-GUI VSN leaves w undefined with mixed automatic and explicit controls");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    if (X.rows < (config.normalization >= Normalization::sampled_pair ? 1 : 2) || X.cols < 2 || X.cols < config.q
         || (!config.reference.empty()
             && config.reference.size() != static_cast<std::size_t>(X.cols))) {
         ctx.set_error("VSN calibration shape does not support the requested model or reference");
@@ -334,6 +396,7 @@ n4m_status_t fit_vsn(
         return N4M_ERR_NUMERICAL_FAILURE;
     }
     VsnState setting;
+    setting.normalization = config.normalization;
     setting.pairs =
         config.pairs > 0 ? config.pairs : static_cast<int>(std::round(200 * std::log10(X.rows)));
     setting.iterations = config.iterations > 0
@@ -408,8 +471,10 @@ n4m_status_t transform_vsn(const VsnState& state, n4m_matrix_view_t X, n4m_matri
         }
         double scale = 1;
         if (state.correction == N4M_VSN_WEIGHTED_SNV) {
-            const double mean =
+            double mean =
                 std::inner_product(row.begin(), row.end(), state.probabilities.begin(), 0.0);
+            if (state.sampled_pair() || state.scalar_weight())
+                mean /= static_cast<double>(width);
             for (double& x : row)
                 x -= mean;
         } else if (terms > 0) {
@@ -458,16 +523,20 @@ n4m_status_t transform_vsn(const VsnState& state, n4m_matrix_view_t X, n4m_matri
             for (std::size_t j = 0; j < width; ++j)
                 weighted[j] = row[j] * state.probabilities[j];
             scale = sample_sd(weighted);
-            if (!std::isfinite(scale)
-                || scale * state.weight_sum <= 8 * kEps * weighted_magnitude) {
+            if (state.sampled_pair())
+                scale *= std::sqrt(static_cast<double>(width - 1) / static_cast<double>(width));
+            if (state.normalization == Normalization::spectral &&
+                (!std::isfinite(scale) || scale * state.weight_sum <= 8 * kEps * weighted_magnitude)) {
                 return N4M_ERR_NUMERICAL_FAILURE;
             }
         }
         for (std::size_t j = 0; j < width; ++j) {
             double corrected = row[j] / scale;
-            if (!emsc)
+            if (!emsc && !state.sampled_pair())
                 corrected /= state.weight_sum;
-            if (!std::isfinite(corrected))
+            if (state.normalization == Normalization::sampled_pair_integer)
+                corrected = std::trunc(corrected);
+            if (state.normalization == Normalization::spectral && !std::isfinite(corrected))
                 return N4M_ERR_NUMERICAL_FAILURE;
             static_cast<double*>(out.data)[offset(out, i, j)] = corrected;
         }

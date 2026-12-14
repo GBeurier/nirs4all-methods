@@ -124,6 +124,19 @@ def native(method: str, inputs: dict, params: dict, profile, library: Path) -> d
         probe_transform,
     )
 
+    if method == "diagnostics.energy_distance":
+        from n4m.roles import EnergyDistance
+
+        result = EnergyDistance(
+            preset="energy", n_permutations=params["permutations"], seed=params["seed"]
+        ).run(inputs["X"], groups=params["codes"])
+        result["mean_distance"] = result.pop("mean_distances")
+        return result
+    if method == "utilities.q_residuals":
+        from n4m.roles import QResiduals
+
+        result = QResiduals(preset="specproc", **params).run(inputs["X"])
+        return {"q_residuals": result["q"].ravel(), "limit": result["ucl"]}
     if method == HDBSCAN:
         from n4m.roles import method_class
 
@@ -139,11 +152,10 @@ def native(method: str, inputs: dict, params: dict, profile, library: Path) -> d
             **params,
             "min_samples": k,
             "preset": "hdbscan_generic",
-            "mst_tie_order": np.argsort(weights).tolist(),
             "selection_method": "leaf" if params["selection_method"] else "eom",
             "allow_single_cluster": bool(params["allow_single_cluster"]),
         }
-        result = method_class(method)(**options).run(inputs["X"])
+        result = method_class(method)(**options).run(inputs["X"], draws=[np.argsort(weights)])
         return {
             name: result[name].ravel()
             for name in ("labels", "membership", "outlier_scores", "persistence")

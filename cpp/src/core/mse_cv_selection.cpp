@@ -42,8 +42,45 @@ Indices ascending_rank(const std::vector<double>& values) {
     return order;
 }
 
-Indices top(const std::vector<double>& values, Index count) {
-    auto order = ascending_rank(values);
+// Scalar indirect quicksort used in the NumPy 1.26 qualification runtime.
+// Median-of-three, equal-key swaps and insertion leaves determine cutoff ties.
+static void partition_rank(Indices& order, Index lo, Index hi, int depth,
+                           const std::vector<double>& values) {
+    auto less = [&](Index a, Index b) { return values[size(a)] < values[size(b)]; };
+    auto at = [&](Index i) -> Index& { return order[size(i)]; };
+    if (hi - lo <= 15) {
+        std::stable_sort(order.begin() + lo, order.begin() + hi + 1, less);
+        return;
+    }
+    if (depth < 0) {
+        std::partial_sort(order.begin() + lo, order.begin() + hi + 1, order.begin() + hi + 1, less);
+        return;
+    }
+    const auto mid = lo + (hi - lo) / 2;
+    if (less(at(mid), at(lo))) std::swap(at(mid), at(lo));
+    if (less(at(hi), at(mid))) std::swap(at(hi), at(mid));
+    if (less(at(mid), at(lo))) std::swap(at(mid), at(lo));
+    const auto pivot = at(mid);
+    std::swap(at(mid), at(hi - 1));
+    Index left = lo, right = hi - 1;
+    for (;;) {
+        do { ++left; } while (less(at(left), pivot));
+        do { --right; } while (less(pivot, at(right)));
+        if (left >= right) break;
+        std::swap(at(left), at(right));
+    }
+    std::swap(at(left), at(hi - 1));
+    partition_rank(order, lo, left - 1, depth - 1, values);
+    partition_rank(order, left + 1, hi, depth - 1, values);
+}
+
+Indices top(const std::vector<double>& values, Index count, bool partition) {
+    auto order = partition ? indices(static_cast<Index>(values.size())) : ascending_rank(values);
+    if (partition && !order.empty()) {
+        int depth = 0;
+        for (auto n = order.size(); n > 1; n /= 2) depth += 2;
+        partition_rank(order, 0, static_cast<Index>(order.size()) - 1, depth, values);
+    }
     order.erase(order.begin(), order.end() - count);
     return order;
 }

@@ -303,7 +303,7 @@ N4M_API n4m_status_t n4m_method_info_v1(int32_t index, n4m_method_info_v1_t* out
         info.method_id = spec->method_id;
         info.fq_name = spec->fq_name;
         info.roles = spec->roles;
-        info.n_params = spec->n_params;
+        info.n_params = spec->public_count();
         info.capabilities =
             spec->factory != nullptr ? spec->factory(*spec)->public_capabilities() : 0;
         info.state_format = spec->state_format;
@@ -322,7 +322,7 @@ N4M_API n4m_status_t n4m_method_param_info_v1(int32_t index, int32_t param,
                                               n4m_param_info_v1_t* out) {
     const MethodSpec* spec = n4m::estimator::method_at(index);
     if (out == nullptr) return N4M_ERR_NULL_POINTER;
-    if (spec == nullptr || param < 0 || param >= spec->n_params) {
+    if (spec == nullptr || param < 0 || param >= spec->public_count()) {
         std::memset(out, 0, std::min<std::size_t>(out->struct_size, sizeof(*out)));
         return N4M_ERR_INVALID_ARGUMENT;
     }
@@ -369,7 +369,7 @@ N4M_API n4m_status_t n4m_method_input_condition_v1(int32_t index, int32_t condit
 N4M_API n4m_status_t n4m_method_param_default_int(int32_t index, int32_t param, int64_t* out,
                                                   int64_t capacity, int64_t* out_count) {
     const MethodSpec* spec = n4m::estimator::method_at(index);
-    if (spec == nullptr || param < 0 || param >= spec->n_params) return N4M_ERR_INVALID_ARGUMENT;
+    if (spec == nullptr || param < 0 || param >= spec->public_count()) return N4M_ERR_INVALID_ARGUMENT;
     const auto& p = spec->params[param];
     if (!p.has_default || p.default_int == nullptr) return N4M_ERR_INVALID_ARGUMENT;
     return copy_array(p.default_int, p.optional ? 0 : p.default_length, out, capacity, out_count);
@@ -378,7 +378,7 @@ N4M_API n4m_status_t n4m_method_param_default_int(int32_t index, int32_t param, 
 N4M_API n4m_status_t n4m_method_param_default_double(int32_t index, int32_t param, double* out,
                                                      int64_t capacity, int64_t* out_count) {
     const MethodSpec* spec = n4m::estimator::method_at(index);
-    if (spec == nullptr || param < 0 || param >= spec->n_params) return N4M_ERR_INVALID_ARGUMENT;
+    if (spec == nullptr || param < 0 || param >= spec->public_count()) return N4M_ERR_INVALID_ARGUMENT;
     const auto& p = spec->params[param];
     if (!p.has_default || p.default_double == nullptr) return N4M_ERR_INVALID_ARGUMENT;
     return copy_array(p.default_double, p.optional ? 0 : p.default_length, out, capacity,

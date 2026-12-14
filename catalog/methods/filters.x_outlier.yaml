@@ -138,6 +138,11 @@ estimator:
       type: "int"
       default: 256
       min: 1
+    - name: "mcd_schedule"
+      type: "enum"
+      choices: "[paper, partition_500, refine_all]"
+      default: "paper"
+      elided: true
     - name: "mcd_start"
       type: "enum"
       choices: "[elemental, random_subset]"
@@ -240,11 +245,15 @@ estimator:
   presets:
     - id: "sklearn_1_9"
       reference: "scikit-learn 1.9 MinCovDet / EllipticEnvelope / LocalOutlierFactor"
-      fixed: "[mcd_start=random_subset, mcd_h_rounding=ceiling, mcd_exact_fit_support=subset, mcd_correct_trivial_fits=true, mcd_raw_consistency=normal, mcd_cutoff=strict, mcd_reweight_ddof=0, mcd_reweight_consistency=normal, mcd_nsamp=30, mcd_max_c_steps=30, lof_neighbourhood=exactly_k, lof_density_offset=1e-10]"
+      fixed: "[mcd_schedule=partition_500, mcd_start=random_subset, mcd_h_rounding=ceiling, mcd_exact_fit_support=subset, mcd_correct_trivial_fits=true, mcd_raw_consistency=normal, mcd_cutoff=strict, mcd_reweight_ddof=0, mcd_reweight_consistency=normal, mcd_nsamp=30, mcd_max_c_steps=30, lof_neighbourhood=exactly_k, lof_density_offset=1e-10]"
       defaults: "[]"
     - id: "robustbase_0_99"
       reference: "robustbase 0.99 covMcd"
       fixed: "[mcd_raw_ddof=1, mcd_exact_fit_support=subset, mcd_correct_trivial_fits=true, mcd_raw_consistency=normal, mcd_cutoff=strict, mcd_reweight_consistency=normal_if_trimmed]"
+      defaults: "[mcd_finite_sample_correction=true, mcd_max_c_steps=200]"
+    - id: "robustbase_0_99_det"
+      reference: "robustbase 0.99 covMcd with recorded DetMCD initHsets"
+      fixed: "[mcd_schedule=refine_all, mcd_input=initial_supports, mcd_raw_ddof=1, mcd_exact_fit_support=subset, mcd_correct_trivial_fits=true, mcd_raw_consistency=normal, mcd_cutoff=strict, mcd_reweight_consistency=normal_if_trimmed]"
       defaults: "[mcd_finite_sample_correction=true, mcd_max_c_steps=200]"
 fq_name: "n4m.outlier_detection.x_outlier"
 leaf: "x_outlier"

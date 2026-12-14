@@ -200,7 +200,7 @@ def compare(cli: Path, sdk: Path):
         direction = control(ols, x, y)
         for k in (2, 3):
             arms = cli_outputs(rows[k, 0.0])
-            if arms["Methods"].shape != direction.shape or arms["reference"].shape != (
+            if arms["Methods"].shape != (x.shape[1], k) or arms["reference"].shape != (
                 x.shape[1],
                 k,
             ):

@@ -119,11 +119,11 @@ estimator:
       choices: "[manual, half_interval]"
       default: "manual"
       elided: true
+  internal:
     - name: "correlation_peak"
       type: "enum"
       choices: "[signed, magnitude_full_intervals]"
       default: "signed"
-      elided: true
   presets:
     - id: "icoshift_octave"
       reference: "icoshift 3.0 with complex inverse FFT under GNU Octave"

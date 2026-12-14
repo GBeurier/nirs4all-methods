@@ -89,7 +89,7 @@ n4m_status_t n4m_util_q_residuals_impl(const double* X,
                                         int32_t n_components,
                                         double alpha,
                                         double* q_per_sample,
-                                        double* ucl_out) {
+                                        double* ucl_out, int near_zero) {
     if (X == NULL || q_per_sample == NULL || ucl_out == NULL) {
         return N4M_ERR_NULL_POINTER;
     }
@@ -233,7 +233,9 @@ n4m_status_t n4m_util_q_residuals_impl(const double* X,
         const double B = theta2 / (theta1 * theta1);
         const double C = A + (h0 - 1.0) * B;
         double ucl_scaled = 0.0;
-        if (h0 == 0.0) {
+        if (near_zero && fabs(h0) < 0.001) {
+            ucl_scaled = theta1 * exp(A - B);
+        } else if (h0 == 0.0) {
             ucl_scaled = theta1 * exp(C);
         } else if (h0 * C > -1.0) {
             ucl_scaled = theta1 * exp(log1p(h0 * C) / h0);

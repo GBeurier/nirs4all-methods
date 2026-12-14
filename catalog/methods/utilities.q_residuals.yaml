@@ -67,6 +67,16 @@ estimator:
       default: 0.05
       min: 0.0
       max: 1.0
+  internal:
+    - name: "power_limit"
+      type: "enum"
+      choices: "[exact_zero, near_zero]"
+      default: "exact_zero"
+  presets:
+    - id: "specproc"
+      reference: "specProc 0.9.0 q_residuals (Jackson limit)"
+      fixed: "[power_limit=near_zero]"
+      defaults: "[]"
 fq_name: "n4m.outlier_detection.q_residuals"
 leaf: "q_residuals"
 legacy_ids:

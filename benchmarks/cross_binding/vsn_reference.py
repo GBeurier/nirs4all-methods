@@ -358,7 +358,7 @@ def nirapi_comparison(case: Case, *, include_operands: bool = False) -> dict:
     reference_ms = (perf_counter() - reference_started) * 1000
     native_started = perf_counter()
     params = case.native_params()
-    params.pop("preset")
+    params["preset"] = "nirapi_1_0"
     fitted = VariableSortingNormalization(**params).fit(train, draws=draws)
     actual = {
         "raw_weights": fitted.fit_result_["raw_weights"],

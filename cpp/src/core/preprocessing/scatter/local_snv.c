@@ -11,16 +11,17 @@ struct n4m_pp_lsnv_state_t {
     double                  constant_value;
     int                     truncate;
     int32_t                 ddof;
+    int                     nan_on_constant;
 };
 
 n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new(int32_t window,
                                            n4m_pp_lsnv_pad_mode_t pad_mode,
                                            double constant_value) {
-    return n4m_pp_lsnv_state_new_ex(window, pad_mode, constant_value, 0, 0);
+    return n4m_pp_lsnv_state_new_ex(window, pad_mode, constant_value, 0, 0, 0);
 }
 
 n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new_ex(int32_t window, int32_t pad_mode,
-                                            double constant_value, int truncate, int32_t ddof) {
+                                            double constant_value, int truncate, int32_t ddof, int nan_on_constant) {
     if (window < 3 || (window % 2) == 0 || ddof < 0 || ddof >= window / 2 + 1) {
         return NULL;
     }
@@ -38,6 +39,7 @@ n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new_ex(int32_t window, int32_t pad_mode,
     s->constant_value = constant_value;
     s->truncate       = truncate;
     s->ddof           = ddof;
+    s->nan_on_constant = nan_on_constant;
     return s;
 }
 
@@ -165,7 +167,7 @@ n4m_status_t n4m_pp_lsnv_apply(const n4m_pp_lsnv_state_t* state,
             }
             const double std = sqrt(centered_sum_sq / (double)(count - state->ddof));
             /* A constant window has no scatter to remove. */
-            row_out[j] = std == 0.0 ? 0.0 : -mean / std;
+            row_out[j] = std == 0.0 ? (state->nan_on_constant ? NAN : 0.0) : -mean / std;
         }
     }
 

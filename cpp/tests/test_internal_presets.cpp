@@ -215,12 +215,18 @@ void test_preset_resolution(n4m_context_t* ctx) {
             Params explicit_values = base();
             for (std::int32_t v = 0; v < preset.n_values; ++v) {
                 const ParamSpec& p = spec.params[preset.values[v].param];
+                if (preset.values[v].param >= spec.public_count()) {
+                    expect(explicit_values.set_enum(p.name, p.choices[preset.values[v].int_value])
+                               == N4M_ERR_INVALID_ARGUMENT, where.c_str());
+                    continue;
+                }
                 set_scalar(explicit_values, p, value_of(preset.values[v]));
             }
             expect(validates(explicit_values), (where + " (ii) validates").c_str());
             check_resolved(explicit_values, "(ii)");
             for (std::int32_t v = 0; v < preset.n_values; ++v) {
                 const PresetValue& value = preset.values[v];
+                if (value.param >= spec.public_count()) continue;
                 const ParamSpec& p = spec.params[value.param];
                 Scalar other;
                 if (!third_value(p, default_of(p), value_of(value), &other)) continue;

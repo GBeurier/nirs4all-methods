@@ -14,6 +14,7 @@ struct n4m_pp_wavelet_denoise_state_t {
     n4m_pp_wavelet_noise_estimator_t  noise_estimator;
     double mad_divisor;
     int exclude_zero_details;
+    int nan_on_empty;
 };
 
 n4m_pp_wavelet_denoise_state_t* n4m_pp_wavelet_denoise_state_new(
@@ -23,13 +24,13 @@ n4m_pp_wavelet_denoise_state_t* n4m_pp_wavelet_denoise_state_new(
     n4m_pp_wavelet_threshold_mode_t   threshold_mode,
     n4m_pp_wavelet_noise_estimator_t  noise_estimator) {
     return n4m_pp_wavelet_denoise_state_new_ex(
-        family, level, threshold_mode, mode, noise_estimator, 0.6745, 0);
+        family, level, threshold_mode, mode, noise_estimator, 0.6745, 0, 0);
 }
 
 n4m_pp_wavelet_denoise_state_t* n4m_pp_wavelet_denoise_state_new_ex(
     n4m_wavelet_family_t family, int32_t level, n4m_pp_wavelet_threshold_mode_t threshold_mode,
     n4m_wavelet_mode_t mode, n4m_pp_wavelet_noise_estimator_t noise_estimator,
-    double mad_divisor, int exclude_zero_details) {
+    double mad_divisor, int exclude_zero_details, int nan_on_empty) {
     if (level < 0) return NULL;
     n4m_pp_wavelet_denoise_state_t* s =
         (n4m_pp_wavelet_denoise_state_t*)malloc(sizeof(*s));
@@ -41,6 +42,7 @@ n4m_pp_wavelet_denoise_state_t* n4m_pp_wavelet_denoise_state_new_ex(
     s->noise_estimator = noise_estimator;
     s->mad_divisor     = mad_divisor;
     s->exclude_zero_details = exclude_zero_details;
+    s->nan_on_empty = nan_on_empty;
     return s;
 }
 
@@ -209,7 +211,13 @@ n4m_status_t n4m_pp_wavelet_denoise_state_apply(
                 if (!state->exclude_zero_details || fd[j] != 0.0)
                     mscratch[n_detail++] = fabs(fd[j]);
             }
-            /* median_inplace returns zero for an empty set of details. */
+            /* A NaN threshold propagates through soft shrinkage. Hard
+             * shrinkage leaves coefficients below no finite threshold. */
+            if (n_detail == 0 && state->nan_on_empty &&
+                state->threshold_mode == N4M_PP_WD_THRESHOLD_SOFT) {
+                for (int64_t j = 0; j < cols; ++j) row_out[j] = NAN;
+                continue;
+            }
             sigma = median_inplace(mscratch, n_detail) / state->mad_divisor;
         } else {  /* std (ddof=0, matching np.std default) */
             double mean = 0.0;

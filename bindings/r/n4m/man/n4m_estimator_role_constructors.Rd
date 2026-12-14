@@ -318,7 +318,7 @@ n4m_local_clip(n_regions = 1L, width_lo = 5L, width_hi = 15L, seed = NULL)
 n4m_magnitude_warp(n_control_points = 5L, gain_lo = 0.9, gain_hi = 1.1, seed = NULL)
 n4m_unsharp_mask(amount_lo = 0.1, amount_hi = 0.5, sigma = 1.0, kernel_width = 11L, seed = NULL)
 n4m_spline_curve_simplification(spline_points = -1L, uniform = FALSE, seed = NULL)
-n4m_spline_smoothing(seed = NULL)
+n4m_spline_smoothing(seed = NULL, preset = "none")
 n4m_spline_x_perturbations(spline_degree = 3L, perturbation_density = 0.05, perturbation_range_min = -0.1, perturbation_range_max = 0.1, seed = NULL)
 n4m_spline_x_simplification(spline_points = -1L, uniform = FALSE, seed = NULL)
 n4m_spline_y_perturbations(spline_points = -1L, perturbation_intensity = 0.005, seed = NULL)
@@ -330,10 +330,10 @@ n4m_approximate_press(max_components = 10L)
 n4m_bh_adjust()
 n4m_cluster_jaccard_matrix(n_clusters_a = NULL, n_clusters_b = NULL)
 n4m_correlation_test(method = "pearson", n_permutations = 999L, seed = NULL)
-n4m_energy_distance(n_permutations = 999L, seed = NULL)
+n4m_energy_distance(n_permutations = 999L, seed = NULL, preset = "none")
 n4m_factor_association_exact(categorical = FALSE, max_arrangements = 1000000L)
 n4m_group_means()
-n4m_hdbscan(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE, count_self = TRUE, mst_tie_order = c(), preset = "none")
+n4m_hdbscan(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE, count_self = TRUE, preset = "none")
 n4m_holm_adjust()
 n4m_linear_sum_assignment(maximize = FALSE)
 n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L, neighbourhood = "k_distance", density_offset = 0.0, preset = "none")
@@ -361,8 +361,8 @@ n4m_correlation(threshold = 0.0, top_k = -1L)
 n4m_high_leverage(method = "hat", threshold_multiplier = 2.0, absolute_threshold = NULL, n_components = 0L, center = TRUE)
 n4m_spectral_quality(max_nan_ratio = 0.1, max_zero_ratio = 0.5, min_variance = 1e-08, max_value = NULL, min_value = NULL, check_inf = TRUE)
 n4m_variance(threshold = 0.0, top_k = -1L)
-n4m_x_outlier(method = "mahalanobis", threshold = NULL, n_components = 0L, contamination = 0.1, seed = NULL, n_estimators = 100L, max_samples = 256L, mcd_start = "elemental", mcd_h_rounding = "floor", mcd_raw_ddof = 0L, mcd_exact_fit_support = "subspace", mcd_correct_trivial_fits = FALSE, mcd_raw_consistency = "median", mcd_cutoff = "inclusive", mcd_reweight_ddof = 1L, mcd_reweight_consistency = "none", mcd_input = "permutations", mcd_h = 0L, mcd_support_fraction = NULL, mcd_alpha = 0.5, mcd_nsamp = 500L, mcd_max_c_steps = 0L, mcd_nmini = 300L, mcd_kmini = 5L, mcd_assume_centered = FALSE, mcd_finite_sample_correction = FALSE, lof_neighbourhood = "k_distance", lof_n_neighbors = 20L, lof_density_offset = 0.0, preset = "none")
-n4m_y_outlier(method = "iqr", threshold = 1.5, lower_percentile = 1.0, upper_percentile = 99.0)
+n4m_x_outlier(method = "mahalanobis", threshold = NULL, n_components = 0L, contamination = 0.1, seed = NULL, n_estimators = 100L, max_samples = 256L, mcd_schedule = "paper", mcd_start = "elemental", mcd_h_rounding = "floor", mcd_raw_ddof = 0L, mcd_exact_fit_support = "subspace", mcd_correct_trivial_fits = FALSE, mcd_raw_consistency = "median", mcd_cutoff = "inclusive", mcd_reweight_ddof = 1L, mcd_reweight_consistency = "none", mcd_input = "permutations", mcd_h = 0L, mcd_support_fraction = NULL, mcd_alpha = 0.5, mcd_nsamp = 500L, mcd_max_c_steps = 0L, mcd_nmini = 300L, mcd_kmini = 5L, mcd_assume_centered = FALSE, mcd_finite_sample_correction = FALSE, lof_neighbourhood = "k_distance", lof_n_neighbors = 20L, lof_density_offset = 0.0, preset = "none")
+n4m_y_outlier(method = "iqr", threshold = 1.5, lower_percentile = 1.0, upper_percentile = 99.0, preset = "none")
 n4m_normalize_loss()
 n4m_ranking(method = "average_rank", higher_is_better = FALSE, tie_tolerance = 0.0, initial_mean = 25.0, k_factor = 32.0, elo_scale = 400.0, prior_sigma = 8.333333333333334, beta = 4.166666666666667, dynamics = 0.0, draw_margin = 0.740466587452148, regularization = 1.0, convergence_tolerance = 1e-08, max_iterations = 10000L)
 n4m_relative_gain()
@@ -376,13 +376,13 @@ n4m_random_subspace_pls(n_components = 2L, n_estimators = 50L, features_per_subs
 n4m_pls_cox(n_components = 2L, max_iter = 50L, tol = 1e-10)
 n4m_pls_glm(n_components = 2L, family = "gaussian", max_iter = 25L, tol = 1e-08)
 n4m_lw_pls(n_components = 2L, n_neighbors = NULL, mode = "weighted")
-n4m_mb_pls(n_components = 2L, block_weighting = "sqrt_width", solver = "nipals")
-n4m_mb_pls_standardized_simpls(n_components = 2L)
+n4m_mb_pls(n_components = 2L, block_weighting = "sqrt_width", solver = "nipals", preset = "none")
+n4m_mb_pls_standardized_simpls(n_components = 2L, preset = "none")
 n4m_mir_pls(n_components = 2L)
 n4m_o2pls(n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L)
 n4m_on_pls(n_joint = 1L, n_unique_per_block = NULL)
-n4m_rosa(n_components = 2L, weight_rule = "canonical")
-n4m_so_pls(n_components_per_block = NULL)
+n4m_rosa(n_components = 2L, weight_rule = "canonical", preset = "none")
+n4m_so_pls(n_components_per_block = NULL, preset = "none")
 n4m_multibranch_regressor(branch_kinds = c(), branch_shapes = c(), filters = 4L, kernel_size = 5L, pool_size = 2L, embedding_dim = 8L, head_hidden = 8L, epochs = 100L, batch_size = 16L, learning_rate = 0.01, weight_decay = 0.0001, seed = NULL)
 n4m_cppls(n_components = 2L, gamma = 0.5)
 n4m_kernel(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, gram_centering = "double", solver = "simpls", preset = "none")
@@ -400,19 +400,19 @@ n4m_fused_sparse_pls(n_components = 2L, l1_lambda = 0.05, fusion_lambda = 0.05)
 n4m_group_sparse_pls(n_components = 2L, keep_groups = c(0L), mode = "regression", scale = TRUE, max_iter = 500L, tol = 1e-06)
 n4m_sparse_pls_da(n_components = 2L, sparsity_lambda = 0.05, select = "simpls", classifier = "indicator")
 n4m_sparse_simpls(n_components = 2L, sparsity_lambda = 0.05)
-n4m_ecr(n_components = 2L, alpha = 0.5, eigenvector_stop = "certified", preset = "none")
+n4m_ecr(n_components = 2L, alpha = 0.5, preset = "none")
 n4m_gpr_pls(n_components = 2L, length_scale = 1.0, noise_level = 0.001)
 n4m_missing_aware_nipals(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_exhaustion = "error", missing_response = "drop_rows", preset = "none")
 n4m_recursive(n_components = 2L, window_size = NULL, scale_x = TRUE, scale_y = TRUE)
 n4m_tensor_pls(n_components = 2L, mode_j = NULL, mode_k = NULL)
-n4m_di_pls(n_components = 2L, di_lambda = 1.0, target_deflation = "nonzero_score", preset = "none")
+n4m_di_pls(n_components = 2L, di_lambda = 1.0, preset = "none")
 n4m_ds(fit_intercept = FALSE, n_components = 0L, tol = 0.0, preset = "none")
 n4m_pds(window_half_width = 2L, local_model = "least_squares", n_components = 2L, scale = TRUE, blend = 0.0, preset = "none")
 n4m_cow_align(reference = c(), interval_size = 32L, max_shift = 5L)
 n4m_dtw_align(reference = c())
-n4m_icoshift_align(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual", correlation_peak = "signed", preset = "none")
+n4m_icoshift_align(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual", preset = "none")
 n4m_xcorr_align(reference = c(), max_shift = 5L)
-n4m_airpls(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "edge_window", difference_order = 2L, residual_mode = "normal_equation", solve_policy = "structural_rank", preset = "none")
+n4m_airpls(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "edge_window", difference_order = 2L, preset = "none")
 n4m_arpls(lam = 100000.0, max_iter = 50L, tol = 0.001)
 n4m_asls(lam = 1000000.0, p = 0.01, max_iter = 50L, tol = 0.001)
 n4m_beads(lam_0 = 100.0, lam_1 = 0.5, lam_2 = 0.5, max_iter = 50L, tol = 0.001)
@@ -484,14 +484,14 @@ n4m_bve(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed = 0L)
 n4m_cars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, procedure = "single_chain", top_k = 0L, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L, preset = "none")
 n4m_emcuve(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, n_ensembles = 10L, vote_threshold = 0.5, sample_size = 0L, n_runs = 100L, threshold_mode = "abs_max")
 n4m_enpls_fs(top_k = NULL, max_components = 0L, cv_folds = 5L, n_runs = 500L, ratio = 0.8, resampling = "mc", seed = 0L)
-n4m_ga(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L, procedure = "hybrid_stepwise", binary_population_size = 100L, generations = 5L, zero_to_one_ratio = 10L, mutation_fitness = "recompute", preset = "none")
+n4m_ga(autoscaling = "autoscaling", n_deletion_groups = 5L, population_size = 30L, initial_variables_mean = 5.0, max_variables = 30L, mutation_probability = 0.01, crossover_probability = 0.5, backward_frequency = 100L, n_runs = 100L, max_components = 15L, n_evaluations = 200L, seed = 0L, procedure = "hybrid_stepwise", binary_population_size = 100L, generations = 5L, zero_to_one_ratio = 10L, preset = "none")
 n4m_interval(interval_size = 32L, step = 0L)
 n4m_interval_select(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, search = "single_window", component_selection = "minimum", max_steps = 1L, full_path = FALSE, preset = "none")
 n4m_ipw(n_components = 10L, n_iterations = 10L, threshold = 0.01, scale = TRUE, seed = 0L)
 n4m_irf(n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L, procedure = "rmsecv_chain", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 10L, interval_output = "best_prefix_union", n_intervals_to_select = 1L, preset = "none")
-n4m_iriv(n_components = 10L, n_folds = 5L, pretreatment = "center", seed = 0L)
+n4m_iriv(n_components = 10L, n_folds = 5L, pretreatment = "center", seed = 0L, preset = "none")
 n4m_pso(n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.729, c1 = 1.494, c2 = 1.494, v_max = 4.0, cv = 3L, seed = NULL)
-n4m_random_frog(top_k = NULL, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, seed = 0L, procedure = "rmsecv_chain", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 3L, coefficient_order = "wavelength", preset = "none")
+n4m_random_frog(top_k = NULL, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, seed = 0L, procedure = "rmsecv_chain", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 3L, preset = "none")
 n4m_randomization(n_components = 2L, n_permutations = 200L, randomization_seed = NULL, alpha = 0.05)
 n4m_rep(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, n_repeats = 3L, seed = 0L)
 n4m_scars(n_components = 2L, n_folds = 5L, pretreatment = "center", n_loops = 50L, n_monte_carlo = 100L, sample_ratio = 0.7, lv_rule = "one_sd", cv_order = "sorted", seed = 0L)
@@ -520,7 +520,7 @@ n4m_systematic_circular(test_size = 0.25, seed = NULL)
 n4m_finite_column_quantiles(probabilities = NULL)
 n4m_hotelling_t2(n_components = 5L, alpha = 0.05)
 n4m_moments()
-n4m_q_residuals(n_components = 5L, alpha = 0.05)
+n4m_q_residuals(n_components = 5L, alpha = 0.05, preset = "none")
 n4m_ragged_summary(offsets = NULL, presence = c(), time_coordinates = c(), missing_policy = "reject")
 n4m_signal_type_detector(confidence_threshold = 0.7)
 n4m_sweep(cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(1L, 2L, 3L, 4L, 5L), heads = "ridge", score_only = FALSE, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
@@ -594,7 +594,6 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{coef0}{Native parameter (double); defaults come from the n4m manifest.}
 \item{coeff_max}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{coeff_min}{Native parameter (double_array); defaults come from the n4m manifest.}
-\item{coefficient_order}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{combination_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{comp_type}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{component_selection}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -609,7 +608,6 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{convergence_tolerance}{Native parameter (double); defaults come from the n4m manifest.}
 \item{correction}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{correlation}{Native parameter (double); defaults come from the n4m manifest.}
-\item{correlation_peak}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{count_self}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{crop_max}{Native parameter (double); defaults come from the n4m manifest.}
 \item{crop_min}{Native parameter (double); defaults come from the n4m manifest.}
@@ -651,7 +649,6 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{edge_width}{Native parameter (double); defaults come from the n4m manifest.}
 \item{edges}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{effect_strength}{Native parameter (double); defaults come from the n4m manifest.}
-\item{eigenvector_stop}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{elimination}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{elo_scale}{Native parameter (double); defaults come from the n4m manifest.}
 \item{embedding_dim}{Native parameter (int); defaults come from the n4m manifest.}
@@ -780,6 +777,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{mcd_raw_ddof}{Native parameter (int); defaults come from the n4m manifest.}
 \item{mcd_reweight_consistency}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{mcd_reweight_ddof}{Native parameter (int); defaults come from the n4m manifest.}
+\item{mcd_schedule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{mcd_start}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{mcd_support_fraction}{Native parameter (double); defaults come from the n4m manifest.}
 \item{mean_size_um}{Native parameter (double); defaults come from the n4m manifest.}
@@ -803,11 +801,9 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{mode_k}{Native parameter (int); defaults come from the n4m manifest.}
 \item{moisture_content}{Native parameter (double); defaults come from the n4m manifest.}
 \item{moment_policy}{Native parameter (enum); defaults come from the n4m manifest.}
-\item{mst_tie_order}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{mstop}{Native parameter (int); defaults come from the n4m manifest.}
 \item{mult_high}{Native parameter (double); defaults come from the n4m manifest.}
 \item{mult_low}{Native parameter (double); defaults come from the n4m manifest.}
-\item{mutation_fitness}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{mutation_probability}{Native parameter (double); defaults come from the n4m manifest.}
 \item{n_bands}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_bands_hi}{Native parameter (int); defaults come from the n4m manifest.}
@@ -940,7 +936,6 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{regularization}{Native parameter (double); defaults come from the n4m manifest.}
 \item{regularizer}{Native parameter (double); defaults come from the n4m manifest.}
 \item{resampling}{Native parameter (enum); defaults come from the n4m manifest.}
-\item{residual_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{residual_scale}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{return_lineage}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{ridge}{Native parameter (double); defaults come from the n4m manifest.}
@@ -986,7 +981,6 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{small_support_fallback}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{smooth_half_window}{Native parameter (int); defaults come from the n4m manifest.}
 \item{snv}{Native parameter (bool); defaults come from the n4m manifest.}
-\item{solve_policy}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{solver}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{source_unit}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{sparsity_lambda}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1010,7 +1004,6 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{subset_expansion_factor}{Native parameter (int); defaults come from the n4m manifest.}
 \item{tail_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{taper}{Native parameter (bool); defaults come from the n4m manifest.}
-\item{target_deflation}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{target_unit}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{target_wavelengths}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{temp_high}{Native parameter (double); defaults come from the n4m manifest.}

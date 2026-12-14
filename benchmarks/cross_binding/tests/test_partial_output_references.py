@@ -73,9 +73,9 @@ def test_partial_output_reference(case):
             # the rounding residual. Check the identifiable column strictly.
             ref = case.reference()["outputs"]["directions"]
             native = case.native()["directions"]
-            assert ref.shape == (native.shape[0], k) and native.shape[1] == 1
+            assert ref.shape == (native.shape[0], k) and native.shape[1] == k
             first = ref[:, :1]
-            assert common.compare(first, common.sign_align(first, native))["within_budget"]
+            assert common.compare(first, common.sign_align(first, native[:, :1]))["within_budget"]
             pytest.xfail("continuum-jico-exhausted-ols")
         if case.scenario == "reflectance-40x60-seed21-k3-alpha0.9":
             ref = case.reference()["outputs"]["directions"]

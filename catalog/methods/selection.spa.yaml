@@ -144,10 +144,15 @@ estimator:
       type: "bool"
       default: true
       elided: true
+  internal:
+    - name: "null_projection"
+      type: "enum"
+      choices: "[skip, first_remaining]"
+      default: "skip"
   presets:
     - id: "auswahl_0_9"
       reference: "auswahl 0.9.0 SPA"
-      fixed: "[procedure=fixed_length_pls]"
+      fixed: "[procedure=fixed_length_pls, null_projection=first_remaining]"
       defaults: "[]"
 fq_name: "n4m.feature_selection.wrapper.spa"
 leaf: "spa"

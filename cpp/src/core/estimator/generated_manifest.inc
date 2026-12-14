@@ -913,9 +913,17 @@ const ParamSpec kParams_augmentation_splines_spline_curve_simplification[] = {
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_augmentation_splines_spline_curve_simplification_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, true, false},
 };
 const std::int64_t kDefault_augmentation_splines_spline_smoothing_seed[] = {0};
+const std::int64_t kDefault_augmentation_splines_spline_smoothing_preset[] = {0};
+const char* const kChoices_augmentation_splines_spline_smoothing_preset[] = {"none", "scipy_1_18_1"};
+const std::int64_t kDefault_augmentation_splines_spline_smoothing_knot_workspace[] = {0};
+const char* const kChoices_augmentation_splines_spline_smoothing_knot_workspace[] = {"continue_search", "full_search"};
 const ParamSpec kParams_augmentation_splines_spline_smoothing[] = {
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_augmentation_splines_spline_smoothing_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, true, false},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_augmentation_splines_spline_smoothing_preset, nullptr, 1, kNaN, kNaN, kChoices_augmentation_splines_spline_smoothing_preset, 2, false, false, true},
+    {"knot_workspace", N4M_METHOD_PARAM_ENUM, true, kDefault_augmentation_splines_spline_smoothing_knot_workspace, nullptr, 1, kNaN, kNaN, kChoices_augmentation_splines_spline_smoothing_knot_workspace, 2, false, false, true},
 };
+const PresetValue kPresetValues_augmentation_splines_spline_smoothing_0[] = {{2, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_augmentation_splines_spline_smoothing[] = {{"scipy_1_18_1", "SciPy 1.18.1 UnivariateSpline restarts with a fresh workspace when the initial knot budget fills", kPresetValues_augmentation_splines_spline_smoothing_0, 1}};
 const std::int64_t kDefault_augmentation_splines_spline_x_perturbations_spline_degree[] = {3};
 const double kDefault_augmentation_splines_spline_x_perturbations_perturbation_density[] = {0.05};
 const double kDefault_augmentation_splines_spline_x_perturbations_perturbation_range_min[] = {-0.1};
@@ -992,10 +1000,18 @@ const ParamSpec kParams_diagnostics_correlation_test[] = {
 };
 const std::int64_t kDefault_diagnostics_energy_distance_n_permutations[] = {999};
 const std::int64_t kDefault_diagnostics_energy_distance_seed[] = {0};
+const std::int64_t kDefault_diagnostics_energy_distance_preset[] = {0};
+const char* const kChoices_diagnostics_energy_distance_preset[] = {"none", "energy"};
+const std::int64_t kDefault_diagnostics_energy_distance_permutation_tail[] = {0};
+const char* const kChoices_diagnostics_energy_distance_permutation_tail[] = {"inclusive_tolerance", "strict"};
 const ParamSpec kParams_diagnostics_energy_distance[] = {
     {"n_permutations", N4M_METHOD_PARAM_INT, true, kDefault_diagnostics_energy_distance_n_permutations, nullptr, 1, 0.0, 1000000.0, nullptr, 0, false, false},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_diagnostics_energy_distance_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, true, false},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_diagnostics_energy_distance_preset, nullptr, 1, kNaN, kNaN, kChoices_diagnostics_energy_distance_preset, 2, false, false, true},
+    {"permutation_tail", N4M_METHOD_PARAM_ENUM, true, kDefault_diagnostics_energy_distance_permutation_tail, nullptr, 1, kNaN, kNaN, kChoices_diagnostics_energy_distance_permutation_tail, 2, false, false, true},
 };
+const PresetValue kPresetValues_diagnostics_energy_distance_0[] = {{3, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_diagnostics_energy_distance[] = {{"energy", "energy eqdist.etest", kPresetValues_diagnostics_energy_distance_0, 1}};
 const std::int64_t kDefault_diagnostics_factor_association_exact_categorical[] = {0};
 const std::int64_t kDefault_diagnostics_factor_association_exact_max_arrangements[] = {1000000};
 const ParamSpec kParams_diagnostics_factor_association_exact[] = {
@@ -1008,20 +1024,21 @@ const std::int64_t kDefault_diagnostics_hdbscan_selection_method[] = {0};
 const char* const kChoices_diagnostics_hdbscan_selection_method[] = {"eom", "leaf"};
 const std::int64_t kDefault_diagnostics_hdbscan_allow_single_cluster[] = {0};
 const std::int64_t kDefault_diagnostics_hdbscan_count_self[] = {1};
-const std::int64_t kDefault_diagnostics_hdbscan_mst_tie_order[] = {0};
 const std::int64_t kDefault_diagnostics_hdbscan_preset[] = {0};
 const char* const kChoices_diagnostics_hdbscan_preset[] = {"none", "hdbscan_generic"};
+const std::int64_t kDefault_diagnostics_hdbscan_mst_tie_order[] = {0};
+const char* const kChoices_diagnostics_hdbscan_mst_tie_order[] = {"native", "recorded"};
 const ParamSpec kParams_diagnostics_hdbscan[] = {
     {"min_cluster_size", N4M_METHOD_PARAM_INT, true, kDefault_diagnostics_hdbscan_min_cluster_size, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
     {"min_samples", N4M_METHOD_PARAM_INT, true, kDefault_diagnostics_hdbscan_min_samples, nullptr, 1, 1.0, kNaN, nullptr, 0, true, false},
     {"selection_method", N4M_METHOD_PARAM_ENUM, true, kDefault_diagnostics_hdbscan_selection_method, nullptr, 1, kNaN, kNaN, kChoices_diagnostics_hdbscan_selection_method, 2, false, false},
     {"allow_single_cluster", N4M_METHOD_PARAM_BOOL, true, kDefault_diagnostics_hdbscan_allow_single_cluster, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"count_self", N4M_METHOD_PARAM_BOOL, true, kDefault_diagnostics_hdbscan_count_self, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true},
-    {"mst_tie_order", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_diagnostics_hdbscan_mst_tie_order, nullptr, 0, kNaN, kNaN, nullptr, 0, false, false, true},
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_diagnostics_hdbscan_preset, nullptr, 1, kNaN, kNaN, kChoices_diagnostics_hdbscan_preset, 2, false, false, true},
+    {"mst_tie_order", N4M_METHOD_PARAM_ENUM, true, kDefault_diagnostics_hdbscan_mst_tie_order, nullptr, 1, kNaN, kNaN, kChoices_diagnostics_hdbscan_mst_tie_order, 2, false, false, true},
 };
-const PresetValue kPresetValues_diagnostics_hdbscan_0[] = {{4, INT64_C(0), 0.0, true}};
-const PresetSpec kPresets_diagnostics_hdbscan[] = {{"hdbscan_generic", "hdbscan.HDBSCAN 0.8.44 generic with runtime tie permutation", kPresetValues_diagnostics_hdbscan_0, 1}};
+const PresetValue kPresetValues_diagnostics_hdbscan_0[] = {{4, INT64_C(0), 0.0, true}, {6, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_diagnostics_hdbscan[] = {{"hdbscan_generic", "hdbscan.HDBSCAN 0.8.44 generic with runtime tie permutation", kPresetValues_diagnostics_hdbscan_0, 2}};
 const std::int64_t kDefault_diagnostics_linear_sum_assignment_maximize[] = {0};
 const ParamSpec kParams_diagnostics_linear_sum_assignment[] = {
     {"maximize", N4M_METHOD_PARAM_BOOL, true, kDefault_diagnostics_linear_sum_assignment_maximize, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
@@ -1302,6 +1319,8 @@ const double kDefault_filters_x_outlier_contamination[] = {0.1};
 const std::int64_t kDefault_filters_x_outlier_seed[] = {0};
 const std::int64_t kDefault_filters_x_outlier_n_estimators[] = {100};
 const std::int64_t kDefault_filters_x_outlier_max_samples[] = {256};
+const std::int64_t kDefault_filters_x_outlier_mcd_schedule[] = {0};
+const char* const kChoices_filters_x_outlier_mcd_schedule[] = {"paper", "partition_500", "refine_all"};
 const std::int64_t kDefault_filters_x_outlier_mcd_start[] = {0};
 const char* const kChoices_filters_x_outlier_mcd_start[] = {"elemental", "random_subset"};
 const std::int64_t kDefault_filters_x_outlier_mcd_h_rounding[] = {0};
@@ -1333,7 +1352,7 @@ const char* const kChoices_filters_x_outlier_lof_neighbourhood[] = {"k_distance"
 const std::int64_t kDefault_filters_x_outlier_lof_n_neighbors[] = {20};
 const double kDefault_filters_x_outlier_lof_density_offset[] = {0.0};
 const std::int64_t kDefault_filters_x_outlier_preset[] = {0};
-const char* const kChoices_filters_x_outlier_preset[] = {"none", "sklearn_1_9", "robustbase_0_99"};
+const char* const kChoices_filters_x_outlier_preset[] = {"none", "sklearn_1_9", "robustbase_0_99", "robustbase_0_99_det"};
 const ParamSpec kParams_filters_x_outlier[] = {
     {"method", N4M_METHOD_PARAM_ENUM, true, kDefault_filters_x_outlier_method, nullptr, 1, kNaN, kNaN, kChoices_filters_x_outlier_method, 6, false, false},
     {"threshold", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_filters_x_outlier_threshold, 1, kNaN, kNaN, nullptr, 0, false, false},
@@ -1342,6 +1361,7 @@ const ParamSpec kParams_filters_x_outlier[] = {
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_filters_x_outlier_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, true, false},
     {"n_estimators", N4M_METHOD_PARAM_INT, true, kDefault_filters_x_outlier_n_estimators, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"max_samples", N4M_METHOD_PARAM_INT, true, kDefault_filters_x_outlier_max_samples, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"mcd_schedule", N4M_METHOD_PARAM_ENUM, true, kDefault_filters_x_outlier_mcd_schedule, nullptr, 1, kNaN, kNaN, kChoices_filters_x_outlier_mcd_schedule, 3, false, false, true},
     {"mcd_start", N4M_METHOD_PARAM_ENUM, true, kDefault_filters_x_outlier_mcd_start, nullptr, 1, kNaN, kNaN, kChoices_filters_x_outlier_mcd_start, 2, false, false},
     {"mcd_h_rounding", N4M_METHOD_PARAM_ENUM, true, kDefault_filters_x_outlier_mcd_h_rounding, nullptr, 1, kNaN, kNaN, kChoices_filters_x_outlier_mcd_h_rounding, 2, false, false},
     {"mcd_raw_ddof", N4M_METHOD_PARAM_INT, true, kDefault_filters_x_outlier_mcd_raw_ddof, nullptr, 1, 0.0, 1.0, nullptr, 0, false, false},
@@ -1364,22 +1384,31 @@ const ParamSpec kParams_filters_x_outlier[] = {
     {"lof_neighbourhood", N4M_METHOD_PARAM_ENUM, true, kDefault_filters_x_outlier_lof_neighbourhood, nullptr, 1, kNaN, kNaN, kChoices_filters_x_outlier_lof_neighbourhood, 2, false, false, false, 0, UINT64_C(32)},
     {"lof_n_neighbors", N4M_METHOD_PARAM_INT, true, kDefault_filters_x_outlier_lof_n_neighbors, nullptr, 1, 1.0, 2147483647.0, nullptr, 0, false, false, false, 0, UINT64_C(32)},
     {"lof_density_offset", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_filters_x_outlier_lof_density_offset, 1, 0.0, kNaN, nullptr, 0, false, false, false, 0, UINT64_C(32)},
-    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_filters_x_outlier_preset, nullptr, 1, kNaN, kNaN, kChoices_filters_x_outlier_preset, 3, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_filters_x_outlier_preset, nullptr, 1, kNaN, kNaN, kChoices_filters_x_outlier_preset, 4, false, false, true},
 };
-const PresetValue kPresetValues_filters_x_outlier_0[] = {{7, INT64_C(1), 0.0, true}, {8, INT64_C(1), 0.0, true}, {10, INT64_C(1), 0.0, true}, {11, INT64_C(1), 0.0, true}, {12, INT64_C(1), 0.0, true}, {13, INT64_C(1), 0.0, true}, {14, INT64_C(0), 0.0, true}, {15, INT64_C(1), 0.0, true}, {20, INT64_C(30), 0.0, true}, {21, INT64_C(30), 0.0, true}, {26, INT64_C(1), 0.0, true}, {28, INT64_C(0), 1e-10, true}};
-const PresetValue kPresetValues_filters_x_outlier_1[] = {{9, INT64_C(1), 0.0, true}, {10, INT64_C(1), 0.0, true}, {11, INT64_C(1), 0.0, true}, {12, INT64_C(1), 0.0, true}, {13, INT64_C(1), 0.0, true}, {15, INT64_C(2), 0.0, true}, {25, INT64_C(1), 0.0, false}, {21, INT64_C(200), 0.0, false}};
-const PresetSpec kPresets_filters_x_outlier[] = {{"sklearn_1_9", "scikit-learn 1.9 MinCovDet / EllipticEnvelope / LocalOutlierFactor", kPresetValues_filters_x_outlier_0, 12}, {"robustbase_0_99", "robustbase 0.99 covMcd", kPresetValues_filters_x_outlier_1, 8}};
+const PresetValue kPresetValues_filters_x_outlier_0[] = {{7, INT64_C(1), 0.0, true}, {8, INT64_C(1), 0.0, true}, {9, INT64_C(1), 0.0, true}, {11, INT64_C(1), 0.0, true}, {12, INT64_C(1), 0.0, true}, {13, INT64_C(1), 0.0, true}, {14, INT64_C(1), 0.0, true}, {15, INT64_C(0), 0.0, true}, {16, INT64_C(1), 0.0, true}, {21, INT64_C(30), 0.0, true}, {22, INT64_C(30), 0.0, true}, {27, INT64_C(1), 0.0, true}, {29, INT64_C(0), 1e-10, true}};
+const PresetValue kPresetValues_filters_x_outlier_1[] = {{10, INT64_C(1), 0.0, true}, {11, INT64_C(1), 0.0, true}, {12, INT64_C(1), 0.0, true}, {13, INT64_C(1), 0.0, true}, {14, INT64_C(1), 0.0, true}, {16, INT64_C(2), 0.0, true}, {26, INT64_C(1), 0.0, false}, {22, INT64_C(200), 0.0, false}};
+const PresetValue kPresetValues_filters_x_outlier_2[] = {{7, INT64_C(2), 0.0, true}, {17, INT64_C(1), 0.0, true}, {10, INT64_C(1), 0.0, true}, {11, INT64_C(1), 0.0, true}, {12, INT64_C(1), 0.0, true}, {13, INT64_C(1), 0.0, true}, {14, INT64_C(1), 0.0, true}, {16, INT64_C(2), 0.0, true}, {26, INT64_C(1), 0.0, false}, {22, INT64_C(200), 0.0, false}};
+const PresetSpec kPresets_filters_x_outlier[] = {{"sklearn_1_9", "scikit-learn 1.9 MinCovDet / EllipticEnvelope / LocalOutlierFactor", kPresetValues_filters_x_outlier_0, 13}, {"robustbase_0_99", "robustbase 0.99 covMcd", kPresetValues_filters_x_outlier_1, 8}, {"robustbase_0_99_det", "robustbase 0.99 covMcd with recorded DetMCD initHsets", kPresetValues_filters_x_outlier_2, 10}};
 const std::int64_t kDefault_filters_y_outlier_method[] = {0};
 const char* const kChoices_filters_y_outlier_method[] = {"iqr", "zscore", "percentile", "mad"};
 const double kDefault_filters_y_outlier_threshold[] = {1.5};
 const double kDefault_filters_y_outlier_lower_percentile[] = {1.0};
 const double kDefault_filters_y_outlier_upper_percentile[] = {99.0};
+const std::int64_t kDefault_filters_y_outlier_preset[] = {0};
+const char* const kChoices_filters_y_outlier_preset[] = {"none", "feature_engine_1_9"};
+const std::int64_t kDefault_filters_y_outlier_constant_span[] = {0};
+const char* const kChoices_filters_y_outlier_constant_span[] = {"retain", "refuse"};
 const ParamSpec kParams_filters_y_outlier[] = {
     {"method", N4M_METHOD_PARAM_ENUM, true, kDefault_filters_y_outlier_method, nullptr, 1, kNaN, kNaN, kChoices_filters_y_outlier_method, 4, false, false},
     {"threshold", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_filters_y_outlier_threshold, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"lower_percentile", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_filters_y_outlier_lower_percentile, 1, 0.0, 100.0, nullptr, 0, false, false},
     {"upper_percentile", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_filters_y_outlier_upper_percentile, 1, 0.0, 100.0, nullptr, 0, false, false},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_filters_y_outlier_preset, nullptr, 1, kNaN, kNaN, kChoices_filters_y_outlier_preset, 2, false, false, true},
+    {"constant_span", N4M_METHOD_PARAM_ENUM, true, kDefault_filters_y_outlier_constant_span, nullptr, 1, kNaN, kNaN, kChoices_filters_y_outlier_constant_span, 2, false, false, true},
 };
+const PresetValue kPresetValues_filters_y_outlier_0[] = {{5, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_filters_y_outlier[] = {{"feature_engine_1_9", "feature-engine 1.9.4 OutlierTrimmer rejects a zero fitted span", kPresetValues_filters_y_outlier_0, 1}};
 const std::int64_t kDefault_model_selection_ranking_method[] = {0};
 const char* const kChoices_model_selection_ranking_method[] = {"average_rank", "elo", "bradley_terry", "trueskill_1v1", "weng_lin_bradley_terry"};
 const std::int64_t kDefault_model_selection_ranking_higher_is_better[] = {0};
@@ -1521,15 +1550,31 @@ const std::int64_t kDefault_models_multiblock_mb_pls_block_weighting[] = {0};
 const char* const kChoices_models_multiblock_mb_pls_block_weighting[] = {"sqrt_width", "none", "sum_squares", "uniform_inertia"};
 const std::int64_t kDefault_models_multiblock_mb_pls_solver[] = {0};
 const char* const kChoices_models_multiblock_mb_pls_solver[] = {"nipals", "simpls"};
+const std::int64_t kDefault_models_multiblock_mb_pls_preset[] = {0};
+const char* const kChoices_models_multiblock_mb_pls_preset[] = {"none", "multiblock_0_8_10"};
+const std::int64_t kDefault_models_multiblock_mb_pls_query_scope[] = {0};
+const char* const kChoices_models_multiblock_mb_pls_query_scope[] = {"calibration", "query"};
 const ParamSpec kParams_models_multiblock_mb_pls[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_multiblock_mb_pls_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"block_weighting", N4M_METHOD_PARAM_ENUM, true, kDefault_models_multiblock_mb_pls_block_weighting, nullptr, 1, kNaN, kNaN, kChoices_models_multiblock_mb_pls_block_weighting, 4, false, false, true},
     {"solver", N4M_METHOD_PARAM_ENUM, true, kDefault_models_multiblock_mb_pls_solver, nullptr, 1, kNaN, kNaN, kChoices_models_multiblock_mb_pls_solver, 2, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_models_multiblock_mb_pls_preset, nullptr, 1, kNaN, kNaN, kChoices_models_multiblock_mb_pls_preset, 2, false, false, true},
+    {"query_scope", N4M_METHOD_PARAM_ENUM, true, kDefault_models_multiblock_mb_pls_query_scope, nullptr, 1, kNaN, kNaN, kChoices_models_multiblock_mb_pls_query_scope, 2, false, false, true},
 };
+const PresetValue kPresetValues_models_multiblock_mb_pls_0[] = {{4, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_models_multiblock_mb_pls[] = {{"multiblock_0_8_10", "multiblock 0.8.10 predict.mbpls with independent query centering and square root block widths", kPresetValues_models_multiblock_mb_pls_0, 1}};
 const std::int64_t kDefault_models_multiblock_mb_pls_standardized_simpls_n_components[] = {2};
+const std::int64_t kDefault_models_multiblock_mb_pls_standardized_simpls_preset[] = {0};
+const char* const kChoices_models_multiblock_mb_pls_standardized_simpls_preset[] = {"none", "multiblock_0_8_10"};
+const std::int64_t kDefault_models_multiblock_mb_pls_standardized_simpls_query_scope[] = {0};
+const char* const kChoices_models_multiblock_mb_pls_standardized_simpls_query_scope[] = {"calibration", "query_standardized"};
 const ParamSpec kParams_models_multiblock_mb_pls_standardized_simpls[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_multiblock_mb_pls_standardized_simpls_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_models_multiblock_mb_pls_standardized_simpls_preset, nullptr, 1, kNaN, kNaN, kChoices_models_multiblock_mb_pls_standardized_simpls_preset, 2, false, false, true},
+    {"query_scope", N4M_METHOD_PARAM_ENUM, true, kDefault_models_multiblock_mb_pls_standardized_simpls_query_scope, nullptr, 1, kNaN, kNaN, kChoices_models_multiblock_mb_pls_standardized_simpls_query_scope, 2, false, false, true},
 };
+const PresetValue kPresetValues_models_multiblock_mb_pls_standardized_simpls_0[] = {{2, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_models_multiblock_mb_pls_standardized_simpls[] = {{"multiblock_0_8_10", "multiblock 0.8.10 predict.mbpls with independent query centering and scaling", kPresetValues_models_multiblock_mb_pls_standardized_simpls_0, 1}};
 const std::int64_t kDefault_models_multiblock_mir_pls_n_components[] = {2};
 const ParamSpec kParams_models_multiblock_mir_pls[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_multiblock_mir_pls_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
@@ -1550,13 +1595,29 @@ const ParamSpec kParams_models_multiblock_on_pls[] = {
 const std::int64_t kDefault_models_multiblock_rosa_n_components[] = {2};
 const std::int64_t kDefault_models_multiblock_rosa_weight_rule[] = {0};
 const char* const kChoices_models_multiblock_rosa_weight_rule[] = {"canonical", "pls2"};
+const std::int64_t kDefault_models_multiblock_rosa_preset[] = {0};
+const char* const kChoices_models_multiblock_rosa_preset[] = {"none", "multiblock_0_8_10"};
+const std::int64_t kDefault_models_multiblock_rosa_response_means[] = {0};
+const char* const kChoices_models_multiblock_rosa_response_means[] = {"column", "recycled"};
 const ParamSpec kParams_models_multiblock_rosa[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_multiblock_rosa_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"weight_rule", N4M_METHOD_PARAM_ENUM, true, kDefault_models_multiblock_rosa_weight_rule, nullptr, 1, kNaN, kNaN, kChoices_models_multiblock_rosa_weight_rule, 2, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_models_multiblock_rosa_preset, nullptr, 1, kNaN, kNaN, kChoices_models_multiblock_rosa_preset, 2, false, false, true},
+    {"response_means", N4M_METHOD_PARAM_ENUM, true, kDefault_models_multiblock_rosa_response_means, nullptr, 1, kNaN, kNaN, kChoices_models_multiblock_rosa_response_means, 2, false, false, true},
 };
+const PresetValue kPresetValues_models_multiblock_rosa_0[] = {{3, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_models_multiblock_rosa[] = {{"multiblock_0_8_10", "multiblock 0.8.10 rosa.fit repeats response means in column-major order", kPresetValues_models_multiblock_rosa_0, 1}};
+const std::int64_t kDefault_models_multiblock_so_pls_preset[] = {0};
+const char* const kChoices_models_multiblock_so_pls_preset[] = {"none", "multiblock_0_8_10"};
+const std::int64_t kDefault_models_multiblock_so_pls_prediction_basis[] = {0};
+const char* const kChoices_models_multiblock_so_pls_prediction_basis[] = {"sequential", "pooled"};
 const ParamSpec kParams_models_multiblock_so_pls[] = {
     {"n_components_per_block", N4M_METHOD_PARAM_INT_ARRAY, false, nullptr, nullptr, 0, 0.0, kNaN, nullptr, 0, false, false},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_models_multiblock_so_pls_preset, nullptr, 1, kNaN, kNaN, kChoices_models_multiblock_so_pls_preset, 2, false, false, true},
+    {"prediction_basis", N4M_METHOD_PARAM_ENUM, true, kDefault_models_multiblock_so_pls_prediction_basis, nullptr, 1, kNaN, kNaN, kChoices_models_multiblock_so_pls_prediction_basis, 2, false, false, true},
 };
+const PresetValue kPresetValues_models_multiblock_so_pls_0[] = {{2, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_models_multiblock_so_pls[] = {{"multiblock_0_8_10", "multiblock 0.8.10 predict.sopls pools active block cross-products for every component", kPresetValues_models_multiblock_so_pls_0, 1}};
 const std::int64_t kDefault_models_neural_multibranch_regressor_branch_kinds[] = {0};
 const std::int64_t kDefault_models_neural_multibranch_regressor_branch_shapes[] = {0};
 const std::int64_t kDefault_models_neural_multibranch_regressor_filters[] = {4};
@@ -1678,14 +1739,17 @@ const std::int64_t kDefault_models_regularized_continuum_regression_root_stop[] 
 const char* const kChoices_models_regularized_continuum_regression_root_stop[] = {"roundoff", "tolerance"};
 const std::int64_t kDefault_models_regularized_continuum_regression_preset[] = {0};
 const char* const kChoices_models_regularized_continuum_regression_preset[] = {"none", "jico_0_1"};
+const std::int64_t kDefault_models_regularized_continuum_regression_direction_stop[] = {0};
+const char* const kChoices_models_regularized_continuum_regression_direction_stop[] = {"identified", "nonzero"};
 const ParamSpec kParams_models_regularized_continuum_regression[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_regularized_continuum_regression_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"alpha", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_regularized_continuum_regression_alpha, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"root_stop", N4M_METHOD_PARAM_ENUM, true, kDefault_models_regularized_continuum_regression_root_stop, nullptr, 1, kNaN, kNaN, kChoices_models_regularized_continuum_regression_root_stop, 2, false, false, true},
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_models_regularized_continuum_regression_preset, nullptr, 1, kNaN, kNaN, kChoices_models_regularized_continuum_regression_preset, 2, false, false, true},
+    {"direction_stop", N4M_METHOD_PARAM_ENUM, true, kDefault_models_regularized_continuum_regression_direction_stop, nullptr, 1, kNaN, kNaN, kChoices_models_regularized_continuum_regression_direction_stop, 2, false, false, true},
 };
-const PresetValue kPresetValues_models_regularized_continuum_regression_0[] = {{2, INT64_C(1), 0.0, true}};
-const PresetSpec kPresets_models_regularized_continuum_regression[] = {{"jico_0_1", "JICO 0.1 continuum (nleqslv Newton, ftol=xtol=1e-8, 150 iterations)", kPresetValues_models_regularized_continuum_regression_0, 1}};
+const PresetValue kPresetValues_models_regularized_continuum_regression_0[] = {{2, INT64_C(1), 0.0, true}, {4, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_models_regularized_continuum_regression[] = {{"jico_0_1", "JICO 0.1 continuum (nleqslv Newton, ftol=xtol=1e-8, 150 iterations)", kPresetValues_models_regularized_continuum_regression_0, 2}};
 const double kDefault_models_regularized_ridge_alpha[] = {1.0};
 const std::int64_t kDefault_models_regularized_ridge_center_x[] = {1};
 const std::int64_t kDefault_models_regularized_ridge_scale_x[] = {1};
@@ -1791,17 +1855,17 @@ const ParamSpec kParams_models_sparse_sparse_simpls[] = {
 };
 const std::int64_t kDefault_models_specialized_ecr_n_components[] = {2};
 const double kDefault_models_specialized_ecr_alpha[] = {0.5};
-const std::int64_t kDefault_models_specialized_ecr_eigenvector_stop[] = {0};
-const char* const kChoices_models_specialized_ecr_eigenvector_stop[] = {"certified", "relative_change"};
 const std::int64_t kDefault_models_specialized_ecr_preset[] = {0};
 const char* const kChoices_models_specialized_ecr_preset[] = {"none", "libpls_1_95"};
+const std::int64_t kDefault_models_specialized_ecr_eigenvector_stop[] = {0};
+const char* const kChoices_models_specialized_ecr_eigenvector_stop[] = {"certified", "relative_change"};
 const ParamSpec kParams_models_specialized_ecr[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_specialized_ecr_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"alpha", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_specialized_ecr_alpha, 1, 0.0, 1.0, nullptr, 0, false, false},
-    {"eigenvector_stop", N4M_METHOD_PARAM_ENUM, true, kDefault_models_specialized_ecr_eigenvector_stop, nullptr, 1, kNaN, kNaN, kChoices_models_specialized_ecr_eigenvector_stop, 2, false, false, true},
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_models_specialized_ecr_preset, nullptr, 1, kNaN, kNaN, kChoices_models_specialized_ecr_preset, 2, false, false, true},
+    {"eigenvector_stop", N4M_METHOD_PARAM_ENUM, true, kDefault_models_specialized_ecr_eigenvector_stop, nullptr, 1, kNaN, kNaN, kChoices_models_specialized_ecr_eigenvector_stop, 2, false, false, true},
 };
-const PresetValue kPresetValues_models_specialized_ecr_0[] = {{2, INT64_C(1), 0.0, true}};
+const PresetValue kPresetValues_models_specialized_ecr_0[] = {{3, INT64_C(1), 0.0, true}};
 const PresetSpec kPresets_models_specialized_ecr[] = {{"libpls_1_95", "libPLS 1.95 ecr (powermethod relative eigenvector change)", kPresetValues_models_specialized_ecr_0, 1}};
 const std::int64_t kDefault_models_specialized_gpr_pls_n_components[] = {2};
 const double kDefault_models_specialized_gpr_pls_length_scale[] = {1.0};
@@ -1847,20 +1911,20 @@ const ParamSpec kParams_models_specialized_tensor_pls[] = {
 };
 const std::int64_t kDefault_models_transfer_di_pls_n_components[] = {2};
 const double kDefault_models_transfer_di_pls_di_lambda[] = {1.0};
-const std::int64_t kDefault_models_transfer_di_pls_target_deflation[] = {0};
-const char* const kChoices_models_transfer_di_pls_target_deflation[] = {"nonzero_score", "nonzero_sum"};
 const std::int64_t kDefault_models_transfer_di_pls_preset[] = {0};
 const char* const kChoices_models_transfer_di_pls_preset[] = {"none", "diplslib_2_5"};
+const std::int64_t kDefault_models_transfer_di_pls_target_deflation[] = {0};
+const char* const kChoices_models_transfer_di_pls_target_deflation[] = {"nonzero_score", "nonzero_sum"};
 const ParamSpec kParams_models_transfer_di_pls[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_transfer_di_pls_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"di_lambda", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_transfer_di_pls_di_lambda, 1, 0.0, kNaN, nullptr, 0, false, false},
-    {"target_deflation", N4M_METHOD_PARAM_ENUM, true, kDefault_models_transfer_di_pls_target_deflation, nullptr, 1, kNaN, kNaN, kChoices_models_transfer_di_pls_target_deflation, 2, false, false, true},
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_models_transfer_di_pls_preset, nullptr, 1, kNaN, kNaN, kChoices_models_transfer_di_pls_preset, 2, false, false, true},
+    {"target_deflation", N4M_METHOD_PARAM_ENUM, true, kDefault_models_transfer_di_pls_target_deflation, nullptr, 1, kNaN, kNaN, kChoices_models_transfer_di_pls_target_deflation, 2, false, false, true},
 };
 const AlignmentRule kAlign_models_transfer_di_pls[] = {
     {1, -1, UINT64_C(0)},
 };
-const PresetValue kPresetValues_models_transfer_di_pls_0[] = {{2, INT64_C(1), 0.0, true}};
+const PresetValue kPresetValues_models_transfer_di_pls_0[] = {{3, INT64_C(1), 0.0, true}};
 const PresetSpec kPresets_models_transfer_di_pls[] = {{"diplslib_2_5", "diPLSlib 2.5.0 DIPLS with a single target matrix", kPresetValues_models_transfer_di_pls_0, 1}};
 const std::int64_t kDefault_models_transfer_ds_fit_intercept[] = {0};
 const std::int64_t kDefault_models_transfer_ds_n_components[] = {0};
@@ -1919,20 +1983,20 @@ const std::int64_t kDefault_preprocessing_alignment_icoshift_align_tail_mode[] =
 const char* const kChoices_preprocessing_alignment_icoshift_align_tail_mode[] = {"align", "keep_last"};
 const std::int64_t kDefault_preprocessing_alignment_icoshift_align_lag_bounds[] = {0};
 const char* const kChoices_preprocessing_alignment_icoshift_align_lag_bounds[] = {"manual", "half_interval"};
-const std::int64_t kDefault_preprocessing_alignment_icoshift_align_correlation_peak[] = {0};
-const char* const kChoices_preprocessing_alignment_icoshift_align_correlation_peak[] = {"signed", "magnitude_full_intervals"};
 const std::int64_t kDefault_preprocessing_alignment_icoshift_align_preset[] = {0};
 const char* const kChoices_preprocessing_alignment_icoshift_align_preset[] = {"none", "icoshift_octave"};
+const std::int64_t kDefault_preprocessing_alignment_icoshift_align_correlation_peak[] = {0};
+const char* const kChoices_preprocessing_alignment_icoshift_align_correlation_peak[] = {"signed", "magnitude_full_intervals"};
 const ParamSpec kParams_preprocessing_alignment_icoshift_align[] = {
     {"reference", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_preprocessing_alignment_icoshift_align_reference, 0, kNaN, kNaN, nullptr, 0, false, false},
     {"interval_size", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_alignment_icoshift_align_interval_size, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"max_shift", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_alignment_icoshift_align_max_shift, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"tail_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_alignment_icoshift_align_tail_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_alignment_icoshift_align_tail_mode, 2, false, false, true},
     {"lag_bounds", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_alignment_icoshift_align_lag_bounds, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_alignment_icoshift_align_lag_bounds, 2, false, false, true},
-    {"correlation_peak", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_alignment_icoshift_align_correlation_peak, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_alignment_icoshift_align_correlation_peak, 2, false, false, true},
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_alignment_icoshift_align_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_alignment_icoshift_align_preset, 2, false, false, true},
+    {"correlation_peak", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_alignment_icoshift_align_correlation_peak, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_alignment_icoshift_align_correlation_peak, 2, false, false, true},
 };
-const PresetValue kPresetValues_preprocessing_alignment_icoshift_align_0[] = {{5, INT64_C(1), 0.0, true}};
+const PresetValue kPresetValues_preprocessing_alignment_icoshift_align_0[] = {{6, INT64_C(1), 0.0, true}};
 const PresetSpec kPresets_preprocessing_alignment_icoshift_align[] = {{"icoshift_octave", "icoshift 3.0 with complex inverse FFT under GNU Octave", kPresetValues_preprocessing_alignment_icoshift_align_0, 1}};
 const double kDefault_preprocessing_alignment_xcorr_align_reference[] = {0};
 const std::int64_t kDefault_preprocessing_alignment_xcorr_align_max_shift[] = {5};
@@ -1948,12 +2012,12 @@ const double kDefault_preprocessing_baselines_airpls_edge_weight[] = {0.05};
 const std::int64_t kDefault_preprocessing_baselines_airpls_endpoint_mode[] = {0};
 const char* const kChoices_preprocessing_baselines_airpls_endpoint_mode[] = {"edge_window", "adaptive_endpoints"};
 const std::int64_t kDefault_preprocessing_baselines_airpls_difference_order[] = {2};
+const std::int64_t kDefault_preprocessing_baselines_airpls_preset[] = {0};
+const char* const kChoices_preprocessing_baselines_airpls_preset[] = {"none", "authors_m", "authors_r"};
 const std::int64_t kDefault_preprocessing_baselines_airpls_residual_mode[] = {0};
 const char* const kChoices_preprocessing_baselines_airpls_residual_mode[] = {"normal_equation", "subtraction"};
 const std::int64_t kDefault_preprocessing_baselines_airpls_solve_policy[] = {0};
 const char* const kChoices_preprocessing_baselines_airpls_solve_policy[] = {"structural_rank", "cholesky_pivots"};
-const std::int64_t kDefault_preprocessing_baselines_airpls_preset[] = {0};
-const char* const kChoices_preprocessing_baselines_airpls_preset[] = {"none", "authors_m", "authors_r"};
 const ParamSpec kParams_preprocessing_baselines_airpls[] = {
     {"lam", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_baselines_airpls_lam, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"max_iter", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_baselines_airpls_max_iter, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
@@ -1962,11 +2026,11 @@ const ParamSpec kParams_preprocessing_baselines_airpls[] = {
     {"edge_weight", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_baselines_airpls_edge_weight, 1, 0.0, kNaN, nullptr, 0, false, false, false, 5, UINT64_C(1)},
     {"endpoint_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_baselines_airpls_endpoint_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_baselines_airpls_endpoint_mode, 2, false, false, true},
     {"difference_order", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_baselines_airpls_difference_order, nullptr, 1, 1.0, 2.0, nullptr, 0, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_baselines_airpls_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_baselines_airpls_preset, 3, false, false, true},
     {"residual_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_baselines_airpls_residual_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_baselines_airpls_residual_mode, 2, false, false, true},
     {"solve_policy", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_baselines_airpls_solve_policy, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_baselines_airpls_solve_policy, 2, false, false, true},
-    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_baselines_airpls_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_baselines_airpls_preset, 3, false, false, true},
 };
-const PresetValue kPresetValues_preprocessing_baselines_airpls_0[] = {{7, INT64_C(1), 0.0, true}, {8, INT64_C(1), 0.0, true}};
+const PresetValue kPresetValues_preprocessing_baselines_airpls_0[] = {{8, INT64_C(1), 0.0, true}, {9, INT64_C(1), 0.0, true}};
 const PresetValue kPresetValues_preprocessing_baselines_airpls_1[] = {{5, INT64_C(1), 0.0, true}, {6, INT64_C(1), 0.0, false}};
 const PresetSpec kPresets_preprocessing_baselines_airpls[] = {{"authors_m", "Authors' airPLS.m 3.0.0, residual subtraction and chol acceptance", kPresetValues_preprocessing_baselines_airpls_0, 2}, {"authors_r", "Authors’ airPLS.R 3.0.0 (Zhang 2010)", kPresetValues_preprocessing_baselines_airpls_1, 2}};
 const double kDefault_preprocessing_baselines_arpls_lam[] = {100000.0};
@@ -2293,6 +2357,8 @@ const char* const kChoices_preprocessing_scatter_local_snv_window_edges[] = {"pa
 const std::int64_t kDefault_preprocessing_scatter_local_snv_ddof[] = {0};
 const std::int64_t kDefault_preprocessing_scatter_local_snv_preset[] = {0};
 const char* const kChoices_preprocessing_scatter_local_snv_preset[] = {"none", "psnv"};
+const std::int64_t kDefault_preprocessing_scatter_local_snv_zero_spread[] = {0};
+const char* const kChoices_preprocessing_scatter_local_snv_zero_spread[] = {"zero", "nan"};
 const ParamSpec kParams_preprocessing_scatter_local_snv[] = {
     {"window", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_scatter_local_snv_window, nullptr, 1, 3.0, kNaN, nullptr, 0, false, false},
     {"pad_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_local_snv_pad_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_local_snv_pad_mode, 3, false, false, false, 3, UINT64_C(1)},
@@ -2300,9 +2366,10 @@ const ParamSpec kParams_preprocessing_scatter_local_snv[] = {
     {"window_edges", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_local_snv_window_edges, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_local_snv_window_edges, 2, false, false, true},
     {"ddof", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_scatter_local_snv_ddof, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false, true},
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_local_snv_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_local_snv_preset, 2, false, false, true},
+    {"zero_spread", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_local_snv_zero_spread, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_local_snv_zero_spread, 2, false, false, true},
 };
-const PresetValue kPresetValues_preprocessing_scatter_local_snv_0[] = {{3, INT64_C(1), 0.0, true}, {4, INT64_C(1), 0.0, true}};
-const PresetSpec kPresets_preprocessing_scatter_local_snv[] = {{"psnv", "PSNV::psnv (R, method simple) and psnv.m (Octave)", kPresetValues_preprocessing_scatter_local_snv_0, 2}};
+const PresetValue kPresetValues_preprocessing_scatter_local_snv_0[] = {{3, INT64_C(1), 0.0, true}, {4, INT64_C(1), 0.0, true}, {6, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_preprocessing_scatter_local_snv[] = {{"psnv", "PSNV::psnv (R, method simple) and psnv.m (Octave)", kPresetValues_preprocessing_scatter_local_snv_0, 3}};
 const std::int64_t kDefault_preprocessing_scatter_localized_msc_window_size[] = {32};
 const double kDefault_preprocessing_scatter_localized_msc_reference[] = {0};
 const double kDefault_preprocessing_scatter_localized_msc_eps[] = {1e-12};
@@ -2354,7 +2421,9 @@ const char* const kChoices_preprocessing_scatter_robust_snv_nan_policy[] = {"pro
 const std::int64_t kDefault_preprocessing_scatter_robust_snv_nonfinite_output[] = {0};
 const char* const kChoices_preprocessing_scatter_robust_snv_nonfinite_output[] = {"keep", "zero"};
 const std::int64_t kDefault_preprocessing_scatter_robust_snv_preset[] = {0};
-const char* const kChoices_preprocessing_scatter_robust_snv_preset[] = {"none", "mioxpektron"};
+const char* const kChoices_preprocessing_scatter_robust_snv_preset[] = {"none", "mioxpektron", "desctools"};
+const std::int64_t kDefault_preprocessing_scatter_robust_snv_mad_denominator[] = {0};
+const char* const kChoices_preprocessing_scatter_robust_snv_mad_denominator[] = {"guarded", "literal"};
 const ParamSpec kParams_preprocessing_scatter_robust_snv[] = {
     {"with_center", N4M_METHOD_PARAM_BOOL, true, kDefault_preprocessing_scatter_robust_snv_with_center, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
     {"with_scale", N4M_METHOD_PARAM_BOOL, true, kDefault_preprocessing_scatter_robust_snv_with_scale, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
@@ -2362,10 +2431,12 @@ const ParamSpec kParams_preprocessing_scatter_robust_snv[] = {
     {"zero_spread", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_robust_snv_zero_spread, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_robust_snv_zero_spread, 2, false, false, true},
     {"nan_policy", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_robust_snv_nan_policy, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_robust_snv_nan_policy, 2, false, false, true},
     {"nonfinite_output", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_robust_snv_nonfinite_output, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_robust_snv_nonfinite_output, 2, false, false, true},
-    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_robust_snv_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_robust_snv_preset, 2, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_robust_snv_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_robust_snv_preset, 3, false, false, true},
+    {"mad_denominator", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_robust_snv_mad_denominator, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_robust_snv_mad_denominator, 2, false, false, true},
 };
 const PresetValue kPresetValues_preprocessing_scatter_robust_snv_0[] = {{3, INT64_C(1), 0.0, true}, {4, INT64_C(1), 0.0, true}, {5, INT64_C(1), 0.0, true}};
-const PresetSpec kPresets_preprocessing_scatter_robust_snv[] = {{"mioxpektron", "mioXpektron 0.0.4 robust SNV", kPresetValues_preprocessing_scatter_robust_snv_0, 3}};
+const PresetValue kPresetValues_preprocessing_scatter_robust_snv_1[] = {{7, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_preprocessing_scatter_robust_snv[] = {{"mioxpektron", "mioXpektron 0.0.4 robust SNV", kPresetValues_preprocessing_scatter_robust_snv_0, 3}, {"desctools", "DescTools median/MAD formula (zero denominator retained)", kPresetValues_preprocessing_scatter_robust_snv_1, 1}};
 const std::int64_t kDefault_preprocessing_scatter_snv_with_mean[] = {1};
 const std::int64_t kDefault_preprocessing_scatter_snv_with_std[] = {1};
 const std::int64_t kDefault_preprocessing_scatter_snv_ddof[] = {0};
@@ -2393,7 +2464,11 @@ const char* const kChoices_preprocessing_scatter_vsn_polynomial_correction[] = {
 const std::int64_t kDefault_preprocessing_scatter_vsn_seed[] = {0};
 const double kDefault_preprocessing_scatter_vsn_reference[] = {0};
 const std::int64_t kDefault_preprocessing_scatter_vsn_preset[] = {0};
-const char* const kChoices_preprocessing_scatter_vsn_preset[] = {"none", "matlab"};
+const char* const kChoices_preprocessing_scatter_vsn_preset[] = {"none", "matlab", "matlab_prompt", "nirapi_1_0", "nirapi_1_0_integer"};
+const std::int64_t kDefault_preprocessing_scatter_vsn_normalization[] = {0};
+const char* const kChoices_preprocessing_scatter_vsn_normalization[] = {"spectral", "matrix_reduction", "sampled_pair", "sampled_pair_integer"};
+const std::int64_t kDefault_preprocessing_scatter_vsn_grid_selection[] = {0};
+const char* const kChoices_preprocessing_scatter_vsn_grid_selection[] = {"maximum", "prompted"};
 const ParamSpec kParams_preprocessing_scatter_vsn[] = {
     {"n_parameters", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_scatter_vsn_n_parameters, nullptr, 1, 0.0, 5.0, nullptr, 0, false, false},
     {"n_pairs", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_scatter_vsn_n_pairs, nullptr, 1, 0.0, 2147483647.0, nullptr, 0, false, false},
@@ -2406,10 +2481,15 @@ const ParamSpec kParams_preprocessing_scatter_vsn[] = {
     {"polynomial_correction", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_vsn_polynomial_correction, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_vsn_polynomial_correction, 2, false, false},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_scatter_vsn_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"reference", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_preprocessing_scatter_vsn_reference, 0, kNaN, kNaN, nullptr, 0, false, false, false, 8, UINT64_C(1)},
-    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_vsn_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_vsn_preset, 2, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_vsn_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_vsn_preset, 5, false, false, true},
+    {"normalization", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_vsn_normalization, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_vsn_normalization, 4, false, false, true},
+    {"grid_selection", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_vsn_grid_selection, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_vsn_grid_selection, 2, false, false, true},
 };
-const PresetValue kPresetValues_preprocessing_scatter_vsn_0[] = {{6, INT64_C(1), 0.0, true}, {7, INT64_C(1), 0.0, true}, {8, INT64_C(1), 0.0, true}};
-const PresetSpec kPresets_preprocessing_scatter_vsn[] = {{"matlab", "Rabatel et al. MBA-GUI VSN MATLAB code (SHA-256 2b9a2dbf). For automatic order and tolerance also pass weight_power=2.", kPresetValues_preprocessing_scatter_vsn_0, 3}};
+const PresetValue kPresetValues_preprocessing_scatter_vsn_0[] = {{6, INT64_C(1), 0.0, true}, {7, INT64_C(1), 0.0, true}, {8, INT64_C(1), 0.0, true}, {12, INT64_C(1), 0.0, true}};
+const PresetValue kPresetValues_preprocessing_scatter_vsn_1[] = {{6, INT64_C(1), 0.0, true}, {7, INT64_C(1), 0.0, true}, {8, INT64_C(1), 0.0, true}, {12, INT64_C(1), 0.0, true}, {13, INT64_C(1), 0.0, true}, {4, INT64_C(0), 2.0, true}};
+const PresetValue kPresetValues_preprocessing_scatter_vsn_2[] = {{12, INT64_C(2), 0.0, true}, {1, INT64_C(100), 0.0, false}, {2, INT64_C(100), 0.0, false}, {3, INT64_C(0), 1e-05, false}};
+const PresetValue kPresetValues_preprocessing_scatter_vsn_3[] = {{12, INT64_C(3), 0.0, true}, {1, INT64_C(100), 0.0, false}, {2, INT64_C(100), 0.0, false}, {3, INT64_C(0), 1e-05, false}};
+const PresetSpec kPresets_preprocessing_scatter_vsn[] = {{"matlab", "Rabatel et al. MBA-GUI VSN MATLAB code (SHA-256 2b9a2dbf). For automatic order and tolerance also pass weight_power=2.", kPresetValues_preprocessing_scatter_vsn_0, 4}, {"matlab_prompt", "MBA-GUI 2b9a2dbf with recorded answers to both prompts after grid search", kPresetValues_preprocessing_scatter_vsn_1, 6}, {"nirapi_1_0", "nirapi 1.0.0 VSN, two wavelengths, mean of products and population SD", kPresetValues_preprocessing_scatter_vsn_2, 4}, {"nirapi_1_0_integer", "nirapi 1.0.0 VSN, two wavelengths, mean of products and population SD with integer storage", kPresetValues_preprocessing_scatter_vsn_3, 4}};
 const double kDefault_preprocessing_scatter_weighted_snv_weights[] = {0};
 const std::int64_t kDefault_preprocessing_scatter_weighted_snv_ddof[] = {0};
 const double kDefault_preprocessing_scatter_weighted_snv_eps[] = {1e-12};
@@ -2542,6 +2622,8 @@ const double kDefault_preprocessing_wavelets_wavelet_denoise_mad_divisor[] = {0.
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_denoise_exclude_zero_details[] = {0};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_denoise_preset[] = {0};
 const char* const kChoices_preprocessing_wavelets_wavelet_denoise_preset[] = {"none", "skimage"};
+const std::int64_t kDefault_preprocessing_wavelets_wavelet_denoise_empty_median[] = {0};
+const char* const kChoices_preprocessing_wavelets_wavelet_denoise_empty_median[] = {"zero", "nan"};
 const ParamSpec kParams_preprocessing_wavelets_wavelet_denoise[] = {
     {"family", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_family, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_family, 4, false, false},
     {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_mode, 3, false, false},
@@ -2551,9 +2633,10 @@ const ParamSpec kParams_preprocessing_wavelets_wavelet_denoise[] = {
     {"mad_divisor", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_wavelets_wavelet_denoise_mad_divisor, 1, 1e-300, kNaN, nullptr, 0, false, false, true, 4, UINT64_C(1)},
     {"exclude_zero_details", N4M_METHOD_PARAM_BOOL, true, kDefault_preprocessing_wavelets_wavelet_denoise_exclude_zero_details, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true, 4, UINT64_C(1)},
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_preset, 2, false, false, true},
+    {"empty_median", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_empty_median, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_empty_median, 2, false, false, true},
 };
-const PresetValue kPresetValues_preprocessing_wavelets_wavelet_denoise_0[] = {{1, INT64_C(1), 0.0, true}, {5, INT64_C(0), 0.6744897501960817, true}, {6, INT64_C(1), 0.0, true}};
-const PresetSpec kPresets_preprocessing_wavelets_wavelet_denoise[] = {{"skimage", "scikit-image 0.25.2 denoise_wavelet (VisuShrink, symmetric extension)", kPresetValues_preprocessing_wavelets_wavelet_denoise_0, 3}};
+const PresetValue kPresetValues_preprocessing_wavelets_wavelet_denoise_0[] = {{1, INT64_C(1), 0.0, true}, {5, INT64_C(0), 0.6744897501960817, true}, {6, INT64_C(1), 0.0, true}, {8, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_preprocessing_wavelets_wavelet_denoise[] = {{"skimage", "scikit-image 0.25.2 denoise_wavelet (VisuShrink, symmetric extension)", kPresetValues_preprocessing_wavelets_wavelet_denoise_0, 4}};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_features_family[] = {0};
 const char* const kChoices_preprocessing_wavelets_wavelet_features_family[] = {"haar", "db4", "sym4", "coif1"};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_features_mode[] = {0};
@@ -2645,7 +2728,9 @@ const double kDefault_selection_cars_fit_samples_ratio[] = {0.9};
 const std::int64_t kDefault_selection_cars_max_iter[] = {100};
 const std::int64_t kDefault_selection_cars_n_monte_carlo[] = {50};
 const std::int64_t kDefault_selection_cars_preset[] = {0};
-const char* const kChoices_selection_cars_preset[] = {"none", "auswahl_0_9", "carsalgo_0_5"};
+const char* const kChoices_selection_cars_preset[] = {"none", "auswahl_0_9", "carsalgo_0_5", "carsalgo_0_5_no_plot"};
+const std::int64_t kDefault_selection_cars_plot_result[] = {0};
+const char* const kChoices_selection_cars_plot_result[] = {"available", "unassigned"};
 const ParamSpec kParams_selection_cars[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_selection_cars_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"n_folds", N4M_METHOD_PARAM_INT, true, kDefault_selection_cars_n_folds, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
@@ -2661,11 +2746,13 @@ const ParamSpec kParams_selection_cars[] = {
     {"fit_samples_ratio", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_selection_cars_fit_samples_ratio, 1, 0.0, 1.0, nullptr, 0, false, false, true, 7, UINT64_C(2)},
     {"max_iter", N4M_METHOD_PARAM_INT, true, kDefault_selection_cars_max_iter, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true, 7, UINT64_C(4)},
     {"n_monte_carlo", N4M_METHOD_PARAM_INT, true, kDefault_selection_cars_n_monte_carlo, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true, 7, UINT64_C(4)},
-    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_cars_preset, nullptr, 1, kNaN, kNaN, kChoices_selection_cars_preset, 3, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_cars_preset, nullptr, 1, kNaN, kNaN, kChoices_selection_cars_preset, 4, false, false, true},
+    {"plot_result", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_cars_plot_result, nullptr, 1, kNaN, kNaN, kChoices_selection_cars_plot_result, 2, false, false, true},
 };
 const PresetValue kPresetValues_selection_cars_0[] = {{7, INT64_C(1), 0.0, true}, {2, INT64_C(1), 0.0, false}};
 const PresetValue kPresetValues_selection_cars_1[] = {{7, INT64_C(2), 0.0, true}};
-const PresetSpec kPresets_selection_cars[] = {{"auswahl_0_9", "auswahl 0.9.0 CARS", kPresetValues_selection_cars_0, 2}, {"carsalgo_0_5", "carsAlgo 0.5.0 fit.CARSAlgorithm", kPresetValues_selection_cars_1, 1}};
+const PresetValue kPresetValues_selection_cars_2[] = {{7, INT64_C(2), 0.0, true}, {15, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_selection_cars[] = {{"auswahl_0_9", "auswahl 0.9.0 CARS", kPresetValues_selection_cars_0, 2}, {"carsalgo_0_5", "carsAlgo 0.5.0 fit.CARSAlgorithm", kPresetValues_selection_cars_1, 1}, {"carsalgo_0_5_no_plot", "carsAlgo 0.5.0 fit with plot=FALSE in a clean R session", kPresetValues_selection_cars_2, 2}};
 const std::int64_t kDefault_selection_emcuve_n_components[] = {2};
 const std::int64_t kDefault_selection_emcuve_noise_features[] = {0};
 const double kDefault_selection_emcuve_noise_scale[] = {1e-10};
@@ -2721,10 +2808,12 @@ const char* const kChoices_selection_ga_procedure[] = {"hybrid_stepwise", "eliti
 const std::int64_t kDefault_selection_ga_binary_population_size[] = {100};
 const std::int64_t kDefault_selection_ga_generations[] = {5};
 const std::int64_t kDefault_selection_ga_zero_to_one_ratio[] = {10};
-const std::int64_t kDefault_selection_ga_mutation_fitness[] = {0};
-const char* const kChoices_selection_ga_mutation_fitness[] = {"recompute", "parent"};
 const std::int64_t kDefault_selection_ga_preset[] = {0};
 const char* const kChoices_selection_ga_preset[] = {"none", "plsvarsel"};
+const std::int64_t kDefault_selection_ga_mutation_fitness[] = {0};
+const char* const kChoices_selection_ga_mutation_fitness[] = {"recompute", "parent"};
+const std::int64_t kDefault_selection_ga_terminal_rule[] = {0};
+const char* const kChoices_selection_ga_terminal_rule[] = {"minimum_fitness", "first_widest"};
 const ParamSpec kParams_selection_ga[] = {
     {"autoscaling", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_ga_autoscaling, nullptr, 1, kNaN, kNaN, kChoices_selection_ga_autoscaling, 3, false, false, false, 12, UINT64_C(1)},
     {"n_deletion_groups", N4M_METHOD_PARAM_INT, true, kDefault_selection_ga_n_deletion_groups, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false, false, 12, UINT64_C(1)},
@@ -2742,11 +2831,12 @@ const ParamSpec kParams_selection_ga[] = {
     {"binary_population_size", N4M_METHOD_PARAM_INT, true, kDefault_selection_ga_binary_population_size, nullptr, 1, 5.0, kNaN, nullptr, 0, false, false, true, 12, UINT64_C(2)},
     {"generations", N4M_METHOD_PARAM_INT, true, kDefault_selection_ga_generations, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true, 12, UINT64_C(2)},
     {"zero_to_one_ratio", N4M_METHOD_PARAM_INT, true, kDefault_selection_ga_zero_to_one_ratio, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true, 12, UINT64_C(2)},
-    {"mutation_fitness", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_ga_mutation_fitness, nullptr, 1, kNaN, kNaN, kChoices_selection_ga_mutation_fitness, 2, false, false, true, 12, UINT64_C(2)},
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_ga_preset, nullptr, 1, kNaN, kNaN, kChoices_selection_ga_preset, 2, false, false, true},
+    {"mutation_fitness", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_ga_mutation_fitness, nullptr, 1, kNaN, kNaN, kChoices_selection_ga_mutation_fitness, 2, false, false, true},
+    {"terminal_rule", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_ga_terminal_rule, nullptr, 1, kNaN, kNaN, kChoices_selection_ga_terminal_rule, 2, false, false, true},
 };
-const PresetValue kPresetValues_selection_ga_0[] = {{12, INT64_C(1), 0.0, true}, {16, INT64_C(1), 0.0, true}};
-const PresetSpec kPresets_selection_ga[] = {{"plsvarsel", "plsVarSel 0.10.0 ga_pls (genalg 0.2.1)", kPresetValues_selection_ga_0, 2}};
+const PresetValue kPresetValues_selection_ga_0[] = {{12, INT64_C(1), 0.0, true}, {17, INT64_C(1), 0.0, true}, {18, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_selection_ga[] = {{"plsvarsel", "plsVarSel 0.10.0 ga_pls (genalg 0.2.1)", kPresetValues_selection_ga_0, 3}};
 const std::int64_t kDefault_selection_interval_interval_size[] = {32};
 const std::int64_t kDefault_selection_interval_step[] = {0};
 const ParamSpec kParams_selection_interval[] = {
@@ -2807,7 +2897,9 @@ const std::int64_t kDefault_selection_irf_interval_output[] = {0};
 const char* const kChoices_selection_irf_interval_output[] = {"best_prefix_union", "greedy_disjoint"};
 const std::int64_t kDefault_selection_irf_n_intervals_to_select[] = {1};
 const std::int64_t kDefault_selection_irf_preset[] = {0};
-const char* const kChoices_selection_irf_preset[] = {"none", "auswahl_0_9"};
+const char* const kChoices_selection_irf_preset[] = {"none", "auswahl_0_9", "auswahl_0_9_center"};
+const std::int64_t kDefault_selection_irf_exhausted_windows[] = {0};
+const char* const kChoices_selection_irf_exhausted_windows[] = {"refuse", "first"};
 const ParamSpec kParams_selection_irf[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_selection_irf_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"pretreatment", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_irf_pretreatment, nullptr, 1, kNaN, kNaN, kChoices_selection_irf_pretreatment, 2, false, false},
@@ -2822,21 +2914,31 @@ const ParamSpec kParams_selection_irf[] = {
     {"cv", N4M_METHOD_PARAM_INT, true, kDefault_selection_irf_cv, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false, true},
     {"interval_output", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_irf_interval_output, nullptr, 1, kNaN, kNaN, kChoices_selection_irf_interval_output, 2, false, false, true},
     {"n_intervals_to_select", N4M_METHOD_PARAM_INT, true, kDefault_selection_irf_n_intervals_to_select, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true, 11, UINT64_C(2)},
-    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_irf_preset, nullptr, 1, kNaN, kNaN, kChoices_selection_irf_preset, 2, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_irf_preset, nullptr, 1, kNaN, kNaN, kChoices_selection_irf_preset, 3, false, false, true},
+    {"exhausted_windows", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_irf_exhausted_windows, nullptr, 1, kNaN, kNaN, kChoices_selection_irf_exhausted_windows, 2, false, false, true},
 };
-const PresetValue kPresetValues_selection_irf_0[] = {{6, INT64_C(1), 0.0, true}, {11, INT64_C(1), 0.0, true}, {1, INT64_C(1), 0.0, false}, {10, INT64_C(5), 0.0, false}};
-const PresetSpec kPresets_selection_irf[] = {{"auswahl_0_9", "auswahl 0.9.0 IntervalRandomFrog", kPresetValues_selection_irf_0, 4}};
+const PresetValue kPresetValues_selection_irf_0[] = {{6, INT64_C(1), 0.0, true}, {11, INT64_C(1), 0.0, true}, {14, INT64_C(1), 0.0, true}, {1, INT64_C(1), 0.0, false}, {10, INT64_C(5), 0.0, false}};
+const PresetValue kPresetValues_selection_irf_1[] = {{6, INT64_C(1), 0.0, true}, {11, INT64_C(1), 0.0, true}, {14, INT64_C(1), 0.0, true}, {10, INT64_C(5), 0.0, false}};
+const PresetSpec kPresets_selection_irf[] = {{"auswahl_0_9", "auswahl 0.9.0 IntervalRandomFrog", kPresetValues_selection_irf_0, 5}, {"auswahl_0_9_center", "Centered PLS, auswahl 0.9.0 IntervalRandomFrog", kPresetValues_selection_irf_1, 4}};
 const std::int64_t kDefault_selection_iriv_n_components[] = {10};
 const std::int64_t kDefault_selection_iriv_n_folds[] = {5};
 const std::int64_t kDefault_selection_iriv_pretreatment[] = {0};
 const char* const kChoices_selection_iriv_pretreatment[] = {"center", "autoscaling"};
 const std::int64_t kDefault_selection_iriv_seed[] = {0};
+const std::int64_t kDefault_selection_iriv_preset[] = {0};
+const char* const kChoices_selection_iriv_preset[] = {"none", "libpls_1_95"};
+const std::int64_t kDefault_selection_iriv_small_round[] = {0};
+const char* const kChoices_selection_iriv_small_round[] = {"guard", "infeasible"};
 const ParamSpec kParams_selection_iriv[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_selection_iriv_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"n_folds", N4M_METHOD_PARAM_INT, true, kDefault_selection_iriv_n_folds, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
     {"pretreatment", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_iriv_pretreatment, nullptr, 1, kNaN, kNaN, kChoices_selection_iriv_pretreatment, 2, false, false},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_selection_iriv_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_iriv_preset, nullptr, 1, kNaN, kNaN, kChoices_selection_iriv_preset, 2, false, false, true},
+    {"small_round", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_iriv_small_round, nullptr, 1, kNaN, kNaN, kChoices_selection_iriv_small_round, 2, false, false, true},
 };
+const PresetValue kPresetValues_selection_iriv_0[] = {{5, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_selection_iriv[] = {{"libpls_1_95", "libPLS 1.95 iriv, impossible binary mask at three or fewer columns", kPresetValues_selection_iriv_0, 1}};
 const std::int64_t kDefault_selection_pso_n_components[] = {2};
 const std::int64_t kDefault_selection_pso_n_swarm[] = {30};
 const std::int64_t kDefault_selection_pso_n_iterations[] = {50};
@@ -2869,10 +2971,12 @@ const double kDefault_selection_random_frog_variance_factor[] = {0.3};
 const std::int64_t kDefault_selection_random_frog_subset_expansion_factor[] = {3};
 const double kDefault_selection_random_frog_acceptance_factor[] = {0.1};
 const std::int64_t kDefault_selection_random_frog_cv[] = {3};
+const std::int64_t kDefault_selection_random_frog_preset[] = {0};
+const char* const kChoices_selection_random_frog_preset[] = {"none", "auswahl_0_9", "auswahl_0_9_center"};
 const std::int64_t kDefault_selection_random_frog_coefficient_order[] = {0};
 const char* const kChoices_selection_random_frog_coefficient_order[] = {"wavelength", "position"};
-const std::int64_t kDefault_selection_random_frog_preset[] = {0};
-const char* const kChoices_selection_random_frog_preset[] = {"none", "auswahl_0_9"};
+const std::int64_t kDefault_selection_random_frog_cutoff_order[] = {0};
+const char* const kChoices_selection_random_frog_cutoff_order[] = {"index", "median_partition"};
 const ParamSpec kParams_selection_random_frog[] = {
     {"top_k", N4M_METHOD_PARAM_INT, false, nullptr, nullptr, 0, 1.0, kNaN, nullptr, 0, false, false},
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_selection_random_frog_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
@@ -2885,11 +2989,13 @@ const ParamSpec kParams_selection_random_frog[] = {
     {"subset_expansion_factor", N4M_METHOD_PARAM_INT, true, kDefault_selection_random_frog_subset_expansion_factor, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true},
     {"acceptance_factor", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_selection_random_frog_acceptance_factor, 1, 0.0, 1.0, nullptr, 0, false, false, true},
     {"cv", N4M_METHOD_PARAM_INT, true, kDefault_selection_random_frog_cv, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false, true},
-    {"coefficient_order", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_random_frog_coefficient_order, nullptr, 1, kNaN, kNaN, kChoices_selection_random_frog_coefficient_order, 2, false, false, true, 6, UINT64_C(2)},
-    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_random_frog_preset, nullptr, 1, kNaN, kNaN, kChoices_selection_random_frog_preset, 2, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_random_frog_preset, nullptr, 1, kNaN, kNaN, kChoices_selection_random_frog_preset, 3, false, false, true},
+    {"coefficient_order", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_random_frog_coefficient_order, nullptr, 1, kNaN, kNaN, kChoices_selection_random_frog_coefficient_order, 2, false, false, true},
+    {"cutoff_order", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_random_frog_cutoff_order, nullptr, 1, kNaN, kNaN, kChoices_selection_random_frog_cutoff_order, 2, false, false, true},
 };
-const PresetValue kPresetValues_selection_random_frog_0[] = {{6, INT64_C(1), 0.0, true}, {11, INT64_C(1), 0.0, true}, {2, INT64_C(1), 0.0, false}, {10, INT64_C(5), 0.0, false}};
-const PresetSpec kPresets_selection_random_frog[] = {{"auswahl_0_9", "auswahl 0.9.0 RandomFrog", kPresetValues_selection_random_frog_0, 4}};
+const PresetValue kPresetValues_selection_random_frog_0[] = {{6, INT64_C(1), 0.0, true}, {12, INT64_C(1), 0.0, true}, {13, INT64_C(1), 0.0, true}, {2, INT64_C(1), 0.0, false}, {10, INT64_C(5), 0.0, false}};
+const PresetValue kPresetValues_selection_random_frog_1[] = {{6, INT64_C(1), 0.0, true}, {12, INT64_C(1), 0.0, true}, {13, INT64_C(1), 0.0, true}, {10, INT64_C(5), 0.0, false}};
+const PresetSpec kPresets_selection_random_frog[] = {{"auswahl_0_9", "auswahl 0.9.0 RandomFrog", kPresetValues_selection_random_frog_0, 5}, {"auswahl_0_9_center", "Centered PLS, auswahl 0.9.0 RandomFrog", kPresetValues_selection_random_frog_1, 4}};
 const std::int64_t kDefault_selection_randomization_n_components[] = {2};
 const std::int64_t kDefault_selection_randomization_n_permutations[] = {200};
 const std::int64_t kDefault_selection_randomization_randomization_seed[] = {0};
@@ -2976,6 +3082,8 @@ const std::int64_t kDefault_selection_spa_cv[] = {5};
 const std::int64_t kDefault_selection_spa_scale[] = {1};
 const std::int64_t kDefault_selection_spa_preset[] = {0};
 const char* const kChoices_selection_spa_preset[] = {"none", "auswahl_0_9"};
+const std::int64_t kDefault_selection_spa_null_projection[] = {0};
+const char* const kChoices_selection_spa_null_projection[] = {"skip", "first_remaining"};
 const ParamSpec kParams_selection_spa[] = {
     {"validation_fold", N4M_METHOD_PARAM_INT, true, kDefault_selection_spa_validation_fold, nullptr, 1, -1.0, kNaN, nullptr, 0, false, false, false, 5, UINT64_C(1)},
     {"m_min", N4M_METHOD_PARAM_INT, true, kDefault_selection_spa_m_min, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, false, 5, UINT64_C(1)},
@@ -2988,9 +3096,10 @@ const ParamSpec kParams_selection_spa[] = {
     {"cv", N4M_METHOD_PARAM_INT, true, kDefault_selection_spa_cv, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false, true, 5, UINT64_C(2)},
     {"scale", N4M_METHOD_PARAM_BOOL, true, kDefault_selection_spa_scale, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true, 5, UINT64_C(2)},
     {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_spa_preset, nullptr, 1, kNaN, kNaN, kChoices_selection_spa_preset, 2, false, false, true},
+    {"null_projection", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_spa_null_projection, nullptr, 1, kNaN, kNaN, kChoices_selection_spa_null_projection, 2, false, false, true},
 };
-const PresetValue kPresetValues_selection_spa_0[] = {{5, INT64_C(1), 0.0, true}};
-const PresetSpec kPresets_selection_spa[] = {{"auswahl_0_9", "auswahl 0.9.0 SPA", kPresetValues_selection_spa_0, 1}};
+const PresetValue kPresetValues_selection_spa_0[] = {{5, INT64_C(1), 0.0, true}, {11, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_selection_spa[] = {{"auswahl_0_9", "auswahl 0.9.0 SPA", kPresetValues_selection_spa_0, 2}};
 const std::int64_t kDefault_selection_st_n_components[] = {5};
 const double kDefault_selection_st_shrink[] = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9};
 const std::int64_t kDefault_selection_st_n_segments[] = {10};
@@ -3130,7 +3239,9 @@ const char* const kChoices_selection_vissa_procedure[] = {"nested_shrinking_roun
 const std::int64_t kDefault_selection_vissa_top_k[] = {0};
 const std::int64_t kDefault_selection_vissa_max_iter[] = {100};
 const std::int64_t kDefault_selection_vissa_preset[] = {0};
-const char* const kChoices_selection_vissa_preset[] = {"none", "auswahl_0_9"};
+const char* const kChoices_selection_vissa_preset[] = {"none", "auswahl_0_9", "auswahl_0_9_center"};
+const std::int64_t kDefault_selection_vissa_cutoff_order[] = {0};
+const char* const kChoices_selection_vissa_cutoff_order[] = {"index", "median_partition"};
 const ParamSpec kParams_selection_vissa[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_selection_vissa_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"n_folds", N4M_METHOD_PARAM_INT, true, kDefault_selection_vissa_n_folds, nullptr, 1, 2.0, kNaN, nullptr, 0, false, false},
@@ -3141,10 +3252,12 @@ const ParamSpec kParams_selection_vissa[] = {
     {"procedure", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_vissa_procedure, nullptr, 1, kNaN, kNaN, kChoices_selection_vissa_procedure, 2, false, false, true},
     {"top_k", N4M_METHOD_PARAM_INT, true, kDefault_selection_vissa_top_k, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false, true, 6, UINT64_C(2)},
     {"max_iter", N4M_METHOD_PARAM_INT, true, kDefault_selection_vissa_max_iter, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false, true, 6, UINT64_C(2)},
-    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_vissa_preset, nullptr, 1, kNaN, kNaN, kChoices_selection_vissa_preset, 2, false, false, true},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_vissa_preset, nullptr, 1, kNaN, kNaN, kChoices_selection_vissa_preset, 3, false, false, true},
+    {"cutoff_order", N4M_METHOD_PARAM_ENUM, true, kDefault_selection_vissa_cutoff_order, nullptr, 1, kNaN, kNaN, kChoices_selection_vissa_cutoff_order, 2, false, false, true},
 };
-const PresetValue kPresetValues_selection_vissa_0[] = {{6, INT64_C(1), 0.0, true}, {2, INT64_C(1), 0.0, false}, {3, INT64_C(1000), 0.0, false}};
-const PresetSpec kPresets_selection_vissa[] = {{"auswahl_0_9", "auswahl 0.9.0 VISSA", kPresetValues_selection_vissa_0, 3}};
+const PresetValue kPresetValues_selection_vissa_0[] = {{6, INT64_C(1), 0.0, true}, {10, INT64_C(1), 0.0, true}, {2, INT64_C(1), 0.0, false}, {3, INT64_C(1000), 0.0, false}};
+const PresetValue kPresetValues_selection_vissa_1[] = {{6, INT64_C(1), 0.0, true}, {10, INT64_C(1), 0.0, true}, {3, INT64_C(1000), 0.0, false}};
+const PresetSpec kPresets_selection_vissa[] = {{"auswahl_0_9", "auswahl 0.9.0 VISSA", kPresetValues_selection_vissa_0, 4}, {"auswahl_0_9_center", "Centered PLS, auswahl 0.9.0 VISSA", kPresetValues_selection_vissa_1, 3}};
 const std::int64_t kDefault_selection_wvc_n_components[] = {2};
 const std::int64_t kDefault_selection_wvc_normalize[] = {1};
 const ParamSpec kParams_selection_wvc[] = {
@@ -3242,10 +3355,18 @@ const ParamSpec kParams_utilities_hotelling_t2[] = {
 };
 const std::int64_t kDefault_utilities_q_residuals_n_components[] = {5};
 const double kDefault_utilities_q_residuals_alpha[] = {0.05};
+const std::int64_t kDefault_utilities_q_residuals_preset[] = {0};
+const char* const kChoices_utilities_q_residuals_preset[] = {"none", "specproc"};
+const std::int64_t kDefault_utilities_q_residuals_power_limit[] = {0};
+const char* const kChoices_utilities_q_residuals_power_limit[] = {"exact_zero", "near_zero"};
 const ParamSpec kParams_utilities_q_residuals[] = {
     {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_utilities_q_residuals_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"alpha", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_utilities_q_residuals_alpha, 1, 0.0, 1.0, nullptr, 0, false, false},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_utilities_q_residuals_preset, nullptr, 1, kNaN, kNaN, kChoices_utilities_q_residuals_preset, 2, false, false, true},
+    {"power_limit", N4M_METHOD_PARAM_ENUM, true, kDefault_utilities_q_residuals_power_limit, nullptr, 1, kNaN, kNaN, kChoices_utilities_q_residuals_power_limit, 2, false, false, true},
 };
+const PresetValue kPresetValues_utilities_q_residuals_0[] = {{3, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_utilities_q_residuals[] = {{"specproc", "specProc 0.9.0 q_residuals (Jackson limit)", kPresetValues_utilities_q_residuals_0, 1}};
 const std::int64_t kDefault_utilities_ragged_summary_presence[] = {0};
 const double kDefault_utilities_ragged_summary_time_coordinates[] = {0};
 const std::int64_t kDefault_utilities_ragged_summary_missing_policy[] = {0};
@@ -3351,7 +3472,7 @@ const MethodSpec kMethods[] = {
     {"augmentation.spectral.magnitude_warp", "n4m.augmentation.spectral.magnitude_warp", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_spectral_magnitude_warp, 4, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_aug_magnitude_warp},
     {"augmentation.spectral.unsharp_mask", "n4m.augmentation.spectral.unsharp_mask", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_spectral_unsharp_mask, 5, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_augmentation_dispatch},
     {"augmentation.splines.spline_curve_simplification", "n4m.augmentation.splines.spline_curve_simplification", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_splines_spline_curve_simplification, 3, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_augmentation_dispatch},
-    {"augmentation.splines.spline_smoothing", "n4m.augmentation.splines.spline_smoothing", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_splines_spline_smoothing, 1, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_augmentation_dispatch},
+    {"augmentation.splines.spline_smoothing", "n4m.augmentation.splines.spline_smoothing", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_splines_spline_smoothing, 3, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_augmentation_dispatch, nullptr, 0, nullptr, kPresets_augmentation_splines_spline_smoothing, 1, 1},
     {"augmentation.splines.spline_x_perturbations", "n4m.augmentation.splines.spline_x_perturbations", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_splines_spline_x_perturbations, 5, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_augmentation_dispatch},
     {"augmentation.splines.spline_x_simplification", "n4m.augmentation.splines.spline_x_simplification", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_splines_spline_x_simplification, 3, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_augmentation_dispatch},
     {"augmentation.splines.spline_y_perturbations", "n4m.augmentation.splines.spline_y_perturbations", N4M_METHOD_PROCEDURE, N4M_ROLE_AUGMENTER, kParams_augmentation_splines_spline_y_perturbations, 3, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_augmentation_dispatch},
@@ -3363,10 +3484,10 @@ const MethodSpec kMethods[] = {
     {"diagnostics.bh_adjust", "n4m.metrics.multiple_testing.bh_adjust", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_bh_adjust},
     {"diagnostics.cluster_jaccard_matrix", "n4m.cluster.jaccard_matrix", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_cluster_jaccard_matrix, 2, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_cluster_jaccard_matrix},
     {"diagnostics.correlation_test", "n4m.metrics.statistics.correlation_test", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_correlation_test, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_correlation_test},
-    {"diagnostics.energy_distance", "n4m.stats.energy_distance", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_energy_distance, 2, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_energy_distance},
+    {"diagnostics.energy_distance", "n4m.stats.energy_distance", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_energy_distance, 4, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_energy_distance, nullptr, 0, nullptr, kPresets_diagnostics_energy_distance, 1, 2},
     {"diagnostics.factor_association_exact", "n4m.metrics.statistics.factor_association_exact", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_factor_association_exact, 2, {N4M_INPUT_REQUIRED, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_factor_association_exact},
     {"diagnostics.group_means", "n4m.stats.group_means", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_group_means},
-    {"diagnostics.hdbscan", "n4m.cluster.hdbscan", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_hdbscan, 7, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_hdbscan, nullptr, 0, nullptr, kPresets_diagnostics_hdbscan, 1, 6},
+    {"diagnostics.hdbscan", "n4m.cluster.hdbscan", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_hdbscan, 7, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "", nullptr, &run_hdbscan, nullptr, 0, nullptr, kPresets_diagnostics_hdbscan, 1, 5},
     {"diagnostics.holm_adjust", "n4m.metrics.multiple_testing.holm_adjust", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_holm_adjust},
     {"diagnostics.linear_sum_assignment", "n4m.optimize.linear_sum_assignment", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_linear_sum_assignment, 1, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_linear_sum_assignment},
     {"diagnostics.local_density", "n4m.diagnostics.local_density", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_local_density, 6, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_local_density, kConditions_diagnostics_local_density, 1, nullptr, kPresets_diagnostics_local_density, 1, 5, kAlign_diagnostics_local_density, 1, nullptr},
@@ -3394,8 +3515,8 @@ const MethodSpec kMethods[] = {
     {"filters.high_leverage", "n4m.outlier_detection.high_leverage", N4M_METHOD_ESTIMATOR, N4M_ROLE_SAMPLE_FILTER, kParams_filters_high_leverage, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "leverage_model", &make_filter_high_leverage, nullptr},
     {"filters.spectral_quality", "n4m.outlier_detection.spectral_quality", N4M_METHOD_ESTIMATOR, N4M_ROLE_SAMPLE_FILTER, kParams_filters_spectral_quality, 6, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_filter_spectral_quality, nullptr},
     {"filters.variance", "n4m.feature_selection.filter.variance", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_filters_variance, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_variance, nullptr},
-    {"filters.x_outlier", "n4m.outlier_detection.x_outlier", N4M_METHOD_ESTIMATOR, N4M_ROLE_SAMPLE_FILTER, kParams_filters_x_outlier, 30, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "not_serializable", &make_filter_x_outlier, nullptr, nullptr, 0, nullptr, kPresets_filters_x_outlier, 2, 29},
-    {"filters.y_outlier", "n4m.outlier_detection.y_outlier", N4M_METHOD_ESTIMATOR, N4M_ROLE_SAMPLE_FILTER, kParams_filters_y_outlier, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "target_bounds", &make_filter_y_outlier, nullptr},
+    {"filters.x_outlier", "n4m.outlier_detection.x_outlier", N4M_METHOD_ESTIMATOR, N4M_ROLE_SAMPLE_FILTER, kParams_filters_x_outlier, 31, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "not_serializable", &make_filter_x_outlier, nullptr, nullptr, 0, nullptr, kPresets_filters_x_outlier, 3, 30},
+    {"filters.y_outlier", "n4m.outlier_detection.y_outlier", N4M_METHOD_ESTIMATOR, N4M_ROLE_SAMPLE_FILTER, kParams_filters_y_outlier, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "target_bounds", &make_filter_y_outlier, nullptr, nullptr, 0, nullptr, kPresets_filters_y_outlier, 1, 4},
     {"model_selection.normalize_loss", "n4m.component_analysis.normalize_loss", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_normalize_loss},
     {"model_selection.ranking", "n4m.ranking.rank", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_model_selection_ranking, 13, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_ranking, nullptr, 0, nullptr, nullptr, 0, -1, kAlign_model_selection_ranking, 1, nullptr},
     {"model_selection.relative_gain", "n4m.ranking.paired_relative_gain", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_relative_gain},
@@ -3409,13 +3530,13 @@ const MethodSpec kMethods[] = {
     {"models.heads.pls_cox", "n4m.estimators.survival.pls_cox", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_heads_pls_cox, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "pls_cox", &make_pls_cox, nullptr},
     {"models.heads.pls_glm", "n4m.estimators.regression.glm.pls_glm", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_heads_pls_glm, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "pls_glm", &make_pls_glm, nullptr},
     {"models.local.lw_pls", "n4m.estimators.regression.local.lw_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_local_lw_pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "training_rows", &make_lw_pls, nullptr},
-    {"models.multiblock.mb_pls", "n4m.estimators.multiblock.mb_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_mb_pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_mb_pls, nullptr},
-    {"models.multiblock.mb_pls_standardized_simpls", "n4m.estimators.multiblock.mb_pls_standardized_simpls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_mb_pls_standardized_simpls, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_mb_pls, nullptr},
+    {"models.multiblock.mb_pls", "n4m.estimators.multiblock.mb_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_mb_pls, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_mb_pls, nullptr, nullptr, 0, nullptr, kPresets_models_multiblock_mb_pls, 1, 3},
+    {"models.multiblock.mb_pls_standardized_simpls", "n4m.estimators.multiblock.mb_pls_standardized_simpls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_mb_pls_standardized_simpls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_mb_pls, nullptr, nullptr, 0, nullptr, kPresets_models_multiblock_mb_pls_standardized_simpls, 1, 1},
     {"models.multiblock.mir_pls", "n4m.estimators.multiblock.mir_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_mir_pls, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_mir_pls, nullptr},
     {"models.multiblock.o2pls", "n4m.estimators.multiblock.o2pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_o2pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_o2pls, nullptr},
     {"models.multiblock.on_pls", "n4m.estimators.multiblock.on_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_models_multiblock_on_pls, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "on_pls", &make_tr_on_pls, nullptr},
-    {"models.multiblock.rosa", "n4m.estimators.multiblock.rosa", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_rosa, 2, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_rosa, nullptr},
-    {"models.multiblock.so_pls", "n4m.estimators.multiblock.so_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_so_pls, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_so_pls, nullptr},
+    {"models.multiblock.rosa", "n4m.estimators.multiblock.rosa", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_rosa, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_rosa, nullptr, nullptr, 0, nullptr, kPresets_models_multiblock_rosa, 1, 2},
+    {"models.multiblock.so_pls", "n4m.estimators.multiblock.so_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_multiblock_so_pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_so_pls, nullptr, nullptr, 0, nullptr, kPresets_models_multiblock_so_pls, 1, 1},
     {"models.neural.multibranch_regressor", "n4m.estimators.neural.multibranch_regressor", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_neural_multibranch_regressor, 12, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "multibranch_network", &make_multibranch_regressor, nullptr},
     {"models.pls.cppls", "n4m.estimators.regression.latent.cppls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_pls_cppls, 2, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_cppls, nullptr},
     {"models.pls.kernel", "n4m.estimators.regression.kernel.kernel_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_pls_kernel, 8, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "kernel_pls", &make_kernel_pls, nullptr, nullptr, 0, nullptr, kPresets_models_pls_kernel, 1, 7},
@@ -3424,7 +3545,7 @@ const MethodSpec kMethods[] = {
     {"models.pls.pcr", "n4m.estimators.regression.latent.pcr", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_pcr, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pcr, nullptr},
     {"models.pls.pls_fit_simple", "n4m.estimators.regression.latent.pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_pls_fit_simple, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pls_fit_simple, nullptr},
     {"models.pls.pls_regression", "n4m.estimators.regression.latent.pls_regression", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_pls_regression, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pls_regression, nullptr},
-    {"models.regularized.continuum_regression", "n4m.estimators.regression.latent.continuum_regression", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_continuum_regression, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_continuum_regression, nullptr, nullptr, 0, nullptr, kPresets_models_regularized_continuum_regression, 1, 3},
+    {"models.regularized.continuum_regression", "n4m.estimators.regression.latent.continuum_regression", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_continuum_regression, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_continuum_regression, nullptr, nullptr, 0, nullptr, kPresets_models_regularized_continuum_regression, 1, 3},
     {"models.regularized.ridge", "n4m.estimators.regression.regularized.ridge", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_ridge, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_ridge, nullptr},
     {"models.regularized.ridge_pls", "n4m.estimators.regression.regularized.ridge_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_ridge_pls, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_ridge_pls, nullptr},
     {"models.regularized.robust_pls", "n4m.estimators.regression.robust.robust_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_regularized_robust_pls, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_robust_pls, nullptr},
@@ -3433,19 +3554,19 @@ const MethodSpec kMethods[] = {
     {"models.sparse.group_sparse_pls", "n4m.estimators.regression.sparse.group_sparse_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_sparse_group_sparse_pls, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_group_sparse_pls, nullptr},
     {"models.sparse.sparse_pls_da", "n4m.estimators.classification.sparse_pls_da", N4M_METHOD_ESTIMATOR, N4M_ROLE_CLASSIFIER, kParams_models_sparse_sparse_pls_da, 4, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "classifier", &make_cls_sparse_pls_da, nullptr},
     {"models.sparse.sparse_simpls", "n4m.estimators.regression.sparse.sparse_simpls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_sparse_sparse_simpls, 2, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_sparse_simpls, nullptr},
-    {"models.specialized.ecr", "n4m.estimators.regression.latent.ecr", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_specialized_ecr, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_ecr, nullptr, nullptr, 0, nullptr, kPresets_models_specialized_ecr, 1, 3},
+    {"models.specialized.ecr", "n4m.estimators.regression.latent.ecr", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_specialized_ecr, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_ecr, nullptr, nullptr, 0, nullptr, kPresets_models_specialized_ecr, 1, 2},
     {"models.specialized.gpr_pls", "n4m.estimators.regression.kernel.gpr_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_specialized_gpr_pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "gpr_pls", &make_gpr_pls, nullptr},
     {"models.specialized.missing_aware_nipals", "n4m.estimators.regression.latent.missing_aware_nipals", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_specialized_missing_aware_nipals, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "coef", &make_missing_aware_nipals, nullptr, nullptr, 0, nullptr, kPresets_models_specialized_missing_aware_nipals, 1, 5},
     {"models.specialized.recursive", "n4m.estimators.regression.online.recursive_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_specialized_recursive, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_recursive_pls, nullptr},
     {"models.specialized.tensor_pls", "n4m.estimators.regression.tensor.n_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_specialized_tensor_pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_n_pls, nullptr},
-    {"models.transfer.di_pls", "n4m.domain_adaptation.invariant.di_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_transfer_di_pls, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_di_pls, nullptr, nullptr, 0, nullptr, kPresets_models_transfer_di_pls, 1, 3, kAlign_models_transfer_di_pls, 1, nullptr},
+    {"models.transfer.di_pls", "n4m.domain_adaptation.invariant.di_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_transfer_di_pls, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_di_pls, nullptr, nullptr, 0, nullptr, kPresets_models_transfer_di_pls, 1, 2, kAlign_models_transfer_di_pls, 1, nullptr},
     {"models.transfer.ds", "n4m.domain_adaptation.standardization.ds", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_models_transfer_ds, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "coef", &make_tr_ds, nullptr, nullptr, 0, nullptr, kPresets_models_transfer_ds, 1, 3, kAlign_models_transfer_ds, 1, nullptr},
     {"models.transfer.pds", "n4m.domain_adaptation.standardization.pds", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_models_transfer_pds, 6, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "coef", &make_tr_pds, nullptr, nullptr, 0, nullptr, kPresets_models_transfer_pds, 2, 5, kAlign_models_transfer_pds, 1, nullptr},
     {"preprocessing.alignment.cow_align", "n4m.transform.alignment.cow_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_cow_align, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_cow_align, nullptr},
     {"preprocessing.alignment.dtw_align", "n4m.transform.alignment.dtw_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_dtw_align, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_dtw_align, nullptr},
-    {"preprocessing.alignment.icoshift_align", "n4m.transform.alignment.icoshift_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_icoshift_align, 7, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_icoshift_align, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_alignment_icoshift_align, 1, 6},
+    {"preprocessing.alignment.icoshift_align", "n4m.transform.alignment.icoshift_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_icoshift_align, 7, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_icoshift_align, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_alignment_icoshift_align, 1, 5},
     {"preprocessing.alignment.xcorr_align", "n4m.transform.alignment.xcorr_align", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_alignment_xcorr_align, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_xcorr_align, nullptr},
-    {"preprocessing.baselines.airpls", "n4m.transform.baseline.airpls", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_airpls, 10, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_airpls, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_baselines_airpls, 2, 9},
+    {"preprocessing.baselines.airpls", "n4m.transform.baseline.airpls", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_airpls, 10, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_airpls, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_baselines_airpls, 2, 7},
     {"preprocessing.baselines.arpls", "n4m.transform.baseline.arpls", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_arpls, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_arpls, nullptr},
     {"preprocessing.baselines.asls", "n4m.transform.baseline.asls", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_asls, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_asls, nullptr},
     {"preprocessing.baselines.beads", "n4m.transform.baseline.beads", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_baselines_beads, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_beads, nullptr},
@@ -3483,14 +3604,14 @@ const MethodSpec kMethods[] = {
     {"preprocessing.scatter.correlation_weighted_snv", "n4m.transform.scatter.correlation_weighted_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_correlation_weighted_snv, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "weights", &make_tr_correlation_weighted_snv, nullptr, nullptr, 0, "preprocessing.scatter.vsn"},
     {"preprocessing.scatter.emsc", "n4m.transform.scatter.emsc", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_emsc, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_emsc, nullptr},
     {"preprocessing.scatter.local_centering", "n4m.transform.scatter.local_centering", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, nullptr, 0, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "offset", &make_tr_local_centering, nullptr, nullptr, 0, nullptr, nullptr, 0, -1, kAlign_preprocessing_scatter_local_centering, 1, nullptr},
-    {"preprocessing.scatter.local_snv", "n4m.transform.scatter.local_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_local_snv, 6, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_local_snv, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_scatter_local_snv, 1, 5},
+    {"preprocessing.scatter.local_snv", "n4m.transform.scatter.local_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_local_snv, 7, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_local_snv, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_scatter_local_snv, 1, 5},
     {"preprocessing.scatter.localized_msc", "n4m.transform.scatter.localized_msc", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_localized_msc, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_localized_msc, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_scatter_localized_msc, 1, 4},
     {"preprocessing.scatter.msc", "n4m.transform.scatter.msc", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, nullptr, 0, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_msc, nullptr},
     {"preprocessing.scatter.piecewise_msc", "n4m.transform.scatter.piecewise_msc", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_piecewise_msc, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "reference", &make_tr_piecewise_msc, nullptr},
     {"preprocessing.scatter.piecewise_snv", "n4m.transform.scatter.piecewise_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_piecewise_snv, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_piecewise_snv, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_scatter_piecewise_snv, 1, 4},
-    {"preprocessing.scatter.robust_snv", "n4m.transform.scatter.robust_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_robust_snv, 7, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_robust_snv, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_scatter_robust_snv, 1, 6},
+    {"preprocessing.scatter.robust_snv", "n4m.transform.scatter.robust_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_robust_snv, 8, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_robust_snv, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_scatter_robust_snv, 2, 6},
     {"preprocessing.scatter.snv", "n4m.transform.scatter.snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_snv, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_snv, nullptr},
-    {"preprocessing.scatter.vsn", "n4m.transform.scatter.vsn", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_vsn, 12, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "vsn_weights_and_correction", &make_tr_vsn_v2, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_scatter_vsn, 1, 11},
+    {"preprocessing.scatter.vsn", "n4m.transform.scatter.vsn", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_vsn, 14, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "vsn_weights_and_correction", &make_tr_vsn_v2, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_scatter_vsn, 4, 11},
     {"preprocessing.scatter.weighted_snv", "n4m.transform.scatter.weighted_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_weighted_snv, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_weighted_snv, nullptr},
     {"preprocessing.signal_conversion.fraction_to_percent", "n4m.transform.signal_conversion.fraction_to_percent", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, nullptr, 0, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_fraction_to_percent, nullptr},
     {"preprocessing.signal_conversion.from_absorbance", "n4m.transform.signal_conversion.from_absorbance", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_signal_conversion_from_absorbance, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_from_absorbance, nullptr},
@@ -3508,29 +3629,29 @@ const MethodSpec kMethods[] = {
     {"preprocessing.transfer.slope_bias", "n4m.domain_adaptation.standardization.slope_bias", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, nullptr, 0, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "coef", &make_tr_slope_bias, nullptr},
     {"preprocessing.wavelets.haar", "n4m.transform.wavelet.haar", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, nullptr, 0, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_haar, nullptr},
     {"preprocessing.wavelets.wavelet", "n4m.transform.wavelet.wavelet", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_wavelets_wavelet, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_wavelet, nullptr},
-    {"preprocessing.wavelets.wavelet_denoise", "n4m.transform.wavelet.wavelet_denoise", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_wavelets_wavelet_denoise, 8, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_wavelet_denoise, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_wavelets_wavelet_denoise, 1, 7},
+    {"preprocessing.wavelets.wavelet_denoise", "n4m.transform.wavelet.wavelet_denoise", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_wavelets_wavelet_denoise, 9, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_wavelet_denoise, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_wavelets_wavelet_denoise, 1, 7},
     {"preprocessing.wavelets.wavelet_features", "n4m.transform.wavelet.wavelet_features", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_wavelets_wavelet_features, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_wavelet_features, nullptr},
     {"preprocessing.wavelets.wavelet_pca", "n4m.transform.wavelet.wavelet_pca", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_wavelets_wavelet_pca, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "components", &make_tr_wavelet_pca, nullptr},
     {"preprocessing.wavelets.wavelet_svd", "n4m.transform.wavelet.wavelet_svd", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_wavelets_wavelet_svd, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "components", &make_tr_wavelet_svd, nullptr},
     {"selection.bipls", "n4m.feature_selection.wrapper.bipls", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_bipls, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_bipls, nullptr, nullptr, 0, nullptr, kPresets_selection_bipls, 1, 8},
     {"selection.bve", "n4m.feature_selection.wrapper.bve", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_bve, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_bve, nullptr},
-    {"selection.cars", "n4m.feature_selection.wrapper.cars", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_cars, 15, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_cars, nullptr, nullptr, 0, nullptr, kPresets_selection_cars, 2, 14},
+    {"selection.cars", "n4m.feature_selection.wrapper.cars", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_cars, 16, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_cars, nullptr, nullptr, 0, nullptr, kPresets_selection_cars, 3, 14},
     {"selection.emcuve", "n4m.feature_selection.wrapper.emcuve", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_emcuve, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_emcuve, nullptr},
     {"selection.enpls_fs", "n4m.feature_selection.wrapper.enpls_fs", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_enpls_fs, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_enpls_fs, nullptr},
-    {"selection.ga", "n4m.feature_selection.wrapper.ga", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_ga, 18, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_ga, nullptr, nullptr, 0, nullptr, kPresets_selection_ga, 1, 17},
+    {"selection.ga", "n4m.feature_selection.wrapper.ga", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_ga, 19, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_ga, nullptr, nullptr, 0, nullptr, kPresets_selection_ga, 1, 16},
     {"selection.interval", "n4m.feature_selection.interval.interval", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_selection_interval, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_interval_generator, nullptr},
     {"selection.interval_select", "n4m.feature_selection.wrapper.interval_select", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_interval_select, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_interval, nullptr, nullptr, 0, nullptr, kPresets_selection_interval_select, 1, 8},
     {"selection.ipw", "n4m.feature_selection.wrapper.ipw", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_ipw, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_ipw, nullptr},
-    {"selection.irf", "n4m.feature_selection.wrapper.irf", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_irf, 14, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_irf, nullptr, nullptr, 0, nullptr, kPresets_selection_irf, 1, 13},
-    {"selection.iriv", "n4m.feature_selection.wrapper.iriv", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_iriv, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_iriv, nullptr},
+    {"selection.irf", "n4m.feature_selection.wrapper.irf", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_irf, 15, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_irf, nullptr, nullptr, 0, nullptr, kPresets_selection_irf, 2, 13},
+    {"selection.iriv", "n4m.feature_selection.wrapper.iriv", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_iriv, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_iriv, nullptr, nullptr, 0, nullptr, kPresets_selection_iriv, 1, 4},
     {"selection.pso", "n4m.feature_selection.wrapper.pso", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_pso, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_pso, nullptr},
-    {"selection.random_frog", "n4m.feature_selection.wrapper.random_frog", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_random_frog, 13, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_random_frog, nullptr, nullptr, 0, nullptr, kPresets_selection_random_frog, 1, 12},
+    {"selection.random_frog", "n4m.feature_selection.wrapper.random_frog", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_random_frog, 14, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_random_frog, nullptr, nullptr, 0, nullptr, kPresets_selection_random_frog, 2, 11},
     {"selection.randomization", "n4m.feature_selection.wrapper.randomization", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_randomization, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_randomization, nullptr},
     {"selection.rep", "n4m.feature_selection.wrapper.rep", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_rep, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_rep, nullptr},
     {"selection.scars", "n4m.feature_selection.wrapper.scars", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_scars, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_scars, nullptr},
     {"selection.shaving", "n4m.feature_selection.wrapper.shaving", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_shaving, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_shaving, nullptr},
     {"selection.sipls", "n4m.feature_selection.wrapper.sipls", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_sipls, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_sipls, nullptr},
-    {"selection.spa", "n4m.feature_selection.wrapper.spa", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_spa, 11, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_spa, nullptr, nullptr, 0, nullptr, kPresets_selection_spa, 1, 10},
+    {"selection.spa", "n4m.feature_selection.wrapper.spa", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_spa, 12, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_spa, nullptr, nullptr, 0, nullptr, kPresets_selection_spa, 1, 10},
     {"selection.st", "n4m.feature_selection.wrapper.st", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_st, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_st, nullptr},
     {"selection.stability", "n4m.feature_selection.wrapper.stability", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_stability, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_stability, nullptr},
     {"selection.swpa_pls", "n4m.feature_selection.wrapper.swpa_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_swpa_pls, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_swpa_pls, nullptr, nullptr, 0, nullptr, kPresets_selection_swpa_pls, 1, 8},
@@ -3538,7 +3659,7 @@ const MethodSpec kMethods[] = {
     {"selection.uve", "n4m.feature_selection.wrapper.uve", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_uve, 12, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_uve, nullptr, nullptr, 0, nullptr, kPresets_selection_uve, 1, 11},
     {"selection.variable_select", "n4m.feature_selection.ranking.variable_select", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_variable_select, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_variable_rank, nullptr},
     {"selection.vip_spa", "n4m.feature_selection.wrapper.vip_spa", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_vip_spa, 12, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_vip_spa, nullptr, nullptr, 0, nullptr, kPresets_selection_vip_spa, 1, 11},
-    {"selection.vissa", "n4m.feature_selection.wrapper.vissa", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_vissa, 10, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_vissa, nullptr, nullptr, 0, nullptr, kPresets_selection_vissa, 1, 9},
+    {"selection.vissa", "n4m.feature_selection.wrapper.vissa", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_vissa, 11, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "selection", &make_select_vissa, nullptr, nullptr, 0, nullptr, kPresets_selection_vissa, 2, 9},
     {"selection.wvc", "n4m.feature_selection.wrapper.wvc", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_wvc, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_wvc, nullptr},
     {"selection.wvc_threshold", "n4m.feature_selection.wrapper.wvc_threshold", N4M_METHOD_ESTIMATOR, N4M_ROLE_SELECTOR, kParams_selection_wvc_threshold, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "selection", &make_select_wvc_threshold, nullptr, nullptr, 0, "selection.wvc"},
     {"splitters.binned_strat_group_kfold", "n4m.model_selection.splitters.binned_strat_group_kfold", N4M_METHOD_PROCEDURE, N4M_ROLE_SPLITTER, kParams_splitters_binned_strat_group_kfold, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_splitter},
@@ -3553,7 +3674,7 @@ const MethodSpec kMethods[] = {
     {"utilities.finite_column_quantiles", "n4m.utilities.finite_column_quantiles", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_finite_column_quantiles, 1, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_finite_column_quantiles},
     {"utilities.hotelling_t2", "n4m.outlier_detection.hotelling_t2", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_hotelling_t2, 2, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_hotelling_t2},
     {"utilities.moments", "n4m.lowlevel.moments.moments", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_moments},
-    {"utilities.q_residuals", "n4m.outlier_detection.q_residuals", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_q_residuals, 2, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_q_residuals},
+    {"utilities.q_residuals", "n4m.outlier_detection.q_residuals", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_q_residuals, 4, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_q_residuals, nullptr, 0, nullptr, kPresets_utilities_q_residuals, 1, 2},
     {"utilities.ragged_summary", "n4m.utilities.ragged_summary", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_ragged_summary, 4, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_ragged_summary},
     {"utilities.signal_type_detector", "n4m.transform.signal_conversion.signal_type_detector", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_signal_type_detector, 1, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_signal_type},
     {"utilities.sweep", "n4m.model_selection.sweep.sweep", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_utilities_sweep, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_sweep},

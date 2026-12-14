@@ -536,7 +536,8 @@ std::unique_ptr<Adapter> make_tr_local_snv(const MethodSpec&) {
              const auto ddof = i32(p.get_int("ddof"));
              *h = n4m_pp_lsnv_state_new_ex(window, i32(p.get_int("pad_mode")),
                                            p.get_double("constant_value"),
-                                           p.get_int("window_edges") == 1, ddof);
+                                           p.get_int("window_edges") == 1, ddof,
+                                           p.get_int("zero_spread") == 1);
              if (*h == nullptr && (ddof < 0 || ddof >= window / 2 + 1))
                  return N4M_ERR_INVALID_ARGUMENT;
              return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
@@ -554,11 +555,11 @@ std::unique_ptr<Adapter> make_tr_robust_snv(const MethodSpec&) {
              const bool center = p.get_bool("with_center");
              const bool scale = p.get_bool("with_scale");
              const double k = p.get_double("k");
-             const bool zero_spread_zero = p.get_int("zero_spread") == 1;
+             const auto zero_spread = p.get_int("mad_denominator") ? 2 : i32(p.get_int("zero_spread"));
              const bool nan_omit = p.get_int("nan_policy") == 1;
              const bool nonfinite_zero = p.get_int("nonfinite_output") == 1;
-             if (zero_spread_zero || nan_omit || nonfinite_zero) {
-                 *h = n4m_pp_rnv_state_new_policies(center, scale, k, zero_spread_zero, nan_omit,
+             if (zero_spread || nan_omit || nonfinite_zero) {
+                 *h = n4m_pp_rnv_state_new_policies(center, scale, k, zero_spread, nan_omit,
                                                     nonfinite_zero);
              } else {
                  *h = n4m_pp_rnv_state_new(center, scale, k);
@@ -575,7 +576,8 @@ std::unique_ptr<Adapter> make_tr_robust_snv(const MethodSpec&) {
         const bool scale = p.get_bool("with_scale");
         if (center && scale) return N4M_OK;
         const char* policy = nullptr;
-        if (p.get_int("zero_spread") == 1) policy = "zero_spread=zero";
+        if (p.get_int("mad_denominator")) policy = "mad_denominator=literal";
+        else if (p.get_int("zero_spread") == 1) policy = "zero_spread=zero";
         else if (p.get_int("nan_policy") == 1) policy = "nan_policy=omit";
         else if (p.get_int("nonfinite_output") == 1) policy = "nonfinite_output=zero";
         if (policy == nullptr) return N4M_OK;
@@ -752,7 +754,8 @@ std::unique_ptr<Adapter> make_tr_wavelet_denoise(const MethodSpec&) {
              *h = n4m_pp_wavelet_denoise_state_new_ex(
                  family, level, threshold, static_cast<n4m_wavelet_mode_t>(p.get_int("mode")),
                  static_cast<n4m_pp_wavelet_noise_estimator_t>(p.get_int("noise_estimator")),
-                 p.get_double("mad_divisor"), p.get_bool("exclude_zero_details"));
+                 p.get_double("mad_divisor"), p.get_bool("exclude_zero_details"),
+                 p.get_int("empty_median") == 1);
              return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
          [](const n4m_pp_wavelet_denoise_state_t* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {

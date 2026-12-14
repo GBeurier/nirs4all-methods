@@ -77,6 +77,16 @@ estimator:
       choices: "[nipals, simpls]"
       default: "nipals"
       elided: true
+  internal:
+    - name: "query_scope"
+      type: "enum"
+      choices: "[calibration, query]"
+      default: "calibration"
+  presets:
+    - id: "multiblock_0_8_10"
+      reference: "multiblock 0.8.10 predict.mbpls with independent query centering and square root block widths"
+      fixed: "[query_scope=query]"
+      defaults: "[]"
 fq_name: "n4m.estimators.multiblock.mb_pls"
 leaf: "mb_pls"
 legacy_ids:

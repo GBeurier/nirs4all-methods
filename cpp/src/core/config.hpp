@@ -96,6 +96,12 @@ class Config {
     // dominant eigenvalue separation test.
     bool ecr_relative_change{false};
 
+    // Resolved package conventions used only by the estimator role.
+    bool recycle_response_means{false};
+    bool pooled_prediction{false};
+    bool query_centering{false};
+    bool normalize_nonzero_direction{false};
+
     // Switch `fit_di_pls` to the pre-0.97.4 SIMPLS-direction projection
     // path. 0 (default) uses the diPLSlib algorithm and target-mean rescale
     // so predictions match `diPLSlib.models.DIPLS(rescale='Target')`.

@@ -65,6 +65,16 @@ estimator:
       type: "int"
       default: 2
       min: 1
+  internal:
+    - name: "query_scope"
+      type: "enum"
+      choices: "[calibration, query_standardized]"
+      default: "calibration"
+  presets:
+    - id: "multiblock_0_8_10"
+      reference: "multiblock 0.8.10 predict.mbpls with independent query centering and scaling"
+      fixed: "[query_scope=query_standardized]"
+      defaults: "[]"
 fq_name: "n4m.estimators.multiblock.mb_pls_standardized_simpls"
 leaf: "mb_pls_standardized_simpls"
 legacy_ids:

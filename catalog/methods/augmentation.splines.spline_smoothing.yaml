@@ -57,6 +57,16 @@ estimator:
       default: 0
       optional: true
       min: 0
+  internal:
+    - name: "knot_workspace"
+      type: "enum"
+      choices: "[continue_search, full_search]"
+      default: "continue_search"
+  presets:
+    - id: "scipy_1_18_1"
+      reference: "SciPy 1.18.1 UnivariateSpline restarts with a fresh workspace when the initial knot budget fills"
+      fixed: "[knot_workspace=full_search]"
+      defaults: "[]"
 fq_name: "n4m.augmentation.splines.spline_smoothing"
 leaf: "spline_smoothing"
 legacy_ids:

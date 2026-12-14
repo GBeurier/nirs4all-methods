@@ -8,6 +8,8 @@
 // onto those calls and pack a MethodResult. Augmenters whose kernels hold
 // band positions or detector ranges take the axis in nanometres.
 
+#include "core/augmentation/splines/spline_smoothing.h"
+#include "core/utilities/q_residuals.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -397,6 +399,11 @@ n4m_status_t run_augmentation_dispatch(n4m_context_t* ctx, const Params& params,
         return finish(std::move(result), out);
     }
     const AugmentationEntry& e = entry_for(kAugmentations, params);
+    if (e.kind == N4M_AUG_SPLINE_SMOOTHING && params.get_int("knot_workspace")) {
+        return augment(ctx, params, in, out, [](n4m_matrix_view_t x, n4m_matrix_view_t o) {
+            return n4m_aug_spline_smooth_fit(f64(x), x.rows, x.cols, static_cast<double*>(o.data), 1);
+        });
+    }
     if (e.kind == N4M_AUG_RANDOM_X_OP && params.get_int("arithmetic") == 1) {
         return augment(ctx, params, in, out, [&](n4m_matrix_view_t X, n4m_matrix_view_t o) {
             return seeded_apply<n4m_aug_random_x_op_handle_t>(
@@ -925,30 +932,6 @@ n4m_status_t run_regression_metrics(n4m_context_t* ctx, const Params& params,
     return finish(std::move(result), out);
 }
 
-namespace {
-using OutlierStatistic = n4m_status_t (*)(n4m_matrix_view_t, std::int32_t, double, double*,
-                                          std::int64_t, double*);
-
-// Per-row statistic as a (1 x n) matrix plus its upper control limit.
-n4m_status_t outlier_statistic(n4m_context_t* ctx, const Params& params, const FitInputs& in,
-                               n4m_method_result_t** out, OutlierStatistic fn,
-                               const char* name) {
-    std::vector<double> rows;
-    n4m_matrix_view_t X{};
-    n4m_status_t st = row_major_f64(ctx, *in.X, "X", rows, X);
-    if (st != N4M_OK) return st;
-    std::vector<double> values(static_cast<std::size_t>(X.rows));
-    double ucl = 0.0;
-    st = fn(X, to_i32(params.get_int("n_components")), params.get_double("alpha"), values.data(),
-            X.rows, &ucl);
-    if (st != N4M_OK) return failed(ctx, params, st);
-    auto result = std::make_unique<n4m_method_result_s>();
-    result->set_double_matrix(name, std::move(values), 1, X.rows);
-    result->set_scalar("ucl", ucl);
-    return finish(std::move(result), out);
-}
-}  // namespace
-
 n4m_status_t run_hotelling_t2(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                               n4m_method_result_t** out) {
     std::vector<double> rows;
@@ -972,8 +955,22 @@ n4m_status_t run_hotelling_t2(n4m_context_t* ctx, const Params& params, const Fi
 
 n4m_status_t run_q_residuals(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                              n4m_method_result_t** out) {
-    return outlier_statistic(ctx, params, in, out, n4m_outlier_detection_q_residuals, "q");
+    std::vector<double> rows;
+    n4m_matrix_view_t X{};
+    n4m_status_t st = row_major_f64(ctx, *in.X, "X", rows, X);
+    if (st != N4M_OK) return st;
+    std::vector<double> values(static_cast<std::size_t>(X.rows));
+    double ucl = 0.0;
+    st = n4m_util_q_residuals_impl(static_cast<const double*>(X.data), X.rows, X.cols,
+         to_i32(params.get_int("n_components")), params.get_double("alpha"), values.data(),
+            &ucl, params.get_int("power_limit") == 1);
+    if (st != N4M_OK) return failed(ctx, params, st);
+    auto result = std::make_unique<n4m_method_result_s>();
+    result->set_double_matrix("q", std::move(values), 1, X.rows);
+    result->set_scalar("ucl", ucl);
+    return finish(std::move(result), out);
 }
+
 
 // Explicit packed-series projection. Absence is never inferred from numeric zeros.
 n4m_status_t run_ragged_summary(n4m_context_t* ctx, const Params& params, const FitInputs& in,

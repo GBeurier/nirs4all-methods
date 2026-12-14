@@ -255,7 +255,7 @@ n4m_status_t frog(Context& ctx, const Matrix& X, const Matrix& Y, FrogOptions p,
             st = fit_pls(ctx, candidate_data, Y, fit, model);
             if (st != N4M_OK) return st;
             fit.components = model->n_components;
-            const auto ranking = top(frog_weights(*model, columns, explore, p), proposed);
+            const auto ranking = top(frog_weights(*model, columns, explore, p), proposed, p.package_order && !p.interval);
             Indices candidate;
             for (auto pos : ranking) candidate.push_back(explore[size(pos)]);
 
@@ -289,7 +289,7 @@ n4m_status_t frog(Context& ctx, const Matrix& X, const Matrix& Y, FrogOptions p,
         auto available = visits;
         for (Index pick = 0; pick < p.top_k; ++pick) {
             auto best = std::max_element(available.begin(), available.end());
-            if (*best < 0.0) {
+            if (*best < 0.0 && !p.package_order) {
                 ctx.set_error("IRF MSE chain ran out of disjoint windows");
                 return N4M_ERR_NUMERICAL_FAILURE;
             }
@@ -300,7 +300,7 @@ n4m_status_t frog(Context& ctx, const Matrix& X, const Matrix& Y, FrogOptions p,
         }
         out.set_int64_vector("selected_window_starts", chosen);
     } else {
-        chosen = top(visits, p.top_k);
+        chosen = top(visits, p.top_k, p.package_order);
     }
     out.set_int64_vector("selected_indices", window_union(chosen, p.window_width, X.cols));
     out.set_double_matrix("frequencies", std::move(visits), 1, windows);

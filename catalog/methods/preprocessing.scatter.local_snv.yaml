@@ -90,10 +90,15 @@ estimator:
       default: 0
       min: 0
       elided: true
+  internal:
+    - name: "zero_spread"
+      type: "enum"
+      choices: "[zero, nan]"
+      default: "zero"
   presets:
     - id: "psnv"
       reference: "PSNV::psnv (R, method simple) and psnv.m (Octave)"
-      fixed: "[window_edges=truncate, ddof=1]"
+      fixed: "[window_edges=truncate, ddof=1, zero_spread=nan]"
       defaults: "[]"
 fq_name: "n4m.transform.scatter.local_snv"
 leaf: "local_snv"

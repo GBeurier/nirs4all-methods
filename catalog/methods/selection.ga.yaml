@@ -194,18 +194,19 @@ estimator:
       default: 10
       min: 1
       elided: true
+  internal:
     - name: "mutation_fitness"
-      active_when:
-        parameter: "procedure"
-        values: "[elitist_binary]"
       type: "enum"
       choices: "[recompute, parent]"
       default: "recompute"
-      elided: true
+    - name: "terminal_rule"
+      type: "enum"
+      choices: "[minimum_fitness, first_widest]"
+      default: "minimum_fitness"
   presets:
     - id: "plsvarsel"
       reference: "plsVarSel 0.10.0 ga_pls (genalg 0.2.1)"
-      fixed: "[procedure=elitist_binary, mutation_fitness=parent]"
+      fixed: "[procedure=elitist_binary, mutation_fitness=parent, terminal_rule=first_widest]"
       defaults: "[]"
 fq_name: "n4m.feature_selection.wrapper.ga"
 leaf: "ga"

@@ -521,7 +521,7 @@ n4m_status_t select_by_spa(Context& ctx,
 namespace n4m::core::mse_cv {
 
 n4m_status_t spa(Context& ctx, const Matrix& X, const Matrix& Y, const Indices& columns,
-                 Index top_k, PlsOptions options, MethodResult& out) {
+                 Index top_k, PlsOptions options, MethodResult& out, bool first_remaining) {
     const auto p = columns.size();
     if (top_k < 1 || size(top_k) >= p) {
         ctx.set_error("SPA fixed-length PLS needs top_k in [1, candidate columns - 1]");
@@ -550,7 +550,15 @@ n4m_status_t spa(Context& ctx, const Matrix& X, const Matrix& Y, const Indices& 
 
             double* direction = residual.data() + current * n;
             const double norm = nrm2(direction, n);
-            if (!(norm > 0.0) || !std::isfinite(norm)) break;
+            if (!(norm > 0.0) || !std::isfinite(norm)) {
+                // All subsequent projected distances are NaN. NumPy argmax
+                // takes the first remaining column at every step.
+                if (first_remaining && norm == 0.0) {
+                    for (std::size_t j = 0; j < p && chain.size() < size(top_k); ++j)
+                        if (!used[j]) chain.push_back(columns[j]);
+                }
+                break;
+            }
             for (std::size_t row = 0; row < n; ++row) direction[row] /= norm;
             double best_norm = -1.0;
             for (std::size_t col = 0; col < p; ++col) {

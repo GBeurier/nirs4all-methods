@@ -405,7 +405,7 @@ namespace n4m::core::mse_cv {
 
 n4m_status_t vissa(Context& ctx, const Matrix& X, const Matrix& Y, PlsOptions pls, Index top_k,
                    Index n_submodels, double ratio, Index max_iter, DrawSource& draws,
-                   MethodResult& out) {
+                   MethodResult& out, bool partition) {
     if (top_k < 1 || top_k >= X.cols || ratio <= 0.0) {
         ctx.set_error("VISSA frequency top-k needs top_k in [1, p - 1] and positive ratio");
         return N4M_ERR_INVALID_ARGUMENT;
@@ -439,7 +439,7 @@ n4m_status_t vissa(Context& ctx, const Matrix& X, const Matrix& Y, PlsOptions pl
             if (st != N4M_OK) return st;
             scores[row] = -mse;
         }
-        auto best = top(scores, elite);
+        auto best = top(scores, elite, partition);
         std::vector<double> next(size(X.cols), 0.0);
         double mse = 0.0;
         for (auto row : best) {
@@ -463,7 +463,7 @@ n4m_status_t vissa(Context& ctx, const Matrix& X, const Matrix& Y, PlsOptions pl
     }
     const auto st = draws.finish(ctx);
     if (st != N4M_OK) return st;
-    auto selected = top(frequency, top_k);
+    auto selected = top(frequency, top_k, partition);
     std::sort(selected.begin(), selected.end());
     out.set_int64_vector("selected_indices", std::move(selected));
     out.set_double_matrix("frequencies", std::move(frequency), 1, X.cols);
