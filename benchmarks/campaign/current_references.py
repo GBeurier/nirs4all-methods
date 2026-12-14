@@ -287,8 +287,6 @@ cat(jsonlite::toJSON(predict_pls_cox_reference(fitted, job$query), digits = 17))
 
 
 def supplemental_stock_cases():
-    from pybaselines import Baseline
-
     from benchmarks.cross_binding.model_references.heads import (
         native_cox,
         survival_data,
@@ -298,6 +296,7 @@ def supplemental_stock_cases():
         SCENARIO_IDS,
         scenario_data,
     )
+    from pybaselines import Baseline
 
     def compare(method, identity, scenario, inputs, params, actual, expected, package):
         spec = reference_by_id(method, identity)
@@ -433,9 +432,7 @@ def supplemental_stock_cases():
                 )
 
 
-def stock_cases():
-    from n4m import roles
-
+def stock_cases(*, sampled=None):
     from benchmarks.cross_binding.published_references import (
         alignment,
         baselines,
@@ -453,12 +450,12 @@ def stock_cases():
         beads_input,
         native_beads,
     )
+    from n4m import roles
 
     yield from supplemental_stock_cases()
 
-    from lanes import reference_model
-
     from benchmarks.cross_binding import diagnostic_live_cases as live
+    from lanes import reference_model
 
     primary = reference_model.declaration(live.RELATIVE_GAIN)["primary"]
     for count in (7, 37, 128):
@@ -560,7 +557,14 @@ def stock_cases():
 
         for order, lam in ((1, 10.0), (2, 1.0)):
             options = dict(
-                lam=lam, max_iter=7, preset="authors_r", difference_order=order
+                lam=lam,
+                max_iter=7,
+                difference_order=order,
+                **(
+                    {"preset": "authors_r"}
+                    if order == 1
+                    else {"endpoint_mode": "adaptive_endpoints"}
+                ),
             )
             yield stock(
                 "preprocessing.baselines.airpls",
@@ -663,6 +667,10 @@ def stock_cases():
     for shape, count in (((18, 8), 3), ((8, 18), 2), ((24, 12), 4)):
         x, query = rng.normal(size=shape), rng.normal(size=(5, shape[1]))
 
+        if sampled and shape[0] >= 10:
+            data = sampled(shape[0] + 5, shape[1])
+            x, query = data[:-5], data[-5:]
+
         def svd(x=x, query=query, count=count):
             from sklearn.decomposition import TruncatedSVD
 
@@ -691,6 +699,13 @@ def stock_cases():
     x, y = np.concatenate((x, -x)), np.concatenate((y, -y))
     query = rng.normal(size=(6, 8))
 
+    if sampled:
+        data = sampled(38, 8)
+        x, query = data[:-6], data[-6:]
+        x = x - x.mean(axis=0)
+        y = x[:, :3].sum(axis=1)
+        query = x
+
     def osc(x=x, y=y, query=query):
         from pyopls import OPLS
 
@@ -713,6 +728,9 @@ def stock_cases():
         rng.uniform(-1, 1, 48), np.sin(np.linspace(0, 3, 30))
     )
     query = rng.normal(size=(6, 30)) + 1
+    if sampled:
+        x = sampled(48, 30)
+        query = x
     yield stock(
         "preprocessing.orthogonalization.epo",
         "groups",
@@ -730,6 +748,8 @@ def stock_cases():
     axis = np.array([1000.0, 1095.0, 1309.0, 1441.0, 1720.0])
     target = np.array([1021.0, 1100.0, 1319.0, 1610.0])
     x = np.random.default_rng(517).normal(size=(4, axis.size))
+    if sampled:
+        x = sampled(24, len(axis))
     for kind in ("linear", "nearest", "cubic"):
         opts = {
             "method": kind,
@@ -757,6 +777,10 @@ def stock_cases():
     x = np.array([[1.0, 5.0, -7.0], [3.0, 5.0, -6.0], [2.0, 5.0, -4.0]])
     query = np.array([[0.0, 6.0, -8.0], [4.0, 3.0, -1.0]])
 
+    if sampled:
+        data = sampled(32, 120)
+        x, query = data[:-6], data[-6:]
+
     def normalize(x=x, query=query):
         from sklearn.preprocessing import MinMaxScaler
 
@@ -775,6 +799,8 @@ def stock_cases():
     )
 
     x = rng.uniform(0.002, 0.99, size=(5, 8))
+    if sampled:
+        x = sampled(24, 120)
     for prefix, role, start, end in (
         ("to", roles.ToAbsorbance, "transmittance", "absorbance"),
         ("from", roles.FromAbsorbance, "absorbance", "transmittance"),
@@ -801,6 +827,9 @@ def stock_cases():
         ("slope_bias", "slope_bias", "SlopeBiasCorrection", 1, None),
     ):
         x, query = rng.normal(size=(32, width)), rng.laplace(size=(5, width))
+        if sampled:
+            data = sampled(37, width)
+            x, query = data[:-5], data[:-5]
         opts = dict(fit_intercept=True, ridge=0)
         if operation == "ds":
             target = x @ rng.normal(size=(width, width))
@@ -833,6 +862,9 @@ def stock_cases():
             "specProc",
         )
     x, y = rng.normal(size=(40, 8)), rng.normal(size=(40, 2))
+    if sampled:
+        x = sampled(40, 120)
+        y = x[:, [12, 87]]
     yield stock(
         "splitters.spxy",
         "two-responses",
@@ -857,6 +889,9 @@ def stock_cases():
 
     axis = np.array([1010.0, 1600.0, 1341.0, 2102.0])
     x = np.arange(1.0, 9.0).reshape(2, 4)
+
+    if sampled:
+        x = sampled(32, 4)
 
     def astropy_axis(axis=axis, x=x):
         from astropy import units
@@ -884,11 +919,10 @@ def stock_cases():
         "astropy",
     )
 
-    from n4m._errors import N4MError
-
     from benchmarks.cross_binding.tests.test_published_references_baselines import (
         PAPER_RULE,
     )
+    from n4m._errors import N4MError
 
     calibration, evaluation = scenario_data("pls-normal-tall-v1")
 
@@ -1019,14 +1053,13 @@ def as_fields(value):
 
 
 def recorded_stock(args):
-    from n4m.roles import XOutlierFilter, method_class
-
     from benchmarks.cross_binding import mcd_profiles as mcd
     from benchmarks.cross_binding.qualify_selector_published import band_data
     from benchmarks.cross_binding.stochastic_augmentation_references import (
         UCHIDA_REV,
         uchida_scaling,
     )
+    from n4m.roles import XOutlierFilter, method_class
 
     rows, gaps = [], []
 
@@ -1153,8 +1186,6 @@ def recorded_stock(args):
 
 
 def xoutlier_secondary(args):
-    from n4m.roles import XOutlierFilter
-
     from benchmarks.cross_binding.stochastic_defect_references import (
         ATOL,
         RTOL,
@@ -1163,6 +1194,7 @@ def xoutlier_secondary(args):
         lof_case,
         lof_reference,
     )
+    from n4m.roles import XOutlierFilter
 
     method = "filters.x_outlier"
     identity = "python-sklearn-x-outlier"
@@ -1175,7 +1207,7 @@ def xoutlier_secondary(args):
             isolation_reference,
             {"n_estimators": 16},
         ),
-        ("lof", lof_case(), lof_reference, {}),
+        ("lof", lof_case(), lof_reference, {"preset": "sklearn_1_9"}),
     ):
         scenario = f"sklearn-{algorithm}-score-brackets"
         try:
@@ -1321,13 +1353,12 @@ def measure(args, comparisons):
 
 
 def diagnostics(args):
-    from n4m.roles import method_class
-
     from benchmarks.cross_binding import qualify_published_diagnostics as diag
     from benchmarks.cross_binding import sdk_diagnostic_supplements as supplement
     from benchmarks.cross_binding.stochastic_diagnostic_references import (
         run_draw_reference,
     )
+    from n4m.roles import method_class
 
     rows, gaps = [], []
 
@@ -1432,7 +1463,6 @@ def diagnostics(args):
 
     if args.label == "current-mixed":
         from n4m.component_analysis import mixed_effects
-
         from parity.generate_mixed_effects_reference import (
             design,
             live_mixed_effects_reference,
@@ -1751,10 +1781,9 @@ def original_cases(args):
 
     rows, gaps = [], []
 
+    from benchmarks.cross_binding.model_references.partial_outputs import reflectance
     from capture_host_inputs import measured, plan
     from n4m import roles
-
-    from benchmarks.cross_binding.model_references.partial_outputs import reflectance
 
     for entry in roles.manifest()["methods"]:
         method = entry["method_id"]
@@ -1907,6 +1936,7 @@ def original_cases(args):
             "aom_pop.aom_staged_chain_campaign",
             NativeAOMStagedChainCampaignRegressor,
             {
+                "heads": ("ridge",),
                 "stages": [
                     {
                         "name": "identity",
@@ -2001,9 +2031,8 @@ def original_cases(args):
         {"prediction": predicted, "base_oof": oof},
     )
 
-    from n4m import roles
-
     from benchmarks.cross_binding.qualify_selector_published import band_data
+    from n4m import roles
 
     selectors = {
         "selection.emcuve": {

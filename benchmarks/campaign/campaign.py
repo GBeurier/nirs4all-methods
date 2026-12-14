@@ -125,6 +125,7 @@ class Campaign:
             ".",
             ":(exclude)benchmarks/campaign",
             ":(exclude)parity/discrepancy_register.json",
+            ":(exclude)benchmarks/cross_binding/qualification_drivers/direct_spectral.R",
         ):
             raise ValueError(
                 "Only campaign driver and register changes may follow the frozen owner build"
@@ -394,11 +395,28 @@ class Campaign:
                     "--receipt-root",
                     self.root,
                     *(("--smoke",) if self.args.smoke else ()),
+                    *(
+                        (
+                            "--catalog-evidence",
+                            self.args.catalog_evidence,
+                            *(
+                                ("--transfer", self.args.transfer)
+                                if self.args.transfer
+                                else ()
+                            ),
+                        )
+                        if self.args.catalog_evidence
+                        else ()
+                    ),
                 )
             ],
             [scopes, gate],
             inputs=(),
         )
+        if self.args.catalog_evidence:
+            input_receipts.append(self.args.catalog_evidence / "evidence-sha.log")
+            if self.args.transfer:
+                input_receipts.append(self.args.transfer)
         self.assembly_receipts = input_receipts
         if not self.args.smoke:
             timing = self.root / "timing" / "reference-cli-timings.json.gz"
@@ -551,6 +569,45 @@ class Campaign:
                 env=lane_environment,
                 deps=(f"build-{profile}",),
             )
+        for label, python_key, r_key in (
+            ("compat-models", None, None),
+            ("partial-outputs", "CAMPAIGN_PARTIAL_PYTHON", "CAMPAIGN_R_MDAT015_LIBS"),
+            ("s17a", None, None),
+            ("s17a-numpy126", "CAMPAIGN_NUMPY126_PYTHON", None),
+            ("s17a-mdatools016", None, "CAMPAIGN_R_MDAT016_LIBS"),
+            ("selectors", None, None),
+            ("s17b", None, "CAMPAIGN_R_MDAT016_LIBS"),
+            ("current-stock", None, None),
+            ("s16-r", None, None),
+            ("s16-auswahl", None, None),
+            ("vsn-mba", None, None),
+        ):
+            name = "reflectance-" + label
+            out = raw / f"{name}.json"
+
+            def realistic_environment(key=r_key):
+                env = runtime("dev-release")
+                if key:
+                    env["R_LIBS"] = os.environ[key]
+                return env
+
+            self.add(
+                name,
+                [
+                    local(
+                        "realistic.py",
+                        *common,
+                        "--label",
+                        label,
+                        "--out",
+                        out,
+                        python=os.environ[python_key] if python_key else None,
+                    )
+                ],
+                [out],
+                env=realistic_environment,
+                deps=("build-dev-release",),
+            )
         for label in ("s16-r", "s16-auswahl", "compat-witnesses", "original-witnesses"):
             out = raw / f"{label}.json"
             self.add(
@@ -650,9 +707,27 @@ class Campaign:
         self.replay_identity = previous
         self.replay_libraries = {}
 
+        changed = git(
+            "diff",
+            "--name-only",
+            previous["driver_revision"],
+            self.head,
+            "--",
+            ".",
+            ":(exclude)benchmarks/campaign",
+            ":(exclude)parity/discrepancy_register.json",
+            ":(exclude)benchmarks/cross_binding/qualification_drivers/direct_spectral.R",
+        )
+        if changed:
+            raise ValueError("Replay cannot cross owner or reference model changes")
+        if previous["driver_revision"] != self.head and not self.args.lane:
+            raise ValueError("Specify the lanes affected by the campaign driver change")
+
         def stable(identity):
             return {
-                key: value for key, value in identity.items() if key != "source_sha256"
+                key: value
+                for key, value in identity.items()
+                if key not in {"source_sha256", "driver_revision"}
             }
 
         if (
@@ -812,12 +887,11 @@ class Campaign:
                 },
             )
             if not self.args.smoke:
-                from lanes import OPTIONAL
-
                 from benchmarks.cross_binding.campaign_binding_matrix import (
                     MATRIX_SCHEMA,
                     requirements,
                 )
+                from lanes import OPTIONAL
 
                 method_ids = sorted(
                     path.stem for path in (ROOT / "catalog/methods").glob("*.yaml")
@@ -939,6 +1013,8 @@ def main():
     )
     parser.add_argument("--samples", type=int, default=3)
     parser.add_argument("--owner-revision", default="HEAD")
+    parser.add_argument("--catalog-evidence", type=Path)
+    parser.add_argument("--transfer", type=Path)
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--parallel-lanes", type=int, default=1)
     args = parser.parse_args()

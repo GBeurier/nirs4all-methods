@@ -13,6 +13,14 @@ from copy import deepcopy
 from pathlib import Path
 
 import numpy as np
+from benchmarks.cross_binding import fixture_domain, reference_model
+from benchmarks.cross_binding.execution_host import execution_host
+from benchmarks.cross_binding.qualification_validation import (
+    POLICY,
+    observation_fields,
+    score_output,
+)
+from benchmarks.cross_binding.report_anchored_campaign import VERSION, project_scope
 from campaign import (
     ARCHIVE,
     ROOT,
@@ -26,15 +34,6 @@ from campaign import (
     sha,
     write,
 )
-
-from benchmarks.cross_binding import fixture_domain, reference_model
-from benchmarks.cross_binding.execution_host import execution_host
-from benchmarks.cross_binding.qualification_validation import (
-    POLICY,
-    observation_fields,
-    score_output,
-)
-from benchmarks.cross_binding.report_anchored_campaign import VERSION, project_scope
 
 HOST = execution_host()
 CLI_ONLY = "Phase 2 will execute and attest a separate SDK recipe on Methods 1.7.0."
@@ -214,13 +213,12 @@ def verify_build(args):
 
 
 def smoke(args):
-    from n4m import roles
-
     from benchmarks.cross_binding.model_references import pls, snv
     from benchmarks.cross_binding.spectral_estimator_probe import (
         find_probe,
         probe_transform,
     )
+    from n4m import roles
 
     released = library("dev-release").resolve()
     probe = find_probe(released)
@@ -499,6 +497,12 @@ def assemble(args):
         elif cohort == "published-selection":
             actual = observation_fields(operand["output"])
             expected = observation_fields(anchor["output"])
+            if operand.get("restored_selector_state"):
+                if operand["binding_route"] != "octave" or set(
+                    operand["omitted_fit_fields"]
+                ) != expected.keys() - {"selected"}:
+                    raise ValueError(f"{key}: inconsistent restored state projection")
+                expected = {"selected": expected["selected"]}
             if actual.keys() != expected.keys():
                 raise ValueError(
                     f"{key}: the selector binding omitted an observed field"
@@ -720,7 +724,19 @@ def assemble(args):
                 "reason": "The release artifact requires a clean source candidate",
             }
         )
+    from cohort import check, host_proofs
+
+    cohort = (
+        check(args.catalog_evidence, args.revision, args.transfer)
+        if args.catalog_evidence
+        else None
+    )
+    proofs, unmatched = (
+        host_proofs(cohort, cases, wanted) if not args.smoke else ({}, [])
+    )
     report = {
+        "host_identity": proofs,
+        "host_identity_missing": unmatched,
         "incomplete_lanes": missing_lanes,
         "additional_reference_gaps": reference_gaps,
         "revision": args.revision,
@@ -768,7 +784,7 @@ def assemble(args):
         or pending
         or duplicates
         or projection_errors
-        or matrix_missing
+        or unmatched
         or missing_lanes
         or (
             not args.smoke
@@ -812,6 +828,8 @@ def main():
     parser.add_argument("--projector")
     parser.add_argument("--archive", type=Path, default=ARCHIVE)
     parser.add_argument("--receipt-root", type=Path)
+    parser.add_argument("--catalog-evidence", type=Path)
+    parser.add_argument("--transfer", type=Path)
     parser.add_argument("--operation")
     parser.add_argument("--smoke", action="store_true")
     parameters, separator, extra = sys.argv[1:], "--", []

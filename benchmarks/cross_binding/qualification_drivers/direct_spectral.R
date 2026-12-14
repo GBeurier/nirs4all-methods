@@ -86,12 +86,16 @@ run_case <- function(item) {
   if (operation == "procedure") {
     if (inherits(model, "n4m_augmenter")) {
       augmented <- augment()
-      raw <- list(list(name = "X", kind = "double_matrix", value = augmented$X),
+      if (is.matrix(augmented)) {
+        raw <- list(list(name = "X", kind = "double_matrix", value = augmented))
+      } else {
+        raw <- list(list(name = "X", kind = "double_matrix", value = augmented$X),
                   list(name = "Y", kind = "double_matrix", value = as.matrix(augmented$Y)),
                   list(name = "partner_indices", kind = "int64_vector",
                        value = as.character(augmented$lineage$partner_indices - 1)),
                   list(name = "primary_weights", kind = "double_matrix",
                        value = matrix(augmented$lineage$primary_weights, ncol = 1L)))
+      }
     } else {
       raw <- n4m_run_typed(model, x, y, axis = axis, X_target = target,
                            fold_ids = unlist(item$fit_inputs$fold_ids),
@@ -171,7 +175,7 @@ run_case <- function(item) {
                   outputs = outputs, numeric_encoding = "f64be-hex"))
     }
     out <- switch(operation,
-      predict = predict(fitted, evaluation),
+      predict = as.matrix(predict(fitted, evaluation)),
       retention = matrix(as.double(n4m_sample_mask(fitted, evaluation, y)), ncol = 1L),
       n4m_estimator_transform(fitted, evaluation))
     if (isTRUE(item$observe_calibration)) {

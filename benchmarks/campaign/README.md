@@ -1,0 +1,85 @@
+# Methods reference campaign
+
+The CLI measures Methods against the primary and secondary callables in
+[`reference_model.json`](../../parity/reference_model.json).
+[`discrepancy_register.json`](../../parity/discrepancy_register.json) records
+conventions and defects. A reference comparison, a comparison between
+references, and parity with a direct binding answer different questions.
+
+## Reproduce the CLI measurements
+
+Use a clean checkout and a local qualification archive with its pinned
+interpreters, reference packages, licensed sources and fixture manifests.
+The archive is never downloaded by the driver. Set `CAMPAIGN_ARCHIVE`,
+`CAMPAIGN_CONDA`, `CAMPAIGN_NODE` and `TMPDIR` to absolute local paths.
+The special lanes use the interpreter and R library variables in
+`campaign.py`. Check the generated commands before running on a new host.
+Use an output directory below the workspace's `.campaign-v2` directory.
+
+```bash
+benchmarks/campaign/run_cli.sh --full --owner-revision "$owner" --out "$cli" \
+    --samples 5 --jobs 4 --catalog-evidence "$catalog" --list
+benchmarks/campaign/run_cli.sh --full --owner-revision "$owner" --out "$cli" \
+    --samples 5 --jobs 4 --catalog-evidence "$catalog"
+```
+
+The owner revision identifies the measured library. Changes between it and
+the clean driver revision may only touch this directory, the direct R qualification driver and the discrepancy
+register. The catalog evidence directory contains the five per-host
+`records.jsonl` files and `evidence-sha.log`. The catalog checks use each
+host's direct output and preserve differences from native Rust. The
+per-method identity gate can also use an exact same-fixture CLI comparison.
+The per-build fixture matrix is retained separately in `coverage.json`.
+
+A refresh requires a new output directory. With `--replay-from "$cli"`,
+name each changed lane with `--lane`. The driver verifies hashes, commands,
+fixtures, dependencies and owner revision before linking unchanged results.
+Keep the source directory for as long as a refreshed campaign uses it.
+
+## Measure through the SDKs
+
+Use `run_sdk.sh` with the CLI environment and `CAMPAIGN_SDK_ENV` pointing
+to a local script selecting the frozen installed SDKs. That script must set
+`SDKPY` (Python interpreter), `CORE` and `RS` (Core and R sources), `CT`
+(the directory containing `examples/catalog_runner`), and `B` (catalog
+evidence including `manifest.json`). Put the installed Python and Core
+catalog runners on its `PYTHONPATH`, the installed R libraries on
+`R_LIBS`, and the two Octave bindings on `OCTAVE_PATH`. Use the same
+native Methods library as the catalog measurement.
+
+```bash
+python benchmarks/campaign/cohort.py "$catalog" "$owner" "$sdk/catalog.json.gz"
+benchmarks/campaign/run_sdk.sh "$cli" "$sdk" s17a s17a-numpy126 s17a-mdatools016
+python benchmarks/campaign/project_sdk.py "$sdk" "$owner"
+python benchmarks/campaign/publish.py "$cli" "$sdk" "$destination"
+```
+
+Pass the complete list of measured stock lanes for a full campaign.
+Use `SDK_ONLY=1` to replay existing SDK requests. The reference runs in its
+pinned environment. The SDK worker receives operands and ordered identities
+without reference values. It executes the public SDK entry point in the
+language of the reference. The held-out regressor probe predicts from the
+refit. Recorded draws for resampling must match the candidate, ordered fit
+population and fold. Input or identity mismatches refuse a comparison.
+
+The local artifacts include reference outputs, SDK requests, timing
+boundaries, SDK results, refused requests and unscored outputs. Check
+`pairs/*.errors` and `unscored.json` before interpreting coverage. Timings
+include adapter costs according to their recorded boundaries. A stock
+process wall clock and a native SDK call do not establish an operator
+speedup. An omitted reference field is outside the measured SDK comparison.
+
+Only publish compressed projections and their SHA-256 manifest. The
+campaign is a candidate while a required comparison or identity check
+is missing. Never substitute catalogue binding parity for an external
+scientific verdict. Preserve the licenses of the original sources and
+keep the raw outputs, datasets and work directories local.
+
+For additional direct WASM evidence, use the same Playwright browser,
+Core catalog runner and JS entry as the catalog qualification. Run
+`host_transfer.py "$runner" "$entry" "$catalog" "$sdk/catalog.json.gz" "$sdk/transfer.jsonl"`.
+Repeat the cohort check with `--transfer "$sdk/transfer.jsonl"` and supply
+the same option to the CLI assembler. This records every attempted design.
+A match only establishes identity for the measured inputs. For Octave
+selectors the restored N4ME step exposes selected indices. Intermediate
+fit traces are explicitly excluded from that host projection.

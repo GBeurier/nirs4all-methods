@@ -3425,6 +3425,7 @@
   },
   {
    "id": "continuum-jico-root-stopping",
+   "reference_id": "r-jico-continuum",
    "method_id": "models.regularized.continuum_regression",
    "implementation_kind": "third-party",
    "implementation": {
@@ -3450,6 +3451,7 @@
   },
   {
    "id": "continuum-jico-exhausted-ols",
+   "reference_id": "r-jico-continuum",
    "method_id": "models.regularized.continuum_regression",
    "implementation_kind": "third-party",
    "implementation": {

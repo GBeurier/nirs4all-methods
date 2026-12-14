@@ -6,9 +6,6 @@ from pathlib import Path
 
 import n4m
 import numpy as np
-from campaign import read, runner, runtime, sha
-from measure import elapsed, native_run, observation
-
 from benchmarks.cross_binding import qualify_selector_published as selectors
 from benchmarks.cross_binding import reference_model
 from benchmarks.cross_binding import run_matched_direct_spectral_hosts as hosts
@@ -20,6 +17,8 @@ from benchmarks.cross_binding.run_standalone_originals import (
 )
 from benchmarks.cross_binding.selector_published_campaign import fixture_sha256, output
 from benchmarks.cross_binding.standalone_diagnostic_bindings import typed_host_outputs
+from campaign import read, runner, runtime, sha
+from measure import elapsed, native_run, observation
 
 
 def prepare(root, work, entries):
@@ -99,7 +98,7 @@ def project(case, names, indices, fitted):
         "ordered_ranking" in declaration.get("selection_outputs", ())
         and declaration.get("ranking_field") is None
     )
-    if case.project_native is not None:
+    if case.project_native is not None and any(k != "selected" for k in names):
         fitted = case.project_native(fitted)
     values = {}
     for name in names:
@@ -225,12 +224,29 @@ def measure(args, work: Path, settings, entries, families, wasm_preset):
                     row = returned[request["id"]]
                     if row["status"] != "ok":
                         raise ValueError(row["reason"])
-                    observed = project(
-                        experiment,
-                        names,
-                        row["selected_indices"],
-                        fields_from_binding(row),
-                    )
+                    # Octave restores an N4ME step, whose contract carries
+                    # indices but not transient training diagnostics.
+                    if family == "octave":
+                        if "selected" not in names:
+                            gaps.append(
+                                {
+                                    **key,
+                                    "family": family,
+                                    "profile": profile,
+                                    "reason": "The published output is a fit trace outside the restored N4ME state",
+                                }
+                            )
+                            continue
+                        observed = project(
+                            experiment, ["selected"], row["selected_indices"], {}
+                        )
+                    else:
+                        observed = project(
+                            experiment,
+                            names,
+                            row["selected_indices"],
+                            fields_from_binding(row),
+                        )
                     build = wasm_preset if family == "js-wasm" else profile
                     language = {
                         "python": "Python",
@@ -252,6 +268,16 @@ def measure(args, work: Path, settings, entries, families, wasm_preset):
                         row["elapsed_ms"],
                         build=build,
                         binding_route=family,
+                        **(
+                            {
+                                "restored_selector_state": True,
+                                "omitted_fit_fields": [
+                                    k for k in names if k != "selected"
+                                ],
+                            }
+                            if family == "octave"
+                            else {}
+                        ),
                         input_proof=proof,
                         **identity,
                     )
