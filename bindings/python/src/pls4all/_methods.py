@@ -653,10 +653,11 @@ lib.n4m_feature_selection_st_select_v2.argtypes = [
 
 
 class MethodResult:
-    """Owning wrapper around `n4m_method_result_t`."""
+    """A native method result, owned unless borrowed from a fitted estimator."""
 
-    def __init__(self, handle: ctypes.c_void_p) -> None:
+    def __init__(self, handle: ctypes.c_void_p, *, borrowed: bool = False) -> None:
         self._h = handle
+        self._borrowed = borrowed
 
     def __enter__(self):
         return self
@@ -678,7 +679,8 @@ class MethodResult:
 
     def close(self) -> None:
         if self._h:
-            lib.n4m_method_result_destroy(self._h)
+            if not self._borrowed:
+                lib.n4m_method_result_destroy(self._h)
             self._h = ctypes.c_void_p(0)
 
     def to_affine_model(self, ctx: Context):
@@ -1652,6 +1654,62 @@ def stability_select(ctx: Context, X: Any, Y: Any,
     )
     _check(status, ctx)
     return _resolve_handle(out, ctx, "n4m_feature_selection_stability_select_v2")
+
+
+class _FitXY(ctypes.Structure):
+    """Size-tagged prefix of n4m_fit_inputs_v1_t for supervised selectors."""
+
+    _fields_ = [
+        ("struct_size", ctypes.c_uint32),
+        ("X", ctypes.POINTER(MatrixView)),
+        ("Y", ctypes.POINTER(MatrixView)),
+    ]
+
+
+lib.n4m_method_find.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_int32)]
+lib.n4m_params_create.argtypes = [ctypes.c_void_p, ctypes.c_int32, ctypes.POINTER(ctypes.c_void_p)]
+lib.n4m_params_destroy.argtypes = [ctypes.c_void_p]
+lib.n4m_params_destroy.restype = None
+lib.n4m_params_set_int.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int64]
+lib.n4m_params_set_double.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_double]
+lib.n4m_estimator_create.argtypes = [
+    ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p),
+]
+lib.n4m_estimator_destroy.argtypes = [ctypes.c_void_p]
+lib.n4m_estimator_destroy.restype = None
+lib.n4m_estimator_fit.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(_FitXY)]
+lib.n4m_estimator_fit_result.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+
+
+def _fit_selector_role(
+    ctx: Context, method_id: str, X: np.ndarray, Y: np.ndarray,
+    score_key: str, **params: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Copy the native selection and scores before releasing the estimator."""
+    method = method_id.encode()
+    index = ctypes.c_int32()
+    _check(lib.n4m_method_find(method, ctypes.byref(index)))
+    options = ctypes.c_void_p()
+    estimator = ctypes.c_void_p()
+    _check(lib.n4m_params_create(ctx.handle, index, ctypes.byref(options)), ctx)
+    try:
+        for name, value in params.items():
+            setter = lib.n4m_params_set_int if isinstance(value, int) else lib.n4m_params_set_double
+            _check(setter(options, name.encode(), value))
+        _check(lib.n4m_estimator_create(ctx.handle, method, options, ctypes.byref(estimator)), ctx)
+    finally:
+        lib.n4m_params_destroy(options)
+    try:
+        inputs = _FitXY(
+            ctypes.sizeof(_FitXY), ctypes.pointer(_matrix_view(X)), ctypes.pointer(_matrix_view(Y))
+        )
+        _check(lib.n4m_estimator_fit(ctx.handle, estimator, ctypes.byref(inputs)), ctx)
+        result = ctypes.c_void_p()
+        _check(lib.n4m_estimator_fit_result(estimator, ctypes.byref(result)))
+        with MethodResult(result, borrowed=True) as report:
+            return report.vector_int64("selected_indices"), report.matrix(score_key).ravel()
+    finally:
+        lib.n4m_estimator_destroy(estimator)
 
 
 def uve_select(ctx: Context, cfg: Config, X: Any, Y: Any, plan: Any,

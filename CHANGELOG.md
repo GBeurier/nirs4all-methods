@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- pls4all UVESelector completes short selections through the native
+  selection.uve role. Completion no longer emits a UserWarning.
+
 - `selection.uve` replaces `profile` with `resampling` and
   `small_support_fallback`. The plsvarsel preset uses Monte Carlo
   resampling. Noise amplitude applies to both procedures. The estimator

@@ -19,7 +19,6 @@ and parameter semantics stay readable; common machinery lives in
 
 from __future__ import annotations
 
-import warnings
 from typing import Any
 
 import numpy as np
@@ -309,7 +308,9 @@ class StabilitySelector(_BasePls4allSelector):
 class UVESelector(_BasePls4allSelector):
     """Uninformative Variable Elimination (Centner 1996) with artificial
     noise variables for the threshold; ``noise_features=0`` adds as many
-    noise variables as X has columns."""
+    noise variables as X has columns. The native role completes a short
+    selection to min_features (default n_components). Zero preserves the
+    raw selection, including an empty one."""
 
     def __init__(
         self,
@@ -337,51 +338,15 @@ class UVESelector(_BasePls4allSelector):
                 f"[0, n_features_in_={self.n_features_in_}]; "
                 f"got {self.min_features!r}"
             )
-        ctx = Context()
-        cfg = self._make_config()
-        plan = _open_plan(X_arr.shape[0], 3, int(self.noise_seed))
-        try:
-            res = _methods.uve_select(
-                ctx,
-                cfg,
-                X_arr,
-                y_arr,
-                plan,
+        with Context() as ctx:
+            indices, scores = _methods._fit_selector_role(
+                ctx, "selection.uve", X_arr, y_arr, "real_stability_scores",
+                n_components=int(self.n_components),
+                cv=3,
                 noise_features=int(self.noise_features),
                 noise_scale=float(self.noise_scale),
                 noise_seed=int(self.noise_seed),
-            )
-            indices = np.asarray(res.vector_int64("selected_indices"), dtype=np.int64)
-            try:
-                scores = res.matrix("real_stability_scores").ravel()
-            except Exception:
-                scores = None
-        finally:
-            cfg.close()
-            plan.close()
-        if indices.size < min_features:
-            if scores is None or np.asarray(scores).size != self.n_features_in_:
-                raise RuntimeError(
-                    "UVESelector selected fewer than min_features, but "
-                    "real_stability_scores are unavailable for deterministic "
-                    "fallback. Set min_features=0 to allow an empty support."
-                )
-            score_arr = np.asarray(scores, dtype=np.float64).ravel()
-            score_arr = np.where(np.isfinite(score_arr), score_arr, -np.inf)
-            order = sorted(
-                range(self.n_features_in_),
-                key=lambda index: (-float(score_arr[index]), int(index)),
-            )
-            existing = set(int(i) for i in indices)
-            needed = min_features - indices.size
-            additions = [i for i in order if i not in existing][:needed]
-            indices = np.concatenate([indices, np.asarray(additions, dtype=np.int64)])
-            warnings.warn(
-                "UVESelector selected fewer than min_features; added the "
-                "highest real_stability_scores deterministically. Set "
-                "min_features=0 to preserve the raw UVE empty selection.",
-                UserWarning,
-                stacklevel=2,
+                min_features=-1 if self.min_features is None else min_features,
             )
         self._commit_fit(indices=indices, scores=scores)
         return self
@@ -1017,7 +982,9 @@ class WVCThresholdSelector(_BasePls4allSelector):
 
 class EMCUVESelector(_BasePls4allSelector):
     """Ensemble Monte-Carlo UVE selector; ``noise_features=0`` adds as many
-    noise variables as X has columns."""
+    noise variables as X has columns. The native role completes a short
+    selection to min_features (default n_components). Zero preserves the
+    raw selection, including an empty one."""
 
     def __init__(
         self,
