@@ -280,19 +280,25 @@ struct DSState {
 // values above max(n, p) * eps * s_max, the numpy.linalg.matrix_rank and pinv
 // convention, so fewer pairs than channels + 1 give the minimum-norm map
 // instead of an arbitrary exact fit.
-n4m_status_t ds_fit_min_norm(DSState& s, const MatrixIn& source, const MatrixIn& target) {
+n4m_status_t fit_min_norm(const MatrixIn& source, const MatrixIn& target,
+                           bool fit_intercept, std::vector<double>& coef) {
     const std::size_t n = to_index(source.rows);
     const std::size_t p = to_index(source.cols);
-    std::vector<double> mean_s(p, 0.0), mean_t(p, 0.0);
-    if (s.fit_intercept) {
+    const std::size_t q = to_index(target.cols);
+    std::vector<double> mean_s(p, 0.0), mean_t(q, 0.0);
+    if (fit_intercept) {
         for (std::size_t i = 0; i < n; ++i) {
             for (std::size_t j = 0; j < p; ++j) {
                 mean_s[j] += at(source, i, j);
+            }
+            for (std::size_t j = 0; j < q; ++j) {
                 mean_t[j] += at(target, i, j);
             }
         }
         for (std::size_t j = 0; j < p; ++j) {
             mean_s[j] /= static_cast<double>(n);
+        }
+        for (std::size_t j = 0; j < q; ++j) {
             mean_t[j] /= static_cast<double>(n);
         }
     }
@@ -325,34 +331,34 @@ n4m_status_t ds_fit_min_norm(DSState& s, const MatrixIn& source, const MatrixIn&
                        std::numeric_limits<double>::epsilon();
     std::size_t rank = 0;
     while (rank < k && sv[rank] > tol) ++rank;
-    // W = diag(1/s) U_r' Xt_c (rank x p); F = V_r W.
-    std::vector<double> w(rank * p, 0.0);
+    // W = diag(1/s) U_r' Xt_c (rank x q); F = V_r W.
+    std::vector<double> w(rank * q, 0.0);
     for (std::size_t r = 0; r < rank; ++r) {
         for (std::size_t i = 0; i < n; ++i) {
             const double l = left(i, r);
-            for (std::size_t j = 0; j < p; ++j) {
-                w[row_major(r, p, j)] += l * (at(target, i, j) - mean_t[j]);
+            for (std::size_t j = 0; j < q; ++j) {
+                w[row_major(r, q, j)] += l * (at(target, i, j) - mean_t[j]);
             }
         }
-        for (std::size_t j = 0; j < p; ++j) w[row_major(r, p, j)] /= sv[r];
+        for (std::size_t j = 0; j < q; ++j) w[row_major(r, q, j)] /= sv[r];
     }
-    const std::size_t params = p + (s.fit_intercept ? 1U : 0U);
-    s.coef.assign(params * p, 0.0);
+    const std::size_t params = p + (fit_intercept ? 1U : 0U);
+    coef.assign(params * q, 0.0);
     for (std::size_t a_i = 0; a_i < p; ++a_i) {
         for (std::size_t r = 0; r < rank; ++r) {
             const double v = right(a_i, r);
-            for (std::size_t j = 0; j < p; ++j) {
-                s.coef[row_major(a_i, p, j)] += v * w[row_major(r, p, j)];
+            for (std::size_t j = 0; j < q; ++j) {
+                coef[row_major(a_i, q, j)] += v * w[row_major(r, q, j)];
             }
         }
     }
-    if (s.fit_intercept) {
-        for (std::size_t j = 0; j < p; ++j) {
+    if (fit_intercept) {
+        for (std::size_t j = 0; j < q; ++j) {
             double offset = mean_t[j];
             for (std::size_t a_i = 0; a_i < p; ++a_i) {
-                offset -= s.coef[row_major(a_i, p, j)] * mean_s[a_i];
+                offset -= coef[row_major(a_i, q, j)] * mean_s[a_i];
             }
-            s.coef[row_major(p, p, j)] = offset;
+            coef[row_major(p, q, j)] = offset;
         }
     }
     return N4M_OK;
@@ -371,7 +377,7 @@ n4m_status_t ds_fit(DSState& s, const n4m_matrix_view_t& source_v,
     if (s.ridge > 0.0) {
         s.coef = fit_ols(source, target, s.fit_intercept, s.ridge);
     } else {
-        st = ds_fit_min_norm(s, source, target);
+        st = fit_min_norm(source, target, s.fit_intercept, s.coef);
         if (st != N4M_OK) return st;
     }
     s.features = source.cols;
@@ -580,8 +586,9 @@ n4m_status_t fit_saps_components(SAPSState& s, const MatrixIn& x) {
     return N4M_OK;
 }
 
-std::vector<double> augmented_matrix(const SAPSState& s, const MatrixIn& x) {
-    const std::int64_t cols = x.cols + s.components;
+std::vector<double> augmented_matrix(const SAPSState& s, const MatrixIn& x,
+                                     bool append_intercept = false) {
+    const std::int64_t cols = x.cols + s.components + (append_intercept ? 1 : 0);
     const std::size_t rows_sz = to_index(x.rows);
     const std::size_t x_cols = to_index(x.cols);
     const std::size_t components = to_index(s.components);
@@ -599,6 +606,7 @@ std::vector<double> augmented_matrix(const SAPSState& s, const MatrixIn& x) {
             }
             out[row_major(i, cols_sz, x_cols + c)] = s.score_weight * score;
         }
+        if (append_intercept) out[row_major(i, cols_sz, cols_sz - 1)] = 1.0;
     }
     return out;
 }
@@ -619,9 +627,20 @@ n4m_status_t saps_fit(SAPSState& s, const n4m_matrix_view_t& source_v,
     next.ridge = s.ridge;
     st = fit_saps_components(next, source);
     if (st != N4M_OK) return st;
-    std::vector<double> aug = augmented_matrix(next, source);
-    MatrixIn a{aug.data(), source.rows, source.cols + next.components};
-    next.coef = fit_ols(a, target, next.fit_intercept, next.ridge);
+    // Centred scores are affine combinations of source channels, so the
+    // unregularized normal equations can be structurally singular. Take the
+    // minimum norm over the full design, including the intercept penalized
+    // by SAPS ridge. This fixes the extension to held-out rows even when the
+    // calibration pairs span only a subspace of the channel space.
+    const bool append_intercept = next.ridge == 0.0 && next.fit_intercept;
+    std::vector<double> aug = augmented_matrix(next, source, append_intercept);
+    MatrixIn a{aug.data(), source.rows, source.cols + next.components + (append_intercept ? 1 : 0)};
+    if (next.ridge == 0.0) {
+        st = fit_min_norm(a, target, false, next.coef);
+        if (st != N4M_OK) return st;
+    } else {
+        next.coef = fit_ols(a, target, next.fit_intercept, next.ridge);
+    }
     next.features = source.cols;
     next.fitted = true;
     s = std::move(next);
