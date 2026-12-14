@@ -81,7 +81,7 @@ function runHdbscan() {
 }
 
 const FANOVA_DIAGNOSTICS = ["fit_state", "observations", "features", "trees", "informative_trees",
-    "marginal_evaluations", "total_variance_mean", "remaining_fraction", "train_rmse", "validation_rmse",
+    "marginal_evaluations", "mean_tree_variance", "remainder_fraction", "train_rmse", "validation_rmse",
     "validation_r2"];
 
 function runFanova() {
@@ -124,8 +124,6 @@ function runFanova() {
     }
 }
 
-const MIXED_STATES = ["fitted", "fitted_boundary", "rank_deficient", "unidentifiable", "nonconverged",
-    "numerical_refusal"];
 const MIXED_DIAGNOSTICS = ["fit_state", "reason", "converged", "singular", "boundary", "optimizer_status",
     "observations", "fixed_effects", "group_terms", "design_rank", "total_group_levels", "evaluations",
     "objective", "log_likelihood", "residual_df", "condition_number"];
@@ -150,7 +148,7 @@ function runMixed() {
             return;
         }
         if (fit.state !== (id === "rank_deficient" ? "unavailable" : "ready")) throw new Error(`unexpected mixed-effects state for ${id}`);
-        const diagnostics = { ...fit.diagnostics, fit_state: MIXED_STATES.indexOf(fit.diagnostics.fit_state) };
+        const diagnostics = { ...fit.diagnostics };
         // Bindings with the additive map keep +/-Inf distinct from NaN (older ones: absent).
         for (const [key, kind] of Object.entries(fit.nonfinite_diagnostics ?? {})) {
             if (diagnostics[key] !== null) throw new Error(`${key} is finite but listed as ${kind}`);

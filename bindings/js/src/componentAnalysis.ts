@@ -91,7 +91,7 @@ export interface MixedEffectsResult {
     schema_version: "n4m.mixed_effects/1"; state: "ready" | "unavailable"; reason: string | null;
     beta: (number|null)[] | null; standard_errors: (number|null)[] | null;
     covariance: (number|null)[][] | null; variances: (number|null)[] | null;
-    diagnostics: Record<string,number|string|null>;
+    diagnostics: Record<string,number|null>;
     /** Every nonfinite (null) diagnostic: "NaN" is undefined, "Infinity"/"-Infinity" unbounded. */
     nonfinite_diagnostics: Record<string,string>;
     /** 64-bit integer options are numbers, or exact decimal strings beyond Number.MAX_SAFE_INTEGER. */
@@ -123,10 +123,9 @@ export function mixedEffects(X: Matrix, y: Matrix, groups: {data: BigInt64Array;
         checkStatus(a.m.ccall("n4m_mixed_effects_fit_v1","number",
             ["number","number","number","number","number","i64","number","i64","number","i64","number","i64","number"],
             [xv,yv,gv,opt,beta,BigInt(p),cov,BigInt(p*p),se,BigInt(p),variances,BigInt(k+1),summary]) as number);
-        const diagnostics:Record<string,number|string|null>=a.fields(summary,MIXED_SUMMARY);
+        const diagnostics=a.fields(summary,MIXED_SUMMARY) as Record<string,number|null>;
         const nonfinite_diagnostics=a.nonfinite(summary,MIXED_SUMMARY);
         const state=diagnostics.fit_state as number,reason=diagnostics.reason as number;
-        diagnostics.fit_state=["fitted","fitted_boundary","rank_deficient","unidentifiable","nonconverged","numerical_refusal"][state]!;
         return {...base,state:state<=1?"ready":"unavailable",reason:[null,"fixed_rank","no_residual_df","constant_response",
             "insufficient_group_levels","confounded_variances","zero_residual","optimizer_budget","optimizer_roundoff",
             "optimizer_failure","nonfinite_result","engine_rejected"][reason]!,
@@ -144,7 +143,7 @@ const FANOVA_OPTIONS: readonly Field[] = [["num_trees",8,"i32"],["max_depth",12,
     ["max_features",20,"i32"],["seed",24,"u64"],["max_order",32,"i32"],["max_marginal_evaluations",40,"i64"]];
 const FANOVA_SUMMARY: readonly Field[] = [["fit_state",8,"i32"],["observations",16,"i64"],["features",24,"i64"],
     ["trees",32,"i64"],["informative_trees",40,"i64"],["marginal_evaluations",48,"i64"],
-    ["total_variance_mean",56,"f64"],["remaining_fraction",64,"f64"],["train_rmse",72,"f64"],
+    ["mean_tree_variance",56,"f64"],["remainder_fraction",64,"f64"],["train_rmse",72,"f64"],
     ["validation_rmse",80,"f64"],["validation_r2",88,"f64"]];
 export interface FanovaResult {
     schema_version:"n4m.fanova/1"; state:"ready"|"unavailable"; reason:string|null;

@@ -20,6 +20,7 @@ const lmm=mixedEffects(matrix(data,20,2),matrix(y,20,1),{data:new BigInt64Array(
 if(lmm.reason==='mixed_effects_backend_not_compiled') assert.equal(lmm.state,'unavailable');
 else{
  assert.equal(lmm.state,'ready',JSON.stringify(lmm));
+ assert.equal(lmm.diagnostics.fit_state,0);
  assert.ok(Math.abs(lmm.beta[0]-3)<1e-7);assert.ok(Math.abs(lmm.beta[1]-.75)<1e-7);
  assert.ok(lmm.standard_errors[1]>0);assert.equal(lmm.variances.length,2);
  assert.deepEqual(lmm.nonfinite_diagnostics,{});
@@ -39,6 +40,8 @@ assert.equal(fanova(X,matrix(yy,64,1),types,bounds,{seed:9007199254740993n}).opt
 if(f.reason==='fanova_backend_not_compiled') assert.equal(f.state,'unavailable');
 else{
  assert.equal(f.state,'ready',JSON.stringify(f));
+ assert.ok(f.diagnostics.mean_tree_variance>0);
+ assert.ok(Number.isFinite(f.diagnostics.remainder_fraction));
  assert.ok(Math.abs(f.feature_importance[0].fraction-.2)<.025,JSON.stringify(f));
  assert.ok(Math.abs(f.feature_importance[1].fraction-.8)<.025);
  const interaction=fanova(X,matrix(Array.from({length:64},(_,i)=>(2*xx[2*i]-1)*(2*xx[2*i+1]-1)),64,1),types,bounds,{n_trees:12,min_samples_leaf:1,max_depth:4});

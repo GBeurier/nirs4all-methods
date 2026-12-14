@@ -79,8 +79,8 @@ const operations = {
     assert.equal(r.state, 'ready', r.reason);
     return [vector('main_fractions', r.feature_importance.map(effect => effect.fraction)),
       vector('pair_fractions', r.interactions.map(effect => effect.fraction)),
-      ints('informative_trees', [r.diagnostics.informative_trees]), scalar('total_variance', r.diagnostics.total_variance_mean),
-      scalar('remaining_fraction', r.diagnostics.remaining_fraction), scalar('validation_rmse', r.diagnostics.validation_rmse)];
+      ints('informative_trees', [r.diagnostics.informative_trees]), scalar('total_variance', r.diagnostics.mean_tree_variance),
+      scalar('remaining_fraction', r.diagnostics.remainder_fraction), scalar('validation_rmse', r.diagnostics.validation_rmse)];
   },
   mixed: (p, x) => {
     const groups = matrix(BigInt64Array.from(p.group_matrix, BigInt), p.group_cols);
