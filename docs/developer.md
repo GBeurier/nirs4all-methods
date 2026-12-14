@@ -1,11 +1,11 @@
-# Developer
+# For developers and API reference
 
-Architecture, binding internals, contracts, audits and contributor workflow.
+Programming interfaces of each language, the C library, architecture, contracts, audits and contributor workflow.
 
 ## Quick links
 
 - **R2 native artifact** — [preflight matrix](native-default-r2.md) · [wire contract](architecture/serialization.md)
-- **Architecture** — [overview](architecture/overview.md) · [memory model](architecture/memory_model.md) · [error model](architecture/error_model.md) · [threading](architecture/threading.md) · [serialization](architecture/serialization.md)
+- **Architecture** — [inputs, fitted state and model exchange](architecture/inputs_and_state.md) · [overview](architecture/overview.md) · [memory model](architecture/memory_model.md) · [error model](architecture/error_model.md) · [threading](architecture/threading.md) · [serialization](architecture/serialization.md)
 - **ABI** — [reference](abi/reference.md) · [stability policy](abi/stability_policy.md) · [changes log](abi/changes_log.md) · [ABI 2.0 migration guide](MIGRATION_ABI2.md)
 - **Explanations** — [SHAP family, LIME, occlusion and TreeSHAP](EXPLAIN.md) · [envelope schema](explain/explanation_v1.schema.json)
 - **Bindings** — [Python](bindings/python.md) · [R](bindings/r.md) · [MATLAB / Octave](bindings/matlab.md) · [JavaScript / WebAssembly](bindings/js.md) · [Rust crate](https://github.com/GBeurier/nirs4all-methods/tree/main/bindings/rust/n4m)
@@ -31,6 +31,7 @@ MIXED_EFFECTS
 RANKING
 SHARED_SCORING_CONTRACT
 COMPONENT_ANALYSIS_VALIDATION
+architecture/inputs_and_state
 architecture/overview
 architecture/memory_model
 architecture/error_model

@@ -1,31 +1,108 @@
-# Getting started
+# Get started
 
-Install a binding and fit a PLS model or transform a small spectrum. The current
-source ABI is **{{ n4m_abi_version }}**. Installed packages report the ABI of the
-library they actually load.
+This page takes you from installation to a first calibration on spectra. Pick
+your language, install the package, then follow the worked example.
 
-## Python
+## Install for your language
 
-```bash
-python -m pip install nirs4all-methods
-```
+| Language | Install |
+|---|---|
+| Python | `python -m pip install nirs4all-methods` |
+| R | `install.packages("n4m", repos = c("https://gbeurier.r-universe.dev", getOption("repos")))` |
+| MATLAB or GNU Octave | compile the functions with the [MATLAB and Octave guide](../bindings/matlab.md) |
+| JavaScript (browser) | `npm install @nirs4all/methods`, then follow the [JavaScript guide](../bindings/js.md) |
+| Rust | add the `n4m` crate, then follow the [Rust guide](https://github.com/GBeurier/nirs4all-methods/tree/main/bindings/rust/n4m) |
+
+Every language calls the same validated C++ core, so the methods and their
+results are the same whichever you choose.
+
+## A first calibration on spectra (Python)
+
+The example predicts water content from near-infrared spectra. It follows the
+usual chemometric sequence: load the spectra, correct scatter, take a
+derivative, split calibration and validation samples, fit a PLS model and
+check its predictions.
+
+**Load the spectra.** Spectra are a matrix with one row per sample and one
+column per wavelength. With your own data you would read a file, for example
+`spectra = np.loadtxt("spectra.csv", delimiter=",")`. Here we simulate 80
+spectra between 1100 and 2500 nm: a fixed band at 1700 nm, a water band at
+1940 nm whose height follows the water content, and the multiplicative and
+additive scatter effects seen in real diffuse reflectance.
 
 ```python
 import numpy as np
-from n4m.estimators.regression.latent import PLS
 
-rng = np.random.default_rng(42)
-X = rng.normal(size=(100, 8))
-y = 2 * X[:, 3] - X[:, 6]
-model = PLS(n_components=3).fit(X[:80], y[:80])
-prediction = model.predict(X[80:])
-print(prediction.shape)
+rng = np.random.default_rng(0)
+wavelengths = np.linspace(1100, 2500, 300)
+water = rng.uniform(5, 15, size=80)
+matrix_band = np.exp(-0.5 * ((wavelengths - 1700) / 60) ** 2)
+water_band = np.exp(-0.5 * ((wavelengths - 1940) / 40) ** 2)
+pure = 0.3 + 0.4 * matrix_band + 0.03 * water[:, None] * water_band
+scatter = rng.uniform(0.8, 1.2, size=(80, 1))
+offset = rng.normal(0, 0.05, size=(80, 1))
+spectra = scatter * pure + offset + rng.normal(0, 5e-4, size=(80, 300))
 ```
 
-The [Python binding guide](../bindings/python.md) describes the full roles and
-the separately packaged slim `pls4all` compatibility subset.
+**Preprocess.** Standard normal variate (SNV) removes the scatter differences
+between samples, and a Savitzky–Golay first derivative removes the remaining
+baseline and sharpens the bands.
 
-## R
+```python
+from n4m.transform.scatter import SNV
+from n4m.transform.smoothing import SavitzkyGolay
+
+corrected = SNV().fit_transform(spectra)
+derivative = SavitzkyGolay(window_length=15, polyorder=2, deriv=1).fit_transform(corrected)
+```
+
+**Split.** The Kennard–Stone algorithm chooses calibration samples that cover
+the spectral space evenly and keeps a quarter of the samples for validation.
+
+```python
+from n4m.model_selection.splitters import KennardStone
+
+train, test = KennardStone(test_size=0.25).split(derivative)
+```
+
+**Fit and predict.** A three-component PLS regression is calibrated on the
+calibration samples and predicts the validation samples. The root mean square
+error of prediction (RMSEP) summarises the accuracy.
+
+```python
+from n4m.estimators.regression.latent import PLS
+
+model = PLS(n_components=3).fit(derivative[train], water[train])
+predicted = model.predict(derivative[test]).ravel()
+rmsep = np.sqrt(np.mean((predicted - water[test]) ** 2))
+print(f"RMSEP = {rmsep:.2f} % water")  # RMSEP = 0.09 % water
+```
+
+**Compare with a package you know.** If scikit-learn is installed, its PLS
+regression with its default settings gives the same predictions, to about
+1e-13. The method pages report this kind of comparison for every published
+reference.
+
+```python
+from sklearn.cross_decomposition import PLSRegression
+
+reference = PLSRegression(n_components=3).fit(derivative[train], water[train])
+print(np.max(np.abs(reference.predict(derivative[test]).ravel() - predicted)))
+```
+
+The [Python guide](../bindings/python.md) lists every method and the
+separately packaged `pls4all` subset, which contains only the PLS models.
+
+## The same methods in other languages
+
+Each language section below installs the package and runs a short example.
+The method names and parameters follow the conventions of each language; the
+[catalogue](../methods/index.md) gives them on every method page.
+
+### R
+
+The R package fits a two-component PLS regression with the usual formula
+interface and predicts four new samples.
 
 ```r
 install.packages("n4m", repos = c("https://gbeurier.r-universe.dev", getOption("repos")))
@@ -36,12 +113,12 @@ fit <- n4m::pls(y ~ ., data = df[1:20, ], ncomp = 2)
 predict(fit, newdata = df[21:24, ])
 ```
 
-See the [R binding guide](../bindings/r.md) for a native source installation.
+The [R guide](../bindings/r.md) also explains how to build the package from source.
 
-## MATLAB / Octave
+### MATLAB and GNU Octave
 
-Follow the [binding build guide](../bindings/matlab.md) to compile MEX and
-add `bindings/matlab` to the MATLAB or Octave path.
+After compiling the functions with the [MATLAB and Octave guide](../bindings/matlab.md)
+and adding `bindings/matlab` to the path, this applies SNV to two small spectra.
 
 ```matlab
 X = [1 2 3; 4 5 6];
@@ -49,31 +126,23 @@ Xt = n4m.snv_transform(X);
 disp(Xt);
 ```
 
-## JavaScript / WebAssembly
+### JavaScript in the browser
 
-Install `@nirs4all/methods` and follow the
-[JavaScript binding guide](../bindings/js.md) to load WASM, fit and predict
-through the public package.
+The JavaScript package runs the same core inside a web page, through
+WebAssembly, a format that lets compiled code run in any modern browser. The
+[JavaScript guide](../bindings/js.md) shows how to load it, fit a model and
+predict.
 
-## Rust
+### Rust
 
-The Rust `n4m` crate loads or links a compatible `libn4m`. For dynamic loading,
-configure the library before creating a context.
+The Rust crate calls the same core library. The
+[Rust guide](https://github.com/GBeurier/nirs4all-methods/tree/main/bindings/rust/n4m)
+covers installation, model fitting and saving a fitted model.
 
-```rust
-n4m::configure_library("/absolute/path/to/libn4m.so.2")?;
-let context = n4m::Context::new()?;
-```
+## Next steps
 
-The [Rust binding guide](https://github.com/GBeurier/nirs4all-methods/tree/main/bindings/rust/n4m)
-describes linked and dynamic installation, model fitting and state export.
-
-## Fitted state and evidence
-
-The [serialization contract](../architecture/serialization.md) describes native
-model and estimator state. For a Methods member of a Core archive, follow the
-[R2 artifact preflight](../native-default-r2.md).
-
-Browse the [methods index](../methods/index.md) for algorithm details and public
-operations. Review the [benchmark protocol](../benchmarks/protocol.md) for
-the fit/evaluation scope and comparison rules.
+- [How we validate](concepts.md) explains what the statuses on the method pages
+  mean.
+- The [catalogue](../methods/index.md) helps you choose a method by analytical task.
+- To save a fitted model and reload it later, see the
+  [serialization guide](../architecture/serialization.md) in the developer section.

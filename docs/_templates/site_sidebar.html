@@ -12,10 +12,13 @@
   <a href="{{ '' if catalogue_article else pathto('methods/index') }}#{{ key }}"{% if method_article and method_article.task == key %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
 {% else %}
-  <a href="{{ pathto('intro/getting_started') }}"><strong>Get started</strong></a>
-  <a href="{{ pathto('intro/concepts') }}">Core concepts</a>
-  <a href="{{ pathto('methods/index') }}">Methods catalogue</a>
-  <a href="{{ pathto('benchmarks/protocol') }}">Validation protocol</a>
+  {#- The scientist's path through the documentation, then the developer material. -#}
+  <a href="{{ pathto('intro/overview') }}"><strong>What nirs4all Methods is</strong></a>
+  <a href="{{ pathto('intro/getting_started') }}">Get started</a>
+  <a href="{{ pathto('intro/concepts') }}">How we validate</a>
+  <a href="{{ pathto('benchmarks/protocol') }}">Protocol</a>
+  <a href="{{ pathto('methods/index') }}">Catalogue</a>
   <a href="{{ pathto('bibliography') }}">Bibliography</a>
+  <a href="{{ pathto('developer') }}">For developers and API reference</a>
 {% endif %}
 </nav>

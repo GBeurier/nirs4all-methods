@@ -75,7 +75,7 @@ def test_method_sidebar_excludes_assessment_notes(tmp_path: Path) -> None:
     labels = sidebar.astext()
     for title in ASSESSMENTS.values():
         assert title not in labels
-    assert "Developer" in labels
+    assert "For developers and API reference" in labels
     assert "Development" not in labels
     assert "pls — PLS regression (SIMPLS)" in labels
     assert "hdbscan — n4m.cluster.hdbscan" in labels
