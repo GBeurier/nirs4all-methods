@@ -19,8 +19,9 @@ def test_discrepancy_register_covers_every_declared_divergence():
     assert len(entries) == len(data["entries"])
     for entry in entries.values():
         assert entry["method_id"] in methods, entry["id"]
-        if entry["implementation"]["package"] == "nirs4all":
-            assert entry["implementation_kind"] == "internal-sdk", entry["id"]
+        # The register lists published references only, never nirs4all SDK self-comparisons.
+        assert entry["implementation_kind"] == "third-party", entry["id"]
+        assert entry["implementation"]["package"] != "nirs4all", entry["id"]
     for method, declaration in methods.items():
         primary = declaration["primary"]
         for secondary in declaration["secondaries"]:

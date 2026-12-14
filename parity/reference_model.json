@@ -449,14 +449,11 @@
      "version": "1.7.0",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "unqualified",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "divergence": "The SDK skips the first nearest neighbour by position, can query a separately fitted pool and returns only mixed X.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-mixup-local-mixup"
-     ]
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -481,14 +478,11 @@
      "version": "1.7.0",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "unqualified",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "divergence": "The SDK transform accepts X and returns mixed spectra without targets or parent records.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-mixup-mixup"
-     ]
+     "implementation_kind": "internal-sdk"
     }
    ],
    "retired_composed_references": [
@@ -766,14 +760,11 @@
      "version": "1.7.0",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "unqualified",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "divergence": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-spectral-band-mask"
-     ]
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -789,14 +780,11 @@
      "version": "1.7.0",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "unqualified",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "divergence": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-spectral-band-perturb"
-     ]
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -872,14 +860,11 @@
      "version": "1.7.0",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "unqualified",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "divergence": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-spectral-local-clip"
-     ]
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -895,14 +880,11 @@
      "version": "1.7.0",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "unqualified",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "divergence": "The SDK uses cubic interpolation when more than three control points are supplied.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-spectral-magnitude-warp"
-     ]
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -948,14 +930,11 @@
      "version": "1.7.0",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "unqualified",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "divergence": "The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-splines-spline-curve-simplification"
-     ]
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -1003,14 +982,11 @@
      "version": "1.7.0",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "unqualified",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "divergence": "The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-splines-spline-x-simplification"
-     ]
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -1045,14 +1021,11 @@
      "version": "1.7.0",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "unqualified",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "divergence": "The SDK interpolates its displacement field with a cubic spline when more than three points are supplied.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-wavelength-local-warp"
-     ]
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -5604,14 +5577,11 @@
      "version": "1.7.0",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "unqualified",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "divergence": "The SDK delegates discretized row labels and group identities to scikit-learn StratifiedGroupKFold.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-splitters-binned-strat-group-kfold"
-     ]
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."
@@ -5661,14 +5631,11 @@
      "version": "1.7.0",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "unqualified",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "divergence": "The SDK marks each representative as used before choosing the next one and uses multiple KMeans initializations.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-splitters-kmeans"
-     ]
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified. The qualified scikit-learn Lloyd profile covers clustering with matched initial centers. The complete representative-selection splitter has no published implementation verified."
@@ -5695,14 +5662,11 @@
      "version": "1.7.0",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "unqualified",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "divergence": "The SDK accepts only the reciprocal of an integer r and selects ceil(n/r) rows.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-splitters-split-splitter"
-     ]
+     "implementation_kind": "internal-sdk"
     },
     {
      "id": "r-twinning-integer-ratio-unmatched-size",
@@ -5787,14 +5751,11 @@
      "version": "1.7.0",
      "match": [],
      "evidence": "registry",
-     "status": "known-divergence",
+     "status": "unqualified",
      "draws": "injection-required",
      "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
      "divergence": "The SDK uses random.Random.randint with an inclusive upper bound and NumPy argsort without a stable sort requirement.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-splitters-systematic-circular"
-     ]
+     "implementation_kind": "internal-sdk"
     }
    ],
    "no_reference": "No published implementation verified."

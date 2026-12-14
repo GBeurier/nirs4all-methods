@@ -725,13 +725,20 @@ def configure_comparison(app, docs):
     cohort = None
     if campaign.parent == docs / "benchmarks/mf1" or campaign.with_name("reference-problems.json.gz").is_file():
         cohort, problems = load_companions(campaign)
-        register = docs.parent / "parity/discrepancy_register.json"
-        if hashlib.sha256(register.read_bytes()).hexdigest() != problems["register_sha256"]:
-            raise ValueError("The campaign and discrepancy register differ")
+        # The campaign records the register it attributed cells to. The current register may
+        # update descriptions and compatibility or drop entries, but not re-identify them.
+        recorded = {entry["id"]: entry for entry in problems["register"]["entries"]}
+        register = json.loads((docs.parent / "parity/discrepancy_register.json").read_bytes())["entries"]
+        for entry in register:
+            before = recorded.get(entry["id"])
+            if not before or (before["method_id"], before.get("reference_id")) != (entry["method_id"], entry.get("reference_id")):
+                raise ValueError(f"The campaign and discrepancy register differ for {entry['id']}")
+        current = {entry["id"] for entry in register}
         issues = {}
         for cell in problems["discrepancies"]:
             for entry in cell["register_ids"]:
-                issues.setdefault(entry, []).append(cell)
+                if entry in current:
+                    issues.setdefault(entry, []).append(cell)
         app.config.html_context["sdk_campaign"] = True
         problem_context = dict(
             issue_cells=issues, issue_count=len(problems["discrepancies"]),
