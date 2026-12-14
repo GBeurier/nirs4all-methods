@@ -106,6 +106,21 @@ def fingerprint():
     return digest.hexdigest()
 
 
+# Only measurement, site presentation and generated campaign files can
+# differ from the frozen build. Keep the owner and reference model pinned.
+CAMPAIGN_PATHS = (
+    ":(exclude)benchmarks/campaign",
+    ":(exclude)parity/discrepancy_register.json",
+    ":(exclude)benchmarks/cross_binding/qualification_drivers/direct_spectral.R",
+    ":(exclude)benchmarks/cross_binding/qualification_drivers/direct_spectral.m",
+    ":(exclude)docs/benchmarks/mf1",
+    ":(exclude)docs/_extras/anchored_campaign.py",
+    ":(exclude)docs/_extras/validation_panels.py",
+    ":(exclude)docs/_extras/test_anchored_reference_model.py",
+    ":(exclude)docs/_extras/test_chemometrics_site.py",
+)
+
+
 class Campaign:
     def __init__(self, args):
         self.args = args
@@ -123,13 +138,10 @@ class Campaign:
             self.head,
             "--",
             ".",
-            ":(exclude)benchmarks/campaign",
-            ":(exclude)parity/discrepancy_register.json",
-            ":(exclude)benchmarks/cross_binding/qualification_drivers/direct_spectral.R",
-            ":(exclude)benchmarks/cross_binding/qualification_drivers/direct_spectral.m",
+            *CAMPAIGN_PATHS,
         ):
             raise ValueError(
-                "Only campaign driver and register changes may follow the frozen owner build"
+                "Only campaign, site and register changes may follow the frozen owner build"
             )
         self.failures = []
         self.ready = collections.OrderedDict()
@@ -715,10 +727,7 @@ class Campaign:
             self.head,
             "--",
             ".",
-            ":(exclude)benchmarks/campaign",
-            ":(exclude)parity/discrepancy_register.json",
-            ":(exclude)benchmarks/cross_binding/qualification_drivers/direct_spectral.R",
-            ":(exclude)benchmarks/cross_binding/qualification_drivers/direct_spectral.m",
+            *CAMPAIGN_PATHS,
         )
         if changed:
             raise ValueError("Replay cannot cross owner or reference model changes")
