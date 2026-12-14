@@ -254,7 +254,7 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
     }
     // A stored package convention is evidence of the selected preset, never
     // an override. Check after reading the selector, independent of wire order.
-    std::vector<std::int64_t> internal(spec.n_params - spec.public_count(), -1);
+    std::vector<std::int64_t> internal(static_cast<std::size_t>(spec.n_params - spec.public_count()), -1);
     for (std::uint32_t k = 0; k < n_params; ++k) {
         std::string name;
         std::uint32_t type = 0;
@@ -278,7 +278,7 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
                 x = static_cast<std::int64_t>(u);
             }
             if (pi >= spec.public_count()) {
-                auto& slot = internal[pi - spec.public_count()];
+                auto& slot = internal[static_cast<std::size_t>(pi - spec.public_count())];
                 if (count != 1 || v[0] <= 0 || slot != -1)
                     return corrupt(ctx, "invalid N4ME preset option");
                 slot = v[0];
@@ -302,7 +302,7 @@ n4m_status_t decode_state(n4m_context_t* ctx, const unsigned char* bytes, std::s
     for (std::int32_t i = 0; i < spec.n_params; ++i) {
         if (i >= spec.public_count()) {
             const auto expected = params.elided(i) ? -1 : params.get_int(spec.params[i].name);
-            if (internal[i - spec.public_count()] != expected)
+            if (internal[static_cast<std::size_t>(i - spec.public_count())] != expected)
                 return corrupt(ctx, "N4ME option contradicts preset");
         } else if (!params.raw(i).set && !params.elided(i)) {
             set_error_named(ctx, "N4ME payload omits parameter", spec.params[i].name);

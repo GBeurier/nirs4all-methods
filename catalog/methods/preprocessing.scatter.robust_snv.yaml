@@ -93,7 +93,7 @@ estimator:
       fixed: "[zero_spread=zero, nan_policy=omit, nonfinite_output=zero]"
       defaults: "[]"
     - id: "desctools"
-      reference: "DescTools median/MAD formula (zero denominator retained)"
+      reference: "DescTools 0.99.60 RobScale on finite rows (zero denominator retained)"
       fixed: "[mad_denominator=literal]"
       defaults: "[]"
 fq_name: "n4m.transform.scatter.robust_snv"

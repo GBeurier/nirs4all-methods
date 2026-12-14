@@ -66,10 +66,8 @@ notes: |
   10-fold PRESS at the penultimate fitted component, with 100 for support
   below two. Population initialization and mutation use zero_to_one_ratio,
   each generation keeps floor(population/5) elites, and crossover uses
-  rank-weighted distinct parents. mutation_fitness=parent reproduces the
-  package's inherited endpoint cache for search replay. The native result is
-  the first terminal minimum-fitness chromosome. Stock ga_pls picks the
-  widest terminal chromosome, so its reported support can diverge.
+  rank-weighted distinct parents. The preset retains the inherited endpoint
+  fitness after mutation and returns the first widest terminal chromosome.
 c_surface:
   - "n4m_feature_selection_ga_select_v2"
   - "n4m_feature_selection_ga_select"

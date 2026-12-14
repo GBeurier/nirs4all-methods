@@ -121,3 +121,24 @@ def test_randomization_campaign_reference():
     data, params, inputs, role, stock = composed.profile(method, x, x[:, :1], 42)
     actual = composed.execute(method, data, params, inputs, role)
     np.testing.assert_array_equal(actual["selected_indices"], stock()["selected_indices"])
+
+
+def test_matlab_one_pair_and_zero_normalization():
+    # Same Octave matrix and initial RNG state as the prompt transcript,
+    # explicit tolerance=0.1, order=2, one pair and three iterations.
+    x = np.asarray(FIXTURE["prompt"]["X"])
+    model = roles.VariableSortingNormalization(
+        preset="matlab", tolerance=0.1, n_parameters=2, n_pairs=1, n_iterations=3
+    ).fit(x, draws=[[1, 4], [7, 5], [5, 2], [4, 8]])
+    assert model.fit_result_["effective_weights"] == 6.0
+    z = x - x.mean(axis=1, keepdims=True)
+    np.testing.assert_allclose(model.transform(x), z / z.std(axis=1, ddof=1, keepdims=True) / 6)
+    assert np.isnan(model.transform(np.zeros((1, 9)))).all()
+
+
+def test_desctools_robscale_zero_mad():
+    # Transposed RobScale(cbind(rep(1,5),c(0,1,1,1,2))), DescTools 0.99.60.
+    # CRAN source SHA256 2c20d8579ddc6278e1069ad6d546a760f62d9e8dcc956ce09f58afadb573bcbc
+    x = np.array([[1.0] * 5, [0.0, 1.0, 1.0, 1.0, 2.0]])
+    expected = [[np.nan] * 5, [-np.inf, np.nan, np.nan, np.nan, np.inf]]
+    np.testing.assert_array_equal(roles.RNV(preset="desctools").fit_transform(x), expected)

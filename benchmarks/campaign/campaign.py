@@ -1,4 +1,4 @@
-"""Methods 1.7.0 CLI campaign orchestration and release gate."""
+"""Methods 1.8.0 CLI campaign orchestration and release gate."""
 
 import argparse
 import collections
@@ -463,7 +463,7 @@ class Campaign:
                         "--revision",
                         self.revision,
                         "--version",
-                        "1.7.0+abi.2.29.0",
+                        "1.8.0+abi.2.30.0",
                         "--rscript",
                         CONDA / "bin/Rscript",
                         "--python-spectra",

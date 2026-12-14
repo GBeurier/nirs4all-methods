@@ -2436,7 +2436,7 @@ const ParamSpec kParams_preprocessing_scatter_robust_snv[] = {
 };
 const PresetValue kPresetValues_preprocessing_scatter_robust_snv_0[] = {{3, INT64_C(1), 0.0, true}, {4, INT64_C(1), 0.0, true}, {5, INT64_C(1), 0.0, true}};
 const PresetValue kPresetValues_preprocessing_scatter_robust_snv_1[] = {{7, INT64_C(1), 0.0, true}};
-const PresetSpec kPresets_preprocessing_scatter_robust_snv[] = {{"mioxpektron", "mioXpektron 0.0.4 robust SNV", kPresetValues_preprocessing_scatter_robust_snv_0, 3}, {"desctools", "DescTools median/MAD formula (zero denominator retained)", kPresetValues_preprocessing_scatter_robust_snv_1, 1}};
+const PresetSpec kPresets_preprocessing_scatter_robust_snv[] = {{"mioxpektron", "mioXpektron 0.0.4 robust SNV", kPresetValues_preprocessing_scatter_robust_snv_0, 3}, {"desctools", "DescTools 0.99.60 RobScale on finite rows (zero denominator retained)", kPresetValues_preprocessing_scatter_robust_snv_1, 1}};
 const std::int64_t kDefault_preprocessing_scatter_snv_with_mean[] = {1};
 const std::int64_t kDefault_preprocessing_scatter_snv_with_std[] = {1};
 const std::int64_t kDefault_preprocessing_scatter_snv_ddof[] = {0};

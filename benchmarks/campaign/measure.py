@@ -37,7 +37,7 @@ from benchmarks.cross_binding.qualification_validation import (
 from benchmarks.cross_binding.report_anchored_campaign import VERSION, project_scope
 
 HOST = execution_host()
-CLI_ONLY = "Phase 2 will execute and attest a separate SDK recipe on Methods 1.7.0."
+CLI_ONLY = "Phase 2 will execute and attest a separate SDK recipe on Methods 1.8.0."
 
 
 def document(cases=(), gaps=(), **extra):
@@ -245,7 +245,7 @@ def verify_build(args):
         )["identity"]
         if (
             identity["git_revision"] != args.revision
-            or not identity["version"].startswith("1.7.0+")
+            or identity["version"] != "1.8.0+abi.2.30.0"
             or Path(identity["library_path"]).resolve()
             != library(args.profile).resolve()
         ):

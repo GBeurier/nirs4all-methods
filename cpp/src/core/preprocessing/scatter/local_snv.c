@@ -167,7 +167,7 @@ n4m_status_t n4m_pp_lsnv_apply(const n4m_pp_lsnv_state_t* state,
             }
             const double std = sqrt(centered_sum_sq / (double)(count - state->ddof));
             /* A constant window has no scatter to remove. */
-            row_out[j] = std == 0.0 ? (state->nan_on_constant ? NAN : 0.0) : -mean / std;
+            row_out[j] = std == 0.0 ? (state->nan_on_constant ? (double)NAN : 0.0) : -mean / std;
         }
     }
 

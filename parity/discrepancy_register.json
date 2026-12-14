@@ -1263,13 +1263,16 @@
    "announcement": "support_fraction API and user guide omit these departures https://scikit-learn.org/1.9/modules/covariance.html#minimum-covariance-determinant",
    "paper_rule": "Floor h, use 500 elemental starts and partition above 600 rows.",
    "implemented_rule": "Ceil default h; random h-subsets, 30 trials on small inputs, and a distinct partition schedule above 500 rows.",
-   "native_compatibility": null,
+   "native_compatibility": {
+    "preset": "sklearn_1_9",
+    "method": "robust_mahalanobis"
+   },
    "magnitude": "Qualification replays the final raw support. Search differences have no search-equivalence verdict.",
    "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
-   "compatibility_requirement": "The sklearn_1_9 preset specifies mcd_start, mcd_nsamp and mcd_max_c_steps. Search parity needs the package-specific candidate enumeration/C-step schedule and recorded starts. The preset reproduces post-search estimates by replaying the published final raw support.",
+   "compatibility_requirement": "Replay random h-subsets as recorded permutations. Keep ten finalists including duplicates and use disjoint partitions plus a fresh merge draw above 500 rows. No cross-RNG seed equivalence.",
    "implementation_kind": "third-party",
    "reference_id": "python-sklearn-mincovdet",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "mcd-robustbase-raw-consistency",
@@ -1383,12 +1386,15 @@
    "announcement": "covMcd.Rd documents nsamp, nmini and kmini https://github.com/cran/robustbase/blob/0.99-7/man/covMcd.Rd#L37-L70",
    "paper_rule": "FAST-MCD screens elemental starts and merges disjoint random subproblems.",
    "implemented_rule": "covMcd offers DetMCD as well as a configurable partition schedule in its Fortran FAST-MCD search.",
-   "native_compatibility": null,
+   "native_compatibility": {
+    "preset": "robustbase_0_99_det",
+    "method": "robust_mahalanobis"
+   },
    "magnitude": "Qualification replays the final raw support. Search differences have no search-equivalence verdict.",
    "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
-   "compatibility_requirement": "The robustbase_0_99 preset specifies mcd_start, mcd_nsamp and mcd_max_c_steps. Search parity needs the package-specific candidate enumeration/C-step schedule and recorded starts. The preset reproduces post-search estimates by replaying the published final raw support.",
+   "compatibility_requirement": "Replay covMcd initHsets as zero-based supports and refine every start. For partitioned FAST-MCD use robustbase_0_99 with mcd_nmini, mcd_kmini and mcd_nsamp. Automatic DetMCD seed construction and R RNG streams are outside this replay.",
    "implementation_kind": "third-party",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "mcd-robustbase-inithsets-layout",
@@ -1517,13 +1523,15 @@
    "announcement": "Checked multiblock 0.8.10 help(sopls) and the prediction usage in the SO-PLS vignette; neither documents a disagreement between fitted values and predict.",
    "paper_rule": "The fixed sequential regression defines a single calibration prediction for each row under a fixed component allocation.",
    "implemented_rule": "Calling predict.sopls with the original calibration blocks and allocation produces values that differ from sopls$fitted.",
-   "native_compatibility": null,
+   "native_compatibility": {
+    "preset": "multiblock_0_8_10"
+   },
    "magnitude": "0.791 max absolute difference in calibration replay (one response; 40 x 24, allocation 1,2,0), and 0.875 on held-out rows. Native calibration fit and rchemo held-out prediction are within the budget.",
    "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::sopls_cases, 3x8-q1-comps=1-2-0-calibration-replay",
    "reference_id": "r-multiblock-predict-sopls",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "Use the package calibration fitted values for the paired calibration check and rchemo for held-out prediction.",
-   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "Use the pooled active-block projection of predict.sopls even on calibration rows.",
+   "compatibility_status": "reproducible",
    "reference_discrepancy": {
     "mechanism": {
      "source": "multiblock 0.8.10 predict.sopls -> internal sopls_prediction (deparsed lines 13-30 and 41)",
@@ -1593,15 +1601,15 @@
    "paper_rule": "Center each response column by its own mean before fitting.",
    "implemented_rule": "rosa.fit subtracts rep(Ymeans, nobj), which repeats the entire mean vector down rows. Fitted values and predictions add back a mean repeated per column, so the two operations do not cancel.",
    "native_compatibility": {
-    "weight_rule": "canonical",
-    "response_columns": "centered by design"
+    "preset": "multiblock_0_8_10",
+    "weight_rule": "canonical"
    },
    "magnitude": "Stock max absolute 3.14795 with two response means 5 and 10; the nine common centered-response cases pass.",
    "reproduction": "benchmarks/cross_binding/model_references/multiblock.py::rosa_cases, distinct-means cases",
    "reference_id": "r-multiblock-rosa-cycled-means",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "Center responses by column before the package fit and restore those means to replay its corrected profile.",
-   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "Recycle the complete response mean vector during column-major ROSA fitting. Restore one mean per response during prediction.",
+   "compatibility_status": "reproducible",
    "reference_discrepancy": {
     "mechanism": {
      "source": "multiblock 0.8.10 rosa.fit (deparsed lines 39, 41 and 290)",
@@ -2073,12 +2081,14 @@
    "announcement": "SciPy documents interpolation changes in its release notes, without specifying the observed change of knots on this spectrum. https://docs.scipy.org/doc/scipy/release/1.18.0-notes.html",
    "paper_rule": "The smoothing profile fits a cubic spline under the residual constraint set by s = 1/p, with unit weights on the channel grid.",
    "implemented_rule": "The SciPy 1.18.1 routine can select a different knot sequence under the same smoothing constraint than the native FITPACK profile and SciPy 1.17.1.",
-   "native_compatibility": null,
+   "native_compatibility": {
+    "preset": "scipy_1_18_1"
+   },
    "magnitude": "Previously measured maximum absolute difference 0.1305 on the 3 x 32 augmentation fixture. All three live SciPy 1.17.1 cases in this lane match exactly.",
    "reproduction": "bindings/python/tests/test_catalog_augmentation_references.py::test_spline_smoothing_scipy",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "Needs a run with the pinned SciPy 1.18.1 backend before qualifying a numerical profile.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "Restart with a full knot workspace on exhaustion. The frozen SciPy 1.18.1 spline witness exercises the retry.",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "rpd-yardstick-rmse",
@@ -2573,8 +2583,8 @@
    "native_compatibility": {
     "preset": "authors_m"
    },
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "Use authors_m for the Octave conventions. A positive computed pivot does not establish full rank. authors_m selects residual_mode=subtraction and solve_policy=cholesky_pivots. It reproduces both decisions, with rounding-dependent trajectories at lambda 4000. The stable paper profile is checked independently.",
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Subtract the fitted baseline and decide by computed Cholesky pivots even with an unconstrained affine direction. Exact rounding trajectories at lambda 4000 are excluded.",
    "magnitude": "Octave 10.3 returns a baseline on rows 3, 8, 21 and 22, which the 80-digit control determines singular. Native and the control agree on all 25 rows.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_airpls_refuses_every_singular_system_the_authors_refuse, and the current-airpls-singular-cholesky CLI fixture.",
    "affected_comparisons": [
@@ -2785,8 +2795,8 @@
    "magnitude": "On the S10 seed-5351 design, the top four ensemble-importance features were [2,7,8,15], versus CARS support [2,7,15]. enpls does not return a comparable CARS path.",
    "reproduction": "register-triage-s10-evidence/selector-stock.R and selector-r.log",
    "reference_id": "r-enpls-cars",
-   "compatibility_requirement": "Offer a distinct enpls ensemble-importance selector with its calibration subsetting and aggregation.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "Use selection.enpls_fs for ensemble variable importance. enpls has no CARS removal path.",
+   "compatibility_status": "distinct-method"
   },
   {
    "id": "cars-carsalgo-path",
@@ -2831,12 +2841,14 @@
    "announcement": "The public API and guide omit this failure or alignment error. https://cran.r-project.org/web/packages/carsAlgo/refman/carsAlgo.html",
    "paper_rule": "The native method is a numerical selector. The R adapter uses the default plot=TRUE directed to a null graphics device.",
    "implemented_rule": "plot=FALSE can error at return because p is only assigned inside the plotting branch.",
-   "native_compatibility": null,
+   "native_compatibility": {
+    "preset": "carsalgo_0_5_no_plot"
+   },
    "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 8.88e-16, max rel 6.22e-16, within atol 1e-12 + rtol 1e-10.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (carsalgo)",
    "reference_id": "r-carsalgo-fit",
-   "compatibility_requirement": "The native method is a numerical selector. The R adapter uses the default plot=TRUE directed to a null graphics device.",
-   "compatibility_status": "package-defect-not-reproduced"
+   "compatibility_requirement": "Report the missing object 'p' on the plot=FALSE path in a clean R session. Use carsalgo_0_5 for the plotting path.",
+   "compatibility_status": "package-fails"
   },
   {
    "id": "ga-plsvarsel-genalg",
@@ -2885,8 +2897,8 @@
    "magnitude": "0/62 exact supports, up to 86 columns different. On seed 101, stock selects [2,3,5,7,12,13,16,17,18], native [5,17].",
    "reproduction": "reference-lane-c.md, selection.spa",
    "reference_id": "r-plsvarsel-spa",
-   "compatibility_requirement": "Expose SwPA as its own algorithm and qualify the package's sampling and hypothesis tests.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "Use selection.swpa_pls for sub-window permutation analysis. It is a different algorithm from successive projections.",
+   "compatibility_status": "distinct-method"
   },
   {
    "id": "stability-plsvarsel-centner-uve",
@@ -2909,8 +2921,8 @@
    "magnitude": "S10 seed-5351 design: R returned zero-based support [2,7,8], native top four [2,7,8,15], symmetric difference 1. The two seed streams are unmatched; stock exposes no numerical ranking.",
    "reproduction": "register-triage-s10-evidence/selector-stock.R and selector-r.log; stochastic-adapters-s6.md for UVE",
    "reference_id": "r-plsvarsel-stability",
-   "compatibility_requirement": "Use selection.uve with its measured plsVarSel profile for Centner UVE outputs; a Cai stability option alone cannot yield the package elimination result.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "Use selection.uve with preset=plsvarsel for the appended-noise UVE comparison. Cai stability ranks real variables only.",
+   "compatibility_status": "distinct-method"
   },
   {
    "id": "auswahl-cars-procedure",
@@ -2981,12 +2993,14 @@
    "announcement": "The auswahl public API documents selection by frequency but gives no ordering for tied frequencies. NumPy documents that the default quicksort is unstable. https://numpy.org/doc/1.26/reference/generated/numpy.argsort.html",
    "paper_rule": "The paper ranks wavelengths using visit or inclusion frequency.",
    "implemented_rule": "The package truncates NumPy\u2019s unstable argsort. The native implementation breaks exact score ties by input index in ascending ranking.",
-   "native_compatibility": null,
+   "native_compatibility": {
+    "preset": "auswahl_0_9"
+   },
    "magnitude": "On the 53 \u00d7 26 design with dataset seed 5353 and RNG seed 403, native selected [11,15,17] and auswahl [5,11,17]. Columns 5 and 15 both have 37 visits. All visit counts agree.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (random_frog)",
    "reference_id": "python-auswahl-randomfrog",
-   "compatibility_requirement": "Support equivalence requires that no visit-count tie crosses the selection boundary. An independently specified matching tie order would be needed outside this domain.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "Use scalar NumPy partition order for equal visit counts and preserve positional coefficient order. The tie order is qualified on the pinned NumPy runtime.",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "auswahl-randomfrog-coefficient-order",
@@ -3057,12 +3071,14 @@
    "announcement": "The public API and guide omit this failure or alignment error. https://auswahl.readthedocs.io/en/latest/interval_selection.html",
    "paper_rule": "Return a numerical failure when greedy selection exhausts disjoint starts.",
    "implemented_rule": "After all remaining starts have been masked with -1, argmax still returns start zero, which can return overlap and fewer columns than requested.",
-   "native_compatibility": null,
+   "native_compatibility": {
+    "preset": "auswahl_0_9"
+   },
    "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (irf)",
    "reference_id": "python-auswahl-intervalrandomfrog",
-   "compatibility_requirement": "Return a numerical failure when greedy selection exhausts disjoint starts.",
-   "compatibility_status": "package-defect-not-reproduced"
+   "compatibility_requirement": "When all interval starts are masked, select start zero again and return the union.",
+   "compatibility_status": "reproducible"
   },
   {
    "id": "auswahl-spa-procedure",
@@ -3107,12 +3123,14 @@
    "announcement": "The public API and guide omit this failure or alignment error. https://auswahl.readthedocs.io/en/latest/point_selection.html",
    "paper_rule": "Skip a chain that cannot continue through a zero or nonfinite direction.",
    "implemented_rule": "A zero-norm raw direction is divided by zero, and NumPy can advance with NaN projection distances.",
-   "native_compatibility": null,
+   "native_compatibility": {
+    "preset": "auswahl_0_9"
+   },
    "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 3.51e-16, within atol 1e-12 + rtol 1e-10.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (spa)",
    "reference_id": "python-auswahl-spa",
-   "compatibility_requirement": "Skip a chain that cannot continue through a zero or nonfinite direction.",
-   "compatibility_status": "package-defect-not-reproduced"
+   "compatibility_requirement": "When the raw projection direction vanishes, take the first remaining variable as under NaN argmax.",
+   "compatibility_status": "reproducible"
   },
   {
    "id": "auswahl-vissa-procedure",
@@ -3157,12 +3175,14 @@
    "announcement": "The auswahl public API documents selection by frequency but gives no ordering for tied frequencies. NumPy documents that the default quicksort is unstable. https://numpy.org/doc/1.26/reference/generated/numpy.argsort.html",
    "paper_rule": "The paper ranks wavelengths using visit or inclusion frequency.",
    "implemented_rule": "The package truncates NumPy\u2019s unstable argsort. The native implementation breaks exact score ties by input index in ascending ranking.",
-   "native_compatibility": null,
+   "native_compatibility": {
+    "preset": "auswahl_0_9"
+   },
    "magnitude": "On case 2 the symmetric difference is [2,20], and on case 3 it is [7,19,27,36]. All exchanged columns have frequency 28. Every retained frequency and iteration count agrees.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (vissa)",
    "reference_id": "python-auswahl-vissa",
-   "compatibility_requirement": "The qualified domain has no tie crossing the retained-frequency or elite MSE cutoff. An independently specified matching tie order would be needed outside this domain.",
-   "compatibility_status": "not-reproducible-yet"
+   "compatibility_requirement": "Apply scalar NumPy partition order at frequency and elite-score ties. The tie order is qualified on the pinned NumPy runtime.",
+   "compatibility_status": "reproducible-on-domain"
   },
   {
    "id": "continuum-jico-root-stopping",
@@ -3250,11 +3270,13 @@
    "announcement": "JICO 0.1 continuum accepts a requested count om without specifying a residual rank test.",
    "paper_rule": "At gamma zero the first direction solves ordinary least squares. The constrained projected response vanishes for subsequent directions.",
    "implemented_rule": "The package normalizes Mq until om columns have been produced even when only rounding error remains. This produces spurious scores that are not orthogonal to the first score.",
-   "native_compatibility": null,
+   "native_compatibility": {
+    "preset": "jico_0_1"
+   },
    "magnitude": "For requests of two and three components, the first direction meets budget on all three designs. The absolute correlation between the first two stock scores is 0.829 on spectra, 0.996 on reflectance and 0.981 on sampled bands.",
    "reproduction": "python benchmarks/campaign/model_precision.py CLI_ROOT SDK_ROOT",
-   "compatibility_requirement": "Keep only identified directions. The reported count is one on both designs.",
-   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "Normalize nonzero OLS remnants until the requested width. The first direction is identifiable. Subsequent directions depend on floating-point rounding and have no cross-solver numerical guarantee.",
+   "compatibility_status": "reproducible-on-domain",
    "affected_comparisons": [
     {
      "mode": "cli",
@@ -3430,9 +3452,11 @@
    "announcement": "ga_pls 0.10.0 help, Value and References; R/GA.R ga_pls return expression. https://search.r-project.org/CRAN/refmans/plsVarSel/html/ga_pls.html",
    "paper_rule": "The documented returned subset minimizes prediction error among candidate models.",
    "implemented_rule": "The function chooses which.max(rowSums(population)), returning the first widest chromosome in the final population.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The installed implementation returns which.max(rowSums(population)), which ranks chromosome width instead of held-out fitness.",
+   "native_compatibility": {
+    "preset": "plsvarsel"
+   },
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Retain the inherited mutation fitness and report the first chromosome of maximum width in the last generation.",
    "magnitude": "Seed 1 returned [0,1,4,6] in stock ga_pls and [0,1,4] for the first minimum-terminal-fitness support, using zero-based indices.",
    "reproduction": "benchmarks/cross_binding/tests/test_ga_plsvarsel_reference.py::test_ga_plsvarsel_live_reference",
    "reference_discrepancy": {
@@ -3800,9 +3824,11 @@
    "announcement": "Pinned vsn.m options examples and branch conditions, lines 49\u201367 and 138\u2013209. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "The discussion in Section 4.1 allows tolerance selection for a fixed order.",
    "implemented_rule": "Exactly one explicit and one automatic argument bypass both branches and leave the weight vector undefined.",
-   "native_compatibility": null,
-   "compatibility_status": "not-reproducible-yet",
-   "compatibility_requirement": "MATLAB replay requires both fields explicit or both automatic. The mixed-mode refusal was removed in M3. Methods fits independent automatic controls, including with preset=matlab.",
+   "native_compatibility": {
+    "preset": "matlab"
+   },
+   "compatibility_status": "package-fails",
+   "compatibility_requirement": "Report the MBA-GUI undefined weight error when exactly one of n_parameters and tolerance is automatic.",
    "magnitude": "One fixed and one automatic field leave w undefined in vsn.m. The native MATLAB profile refuses that configuration.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
   },
@@ -3824,9 +3850,15 @@
    "announcement": "Pinned vsn.m option documentation and prompt branches, lines 21\u201331 and 183\u2013203. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Section 4.1 discusses choosing tolerance using weight dispersion.",
    "implemented_rule": "Prompt mode opens plots and reruns the fit after interactive entry.",
-   "native_compatibility": null,
-   "compatibility_status": "not-reproducible-yet",
-   "compatibility_requirement": "The native estimator accepts numeric overrides and automatic search for headless and reproducible fitting.",
+   "native_compatibility": {
+    "preset": "matlab_prompt",
+    "n_parameters": 2,
+    "tolerance": 0.1,
+    "n_pairs": 4,
+    "n_iterations": 3
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Use the recorded tolerance and order from the Octave prompts. Replay the final fit after the grid with squared weights.",
    "magnitude": "Interactive modes are outside the replay domain.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
   },
@@ -3925,9 +3957,12 @@
    "announcement": "Pinned vsn.m processNspectra output reduction, line 254. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Each variable vote is divided by the number of sampled pairs.",
    "implemented_rule": "The default reduction dimension collapses an indicator row to a scalar when exactly one pair is used.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The live primary fixtures use two or more pairs. Native n_pairs=1 returns one frequency per channel.",
+   "native_compatibility": {
+    "preset": "matlab",
+    "n_pairs": 1
+   },
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "For one pair reduce the indicator row to a scalar weight and use the scalar correction.",
    "magnitude": "One pair yields a scalar in MATLAB where the native output width equals the number of channels.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
   },
@@ -3949,9 +3984,11 @@
    "announcement": "Pinned vsn.m divisions in ApplyWeightedCorrection, lines 331\u2013352. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "The normalization formulas require a nonzero scale.",
    "implemented_rule": "Unconditionally divides by the weight sum and residual SD and can emit nonfinite outputs.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "Replay domain requires finite rows and nondegenerate correction; native refuses zero or unusably small scale.",
+   "native_compatibility": {
+    "preset": "matlab"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Retain nonfinite results when weighted residual normalization divides by zero.",
    "magnitude": "A constant affine query is refused in native; the reference can divide the zero residual by zero.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
   },
@@ -4000,9 +4037,11 @@
    "announcement": "nirapi 1.0.0 VSN candidate comments and slope expression, lines 251\u2013260. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Solve an affine relation between the two spectra at corresponding wavelengths.",
    "implemented_rule": "Regresses the two sampled wavelengths against each other across spectra.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "native_compatibility": {
+    "preset": "nirapi_1_0"
+   },
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Fit the first sampled wavelength as a function of the second across the two sampled spectra.",
    "magnitude": "With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
   },
@@ -4024,9 +4063,11 @@
    "announcement": "nirapi 1.0.0 VSN score comments and loop, lines 263\u2013269. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Score residuals from both spectra at each corresponding variable.",
    "implemented_rule": "Scores one spectrum against a predictor value held fixed at the second sampled wavelength.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "native_compatibility": {
+    "preset": "nirapi_1_0"
+   },
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Score the first spectrum against the constant fitted value at the sampled predictor.",
    "magnitude": "With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
   },
@@ -4048,9 +4089,11 @@
    "announcement": "nirapi 1.0.0 VSN Sz comment and accumulation, lines 228 and 271\u2013286. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Every variable in the winning consensus receives one vote.",
    "implemented_rule": "Only the two proposal wavelengths receive votes.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "native_compatibility": {
+    "preset": "nirapi_1_0"
+   },
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Vote only for the two retained wavelengths.",
    "magnitude": "With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
   },
@@ -4081,9 +4124,11 @@
    "announcement": "nirapi 1.0.0 VSN voting and normalization, lines 276–286. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Weights sum to the average cardinality of the winning consensus.",
    "implemented_rule": "Any completed multispectrum fit has total weight two, including twice-voted fallback indices.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "native_compatibility": {
+    "preset": "nirapi_1_0"
+   },
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Divide the vote vector by the number of pairs, giving total weight two.",
    "magnitude": "With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary",
    "reference_discrepancy": {
@@ -4141,9 +4186,11 @@
    "announcement": "nirapi 1.0.0 VSN weighted normalization body, lines 299–305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "The reference divides the weighted sum by the total weight.",
    "implemented_rule": "Uses the arithmetic mean of the elementwise products, so divides by the channel count.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "native_compatibility": {
+    "preset": "nirapi_1_0"
+   },
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Subtract the arithmetic mean of the elementwise products.",
    "magnitude": "With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary",
    "reference_discrepancy": {
@@ -4185,9 +4232,11 @@
    "announcement": "nirapi 1.0.0 VSN weighted normalization body, lines 299\u2013305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "The MATLAB weighted SNV uses the full-width sample standard deviation.",
    "implemented_rule": "Uses the NumPy default population standard deviation.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "native_compatibility": {
+    "preset": "nirapi_1_0"
+   },
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Use population SD for the weighted residual row.",
    "magnitude": "With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
   },
@@ -4209,9 +4258,11 @@
    "announcement": "nirapi 1.0.0 VSN one-row branch comment, lines 221\u2013226. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Fitting requires distinct spectrum pairs. Application can use a single new spectrum.",
    "implemented_rule": "Silently uses unit weights when asked to fit a single row.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "native_compatibility": {
+    "preset": "nirapi_1_0"
+   },
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Return unit weights for a single calibration spectrum.",
    "magnitude": "Source-level rule; the matched affine fixture exercises the aggregate divergence.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
   },
@@ -4233,9 +4284,11 @@
    "announcement": "nirapi 1.0.0 VSN wavelength draw loop and denominator guard, lines 241\u2013252. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "A reference rank-deficient proposal consumes its attempt.",
    "implemented_rule": "Retries without spending an attempt when the second wavelength has equal values between rows.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "native_compatibility": {
+    "preset": "nirapi_1_0"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Retry equal predictor values without consuming a successful attempt. Refuse an identical pair that could never succeed.",
    "magnitude": "Source-level rule; the matched affine fixture exercises the aggregate divergence.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
   },
@@ -4284,9 +4337,11 @@
    "announcement": "nirapi 1.0.0 VSN docstring proposal count description, lines 202\u2013206. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Section 2.4 permits polynomial baselines and MATLAB can select the model order.",
    "implemented_rule": "Always draws two wavelengths and has no polynomial or automatic mode.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "native_compatibility": {
+    "preset": "nirapi_1_0"
+   },
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Use two wavelengths with a fixed affine model.",
    "magnitude": "Source-level rule; the matched affine fixture exercises the aggregate divergence.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
   },
@@ -4308,9 +4363,11 @@
    "announcement": "nirapi 1.0.0 VSN scoring equation comment, lines 262\u2013269. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Equation (3) uses a strict threshold. The distributed MATLAB code includes equality.",
    "implemented_rule": "Uses a strict comparison on its own residual.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "native_compatibility": {
+    "preset": "nirapi_1_0"
+   },
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Count only residuals strictly below tolerance.",
    "magnitude": "Source-level rule; the matched affine fixture exercises the aggregate divergence.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
   },
@@ -4332,9 +4389,11 @@
    "announcement": "nirapi 1.0.0 VSN index initialization and vote, lines 237\u2013238 and 279\u2013285. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "MATLAB votes across all variables when no positive consensus is found. The paper is silent.",
    "implemented_rule": "Both retained indices default to index zero, which receives both votes.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "native_compatibility": {
+    "preset": "nirapi_1_0"
+   },
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "When no score improves on zero, give both votes to the first wavelength.",
    "magnitude": "Source-level rule; the matched affine fixture exercises the aggregate divergence.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
   },
@@ -4356,9 +4415,11 @@
    "announcement": "nirapi 1.0.0 VSN input docstring and output allocation, lines 200 and 300\u2013305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "VSN returns corrected real intensities.",
    "implemented_rule": "Output inherits integer input dtype through zeros_like and can truncate corrected values.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The native paper profile preserves the published rule and does not provide a nirapi emulation mode.",
+   "native_compatibility": {
+    "preset": "nirapi_1_0_integer"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Select integer storage explicitly and truncate finite corrected values toward zero. Double inputs carry no original dtype.",
    "magnitude": "Source-level rule; the matched affine fixture exercises the aggregate divergence.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
   },
@@ -4380,11 +4441,13 @@
    "announcement": "The eqdist.etest manual specifies a randomization p-value but gives no strict comparison rule. https://cran.r-project.org/web/packages/energy/refman/energy.html",
    "paper_rule": "Methods counts equality and near ties conservatively with a relative margin.",
    "implemented_rule": "eqdist.etest counts permutation statistics strictly greater than the observed statistic.",
-   "native_compatibility": null,
-   "compatibility_status": "not-reproducible-yet",
+   "native_compatibility": {
+    "preset": "energy"
+   },
+   "compatibility_status": "reproducible",
    "magnitude": "447 matched permutation statistics agree to 3.74e-14 absolute or less. Tail counts can differ on ties.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.energy_distance]",
-   "compatibility_requirement": "Compare the direct omnibus statistic and the recomputed original statistic on each shared recorded PCG64 permutation. The package pairwise values are size-weighted and the unweighted conversion is a derived check. Tail p-values and rounding estimates are outside direct qualification."
+   "compatibility_requirement": "Count statistics strictly above the observation and retain the Monte Carlo correction."
   },
   {
    "id": "hdbscan-core-neighbor-count",
@@ -4456,11 +4519,13 @@
    "announcement": "The q_residuals help describes using the lognormal limit close to zero. https://christiangoueguel.com/specProc/reference/q_residuals.html",
    "paper_rule": "Evaluate the published power formula using log1p for nonzero h0; use the limit at h0=0.",
    "implemented_rule": "The package switches to the limiting approximation whenever abs(h0)<0.001.",
-   "native_compatibility": null,
-   "compatibility_status": "not-reproducible-yet",
+   "native_compatibility": {
+    "preset": "specproc"
+   },
+   "compatibility_status": "reproducible",
    "magnitude": "The three campaign fixtures lie outside that branch and agree within 6.40e-14 absolute.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[utilities.q_residuals]",
-   "compatibility_requirement": "A package compatibility option for the near-zero interval is needed for full branch parity."
+   "compatibility_requirement": "Use the exponential Jackson limit for absolute h0 below 0.001."
   },
   {
    "id": "specproc-hotelling-new-observations",
@@ -4559,11 +4624,13 @@
    "announcement": "The user-facing OutlierTrimmer API documents numeric values and capping rules but gives no zero-scale failure rule. https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html",
    "paper_rule": "Methods permits degenerate fitted bounds.",
    "implemented_rule": "OutlierTrimmer raises ValueError when the chosen IQR, SD, MAD or percentile span is zero.",
-   "native_compatibility": null,
-   "compatibility_status": "not-reproducible-yet",
+   "native_compatibility": {
+    "preset": "feature_engine_1_9"
+   },
+   "compatibility_status": "package-fails",
    "magnitude": "A constant fit has zero scale under every capping rule.",
    "reproduction": "Fit OutlierTrimmer(capping_method='iqr') on a target column [1,1,1].",
-   "compatibility_requirement": "An opt-in zero-spread refusal is needed for matching package error behavior."
+   "compatibility_requirement": "Raise the OutlierTrimmer low-variation error for zero IQR, standard deviation, MAD or percentile span."
   },
   {
    "id": "modelskill-regression-error-conventions",
@@ -5834,11 +5901,13 @@
    "announcement": "The package manual does not describe this behavior. https://rdrr.io/cran/multiblock/man/predict.mbpls.html",
    "paper_rule": "Prediction uses the fitted calibration preprocessing.",
    "implemented_rule": "The stock prediction method preprocesses the supplied query block independently.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
+   "native_compatibility": {
+    "preset": "multiblock_0_8_10"
+   },
+   "compatibility_status": "reproducible",
    "magnitude": "All eight stock held-out cells fail, maximum 1.02829 absolute and 53.0232 relative.",
    "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.multiblock.mb_pls",
-   "compatibility_requirement": "A package prediction path using fitted calibration preprocessing is required.",
+   "compatibility_requirement": "Center each query batch independently as predict.mbpls does.",
    "reference_discrepancy": {
     "mechanism": {
      "source": "multiblock 0.8.10 predict.mbpls (deparsed lines 14-16)",
@@ -5942,11 +6011,13 @@
    "announcement": "The package manual does not describe this behavior. https://rdrr.io/cran/multiblock/man/predict.mbpls.html",
    "paper_rule": "Prediction uses the fitted calibration preprocessing.",
    "implemented_rule": "The stock prediction method preprocesses the supplied query block independently.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
+   "native_compatibility": {
+    "preset": "multiblock_0_8_10"
+   },
+   "compatibility_status": "reproducible-on-domain",
    "magnitude": "All eight stock held-out cells fail, maximum 1.65752 absolute and 7.41732 relative.",
    "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.multiblock.mb_pls_standardized_simpls",
-   "compatibility_requirement": "A package prediction path using fitted calibration preprocessing is required.",
+   "compatibility_requirement": "Center each query batch and scale it by its own sample standard deviations.",
    "reference_discrepancy": {
     "mechanism": {
      "source": "multiblock 0.8.10 predict.mbpls (deparsed lines 14-16)",
@@ -6261,11 +6332,13 @@
    "announcement": "The package manual does not describe this behavior. https://www.libpls.net/",
    "paper_rule": "Native refuses rounds below five retained variables.",
    "implemented_rule": "Stock code continues drawing until every matrix row has at least two active variables. At three variables or fewer the construction cannot succeed.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
+   "native_compatibility": {
+    "preset": "libpls_1_95"
+   },
+   "compatibility_status": "package-fails",
    "magnitude": "Three feasible runs pass. The harness limits runtime externally.",
    "reproduction": "python -m pytest benchmarks/cross_binding/tests/test_selector_iriv_published.py::test_iriv_libpls",
-   "compatibility_requirement": "Qualification requires a feasible round and an external execution deadline."
+   "compatibility_requirement": "Refuse a round with at most three active variables because stock libPLS would draw forever."
   },
   {
    "id": "t2-plsvarsel-calibration-partition",
@@ -6414,9 +6487,11 @@
    "announcement": "The estimate_sigma help describes the median absolute deviation of nonzero detail coefficients; it does not state the result when none is nonzero. https://scikit-image.org/docs/stable/api/skimage.restoration.html#skimage.restoration.estimate_sigma",
    "paper_rule": "The universal threshold scales a noise estimate; a signal whose finest details vanish has no detectable noise.",
    "implemented_rule": "_sigma_est_dwt takes the median of an empty set of nonzero coefficients, returns NaN and the soft threshold turns the row into NaN.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "preset=skimage keeps the nonzero-coefficient estimate; with no nonzero finest detail it uses sigma = 0 and leaves the coefficients unchanged, as the default estimator does.",
+   "native_compatibility": {
+    "preset": "skimage"
+   },
+   "compatibility_status": "reproducible",
+   "compatibility_requirement": "Propagate the empty nonzero-detail median through the soft threshold.",
    "magnitude": "On a 4 x 48 probe with one constant row (haar, level 2, soft), stock skimage returns 48 NaN on that row; Methods returns the row unchanged. All finite cells agree within 4.4e-16, and the db4 probe agrees on every cell.",
    "reproduction": "bindings/python/tests/test_numeric_defect_regressions.py::test_package_profiles_stay_finite_on_degenerate_rows; reference call benchmarks.cross_binding.s17a_published.skimage_reference on a constant row."
   },
@@ -6438,9 +6513,11 @@
    "announcement": "The PSNV documentation describes (x - mean) / sd per window without the constant-window case.",
    "paper_rule": "A constant window has no scatter to remove.",
    "implemented_rule": "R psnv divides 0 by a zero sample SD and returns NaN. Octave psnv subtracts a rounded window mean, so numerator and SD are rounding residuals and the result is about +-sqrt((n-1)/n) or NaN, depending on the window.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "Both preset=psnv and the default options return 0 for a constant window. For nonconstant windows the preset follows the truncated-window sample-SD convention of local-snv-psnv-truncated-sample-windows.",
+   "native_compatibility": {
+    "preset": "psnv"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Return NaN in a constant window as in R PSNV. Octave rounding residuals are outside the comparison.",
    "magnitude": "On a 4 x 48 probe with a constant row and a 20-channel flat segment, R returns NaN on 64 (width 5) and 60 (width 9) cells and Octave on 62 and 14; Octave returns finite values up to 0.9428 on the remaining constant windows. Methods returns 0 on all of them. Nonconstant windows agree within 6.9e-15 with both.",
    "reproduction": "bindings/python/tests/test_numeric_defect_regressions.py::test_package_profiles_stay_finite_on_degenerate_rows; reference calls benchmarks.cross_binding.s17a_published.r_reference and octave_reference on a constant row."
   },
@@ -6461,9 +6538,11 @@
    "announcement": "RobScale documents (x - median(x)) / mad(x) without the zero-MAD case. https://andrisignorell.github.io/DescTools/reference/RobScale.html",
    "paper_rule": "A row whose median absolute deviation is zero has no robust scale to remove.",
    "implemented_rule": "The documented formula divides by a zero MAD, giving Inf or NaN.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The default options leave a zero-MAD row centered and unscaled. The desctools profile was removed in M3 (no reference).",
+   "native_compatibility": {
+    "preset": "desctools"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Divide by the literal MAD on finite rows. RobScale from the DescTools 0.99.60 source gives NaN at the median and signed infinities elsewhere when MAD is zero.",
    "magnitude": "Not measured against the package: DescTools is installed in no campaign R library and has no declared reference. Methods returns finite values on the zero-MAD probe rows.",
    "reproduction": "bindings/python/tests/test_numeric_defect_regressions.py::test_package_profiles_stay_finite_on_degenerate_rows"
   },
