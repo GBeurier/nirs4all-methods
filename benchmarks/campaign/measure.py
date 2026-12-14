@@ -442,6 +442,15 @@ def published(args):
     )
 
 
+# Only these profiles have equation controls in place of a stock implementation.
+ORIGINAL_CONTROLS = {
+    "models.ensembles.moment_stack": "tests.test_catalog_aom_profiles::test_moment_stack_matches_independent_foldwise_bases_and_oof_meta_fit",
+    "models.multiblock.mir_pls": "tests.test_catalog_analytic_profiles::test_mir_pls_inverts_one_dimensional_calibration_with_regularization",
+    "models.sparse.fused_sparse_pls": "tests.test_catalog_analytic_profiles::test_fused_sparse_pls_three_feature_fusion_has_closed_form",
+    "selection.scars": "tests.test_catalog_analytic_profiles::test_scars_stability_and_fold_error_with_recorded_draws",
+}
+
+
 def assemble(args):
     from reference_routes import missing_primary_lanes
 
@@ -460,8 +469,13 @@ def assemble(args):
         return 2
     files = sorted((args.receipt_root / "raw").glob("*.json"))
     cases, gaps, duplicates, patches = {}, [], [], []
+    passed_controls = set()
     for path in files:
         receipt = read(path)
+        if path.stem == "original-witnesses" and receipt["subprocess_exit"] == 0:
+            passed_controls.update(
+                row["test"] for row in receipt["witnesses"] if row["status"] == "pass"
+            )
         gaps.extend({"lane": path.stem, **row} for row in receipt["gaps"])
         patches.extend((path.stem, patch) for patch in receipt.get("patches", ()))
         for row in receipt["cases"]:
@@ -572,6 +586,16 @@ def assemble(args):
     catalog = {path.stem for path in (ROOT / "catalog/methods").glob("*.yaml")}
     wanted = SMOKE if args.smoke else catalog
     missing, pending, failures, projection_errors = [], [], [], []
+    equations = {}
+    for method, test in ORIGINAL_CONTROLS.items():
+        if method not in wanted:
+            continue
+        if test in passed_controls:
+            equations[method] = test
+        else:
+            missing.append(
+                {"method": method, "reason": f"Missing equation control {test}"}
+            )
     secondary_scored = defaultdict(set)
     discrepancy_entries = read(ROOT / "parity/discrepancy_register.json")["entries"]
     discrepancies_by_reference = defaultdict(set)
@@ -706,6 +730,7 @@ def assemble(args):
                 for row in scope["comparisons"]
             )
         )
+        reference_model.document_reference_discrepancies(scope)
         identity = {run["id"]: run.get("reference_id") for run in scope["runs"]}
         for row in scope["comparisons"]:
             if (
@@ -829,7 +854,14 @@ def assemble(args):
     proofs, unmatched = (
         host_proofs(cohort, cases, wanted) if not args.smoke else ({}, [])
     )
+    unexplained = [
+        item
+        for item in failures
+        if not item["comparison"].get("reference_discrepancy_ids")
+    ]
     report = {
+        "unexplained_failures": unexplained,
+        "equation_controls": equations,
         "host_identity": proofs,
         "host_identity_missing": unmatched,
         "incomplete_lanes": missing_lanes,
@@ -881,6 +913,7 @@ def assemble(args):
         or duplicates
         or projection_errors
         or unmatched
+        or unexplained
         or missing_lanes
         or (
             not args.smoke

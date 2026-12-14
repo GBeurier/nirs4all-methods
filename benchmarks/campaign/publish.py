@@ -36,6 +36,19 @@ def load(path):
     return json.loads(gzip.decompress(path.read_bytes()))
 
 
+def original_profile(method, declaration, coverage):
+    """Require the equation test declaration, a native operand and all five host proofs."""
+    return (
+        not declaration["primary"]
+        and not declaration.get("additional_primaries")
+        and declaration.get("no_reference")
+        and method in coverage["equation_controls"]
+        and coverage["coverage"][method]["native"] > 0
+        and {"rust", "python", "r", "octave", "wasm"}
+        <= coverage["host_identity"][method].keys()
+    )
+
+
 def census(scopes, coverage):
     register = read(ROOT / "parity/discrepancy_register.json")
     links = defaultdict(set)
@@ -109,6 +122,11 @@ def census(scopes, coverage):
                 )
     counts = {}
     missing = defaultdict(list)
+    unavailable = {
+        (gap["method"], gap["reference"]): gap["reason"]
+        for gap in coverage["additional_reference_gaps"]
+        if gap["accepted_measurement_gap"]
+    }
     for row in all_refs.values():
 
         def scored(mode, row=row):
@@ -118,7 +136,11 @@ def census(scopes, coverage):
         if not row["cli_scored"] or (
             row["sdk"] != "cli-only" and not row["sdk_scored"]
         ):
-            missing[row["method"]].append(row["reference_id"])
+            reason = unavailable.get((row["method"], row["reference_id"]))
+            if reason and row["role"] == "secondary" and not row["cli_scored"]:
+                row["unavailable"] = reason
+            else:
+                missing[row["method"]].append(row["reference_id"])
     incomplete = {gap["method"] for gap in coverage.get("host_identity_missing", [])}
     incomplete.update(
         gap["method"]
@@ -127,13 +149,19 @@ def census(scopes, coverage):
     )
     for m, declaration in model.load()["methods"].items():
         rows = by_method[m]
+        original = original_profile(m, declaration, coverage)
         status, evidence = method_verdict.method_status(
             rows,
             has_primary=bool(declaration["primary"]),
             realistic=realistic[m],
             probes=model.probe_fixtures(m),
-            complete=bool(rows) and not missing[m] and m not in incomplete,
+            complete=(bool(rows) or original)
+            and not missing[m]
+            and m not in incomplete,
         )
+        if original:
+            evidence["qualification"] = declaration["no_reference"]
+            evidence["equation_control"] = coverage["equation_controls"][m]
         counts[m] = dict(
             status=status,
             comparisons=modes[m],
@@ -247,7 +275,9 @@ def publish(cli, root, out, cli_timings=None):
             for gap in coverage["gaps"]
             if gap.get("required") and gap.get("method") == method
         ]
-        if not any(scope["comparisons"] for scope in scopes):
+        if not any(scope["comparisons"] for scope in scopes) and not summary["methods"][
+            method
+        ]["evidence"].get("qualification"):
             required.append("No comparison edge was recorded for this method.")
         scopes[0]["method_coverage"] = dict(
             host_identity=coverage["host_identity"][method],
@@ -262,8 +292,16 @@ def publish(cli, root, out, cli_timings=None):
 
     summary["host_identity_missing"] = coverage["host_identity_missing"]
     summary["additional_reference_gaps"] = coverage["additional_reference_gaps"]
-    complete = file.name == "anchored-campaign.json.gz" and not any(
-        m["unmeasured"] for m in summary["methods"].values()
+    complete = (
+        file.name == "anchored-campaign.json.gz"
+        and not coverage["host_identity_missing"]
+        and not any(gap.get("required") for gap in coverage["gaps"])
+        and all(
+            not m["unmeasured"]
+            and m["status"] in {"pass", method_verdict.PASS_DOCUMENTED, "warning"}
+            for m in summary["methods"].values()
+        )
+        and all(row["register_ids"] for row in summary["discrepancies"])
     )
     campaign["complete"] = complete
     summary["complete"] = complete
@@ -310,6 +348,8 @@ def publish(cli, root, out, cli_timings=None):
         ),
     )
 
+    return complete
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -318,4 +358,5 @@ if __name__ == "__main__":
     parser.add_argument("out", type=Path)
     parser.add_argument("--cli-timings", type=Path)
     args = parser.parse_args()
-    publish(args.cli, args.root, args.out, args.cli_timings)
+    if not publish(args.cli, args.root, args.out, args.cli_timings):
+        raise SystemExit(2)
