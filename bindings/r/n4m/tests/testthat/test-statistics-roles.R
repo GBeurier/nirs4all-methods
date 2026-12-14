@@ -240,3 +240,10 @@ testthat::test_that("draws replay recorded draws of augmenters, permutation test
                                            X, y, draws = rows[-1]),
                          "exhausted")
 })
+
+test_that("Preflight procedures retain spectral and group dimensions", {
+  x <- matrix(seq_len(18) / 10, 6, 3)
+  expect_equal(dim(n4m_run(n4m_preflight_pca(), x)$scores), c(6, 2))
+  result <- n4m_run(n4m_preflight_repeatability(), x, groups = rep(1:3, each = 2))
+  expect_equal(as.numeric(result$n_complete_groups), rep(3, 3))
+})

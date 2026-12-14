@@ -1,0 +1,72 @@
+catalog_version: 1
+method_id: "diagnostics.preflight_repeatability"
+family: "diagnostics.preflight"
+category: "diagnostics"
+subcategory: "preflight"
+since_abi: "2.18.0"
+abi_symbols:
+  - "n4m_preflight_repeatability_compute"
+tu:
+  - "cpp/src/core/estimator/statistics_procedures.cpp"
+  - "cpp/src/c_api/c_api_preflight.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+  - "cpp/include/n4m/metrics.h"
+carry_along_tu:
+  - "cpp/src/core/common/pca_helper.c"
+  - "cpp/src/core/common/rng_pcg64.c"
+  - "cpp/src/core/preprocessing/derivatives/savitzky_golay.c"
+  - "cpp/src/core/preprocessing/scatter/snv.c"
+  - "cpp/src/core/common/context.cpp"
+  - "cpp/src/core/common/status.cpp"
+  - "cpp/src/core/common/matrix_view.cpp"
+  - "cpp/src/core/common/version.cpp"
+parity:
+  references: []
+  profiles:
+    - id: "analytic_diagnostic_v1"
+      operation: "qualify"
+      kind: "analytic_witness"
+      reference: "Binding and build agreement plus analytic witnesses."
+      scenario: "Identical replicates with distinct group means give pooled within-group SD zero and ICC one. This checks the repeatability component of the preflight protocol."
+      output: "The witness follows from the native contract."
+      metric: "Exact discrete results and the declared floating-point budget."
+      test: "bindings/python/tests/test_s17b_analytic_witnesses.py:test_identical_replicates_have_unit_icc"
+    - id: "repeatability_external_v1"
+      operation: "repeatability"
+      kind: "independent_reference"
+      reference: "NumPy one-way ANOVA mean squares for Shrout–Fleiss ICC(1,1) and pooled within-group SD."
+      scenario: "Five groups with three replicates and four channels. Mask one replicate in one channel to exercise unbalanced handling."
+      output: "Pooled SD, ICC admitting NaN for the unbalanced channel, group counts, and band status."
+      metric: "Absolute and relative tolerance 2e-12 for numerical values with exact counts, integer outputs and missing positions where applicable."
+      test: "bindings/python/tests/test_catalog_preflight_references.py:test_preflight_repeatability_numpy"
+  fixtures: []
+  divergence_id: null
+  tolerances: []
+bench:
+  bench_id: "diagnostics.preflight_repeatability"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications: []
+notes: "Generic procedure for n4m_preflight_repeatability_compute."
+c_surface:
+  - "n4m_preflight_repeatability_compute"
+estimator:
+  kind: "procedure"
+  adapter: "preflight_repeatability"
+  roles: "[generic]"
+  inputs:
+    groups: "required"
+  params:
+    - name: "valid_mask"
+      type: "int_array"
+      default: []
+      min: 0
+      max: 1
+fq_name: "n4m.metrics.preflight.repeatability"
+leaf: "repeatability"
+legacy_ids:
+  - "diagnostics.preflight_repeatability"
+namespace: "metrics.preflight"

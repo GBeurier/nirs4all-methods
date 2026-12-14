@@ -315,3 +315,40 @@ def test_roles_declare_their_inputs():
     assert roles.PCAMonitor.input_requirements()["X_target"] == "required"
     assert roles.CorrelationTest.input_requirements()["y"] == "required"
     assert roles.BhAdjust.input_requirements()["y"] == "none"
+
+
+@pytest.mark.parametrize("n,p", [(12, 8), (9, 14)])
+def test_preflight_roles(n, p):
+    from n4m.metrics import preflight
+
+    x = grid(n, p)[:, ::-1]
+    groups = np.arange(n) // 3
+    mask = np.ones_like(x, dtype=bool)
+    mask[0, 0] = False
+    valid = mask.ravel().astype(int).tolist()
+    a = roles.PreflightPCA().run(x)
+    b = preflight.pca(x, 2)
+    same(a["scores"], b.scores)
+    same(a["loadings"], b.loadings.T)
+    for field in ("eigenvalues", "full_moments", "resolution", "unresolved"):
+        same(np.ravel(a[field]), np.ravel(getattr(b, field)))
+    a = roles.PreflightRepeatability(valid_mask=valid).run(x, groups=groups)
+    c = preflight.repeatability(x, groups, valid_mask=mask)
+    for field in ("pooled_sd", "icc", "status"):
+        same(a[field].ravel(), getattr(c, field))
+    same(a["n_complete_groups"], c.complete_groups)
+    a = roles.PreflightNoiseProxy(window_length=5, polyorder=2, valid_mask=valid).run(x)
+    d = preflight.noise_proxy(x, 5, 2, valid_mask=mask)
+    same(a["band_noise"].ravel(), d.band_noise)
+    same(a["band_counts"], d.band_counts)
+    same(a["summary"].ravel(), [d.pooled, d.gain])
+    for codes in (groups, None):
+        a = roles.PreflightSNV().run(x, groups=codes)
+        e = preflight.snv(x, groups=codes, n_groups=n // 3 if codes is not None else None)
+        same(a["snv"], e.values)
+        same(a["error_bounds"].ravel(), e.error_bounds)
+    y = x[:, 0]
+    a = roles.PreflightFactorAssociation(n_permutations=17).run(x, y, labels=groups)
+    f = preflight.factor_association(y, groups, permutations=17)
+    same([a[k] for k in f._fields[:8]], f[:8])
+    same(a["counts"], f[8:])

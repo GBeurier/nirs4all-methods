@@ -2543,6 +2543,98 @@ class PLSMonitoring(NativeProcedure):
         self.limit_type = limit_type
 
 
+class PreflightFactorAssociation(NativeProcedure):
+    """Native ``diagnostics.preflight_factor_association`` (generic).
+
+    Required fit inputs: labels.
+    """
+
+    _method_id = "diagnostics.preflight_factor_association"
+    _param_types: ClassVar[dict[str, str]] = {
+        "categorical": "bool",
+        "n_permutations": "int",
+        "seed": "int",
+    }
+
+    def __init__(
+        self,
+        *,
+        categorical=False,
+        n_permutations=0,
+        seed=0,
+    ) -> None:
+        self.categorical = categorical
+        self.n_permutations = n_permutations
+        self.seed = seed
+
+
+class PreflightNoiseProxy(NativeProcedure):
+    """Native ``diagnostics.preflight_noise_proxy`` (generic)."""
+
+    _method_id = "diagnostics.preflight_noise_proxy"
+    _param_types: ClassVar[dict[str, str]] = {
+        "valid_mask": "int_array",
+        "window_length": "int",
+        "polyorder": "int",
+    }
+
+    def __init__(
+        self,
+        *,
+        valid_mask=(),
+        window_length=None,
+        polyorder=None,
+    ) -> None:
+        self.valid_mask = valid_mask
+        self.window_length = window_length
+        self.polyorder = polyorder
+
+
+class PreflightPCA(NativeProcedure):
+    """Native ``diagnostics.preflight_pca`` (generic)."""
+
+    _method_id = "diagnostics.preflight_pca"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_components": "int",
+    }
+
+    def __init__(
+        self,
+        *,
+        n_components=2,
+    ) -> None:
+        self.n_components = n_components
+
+
+class PreflightRepeatability(NativeProcedure):
+    """Native ``diagnostics.preflight_repeatability`` (generic).
+
+    Required fit inputs: groups.
+    """
+
+    _method_id = "diagnostics.preflight_repeatability"
+    _param_types: ClassVar[dict[str, str]] = {
+        "valid_mask": "int_array",
+    }
+
+    def __init__(
+        self,
+        *,
+        valid_mask=(),
+    ) -> None:
+        self.valid_mask = valid_mask
+
+
+class PreflightSNV(NativeProcedure):
+    """Native ``diagnostics.preflight_snv`` (generic)."""
+
+    _method_id = "diagnostics.preflight_snv"
+    _param_types: ClassVar[dict[str, str]] = {}
+
+    def __init__(self) -> None:
+        pass
+
+
 class RegressionMetrics(NativeProcedure):
     """Native ``diagnostics.regression_metrics`` (generic)."""
 
@@ -8220,6 +8312,11 @@ __all__ = [
     "PiecewiseMSC",
     "PiecewiseSNV",
     "PolyDrift",
+    "PreflightFactorAssociation",
+    "PreflightNoiseProxy",
+    "PreflightPCA",
+    "PreflightRepeatability",
+    "PreflightSNV",
     "QResiduals",
     "RaggedSummary",
     "RandomFrog",

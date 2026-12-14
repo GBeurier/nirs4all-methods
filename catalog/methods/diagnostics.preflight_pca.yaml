@@ -1,0 +1,61 @@
+catalog_version: 1
+method_id: "diagnostics.preflight_pca"
+family: "diagnostics.preflight"
+category: "diagnostics"
+subcategory: "preflight"
+since_abi: "2.20.0"
+abi_symbols:
+  - "n4m_preflight_pca_compute_resolved"
+tu:
+  - "cpp/src/core/estimator/statistics_procedures.cpp"
+  - "cpp/src/c_api/c_api_preflight.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+  - "cpp/include/n4m/metrics.h"
+carry_along_tu:
+  - "cpp/src/core/common/pca_helper.c"
+  - "cpp/src/core/common/rng_pcg64.c"
+  - "cpp/src/core/preprocessing/derivatives/savitzky_golay.c"
+  - "cpp/src/core/preprocessing/scatter/snv.c"
+  - "cpp/src/core/common/context.cpp"
+  - "cpp/src/core/common/status.cpp"
+  - "cpp/src/core/common/matrix_view.cpp"
+  - "cpp/src/core/common/version.cpp"
+parity:
+  references: []
+  profiles:
+    - id: "pca_external_v1"
+      operation: "pca"
+      kind: "independent_reference"
+      reference: "NumPy SVD and dense products on centered spectra."
+      scenario: "Tall and wide spectral matrices with nonuniform wavelength variance, leading three components, both ABI PCA entry points."
+      output: "Eigenvalues, full-spectrum moments, leading subspace projector, scores and explicit resolution."
+      metric: "Absolute and relative tolerance 2e-12 for numerical values with exact counts, integer outputs and missing positions where applicable."
+      test: "bindings/python/tests/test_catalog_preflight_references.py:test_preflight_pca_numpy"
+  fixtures: []
+  divergence_id: null
+  tolerances: []
+bench:
+  bench_id: "diagnostics.preflight_pca"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications: []
+notes: "Generic procedure for n4m_preflight_pca_compute_resolved. Loadings are feature by component."
+c_surface:
+  - "n4m_preflight_pca_compute_resolved"
+estimator:
+  kind: "procedure"
+  adapter: "preflight_pca"
+  roles: "[generic]"
+  params:
+    - name: "n_components"
+      type: "int"
+      default: 2
+      min: 1
+fq_name: "n4m.metrics.preflight.pca"
+leaf: "pca"
+legacy_ids:
+  - "diagnostics.preflight_pca"
+namespace: "metrics.preflight"

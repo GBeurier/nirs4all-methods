@@ -1,0 +1,70 @@
+catalog_version: 1
+method_id: "diagnostics.preflight_noise_proxy"
+family: "diagnostics.preflight"
+category: "diagnostics"
+subcategory: "preflight"
+since_abi: "2.19.0"
+abi_symbols:
+  - "n4m_preflight_noise_proxy_compute"
+tu:
+  - "cpp/src/core/estimator/statistics_procedures.cpp"
+  - "cpp/src/c_api/c_api_preflight.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+  - "cpp/include/n4m/metrics.h"
+carry_along_tu:
+  - "cpp/src/core/common/pca_helper.c"
+  - "cpp/src/core/common/rng_pcg64.c"
+  - "cpp/src/core/preprocessing/derivatives/savitzky_golay.c"
+  - "cpp/src/core/preprocessing/scatter/snv.c"
+  - "cpp/src/core/common/context.cpp"
+  - "cpp/src/core/common/status.cpp"
+  - "cpp/src/core/common/matrix_view.cpp"
+  - "cpp/src/core/common/version.cpp"
+parity:
+  references: []
+  profiles:
+    - id: "noise_proxy_external_v1"
+      operation: "noise_proxy"
+      kind: "independent_reference"
+      reference: "SciPy Savitzky–Golay coefficients and NumPy reduction of the masked interior residuals."
+      scenario: "Six spectra, two window lengths and polynomial degrees, and partially masked windows."
+      output: "Counts, per-channel noise, pooled noise and the residual gain."
+      metric: "Absolute and relative tolerance 2e-12 for numerical values with exact counts, integer outputs and missing positions where applicable."
+      test: "bindings/python/tests/test_catalog_preflight_references.py:test_preflight_noise_scipy"
+  fixtures: []
+  divergence_id: null
+  tolerances: []
+bench:
+  bench_id: "diagnostics.preflight_noise_proxy"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications: []
+notes: "Generic procedure for n4m_preflight_noise_proxy_compute."
+c_surface:
+  - "n4m_preflight_noise_proxy_compute"
+estimator:
+  kind: "procedure"
+  adapter: "preflight_noise_proxy"
+  roles: "[generic]"
+  params:
+    - name: "valid_mask"
+      type: "int_array"
+      default: []
+      min: 0
+      max: 1
+    - name: "window_length"
+      type: "int"
+      min: 3
+      max: 1001
+    - name: "polyorder"
+      type: "int"
+      min: 0
+      max: 10
+fq_name: "n4m.metrics.preflight.noise_proxy"
+leaf: "noise_proxy"
+legacy_ids:
+  - "diagnostics.preflight_noise_proxy"
+namespace: "metrics.preflight"

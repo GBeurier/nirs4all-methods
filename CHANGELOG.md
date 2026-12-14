@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ## [Unreleased]
 
 ### Added
+- Five Preflight diagnostics now expose generic procedure roles.
 
 - Crop, ResampleTransformer and Derivate expose zero-based fractional
   input column positions for each output, including after N4ME import.

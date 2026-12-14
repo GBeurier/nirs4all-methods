@@ -1,0 +1,71 @@
+catalog_version: 1
+method_id: "diagnostics.preflight_factor_association"
+family: "diagnostics.preflight"
+category: "diagnostics"
+subcategory: "preflight"
+since_abi: "2.19.0"
+abi_symbols:
+  - "n4m_preflight_factor_association"
+tu:
+  - "cpp/src/core/estimator/statistics_procedures.cpp"
+  - "cpp/src/c_api/c_api_preflight.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+  - "cpp/include/n4m/metrics.h"
+carry_along_tu:
+  - "cpp/src/core/common/pca_helper.c"
+  - "cpp/src/core/common/rng_pcg64.c"
+  - "cpp/src/core/preprocessing/derivatives/savitzky_golay.c"
+  - "cpp/src/core/preprocessing/scatter/snv.c"
+  - "cpp/src/core/common/context.cpp"
+  - "cpp/src/core/common/status.cpp"
+  - "cpp/src/core/common/matrix_view.cpp"
+  - "cpp/src/core/common/version.cpp"
+parity:
+  references: []
+  profiles:
+    - id: "factor_association_external_v1"
+      operation: "factor_association"
+      kind: "independent_reference"
+      reference: "SciPy f_oneway and chi2_contingency, NumPy effect sizes and seeded PCG64 target permutations."
+      scenario: "Eight exchangeable units, three factor levels, categorical and continuous targets, 31 random permutations."
+      output: "Effect size, statistic, degrees of freedom, label counts, exact permutation-space size and Monte Carlo p-value."
+      metric: "Absolute and relative tolerance 2e-12 for numerical values with exact counts, integer outputs and missing positions where applicable."
+      test: "bindings/python/tests/test_catalog_preflight_references.py:test_preflight_factor_association_scipy"
+  fixtures: []
+  divergence_id: null
+  tolerances: []
+bench:
+  bench_id: "diagnostics.preflight_factor_association"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications: []
+notes: "Generic procedure for n4m_preflight_factor_association."
+c_surface:
+  - "n4m_preflight_factor_association"
+estimator:
+  kind: "procedure"
+  adapter: "preflight_factor_association"
+  roles: "[generic]"
+  inputs:
+    labels: "required"
+    y: "required"
+  params:
+    - name: "categorical"
+      type: "bool"
+      default: false
+    - name: "n_permutations"
+      type: "int"
+      default: 0
+      min: 0
+    - name: "seed"
+      type: "int"
+      default: 0
+      min: 0
+fq_name: "n4m.metrics.preflight.factor_association"
+leaf: "factor_association"
+legacy_ids:
+  - "diagnostics.preflight_factor_association"
+namespace: "metrics.preflight"

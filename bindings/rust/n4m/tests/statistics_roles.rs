@@ -279,3 +279,20 @@ fn group_tests_follow_the_dedicated_functions() {
     assert_eq!(ints(&means, "counts"), counts);
     assert_eq!(ints(&means, "group_ids"), vec![10, 20, 30]);
 }
+
+#[test]
+fn preflight_procedures() {
+    let ctx = Context::new().unwrap();
+    let data = grid(6, 3, 0);
+    let x = MatrixRef::row_major(&data, 6, 3).unwrap();
+    let pca = run(&ctx, "diagnostics.preflight_pca", &[], &FitInputs::new(x)).unwrap();
+    assert_eq!(pca.double_matrix("scores").unwrap().data.len(), 12);
+    let repeated = run(
+        &ctx,
+        "diagnostics.preflight_repeatability",
+        &[],
+        &FitInputs::new(x).groups(&[0, 0, 1, 1, 2, 2]),
+    )
+    .unwrap();
+    assert_eq!(ints(&repeated, "n_complete_groups"), [3; 3]);
+}

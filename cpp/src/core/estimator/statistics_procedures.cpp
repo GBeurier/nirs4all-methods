@@ -57,6 +57,20 @@ n4m_status_t refuse(n4m_context_t* ctx, n4m_status_t status, const char* what,
     return status;
 }
 
+n4m_status_t validity_mask(n4m_context_t* ctx, const Params& params, const n4m_matrix_view_t& X,
+                           std::vector<std::uint8_t>& mask) {
+    const std::vector<std::int64_t> mask_values = params.get_ints("valid_mask");
+    if (!mask_values.empty()) {
+        if (static_cast<std::int64_t>(mask_values.size()) != X.rows * X.cols) {
+            set_error(ctx, "valid_mask must have one value per element of X");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        mask.reserve(mask_values.size());
+        for (const std::int64_t m : mask_values) mask.push_back(m != 0 ? 1 : 0);
+    }
+    return N4M_OK;
+}
+
 // One-column operand copied into a contiguous vector.
 n4m_status_t column_of(n4m_context_t* ctx, const n4m_matrix_view_t& view, const char* name,
                        std::vector<double>& out) {
@@ -527,6 +541,114 @@ n4m_status_t run_group_means(n4m_context_t* ctx, const Params&, const FitInputs&
     return finish(std::move(result), out);
 }
 
+n4m_status_t run_preflight_pca(n4m_context_t* ctx, const Params& params, const FitInputs& in,
+                               n4m_method_result_t** out) {
+    const auto n = in.X->rows, p = in.X->cols;
+    const auto k = int32_param(params, "n_components");
+    if (k > std::min(n, p)) {
+        return refuse(ctx, N4M_ERR_INVALID_ARGUMENT, "too many components", "n_components");
+    }
+    std::vector<double> scores(n * k), loadings(p * k), values(k), moments(2);
+    std::vector<std::uint8_t> flags(k);
+    double resolution;
+    n4m_matrix_view_t s{}, l{};
+    n4m_matrix_view_init_rowmajor(&s, scores.data(), n, k, N4M_DTYPE_F64);
+    // The kernel writes component x feature; expose feature x component.
+    n4m_matrix_view_init_rowmajor(&l, loadings.data(), k, p, N4M_DTYPE_F64);
+    l.row_stride = 1;
+    l.col_stride = k;
+    const auto st = n4m_preflight_pca_compute_resolved(
+        ctx, in.X, k, &s, &l, values.data(), moments.data(), &resolution, flags.data());
+    if (st != N4M_OK) return st;
+    auto r = std::make_unique<n4m_method_result_s>();
+    r->set_double_matrix("scores", std::move(scores), n, k);
+    r->set_double_matrix("loadings", std::move(loadings), p, k);
+    r->set_double_matrix("eigenvalues", std::move(values), k, 1);
+    r->set_double_matrix("full_moments", std::move(moments), 1, 2);
+    r->set_scalar("resolution", resolution);
+    r->set_int_vector("unresolved", std::vector<std::int32_t>(flags.begin(), flags.end()));
+    return finish(std::move(r), out);
+}
+
+n4m_status_t run_preflight_repeatability(n4m_context_t* ctx, const Params& params,
+                                         const FitInputs& in, n4m_method_result_t** out) {
+    const auto p = in.X->cols;
+    std::vector<std::uint8_t> mask;
+    auto st = validity_mask(ctx, params, *in.X, mask);
+    if (st != N4M_OK) return st;
+    std::vector<double> sd(p), icc(p);
+    std::vector<std::int64_t> counts(p);
+    std::vector<std::int32_t> status(p);
+    st = n4m_preflight_repeatability_compute(ctx, in.X, in.groups, mask.empty() ? nullptr : mask.data(),
+                                             sd.data(), icc.data(), counts.data(), status.data());
+    if (st != N4M_OK) return st;
+    auto r = std::make_unique<n4m_method_result_s>();
+    r->set_double_matrix("pooled_sd", std::move(sd), p, 1);
+    r->set_double_matrix("icc", std::move(icc), p, 1);
+    r->set_int64_vector("n_complete_groups", std::move(counts));
+    r->set_int_vector("status", std::move(status));
+    return finish(std::move(r), out);
+}
+
+n4m_status_t run_preflight_noise_proxy(n4m_context_t* ctx, const Params& params,
+                                       const FitInputs& in, n4m_method_result_t** out) {
+    const auto p = in.X->cols;
+    std::vector<std::uint8_t> mask;
+    auto st = validity_mask(ctx, params, *in.X, mask);
+    if (st != N4M_OK) return st;
+    std::vector<double> noise(p), summary(2);
+    std::vector<std::int64_t> counts(p);
+    st = n4m_preflight_noise_proxy_compute(ctx, in.X, mask.empty() ? nullptr : mask.data(),
+          int32_param(params, "window_length"), int32_param(params, "polyorder"),
+          noise.data(), counts.data(), summary.data());
+    if (st != N4M_OK) return st;
+    auto r = std::make_unique<n4m_method_result_s>();
+    r->set_double_matrix("band_noise", std::move(noise), p, 1);
+    r->set_int64_vector("band_counts", std::move(counts));
+    r->set_double_matrix("summary", std::move(summary), 1, 2);
+    return finish(std::move(r), out);
+}
+
+n4m_status_t run_preflight_snv(n4m_context_t* ctx, const Params&, const FitInputs& in,
+                               n4m_method_result_t** out) {
+    auto rows = in.X->rows;
+    if (in.groups) {
+        const auto largest = *std::max_element(in.groups, in.groups + rows);
+        if (largest < 0 || largest >= rows) {
+            return refuse(ctx, N4M_ERR_INVALID_ARGUMENT, "expected dense zero-based", "groups");
+        }
+        rows = largest + 1;
+    }
+    std::vector<double> values(rows * in.X->cols), bounds(rows);
+    n4m_matrix_view_t v{};
+    n4m_matrix_view_init_rowmajor(&v, values.data(), rows, in.X->cols, N4M_DTYPE_F64);
+    const auto st = n4m_preflight_snv_compute(ctx, in.X, in.groups, rows, &v, bounds.data());
+    if (st != N4M_OK) return st;
+    auto r = std::make_unique<n4m_method_result_s>();
+    r->set_double_matrix("snv", std::move(values), rows, in.X->cols);
+    r->set_double_matrix("error_bounds", std::move(bounds), rows, 1);
+    return finish(std::move(r), out);
+}
+
+n4m_status_t run_preflight_factor_association(n4m_context_t* ctx, const Params& params,
+                                              const FitInputs& in, n4m_method_result_t** out) {
+    std::vector<double> targets;
+    auto st = column_of(ctx, *in.Y, "y", targets);
+    if (st != N4M_OK) return st;
+    double stats[8];
+    std::vector<std::int64_t> counts(2);
+    st = n4m_preflight_factor_association(ctx, in.labels, targets.data(), in.X->rows,
+         params.get_bool("categorical"), int32_param(params, "n_permutations"), seed_of(params),
+         stats, counts.data());
+    if (st != N4M_OK) return st;
+    auto r = std::make_unique<n4m_method_result_s>();
+    const char* names[] = {"effect", "statistic", "df1", "df2", "factor_levels",
+                           "target_levels", "log10_permutation_bound", "p_value"};
+    for (int i = 0; i < 8; ++i) r->set_scalar(names[i], stats[i]);
+    r->set_int64_vector("counts", std::move(counts));
+    return finish(std::move(r), out);
+}
+
 // One-way REML variance components of every column of X, grouped by `groups`;
 // each entry is one value per column and `status` is the kernel's band status
 // (0 interior optimum ... 5 not converged). valid_mask (n x k, row-major, 0 =
@@ -534,17 +656,10 @@ n4m_status_t run_group_means(n4m_context_t* ctx, const Params&, const FitInputs&
 // within-group standard deviation interval at the requested confidence level.
 n4m_status_t run_variance_components(n4m_context_t* ctx, const Params& params,
                                      const FitInputs& in, n4m_method_result_t** out) {
-    const std::int64_t rows = in.X->rows, cols = in.X->cols;
-    const std::vector<std::int64_t> mask_values = params.get_ints("valid_mask");
+    const auto cols = in.X->cols;
     std::vector<std::uint8_t> mask;
-    if (!mask_values.empty()) {
-        if (static_cast<std::int64_t>(mask_values.size()) != rows * cols) {
-            set_error(ctx, "valid_mask must have one value per element of X");
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
-        mask.reserve(mask_values.size());
-        for (const std::int64_t m : mask_values) mask.push_back(m != 0 ? 1 : 0);
-    }
+    const auto mask_status = validity_mask(ctx, params, *in.X, mask);
+    if (mask_status != N4M_OK) return mask_status;
     std::vector<double> storage;
     const n4m_matrix_view_t X = contiguous_view(*in.X, storage);
     std::vector<double> table(static_cast<std::size_t>(cols) * 8);

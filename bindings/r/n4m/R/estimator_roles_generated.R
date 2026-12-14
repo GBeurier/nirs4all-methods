@@ -81,6 +81,11 @@
   "diagnostics.permdisp" = c("generic"),
   "diagnostics.pls_diagnostics" = c("generic"),
   "diagnostics.pls_monitoring" = c("generic"),
+  "diagnostics.preflight_factor_association" = c("generic"),
+  "diagnostics.preflight_noise_proxy" = c("generic"),
+  "diagnostics.preflight_pca" = c("generic"),
+  "diagnostics.preflight_repeatability" = c("generic"),
+  "diagnostics.preflight_snv" = c("generic"),
   "diagnostics.regression_metrics" = c("generic"),
   "diagnostics.regression_scores" = c("generic"),
   "diagnostics.spectral_events_qc" = c("generic"),
@@ -338,6 +343,11 @@
   "diagnostics.permdisp" = "n4m_permdisp",
   "diagnostics.pls_diagnostics" = "n4m_pls_diagnostics",
   "diagnostics.pls_monitoring" = "n4m_pls_monitoring",
+  "diagnostics.preflight_factor_association" = "n4m_preflight_factor_association",
+  "diagnostics.preflight_noise_proxy" = "n4m_preflight_noise_proxy",
+  "diagnostics.preflight_pca" = "n4m_preflight_pca",
+  "diagnostics.preflight_repeatability" = "n4m_preflight_repeatability",
+  "diagnostics.preflight_snv" = "n4m_preflight_snv",
   "diagnostics.regression_metrics" = "n4m_regression_metrics",
   "diagnostics.regression_scores" = "n4m_regression_scores",
   "diagnostics.spectral_events_qc" = "n4m_spectral_events_qc",
@@ -982,6 +992,36 @@ n4m_pls_diagnostics <- function(n_components = 2L, center_x = TRUE, scale_x = TR
 #' @export
 n4m_pls_monitoring <- function(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, alpha = 0.05, score_scale = "centered_variance", limit_type = "empirical") {
   .n4m_estimator("diagnostics.pls_monitoring", c("generic"), list(n_components = n_components, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, alpha = alpha, score_scale = score_scale, limit_type = limit_type))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_preflight_factor_association <- function(categorical = FALSE, n_permutations = 0L, seed = 0L) {
+  .n4m_estimator("diagnostics.preflight_factor_association", c("generic"), list(categorical = categorical, n_permutations = n_permutations, seed = seed))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_preflight_noise_proxy <- function(valid_mask = c(), window_length = NULL, polyorder = NULL) {
+  .n4m_estimator("diagnostics.preflight_noise_proxy", c("generic"), list(valid_mask = valid_mask, window_length = window_length, polyorder = polyorder))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_preflight_pca <- function(n_components = 2L) {
+  .n4m_estimator("diagnostics.preflight_pca", c("generic"), list(n_components = n_components))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_preflight_repeatability <- function(valid_mask = c()) {
+  .n4m_estimator("diagnostics.preflight_repeatability", c("generic"), list(valid_mask = valid_mask))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_preflight_snv <- function() {
+  .n4m_estimator("diagnostics.preflight_snv", c("generic"), list())
 }
 
 #' @rdname n4m_estimator_role_constructors

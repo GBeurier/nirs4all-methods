@@ -2867,6 +2867,135 @@ export class PLSMonitoring extends NativeProcedure implements Procedure {
 }
 NativeMethod.register("diagnostics.pls_monitoring", PLSMonitoring);
 
+/** Parameters of PreflightFactorAssociation; unset values take the native defaults. */
+export interface PreflightFactorAssociationParams {
+    /** Default false. */
+    categorical?: boolean;
+    /** Default 0. */
+    n_permutations?: number;
+    /** Default 0. */
+    seed?: number;
+}
+
+/** Native `diagnostics.preflight_factor_association` (generic). Required inputs: y, labels. */
+export class PreflightFactorAssociation extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.preflight_factor_association";
+    readonly paramTypes = {
+        categorical: "bool",
+        n_permutations: "int",
+        seed: "int",
+    } as const;
+
+    constructor(params: PreflightFactorAssociationParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.preflight_factor_association", PreflightFactorAssociation);
+
+/** Parameters of PreflightNoiseProxy; unset values take the native defaults. */
+export interface PreflightNoiseProxyParams {
+    /** Default []. */
+    valid_mask?: number[];
+    /** Required. */
+    window_length?: number;
+    /** Required. */
+    polyorder?: number;
+}
+
+/** Native `diagnostics.preflight_noise_proxy` (generic). */
+export class PreflightNoiseProxy extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.preflight_noise_proxy";
+    readonly paramTypes = {
+        valid_mask: "int_array",
+        window_length: "int",
+        polyorder: "int",
+    } as const;
+
+    constructor(params: PreflightNoiseProxyParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.preflight_noise_proxy", PreflightNoiseProxy);
+
+/** Parameters of PreflightPCA; unset values take the native defaults. */
+export interface PreflightPCAParams {
+    /** Default 2. */
+    n_components?: number;
+}
+
+/** Native `diagnostics.preflight_pca` (generic). */
+export class PreflightPCA extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.preflight_pca";
+    readonly paramTypes = {
+        n_components: "int",
+    } as const;
+
+    constructor(params: PreflightPCAParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.preflight_pca", PreflightPCA);
+
+/** Parameters of PreflightRepeatability; unset values take the native defaults. */
+export interface PreflightRepeatabilityParams {
+    /** Default []. */
+    valid_mask?: number[];
+}
+
+/** Native `diagnostics.preflight_repeatability` (generic). Required inputs: groups. */
+export class PreflightRepeatability extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.preflight_repeatability";
+    readonly paramTypes = {
+        valid_mask: "int_array",
+    } as const;
+
+    constructor(params: PreflightRepeatabilityParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.preflight_repeatability", PreflightRepeatability);
+
+/** Parameters of PreflightSNV; unset values take the native defaults. */
+export interface PreflightSNVParams {
+}
+
+/** Native `diagnostics.preflight_snv` (generic). */
+export class PreflightSNV extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.preflight_snv";
+    readonly paramTypes = {
+    } as const;
+
+    constructor(params: PreflightSNVParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.preflight_snv", PreflightSNV);
+
 /** Parameters of RegressionMetrics; unset values take the native defaults. */
 export interface RegressionMetricsParams {
     /** Default "standard". */

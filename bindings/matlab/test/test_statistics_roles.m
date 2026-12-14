@@ -5,6 +5,12 @@ function test_statistics_roles()
 % violations. No numerical method is implemented here.
 % Run from bindings/matlab with the fresh libn4m on the library path.
 
+spectra = grid(6, 3, 0);
+components = n4m.procedure('diagnostics.preflight_pca', spectra);
+assert(isequal(size(components.scores), [6, 2]));
+repeats = n4m.procedure('diagnostics.preflight_repeatability', spectra, struct(), [], [], ...
+    struct('groups', int64([1; 1; 2; 2; 3; 3])));
+assert(all(repeats.n_complete_groups == 3));
 p = [0.01; 0.04; 0.03; 0.2; 0; 1; 0.5; 0.04];
 r = n4m.procedure('diagnostics.bh_adjust', p);
 same(r.adjusted, n4m.bh_adjust(p));

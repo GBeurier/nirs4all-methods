@@ -165,6 +165,8 @@ refuses(() => new n4m.GroupMeans().runTyped(values, undefined, {groups: Array.fr
 const levels = Array.from({length: 12}, (_, i) => [-7, 2, 9, 40][Math.floor(i / 3)]);
 const design = grid(12, 3, 7);
 for (let i = 0; i < 12; ++i) for (let c = 0; c < 3; ++c) design.data[i * 3 + c] += 0.8 * (Math.floor(i / 3) % 2);
+assert.equal(matrixOf(new n4m.PreflightPCA().run(design).scores).length, 24);
+assert.equal(matrixOf(new n4m.PreflightRepeatability().run(design, undefined, {groups: levels}).icc).length, 3);
 const components = new n4m.VarianceComponents().run(design, undefined, {groups: levels});
 const componentsDedicated = n4m.statsVarianceComponentsReml(design, [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3]);
 assert.deepEqual([components.between.rows, components.between.cols], [3, 1]);

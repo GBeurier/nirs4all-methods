@@ -79,6 +79,11 @@
 \alias{n4m_permdisp}
 \alias{n4m_pls_diagnostics}
 \alias{n4m_pls_monitoring}
+\alias{n4m_preflight_factor_association}
+\alias{n4m_preflight_noise_proxy}
+\alias{n4m_preflight_pca}
+\alias{n4m_preflight_repeatability}
+\alias{n4m_preflight_snv}
 \alias{n4m_regression_metrics}
 \alias{n4m_regression_scores}
 \alias{n4m_spectral_events_qc}
@@ -335,6 +340,11 @@ n4m_permanova(scheme = "unrestricted", n_permutations = 999L, seed = NULL)
 n4m_permdisp(n_permutations = 999L, seed = NULL)
 n4m_pls_diagnostics(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, score_scale = "centered_variance", residual_scale = "calibration")
 n4m_pls_monitoring(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, alpha = 0.05, score_scale = "centered_variance", limit_type = "empirical")
+n4m_preflight_factor_association(categorical = FALSE, n_permutations = 0L, seed = 0L)
+n4m_preflight_noise_proxy(valid_mask = c(), window_length = NULL, polyorder = NULL)
+n4m_preflight_pca(n_components = 2L)
+n4m_preflight_repeatability(valid_mask = c())
+n4m_preflight_snv()
 n4m_regression_metrics(conventions = "standard")
 n4m_regression_scores(constant_target = "finite")
 n4m_spectral_events_qc(valid_mask = c(), axis_basis = "index", axis_values = c(), outlier_threshold = 8.0, clip_lower = NULL, clip_upper = NULL, clip_tolerance = 0.0)
@@ -1129,6 +1139,11 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_permdisp}: \code{diagnostics.permdisp} (generic)
 \item \code{n4m_pls_diagnostics}: \code{diagnostics.pls_diagnostics} (generic)
 \item \code{n4m_pls_monitoring}: \code{diagnostics.pls_monitoring} (generic)
+\item \code{n4m_preflight_factor_association}: \code{diagnostics.preflight_factor_association} (generic)
+\item \code{n4m_preflight_noise_proxy}: \code{diagnostics.preflight_noise_proxy} (generic)
+\item \code{n4m_preflight_pca}: \code{diagnostics.preflight_pca} (generic)
+\item \code{n4m_preflight_repeatability}: \code{diagnostics.preflight_repeatability} (generic)
+\item \code{n4m_preflight_snv}: \code{diagnostics.preflight_snv} (generic)
 \item \code{n4m_regression_metrics}: \code{diagnostics.regression_metrics} (generic)
 \item \code{n4m_regression_scores}: \code{diagnostics.regression_scores} (generic)
 \item \code{n4m_spectral_events_qc}: \code{diagnostics.spectral_events_qc} (generic)

@@ -1,0 +1,58 @@
+catalog_version: 1
+method_id: "diagnostics.preflight_snv"
+family: "diagnostics.preflight"
+category: "diagnostics"
+subcategory: "preflight"
+since_abi: "2.20.0"
+abi_symbols:
+  - "n4m_preflight_snv_compute"
+tu:
+  - "cpp/src/core/estimator/statistics_procedures.cpp"
+  - "cpp/src/c_api/c_api_preflight.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+  - "cpp/include/n4m/metrics.h"
+carry_along_tu:
+  - "cpp/src/core/common/pca_helper.c"
+  - "cpp/src/core/common/rng_pcg64.c"
+  - "cpp/src/core/preprocessing/derivatives/savitzky_golay.c"
+  - "cpp/src/core/preprocessing/scatter/snv.c"
+  - "cpp/src/core/common/context.cpp"
+  - "cpp/src/core/common/status.cpp"
+  - "cpp/src/core/common/matrix_view.cpp"
+  - "cpp/src/core/common/version.cpp"
+parity:
+  references: []
+  profiles:
+    - id: "grouped_snv_external_v1"
+      operation: "grouped_snv"
+      kind: "independent_reference"
+      reference: "NumPy row population standardization and equal-weight group means."
+      scenario: "Five signed spectra including a constant row, three groups and two repeated groups."
+      output: "All group means and bounded rounding-error metadata."
+      metric: "Absolute and relative tolerance 2e-12 for numerical values with exact counts, integer outputs and missing positions where applicable."
+      test: "bindings/python/tests/test_catalog_preflight_references.py:test_preflight_grouped_snv_numpy"
+  fixtures: []
+  divergence_id: null
+  tolerances: []
+bench:
+  bench_id: "diagnostics.preflight_snv"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications: []
+notes: "Generic procedure for n4m_preflight_snv_compute."
+c_surface:
+  - "n4m_preflight_snv_compute"
+estimator:
+  kind: "procedure"
+  adapter: "preflight_snv"
+  roles: "[generic]"
+  inputs:
+    groups: "optional"
+fq_name: "n4m.metrics.preflight.snv"
+leaf: "snv"
+legacy_ids:
+  - "diagnostics.preflight_snv"
+namespace: "metrics.preflight"

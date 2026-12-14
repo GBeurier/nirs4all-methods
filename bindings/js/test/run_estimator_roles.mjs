@@ -97,6 +97,8 @@ const newProcedures = ["aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", 
     "diagnostics.pca_monitor", "diagnostics.permanova",
     "diagnostics.permdisp", "diagnostics.regression_scores",
     "diagnostics.variance_components",
+    "diagnostics.preflight_pca", "diagnostics.preflight_snv", "diagnostics.preflight_repeatability",
+    "diagnostics.preflight_factor_association", "diagnostics.preflight_noise_proxy",
     // The selection procedures have dedicated component analysis and ranking tests.
     "model_selection.normalize_loss", "model_selection.ranking", "model_selection.relative_gain"];
 const legacyMethods = fixture.cases.map((c) => c.method_id);
