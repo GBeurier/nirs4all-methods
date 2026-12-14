@@ -9,7 +9,7 @@ abi_symbols:
   - "n4m_feature_selection_vissa_select"
 tu:
   - "cpp/src/core/vissa_selection.cpp"
-  - "cpp/src/core/auswahl_selection.cpp"
+  - "cpp/src/core/mse_cv_selection.cpp"
 headers:
   - "cpp/include/n4m/feature_selection.h"
 carry_along_tu:
@@ -58,7 +58,7 @@ publications:
 notes: |
   Outer rounds of inner shrinking steps, num_bms = 5000 sub-models, ratio 0.05, plscvfold with the minimum RMSECV over components.
 
-  profile=auswahl_0_9 follows auswahl 0.9.0 VISSA. Initialize each feature’s mask with floor(n_submodels / 2) ones and independently permute each column. Score nonempty masks by mean fold PLS MSE and rank empty masks last. Take floor(ratio × n_submodels) elite masks clamped to [2, n_submodels]. Truncate n_submodels times their feature frequencies. Retain the previous frequencies when elite mean MSE is NumPy-isclose to the previous mean (1e-8 + 1e-5 × |current|), or when too few features remain. Stop at max_iter or convergence and return top_k by the retained frequencies. Use top_k (zero takes half), n_components, n_folds, scale, max_iter, n_submodels and ratio. Set n_submodels=1000 to match the package default. pretreatment governs libpls.
+  preset=auswahl_0_9 follows auswahl 0.9.0 VISSA. Initialize each feature’s mask with floor(n_submodels / 2) ones and independently permute each column. Score nonempty masks by mean fold PLS MSE and rank empty masks last. Take floor(ratio × n_submodels) elite masks clamped to [2, n_submodels]. Truncate n_submodels times their feature frequencies. Retain the previous frequencies when elite mean MSE is NumPy-isclose to the previous mean (1e-8 + 1e-5 × |current|), or when too few features remain. Stop at max_iter or convergence and return top_k by the retained frequencies. Use top_k (zero takes half), n_components, n_folds, pretreatment, max_iter, n_submodels and ratio. Set n_submodels=1000 to match the package default.
 
   Primary reference is Deng et al.’s published MATLAB vissa.m (2014-04-03), run in GNU Octave with recorded permutations.
 c_surface:
@@ -82,9 +82,6 @@ estimator:
       default: 5
       min: 2
     - name: "pretreatment"
-      active_when:
-        parameter: "profile"
-        values: "[libpls]"
       type: "enum"
       default: "center"
       choices: "[center, autoscaling]"
@@ -101,34 +98,32 @@ estimator:
       type: "int"
       default: 0
       min: 0
-    - name: "profile"
+    - name: "procedure"
       type: "enum"
-      default: "libpls"
-      choices: "[libpls, auswahl_0_9]"
+      choices: "[nested_shrinking_rounds, frequency_top_k]"
+      default: "nested_shrinking_rounds"
       elided: true
     - name: "top_k"
       active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
+        parameter: "procedure"
+        values: "[frequency_top_k]"
       type: "int"
       default: 0
       min: 0
       elided: true
-    - name: "scale"
-      active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
-      type: "bool"
-      default: true
-      elided: true
     - name: "max_iter"
       active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
+        parameter: "procedure"
+        values: "[frequency_top_k]"
       type: "int"
       default: 100
       min: 1
       elided: true
+  presets:
+    - id: "auswahl_0_9"
+      reference: "auswahl 0.9.0 VISSA"
+      fixed: "[procedure=frequency_top_k]"
+      defaults: "[pretreatment=autoscaling, n_submodels=1000]"
 fq_name: "n4m.feature_selection.wrapper.vissa"
 leaf: "vissa"
 legacy_ids:

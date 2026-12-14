@@ -368,8 +368,8 @@ n4m_status_t select_by_mcuve(Context& ctx, const n4m_matrix_view_t& Xv,
                 ycal[static_cast<std::size_t>(i)] =
                     y[static_cast<std::size_t>(cal[static_cast<std::size_t>(i)])];
             }
-            const selpls::LibPls fit =
-                selpls::libpls_fit(selpls::select_rows(X, cal), ycal, A, params.pretreatment);
+            const selpls::RmsecvPls fit =
+                selpls::rmsecv_pls_fit(selpls::select_rows(X, cal), ycal, A, params.pretreatment);
             std::copy(fit.regcoef_pretreat.begin(), fit.regcoef_pretreat.end(),
                       C.begin() + static_cast<std::ptrdiff_t>(g * P));
         }

@@ -9,7 +9,7 @@ abi_symbols:
   - "n4m_feature_selection_random_frog_select"
 tu:
   - "cpp/src/core/random_frog_selection.cpp"
-  - "cpp/src/core/auswahl_selection.cpp"
+  - "cpp/src/core/mse_cv_selection.cpp"
   - "cpp/src/core/irf_selection.cpp"
 headers:
   - "cpp/include/n4m/feature_selection.h"
@@ -59,7 +59,7 @@ publications:
 notes: |
   Exact libPLS randomfrog_pls reversible-jump chain; top_k is required.
 
-  profile=auswahl_0_9 follows auswahl 0.9.0 RandomFrog. Draw the initial support without replacement. Round the Gaussian subset size with ties to even and clip it to the original component count and feature count. An unchanged size counts a visit without fitting or drawing an acceptance uniform. Expansion draws from the complement and sorts the union. Rank by absolute PLS coefficient and persist the component cap reduced by each fit and scored support. Accept a candidate with no greater mean fold MSE or with probability acceptance_factor × current MSE / proposed MSE. Return top_k by visit count in input-column order. Set initial_size, n_iterations, top_k, n_components, cv, scale, variance_factor, subset_expansion_factor and acceptance_factor. pretreatment governs libpls. Enable legacy_coefficient_order to replay the package coefficient-alignment defect.
+  preset=auswahl_0_9 follows auswahl 0.9.0 RandomFrog. Draw the initial support without replacement. Round the Gaussian subset size with ties to even and clip it to the original component count and feature count. An unchanged size counts a visit without fitting or drawing an acceptance uniform. Expansion draws from the complement and sorts the union. Rank by absolute PLS coefficient and persist the component cap reduced by each fit and scored support. Accept a candidate with no greater mean fold MSE or with probability acceptance_factor × current MSE / proposed MSE. Return top_k by visit count in input-column order. Set initial_size, n_iterations, top_k, n_components, cv, pretreatment, variance_factor, subset_expansion_factor and acceptance_factor. Enable legacy_coefficient_order to replay the package coefficient-alignment defect.
 c_surface:
   - "n4m_feature_selection_random_frog_select_v2"
   - "n4m_feature_selection_random_frog_select"
@@ -80,9 +80,6 @@ estimator:
       default: 10
       min: 1
     - name: "pretreatment"
-      active_when:
-        parameter: "profile"
-        values: "[libpls]"
       type: "enum"
       default: "center"
       choices: "[center, autoscaling]"
@@ -98,58 +95,44 @@ estimator:
       type: "int"
       default: 0
       min: 0
-    - name: "profile"
+    - name: "procedure"
       type: "enum"
-      default: "libpls"
-      choices: "[libpls, auswahl_0_9]"
+      choices: "[rmsecv_chain, mse_chain]"
+      default: "rmsecv_chain"
       elided: true
     - name: "variance_factor"
-      active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
       type: "double"
       default: 0.3
       min: 0
       elided: true
     - name: "subset_expansion_factor"
-      active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
       type: "int"
       default: 3
       min: 1
       elided: true
     - name: "acceptance_factor"
-      active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
       type: "double"
       default: 0.1
       min: 0
       max: 1
       elided: true
     - name: "cv"
-      active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
       type: "int"
-      default: 5
+      default: 3
       min: 2
-      elided: true
-    - name: "scale"
-      active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
-      type: "bool"
-      default: true
       elided: true
     - name: "legacy_coefficient_order"
       active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
+        parameter: "procedure"
+        values: "[mse_chain]"
       type: "bool"
       default: false
       elided: true
+  presets:
+    - id: "auswahl_0_9"
+      reference: "auswahl 0.9.0 RandomFrog"
+      fixed: "[procedure=mse_chain]"
+      defaults: "[pretreatment=autoscaling, cv=5]"
 fq_name: "n4m.feature_selection.wrapper.random_frog"
 leaf: "random_frog"
 legacy_ids:

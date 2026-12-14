@@ -76,7 +76,7 @@ std::vector<double> filter_scores(const Matrix& X, const selpls::KernelPls& fit,
             return selectivity_ratio(X, b);
         }
         case kShavingVIP:
-            return selpls::plsvarsel_vip(fit, opt);
+            return selpls::vip_scores(fit, opt);
         case kShavingLW:
             for (std::int64_t j = 0; j < p; ++j) {
                 out[static_cast<std::size_t>(j)] = std::fabs(fit.loading_weights.at(j, opt - 1));

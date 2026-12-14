@@ -17,10 +17,17 @@ VISSA-PLS — Variable Iterative Space Shrinkage (§49)
 | `n_submodels` | `int` | `5000` | Number of bootstrap sub-models drawn per VISSA iteration. |
 | `ratio` | `double` | `0.05` |  |
 | `seed` | `int` | `0` | Random seed for reproducible sampling/initialization. |
-| `profile` | `enum` | `libpls` | Choices: libpls, auswahl_0_9 |
+| `procedure` | `enum` | `nested_shrinking_rounds` | Choices: nested_shrinking_rounds, frequency_top_k |
 | `top_k` | `int` | `0` | Number of features to retain. |
-| `scale` | `bool` | `True` |  |
 | `max_iter` | `int` | `100` | Maximum iterations for iterative solvers. |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `auswahl_0_9` | auswahl 0.9.0 VISSA | `procedure=frequency_top_k` | `pretreatment=autoscaling`, `n_submodels=1000` |
 
 ## Explanations
 
@@ -75,8 +82,6 @@ addpath('bindings/matlab')
 result = n4m.vissa_select(X, Y);
 ```
 
-**Compatibility profiles** use the generic selector for `selection.vissa`. In Python, call `n4m.roles.method_class(method_id)(profile=..., ...).fit(X, y)`. In R, call `n4m_constructor(method_id)(profile=..., ...)` and pass the result to `n4m_estimator_fit`. The stochastic selectors accept `draws` during fit.
-
 **Registry parity references** 📐
 
 :::{card}
@@ -84,7 +89,7 @@ result = n4m.vissa_select(X, Y);
 
 - 📐 **Primary** — Deng et al. vissa.m (2014) (GNU Octave, authors-code): The authors' VISSA code of 3 April 2014 (SourceForge VISSA.rar, the version the paper links; pinned by SHA-256, not redistributed), GNU Octave 10.3. A stock run with unmodified helper and no recording shadows reproduces the selected support and package CV results. Native output compared with the recorded reference draws injected.
 
-- **Secondary** — auswahl 0.9.0 VISSA (Python) · `equivalent-on-domain` with `profile=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. No tie crosses the retained frequency cutoff or the elite MSE cutoff. 2/4 ordered supports exact. Compared numeric fields across all four designs: max abs 1.78e-15, max rel 1.68e-15, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
+- **Secondary** — auswahl 0.9.0 VISSA (Python) · `equivalent-on-domain` with `preset=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. No tie crosses the retained frequency cutoff or the elite MSE cutoff. 2/4 ordered supports exact. Compared numeric fields across all four designs: max abs 1.78e-15, max rel 1.68e-15, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
 
 - **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_vissa_authors_code`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

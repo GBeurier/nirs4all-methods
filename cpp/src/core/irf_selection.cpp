@@ -40,7 +40,6 @@ using Index = std::int64_t;
 
 namespace {
 
-constexpr Index kFolds = 10;
 
 std::size_t sz(Index i) { return static_cast<std::size_t>(i); }
 
@@ -66,7 +65,7 @@ namespace {
 std::vector<double> window_sums(const Matrix& X, const std::vector<double>& y,
                                 const std::vector<Index>& ids, const std::vector<Index>& cols,
                                 Index w, Index A, selpls::Pretreat method) {
-    const selpls::LibPls fit = selpls::libpls_fit(selpls::select_columns(X, cols), y, A, method);
+    const selpls::RmsecvPls fit = selpls::rmsecv_pls_fit(selpls::select_columns(X, cols), y, A, method);
     std::vector<double> sums;
     sums.reserve(ids.size());
     for (Index id : ids) {
@@ -91,9 +90,9 @@ std::vector<Index> top_by_score(const std::vector<Index>& ids, const std::vector
 }
 
 double cv_min(const Matrix& X, const std::vector<double>& y, const std::vector<Index>& cols,
-              Index A, selpls::Pretreat method) {
+              Index A, selpls::Pretreat method, Index folds) {
     static const std::vector<Index> no_perm;
-    return selpls::libpls_cv(selpls::select_columns(X, cols), y, A, kFolds, method, 0, no_perm)
+    return selpls::rmsecv_cv(selpls::select_columns(X, cols), y, A, folds, method, 0, no_perm)
         .rmsecv_min;
 }
 
@@ -108,7 +107,7 @@ n4m_status_t select_by_irf(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_
         if (st != N4M_OK) return st;
         const Index n = X.rows, n_features = X.cols;
         if (Y.rows != n || Y.cols != 1) {
-            ctx.set_error("IRF (libPLS irf) takes one response with one value per row of X");
+            ctx.set_error("IRF RMSECV chain takes one response with one value per row of X");
             return N4M_ERR_SHAPE_MISMATCH;
         }
         const Index w = params.window_size;
@@ -136,7 +135,7 @@ n4m_status_t select_by_irf(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_
             if (st != N4M_OK) return st;
             const double q = static_cast<double>(Q);
             const Index nvstar =
-                std::min<Index>(p, std::max<Index>(static_cast<Index>(std::round(z * 0.3 * q + q)), 2));
+                std::min<Index>(p, std::max<Index>(static_cast<Index>(std::round(z * params.variance_factor * q + q)), 2));
             const std::vector<Index> u0 = window_union(v0, w, n_features);
             const std::vector<double> sums0 =
                 window_sums(X, y, v0, u0, w, A, params.pretreatment);
@@ -155,7 +154,7 @@ n4m_status_t select_by_irf(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_
                 st = draws.permutation(ctx, "candidate intervals (randperm(k))", sz(k), kperm);
                 if (st != N4M_OK) return st;
                 std::vector<Index> temp = v0;
-                for (Index c = 0; c < std::min<Index>(3 * d, k); ++c) {
+                for (Index c = 0; c < std::min<Index>(params.subset_expansion_factor * d, k); ++c) {
                     temp.push_back(outside[sz(kperm[sz(c)])]);
                 }
                 std::vector<double> means = window_sums(
@@ -167,10 +166,10 @@ n4m_status_t select_by_irf(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_
             } else {
                 vstar = v0;
             }
-            const double r0 = cv_min(X, y, u0, A, params.pretreatment);
+            const double r0 = cv_min(X, y, u0, A, params.pretreatment, params.cv);
             const double rs =
-                cv_min(X, y, window_union(vstar, w, n_features), A, params.pretreatment);
-            const double accept = rs < r0 ? 1.0 : 0.1 * r0 / rs;
+                cv_min(X, y, window_union(vstar, w, n_features), A, params.pretreatment, params.cv);
+            const double accept = rs < r0 ? 1.0 : params.acceptance_factor * r0 / rs;
             double u = 0.0;
             st = draws.uniform(ctx, "acceptance (rand(1))", u);
             if (st != N4M_OK) return st;
@@ -201,7 +200,7 @@ n4m_status_t select_by_irf(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_
         for (Index j = 0; j < p; ++j) {
             prefix.push_back(rank[sz(j)]);
             rmsecv[sz(j)] = cv_min(X, y, window_union(prefix, w, n_features), A,
-                                   selpls::Pretreat::center);
+                                   selpls::Pretreat::center, params.cv);
         }
         const Index best = selpls::which_min(rmsecv);
         const std::vector<Index> selected(prefix.begin(), prefix.begin() + best + 1);

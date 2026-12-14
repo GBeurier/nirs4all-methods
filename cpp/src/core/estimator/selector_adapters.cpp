@@ -19,7 +19,7 @@
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/spec.hpp"
 #include "core/estimator/state_io.hpp"
-#include "core/auswahl_selection.hpp"
+#include "core/mse_cv_selection.hpp"
 #include "core/bve_selection.hpp"
 #include "core/cars_selection.hpp"
 #include "core/common/context.hpp"
@@ -489,24 +489,24 @@ SelectionRule filter_top_k() {
             }};
 }
 
-core::auswahl::PlsOptions auswahl_pls(const Params& p, const char* folds = "cv") {
-    return {p.get_int("n_components"), p.get_int(folds), p.get_bool("scale")};
+core::mse_cv::PlsOptions mse_cv_options(const Params& p, const char* folds, bool scale) {
+    return {p.get_int("n_components"), p.get_int(folds), scale};
 }
 
-n4m_status_t fit_auswahl_frog(core::Context& ctx, const Params& p, const FitInputs& in,
+n4m_status_t fit_mse_chain_frog(core::Context& ctx, const Params& p, const FitInputs& in,
                                core::DrawSource& draws, core::MethodResult& out, bool interval) {
-    core::auswahl::Matrix X, Y;
-    const auto st = core::auswahl::read_data(ctx, *in.X, *in.Y, X, Y);
+    core::mse_cv::Matrix X, Y;
+    const auto st = core::mse_cv::read_data(ctx, *in.X, *in.Y, X, Y);
     if (st != N4M_OK) return st;
-    const core::auswahl::FrogOptions options{
-        auswahl_pls(p), p.get_int("n_iterations"),
+    const core::mse_cv::FrogOptions options{
+        mse_cv_options(p, "cv", p.get_int("pretreatment") == 1), p.get_int("n_iterations"),
         p.get_int(interval ? "initial_intervals" : "initial_size"),
         p.get_int(interval ? "n_intervals_to_select" : "top_k"),
         interval ? p.get_int("window_size") : 1,
         p.get_double("variance_factor"), p.get_int("subset_expansion_factor"),
         p.get_double("acceptance_factor"), !interval && p.get_bool("legacy_coefficient_order"),
         interval};
-    return core::auswahl::frog(ctx, X, Y, options, draws, out);
+    return core::mse_cv::frog(ctx, X, Y, options, draws, out);
 }
 
 // SPA family: validation_fold < 0 is leave-one-out cross-validation over
@@ -517,27 +517,27 @@ using SpaKernel = std::function<n4m_status_t(core::Context&, const Params&,
                                              const n4m_matrix_view_t*, const n4m_matrix_view_t*,
                                              const core::SpaParams&, core::MethodResult&)>;
 
-using SpaProfileKernel = n4m_status_t (*)(core::Context&, const core::auswahl::Matrix&,
-                                         const core::auswahl::Matrix&, std::int64_t,
-                                         core::auswahl::PlsOptions, core::MethodResult&);
+using SpaProcedureKernel = n4m_status_t (*)(core::Context&, const core::mse_cv::Matrix&,
+                                         const core::mse_cv::Matrix&, std::int64_t,
+                                         core::mse_cv::PlsOptions, core::MethodResult&);
 
 std::unique_ptr<Adapter> with_spa_split(SpaKernel kernel,
-                                        SpaProfileKernel profile_kernel = nullptr,
+                                        SpaProcedureKernel procedure_kernel = nullptr,
                                         bool vip = false) {
     return std::make_unique<SelectorAdapter>(
-        [kernel, profile_kernel](n4m_context_t* ctx, const Params& p, const FitInputs& in,
+        [kernel, procedure_kernel](n4m_context_t* ctx, const Params& p, const FitInputs& in,
                                  n4m_method_result_t** out) {
             auto& core_ctx = static_cast<core::Context&>(*ctx);
-            if (profile_kernel != nullptr && p.get_int("profile") == 1) {
+            if (procedure_kernel != nullptr && p.get_int("profile") == 1) {
                 if (in.fold_ids != nullptr || p.get_int("validation_fold") != -1) {
-                    set_error(ctx, "auswahl SPA uses its own contiguous K-fold validation");
+                    set_error(ctx, "SPA fixed-length PLS uses its own contiguous K-fold validation");
                     return N4M_ERR_INVALID_ARGUMENT;
                 }
-                core::auswahl::Matrix X, Y;
-                auto st = core::auswahl::read_data(core_ctx, *in.X, *in.Y, X, Y);
+                core::mse_cv::Matrix X, Y;
+                auto st = core::mse_cv::read_data(core_ctx, *in.X, *in.Y, X, Y);
                 if (st != N4M_OK) return st;
                 auto result = std::make_unique<n4m_method_result_s>();
-                st = profile_kernel(core_ctx, X, Y, p.get_int("top_k"), auswahl_pls(p), *result);
+                st = procedure_kernel(core_ctx, X, Y, p.get_int("top_k"), mse_cv_options(p, "cv", p.get_bool("scale")), *result);
                 if (st == N4M_OK) *out = result.release();
                 return st;
             }
@@ -604,13 +604,13 @@ std::unique_ptr<Adapter> with_spa_split(SpaKernel kernel,
         },
         SelectionRule{
             "m_min or top_k",
-            [profile_kernel, vip](const Params& p, std::int64_t n, const Selected& selected) {
-                if (profile_kernel == nullptr || p.get_int("profile") == 0) {
+            [procedure_kernel, vip](const Params& p, std::int64_t n, const Selected& selected) {
+                if (procedure_kernel == nullptr || p.get_int("profile") == 0) {
                     return count(selected) >= p.get_int("m_min");
                 }
                 const auto k = p.get_int("top_k");
                 if (vip && k == 0) return count(selected) <= n / 2;
-                return count(selected) == core::auswahl::cardinality(k, n);
+                return count(selected) == core::mse_cv::cardinality(k, n);
             }});
 }
 
@@ -623,8 +623,8 @@ std::unique_ptr<Adapter> make_select_spa(const MethodSpec&) {
                              core::MethodResult& out) {
         return core::select_by_spa(ctx, X, Y, Xv, Yv, {}, sp, out);
     }, [](auto& ctx, const auto& X, const auto& Y, auto k, auto options, auto& out) {
-        return core::auswahl::spa(ctx, X, Y, core::auswahl::indices(X.cols),
-                                  core::auswahl::cardinality(k, X.cols), options, out);
+        return core::mse_cv::spa(ctx, X, Y, core::mse_cv::indices(X.cols),
+                                  core::mse_cv::cardinality(k, X.cols), options, out);
     });
 }
 
@@ -635,7 +635,7 @@ std::unique_ptr<Adapter> make_select_vip_spa(const MethodSpec&) {
                              core::MethodResult& out) {
         return core::select_by_vip_spa(ctx, X, Y, Xv, Yv, i32(p.get_int("n_components")),
                                        p.get_double("vip_threshold"), sp, out);
-    }, core::auswahl::vip_spa, true);
+    }, core::mse_cv::vip_spa, true);
 }
 
 std::unique_ptr<Adapter> make_select_randomization(const MethodSpec&) {
@@ -799,19 +799,19 @@ std::unique_ptr<Adapter> make_select_swpa_pls(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_cars(const MethodSpec&) {
     return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
                          core::DrawSource& draws, core::MethodResult& out) {
-        const auto profile = p.get_int("profile");
-        if (profile == 1) {
-            core::auswahl::Matrix X, Y;
-            const auto st = core::auswahl::read_data(ctx, *in.X, *in.Y, X, Y);
+        const auto procedure = p.get_int("procedure");
+        if (procedure == 1) {
+            core::mse_cv::Matrix X, Y;
+            const auto st = core::mse_cv::read_data(ctx, *in.X, *in.Y, X, Y);
             if (st != N4M_OK) return st;
-            const core::auswahl::CarsOptions options{
-                auswahl_pls(p, "n_folds"), core::auswahl::cardinality(p.get_int("top_k"), X.cols),
+            const core::mse_cv::CarsOptions options{
+                mse_cv_options(p, "n_folds", p.get_int("pretreatment") == 1), core::mse_cv::cardinality(p.get_int("top_k"), X.cols),
                 p.get_int("n_cars_runs"), p.get_int("n_sample_runs"),
                 p.get_double("fit_samples_ratio")};
-            return core::auswahl::cars(ctx, X, Y, options, draws, out);
+            return core::mse_cv::cars(ctx, X, Y, options, draws, out);
         }
-        if (profile == 2) {
-            return core::select_by_carsalgo(ctx, *in.X, *in.Y, p.get_int("n_components"),
+        if (procedure == 2) {
+            return core::select_by_cars_replicate_path(ctx, *in.X, *in.Y, p.get_int("n_components"),
                                            p.get_int("n_folds"), p.get_int("max_iter"),
                                            p.get_int("n_monte_carlo"), draws, out);
         }
@@ -830,9 +830,9 @@ std::unique_ptr<Adapter> make_select_random_frog(const MethodSpec&) {
     return with_draws(
         [](core::Context& ctx, const Params& p, const FitInputs& in, core::DrawSource& draws,
            core::MethodResult& out) {
-            if (p.get_int("profile") == 1) return fit_auswahl_frog(ctx, p, in, draws, out, false);
+            if (p.get_int("procedure") == 1) return fit_mse_chain_frog(ctx, p, in, draws, out, false);
             if (p.get_int("initial_size") < 2) {
-                ctx.set_error("libPLS Random Frog requires initial_size >= 2");
+                ctx.set_error("Random Frog RMSECV chain requires initial_size >= 2");
                 return N4M_ERR_INVALID_ARGUMENT;
             }
             core::RandomFrogParams rp;
@@ -841,6 +841,10 @@ std::unique_ptr<Adapter> make_select_random_frog(const MethodSpec&) {
             rp.n_iterations = i32(p.get_int("n_iterations"));
             rp.initial_size = i32(p.get_int("initial_size"));
             rp.top_k = i32(p.get_int("top_k"));
+            rp.variance_factor = p.get_double("variance_factor");
+            rp.subset_expansion_factor = i32(p.get_int("subset_expansion_factor"));
+            rp.acceptance_factor = p.get_double("acceptance_factor");
+            rp.cv = i32(p.get_int("cv"));
             return core::select_by_random_frog(ctx, *in.X, *in.Y, rp, draws, out);
         },
         exactly_top_k());
@@ -923,12 +927,12 @@ std::unique_ptr<Adapter> make_select_pso(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_vissa(const MethodSpec&) {
     return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
                          core::DrawSource& draws, core::MethodResult& out) {
-        if (p.get_int("profile") == 1) {
-            core::auswahl::Matrix X, Y;
-            const auto st = core::auswahl::read_data(ctx, *in.X, *in.Y, X, Y);
+        if (p.get_int("procedure") == 1) {
+            core::mse_cv::Matrix X, Y;
+            const auto st = core::mse_cv::read_data(ctx, *in.X, *in.Y, X, Y);
             if (st != N4M_OK) return st;
-            return core::auswahl::vissa(ctx, X, Y, auswahl_pls(p, "n_folds"),
-                                       core::auswahl::cardinality(p.get_int("top_k"), X.cols),
+            return core::mse_cv::vissa(ctx, X, Y, mse_cv_options(p, "n_folds", p.get_int("pretreatment") == 1),
+                                       core::mse_cv::cardinality(p.get_int("top_k"), X.cols),
                                        p.get_int("n_submodels"), p.get_double("ratio"),
                                        p.get_int("max_iter"), draws, out);
         }
@@ -1098,13 +1102,21 @@ std::unique_ptr<Adapter> make_select_iriv(const MethodSpec&) {
 std::unique_ptr<Adapter> make_select_irf(const MethodSpec&) {
     return with_draws([](core::Context& ctx, const Params& p, const FitInputs& in,
                          core::DrawSource& draws, core::MethodResult& out) {
-        if (p.get_int("profile") == 1) return fit_auswahl_frog(ctx, p, in, draws, out, true);
+        if (p.get_int("procedure") != p.get_int("interval_output")) {
+            ctx.set_error("IRF requires best_prefix_union with rmsecv_chain or greedy_disjoint with mse_chain");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        if (p.get_int("procedure") == 1) return fit_mse_chain_frog(ctx, p, in, draws, out, true);
         core::IrfParams ip;
         ip.n_components = i32(p.get_int("n_components"));
         ip.pretreatment = pretreatment(p);
         ip.n_iterations = i32(p.get_int("n_iterations"));
         ip.window_size = i32(p.get_int("window_size"));
         ip.initial_intervals = i32(p.get_int("initial_intervals"));
+        ip.variance_factor = p.get_double("variance_factor");
+        ip.subset_expansion_factor = i32(p.get_int("subset_expansion_factor"));
+        ip.acceptance_factor = p.get_double("acceptance_factor");
+        ip.cv = i32(p.get_int("cv"));
         return core::select_by_irf(ctx, *in.X, *in.Y, ip, draws, out);
     });
 }

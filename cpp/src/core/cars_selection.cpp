@@ -19,7 +19,7 @@
 
 #include "core/cars_selection.hpp"
 
-#include "core/auswahl_selection.hpp"
+#include "core/mse_cv_selection.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -41,7 +41,7 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
         if (st != N4M_OK) return st;
         const Index m = X.rows, p = X.cols;
         if (Y.rows != m || Y.cols != 1) {
-            ctx.set_error("CARS (libPLS carspls) takes one response with one value per row of X");
+            ctx.set_error("CARS single chain takes one response with one value per row of X");
             return N4M_ERR_SHAPE_MISMATCH;
         }
         const Index Q = static_cast<Index>(std::floor(static_cast<double>(m) * 0.9));
@@ -70,7 +70,7 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
             const Matrix Xcal = selpls::select_columns(selpls::select_rows(X, cal), vsel);
             std::vector<double> ycal(static_cast<std::size_t>(Q));
             for (Index i = 0; i < Q; ++i) ycal[static_cast<std::size_t>(i)] = y[static_cast<std::size_t>(cal[static_cast<std::size_t>(i)])];
-            const selpls::LibPls fit = selpls::libpls_fit(Xcal, ycal, A, params.pretreatment);
+            const selpls::RmsecvPls fit = selpls::rmsecv_pls_fit(Xcal, ycal, A, params.pretreatment);
             std::vector<double>& w = W[it];
             for (std::size_t k = 0; k < vsel.size(); ++k) w[static_cast<std::size_t>(vsel[k])] = fit.regcoef_original[k];
             std::vector<double> aw(w.size());
@@ -111,7 +111,7 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
                 st = draws.permutation(ctx, "plscv row order (randperm(m))", n_rows, perm);
                 if (st != N4M_OK) return st;
             }
-            const selpls::LibPlsCv cv = selpls::libpls_cv(selpls::select_columns(X, cols), y, A,
+            const selpls::RmsecvCv cv = selpls::rmsecv_cv(selpls::select_columns(X, cols), y, A,
                                                           params.n_folds, params.pretreatment,
                                                           params.order, perm);
             rmsecv[it] = params.one_sd_rule ? cv.rmsecv_min_1sd : cv.rmsecv_min;
@@ -147,17 +147,17 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
 
 }  // namespace n4m::core
 
-namespace n4m::core::auswahl {
+namespace n4m::core::mse_cv {
 
 n4m_status_t cars(Context& ctx, const Matrix& X, const Matrix& Y, CarsOptions p,
                   DrawSource& draws, MethodResult& out) {
     const auto calibration = static_cast<Index>(static_cast<double>(X.rows) * p.fit_ratio);
     if (p.top_k < 1 || p.top_k >= X.cols || calibration < 2) {
-        ctx.set_error("auswahl CARS requires top_k in [1, p - 1] and at least two sampled rows");
+        ctx.set_error("CARS fixed-size chains requires top_k in [1, p - 1] and at least two sampled rows");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     Indices seeds(size(p.cars_runs));
-    auto st = n4m_draws_integers(draws.c(), "auswahl CARS run seeds", 0, 1000001, seeds.data(),
+    auto st = n4m_draws_integers(draws.c(), "CARS fixed-size chains run seeds", 0, 1000001, seeds.data(),
                                 seeds.size());
     if (st != N4M_OK) return st;
 
@@ -173,7 +173,7 @@ n4m_status_t cars(Context& ctx, const Matrix& X, const Matrix& Y, CarsOptions p,
         auto active = indices(X.cols);
         for (Index step = 0; step < p.sample_runs; ++step) {
             Indices rows;
-            st = stream.distinct(ctx, "auswahl CARS calibration choice", size(calibration),
+            st = stream.distinct(ctx, "CARS fixed-size chains calibration choice", size(calibration),
                                  size(X.rows), {}, rows);
             if (st != N4M_OK) return st;
             const auto xcal = selpls::select_columns(selpls::select_rows(X, rows), active);
@@ -195,14 +195,14 @@ n4m_status_t cars(Context& ctx, const Matrix& X, const Matrix& Y, CarsOptions p,
             const auto positives = std::count_if(weights.begin(), weights.end(),
                                                  [](double w) { return w > 0.0; });
             if (positives < p.top_k) {
-                ctx.set_error("auswahl CARS has fewer positive PLS weights than top_k");
+                ctx.set_error("CARS fixed-size chains has fewer positive PLS weights than top_k");
                 return N4M_ERR_NUMERICAL_FAILURE;
             }
             Indices base, rest;
-            st = stream.distinct(ctx, "auswahl CARS fixed support choice", size(p.top_k),
+            st = stream.distinct(ctx, "CARS fixed-size chains fixed support choice", size(p.top_k),
                                  candidates.size(), weights, base);
             if (st != N4M_OK) return st;
-            st = stream.choices(ctx, "auswahl CARS additional wavelengths", size(scheduled - p.top_k),
+            st = stream.choices(ctx, "CARS fixed-size chains additional wavelengths", size(scheduled - p.top_k),
                                 candidates.size(), weights, rest);
             if (st != N4M_OK) return st;
             active.clear();
@@ -225,7 +225,7 @@ n4m_status_t cars(Context& ctx, const Matrix& X, const Matrix& Y, CarsOptions p,
     st = draws.finish(ctx);
     if (st != N4M_OK) return st;
     if (best.empty()) {
-        ctx.set_error("auswahl CARS found no finite CV score");
+        ctx.set_error("CARS fixed-size chains found no finite CV score");
         return N4M_ERR_NUMERICAL_FAILURE;
     }
     for (auto& vote : votes) vote /= static_cast<double>(p.cars_runs);
@@ -236,12 +236,12 @@ n4m_status_t cars(Context& ctx, const Matrix& X, const Matrix& Y, CarsOptions p,
     return N4M_OK;
 }
 
-}  // namespace n4m::core::auswahl
+}  // namespace n4m::core::mse_cv
 
 namespace n4m::core {
 namespace {
 
-double carsalgo_rmsecv(const Matrix& X, const Matrix& Y, Index components, Index folds,
+double replicate_path_rmsecv(const Matrix& X, const Matrix& Y, Index components, Index folds,
                        const std::vector<Index>& fold_permutation) {
     double sse = 0.0;
     Index predicted = 0;
@@ -271,7 +271,7 @@ double carsalgo_rmsecv(const Matrix& X, const Matrix& Y, Index components, Index
 
 }  // namespace
 
-n4m_status_t select_by_carsalgo(Context& ctx, const n4m_matrix_view_t& Xv,
+n4m_status_t select_by_cars_replicate_path(Context& ctx, const n4m_matrix_view_t& Xv,
                                  const n4m_matrix_view_t& Yv, Index components, Index folds,
                                  Index max_iter, Index replicates, DrawSource& draws,
                                  MethodResult& out) {
@@ -280,13 +280,13 @@ n4m_status_t select_by_carsalgo(Context& ctx, const n4m_matrix_view_t& Xv,
     if (st == N4M_OK) st = selpls::read_dense(ctx, Yv, "Y", Y);
     if (st != N4M_OK) return st;
     if (Y.cols != 1 || Y.rows != X.rows || X.rows < 4 || X.cols < 5) {
-        ctx.set_error("carsAlgo CARS needs at least four rows, five columns and one response");
+        ctx.set_error("CARS replicate path needs at least four rows, five columns and one response");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     folds = std::min(folds, X.rows / 2);
     const Index calibration = std::min(X.rows, std::max<Index>(10, static_cast<Index>(
         0.8 * static_cast<double>(X.rows))));
-    auto active = auswahl::indices(X.cols);
+    auto active = mse_cv::indices(X.cols);
     std::vector<Index> best, counts;
     std::vector<double> rmsecv;
     double best_score = std::numeric_limits<double>::infinity();
@@ -299,8 +299,8 @@ n4m_status_t select_by_carsalgo(Context& ctx, const n4m_matrix_view_t& Xv,
         double step_score = std::numeric_limits<double>::infinity();
         for (Index run = 0; run < replicates; ++run) {
             std::vector<Index> rows;
-            st = draws.distinct(ctx, "carsAlgo calibration sample",
-                                auswahl::size(calibration), auswahl::size(X.rows), {}, rows);
+            st = draws.distinct(ctx, "CARS replicate path calibration sample",
+                                mse_cv::size(calibration), mse_cv::size(X.rows), {}, rows);
             if (st != N4M_OK) return st;
             const auto used = std::min({calibration - 1, static_cast<Index>(active.size()),
                                         components});
@@ -309,7 +309,7 @@ n4m_status_t select_by_carsalgo(Context& ctx, const n4m_matrix_view_t& Xv,
                 selpls::select_rows(Y, rows), used);
             auto candidate = active;
             if (static_cast<Index>(active.size()) > budget) {
-                auto weights = fit.coefficients[auswahl::size(used - 1)].v;
+                auto weights = fit.coefficients[mse_cv::size(used - 1)].v;
                 for (auto& w : weights) w = std::abs(w);
                 const auto positives =
                     std::count_if(weights.begin(), weights.end(), [](double w) { return w > 0.0; });
@@ -321,19 +321,19 @@ n4m_status_t select_by_carsalgo(Context& ctx, const n4m_matrix_view_t& Xv,
                     continue;
                 }
                 std::vector<Index> positions;
-                st = draws.distinct(ctx, "carsAlgo weighted wavelength sample",
-                                    auswahl::size(budget), active.size(), weights, positions);
+                st = draws.distinct(ctx, "CARS replicate path weighted wavelength sample",
+                                    mse_cv::size(budget), active.size(), weights, positions);
                 if (st != N4M_OK) return st;
                 candidate.clear();
-                for (auto pos : positions) candidate.push_back(active[auswahl::size(pos)]);
+                for (auto pos : positions) candidate.push_back(active[mse_cv::size(pos)]);
             }
             std::vector<Index> partition;
-            st = draws.permutation(ctx, "carsAlgo CV fold assignment",
-                                   auswahl::size(X.rows), partition);
+            st = draws.permutation(ctx, "CARS replicate path CV fold assignment",
+                                   mse_cv::size(X.rows), partition);
             if (st != N4M_OK) return st;
             const auto ncomp = std::min({X.rows - 1, static_cast<Index>(candidate.size()),
                                          components});
-            const double score = carsalgo_rmsecv(selpls::select_columns(X, candidate), Y, ncomp,
+            const double score = replicate_path_rmsecv(selpls::select_columns(X, candidate), Y, ncomp,
                                                  folds, partition);
             if (step_best.empty() || score < step_score) {
                 step_score = score;
@@ -352,7 +352,7 @@ n4m_status_t select_by_carsalgo(Context& ctx, const n4m_matrix_view_t& Xv,
     st = draws.finish(ctx);
     if (st != N4M_OK) return st;
     if (best.empty()) {
-        ctx.set_error("carsAlgo CARS found no finite CV score");
+        ctx.set_error("CARS replicate path found no finite CV score");
         return N4M_ERR_NUMERICAL_FAILURE;
     }
     std::sort(best.begin(), best.end());

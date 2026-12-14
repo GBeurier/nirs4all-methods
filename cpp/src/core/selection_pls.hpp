@@ -82,7 +82,7 @@ std::vector<std::vector<std::int64_t>> random_segments(std::int64_t n, std::int6
 std::vector<std::vector<std::int64_t>> loo_segments(std::int64_t n);
 
 // plsVarSel::VIP(fit, opt.comp) (Wold VIP on the loading weights).
-std::vector<double> plsvarsel_vip(const KernelPls& fit, std::int64_t opt_comp);
+std::vector<double> vip_scores(const KernelPls& fit, std::int64_t opt_comp);
 
 // Index of the first minimum (0-based); -1 for an empty vector.
 std::int64_t which_min(const std::vector<double>& values);
@@ -92,17 +92,17 @@ std::int64_t which_min(const std::vector<double>& values);
 enum class Pretreat { center, autoscaling };
 
 // libPLS pls(X, y, A, method): A is reduced to min(n, p, A).
-struct LibPls {
+struct RmsecvPls {
     std::int64_t ncomp{0};
     std::vector<double> regcoef_pretreat;  // B on the pretreated scale (p)
     std::vector<double> regcoef_original;  // p coefficients + intercept, A components
 };
-LibPls libpls_fit(const Matrix& X, const std::vector<double>& y, std::int64_t A, Pretreat method);
+RmsecvPls rmsecv_pls_fit(const Matrix& X, const std::vector<double>& y, std::int64_t A, Pretreat method);
 
 // libPLS plscv(X, y, A, K, method, 0, order) for order 0 (rows sorted by
 // y) or 2 (original order); order 1 passes the randperm(n) permutation
 // (0-based) in `perm`.
-struct LibPlsCv {
+struct RmsecvCv {
     std::int64_t ncomp{0};
     std::vector<double> rmsecv;  // per number of components 1..ncomp
     double rmsecv_min{0.0};
@@ -110,7 +110,7 @@ struct LibPlsCv {
     double rmsecv_min_1sd{0.0};
     std::int64_t opt_lv_1sd{0};  // 1-based
 };
-LibPlsCv libpls_cv(const Matrix& X, const std::vector<double>& y, std::int64_t A, std::int64_t K,
+RmsecvCv rmsecv_cv(const Matrix& X, const std::vector<double>& y, std::int64_t A, std::int64_t K,
                    Pretreat method, int order, const std::vector<std::int64_t>& perm);
 
 }  // namespace n4m::core::selpls

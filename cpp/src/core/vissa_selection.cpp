@@ -40,7 +40,7 @@
 
 #include "core/vissa_selection.hpp"
 
-#include "core/auswahl_selection.hpp"
+#include "core/mse_cv_selection.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -401,13 +401,13 @@ n4m_status_t select_by_vissa(Context& ctx, const n4m_matrix_view_t& Xv,
 
 }  // namespace n4m::core
 
-namespace n4m::core::auswahl {
+namespace n4m::core::mse_cv {
 
 n4m_status_t vissa(Context& ctx, const Matrix& X, const Matrix& Y, PlsOptions pls, Index top_k,
                    Index n_submodels, double ratio, Index max_iter, DrawSource& draws,
                    MethodResult& out) {
     if (top_k < 1 || top_k >= X.cols || ratio <= 0.0) {
-        ctx.set_error("auswahl VISSA needs top_k in [1, p - 1] and positive ratio");
+        ctx.set_error("VISSA frequency top-k needs top_k in [1, p - 1] and positive ratio");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     const double models = static_cast<double>(n_submodels);
@@ -422,7 +422,7 @@ n4m_status_t vissa(Context& ctx, const Matrix& X, const Matrix& Y, PlsOptions pl
         for (Index col = 0; col < X.cols; ++col) {
             Indices perm;
             const auto st =
-                draws.permutation(ctx, "auswahl VISSA column permutation", size(n_submodels), perm);
+                draws.permutation(ctx, "VISSA frequency top-k column permutation", size(n_submodels), perm);
             if (st != N4M_OK) return st;
             const auto ones = static_cast<Index>(frequency[size(col)]);
             for (std::size_t row = 0; row < perm.size(); ++row) {
@@ -473,4 +473,4 @@ n4m_status_t vissa(Context& ctx, const Matrix& X, const Matrix& Y, PlsOptions pl
     return N4M_OK;
 }
 
-}  // namespace n4m::core::auswahl
+}  // namespace n4m::core::mse_cv

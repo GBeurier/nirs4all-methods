@@ -8,7 +8,7 @@
 #include "core/model.hpp"
 #include "core/selection_pls.hpp"
 
-namespace n4m::core::auswahl {
+namespace n4m::core::mse_cv {
 
 using Index = std::int64_t;
 using Indices = std::vector<Index>;
@@ -72,4 +72,4 @@ n4m_status_t cars(Context&, const Matrix&, const Matrix&, CarsOptions, DrawSourc
 n4m_status_t vissa(Context&, const Matrix&, const Matrix&, PlsOptions, Index top_k,
                    Index n_submodels, double ratio, Index max_iter, DrawSource&, MethodResult&);
 
-}  // namespace n4m::core::auswahl
+}  // namespace n4m::core::mse_cv

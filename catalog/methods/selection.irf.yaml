@@ -9,7 +9,7 @@ abi_symbols:
   - "n4m_feature_selection_irf_select"
 tu:
   - "cpp/src/core/irf_selection.cpp"
-  - "cpp/src/core/auswahl_selection.cpp"
+  - "cpp/src/core/mse_cv_selection.cpp"
   - "cpp/src/core/random_frog_selection.cpp"
 headers:
   - "cpp/include/n4m/feature_selection.h"
@@ -59,7 +59,7 @@ publications:
 notes: |
   Interval Random Frog as the authors' libPLS 1.95 irf.m (Yun et al. 2013). The candidate intervals are the n_features - window_size + 1 sliding windows. Random Frog runs over them: the proposal size is round(0.3 Q z + Q) clamped to [2, number of windows]. Each interval of the current subset is scored by the sum of the absolute regression coefficients of a libPLS PLS fit on the union of the subset, with n_components and the pretreatment. A growing proposal adds random windows and keeps those with the largest mean |coefficient|. A shrinking proposal keeps the best scores. The proposal is accepted against the 10-fold libPLS plscv minimum RMSECV over 1..n_components, with rows sorted by y: with probability 1 when better, otherwise 0.1 RMSECV0 / RMSECV*. Windows are ranked by their frequency in the chain. The selection is the union of the leading ranked windows whose plscv RMSECV, on centred X as irf.m does whatever the pretreatment, is the first minimum. The direct C signature is (X, Y, n_components, pretreatment, n_iterations, window_size, initial_intervals, seed).
 
-  profile=auswahl_0_9 follows auswahl 0.9.0 IntervalRandomFrog. Run the auswahl Gaussian chain over the p − window_size + 1 window starts. Fit on the sorted union, score each explored start by the sum of absolute PLS coefficients inside its window, use fixed-component mean fold MSE and draw a uniform only for a worse proposal. Persist the component cap as in RandomFrog. Greedily pick the first highest visit count, then suppress all starts whose windows overlap it. Return the union in input order. Choose window_size, n_intervals_to_select, initial_intervals, n_iterations, variance_factor, subset_expansion_factor, acceptance_factor, n_components, cv and scale. pretreatment governs libpls.
+  preset=auswahl_0_9 follows auswahl 0.9.0 IntervalRandomFrog. Run the auswahl Gaussian chain over the p − window_size + 1 window starts. Fit on the sorted union, score each explored start by the sum of absolute PLS coefficients inside its window, use fixed-component mean fold MSE and draw a uniform only for a worse proposal. Persist the component cap as in RandomFrog. Greedily pick the first highest visit count, then suppress all starts whose windows overlap it. Return the union in input order. Choose window_size, n_intervals_to_select, initial_intervals, n_iterations, variance_factor, subset_expansion_factor, acceptance_factor, n_components, cv and pretreatment.
 c_surface:
   - "n4m_feature_selection_irf_select_v2"
   - "n4m_feature_selection_irf_select"
@@ -77,9 +77,6 @@ estimator:
       default: 10
       min: 1
     - name: "pretreatment"
-      active_when:
-        parameter: "profile"
-        values: "[libpls]"
       type: "enum"
       default: "center"
       choices: "[center, autoscaling]"
@@ -99,59 +96,50 @@ estimator:
       type: "int"
       default: 0
       min: 0
-    - name: "profile"
+    - name: "procedure"
       type: "enum"
-      default: "libpls"
-      choices: "[libpls, auswahl_0_9]"
+      choices: "[rmsecv_chain, mse_chain]"
+      default: "rmsecv_chain"
       elided: true
     - name: "variance_factor"
-      active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
       type: "double"
       default: 0.3
       min: 0
       elided: true
     - name: "subset_expansion_factor"
-      active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
       type: "int"
       default: 3
       min: 1
       elided: true
     - name: "acceptance_factor"
-      active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
       type: "double"
       default: 0.1
       min: 0
       max: 1
       elided: true
     - name: "cv"
-      active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
       type: "int"
-      default: 5
+      default: 10
       min: 2
       elided: true
-    - name: "scale"
-      active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
-      type: "bool"
-      default: true
+    - name: "interval_output"
+      type: "enum"
+      choices: "[best_prefix_union, greedy_disjoint]"
+      default: "best_prefix_union"
       elided: true
     - name: "n_intervals_to_select"
       active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
+        parameter: "interval_output"
+        values: "[greedy_disjoint]"
       type: "int"
       default: 1
       min: 1
       elided: true
+  presets:
+    - id: "auswahl_0_9"
+      reference: "auswahl 0.9.0 IntervalRandomFrog"
+      fixed: "[procedure=mse_chain, interval_output=greedy_disjoint]"
+      defaults: "[pretreatment=autoscaling, cv=5]"
 fq_name: "n4m.feature_selection.wrapper.irf"
 leaf: "irf"
 legacy_ids:

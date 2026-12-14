@@ -51,7 +51,7 @@ Index binary_rows(Index nx) {
 
 double rmsecv_min(const Matrix& X, const std::vector<double>& y, Index A, Index K,
                   selpls::Pretreat method) {
-    return selpls::libpls_cv(X, y, A, K, method, 0, {}).rmsecv_min;
+    return selpls::rmsecv_cv(X, y, A, K, method, 0, {}).rmsecv_min;
 }
 
 // Octave statistics 1.7.7 ranksum(x, y, 'alpha', 0.05) for equal sizes of at
@@ -115,7 +115,7 @@ n4m_status_t select_by_iriv(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
         std::vector<double> y(sz(m));
         for (Index i = 0; i < m; ++i) y[sz(i)] = Y.at(i, 0);
 
-        const selpls::LibPlsCv cv0 = selpls::libpls_cv(X, y, params.max_components, K,
+        const selpls::RmsecvCv cv0 = selpls::rmsecv_cv(X, y, params.max_components, K,
                                                        params.pretreatment, 0, {});
         const Index A = cv0.opt_lv;
 

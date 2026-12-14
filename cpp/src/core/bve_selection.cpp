@@ -126,7 +126,7 @@ n4m_status_t vip_elimination_path(Context& ctx, const selpls::Matrix& X, const s
         out.test_error.push_back(std::sqrt(sse));
         out.test_predictions.push_back(std::move(flat));
         out.n_components.push_back(opt);
-        const std::vector<double> vip = selpls::plsvarsel_vip(fit, opt);
+        const std::vector<double> vip = selpls::vip_scores(fit, opt);
         std::vector<std::int64_t> removal;
         for (std::size_t j = 0; j < vip.size(); ++j) {
             if (vip[j] < params.vip_threshold) removal.push_back(static_cast<std::int64_t>(j));

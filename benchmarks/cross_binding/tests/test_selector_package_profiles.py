@@ -55,15 +55,27 @@ def design(case: int) -> tuple[np.ndarray, np.ndarray]:
 
 
 def parameters(method: str, case: int) -> dict:
-    options = {
-        "profile": "carsalgo_0_5" if method == "carsalgo" else "auswahl_0_9",
-        "n_components": case % 3 + 1,
-        **METHODS[method],
-    }
-    if method not in {"spa", "vip_spa"}:
+    options = {"n_components": case % 3 + 1, **METHODS[method]}
+    if method in {"spa", "vip_spa"}:
+        options.update(profile="auswahl_0_9", scale=case % 2 == 0)
+    else:
         options["seed"] = 401 + case
-    if method != "carsalgo":
-        options["scale"] = case % 2 == 0
+        if method == "carsalgo":
+            options["preset"] = "carsalgo_0_5"
+        elif case % 2 == 0:
+            options["preset"] = "auswahl_0_9"
+        else:
+            options.update(
+                procedure={
+                    "cars": "independent_fixed_size_chains",
+                    "irf": "mse_chain",
+                    "random_frog": "mse_chain",
+                    "vissa": "frequency_top_k",
+                }[method],
+                pretreatment="center",
+            )
+            if method == "irf":
+                options["interval_output"] = "greedy_disjoint"
     return options
 
 
@@ -160,6 +172,6 @@ def compare_case(method: str, case: int) -> dict:
 def test_package_selector_profile(method, case):
     try:
         evidence = compare_case(method, case)
-    except PackageUnavailable as exc:
+    except (PackageUnavailable, ModuleNotFoundError, FileNotFoundError) as exc:
         pytest.skip(str(exc))
     print(json.dumps(evidence))

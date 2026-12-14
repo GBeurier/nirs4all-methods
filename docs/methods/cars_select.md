@@ -18,14 +18,22 @@ CARS competitive adaptive reweighted sampling
 | `lv_rule` | `enum` | `one_sd` | Choices: one_sd, minimum |
 | `cv_order` | `enum` | `sorted` | Choices: sorted, random, original |
 | `seed` | `int` | `0` | Random seed for reproducible sampling/initialization. |
-| `profile` | `enum` | `libpls` | Choices: libpls, auswahl_0_9, carsalgo_0_5 |
+| `procedure` | `enum` | `single_chain` | Choices: single_chain, independent_fixed_size_chains, replicate_path |
 | `top_k` | `int` | `0` | Number of features to retain. |
-| `scale` | `bool` | `True` |  |
 | `n_sample_runs` | `int` | `100` |  |
 | `n_cars_runs` | `int` | `20` |  |
 | `fit_samples_ratio` | `double` | `0.9` |  |
 | `max_iter` | `int` | `100` | Maximum iterations for iterative solvers. |
 | `n_monte_carlo` | `int` | `50` |  |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `auswahl_0_9` | auswahl 0.9.0 CARS | `procedure=independent_fixed_size_chains` | `pretreatment=autoscaling` |
+| `carsalgo_0_5` | carsAlgo 0.5.0 fit.CARSAlgorithm | `procedure=replicate_path` | — |
 
 ## Explanations
 
@@ -80,8 +88,6 @@ addpath('bindings/matlab')
 result = n4m.cars_select(X, Y);
 ```
 
-**Compatibility profiles** use the generic selector for `selection.cars`. In Python, call `n4m.roles.method_class(method_id)(profile=..., ...).fit(X, y)`. In R, call `n4m_constructor(method_id)(profile=..., ...)` and pass the result to `n4m_estimator_fit`. The stochastic selectors accept `draws` during fit.
-
 **Registry parity references** 📐
 
 :::{card}
@@ -91,9 +97,9 @@ result = n4m.cars_select(X, Y);
 
 - **Secondary** — enpls 6.1.1 enpls.fs (R) · `known-divergence` · not run: enpls.fs ranks variables from Monte Carlo ensemble importance and has no CARS removal path.
 
-- **Secondary** — carsAlgo 0.5.0 fit.CARSAlgorithm (R) · `equivalent-on-domain` with `profile=carsalgo_0_5`. R 4.3.3 and pls 2.8-5. Finite, single-response designs with successful, full-rank calibration and CV fits and recorded semantic sample results. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 8.88e-16, max rel 6.22e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
+- **Secondary** — carsAlgo 0.5.0 fit.CARSAlgorithm (R) · `equivalent-on-domain` with `preset=carsalgo_0_5`. R 4.3.3 and pls 2.8-5. Finite, single-response designs with successful, full-rank calibration and CV fits and recorded semantic sample results. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 8.88e-16, max rel 6.22e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
 
-- **Secondary** — auswahl 0.9.0 CARS (Python) · `equivalent-on-domain` with `profile=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 3.55e-15, max rel 6.9e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
+- **Secondary** — auswahl 0.9.0 CARS (Python) · `equivalent-on-domain` with `preset=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 3.55e-15, max rel 6.9e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
 
 - **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_cars_libpls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

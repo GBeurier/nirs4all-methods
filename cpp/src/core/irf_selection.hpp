@@ -33,6 +33,10 @@ struct IrfParams {
     std::int32_t n_iterations{1000};                          // N
     std::int32_t window_size{10};                             // w
     std::int32_t initial_intervals{20};                       // Q
+    double variance_factor{0.3};
+    std::int32_t subset_expansion_factor{3};
+    double acceptance_factor{0.1};
+    std::int32_t cv{10};
 };
 
 [[nodiscard]] n4m_status_t select_by_irf(Context& ctx, const n4m_matrix_view_t& X,

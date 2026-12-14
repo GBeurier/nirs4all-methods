@@ -98,9 +98,9 @@ selection.cars:
     several Monte Carlo subsets scored by pooled RMSECV.
   quantitative: true
   parameters:
-    profile: The named procedure selects a paper default or the published package adaptation.
-    scale: Sample-standardize X and y for the auswahl PLS fit.
-    top_k: Target number of wavelengths in the auswahl profile. Zero takes half.
+    preset: "auswahl_0_9 uses independent fixed-size chains with autoscaling. carsalgo_0_5 selects the centered replicate path."
+    procedure: Run a single shrinking chain, independent fixed-size chains, or a replicate path with fixed centering.
+    top_k: Target number of wavelengths in the auswahl preset. Zero takes half.
     n_sample_runs: Maximum weighted elimination steps per auswahl run.
     n_cars_runs: Number of independent auswahl elimination paths.
     fit_samples_ratio: Fraction of calibration rows used to fit each auswahl coefficient model.
@@ -111,7 +111,7 @@ selection.cars:
     seed: Seed that makes random draws reproducible.
     lv_rule: Criterion used to choose the number of latent variables from the cross-validation trace.
     cv_order: Ordering of calibration observations before assigning cross-validation segments.
-    pretreatment: Use raw, centred or autoscaled calibration intensities as available for the selector.
+    pretreatment: Center or autoscale the calibration block.
     n_runs: Number of repeated randomized models or searches used to estimate the final ranking.
 
 selection.emcuve:
@@ -347,24 +347,25 @@ selection.irf:
     With $Q$ windows currently active and $z\sim N(0,1)$, propose $\operatorname{round}(Q+0.3Qz)$ windows
     within the feasible range. Fit on the union of their wavelengths so channels shared by overlapping
     windows enter only once.
-    The auswahl profile uses contiguous-fold PLS MSE for the proposal chain. Its final stage
+    The auswahl preset uses contiguous-fold PLS MSE for the proposal chain. Its final stage
     picks a fixed number of windows one at a time by decreasing visit count, excluding
     candidates that share a wavelength with a chosen window.
   quantitative: true
   parameters:
-    profile: The named procedure selects a paper default or the published package adaptation.
-    scale: Sample-standardize X and y for the auswahl PLS fit.
-    cv: Number of contiguous cross-validation folds in the auswahl profile.
+    preset: "auswahl_0_9 selects disjoint windows after a mean-fold-MSE chain with autoscaling and five folds."
+    procedure: Use the RMSECV chain with a prefix union or the mean-fold-MSE chain with disjoint windows.
+    interval_output: Match best_prefix_union to rmsecv_chain and greedy_disjoint to mse_chain.
+    cv: Fold count for response-sorted RMSECV or contiguous mean fold MSE.
     variance_factor: Gaussian proposal standard deviation divided by the current subset size.
     subset_expansion_factor: Scale the increase in candidate size before ranking the expanded set.
     acceptance_factor: Multiplier applied to the error ratio when the proposal scores worse.
-    n_intervals_to_select: Number of disjoint windows requested in the auswahl profile.
+    n_intervals_to_select: Number of disjoint windows requested in the auswahl preset.
     n_components: Number of latent components extracted (k).
     n_iterations: Number of selection iterations or Monte-Carlo passes.
     window_size: Length of the moving window for recursive / interval-random-frog models.
     initial_intervals: Number of seed intervals for the interval-random-frog walk.
     seed: Seed that makes random draws reproducible.
-    pretreatment: Use raw, centred or autoscaled calibration intensities as available for the selector.
+    pretreatment: Center or autoscale the calibration block.
   references: >-
     Yun, Y.-H., Li, H.-D., Wood, L. R. E., Fan, W., Wang, J.-J., Cao, D.-S., Xu, Q.-S. & Liang, Y.-Z. (2013).
     *An efficient method of wavelength interval selection based on random frog for multivariate spectral calibration*.
@@ -462,15 +463,15 @@ selection.random_frog:
     folds, rows sorted by y) is lower, otherwise with probability 0.1 RMSECV_current / RMSECV_candidate.
     Every variable of the resulting set is counted; the selection probability is the count over the iterations,
     and the selection is the `top_k` most probable variables.
-    The auswahl profile centres the proposal distribution on the current subset size and uses
+    The auswahl preset centres the proposal distribution on the current subset size and uses
     the original PLS component cap as its lower size bound. It compares mean fold MSE, accepting
     worsening proposals with probability proportional to the current-to-proposed error ratio.
     Visit counts determine the fixed-size output.
   quantitative: true
   parameters:
-    profile: The named procedure selects a paper default or the published package adaptation.
-    scale: Sample-standardize X and y for the auswahl PLS fit.
-    cv: Number of contiguous cross-validation folds in the auswahl profile.
+    preset: "auswahl_0_9 uses the mean-fold-MSE chain with autoscaling and five folds."
+    procedure: Optimize RMSECV across components or compare mean fold MSE at fixed component count.
+    cv: Fold count for response-sorted RMSECV or contiguous mean fold MSE.
     variance_factor: Gaussian proposal standard deviation divided by the current subset size.
     subset_expansion_factor: Scale the increase in candidate size before ranking the expanded set.
     acceptance_factor: Multiplier applied to the error ratio when the proposal scores worse.
@@ -480,7 +481,7 @@ selection.random_frog:
     n_iterations: Number of selection iterations or Monte-Carlo passes.
     initial_size: Starting subset size for the random-frog chain.
     seed: Seed that makes random draws reproducible.
-    pretreatment: Use raw, centred or autoscaled calibration intensities as available for the selector.
+    pretreatment: Center or autoscale the calibration block.
   validation: >-
     The auswahl secondary matches visit counts on four cases and support on three. The fourth has a visit-count tie across the support cutoff.
 
@@ -936,22 +937,22 @@ selection.vissa:
   mathematics: >-
     For a binary matrix of candidate masks, independently shuffle each column while preserving its prescribed
     number of ones. Evaluate the calibration prediction error row by row to update the sampling weights.
-    The auswahl profile sets the next quota for wavelength $j$ to $\lfloor
+    The auswahl preset sets the next quota for wavelength $j$ to $\lfloor
     B\overline{m}_j\rfloor$, where $B$ is the number of masks and the mean uses the lowest-error
     masks. Keep the previous quotas if the mean error stabilizes or the next quotas include too
     few wavelengths. The largest retained quotas define a fixed-size support.
   quantitative: true
   parameters:
-    profile: The named procedure selects a paper default or the published package adaptation.
-    scale: Sample-standardize X and y for the auswahl PLS fit.
-    top_k: Fixed number of wavelengths in the auswahl profile. Zero takes half.
-    max_iter: Maximum rounds of mask reweighting in the auswahl profile.
+    preset: "auswahl_0_9 ranks by frequency with autoscaling and 1000 submodels."
+    procedure: Use nested shrinking rounds from the 2014 authors’ code of Deng et al. or select the top frequencies.
+    top_k: Fixed number of wavelengths in the auswahl preset. Zero takes half.
+    max_iter: Maximum rounds of mask reweighting in the auswahl preset.
     n_components: Number of latent components extracted (k).
     n_folds: Number of cross-validation folds used inside the selector.
     n_submodels: Number of fixed-column-count binary masks evaluated at each inner step.
     seed: Seed that makes random draws reproducible.
     ratio: Fraction of best-performing candidate subsets contributing to the next sampling weights.
-    pretreatment: Use raw, centred or autoscaled calibration intensities as available for the selector.
+    pretreatment: Center or autoscale the calibration block.
   validation: >-
     The stock Octave VISSA smoke replay reproduces the instrumented support and CV results exactly. The auswahl secondary qualified numeric frequencies and iterations on four cases; two have exact support and two have recorded cutoff ties.
 

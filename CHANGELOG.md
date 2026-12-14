@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- CARS, IRF, Random Frog and VISSA expose distinct procedures. The frog
+  chains share proposal and cross-validation controls. IRF ties the final
+  interval rule to the corresponding prediction loss. Package presets set
+  pretreatment and package-specific defaults.
+
 - FAST-MCD exposes support, scatter, consistency, reweighting and search
   settings separately. The paper defaults use 500 starts and no small-sample
   correction. Any explicit support larger than the dimension is accepted up

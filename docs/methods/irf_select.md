@@ -17,13 +17,21 @@ Interval Random Frog
 | `window_size` | `int` | `10` | Length of the moving window for recursive / interval-random-frog models. |
 | `initial_intervals` | `int` | `20` | Number of seed intervals for the interval-random-frog walk. |
 | `seed` | `int` | `0` | Random seed for reproducible sampling/initialization. |
-| `profile` | `enum` | `libpls` | Choices: libpls, auswahl_0_9 |
+| `procedure` | `enum` | `rmsecv_chain` | Choices: rmsecv_chain, mse_chain |
 | `variance_factor` | `double` | `0.3` |  |
 | `subset_expansion_factor` | `int` | `3` |  |
 | `acceptance_factor` | `double` | `0.1` |  |
-| `cv` | `int` | `5` |  |
-| `scale` | `bool` | `True` |  |
+| `cv` | `int` | `10` |  |
+| `interval_output` | `enum` | `best_prefix_union` | Choices: best_prefix_union, greedy_disjoint |
 | `n_intervals_to_select` | `int` | `1` |  |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `auswahl_0_9` | auswahl 0.9.0 IntervalRandomFrog | `procedure=mse_chain`, `interval_output=greedy_disjoint` | `pretreatment=autoscaling`, `cv=5` |
 
 ## Explanations
 
@@ -78,8 +86,6 @@ addpath('bindings/matlab')
 result = n4m.irf_select(X, Y);
 ```
 
-**Compatibility profiles** use the generic selector for `selection.irf`. In Python, call `n4m.roles.method_class(method_id)(profile=..., ...).fit(X, y)`. In R, call `n4m_constructor(method_id)(profile=..., ...)` and pass the result to `n4m_estimator_fit`. The stochastic selectors accept `draws` during fit.
-
 **Registry parity references** 📐
 
 :::{card}
@@ -87,7 +93,7 @@ result = n4m.irf_select(X, Y);
 
 - 📐 **Primary** — libPLS 1.95 irf (GNU Octave, authors-code): libPLS 1.95 irf.m (Y.-H. Yun, first author of Yun et al. 2013), GNU Octave 10.3; randperm/randn/rand recorded Stochastic recorded-draw replay; the native fit receives the package RNG records. Native output compared with the recorded reference draws injected.
 
-- **Secondary** — auswahl 0.9.0 IntervalRandomFrog (Python) · `equivalent-on-domain` with `profile=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. Greedy exclusion must leave the requested number of disjoint windows. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
+- **Secondary** — auswahl 0.9.0 IntervalRandomFrog (Python) · `equivalent-on-domain` with `preset=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. Greedy exclusion must leave the requested number of disjoint windows. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
 
 - **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_selector_irf_published.py:test_irf_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

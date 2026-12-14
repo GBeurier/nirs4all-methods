@@ -3016,7 +3016,7 @@
    "paper_rule": "Original CARS applies a different exponential budget, weighted sampling with replacement, one Monte Carlo calibration per step, and an LV selection rule.",
    "implemented_rule": "At iteration t, starting at zero, the budget is ceil((p / 4) \u00d7 exp(\u2212t / 2)); stop when it is below two or no run succeeds. Each iteration runs N calibrations of size min(n, max(10, floor(0.8 n))). Fit centered, unscaled kernel PLS with components capped by min(n_cal \u2212 1, active width, max_components). Sample distinct variables proportionally to absolute coefficients (uniform fallback for all-zero or nonfinite weights). Repeated fold labels are randomly permuted with at most floor(n/2) folds, reseeded per iteration and run. Skip unusable folds and pool squared errors over scored rows. The first minimum-RMSECV subset advances the path and the first global minimum is sorted for output.",
    "native_compatibility": {
-    "profile": "carsalgo_0_5"
+    "preset": "carsalgo_0_5"
    },
    "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 8.88e-16, max rel 6.22e-16, within atol 1e-12 + rtol 1e-10.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (carsalgo)",
@@ -3141,7 +3141,7 @@
    "paper_rule": "Original CARS evaluates a series of shrinking Monte Carlo models and chooses variable count and components from the path.",
    "implemented_rule": "Draw independent integer run seeds in [0, 1000000]. Each run samples floor(n \u00d7 fit_samples_ratio) distinct rows per step, assigns inactive wavelengths zero PLS coefficient weight, and truncates an exponentially decaying budget to an integer, floored at top_k. Draw a top_k weighted base without replacement, add the rest of the budget with replacement, and deduplicate. Stop the run when it reaches top_k. Select the first smallest CV MSE among final per-run supports. Feature importance is the fraction of these supports that contain each variable. With scale enabled, scikit-learn 1.4.2 exposes coefficients in standardized predictor units; the profile ranks on that scale. The mean is unweighted over contiguous folds, including when the first folds contain an extra row.",
    "native_compatibility": {
-    "profile": "auswahl_0_9"
+    "preset": "auswahl_0_9"
    },
    "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 3.55e-15, max rel 6.9e-16, within atol 1e-12 + rtol 1e-10.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (cars)",
@@ -3167,7 +3167,7 @@
    "paper_rule": "libPLS uses a minimum subset size of two, libPLS coefficient weighting, response-sorted CV and RMSECV over components. It draws an acceptance uniform on each iteration.",
    "implemented_rule": "Draw the initial support without replacement. Round the Gaussian subset size with ties to even and clip it to the original component count and feature count. An unchanged size counts a visit without fitting or drawing an acceptance uniform. Expansion draws from the complement and sorts the union. Rank by absolute PLS coefficient and persist the component cap reduced by each fit and scored support. Accept a candidate with no greater mean fold MSE or with probability acceptance_factor \u00d7 current MSE / proposed MSE. Return top_k by visit count in input-column order. With scale enabled, scikit-learn 1.4.2 exposes coefficients in standardized predictor units; the profile ranks on that scale. The mean is unweighted over contiguous folds, including when the first folds contain an extra row.",
    "native_compatibility": {
-    "profile": "auswahl_0_9",
+    "preset": "auswahl_0_9",
     "legacy_coefficient_order": true
    },
    "magnitude": "3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies.",
@@ -3218,7 +3218,7 @@
    "paper_rule": "Use wavelength-aligned coefficients by default. Explicit legacy_coefficient_order=true enables the historical permutation for replay.",
    "implemented_rule": "The model fits ascending masked columns, but the positional coefficient scores are used directly with the active vector in its current order.",
    "native_compatibility": {
-    "profile": "auswahl_0_9",
+    "preset": "auswahl_0_9",
     "legacy_coefficient_order": true
    },
    "magnitude": "3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies.",
@@ -3245,7 +3245,7 @@
    "paper_rule": "Yun et al. rank starts by visit frequency and choose a prefix by the minimum CV error. The paper route permits overlapping windows in that prefix.",
    "implemented_rule": "Run the auswahl Gaussian chain over the p \u2212 window_size + 1 window starts. Fit on the sorted union, score each explored start by the sum of absolute PLS coefficients inside its window, use fixed-component mean fold MSE and draw a uniform only for a worse proposal. Persist the component cap as in RandomFrog. Greedily pick the first highest visit count, then suppress all starts whose windows overlap it. Return the union in input order. With scale enabled, scikit-learn 1.4.2 exposes coefficients in standardized predictor units; the profile ranks on that scale. The mean is unweighted over contiguous folds, including when the first folds contain an extra row.",
    "native_compatibility": {
-    "profile": "auswahl_0_9"
+    "preset": "auswahl_0_9"
    },
    "magnitude": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (irf)",
@@ -3345,7 +3345,7 @@
    "paper_rule": "Deng et al. optimize latent variables and use outer rounds over recursively contracted variable spaces, with a calibration-based RMSE criterion.",
    "implemented_rule": "Initialize each feature\u2019s mask with floor(n_submodels / 2) ones and independently permute each column. Score nonempty masks by mean fold PLS MSE and rank empty masks last. Take floor(ratio \u00d7 n_submodels) elite masks clamped to [2, n_submodels]. Truncate n_submodels times their feature frequencies. Retain the previous frequencies when elite mean MSE is NumPy-isclose to the previous mean (1e-8 + 1e-5 \u00d7 |current|), or when too few features remain. Stop at max_iter or convergence and return top_k by the retained frequencies.",
    "native_compatibility": {
-    "profile": "auswahl_0_9"
+    "preset": "auswahl_0_9"
    },
    "magnitude": "2/4 ordered supports exact. Compared numeric fields across all four designs: max abs 1.78e-15, max rel 1.68e-15, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (vissa)",

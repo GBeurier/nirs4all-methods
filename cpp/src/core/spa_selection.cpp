@@ -7,7 +7,7 @@
 
 #include "core/spa_selection.hpp"
 
-#include "core/auswahl_selection.hpp"
+#include "core/mse_cv_selection.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -518,13 +518,13 @@ n4m_status_t select_by_spa(Context& ctx,
 
 }  // namespace n4m::core
 
-namespace n4m::core::auswahl {
+namespace n4m::core::mse_cv {
 
 n4m_status_t spa(Context& ctx, const Matrix& X, const Matrix& Y, const Indices& columns,
                  Index top_k, PlsOptions options, MethodResult& out) {
     const auto p = columns.size();
     if (top_k < 1 || size(top_k) >= p) {
-        ctx.set_error("auswahl SPA needs top_k in [1, candidate columns - 1]");
+        ctx.set_error("SPA fixed-length PLS needs top_k in [1, candidate columns - 1]");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     const auto n = size(X.rows);
@@ -576,7 +576,7 @@ n4m_status_t spa(Context& ctx, const Matrix& X, const Matrix& Y, const Indices& 
         }
     }
     if (best.empty()) {
-        ctx.set_error("auswahl SPA found no finite projection chain and CV score");
+        ctx.set_error("SPA fixed-length PLS found no finite projection chain and CV score");
         return N4M_ERR_NUMERICAL_FAILURE;
     }
     std::sort(best.begin(), best.end());
@@ -586,4 +586,4 @@ n4m_status_t spa(Context& ctx, const Matrix& X, const Matrix& Y, const Indices& 
     return N4M_OK;
 }
 
-}  // namespace n4m::core::auswahl
+}  // namespace n4m::core::mse_cv

@@ -4609,7 +4609,7 @@
      ],
      "version": "0.5.0",
      "native_compatibility": {
-      "profile": "carsalgo_0_5"
+      "preset": "carsalgo_0_5"
      },
      "domain": "R 4.3.3 and pls 2.8-5. Finite, single-response designs with successful, full-rank calibration and CV fits and recorded semantic sample results.",
      "note": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 8.88e-16, max rel 6.22e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py."
@@ -4631,7 +4631,7 @@
      ],
      "version": "0.9.0",
      "native_compatibility": {
-      "profile": "auswahl_0_9"
+      "preset": "auswahl_0_9"
      },
      "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons.",
      "note": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 3.55e-15, max rel 6.9e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py."
@@ -4820,7 +4820,7 @@
      ],
      "version": "0.9.0",
      "native_compatibility": {
-      "profile": "auswahl_0_9"
+      "preset": "auswahl_0_9"
      },
      "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. Greedy exclusion must leave the requested number of disjoint windows.",
      "note": "4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py."
@@ -4904,7 +4904,7 @@
      ],
      "version": "0.9.0",
      "native_compatibility": {
-      "profile": "auswahl_0_9",
+      "preset": "auswahl_0_9",
       "legacy_coefficient_order": true
      },
      "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. No visit-count tie crosses the support cutoff. The legacy coefficient ordering option is required.",
@@ -5271,7 +5271,7 @@
      ],
      "version": "0.9.0",
      "native_compatibility": {
-      "profile": "auswahl_0_9"
+      "preset": "auswahl_0_9"
      },
      "domain": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. No tie crosses the retained frequency cutoff or the elite MSE cutoff.",
      "note": "2/4 ordered supports exact. Compared numeric fields across all four designs: max abs 1.78e-15, max rel 1.68e-15, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py."

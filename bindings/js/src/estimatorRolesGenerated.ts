@@ -7248,12 +7248,10 @@ export interface CARSParams {
     cv_order?: "sorted" | "random" | "original";
     /** Default 0. */
     seed?: number;
-    /** Default "libpls". */
-    profile?: "libpls" | "auswahl_0_9" | "carsalgo_0_5";
+    /** Default "single_chain". */
+    procedure?: "single_chain" | "independent_fixed_size_chains" | "replicate_path";
     /** Default 0. */
     top_k?: number;
-    /** Default true. */
-    scale?: boolean;
     /** Default 100. */
     n_sample_runs?: number;
     /** Default 20. */
@@ -7264,6 +7262,8 @@ export interface CARSParams {
     max_iter?: number;
     /** Default 50. */
     n_monte_carlo?: number;
+    /** Default "none". */
+    preset?: "none" | "auswahl_0_9" | "carsalgo_0_5";
 }
 
 /** Native `selection.cars` (selector). */
@@ -7277,14 +7277,14 @@ export class CARS extends NativeEstimator implements Selector {
         lv_rule: "enum",
         cv_order: "enum",
         seed: "int",
-        profile: "enum",
+        procedure: "enum",
         top_k: "int",
-        scale: "bool",
         n_sample_runs: "int",
         n_cars_runs: "int",
         fit_samples_ratio: "double",
         max_iter: "int",
         n_monte_carlo: "int",
+        preset: "enum",
     } as const;
 
     constructor(params: CARSParams = {}) {
@@ -7606,20 +7606,22 @@ export interface IRFParams {
     initial_intervals?: number;
     /** Default 0. */
     seed?: number;
-    /** Default "libpls". */
-    profile?: "libpls" | "auswahl_0_9";
+    /** Default "rmsecv_chain". */
+    procedure?: "rmsecv_chain" | "mse_chain";
     /** Default 0.3. */
     variance_factor?: number;
     /** Default 3. */
     subset_expansion_factor?: number;
     /** Default 0.1. */
     acceptance_factor?: number;
-    /** Default 5. */
+    /** Default 10. */
     cv?: number;
-    /** Default true. */
-    scale?: boolean;
+    /** Default "best_prefix_union". */
+    interval_output?: "best_prefix_union" | "greedy_disjoint";
     /** Default 1. */
     n_intervals_to_select?: number;
+    /** Default "none". */
+    preset?: "none" | "auswahl_0_9";
 }
 
 /** Native `selection.irf` (selector). */
@@ -7632,13 +7634,14 @@ export class IRF extends NativeEstimator implements Selector {
         window_size: "int",
         initial_intervals: "int",
         seed: "int",
-        profile: "enum",
+        procedure: "enum",
         variance_factor: "double",
         subset_expansion_factor: "int",
         acceptance_factor: "double",
         cv: "int",
-        scale: "bool",
+        interval_output: "enum",
         n_intervals_to_select: "int",
+        preset: "enum",
     } as const;
 
     constructor(params: IRFParams = {}) {
@@ -7759,20 +7762,20 @@ export interface RandomFrogParams {
     initial_size?: number;
     /** Default 0. */
     seed?: number;
-    /** Default "libpls". */
-    profile?: "libpls" | "auswahl_0_9";
+    /** Default "rmsecv_chain". */
+    procedure?: "rmsecv_chain" | "mse_chain";
     /** Default 0.3. */
     variance_factor?: number;
     /** Default 3. */
     subset_expansion_factor?: number;
     /** Default 0.1. */
     acceptance_factor?: number;
-    /** Default 5. */
+    /** Default 3. */
     cv?: number;
-    /** Default true. */
-    scale?: boolean;
     /** Default false. */
     legacy_coefficient_order?: boolean;
+    /** Default "none". */
+    preset?: "none" | "auswahl_0_9";
 }
 
 /** Native `selection.random_frog` (selector). */
@@ -7785,13 +7788,13 @@ export class RandomFrog extends NativeEstimator implements Selector {
         n_iterations: "int",
         initial_size: "int",
         seed: "int",
-        profile: "enum",
+        procedure: "enum",
         variance_factor: "double",
         subset_expansion_factor: "int",
         acceptance_factor: "double",
         cv: "int",
-        scale: "bool",
         legacy_coefficient_order: "bool",
+        preset: "enum",
     } as const;
 
     constructor(params: RandomFrogParams = {}) {
@@ -8403,14 +8406,14 @@ export interface VISSAParams {
     ratio?: number;
     /** Default 0. */
     seed?: number;
-    /** Default "libpls". */
-    profile?: "libpls" | "auswahl_0_9";
+    /** Default "nested_shrinking_rounds". */
+    procedure?: "nested_shrinking_rounds" | "frequency_top_k";
     /** Default 0. */
     top_k?: number;
-    /** Default true. */
-    scale?: boolean;
     /** Default 100. */
     max_iter?: number;
+    /** Default "none". */
+    preset?: "none" | "auswahl_0_9";
 }
 
 /** Native `selection.vissa` (selector). */
@@ -8423,10 +8426,10 @@ export class VISSA extends NativeEstimator implements Selector {
         n_submodels: "int",
         ratio: "double",
         seed: "int",
-        profile: "enum",
+        procedure: "enum",
         top_k: "int",
-        scale: "bool",
         max_iter: "int",
+        preset: "enum",
     } as const;
 
     constructor(params: VISSAParams = {}) {

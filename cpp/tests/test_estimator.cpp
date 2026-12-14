@@ -1549,7 +1549,7 @@ void test_resolved_params_round_trip(n4m_context_t* ctx, const Inputs& inputs) {
         }
     }
 
-    // selection.cars under the libPLS profile: top_k is inactive. Fit, export,
+    // selection.cars with a single chain: top_k is inactive. Fit, export,
     // import, read the imported parameters and create a new estimator from them.
     current_ = "selection.cars round trip";
     int32_t index = -1;
@@ -1557,13 +1557,13 @@ void test_resolved_params_round_trip(n4m_context_t* ctx, const Inputs& inputs) {
     n4m_params_t* raw = nullptr;
     CHECK(n4m_params_create(ctx, index, &raw) == N4M_OK);
     std::unique_ptr<n4m_params_t, decltype(&n4m_params_destroy)> params(raw, n4m_params_destroy);
-    CHECK(n4m_params_set_enum(params.get(), "profile", "libpls") == N4M_OK);
+    CHECK(n4m_params_set_enum(params.get(), "procedure", "single_chain") == N4M_OK);
     CHECK(n4m_params_set_int(params.get(), "top_k", 3) == N4M_OK);  // non-default
     CHECK(n4m_params_validate(ctx, params.get()) == N4M_ERR_INVALID_ARGUMENT);
     CHECK(std::string(n4m_context_last_error(ctx)).find("'top_k' is inactive") != std::string::npos);
     CHECK(n4m_params_create(ctx, index, &raw) == N4M_OK);
     params.reset(raw);
-    CHECK(n4m_params_set_enum(params.get(), "profile", "libpls") == N4M_OK);
+    CHECK(n4m_params_set_enum(params.get(), "procedure", "single_chain") == N4M_OK);
     n4m_estimator_t* est = nullptr;
     CHECK(n4m_estimator_create(ctx, "selection.cars", params.get(), &est) == N4M_OK);
     std::unique_ptr<n4m_estimator_t, decltype(&n4m_estimator_destroy)> fitted(

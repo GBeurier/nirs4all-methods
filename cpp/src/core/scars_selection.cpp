@@ -68,7 +68,7 @@ n4m_status_t select_by_scars(Context& ctx, const n4m_matrix_view_t& Xv,
                 const std::vector<Index> cal(perm.begin(), perm.begin() + n_sam);
                 const Matrix Xcal = selpls::select_columns(selpls::select_rows(X, cal), vsel);
                 for (Index i = 0; i < n_sam; ++i) ycal[sz(i)] = y[sz(cal[sz(i)])];
-                const selpls::LibPls fit = selpls::libpls_fit(Xcal, ycal, A, params.pretreatment);
+                const selpls::RmsecvPls fit = selpls::rmsecv_pls_fit(Xcal, ycal, A, params.pretreatment);
                 std::copy_n(fit.regcoef_original.begin(), q, B.data() + sz(s) * q);
             }
             double* c = stability.data() + it * sz(p);
@@ -123,8 +123,8 @@ n4m_status_t select_by_scars(Context& ctx, const n4m_matrix_view_t& Xv,
                 st = draws.permutation(ctx, "plscv row order (randperm(m))", sz(m), perm);
                 if (st != N4M_OK) return st;
             }
-            const selpls::LibPlsCv cv =
-                selpls::libpls_cv(selpls::select_columns(X, subsets[it]), y, A, params.n_folds,
+            const selpls::RmsecvCv cv =
+                selpls::rmsecv_cv(selpls::select_columns(X, subsets[it]), y, A, params.n_folds,
                                   params.pretreatment, params.order, perm);
             rmsecv[it] = params.one_sd_rule ? cv.rmsecv_min_1sd : cv.rmsecv_min;
             lv[it] = static_cast<double>(params.one_sd_rule ? cv.opt_lv_1sd : cv.opt_lv);

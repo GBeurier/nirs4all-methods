@@ -372,7 +372,7 @@ std::vector<std::vector<std::int64_t>> loo_segments(std::int64_t n) {
     return segs;
 }
 
-std::vector<double> plsvarsel_vip(const KernelPls& fit, std::int64_t opt_comp) {
+std::vector<double> vip_scores(const KernelPls& fit, std::int64_t opt_comp) {
     const Index p = fit.p, A = fit.ncomp;
     const Matrix& W = fit.loading_weights;
     // apply(W, 2, sum(x^2)), recycled in column-major order as R does.
@@ -547,10 +547,10 @@ double mean_of(const std::vector<double>& v) {
 
 }  // namespace
 
-LibPls libpls_fit(const Matrix& X, const std::vector<double>& y, std::int64_t A,
+RmsecvPls rmsecv_pls_fit(const Matrix& X, const std::vector<double>& y, std::int64_t A,
                   Pretreat method) {
     const Index n = X.rows, p = X.cols;
-    LibPls out;
+    RmsecvPls out;
     out.ncomp = std::min({n, p, A});
     const Pretreated xs = pretreat(X, method);
     const double ymean = mean_of(y);
@@ -567,7 +567,7 @@ LibPls libpls_fit(const Matrix& X, const std::vector<double>& y, std::int64_t A,
     return out;
 }
 
-LibPlsCv libpls_cv(const Matrix& Xin, const std::vector<double>& yin, std::int64_t A,
+RmsecvCv rmsecv_cv(const Matrix& Xin, const std::vector<double>& yin, std::int64_t A,
                    std::int64_t K, Pretreat method, int order,
                    const std::vector<std::int64_t>& perm) {
     const Index m = Xin.rows, p = Xin.cols;
@@ -582,7 +582,7 @@ LibPlsCv libpls_cv(const Matrix& Xin, const std::vector<double>& yin, std::int64
     const Matrix X = select_rows(Xin, index);
     std::vector<double> y(sz(m));
     for (Index i = 0; i < m; ++i) y[sz(i)] = yin[sz(index[sz(i)])];
-    LibPlsCv out;
+    RmsecvCv out;
     out.ncomp = std::min({m, p, A});
     const Index ncomp = out.ncomp;
     Matrix yr(m, ncomp);

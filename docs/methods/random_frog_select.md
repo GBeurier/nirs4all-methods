@@ -17,13 +17,20 @@ Random Frog selection
 | `n_iterations` | `int` | `10000` | Number of selection iterations or Monte-Carlo passes. |
 | `initial_size` | `int` | `2` | Starting subset size for the random-frog chain. |
 | `seed` | `int` | `0` | Random seed for reproducible sampling/initialization. |
-| `profile` | `enum` | `libpls` | Choices: libpls, auswahl_0_9 |
+| `procedure` | `enum` | `rmsecv_chain` | Choices: rmsecv_chain, mse_chain |
 | `variance_factor` | `double` | `0.3` |  |
 | `subset_expansion_factor` | `int` | `3` |  |
 | `acceptance_factor` | `double` | `0.1` |  |
-| `cv` | `int` | `5` |  |
-| `scale` | `bool` | `True` |  |
+| `cv` | `int` | `3` |  |
 | `legacy_coefficient_order` | `bool` | `False` |  |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `auswahl_0_9` | auswahl 0.9.0 RandomFrog | `procedure=mse_chain` | `pretreatment=autoscaling`, `cv=5` |
 
 ## Explanations
 
@@ -75,8 +82,6 @@ addpath('bindings/matlab')
 result = n4m.random_frog_select(X, Y);
 ```
 
-**Compatibility profiles** use the generic selector for `selection.random_frog`. In Python, call `n4m.roles.method_class(method_id)(profile=..., ...).fit(X, y)`. In R, call `n4m_constructor(method_id)(profile=..., ...)` and pass the result to `n4m_estimator_fit`. The stochastic selectors accept `draws` during fit.
-
 **Registry parity references** 📐
 
 :::{card}
@@ -84,7 +89,7 @@ result = n4m.random_frog_select(X, Y);
 
 - 📐 **Primary** — libPLS 1.95 randomfrog_pls (GNU Octave, authors-code): libPLS 1.95 (H. D. Li, co-author of Random Frog) randomfrog_pls with the regression-coefficient criterion, GNU Octave 10.3. Native output compared with the recorded reference draws injected.
 
-- **Secondary** — auswahl 0.9.0 RandomFrog (Python) · `equivalent-on-domain` with `profile=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. No visit-count tie crosses the support cutoff. The legacy coefficient ordering option is required. 3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
+- **Secondary** — auswahl 0.9.0 RandomFrog (Python) · `equivalent-on-domain` with `preset=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. No visit-count tie crosses the support cutoff. The legacy coefficient ordering option is required. 3/4 ordered supports exact. Compared numeric fields across all four designs: max abs 0, max rel 0, within atol 1e-12 + rtol 1e-10. The remaining supports differ only at tied visit or mask frequencies. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
 
 - **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_random_frog_libpls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

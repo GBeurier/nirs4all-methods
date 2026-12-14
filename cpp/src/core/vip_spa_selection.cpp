@@ -2,7 +2,7 @@
 
 #include "core/vip_spa_selection.hpp"
 
-#include "core/auswahl_selection.hpp"
+#include "core/mse_cv_selection.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -91,7 +91,7 @@ n4m_status_t select_by_vip_spa(Context& ctx,
 
 }  // namespace n4m::core
 
-namespace n4m::core::auswahl {
+namespace n4m::core::mse_cv {
 
 n4m_status_t vip_spa(Context& ctx, const Matrix& X, const Matrix& Y, Index top_k,
                      PlsOptions options, MethodResult& out) {
@@ -122,4 +122,4 @@ n4m_status_t vip_spa(Context& ctx, const Matrix& X, const Matrix& Y, Index top_k
     return N4M_OK;
 }
 
-}  // namespace n4m::core::auswahl
+}  // namespace n4m::core::mse_cv

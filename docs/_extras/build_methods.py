@@ -854,15 +854,14 @@ def _catalog_presets(cat: dict | None) -> list[dict]:
     return list(((cat or {}).get("estimator") or {}).get("presets") or [])
 
 
-# Selection methods whose catalog still selects a package through `profile`.
-# Delete once the selection batches turn these profiles into presets.
-_PACKAGE_PROFILE_IDS = {"auswahl_0_9", "carsalgo_0_5"}
-
-
 def _package_profiles(cat: dict) -> list[dict]:
+    """Published package comparisons still selected by an explicit profile."""
+    params = (cat.get("estimator") or {}).get("params", [])
+    choices = next((p["choices"] for p in params if p["name"] == "profile"), "")
+    labels = {item.strip() for item in choices.strip("[]").split(",")}
     return [
         profile for profile in (cat.get("parity") or {}).get("profiles", [])
-        if profile["id"] in _PACKAGE_PROFILE_IDS
+        if profile["id"] in labels
     ]
 
 

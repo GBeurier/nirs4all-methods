@@ -6428,14 +6428,14 @@ class CARS(NativeSelector):
         "lv_rule": "enum",
         "cv_order": "enum",
         "seed": "int",
-        "profile": "enum",
+        "procedure": "enum",
         "top_k": "int",
-        "scale": "bool",
         "n_sample_runs": "int",
         "n_cars_runs": "int",
         "fit_samples_ratio": "double",
         "max_iter": "int",
         "n_monte_carlo": "int",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pretreatment": (
@@ -6451,8 +6451,13 @@ class CARS(NativeSelector):
             "random",
             "original",
         ),
-        "profile": (
-            "libpls",
+        "procedure": (
+            "single_chain",
+            "independent_fixed_size_chains",
+            "replicate_path",
+        ),
+        "preset": (
+            "none",
             "auswahl_0_9",
             "carsalgo_0_5",
         ),
@@ -6468,14 +6473,14 @@ class CARS(NativeSelector):
         lv_rule="one_sd",
         cv_order="sorted",
         seed=0,
-        profile="libpls",
+        procedure="single_chain",
         top_k=0,
-        scale=True,
         n_sample_runs=100,
         n_cars_runs=20,
         fit_samples_ratio=0.9,
         max_iter=100,
         n_monte_carlo=50,
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.n_folds = n_folds
@@ -6484,14 +6489,14 @@ class CARS(NativeSelector):
         self.lv_rule = lv_rule
         self.cv_order = cv_order
         self.seed = seed
-        self.profile = profile
+        self.procedure = procedure
         self.top_k = top_k
-        self.scale = scale
         self.n_sample_runs = n_sample_runs
         self.n_cars_runs = n_cars_runs
         self.fit_samples_ratio = fit_samples_ratio
         self.max_iter = max_iter
         self.n_monte_carlo = n_monte_carlo
+        self.preset = preset
 
 
 class EMCUVE(NativeSelector):
@@ -6760,21 +6765,30 @@ class IRF(NativeSelector):
         "window_size": "int",
         "initial_intervals": "int",
         "seed": "int",
-        "profile": "enum",
+        "procedure": "enum",
         "variance_factor": "double",
         "subset_expansion_factor": "int",
         "acceptance_factor": "double",
         "cv": "int",
-        "scale": "bool",
+        "interval_output": "enum",
         "n_intervals_to_select": "int",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pretreatment": (
             "center",
             "autoscaling",
         ),
-        "profile": (
-            "libpls",
+        "procedure": (
+            "rmsecv_chain",
+            "mse_chain",
+        ),
+        "interval_output": (
+            "best_prefix_union",
+            "greedy_disjoint",
+        ),
+        "preset": (
+            "none",
             "auswahl_0_9",
         ),
     }
@@ -6788,13 +6802,14 @@ class IRF(NativeSelector):
         window_size=10,
         initial_intervals=20,
         seed=0,
-        profile="libpls",
+        procedure="rmsecv_chain",
         variance_factor=0.3,
         subset_expansion_factor=3,
         acceptance_factor=0.1,
-        cv=5,
-        scale=True,
+        cv=10,
+        interval_output="best_prefix_union",
         n_intervals_to_select=1,
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.pretreatment = pretreatment
@@ -6802,13 +6817,14 @@ class IRF(NativeSelector):
         self.window_size = window_size
         self.initial_intervals = initial_intervals
         self.seed = seed
-        self.profile = profile
+        self.procedure = procedure
         self.variance_factor = variance_factor
         self.subset_expansion_factor = subset_expansion_factor
         self.acceptance_factor = acceptance_factor
         self.cv = cv
-        self.scale = scale
+        self.interval_output = interval_output
         self.n_intervals_to_select = n_intervals_to_select
+        self.preset = preset
 
 
 class IRIV(NativeSelector):
@@ -6893,21 +6909,25 @@ class RandomFrog(NativeSelector):
         "n_iterations": "int",
         "initial_size": "int",
         "seed": "int",
-        "profile": "enum",
+        "procedure": "enum",
         "variance_factor": "double",
         "subset_expansion_factor": "int",
         "acceptance_factor": "double",
         "cv": "int",
-        "scale": "bool",
         "legacy_coefficient_order": "bool",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pretreatment": (
             "center",
             "autoscaling",
         ),
-        "profile": (
-            "libpls",
+        "procedure": (
+            "rmsecv_chain",
+            "mse_chain",
+        ),
+        "preset": (
+            "none",
             "auswahl_0_9",
         ),
     }
@@ -6921,13 +6941,13 @@ class RandomFrog(NativeSelector):
         n_iterations=10000,
         initial_size=2,
         seed=0,
-        profile="libpls",
+        procedure="rmsecv_chain",
         variance_factor=0.3,
         subset_expansion_factor=3,
         acceptance_factor=0.1,
-        cv=5,
-        scale=True,
+        cv=3,
         legacy_coefficient_order=False,
+        preset="none",
     ) -> None:
         self.top_k = top_k
         self.n_components = n_components
@@ -6935,13 +6955,13 @@ class RandomFrog(NativeSelector):
         self.n_iterations = n_iterations
         self.initial_size = initial_size
         self.seed = seed
-        self.profile = profile
+        self.procedure = procedure
         self.variance_factor = variance_factor
         self.subset_expansion_factor = subset_expansion_factor
         self.acceptance_factor = acceptance_factor
         self.cv = cv
-        self.scale = scale
         self.legacy_coefficient_order = legacy_coefficient_order
+        self.preset = preset
 
 
 class Randomization(NativeSelector):
@@ -7444,18 +7464,22 @@ class VISSA(NativeSelector):
         "n_submodels": "int",
         "ratio": "double",
         "seed": "int",
-        "profile": "enum",
+        "procedure": "enum",
         "top_k": "int",
-        "scale": "bool",
         "max_iter": "int",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "pretreatment": (
             "center",
             "autoscaling",
         ),
-        "profile": (
-            "libpls",
+        "procedure": (
+            "nested_shrinking_rounds",
+            "frequency_top_k",
+        ),
+        "preset": (
+            "none",
             "auswahl_0_9",
         ),
     }
@@ -7469,10 +7493,10 @@ class VISSA(NativeSelector):
         n_submodels=5000,
         ratio=0.05,
         seed=0,
-        profile="libpls",
+        procedure="nested_shrinking_rounds",
         top_k=0,
-        scale=True,
         max_iter=100,
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.n_folds = n_folds
@@ -7480,10 +7504,10 @@ class VISSA(NativeSelector):
         self.n_submodels = n_submodels
         self.ratio = ratio
         self.seed = seed
-        self.profile = profile
+        self.procedure = procedure
         self.top_k = top_k
-        self.scale = scale
         self.max_iter = max_iter
+        self.preset = preset
 
 
 class WVC(NativeSelector):

@@ -20,7 +20,7 @@
 
 #include "core/random_frog_selection.hpp"
 
-#include "core/auswahl_selection.hpp"
+#include "core/mse_cv_selection.hpp"
 #include "core/irf_selection.hpp"
 
 #include <iterator>
@@ -61,7 +61,7 @@ n4m_status_t select_by_random_frog(Context& ctx, const n4m_matrix_view_t& Xv,
         if (st != N4M_OK) return st;
         const Index n = X.rows, p = X.cols;
         if (Y.rows != n || Y.cols != 1) {
-            ctx.set_error("Random Frog (libPLS randomfrog_pls) takes one response with one value "
+            ctx.set_error("Random Frog RMSECV chain takes one response with one value "
                           "per row of X");
             return N4M_ERR_SHAPE_MISMATCH;
         }
@@ -88,11 +88,11 @@ n4m_status_t select_by_random_frog(Context& ctx, const n4m_matrix_view_t& Xv,
             st = draws.normal(ctx, "proposal size (randn(1))", z);
             if (st != N4M_OK) return st;
             const Index nvstar = std::min<Index>(
-                p, std::max<Index>(static_cast<Index>(std::round(z * 0.3 * static_cast<double>(Q) +
+                p, std::max<Index>(static_cast<Index>(std::round(z * params.variance_factor * static_cast<double>(Q) +
                                                                   static_cast<double>(Q))),
                                    2));
-            const selpls::LibPls fit0 =
-                selpls::libpls_fit(selpls::select_columns(X, v0), y, A, params.pretreatment);
+            const selpls::RmsecvPls fit0 =
+                selpls::rmsecv_pls_fit(selpls::select_columns(X, v0), y, A, params.pretreatment);
             const auto nv0 = static_cast<Index>(v0.size());
             const Index d = nvstar - nv0;
             std::vector<Index> vstar;
@@ -109,20 +109,20 @@ n4m_status_t select_by_random_frog(Context& ctx, const n4m_matrix_view_t& Xv,
                                        kperm);
                 if (st != N4M_OK) return st;
                 std::vector<Index> temp = v0;
-                for (Index c = 0; c < std::min<Index>(3 * d, k); ++c) temp.push_back(outside[static_cast<std::size_t>(kperm[static_cast<std::size_t>(c)])]);
-                const selpls::LibPls fitt =
-                    selpls::libpls_fit(selpls::select_columns(X, temp), y, A, params.pretreatment);
+                for (Index c = 0; c < std::min<Index>(params.subset_expansion_factor * d, k); ++c) temp.push_back(outside[static_cast<std::size_t>(kperm[static_cast<std::size_t>(c)])]);
+                const selpls::RmsecvPls fitt =
+                    selpls::rmsecv_pls_fit(selpls::select_columns(X, temp), y, A, params.pretreatment);
                 vstar = top_by_abs(temp, fitt.regcoef_pretreat, nvstar);
             } else if (d < 0) {
                 vstar = top_by_abs(v0, fit0.regcoef_pretreat, nvstar);
             } else {
                 vstar = v0;
             }
-            const double r0 = selpls::libpls_cv(selpls::select_columns(X, v0), y, A, 3,
+            const double r0 = selpls::rmsecv_cv(selpls::select_columns(X, v0), y, A, params.cv,
                                                 params.pretreatment, 0, no_perm).rmsecv_min;
-            const double rs = selpls::libpls_cv(selpls::select_columns(X, vstar), y, A, 3,
+            const double rs = selpls::rmsecv_cv(selpls::select_columns(X, vstar), y, A, params.cv,
                                                 params.pretreatment, 0, no_perm).rmsecv_min;
-            const double accept = rs < r0 ? 1.0 : 0.1 * r0 / rs;
+            const double accept = rs < r0 ? 1.0 : params.acceptance_factor * r0 / rs;
             double u = 0.0;
             st = draws.uniform(ctx, "acceptance (rand(1))", u);
             if (st != N4M_OK) return st;
@@ -168,7 +168,7 @@ n4m_status_t select_by_random_frog(Context& ctx, const n4m_matrix_view_t& Xv,
 
 }  // namespace n4m::core
 
-namespace n4m::core::auswahl {
+namespace n4m::core::mse_cv {
 namespace {
 
 std::vector<double> frog_weights(const Model& model, const Indices& columns,
@@ -201,12 +201,12 @@ n4m_status_t frog(Context& ctx, const Matrix& X, const Matrix& Y, FrogOptions p,
     if (p.window_width < 1 || p.window_width >= X.cols || p.initial < 1 ||
         p.initial > windows ||
         p.pls.components > windows || p.top_k < 1 || p.top_k > (X.cols - 1) / p.window_width) {
-        ctx.set_error("auswahl Frog needs valid initial and final support sizes and window width");
+        ctx.set_error("Random Frog MSE chain needs valid initial and final support sizes and window width");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     auto all = indices(windows);
     Indices active;
-    auto st = draws.distinct(ctx, "auswahl Frog initial choice", size(p.initial), all.size(), {},
+    auto st = draws.distinct(ctx, "Random Frog MSE chain initial choice", size(p.initial), all.size(), {},
                              active);
     if (st != N4M_OK) return st;
 
@@ -217,7 +217,7 @@ n4m_status_t frog(Context& ctx, const Matrix& X, const Matrix& Y, FrogOptions p,
         const auto count = static_cast<Index>(active.size());
         const auto count_f = static_cast<double>(count);
         double draw = 0.0;
-        st = n4m_draws_normal(draws.c(), "auswahl Frog proposal size", count_f,
+        st = n4m_draws_normal(draws.c(), "Random Frog MSE chain proposal size", count_f,
                               count_f * p.variance, &draw, 1);
         if (st != N4M_OK) return st;
         // Python round ties to even, independent of the ambient FP rounding mode.
@@ -240,7 +240,7 @@ n4m_status_t frog(Context& ctx, const Matrix& X, const Matrix& Y, FrogOptions p,
                 const auto sample = p.expansion > available / increase
                                         ? available
                                         : p.expansion * increase;
-                st = draws.distinct(ctx, "auswahl Frog expansion choice", size(sample),
+                st = draws.distinct(ctx, "Random Frog MSE chain expansion choice", size(sample),
                                     remaining.size(), {}, positions);
                 if (st != N4M_OK) return st;
                 for (auto pos : positions) explore.push_back(remaining[size(pos)]);
@@ -273,7 +273,7 @@ n4m_status_t frog(Context& ctx, const Matrix& X, const Matrix& Y, FrogOptions p,
             bool accept = candidate_mse <= current_mse;
             if (!accept) {
                 double uniform = 0.0;
-                st = draws.uniform(ctx, "auswahl Frog worse proposal acceptance", uniform);
+                st = draws.uniform(ctx, "Random Frog MSE chain worse proposal acceptance", uniform);
                 if (st != N4M_OK) return st;
                 accept = uniform < p.acceptance * current_mse / candidate_mse;
             }
@@ -290,7 +290,7 @@ n4m_status_t frog(Context& ctx, const Matrix& X, const Matrix& Y, FrogOptions p,
         for (Index pick = 0; pick < p.top_k; ++pick) {
             auto best = std::max_element(available.begin(), available.end());
             if (*best < 0.0) {
-                ctx.set_error("auswahl IntervalRandomFrog ran out of disjoint windows");
+                ctx.set_error("IRF MSE chain ran out of disjoint windows");
                 return N4M_ERR_NUMERICAL_FAILURE;
             }
             const Index start = best - available.begin();
@@ -307,4 +307,4 @@ n4m_status_t frog(Context& ctx, const Matrix& X, const Matrix& Y, FrogOptions p,
     return N4M_OK;
 }
 
-}  // namespace n4m::core::auswahl
+}  // namespace n4m::core::mse_cv

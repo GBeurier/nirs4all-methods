@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 
-#include "core/auswahl_selection.hpp"
+#include "core/mse_cv_selection.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <numeric>
 
-namespace n4m::core::auswahl {
+namespace n4m::core::mse_cv {
 namespace {
 
 n4m_matrix_view_t view(const Matrix& matrix) {
@@ -58,7 +58,7 @@ n4m_status_t read_data(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_matr
     if (st == N4M_OK) st = selpls::read_dense(ctx, Yv, "Y", Y);
     if (st != N4M_OK) return st;
     if (X.rows != Y.rows || Y.cols != 1 || X.cols < 2 || X.rows < 2) {
-        ctx.set_error("auswahl selection needs at least two rows and columns and one response");
+        ctx.set_error("Mean fold MSE selection needs at least two rows and columns and one response");
         return N4M_ERR_SHAPE_MISMATCH;
     }
     return N4M_OK;
@@ -69,7 +69,7 @@ n4m_status_t fit_pls(Context& ctx, const Matrix& X, const Matrix& Y, PlsOptions 
     const auto components = std::min(options.components, X.cols);
     if (components < 1 || components >= X.rows ||
         components > std::numeric_limits<std::int32_t>::max()) {
-        ctx.set_error("auswahl PLS needs fewer components than calibration rows");
+        ctx.set_error("Mean fold MSE PLS needs fewer components than calibration rows");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     Config cfg;
@@ -86,7 +86,7 @@ n4m_status_t fit_pls(Context& ctx, const Matrix& X, const Matrix& Y, PlsOptions 
 n4m_status_t cross_validate(Context& ctx, const Matrix& X, const Matrix& Y, PlsOptions options,
                             double& mse) {
     if (options.folds < 2 || options.folds > X.rows) {
-        ctx.set_error("auswahl CV needs n_folds in [2, n_samples]");
+        ctx.set_error("Mean fold MSE CV needs n_folds in [2, n_samples]");
         return N4M_ERR_INVALID_ARGUMENT;
     }
     // sklearn's unshuffled KFold gives the first n % k folds one extra row.
@@ -122,4 +122,4 @@ n4m_status_t cross_validate(Context& ctx, const Matrix& X, const Matrix& Y, PlsO
     return N4M_OK;
 }
 
-}  // namespace n4m::core::auswahl
+}  // namespace n4m::core::mse_cv

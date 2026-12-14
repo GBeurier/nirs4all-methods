@@ -1778,8 +1778,8 @@ n4m_bve <- function(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_cars <- function(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, profile = "libpls", top_k = 0L, scale = TRUE, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L) {
-  .n4m_estimator("selection.cars", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, n_runs = n_runs, lv_rule = lv_rule, cv_order = cv_order, seed = seed, profile = profile, top_k = top_k, scale = scale, n_sample_runs = n_sample_runs, n_cars_runs = n_cars_runs, fit_samples_ratio = fit_samples_ratio, max_iter = max_iter, n_monte_carlo = n_monte_carlo))
+n4m_cars <- function(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, procedure = "single_chain", top_k = 0L, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L, preset = "none") {
+  .n4m_estimator("selection.cars", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, n_runs = n_runs, lv_rule = lv_rule, cv_order = cv_order, seed = seed, procedure = procedure, top_k = top_k, n_sample_runs = n_sample_runs, n_cars_runs = n_cars_runs, fit_samples_ratio = fit_samples_ratio, max_iter = max_iter, n_monte_carlo = n_monte_carlo, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1820,8 +1820,8 @@ n4m_ipw <- function(n_components = 10L, n_iterations = 10L, threshold = 0.01, sc
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_irf <- function(n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L, profile = "libpls", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 5L, scale = TRUE, n_intervals_to_select = 1L) {
-  .n4m_estimator("selection.irf", c("selector"), list(n_components = n_components, pretreatment = pretreatment, n_iterations = n_iterations, window_size = window_size, initial_intervals = initial_intervals, seed = seed, profile = profile, variance_factor = variance_factor, subset_expansion_factor = subset_expansion_factor, acceptance_factor = acceptance_factor, cv = cv, scale = scale, n_intervals_to_select = n_intervals_to_select))
+n4m_irf <- function(n_components = 10L, pretreatment = "center", n_iterations = 1000L, window_size = 10L, initial_intervals = 20L, seed = 0L, procedure = "rmsecv_chain", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 10L, interval_output = "best_prefix_union", n_intervals_to_select = 1L, preset = "none") {
+  .n4m_estimator("selection.irf", c("selector"), list(n_components = n_components, pretreatment = pretreatment, n_iterations = n_iterations, window_size = window_size, initial_intervals = initial_intervals, seed = seed, procedure = procedure, variance_factor = variance_factor, subset_expansion_factor = subset_expansion_factor, acceptance_factor = acceptance_factor, cv = cv, interval_output = interval_output, n_intervals_to_select = n_intervals_to_select, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1838,8 +1838,8 @@ n4m_pso <- function(n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_random_frog <- function(top_k = NULL, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, seed = 0L, profile = "libpls", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 5L, scale = TRUE, legacy_coefficient_order = FALSE) {
-  .n4m_estimator("selection.random_frog", c("selector"), list(top_k = top_k, n_components = n_components, pretreatment = pretreatment, n_iterations = n_iterations, initial_size = initial_size, seed = seed, profile = profile, variance_factor = variance_factor, subset_expansion_factor = subset_expansion_factor, acceptance_factor = acceptance_factor, cv = cv, scale = scale, legacy_coefficient_order = legacy_coefficient_order))
+n4m_random_frog <- function(top_k = NULL, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, seed = 0L, procedure = "rmsecv_chain", variance_factor = 0.3, subset_expansion_factor = 3L, acceptance_factor = 0.1, cv = 3L, legacy_coefficient_order = FALSE, preset = "none") {
+  .n4m_estimator("selection.random_frog", c("selector"), list(top_k = top_k, n_components = n_components, pretreatment = pretreatment, n_iterations = n_iterations, initial_size = initial_size, seed = seed, procedure = procedure, variance_factor = variance_factor, subset_expansion_factor = subset_expansion_factor, acceptance_factor = acceptance_factor, cv = cv, legacy_coefficient_order = legacy_coefficient_order, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1922,8 +1922,8 @@ n4m_vip_spa <- function(n_components = 2L, vip_threshold = 1.0, validation_fold 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_vissa <- function(n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L, profile = "libpls", top_k = 0L, scale = TRUE, max_iter = 100L) {
-  .n4m_estimator("selection.vissa", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, n_submodels = n_submodels, ratio = ratio, seed = seed, profile = profile, top_k = top_k, scale = scale, max_iter = max_iter))
+n4m_vissa <- function(n_components = 10L, n_folds = 5L, pretreatment = "center", n_submodels = 5000L, ratio = 0.05, seed = 0L, procedure = "nested_shrinking_rounds", top_k = 0L, max_iter = 100L, preset = "none") {
+  .n4m_estimator("selection.vissa", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, n_submodels = n_submodels, ratio = ratio, seed = seed, procedure = procedure, top_k = top_k, max_iter = max_iter, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

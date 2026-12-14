@@ -50,7 +50,7 @@ def run_auswahl(method: str, x: np.ndarray, y: np.ndarray, params: dict) -> runt
     opts = {
         "n_components": params["n_components"],
         "n_cv_folds": params.get("cv", params.get("n_folds", 5)),
-        "scale": params.get("scale", True),
+        "scale": params.get("scale", params.get("pretreatment", "autoscaling") == "autoscaling"),
         "n_features_to_select": params.get("top_k") or None,
     }
     if method not in {"spa", "vip_spa"}:

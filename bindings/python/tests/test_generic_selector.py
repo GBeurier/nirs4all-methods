@@ -153,7 +153,7 @@ def test_portable_names_resolve_to_catalog_roles(samples):
     ("selection.spa", {"profile": "auswahl_0_9", "elimination": False}, "elimination"),
     ("selection.vip_spa", {"cv": 3}, "cv"),
     ("selection.vip_spa", {"profile": "auswahl_0_9", "vip_threshold": 0.5}, "vip_threshold"),
-    ("selection.cars", {"profile": "carsalgo_0_5", "scale": False}, "scale"),
+    ("selection.cars", {"procedure": "replicate_path", "pretreatment": "autoscaling"}, "pretreatment"),
 ])
 def test_catalog_profile_rejects_explicit_nondefault_inactive_params(method, params, inactive, samples):
     from n4m import roles
@@ -161,8 +161,7 @@ def test_catalog_profile_rejects_explicit_nondefault_inactive_params(method, par
 
     profile = next(p["active_when"] for m in roles.manifest()["methods"] if m["method_id"] == method
                    for p in m["params"] if p["name"] == inactive)
-    assert profile["parameter"] == "profile"
-    assert params.get("profile") not in profile["values"]
+    assert params.get(profile["parameter"]) not in profile["values"]
     with pytest.raises(N4MError, match=rf"'{inactive}' is inactive"):
         Selector(method, method_params=params).fit(*samples)
 
@@ -286,3 +285,12 @@ cat(as.character(jsonlite::toJSON(output, auto_unbox = TRUE, digits = 17L)))
             atol=0,
             err_msg=f"R/Python heldout projection differs for {method}",
         )
+
+
+@pytest.mark.parametrize("options", [{"procedure": "mse_chain"}, {"interval_output": "greedy_disjoint"}])
+def test_irf_refuses_mismatched_interval_rule(options, samples):
+    from n4m import roles
+    from n4m._errors import N4MError
+
+    with pytest.raises(N4MError, match="IRF requires best_prefix_union"):
+        roles.method_class("selection.irf")(**options).fit(*samples)

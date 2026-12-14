@@ -9,7 +9,7 @@ abi_symbols:
   - "n4m_feature_selection_cars_select"
 tu:
   - "cpp/src/core/cars_selection.cpp"
-  - "cpp/src/core/auswahl_selection.cpp"
+  - "cpp/src/core/mse_cv_selection.cpp"
 headers:
   - "cpp/include/n4m/feature_selection.h"
 carry_along_tu:
@@ -70,9 +70,9 @@ publications:
 notes: |
   Exact libPLS carspls: EDF schedule, randperm Monte Carlo sampling, ARS by randsample with replacement, libPLS plscv fold layout (cv_order), one-SD or minimum LV rule, center/autoscaling pretreatment.
 
-  profile=auswahl_0_9 follows auswahl 0.9.0 CARS. Draw independent integer run seeds in [0, 1000000]. Each run samples floor(n × fit_samples_ratio) distinct rows per step, assigns inactive wavelengths zero PLS coefficient weight, and truncates an exponentially decaying budget to an integer, floored at top_k. Draw a top_k weighted base without replacement, add the rest of the budget with replacement, and deduplicate. Stop the run when it reaches top_k. Select the first smallest CV MSE among final per-run supports. Feature importance is the fraction of these supports that contain each variable. Use top_k (zero takes half), n_cars_runs, n_sample_runs, fit_samples_ratio, n_components, n_folds and scale. The libPLS route takes n_runs, lv_rule, cv_order and pretreatment.
+  preset=auswahl_0_9 follows auswahl 0.9.0 CARS. Draw independent integer run seeds in [0, 1000000]. Each run samples floor(n × fit_samples_ratio) distinct rows per step, assigns inactive wavelengths zero PLS coefficient weight, and truncates an exponentially decaying budget to an integer, floored at top_k. Draw a top_k weighted base without replacement, add the rest of the budget with replacement, and deduplicate. Stop the run when it reaches top_k. Select the first smallest CV MSE among final per-run supports. Feature importance is the fraction of these supports that contain each variable. Use top_k (zero takes half), n_cars_runs, n_sample_runs, fit_samples_ratio, n_components, n_folds and pretreatment. The libPLS route takes n_runs, lv_rule, cv_order and pretreatment.
 
-  profile=carsalgo_0_5 follows carsAlgo 0.5.0 fit.CARSAlgorithm. At iteration t, starting at zero, the budget is ceil((p / 4) × exp(−t / 2)); stop when it is below two or no run succeeds. Each iteration runs N calibrations of size min(n, max(10, floor(0.8 n))). Fit centered, unscaled kernel PLS with components capped by min(n_cal − 1, active width, max_components). Sample distinct variables proportionally to absolute coefficients (uniform fallback for all-zero or nonfinite weights). Repeated fold labels are randomly permuted with at most floor(n/2) folds, reseeded per iteration and run. Skip unusable folds and pool squared errors over scored rows. The first minimum-RMSECV subset advances the path and the first global minimum is sorted for output. Use max_iter, n_monte_carlo, n_folds, n_components and seed. The seed selects a deterministic native stream; inject the recorded R samples for package replay.
+  preset=carsalgo_0_5 follows carsAlgo 0.5.0 fit.CARSAlgorithm. At iteration t, starting at zero, the budget is ceil((p / 4) × exp(−t / 2)); stop when it is below two or no run succeeds. Each iteration runs N calibrations of size min(n, max(10, floor(0.8 n))). Fit centered, unscaled kernel PLS with components capped by min(n_cal − 1, active width, max_components). Sample distinct variables proportionally to absolute coefficients (uniform fallback for all-zero or nonfinite weights). Repeated fold labels are randomly permuted with at most floor(n/2) folds, reseeded per iteration and run. Skip unusable folds and pool squared errors over scored rows. The first minimum-RMSECV subset advances the path and the first global minimum is sorted for output. Use max_iter, n_monte_carlo, n_folds, n_components and seed. The seed selects a deterministic native stream; inject the recorded R samples for package replay.
 
   Primary reference is libPLS 1.95 carspls (originalVersion 1) in GNU Octave. enpls 6.1.1 enpls.fs is an ensemble-importance selector.
 c_surface:
@@ -97,29 +97,29 @@ estimator:
       min: 2
     - name: "pretreatment"
       active_when:
-        parameter: "profile"
-        values: "[libpls]"
+        parameter: "procedure"
+        values: "[single_chain, independent_fixed_size_chains]"
       type: "enum"
       default: "center"
       choices: "[center, autoscaling]"
     - name: "n_runs"
       active_when:
-        parameter: "profile"
-        values: "[libpls]"
+        parameter: "procedure"
+        values: "[single_chain]"
       type: "int"
       default: 50
       min: 2
     - name: "lv_rule"
       active_when:
-        parameter: "profile"
-        values: "[libpls]"
+        parameter: "procedure"
+        values: "[single_chain]"
       type: "enum"
       default: "one_sd"
       choices: "[one_sd, minimum]"
     - name: "cv_order"
       active_when:
-        parameter: "profile"
-        values: "[libpls]"
+        parameter: "procedure"
+        values: "[single_chain]"
       type: "enum"
       default: "sorted"
       choices: "[sorted, random, original]"
@@ -127,46 +127,39 @@ estimator:
       type: "int"
       default: 0
       min: 0
-    - name: "profile"
+    - name: "procedure"
       type: "enum"
-      default: "libpls"
-      choices: "[libpls, auswahl_0_9, carsalgo_0_5]"
+      choices: "[single_chain, independent_fixed_size_chains, replicate_path]"
+      default: "single_chain"
       elided: true
     - name: "top_k"
       active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
+        parameter: "procedure"
+        values: "[independent_fixed_size_chains]"
       type: "int"
       default: 0
       min: 0
       elided: true
-    - name: "scale"
-      active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
-      type: "bool"
-      default: true
-      elided: true
     - name: "n_sample_runs"
       active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
+        parameter: "procedure"
+        values: "[independent_fixed_size_chains]"
       type: "int"
       default: 100
       min: 2
       elided: true
     - name: "n_cars_runs"
       active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
+        parameter: "procedure"
+        values: "[independent_fixed_size_chains]"
       type: "int"
       default: 20
       min: 1
       elided: true
     - name: "fit_samples_ratio"
       active_when:
-        parameter: "profile"
-        values: "[auswahl_0_9]"
+        parameter: "procedure"
+        values: "[independent_fixed_size_chains]"
       type: "double"
       default: 0.9
       min: 0
@@ -174,20 +167,29 @@ estimator:
       elided: true
     - name: "max_iter"
       active_when:
-        parameter: "profile"
-        values: "[carsalgo_0_5]"
+        parameter: "procedure"
+        values: "[replicate_path]"
       type: "int"
       default: 100
       min: 1
       elided: true
     - name: "n_monte_carlo"
       active_when:
-        parameter: "profile"
-        values: "[carsalgo_0_5]"
+        parameter: "procedure"
+        values: "[replicate_path]"
       type: "int"
       default: 50
       min: 1
       elided: true
+  presets:
+    - id: "auswahl_0_9"
+      reference: "auswahl 0.9.0 CARS"
+      fixed: "[procedure=independent_fixed_size_chains]"
+      defaults: "[pretreatment=autoscaling]"
+    - id: "carsalgo_0_5"
+      reference: "carsAlgo 0.5.0 fit.CARSAlgorithm"
+      fixed: "[procedure=replicate_path]"
+      defaults: "[]"
 fq_name: "n4m.feature_selection.wrapper.cars"
 leaf: "cars"
 legacy_ids:
