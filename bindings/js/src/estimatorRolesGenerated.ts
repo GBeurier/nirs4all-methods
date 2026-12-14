@@ -5452,8 +5452,10 @@ export interface NorrisWilliamsParams {
     derivative_order?: number;
     /** Default 1. */
     delta?: number;
-    /** Default "native". */
-    profile?: "native" | "chemotools" | "prospectr";
+    /** Default "centered_gap". */
+    formulation?: "smooth_then_difference" | "fused_gap_stencil" | "separated_segments" | "centered_gap";
+    /** Default "none". */
+    preset?: "none" | "chemotools" | "prospectr" | "nirs4all_0_9_1";
 }
 
 /** Native `preprocessing.derivatives.norris_williams` (transformer). */
@@ -5464,7 +5466,8 @@ export class NorrisWilliams extends NativeEstimator implements Transformer {
         gap: "int",
         derivative_order: "int",
         delta: "double",
-        profile: "enum",
+        formulation: "enum",
+        preset: "enum",
     } as const;
 
     constructor(params: NorrisWilliamsParams = {}) {

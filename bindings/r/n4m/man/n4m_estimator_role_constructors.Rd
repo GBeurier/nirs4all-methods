@@ -411,7 +411,7 @@ n4m_saps(n_components = 5L, score_weight = 1.0, fit_intercept = TRUE, ridge = 0.
 n4m_snip(max_half_window = 20L)
 n4m_derivate(order = 1L, delta = 1.0)
 n4m_first_derivative(delta = 1.0, edge_order = 2L)
-n4m_norris_williams(segment = 5L, gap = 5L, derivative_order = 1L, delta = 1.0, profile = "native")
+n4m_norris_williams(segment = 5L, gap = 5L, derivative_order = 1L, delta = 1.0, formulation = "centered_gap", preset = "none")
 n4m_savitzky_golay(window_length = 5L, polyorder = 2L, deriv = 0L, delta = 1.0, mode = "mirror", cval = 0.0)
 n4m_second_derivative(delta = 1.0, edge_order = 2L)
 n4m_flexible_pca(n_components = 5.0)
@@ -650,6 +650,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{filters}{Native parameter (int); defaults come from the n4m manifest.}
 \item{fit_intercept}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{fit_samples_ratio}{Native parameter (double); defaults come from the n4m manifest.}
+\item{formulation}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{free_water_fraction}{Native parameter (double); defaults come from the n4m manifest.}
 \item{full_path}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{fusion_lambda}{Native parameter (double); defaults come from the n4m manifest.}

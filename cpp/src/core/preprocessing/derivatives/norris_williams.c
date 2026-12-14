@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
 /*
- * NorrisWilliams reference implementation.  See norris_williams.h for the
- * algorithm summary.  Boundary handling uses edge replication (clamp to the
+ * NorrisWilliams formulations. The direct C API reproduces nirs4all 0.9.1
+ * and uses edge replication (clamp to the
  * first / last sample) on both the smoothing and the gap-difference passes,
  * matching `np.pad(..., mode="edge")` used by the Python reference.
  */
@@ -13,7 +13,44 @@
 
 #include "core/common/padding.h"
 
-n4m_status_t n4m_pp_norris_williams_prospectr(
+/* Yang, Pan & Zhang (2019), section 2.3, equations 1-4. At least one
+ * neighbour at distance gap must exist for every output position. */
+static void centered_difference(const double* x, double* y, int64_t n, int32_t gap, double delta) {
+    for (int64_t j = 0; j < n; ++j) {
+        const int64_t left = j < gap ? j : j - gap;
+        const int64_t right = j >= n - gap ? j : j + gap;
+        y[j] = (x[right] - x[left]) / ((right - left) * delta);
+    }
+}
+
+n4m_status_t n4m_pp_norris_williams_centered(
+    int32_t segment, int32_t gap, int32_t order, double delta,
+    const double* X, int64_t rows, int64_t cols, double* out) {
+    if (gap > cols / 2) return N4M_ERR_SHAPE_MISMATCH;
+    double* smooth = (double*)malloc((size_t)cols * sizeof(double));
+    if (smooth == NULL) return N4M_ERR_OUT_OF_MEMORY;
+    const int64_t half = segment / 2;
+    for (int64_t i = 0; i < rows; ++i) {
+        const double* row = X + i * cols;
+        double* result = out + i * cols;
+        for (int64_t j = 0; j < cols; ++j) {
+            const int64_t start = j < half ? 0 : j - half;
+            const int64_t end = j >= cols - half ? cols : j + half + 1;
+            double sum = 0.0;
+            for (int64_t k = start; k < end; ++k) sum += row[k];
+            smooth[j] = sum / (double)(end - start);
+        }
+        centered_difference(smooth, result, cols, gap, delta);
+        if (order == 2) {
+            centered_difference(result, smooth, cols, gap, delta);
+            memcpy(result, smooth, (size_t)cols * sizeof(double));
+        }
+    }
+    free(smooth);
+    return N4M_OK;
+}
+
+n4m_status_t n4m_pp_norris_williams_separated(
     int32_t segment, int32_t gap, int32_t order, double delta,
     const double* X, int64_t rows, int64_t cols, double* out) {
     const int64_t spacing = (int64_t)segment + gap;
@@ -39,7 +76,7 @@ n4m_status_t n4m_pp_norris_williams_prospectr(
     return N4M_OK;
 }
 
-n4m_status_t n4m_pp_norris_williams_chemotools(
+n4m_status_t n4m_pp_norris_williams_fused(
     int32_t segment, int32_t gap, int32_t order, double delta,
     const double* X, int64_t rows, int64_t cols, double* out) {
     const int64_t length = (int64_t)segment + gap - 1;

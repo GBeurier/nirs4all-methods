@@ -1442,8 +1442,8 @@ n4m_first_derivative <- function(delta = 1.0, edge_order = 2L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_norris_williams <- function(segment = 5L, gap = 5L, derivative_order = 1L, delta = 1.0, profile = "native") {
-  .n4m_estimator("preprocessing.derivatives.norris_williams", c("transformer"), list(segment = segment, gap = gap, derivative_order = derivative_order, delta = delta, profile = profile))
+n4m_norris_williams <- function(segment = 5L, gap = 5L, derivative_order = 1L, delta = 1.0, formulation = "centered_gap", preset = "none") {
+  .n4m_estimator("preprocessing.derivatives.norris_williams", c("transformer"), list(segment = segment, gap = gap, derivative_order = derivative_order, delta = delta, formulation = formulation, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

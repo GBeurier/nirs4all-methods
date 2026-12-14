@@ -37,7 +37,7 @@ parity:
       operation: "transform"
       kind: "independent_reference"
       reference: "chemotools.derivative.NorrisWilliams c7a53094c3b4ec789e3e4985c5bea95870426298 (Python)."
-      scenario: "profile=chemotools, nearest edges: (segment, gap, derivative_order) = (3, 5, 1) and (5, 7, 2), on three widths each. Segment one is outside the measured chemotools domain. Physical spacing is a unit conversion after the dedicated stencil."
+      scenario: "preset=chemotools, nearest edges: (segment, gap, derivative_order) = (3, 5, 1) and (5, 7, 2), on three widths each. Segment one is outside the measured chemotools domain. Physical spacing is a unit conversion after the dedicated stencil."
       output: "Full row width after nearest-edge convolution."
       metric: "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 1.04551e-11."
       test: "benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile"
@@ -49,6 +49,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications:
+  - "Yang, Y., Pan, T. & Zhang, J. (2019). Global Optimization of Norris Derivative Filtering with Application for Near-Infrared Analysis of Serum Urea Nitrogen. Section 2.3. https://doi.org/10.4236/ajac.2019.105013"
   - "Rinnan, Å., van den Berg, F. & Engelsen, S. B. (2009). Review of the most common pre-processing techniques for near-infrared spectra. TrAC Trends in Analytical Chemistry 28(10), 1201–1222. https://doi.org/10.1016/j.trac.2009.07.007"
 notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
@@ -79,11 +80,24 @@ estimator:
     - name: "delta"
       type: "double"
       default: 1.0
-    - name: "profile"
+    - name: "formulation"
       type: "enum"
-      choices: "[native, chemotools, prospectr]"
-      default: "native"
+      choices: "[smooth_then_difference, fused_gap_stencil, separated_segments, centered_gap]"
+      default: "centered_gap"
       elided: true
+  presets:
+    - id: "chemotools"
+      reference: "chemotools NorrisWilliams c7a5309"
+      fixed: "[formulation=fused_gap_stencil]"
+      defaults: "[]"
+    - id: "prospectr"
+      reference: "prospectr 0.2.8 gapDer"
+      fixed: "[formulation=separated_segments]"
+      defaults: "[]"
+    - id: "nirs4all_0_9_1"
+      reference: "nirs4all 0.9.1 NorrisWilliams (norris_williams_v1 fixture)"
+      fixed: "[formulation=smooth_then_difference]"
+      defaults: "[]"
 fq_name: "n4m.transform.smoothing.norris_williams"
 leaf: "norris_williams"
 legacy_ids:

@@ -541,22 +541,25 @@ preprocessing.derivatives.norris_williams:
     Use for evenly spaced spectra whose derivatives need noise suppression. Large windows or gaps smooth
     narrow bands, and differences can still amplify residual noise.
   principle: >-
-    Smooth with a centred, odd-width moving mean using endpoint replication. Take a symmetric difference
-    between the smoothed values. Order two repeats both stages, and the original number of channels is
-    retained.
+    Average the available channels in each centred window once. Differentiate the result
+    once or twice using centred differences in the interior and one-sided differences at the edges.
   mathematics: >-
-    For smoothed intensities $m_j$, gap $g$ in channels and channel spacing $\delta$, the derivative at
-    $j$ is $(m_{j+g}-m_{j-g})/(2g\delta)$, with the index clipped at each endpoint.
+    For smoothed intensities $m_j$, gap $g$ and spacing $\delta$, use
+    $(m_{j+g}-m_{j-g})/(2g\delta)$ in the interior. At the left edge use
+    $(m_{j+g}-m_j)/(g\delta)$ and at the right edge use the backward difference.
   quantitative: true
   parameters:
-    profile: Choose the native derivative, chemotools repeated nearest-edge derivatives or the
-      trimmed prospectr differences.
+    formulation: The default `centered_gap` follows Yang, Pan and Zhang (2019, §2.3, doi 10.4236/ajac.2019.105013) and requires at least twice the gap in channels. The alternatives use repeated smoothing with replicated edges, a fused stencil or valid segment differences.
+    preset: >-
+      `preset="chemotools"` sets `formulation=fused_gap_stencil` (chemotools c7a5309).
+      `preset="prospectr"` sets `formulation=separated_segments` (prospectr 0.2.8).
+      `preset="nirs4all_0_9_1"` sets `formulation=smooth_then_difference` (nirs4all 0.9.1).
     delta: Spacing between adjacent spectral channels in axis units.
-    derivative_order: Number of smoothing and differentiation passes.
-    segment: Number of channels spanned by the moving average before differentiation.
-    gap: Distance in channels from the centre to either smoothed sample in a symmetric difference.
+    derivative_order: First or second derivative.
+    segment: Odd number of channels in the moving mean.
+    gap: Half-distance in channels for centred differences and repeated smoothing, odd point span for the fused stencil, or channels between separated segments.
   reference_notes: >-
-    The primary is chemotools NorrisWilliams at revision c7a53094c3b4ec789e3e4985c5bea95870426298. profile=chemotools, nearest edges: (segment, gap, derivative_order) = (3, 5, 1) and (5, 7, 2), on three widths each. Segment one is outside the measured chemotools domain. Physical spacing is a unit conversion after the dedicated stencil.
+    The primary is chemotools NorrisWilliams at revision c7a53094c3b4ec789e3e4985c5bea95870426298. preset=chemotools, nearest edges: (segment, gap, derivative_order) = (3, 5, 1) and (5, 7, 2), on three widths each. Segment one is outside the measured chemotools domain. Physical spacing is a unit conversion after the dedicated stencil.
   validation: >-
     Campaign cubic, boundary impulse and spectra at three widths. First and second derivatives.
     6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and

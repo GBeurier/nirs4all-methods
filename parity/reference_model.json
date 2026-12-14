@@ -3582,8 +3582,8 @@
     "version": "c7a53094c3b4ec789e3e4985c5bea95870426298",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "profile=chemotools, nearest edges: (segment, gap, derivative_order) = (3, 5, 1) and (5, 7, 2), on three widths each. Segment one is outside the measured chemotools domain. Physical spacing is a unit conversion after the dedicated stencil.",
-    "provenance": "profile=chemotools; segment=window_length; gap=gap_size; derivative_order=deriv; delta converts channel differences to physical units. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 1.04551e-11."
+    "domain": "preset=chemotools, nearest edges: (segment, gap, derivative_order) = (3, 5, 1) and (5, 7, 2), on three widths each. Segment one is outside the measured chemotools domain. Physical spacing is a unit conversion after the dedicated stencil.",
+    "provenance": "preset=chemotools; segment=window_length; gap=gap_size; derivative_order=deriv; delta converts channel differences to physical units. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 1.04551e-11."
    },
    "secondaries": [
     {
@@ -3597,7 +3597,7 @@
      "draws": "deterministic",
      "domain": "Trimmed finite differences of nonoverlapping boxcar averages, with matching odd gap and segment.",
      "native_compatibility": {
-      "profile": "prospectr"
+      "preset": "prospectr"
      },
      "note": "9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 2.39061e-12."
     }

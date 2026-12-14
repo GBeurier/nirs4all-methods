@@ -372,7 +372,7 @@ def spectral_profiles() -> Iterator[Profile]:
             elif leaf == "norris_williams":
                 trimmed = {
                     **case.params,
-                    "profile": "prospectr",
+                    "preset": "prospectr",
                     "gap": 2 * case.params["gap"] - 1,
                 }
                 reference = partial(
@@ -400,7 +400,7 @@ def spectral_profiles() -> Iterator[Profile]:
                     continue
                 params = {
                     **case.params,
-                    "profile": "chemotools",
+                    "preset": "chemotools",
                     "gap": 2 * case.params["gap"] + 1,
                 }
                 yield Profile(

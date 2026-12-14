@@ -480,10 +480,10 @@
    "nature": "algorithmic-choice",
    "announced": false,
    "announcement": "The class documentation lists window_length, gap_size, deriv and edge modes. The source defines the denominator and fused second-order stencil. https://github.com/paucablop/chemotools/blob/c7a53094c3b4ec789e3e4985c5bea95870426298/chemotools/derivative/_norris_william.py",
-   "paper_rule": "The native profile applies a moving average and a centered gap difference per derivative order.",
+   "paper_rule": "Yang et al. (2019) smooth once, then take one or two gap differences.",
    "implemented_rule": "Chemotools fuses the moving average with a one-pass first- or second-order stencil and divides by gap_size.",
    "native_compatibility": {
-    "profile": "chemotools"
+    "preset": "chemotools"
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 1.04551e-11.",
@@ -505,10 +505,10 @@
    "nature": "algorithmic-choice",
    "announced": true,
    "announcement": "The gapDer help describes separated averaging segments and its output corresponds to valid convolution. https://rdrr.io/cran/prospectr/man/gapDer.html",
-   "paper_rule": "The native profile preserves wavelength count using nearest-edge extension.",
+   "paper_rule": "Yang et al. (2019) retain the full width with one-sided differences at the edges.",
    "implemented_rule": "prospectr uses separated smoothing segments with finite-difference weights, returning only positions with complete support.",
    "native_compatibility": {
-    "profile": "prospectr"
+    "preset": "prospectr"
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 2.39061e-12.",

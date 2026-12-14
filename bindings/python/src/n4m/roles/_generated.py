@@ -4744,13 +4744,21 @@ class NorrisWilliams(NativeTransformer):
         "gap": "int",
         "derivative_order": "int",
         "delta": "double",
-        "profile": "enum",
+        "formulation": "enum",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "native",
+        "formulation": (
+            "smooth_then_difference",
+            "fused_gap_stencil",
+            "separated_segments",
+            "centered_gap",
+        ),
+        "preset": (
+            "none",
             "chemotools",
             "prospectr",
+            "nirs4all_0_9_1",
         ),
     }
 
@@ -4761,13 +4769,15 @@ class NorrisWilliams(NativeTransformer):
         gap=5,
         derivative_order=1,
         delta=1,
-        profile="native",
+        formulation="centered_gap",
+        preset="none",
     ) -> None:
         self.segment = segment
         self.gap = gap
         self.derivative_order = derivative_order
         self.delta = delta
-        self.profile = profile
+        self.formulation = formulation
+        self.preset = preset
 
 
 class SavitzkyGolay(NativeTransformer):

@@ -391,7 +391,7 @@ std::unique_ptr<Adapter> make_tr_norris_williams(const MethodSpec&) {
         n4m_pp_norris_williams_handle_t* native = nullptr;
         std::int32_t segment, gap, order;
         double delta;
-        std::int64_t profile;
+        std::int64_t formulation;
         ~NorrisWilliams() {
             n4m_transform_norris_williams_destroy(native);
         }
@@ -402,11 +402,12 @@ std::unique_ptr<Adapter> make_tr_norris_williams(const MethodSpec&) {
              const auto gap = i32(p.get_int("gap"));
              const auto order = i32(p.get_int("derivative_order"));
              const double delta = p.get_double("delta");
-             const auto profile = p.get_int("profile");
+             const auto formulation = p.get_int("formulation");
              auto owned = std::unique_ptr<NorrisWilliams>(
-                 new NorrisWilliams{nullptr, segment, gap, order, delta, profile});
-             if (profile != 0) {
-                 if ((profile == 1 && segment < 3) || segment % 2 == 0 || gap % 2 == 0 || order < 1 ||
+                 new NorrisWilliams{nullptr, segment, gap, order, delta, formulation});
+             if (formulation != 0) {
+                 if ((formulation == 1 && segment < 3) || segment % 2 == 0 ||
+                     (formulation != 3 && gap % 2 == 0) || order < 1 ||
                      !(std::isfinite(delta) && delta != 0.0)) {
                      return N4M_ERR_INVALID_ARGUMENT;
                  }
@@ -420,8 +421,9 @@ std::unique_ptr<Adapter> make_tr_norris_williams(const MethodSpec&) {
          },
          [](const NorrisWilliams* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
              if (h->native) return n4m_transform_norris_williams_transform(h->native, x, out);
-             const auto apply = h->profile == 2 ? n4m_pp_norris_williams_prospectr
-                                               : n4m_pp_norris_williams_chemotools;
+             const auto apply = h->formulation == 3   ? n4m_pp_norris_williams_centered
+                                : h->formulation == 2 ? n4m_pp_norris_williams_separated
+                                                      : n4m_pp_norris_williams_fused;
              return apply(
                  h->segment, h->gap, h->order, h->delta,
                  static_cast<const double*>(x.data), x.rows, x.cols, static_cast<double*>(out.data));
@@ -429,7 +431,9 @@ std::unique_ptr<Adapter> make_tr_norris_williams(const MethodSpec&) {
          [](NorrisWilliams* h) { delete h; },
          [](const NorrisWilliams* h, std::int64_t width, std::int64_t* out) {
              const auto segment = static_cast<std::int64_t>(h->segment);
-             *out = h->profile == 2 ? width - h->order * (segment + h->gap) - segment + 1 : width;
+             if (h->formulation == 3 && h->gap > width / 2)
+                 return N4M_ERR_SHAPE_MISMATCH;
+             *out = h->formulation == 2 ? width - h->order * (segment + h->gap) - segment + 1 : width;
              return *out > 0 ? N4M_OK : N4M_ERR_SHAPE_MISMATCH;
          }}), kAffineAligned);
 }

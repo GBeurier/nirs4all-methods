@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- `preprocessing.derivatives.norris_williams` replaces `profile` with
+  `formulation`. The default smooths once over available samples and uses
+  one-sided differences at the edges (Yang et al., 2019). It requires at
+  least `2 * gap` channels. The `chemotools` and `prospectr` presets reproduce
+  the former reference profiles bit for bit. The direct C transform and
+  `preset="nirs4all_0_9_1"` follow the nirs4all 0.9.1 fixture.
+
 - `preprocessing.wavelets.wavelet_denoise` replaces `profile` with
   `mad_divisor` and `exclude_zero_details`. With symmetric extension,
   `preset="skimage"` reproduces the former soft-threshold fixtures bit

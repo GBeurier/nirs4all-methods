@@ -3,7 +3,7 @@
  * Internal C engine for the NorrisWilliams operator. Public C ABI lives
  * in n4m.h (§10, Phase 4).
  *
- * Algorithm (matches nirs4all.operators.transforms.norris_williams):
+ * Direct C API algorithm (nirs4all 0.9.1 NorrisWilliams):
  *
  *   for _ in range(derivative_order):
  *       X = segment_smooth(X, segment)         # centred moving average
@@ -36,11 +36,15 @@ n4m_pp_norris_williams_state_new(int32_t segment, int32_t gap,
 void n4m_pp_norris_williams_state_free(
     n4m_pp_norris_williams_state_t* state);
 
-n4m_status_t n4m_pp_norris_williams_chemotools(
+n4m_status_t n4m_pp_norris_williams_centered(
+    int32_t segment, int32_t gap, int32_t order, double delta,
+    const double* X, int64_t rows, int64_t cols, double* out);
+
+n4m_status_t n4m_pp_norris_williams_fused(
     int32_t segment, int32_t gap, int32_t derivative_order, double delta,
     const double* X, int64_t rows, int64_t cols, double* out);
 
-n4m_status_t n4m_pp_norris_williams_prospectr(
+n4m_status_t n4m_pp_norris_williams_separated(
     int32_t segment, int32_t gap, int32_t derivative_order, double delta,
     const double* X, int64_t rows, int64_t cols, double* out);
 

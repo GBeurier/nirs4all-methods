@@ -701,6 +701,26 @@ def test_second_derivative_numpy(filter_spectra, edge_order, delta, check):
     check(model.fit_transform(x), expected)
 
 
+def test_norris_williams_requires_a_neighbour_at_each_channel():
+    from n4m import N4MError
+
+    with pytest.raises(N4MError, match="SHAPE_MISMATCH"):
+        roles.NorrisWilliams().fit_transform(np.ones((1, 7)))
+
+
+@pytest.mark.parametrize("order", [1, 2])
+def test_norris_williams_centered_gap(order):
+    x = np.arange(21.0)[None, :] ** 2
+    means = np.array([x[0, max(0, i - 2) : i + 3].mean() for i in range(21)])
+    expected = means.copy()
+    for _ in range(order):
+        # Each residue class is a grid spaced five channels apart.
+        for start in range(5):
+            expected[start::5] = np.gradient(expected[start::5], 5.0)
+    actual = roles.NorrisWilliams(derivative_order=order).fit_transform(x)
+    np.testing.assert_array_equal(actual[0], expected)
+
+
 @pytest.mark.parametrize(
     "segment,gap,derivative_order,delta",
     [(1, 1, 1, 1.0), (3, 2, 1, 0.6), (5, 3, 2, 1.3)],
@@ -715,6 +735,7 @@ def test_norris_williams_scipy(
         averaged = uniform_filter1d(expected, size=segment, axis=1, mode="nearest")
         expected = convolve1d(averaged, weights, axis=1, mode="nearest")
     model = roles.NorrisWilliams(
+        preset="nirs4all_0_9_1",
         segment=segment, gap=gap, derivative_order=derivative_order, delta=delta
     )
     check(
