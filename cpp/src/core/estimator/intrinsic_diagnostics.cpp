@@ -618,8 +618,8 @@ n4m_status_t run_local_density(n4m_context_t* ctx,
             }))
             throw std::invalid_argument("LOF requires complete data; no implicit imputation");
         const bool novelty = params.get_int("mode") == 1;
-        // profile: k_distance (Breunig et al. 2000, default) or fixed_k (scikit-learn).
-        const bool fixed_k = params.get_int("profile") == 1;
+        const bool exactly_k = params.get_int("neighbourhood") == 1;
+        const double offset = params.get_double("density_offset");
         const n4m_matrix_view_t* reference = novelty ? in.X_target : in.X;
         if (!reference || reference->dtype != N4M_DTYPE_F64 || reference->cols != d.p)
             throw std::invalid_argument(
@@ -646,8 +646,8 @@ n4m_status_t run_local_density(n4m_context_t* ctx,
         std::unique_ptr<n4m_lof_t, decltype(&n4m_lof_free)> lof(n4m_lof_new(), n4m_lof_free);
         if (!lof)
             throw std::bad_alloc();
-        auto st = fixed_k ? n4m_lof_fit(lof.get(), x, reference->rows, d.p, k)
-                          : n4m_lof_fit_with_ties(lof.get(), x, reference->rows, d.p, k);
+        auto st = exactly_k ? n4m_lof_fit(lof.get(), x, reference->rows, d.p, k, offset)
+                            : n4m_lof_fit_with_ties(lof.get(), x, reference->rows, d.p, k, offset);
         if (st != N4M_OK)
             throw std::invalid_argument("native LOF fit failed");
         std::vector<double> values(static_cast<std::size_t>(d.n));

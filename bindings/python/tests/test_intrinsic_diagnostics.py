@@ -504,7 +504,7 @@ def test_true_lof_reuses_native_kernel_and_matches_independent_sklearn(
         train if novelty else None,
         mode="novelty" if novelty else "training",
         n_neighbors=7,
-        profile="fixed_k",
+        preset="sklearn",
     )
     expected = (
         -oracle.score_samples(query) if novelty else -oracle.negative_outlier_factor_
@@ -519,9 +519,18 @@ def test_true_lof_reuses_native_kernel_and_matches_independent_sklearn(
     assert out["effective_neighbors"] == 7
     duplicates = np.ones((5, 3))
     duplicate_reference = LocalOutlierFactor(n_neighbors=4).fit(duplicates)
-    repeated = run("local_density", duplicates, profile="fixed_k")
+    repeated = run("local_density", duplicates, preset="sklearn")
     assert_array_equal(values(repeated, "lof"), -duplicate_reference.negative_outlier_factor_)
     assert_array_equal(repeated["lof_status"], [0] * 5)
+    for novelty in (True, False):
+        unregularized = run(
+            "local_density",
+            duplicates,
+            duplicates if novelty else None,
+            mode="novelty" if novelty else "training",
+            neighbourhood="exactly_k",
+        )
+        assert_array_equal(values(unregularized, "lof"), np.ones(5))
 
 
 def test_default_lof_includes_the_entire_distance_tie():
@@ -532,7 +541,7 @@ def test_default_lof_includes_the_entire_distance_tie():
     fitted = run("local_density", grid, n_neighbors=4)
     assert fitted["effective_neighbors"] == 4
     assert_allclose(values(fitted, "lof"), expected, atol=1e-12, rtol=1e-10)
-    explicit = run("local_density", grid, n_neighbors=4, profile="k_distance")
+    explicit = run("local_density", grid, n_neighbors=4, neighbourhood="k_distance")
     assert_array_equal(values(explicit, "lof"), values(fitted, "lof"))
     identical = run("local_density", np.ones((5, 2)))
     assert_array_equal(values(identical, "lof"), np.ones(5))
@@ -572,7 +581,7 @@ def test_default_novelty_lof_uses_the_k_distance_neighbourhood():
     )
     # The centre query has five neighbours: itself and the four edges at the
     # 4-distance 1. A fixed-k neighbourhood keeps four of them.
-    fixed = run("local_density", query, grid, mode="novelty", n_neighbors=4, profile="fixed_k")
+    fixed = run("local_density", query, grid, mode="novelty", n_neighbors=4, preset="sklearn")
     assert not np.allclose(values(out, "lof")[0], values(fixed, "lof")[0], rtol=1e-6)
 
 

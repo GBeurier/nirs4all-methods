@@ -362,7 +362,7 @@ void transpose(const std::vector<double>& A, std::size_t rows,
 // formula `(I - W_Yosc P_Yosc.T) W B_T C^T` is invariant under column-wise
 // sign flips of W, C, and W_Yosc, so the LAPACK-vs-n4m_svd_compact sign
 // difference is benign.
-[[nodiscard]] n4m_status_t omicspls_o2m_coefficients(
+[[nodiscard]] n4m_status_t o2m_coefficients(
     ::n4m::core::Context& ctx,
     const std::vector<double>& X_in, const std::vector<double>& Y_in,
     std::size_t n, std::size_t p, std::size_t q,
@@ -859,7 +859,7 @@ n4m_status_t fit_o2pls(Context& ctx,
         // C API's affine predictions equal to X_new @ G.
         out.x_mean.assign(p, 0.0);
         out.y_mean.assign(q, 0.0);
-        status = omicspls_o2m_coefficients(
+        status = o2m_coefficients(
             ctx, X_buf, Y_buf, n, p, q,
             static_cast<std::size_t>(n_predictive),
             static_cast<std::size_t>(n_x_orthogonal),

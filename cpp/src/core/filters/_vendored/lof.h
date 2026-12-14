@@ -40,21 +40,19 @@ void       n4m_lof_free(n4m_lof_t* lof);
  * (sklearn default min(20, rows - 1)). */
 n4m_status_t n4m_lof_fit(n4m_lof_t* lof,
                           const double* X, int64_t rows, int64_t cols,
-                          int k);
+                          int k, double density_offset);
 
 /* Paper neighbourhoods (Breunig et al. 2000): every neighbour at or within the
- * k-distance, no additive constant; an infinite density over an infinite
+ * k-distance. With zero offset an infinite density over an infinite
  * density gives LOF 1. Training rows exclude themselves; queries scored by
  * n4m_lof_score use the same neighbourhood rule against the training rows. */
 n4m_status_t n4m_lof_fit_with_ties(n4m_lof_t* lof, const double* X,
-                                  int64_t rows, int64_t cols, int k);
+                                  int64_t rows, int64_t cols, int k, double density_offset);
 
 /* Score samples in ``X_new`` against the training neighbourhood, writing
  * LOF_i to ``scores[rows_new]``. Higher = more anomalous (LOF > 1 means a
- * sample is in a region less dense than its neighbours'). The neighbourhood
- * rule is the one of the fit: exactly k neighbours with 1e-10 added to the
- * mean reachability distance after n4m_lof_fit (scikit-learn novelty mode),
- * the k-distance neighbourhood after n4m_lof_fit_with_ties. */
+ * sample is in a region less dense than its neighbours'). The neighbourhood and
+ * density offset are those used during fitting. */
 n4m_status_t n4m_lof_score(const n4m_lof_t* lof,
                             const double* X_new, int64_t rows_new,
                             int64_t cols,

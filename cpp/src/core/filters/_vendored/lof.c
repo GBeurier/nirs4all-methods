@@ -22,6 +22,7 @@ struct n4m_lof_t {
     int64_t rows;
     int64_t cols;
     int     k;
+    double density_offset;
     double* k_distance;   /* (rows,) */
     double* lrd;          /* (rows,) */
     double* training_scores; /* training-only LOF, excludes self */
@@ -82,8 +83,12 @@ void n4m_lof_free(n4m_lof_t* lof) {
     free(lof);
 }
 
+static double local_density(double mean, double offset) {
+    return mean + offset == 0.0 ? (double)INFINITY : 1.0 / (mean + offset);
+}
+
 static n4m_status_t fit_training(n4m_lof_t* lof, const double* X, int64_t rows,
-                                 int64_t cols, int k, int include_ties) {
+                                 int64_t cols, int k, int include_ties, double density_offset) {
     if (lof == NULL) return N4M_ERR_NULL_POINTER;
     if (rows < 2 || rows > INT32_MAX || cols < 1) return N4M_ERR_INVALID_ARGUMENT;
     if (X == NULL) return N4M_ERR_NULL_POINTER;
@@ -110,6 +115,7 @@ static n4m_status_t fit_training(n4m_lof_t* lof, const double* X, int64_t rows,
     lof->cols = cols;
     lof->k = k;
     lof->include_ties = include_ties;
+    lof->density_offset = density_offset;
 
     /* Build the k-distance + neighbour list for every training sample. */
     double* dist_buf = (double*)malloc((size_t)rows * sizeof(double));
@@ -159,8 +165,7 @@ static n4m_status_t fit_training(n4m_lof_t* lof, const double* X, int64_t rows,
             ++count;
         }
         const double mean = sum / (double)count;
-        lof->lrd[i] = include_ties ? (mean == 0.0 ? (double)INFINITY : 1.0 / mean)
-                                   : 1.0 / (mean + 1e-10);
+        lof->lrd[i] = local_density(mean, density_offset);
     }
 
     for (int64_t i = 0; i < rows; ++i) {
@@ -177,7 +182,7 @@ static n4m_status_t fit_training(n4m_lof_t* lof, const double* X, int64_t rows,
             ++count;
         }
         const double value = (sum / (double)count) / lof->lrd[i];
-        lof->training_scores[i] = include_ties && isnan(value) ? 1.0 : value;
+        lof->training_scores[i] = isnan(value) ? 1.0 : value;
     }
     free(knn);
     free(dist_buf);
@@ -186,13 +191,13 @@ static n4m_status_t fit_training(n4m_lof_t* lof, const double* X, int64_t rows,
 }
 
 n4m_status_t n4m_lof_fit(n4m_lof_t* lof, const double* X,
-                        int64_t rows, int64_t cols, int k) {
-    return fit_training(lof, X, rows, cols, k, 0);
+                        int64_t rows, int64_t cols, int k, double density_offset) {
+    return fit_training(lof, X, rows, cols, k, 0, density_offset);
 }
 
 n4m_status_t n4m_lof_fit_with_ties(n4m_lof_t* lof, const double* X,
-                                  int64_t rows, int64_t cols, int k) {
-    return fit_training(lof, X, rows, cols, k, 1);
+                                  int64_t rows, int64_t cols, int k, double density_offset) {
+    return fit_training(lof, X, rows, cols, k, 1, density_offset);
 }
 
 /* Query score in a k-distance neighbourhood: every training row at or within
@@ -220,7 +225,7 @@ static double query_score_with_ties(const n4m_lof_t* lof, const double* xi,
         ++count;
     }
     const double mean = reach_sum / (double)count;
-    const double lrd_i = mean == 0.0 ? (double)INFINITY : 1.0 / mean;
+    const double lrd_i = local_density(mean, lof->density_offset);
     const double value = (lrd_sum / (double)count) / lrd_i;
     return isnan(value) ? 1.0 : value;
 }
@@ -267,7 +272,7 @@ n4m_status_t n4m_lof_score(const n4m_lof_t* lof,
             sum += reach;
         }
         const double mean = sum / (double)k;
-        const double lrd_i = 1.0 / (mean + 1e-10);
+        const double lrd_i = local_density(mean, lof->density_offset);
         /* LOF = mean lrd_j / lrd_i, j in N_k(i). */
         double lof_sum = 0.0;
         for (int t = 0; t < k; ++t) {
@@ -275,7 +280,8 @@ n4m_status_t n4m_lof_score(const n4m_lof_t* lof,
             lof_sum += lof->lrd[j];
         }
         const double lof_mean = lof_sum / (double)k;
-        scores[r] = lof_mean / lrd_i;
+        const double value = lof_mean / lrd_i;
+        scores[r] = isnan(value) ? 1.0 : value;
     }
     free(dist_buf);
     free(idx_buf);

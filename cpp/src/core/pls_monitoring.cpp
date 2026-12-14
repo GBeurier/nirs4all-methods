@@ -64,7 +64,7 @@ DistanceMoments distance_moments(const std::vector<double>& values, bool robust)
     return {mean, std::isfinite(dof) ? std::clamp(std::nearbyint(dof), 1.0, 250.0) : 1.0};
 }
 
-n4m_status_t mdatools_limits(Context& ctx, const Model& model, const n4m_matrix_view_t& X,
+n4m_status_t distance_limits(Context& ctx, const Model& model, const n4m_matrix_view_t& X,
                             double alpha, PlsLimitType type, MonitoringThresholds& result) {
     const bool robust = type == PlsLimitType::ddrobust;
     const auto q = distance_moments(result.q_reference, robust);
@@ -155,7 +155,7 @@ n4m_status_t pls_monitoring_fit(Context& ctx,
         out.t2_threshold = percentile(t2, quantile);
         out.q_threshold = percentile(q, quantile);
     } else {
-        status = mdatools_limits(ctx, model, X_reference, alpha, limit_type, out);
+        status = distance_limits(ctx, model, X_reference, alpha, limit_type, out);
         if (status != N4M_OK) return status;
     }
     ctx.clear_error();

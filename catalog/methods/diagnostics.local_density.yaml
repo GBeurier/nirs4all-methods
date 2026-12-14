@@ -16,12 +16,12 @@ parity:
   references:
     - library: "R dbscan"
       version: "1.3.0"
-      function: "lof(X, minPts = n_neighbors + 1), primary for the default k_distance profile in training mode"
+      function: "lof(X, minPts = n_neighbors + 1), primary for the default k_distance neighbourhood in training mode"
       doi_or_url: "https://doi.org/10.18637/jss.v091.i01"
       publication_ref: "https://doi.org/10.1145/335191.335388"
     - library: "scikit-learn"
       version: "1.9.1"
-      function: "neighbors.LocalOutlierFactor (negative_outlier_factor_ and novelty score_samples), secondary for profile fixed_k"
+      function: "neighbors.LocalOutlierFactor (negative_outlier_factor_ and novelty score_samples), secondary for the sklearn preset"
       doi_or_url: "https://jmlr.org/papers/v12/pedregosa11a.html"
       publication_ref: "https://doi.org/10.1145/335191.335388"
   tolerances: []
@@ -30,7 +30,7 @@ parity:
       operation: "diagnose"
       kind: "independent_reference"
       reference: "Stock R dbscan::lof 1.3.0 with minPts equal to n_neighbors + 1."
-      scenario: "Five complete-data training designs including a 9 by 9 tied-distance lattice and 25 latent-reflectance spectra on 220 channels, default k_distance profile."
+      scenario: "Five complete-data training designs including a 9 by 9 tied-distance lattice and 25 latent-reflectance spectra on 220 channels, default k_distance neighbourhood."
       output: "Local outlier factors using all observations at the k-distance."
       metric: "All five cases met atol 1e-12 + rtol 1e-10. Maximum absolute error 6.66e-16."
       test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
@@ -39,13 +39,13 @@ parity:
       kind: "analytic_witness"
       reference: "No published implementation scores new rows in the k-distance neighbourhood; the paper's equations applied to queries, written in the test."
       scenario: "Lattice queries with distance ties at the 4-distance and a tie-free 40 by 4 Gaussian design with seven neighbours."
-      output: "Novelty local outlier factors of the default profile."
+      output: "Novelty local outlier factors of the default neighbourhood."
       metric: "atol 1e-12 + rtol 1e-10 against the definition; relative difference from scikit-learn novelty below 1e-9 without ties (its 1e-10 constant)."
       test: "bindings/python/tests/test_intrinsic_diagnostics.py:test_default_novelty_lof_uses_the_k_distance_neighbourhood"
     - id: "independent_diagnostics_v1"
       operation: "diagnose"
       kind: "independent_reference"
-      reference: "scikit-learn LocalOutlierFactor with profile fixed_k."
+      reference: "scikit-learn LocalOutlierFactor with the sklearn preset."
       scenario: "Seven neighbors for training and held-out novelty queries, with a separate identical-row control."
       output: "Negated scikit-learn scores and the identical-row score of 1."
       metric: "Absolute and relative tolerance 1e-9; exact status codes. Maximum absolute error 8.88e-16."
@@ -69,10 +69,10 @@ notes: >-
   Local Outlier Factor compares each row’s local reachability density with the densities of its
   nearest neighbours. Training mode excludes the row itself, and novelty mode scores separate
   queries against a frozen reference. A nonempty valid_mask must contain one entry per input cell
-  in row-major order, with every entry equal to one. The default k_distance profile is the
+  in row-major order, with every entry equal to one. The default k_distance neighbourhood is the
   paper's neighbourhood (Breunig et al. 2000): every neighbour at or within the k-distance and no
   additive constant, in training and novelty mode; where both densities are infinite (more
-  duplicates than neighbours) the undefined ratio is 1, as in R dbscan::lof. Profile fixed_k
+  duplicates than neighbours) the undefined ratio is 1, as in R dbscan::lof. The sklearn preset
   reproduces scikit-learn: exactly k neighbours with distance ties broken by row index, and 1e-10
   added to the mean reachability distance.
 c_surface: "none"
@@ -97,11 +97,21 @@ estimator:
       default: 20
       min: 1
       max: 2147483647
-    - name: "profile"
+    - name: "neighbourhood"
       type: "enum"
+      choices: "[k_distance, exactly_k]"
       default: "k_distance"
-      choices: "[k_distance, fixed_k]"
       elided: true
+    - name: "density_offset"
+      type: "double"
+      default: 0.0
+      min: 0.0
+      elided: true
+  presets:
+    - id: "sklearn"
+      reference: "scikit-learn 1.9 LocalOutlierFactor"
+      fixed: "[neighbourhood=exactly_k, density_offset=1e-10]"
+      defaults: "[]"
 fq_name: "n4m.diagnostics.local_density"
 leaf: "local_density"
 legacy_ids:

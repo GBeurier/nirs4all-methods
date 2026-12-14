@@ -2615,7 +2615,11 @@ export interface LocalDensityParams {
     /** Default 20. */
     n_neighbors?: number;
     /** Default "k_distance". */
-    profile?: "k_distance" | "fixed_k";
+    neighbourhood?: "k_distance" | "exactly_k";
+    /** Default 0. */
+    density_offset?: number;
+    /** Default "none". */
+    preset?: "none" | "sklearn";
 }
 
 /** Native `diagnostics.local_density` (generic). */
@@ -2625,7 +2629,9 @@ export class LocalDensity extends NativeProcedure implements Procedure {
         valid_mask: "int_array",
         mode: "enum",
         n_neighbors: "int",
-        profile: "enum",
+        neighbourhood: "enum",
+        density_offset: "double",
+        preset: "enum",
     } as const;
 
     constructor(params: LocalDensityParams = {}) {

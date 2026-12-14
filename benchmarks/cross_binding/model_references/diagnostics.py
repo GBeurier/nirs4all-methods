@@ -365,13 +365,12 @@ def local_density_case(
             "shape": list(X.shape),
             "n_neighbors": neighbors,
             "mode": "training",
-            "profile": "k_distance",
         },
         mapping=(
             "dbscan::lof(X, minPts = n_neighbors + 1): dbscan counts the point "
             "itself in minPts, the native n_neighbors excludes it. Native: "
             "LocalDensity(mode='training', n_neighbors) lof_values with the default "
-            "k_distance profile."
+            "k_distance neighbourhood."
         ),
     )
 
@@ -396,7 +395,7 @@ def sklearn_lof_case(novelty):
     params = {
         "n_neighbors": 7,
         "mode": "novelty" if novelty else "training",
-        "profile": "fixed_k",
+        "preset": "sklearn",
     }
 
     def reference():
@@ -426,7 +425,7 @@ def sklearn_lof_case(novelty):
         native,
         {"lof": "lof"},
         params,
-        "Both arms use seven Euclidean neighbors; the native fixed_k profile is the "
+        "Both arms use seven Euclidean neighbors; the sklearn preset is the "
         "scikit-learn convention. Negate scikit-learn's outlier factors or scores.",
     )
 

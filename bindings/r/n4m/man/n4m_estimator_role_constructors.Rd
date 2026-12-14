@@ -327,7 +327,7 @@ n4m_group_means()
 n4m_hdbscan(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE)
 n4m_holm_adjust()
 n4m_linear_sum_assignment(maximize = FALSE)
-n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L, profile = "k_distance")
+n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L, neighbourhood = "k_distance", density_offset = 0.0, preset = "none")
 n4m_model_selection()
 n4m_pca_monitor(max_components = 5L, n_folds = 5L, alpha = 0.05)
 n4m_pca_reference_qc(valid_mask = c(), n_components = 5L)
@@ -606,6 +606,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{deflation}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{degree}{Native parameter (int); defaults come from the n4m manifest.}
 \item{delta}{Native parameter (double); defaults come from the n4m manifest.}
+\item{density_offset}{Native parameter (double); defaults come from the n4m manifest.}
 \item{deriv}{Native parameter (int); defaults come from the n4m manifest.}
 \item{derivative_order}{Native parameter (int); defaults come from the n4m manifest.}
 \item{detector_model}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -813,6 +814,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{n_x_orthogonal}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_y_orthogonal}{Native parameter (int); defaults come from the n4m manifest.}
 \item{nan_policy}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{neighbourhood}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{noise_amplification}{Native parameter (double); defaults come from the n4m manifest.}
 \item{noise_base}{Native parameter (double); defaults come from the n4m manifest.}
 \item{noise_estimator}{Native parameter (enum); defaults come from the n4m manifest.}

@@ -76,13 +76,13 @@
   "announced": false,
   "announcement": "The LocalOutlierFactor documentation describes k nearest neighbours and the local reachability density; it does not state that distance ties at the k-distance are cut to exactly k neighbours or that 1e-10 is added to the mean reachability distance (sklearn/neighbors/_lof.py, _local_reachability_density). https://scikit-learn.org/stable/modules/generated/sklearn.neighbors.LocalOutlierFactor.html",
   "paper_rule": "The LOF neighbourhood includes all non-self observations at or within the k-distance, and the local reachability density is the inverse mean reachability distance without a constant.",
-  "implemented_rule": "scikit-learn keeps exactly k neighbours, breaking distance ties by index, and computes 1 / (mean reachability distance + 1e-10), in training and novelty mode. The default k_distance profile follows the paper (and dbscan::lof in training mode); profile fixed_k reproduces scikit-learn.",
+  "implemented_rule": "scikit-learn keeps exactly k neighbours, breaking distance ties by index, and computes 1 / (mean reachability distance + 1e-10), in training and novelty mode. The default k_distance neighbourhood follows the paper (and dbscan::lof in training mode); the sklearn preset reproduces scikit-learn.",
   "native_compatibility": {
-   "profile": "fixed_k"
+   "preset": "sklearn"
   },
   "compatibility_status": "reproducible-on-domain",
   "compatibility_requirement": "Complete finite rows and Euclidean distance; training or novelty mode.",
-  "magnitude": "With distance ties the neighbourhoods differ: on the 81-row lattice at k=5 the two profiles differ by up to 0.04357526277857815. Without ties only the constant differs: on the 40 x 4 Gaussian design at k=7 the k_distance profile differs from scikit-learn by 3.37e-11 (training) and 4.31e-10 absolute, 5.6e-11 relative (novelty). With profile fixed_k every case agrees within 8.88e-16.",
+  "magnitude": "With distance ties the neighbourhoods differ: on the 81-row lattice at k=5 the two profiles differ by up to 0.04357526277857815. Without ties only the constant differs: on the 40 x 4 Gaussian design at k=7 the k_distance neighbourhood differs from scikit-learn by 3.37e-11 (training) and 4.31e-10 absolute, 5.6e-11 relative (novelty). With the sklearn preset every case agrees within 8.88e-16.",
   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <directory> --only diagnostics.local_density"
  },
  {

@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- Local density separates the LOF neighbourhood from the offset added to
+  mean reachability distances. The sklearn preset combines exactly k
+  neighbours with an offset of 1e-10 in training and novelty scoring.
+
 - DS and PDS now use through-origin minimum-norm least squares in the catalog
   and direct C API. DS uses a relative SVD cutoff. Local PLS accepts zero
   half-width and clips component counts to the available dimensions with at

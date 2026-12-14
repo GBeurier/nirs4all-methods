@@ -409,7 +409,7 @@ diagnostics.local_density:
   when_to_use: |-
     Comparing local density under an explicit representation, population and Euclidean distance protocol; exposing genuine LOF separately from kNN distance-ratio proxies.
 
-    The default k_distance profile is the definition of Breunig et al.: every neighbour at or within the k-distance, no additive constant, in training and novelty mode. Where both local densities are infinite (more duplicates than neighbours) the score is one, as in R `dbscan::lof`. Profile fixed_k reproduces scikit-learn: exactly k neighbours with distance ties resolved by row index and a 1e-10 constant added to the mean reachability distance. Complete data are required. Interpret LOF as a relative density score.
+    The default k_distance neighbourhood is the definition of Breunig et al.: every neighbour at or within the k-distance, no additive constant, in training and novelty mode. Where both local densities are infinite (more duplicates than neighbours) the score is one, as in R `dbscan::lof`. The sklearn preset reproduces scikit-learn: exactly k neighbours with distance ties resolved by row index and a 1e-10 constant added to the mean reachability distance. Complete data are required. Interpret LOF as a relative density score.
   principle: >-
     Local outlier factor compares each observation's local reachability density with the densities of
     its neighbours. For training rows, exclude the query itself by row identity. In novelty mode, compare
@@ -423,11 +423,12 @@ diagnostics.local_density:
     n_neighbors: Neighbour rank for LOF, capped at the reference population size minus one.
     valid_mask: Optional completeness mask. Every supplied entry must be one.
     mode: Training scores the calibration population against itself. Novelty scores new spectra against a frozen reference.
-    profile: k_distance (default) includes every neighbour at the k-distance. fixed_k uses exactly the requested number of neighbours and the scikit-learn density constant.
+    neighbourhood: Include ties at the k-distance or take exactly k neighbours in distance and row order.
+    density_offset: Add this value to the mean reachability distance before inversion, for training and novelty scores.
   reference_notes: |-
-    Primary R `dbscan::lof` 1.3.0 uses Euclidean distance and `minPts` equal to `n_neighbors` + 1. Five training cases with the default profile agreed within 6.66e-16 absolute, including a 9 × 9 lattice with tied distances and 25 latent-reflectance spectra on 220 channels. `dbscan::lof` scores training rows only; no published implementation scores new rows in the k-distance neighbourhood, so novelty mode is checked against the paper's equations (atol 1e-12 + rtol 1e-10).
+    Primary R `dbscan::lof` 1.3.0 uses Euclidean distance and `minPts` equal to `n_neighbors` + 1. Five training cases with the default neighbourhood agreed within 6.66e-16 absolute, including a 9 × 9 lattice with tied distances and 25 latent-reflectance spectra on 220 channels. `dbscan::lof` scores training rows only; no published implementation scores new rows in the k-distance neighbourhood, so novelty mode is checked against the paper's equations (atol 1e-12 + rtol 1e-10).
 
-    Secondary scikit-learn 1.9.1 `LocalOutlierFactor` agrees with profile fixed_k in training and novelty mode within 8.88e-16. The default profile differs from it by up to 0.04358 on the tied lattice, and by at most 5.6e-11 relative on tie-free data (its 1e-10 constant).
+    Secondary scikit-learn 1.9.1 `LocalOutlierFactor` agrees with the sklearn preset in training and novelty mode within 8.88e-16. The default neighbourhood differs from it by up to 0.04358 on the tied lattice, and by at most 5.6e-11 relative on tie-free data (its 1e-10 constant).
   validation: |-
     Reference implementations and parity.
 

@@ -912,7 +912,7 @@ def cases(make_case):
             {
                 "n_neighbors": 7,
                 "mode": "novelty" if novelty else "training",
-                "profile": "fixed_k",
+                "preset": "sklearn",
             },
             target_domain=lof_train if novelty else None,
             seed=93,
@@ -934,7 +934,7 @@ def cases(make_case):
         identical,
         "sklearn.neighbors.LocalOutlierFactor with zero-reachability check",
         zero_reachability,
-        {"profile": "fixed_k"},
+        {"preset": "sklearn"},
         packages=("scikit-learn",),
     )
 

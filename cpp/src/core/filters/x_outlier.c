@@ -505,7 +505,7 @@ static n4m_status_t fit_lof(n4m_filter_x_outlier_state_t* s,
     int k = 20;
     if ((int64_t)k > rows - 1) k = (int)(rows - 1);
     if (k < 1) k = 1;
-    n4m_status_t st = n4m_lof_fit(s->lof, X, rows, cols, k);
+    n4m_status_t st = n4m_lof_fit(s->lof, X, rows, cols, k, 1e-10);
     if (st != N4M_OK) return st;
     double* scores = (double*)malloc((size_t)rows * sizeof(double));
     if (scores == NULL) return N4M_ERR_OUT_OF_MEMORY;

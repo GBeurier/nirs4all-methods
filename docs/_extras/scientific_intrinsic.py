@@ -118,33 +118,33 @@ SCIENTIFIC_CONTENT = {
         "reference rows give no score.",
         "Comparing local density under an explicit representation, population and Euclidean "
         "distance protocol; exposing genuine LOF separately from kNN distance-ratio proxies.",
-        "The default k_distance profile includes every neighbor at the k-distance, in training "
+        "The default k_distance neighbourhood includes every neighbor at the k-distance, in training "
         "and novelty mode, and maps the undefined ratio of two infinite densities to 1, as "
-        "`dbscan::lof` does. Profile fixed_k reproduces scikit-learn: exactly k neighbors with "
+        "`dbscan::lof` does. The sklearn preset reproduces scikit-learn: exactly k neighbors with "
         "distance ties broken by row index and 1e-10 added to the mean reachability distance. "
         "Complete data are required; distance over differing masked coordinate subsets is not inferred. "
         "LOF is neither a calibrated anomaly probability nor a physical cause label.\n\n"
         "The primary R `dbscan::lof` 1.3.0 comparison uses Euclidean distances (`minPts` "
-        "equal to `n_neighbors` + 1) and the default profile. Five training cases pass with "
+        "equal to `n_neighbors` + 1) and the default neighbourhood. Five training cases pass with "
         "maximum absolute error 6.66e-16, including a 9 x 9 tied lattice and 25 "
         "latent-reflectance spectra on 220 channels. R `dbscan::lof` "
         "exposes training scores only; novelty scores have no published k-distance "
         "implementation and are checked against the paper's equations. The secondary "
         "scikit-learn 1.9.1 `LocalOutlierFactor` comparisons use negated scores with "
-        "`profile='fixed_k'` in training and novelty mode; the largest absolute error was "
-        "8.88e-16. On the lattice the default profile differs from scikit-learn by up to 0.04358. "
+        "`preset='sklearn'` in training and novelty mode; the largest absolute error was "
+        "8.88e-16. On the lattice the default neighbourhood differs from scikit-learn by up to 0.04358. "
         "Reproduce with `python -m "
         "benchmarks.cross_binding.model_references.run --library "
         "build/dev-release/cpp/src/libn4m.so --out <dir> --only diagnostics.local_density`.",
         "The generic procedure `diagnostics.local_density` (since ABI 2.20.0, no dedicated C "
         "symbol; Python `n4m.roles.LocalDensity`, R `n4m_local_density`) takes `mode` "
-        "(`training` default, `novelty`), `profile` (`k_distance` default, `fixed_k`), "
+        "(`training` default, `novelty`), `neighbourhood` (`k_distance` default, `exactly_k`), `density_offset` (default zero), "
         "`n_neighbors` (default 20, at least 1), and an optional "
         "`valid_mask` whose entries must all be valid (incomplete data are refused). It reuses "
         "cpp/src/core/filters/_vendored/lof.c (`n4m_lof_fit_with_ties`, `n4m_lof_fit`, "
         "`n4m_lof_training_scores`, `n4m_lof_score`, brute-force neighbors) on finite "
-        "Euclidean reference rows. Stock `dbscan::lof` qualifies the default profile in "
-        "training mode; scikit-learn qualifies profile fixed_k in both modes."),
+        "Euclidean reference rows. Stock `dbscan::lof` qualifies the default neighbourhood in "
+        "training mode; scikit-learn qualifies the sklearn preset in both modes."),
     "diagnostics_pca_reference_qc": entry(
         "Exact calibration-reference PCA without full covariance moments",
         "Principal-component projection under sample-covariance normalization (ddof1), with "
