@@ -270,7 +270,55 @@
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "22/24 strict portable CLI passes. The two saturated-sigmoid cells seed-91-sigmoid-k2 and k3 differ by 2.2110e-12 (relative 2.065e-10, budget ratio 1.07) and 1.1724e-11 (relative 1.772e-10, ratio 1.48). Mechanism: the saturated sigmoid Gram entries cancel in the intercept, so the result depends on the floating-point evaluation order of the reference BLAS products. That order is not a published convention and is not reproduced. No conditioning allowance.",
    "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.pls.kernel --implementation rchemo::dkplsr --output report.jsonl",
-   "compatibility_requirement": "preset=rchemo fits PLS2 to the column-centered Gram design. Two 50 x 14 calibration designs, 15 held-out rows each, one to three components and four kernel families; the domain excludes saturated-sigmoid designs whose intercept cancellation is rounding-order dependent. The default double-centered SIMPLS has no directly verified primary."
+   "compatibility_requirement": "Use preset=rchemo for column-centered PLS2. All sigmoid cells are measured at the strict budget, including the two cancellation cases. The default uses double-centered SIMPLS.",
+   "affected_comparisons": [
+    {
+     "mode": "cli",
+     "scenario": "s17a-seed-91-sigmoid-k2-f2183a3673",
+     "fixture_sha256": "4f0a22927ac38d1240494598beea4178607dac988202bc5f468b0e2dc91b19f8",
+     "metric": "values",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "s17a-seed-91-sigmoid-k3-f2183a3673",
+     "fixture_sha256": "4f0a22927ac38d1240494598beea4178607dac988202bc5f468b0e2dc91b19f8",
+     "metric": "values",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "s17a-seed-91-sigmoid-k2-f2183a3673",
+     "fixture_sha256": "4f0a22927ac38d1240494598beea4178607dac988202bc5f468b0e2dc91b19f8",
+     "metric": "values",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "s17a-seed-91-sigmoid-k3-f2183a3673",
+     "fixture_sha256": "4f0a22927ac38d1240494598beea4178607dac988202bc5f468b0e2dc91b19f8",
+     "metric": "values",
+     "rule": "absolute-relative"
+    }
+   ],
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "rchemo 0.1-4 dkplsr.R, plskern, coef.Plsr and predict.Plsr",
+     "statement": "The rchemo preset selects PLS2 with column centering. The stock prediction adds the separately evaluated intercept mean(Y) - mean(K) B to the raw cross-kernel times B. With nearly saturated sigmoid entries this cancels large terms. Deflating centered query rows independently in high precision isolates the stock prediction error."
+    },
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Direct column-centered PLS2 using the two-response eigenproblem at 50 and 80 digits. All 60 predictions round identically. Maximum budget ratios for two and three components are 0.266 and 0.600 for Methods versus 1.063 and 1.037 for rchemo. CLI and SDK arrays match within each arm.",
+     "max_abs_diff": 4.095557226690971e-12,
+     "within_budget": true,
+     "evidence": "python benchmarks/campaign/model_precision.py CLI_ROOT SDK_ROOT",
+     "fixtures": [
+      "4f0a22927ac38d1240494598beea4178607dac988202bc5f468b0e2dc91b19f8"
+     ]
+    }
+   }
   },
   {
    "id": "weighted-pls-ikpls-scaling-and-zero-weights",
@@ -2857,9 +2905,11 @@
    "announcement": "The upstream airPLS.m implementation delegates singularity detection to chol on the assembled normal equations.",
    "paper_rule": "A nonsingular weighted system is required for a determined baseline.",
    "implemented_rule": "With a second difference penalty, one nonzero observation weight leaves one unconstrained affine direction. Floating-point Cholesky can accept a singular system after rounding and return a baseline determined by that rounding.",
-   "native_compatibility": null,
+   "native_compatibility": {
+    "preset": "authors_m"
+   },
    "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "The native kernel checks for fewer than two positive weights before solving a second-order penalized system.",
+   "compatibility_requirement": "Use authors_m for the Octave conventions. A positive computed pivot does not establish full rank. authors_m selects residual_mode=subtraction and solve_policy=cholesky_pivots. It reproduces both decisions, with rounding-dependent trajectories at lambda 4000. The stable paper profile is checked independently.",
    "magnitude": "Octave 10.3 returns a baseline on rows 3, 8, 21 and 22, which the 80-digit control determines singular. Native and the control agree on all 25 rows.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_airpls_refuses_every_singular_system_the_authors_refuse, and the current-airpls-singular-cholesky CLI fixture.",
    "affected_comparisons": [
@@ -2906,31 +2956,57 @@
    "paper_rule": "Use the residual y-z of the weighted Whittaker solve. For positive weights this equals (lambda DᵀD z) / w.",
    "implemented_rule": "airPLS.m subtracts the fitted baseline directly even when y and z round to the same value.",
    "native_compatibility": {
-    "lam": 4000.0,
-    "max_iter": 50,
-    "tol": 0.001,
-    "edge_fraction": 0.1,
-    "edge_weight": 0.05
+    "preset": "authors_m"
    },
    "compatibility_status": "reproducible-on-domain",
-   "compatibility_requirement": "Compare native with the 80-digit control within the conditioning budget of the final system. No claim of agreement with rounded Octave trajectories outside that budget.",
+   "compatibility_requirement": "Use authors_m for the Octave conventions. A positive computed pivot does not establish full rank. authors_m selects residual_mode=subtraction and solve_policy=cholesky_pivots. It reproduces both decisions, with rounding-dependent trajectories at lambda 4000. The stable paper profile is checked independently.",
    "magnitude": "At lambda 4000, rounding the residual at a heavily weighted channel changes later weights. On 15 late rows native follows the 80-digit replay within 4.825e-09. Octave differs by 0.117 to 2.08 on 14 normal-tall rows and by 2.98e-12 on heavy-square row 5.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_airpls_follows_the_authors_matlab_code",
    "reference_discrepancy": {
     "mechanism": {
      "source": "airPLS.m (zmzhang/airPLS, 2011-03-30, airPLS 3.0.0) lines 55-57 and 63-65, under GNU Octave 10.3.0",
-     "statement": "At lambda 4000, rounding the residual at a heavily weighted channel changes later weights. On 15 late rows native follows the 80-digit replay within 4.825e-09. Octave differs by 0.117 to 2.08 on 14 normal-tall rows and by 2.98e-12 on heavy-square row 5."
+     "statement": "At lambda 4000, rounding the residual at a heavily weighted channel changes later weights. On 15 late rows native follows the 80-digit replay within 4.825e-09. Octave differs by 0.117 to 2.08 on 14 normal-tall rows and by 2.98e-12 on heavy-square row 5. On reflectance both solutions satisfy the conditioning bound, with low-order differences from subtraction and the solver."
     },
     "probe_fixtures": [],
     "witness": {
      "kind": "high-precision-control",
      "digits": 80,
-     "comparison": "Final corrected spectra at 50 and 80 digits (mpmath 1.3.0, airPLS.m lines 47-69). Four times the final Whittaker condition number times unit roundoff times the larger input or reference infinity norm bounds each native error on the 15 late rows.",
+     "comparison": "Final corrected spectra at 50 and 80 digits (mpmath 1.3.0, airPLS.m lines 47-69). Four times the final Whittaker condition number times unit roundoff times the larger input or reference infinity norm bounds each native error on every tall and reflectance row.",
      "max_abs_diff": 4.8249961803747965e-09,
      "within_budget": true,
      "evidence": "python -m parity.scripts.airpls_precision_diagnostic current-stock.json"
     }
-   }
+   },
+   "affected_comparisons": [
+    {
+     "mode": "cli",
+     "scenario": "current-airpls-authors-m-lam-4000-tall",
+     "fixture_sha256": "a22493e886d6e35188745b06edd0b4dde479fc0c694d15843fea3666aebdcf8f",
+     "metric": "values",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "current-airpls-authors-m-lam-4000-tall",
+     "fixture_sha256": "a22493e886d6e35188745b06edd0b4dde479fc0c694d15843fea3666aebdcf8f",
+     "metric": "values",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "current-airpls-authors-m-lam-4000-reflectance",
+     "fixture_sha256": "889fa4b69efa47685bc108e124477787adcd38504e79a6fdc135a38034edee12",
+     "metric": "values",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "current-airpls-authors-m-lam-4000-reflectance",
+     "fixture_sha256": "889fa4b69efa47685bc108e124477787adcd38504e79a6fdc135a38034edee12",
+     "metric": "values",
+     "rule": "absolute-relative"
+    }
+   ]
   },
   {
    "id": "airpls-authors-r-endpoint-weights",
@@ -3444,10 +3520,52 @@
    "native_compatibility": {
     "preset": "jico_0_1"
    },
-   "magnitude": "On reflectance-40x60-seed21 at alpha=0.9 the first two columns agree within 7e-14. The third differs by 3.29725e-6. Its inferred roots are 0.00326563002735 (JICO) and 0.00326562792625 (native), with fixed-point residuals 1.78e-9 and 9.10e-9. Both satisfy the 1e-8 tolerance. Reprojecting with common constraints and these roots reproduces both directions within 5e-13.",
-   "reproduction": "benchmarks/cross_binding/model_references/partial_outputs.py::continuum_cases. In the retained eigenbasis solve (gamma-1) E z = gamma rho z + a d + E Z_prev b for rho, a and b by least squares. Compare z transpose E z minus rho.",
-   "compatibility_requirement": "The compatibility option follows nleqslv forward differences, undamped Newton, ftol=xtol=1e-8 and iteration limit 150. Finite-difference rounding perturbs the fourth root path near a pole on the seed-122 cell; this cell remains outside the strict budget.",
-   "compatibility_status": "reproducible-on-domain"
+   "magnitude": "For the third reflectance direction at alpha 0.9 the elementwise difference reaches 3.30e-6, although both roots meet tolerance. On sampled bands at alpha 0.75 it reaches 1.01e-9. At alpha 0.9 the stock root is 0.00034863686 with residual 1.007e-4. The corrected root is 0.00461278407 with residual below 9e-18.",
+   "reproduction": "python benchmarks/campaign/model_precision.py CLI_ROOT SDK_ROOT",
+   "compatibility_requirement": "Use preset=jico_0_1 for the published Newton stopping rule. When Newton fails, the solver brackets the Rayleigh root and checks its residual before using the direction.",
+   "compatibility_status": "reproducible-on-domain",
+   "affected_comparisons": [
+    {
+     "mode": "cli",
+     "scenario": "compat-r-jico-continuum-bands-from-nirs-reflectance-40x60-seed21-k3-alpha0.75",
+     "fixture_sha256": "f45b5abf236a25667db503791399e0f10459989d11122a48f0bd04fc422566b1",
+     "metric": "directions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-jico-continuum-bands-from-nirs-reflectance-40x60-seed21-k3-alpha0.9",
+     "fixture_sha256": "f45b5abf236a25667db503791399e0f10459989d11122a48f0bd04fc422566b1",
+     "metric": "directions",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-jico-continuum-reflectance-40x60-seed21-k3-alpha0.9",
+     "fixture_sha256": "9f2887e833b6888f15206dc20db2320054d6c4096f4ff9bf189377827c86c342",
+     "metric": "directions",
+     "rule": "absolute-relative"
+    }
+   ],
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "JICO 0.1 continuum, nleqslv Newton calls and assignment rho = nleqslv.res$x regardless of termcd",
+     "statement": "Both implementations use undamped Newton, 1e-8 stopping tolerances and a 150-iteration cap under preset=jico_0_1. Finite-difference steps near poles amplify rounding. Two direction mismatches have roots inside tolerance on both sides. For alpha 0.9 on the sampled bands the stock code accepts an unconverged iterate. Methods brackets a root if the solver fails."
+    },
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "50- and 80-digit QR in feature space independently recover the third component multiplier rho from (gamma-1) XᵀX z = gamma rho z + a Xᵀy + XᵀX Z b. The KKT linear residual, unit norm error and score cross-products are below 2.1e-15 for Methods. On the full reflectance design at alpha 0.9 the absolute Rayleigh residuals are 9.10e-9 and 1.78e-9 for Methods and JICO. On sampled bands at alpha 0.75 they are 1.54e-10 and 1.40e-10. Both satisfy 1e-8. At alpha 0.9 on sampled bands they are 8.94e-18 and 1.007e-4. These checks certify the stationary equations and solver stopping, not elementwise identity of the directions.",
+     "max_abs_diff": 9.097625901913278e-09,
+     "within_budget": true,
+     "evidence": "python benchmarks/campaign/model_precision.py CLI_ROOT SDK_ROOT",
+     "fixtures": [
+      "9f2887e833b6888f15206dc20db2320054d6c4096f4ff9bf189377827c86c342",
+      "f45b5abf236a25667db503791399e0f10459989d11122a48f0bd04fc422566b1"
+     ]
+    }
+   }
   },
   {
    "id": "continuum-jico-exhausted-ols",
@@ -3468,10 +3586,80 @@
    "paper_rule": "At gamma zero the first direction solves ordinary least squares. The constrained projected response vanishes for subsequent directions.",
    "implemented_rule": "The package normalizes Mq until om columns have been produced even when only rounding error remains. This produces spurious scores that are not orthogonal to the first score.",
    "native_compatibility": null,
-   "magnitude": "With gamma zero and om two or three on the two reference designs, the first direction agrees within 3.87e-13. Absolute correlations of the second score with the first are 0.829 on spectra and 0.996 on reflectance.",
-   "reproduction": "benchmarks/cross_binding/model_references/partial_outputs.py::continuum_cases, alpha=0 and om in {2,3}. Compare columns of centred X times C.",
+   "magnitude": "For requests of two and three components, the first direction meets budget on all three designs. The absolute correlation between the first two stock scores is 0.829 on spectra, 0.996 on reflectance and 0.981 on sampled bands.",
+   "reproduction": "python benchmarks/campaign/model_precision.py CLI_ROOT SDK_ROOT",
    "compatibility_requirement": "Keep only identified directions. The reported count is one on both designs.",
-   "compatibility_status": "package-defect-not-reproduced"
+   "compatibility_status": "package-defect-not-reproduced",
+   "affected_comparisons": [
+    {
+     "mode": "cli",
+     "scenario": "compat-r-jico-continuum-bands-from-nirs-reflectance-40x60-seed21-k2-alpha0.0",
+     "fixture_sha256": "f45b5abf236a25667db503791399e0f10459989d11122a48f0bd04fc422566b1",
+     "metric": "directions",
+     "rule": "output-contract",
+     "reason": "Different declared output dimensions for directions"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-jico-continuum-bands-from-nirs-reflectance-40x60-seed21-k3-alpha0.0",
+     "fixture_sha256": "f45b5abf236a25667db503791399e0f10459989d11122a48f0bd04fc422566b1",
+     "metric": "directions",
+     "rule": "output-contract",
+     "reason": "Different declared output dimensions for directions"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-jico-continuum-reflectance-40x60-seed21-k2-alpha0.0",
+     "fixture_sha256": "9f2887e833b6888f15206dc20db2320054d6c4096f4ff9bf189377827c86c342",
+     "metric": "directions",
+     "rule": "output-contract",
+     "reason": "Different declared output dimensions for directions"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-jico-continuum-reflectance-40x60-seed21-k3-alpha0.0",
+     "fixture_sha256": "9f2887e833b6888f15206dc20db2320054d6c4096f4ff9bf189377827c86c342",
+     "metric": "directions",
+     "rule": "output-contract",
+     "reason": "Different declared output dimensions for directions"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-jico-continuum-spectra-45x8-seed121-k2-alpha0.0",
+     "fixture_sha256": "c8ae3b684ebdb6e24cb8034acf603b28fa523d59e96db003ae294ecab05db76a",
+     "metric": "directions",
+     "rule": "output-contract",
+     "reason": "Different declared output dimensions for directions"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-jico-continuum-spectra-45x8-seed121-k3-alpha0.0",
+     "fixture_sha256": "c8ae3b684ebdb6e24cb8034acf603b28fa523d59e96db003ae294ecab05db76a",
+     "metric": "directions",
+     "rule": "output-contract",
+     "reason": "Different declared output dimensions for directions"
+    }
+   ],
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "JICO 0.1 continuum, while (ncol(Z) < om), z = Mq/norm(Mq, \"2\")",
+     "statement": "At alpha zero, ordinary least squares exhausts the response projection after one direction. JICO still normalizes the rounding residual and returns the requested width. The resulting scores violate the orthogonality constraint. The jico_0_1 preset retains the single identified direction."
+    },
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "At 50 and 80 digits, QR on the tall design and minimum-norm sample-space solves on both wide designs give identical rounded unit OLS directions. All Methods entries pass, maximum budget ratio 0.00158. The normal equations confirm zero remaining projected response. The extra stock columns have no identifiable direction.",
+     "max_abs_diff": 4.6004866582904924e-15,
+     "within_budget": true,
+     "evidence": "python benchmarks/campaign/model_precision.py CLI_ROOT SDK_ROOT",
+     "fixtures": [
+      "9f2887e833b6888f15206dc20db2320054d6c4096f4ff9bf189377827c86c342",
+      "c8ae3b684ebdb6e24cb8034acf603b28fa523d59e96db003ae294ecab05db76a",
+      "f45b5abf236a25667db503791399e0f10459989d11122a48f0bd04fc422566b1"
+     ]
+    }
+   }
   },
   {
    "id": "rolling-ball-r-baseline-window-recurrence",
@@ -4552,12 +4740,12 @@
    "paper_rule": "Methods counts the row itself in min_samples.",
    "implemented_rule": "hdbscan counts other rows.",
    "native_compatibility": {
-    "native_min_samples": "package_min_samples + 1",
-    "package_algorithm": "generic"
+    "preset": "hdbscan_generic"
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Four campaign fixtures without order-sensitive equal-weight ties (separated blobs, varying density with EOM and leaf selection, min_samples above min_cluster_size) agree on partition and within 5.72e-14 on shared numeric outputs, with stock hdbscan 0.8.44 in its default NumPy 2.4.6 runtime.",
-   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.hdbscan]"
+   "magnitude": "All eight seeded profiles agree under the preset and matching tie order. Four disagree with stable traversal order alone.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.hdbscan]",
+   "compatibility_requirement": "Use hdbscan_generic (count_self=false) and the runtime tie permutation. The default counts self and preserves traversal order."
   },
   {
    "id": "hdbscan-generic-equal-weight-hierarchy",
@@ -4577,11 +4765,13 @@
    "announcement": "The API exposes generic, Prim and Boruvka paths without specifying equal-weight edge ordering. The 0.8.44 generic source calls NumPy argsort without a stable sort flag. https://github.com/scikit-learn-contrib/hdbscan/blob/release-0.8.44/hdbscan/hdbscan_.py",
    "paper_rule": "HDBSCAN does not specify the order of equal-weight minimum spanning tree edges. Methods uses a stable sort, which keeps Prim insertion order.",
    "implemented_rule": "The generic path sorts the Prim edges with NumPy's default unstable argsort. Its permutation of equal weights depends on the NumPy version and on the CPU-dispatched sort kernel (scalar introsort or SIMD), so it is a runtime property of the installation, not of the method.",
-   "native_compatibility": null,
+   "native_compatibility": {
+    "preset": "hdbscan_generic"
+   },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Stock runtime: 4/8 fixtures strict. Two pure-noise fixtures differ by up to 1.0 in membership and 0.118896 in GLOSH, continuum membership differs by 0.215092 and the duplicate-row fixture differs in partition labels with identical numeric outputs. A transcription of one NumPy sort kernel would reproduce one CPU's tie order only; it was removed and is not reproduced.",
+   "magnitude": "All eight seeded profiles agree under the preset and matching tie order. Four disagree with stable traversal order alone.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.hdbscan]",
-   "compatibility_requirement": "Qualified on hierarchies whose condensation and selection do not depend on the order of equal-weight mutual-reachability edges. Tied hierarchies (pure noise, continuous density, repeated rows) are outside the domain."
+   "compatibility_requirement": "Use hdbscan_generic (count_self=false) and the runtime tie permutation. The default counts self and preserves traversal order."
   },
   {
    "id": "specproc-jackson-near-zero-power",
@@ -4878,16 +5068,78 @@
    "reference_id": "r-vca-remlvca",
    "cited_paper": "https://doi.org/10.1093/biomet/58.3.545",
    "aspect": "optimizer stopping",
-   "nature": "algorithmic-choice",
+   "nature": "reference-numerical-precision",
    "announced": false,
    "announcement": "The manual identifies lmer REML. Source selects BOBYQA with default control values. https://rdrr.io/cran/VCA/man/remlVCA.html",
    "paper_rule": "Balanced one-way REML has a closed-form optimum.",
    "implemented_rule": "VCA fixes lmerControl(optimizer='bobyqa'). All eight combinations of VarVC, quiet, and order.data gave identical point estimates on the 17 bands. remlVCA rejects an explicit optimizer control.",
    "native_compatibility": null,
    "compatibility_status": "equivalent-at-optimum",
-   "magnitude": "0/3 strict passes, 3/3 equivalent-at-optimum warnings. Maximum absolute 3.12516e-5 and relative 4.86364e-7 across the measured fields. Stock lme4 2.0.1 and minqa 1.2.8 BOBYQA (maxfun=10000, npt=3, rhobeg=min(0.95, 0.2*abs(theta_start)), rhoend=1e-6*rhobeg) gives a maximum variance score infinity norm of 1.64101e-4 and log-likelihood difference of 4.63630e-13. VCA exposes no optimizer tolerance.",
-   "reproduction": "python -m benchmarks.cross_binding.qualify_published_diagnostics --method diagnostics.variance_components --out report.json",
-   "compatibility_requirement": "Balanced one-way random-intercept profiles with positive between- and within-group estimates (6x4x3, 8x7x9 and 13x3x5), matching 95% residual SD limits from VCAinference. Every band must satisfy an interior variance score infinity norm of at most 1.65e-4 on both arms and a restricted log-likelihood difference of at most 4.7e-13, with field-specific absolute bounds. The strict field comparisons stay visible."
+   "magnitude": "The original three interior profiles retain their bounded warnings. On the 6 x 4 reflectance profile the third band's score infinity norm is 0.05756 for VCA and 9.34e-10 for Methods at 80 digits. The maximum absolute differences against the closed form are 5.70e-10 and 3.47e-18 respectively.",
+   "reproduction": "python benchmarks/campaign/optimizer_precision.py SDK_ROOT",
+   "compatibility_requirement": "Balanced one-way random-intercept profiles with positive between- and within-group estimates (6x4x3, 8x7x9 and 13x3x5), matching 95% residual SD limits from VCAinference. Every band must satisfy an interior variance score infinity norm of at most 1.65e-4 on both arms and a restricted log-likelihood difference of at most 4.7e-13, with field-specific absolute bounds. The strict field comparisons stay visible.",
+   "affected_comparisons": [
+    {
+     "mode": "cli",
+     "scenario": "balanced-6x4x3-reflectance",
+     "fixture_sha256": "0a7bb09584c5ff1e768f9a6cf92b5aea890c1876e6c4a6e3fadfb8dc5d3b7cfb",
+     "metric": "between_variance",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "balanced-6x4x3-reflectance",
+     "fixture_sha256": "0a7bb09584c5ff1e768f9a6cf92b5aea890c1876e6c4a6e3fadfb8dc5d3b7cfb",
+     "metric": "icc",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "balanced-6x4x3-reflectance",
+     "fixture_sha256": "0a7bb09584c5ff1e768f9a6cf92b5aea890c1876e6c4a6e3fadfb8dc5d3b7cfb",
+     "metric": "within_sd_lower",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "balanced-6x4x3-reflectance",
+     "fixture_sha256": "0a7bb09584c5ff1e768f9a6cf92b5aea890c1876e6c4a6e3fadfb8dc5d3b7cfb",
+     "metric": "within_sd_upper",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "balanced-6x4x3-reflectance",
+     "fixture_sha256": "0a7bb09584c5ff1e768f9a6cf92b5aea890c1876e6c4a6e3fadfb8dc5d3b7cfb",
+     "metric": "between_variance",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "balanced-6x4x3-reflectance",
+     "fixture_sha256": "0a7bb09584c5ff1e768f9a6cf92b5aea890c1876e6c4a6e3fadfb8dc5d3b7cfb",
+     "metric": "icc",
+     "rule": "absolute-relative"
+    }
+   ],
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "VCA 1.5.2 remlVCA, lmerControl(optimizer = 'bobyqa') and minqa 1.2.8 commonArgs",
+     "statement": "The fixed trust radius ends optimization short of the positive balanced REML optimum. VCA exposes no optimizer tolerance. The resulting residual variance error propagates to the two VCAinference confidence limits."
+    },
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Balanced error contrasts give the within and between variances and ICC. Inverting the regularized incomplete gamma gives the two residual SD limits. All three bands satisfy the strict budget for Methods. Only CLI reports the limits.",
+     "max_abs_diff": 3.469446951953614e-18,
+     "within_budget": true,
+     "evidence": "Run benchmarks/campaign/optimizer_precision.py SDK_ROOT with mpmath 1.3.0. The CLI and R SDK agree exactly on every shared observed field. The independent 50- and 80-digit controls round identically.",
+     "fixtures": [
+      "0a7bb09584c5ff1e768f9a6cf92b5aea890c1876e6c4a6e3fadfb8dc5d3b7cfb"
+     ]
+    }
+   }
   },
   {
    "id": "variance-components-vca-anova-estimator",
@@ -5180,17 +5432,206 @@
    "reference_id": "r-lme4-lmer",
    "cited_paper": "https://doi.org/10.18637/jss.v067.i01",
    "aspect": "optimizer stopping and reported covariance",
-   "nature": "algorithmic-choice",
+   "nature": "reference-numerical-precision",
    "announced": true,
    "announcement": "The lme4 manual documents the covariance based on RX for a linear mixed model without a Hessian. The lmerControl manual documents optimizer settings. https://rdrr.io/cran/lme4/man/vcov.merMod.html",
    "paper_rule": "Native profiles the Gaussian objective and computes conditional plug-in fixed-effect covariance.",
-   "implemented_rule": "lme4 2.0.1 fits with minqa 1.2.8 BOBYQA (maxfun=1e6, npt=4, rhobeg=min(0.95, 0.2*max(abs(theta_start))), rhoend=1e-6*rhobeg) and returns covariance via vcov and standard errors from summary. Native uses TrustBQ followed by a COBYLA polish, tolerance=1e-10, max_evaluations=3000.",
+   "implemented_rule": "lme4 2.0.1 fits with minqa 1.2.8 BOBYQA (maxfun=1e6, npt=4, rhobeg=min(0.95, 0.2*max(abs(theta_start))), rhoend=1e-6*rhobeg) and returns covariance via vcov and standard errors from summary. Native uses TrustBQ followed by COBYLA and local Newton refinement, tolerance=1e-10, max_evaluations=3000.",
    "native_compatibility": null,
    "compatibility_status": "equivalent-at-optimum",
-   "magnitude": "Four bounded warnings. Variance maximum absolute 4.01e-7 and relative 1.35e-6; covariance 6.66e-8 and 5.28e-7; standard errors 9.38e-8 and 2.64e-7. Fixed effects and log likelihood pass the strict budget. With identical fitted lme4 variances, stock vcov is within 7.22e-14 absolute of the conditional GLS covariance. Maximum variance score infinity norms are 9.66e-5 (native) and 8.99e-5 (lme4), with log-likelihood difference at most 9.74e-12.",
-   "reproduction": "bindings/python/tests/test_catalog_optional_analysis.py:test_mixed_effects_live_lme4",
+   "magnitude": "On four crossed and nested reflectance ML/REML fits, projected variance score infinity norms reach 3.13e-6 for lme4 and 2.12e-13 for Methods. Against the 80-digit optimum the largest absolute field errors are 5.55e-6 and 3.64e-12 respectively. The original four interior designs retain their bounded warnings.",
+   "reproduction": "python benchmarks/campaign/optimizer_precision.py SDK_ROOT",
    "implementation_kind": "third-party",
-   "compatibility_requirement": "On the four named crossed and nested ML/REML fixtures with strictly positive variances, both arms must have variance score infinity norm at most 1e-4 and log-likelihood difference at most 1e-11. The respective field bounds are 4.02e-7 (variances), 6.67e-8 (covariance), and 9.39e-8 (standard errors). Strict failures remain visible."
+   "compatibility_requirement": "On the four named crossed and nested ML/REML fixtures with strictly positive variances, both arms must have variance score infinity norm at most 1e-4 and log-likelihood difference at most 1e-11. The respective field bounds are 4.02e-7 (variances), 6.67e-8 (covariance), and 9.39e-8 (standard errors). Strict failures remain visible.",
+   "affected_comparisons": [
+    {
+     "mode": "cli",
+     "scenario": "mixed-crossed-ml",
+     "fixture_sha256": "12c3b27562ed781b7ba2ef732db06470dea02e68cd4077e98c83022ed4a8060a",
+     "metric": "beta",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "mixed-crossed-ml",
+     "fixture_sha256": "12c3b27562ed781b7ba2ef732db06470dea02e68cd4077e98c83022ed4a8060a",
+     "metric": "covariance",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "mixed-crossed-reml",
+     "fixture_sha256": "12c3b27562ed781b7ba2ef732db06470dea02e68cd4077e98c83022ed4a8060a",
+     "metric": "beta",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "mixed-crossed-reml",
+     "fixture_sha256": "12c3b27562ed781b7ba2ef732db06470dea02e68cd4077e98c83022ed4a8060a",
+     "metric": "covariance",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "mixed-crossed-reml",
+     "fixture_sha256": "12c3b27562ed781b7ba2ef732db06470dea02e68cd4077e98c83022ed4a8060a",
+     "metric": "standard_errors",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "mixed-nested-ml",
+     "fixture_sha256": "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92",
+     "metric": "beta",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "mixed-nested-ml",
+     "fixture_sha256": "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92",
+     "metric": "covariance",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "mixed-nested-ml",
+     "fixture_sha256": "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92",
+     "metric": "variances",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "mixed-nested-reml",
+     "fixture_sha256": "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92",
+     "metric": "beta",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "mixed-nested-reml",
+     "fixture_sha256": "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92",
+     "metric": "covariance",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "mixed-nested-reml",
+     "fixture_sha256": "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92",
+     "metric": "standard_errors",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "mixed-nested-reml",
+     "fixture_sha256": "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92",
+     "metric": "variances",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "mixed-crossed-ml",
+     "fixture_sha256": "12c3b27562ed781b7ba2ef732db06470dea02e68cd4077e98c83022ed4a8060a",
+     "metric": "beta",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "mixed-crossed-ml",
+     "fixture_sha256": "12c3b27562ed781b7ba2ef732db06470dea02e68cd4077e98c83022ed4a8060a",
+     "metric": "covariance",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "mixed-crossed-reml",
+     "fixture_sha256": "12c3b27562ed781b7ba2ef732db06470dea02e68cd4077e98c83022ed4a8060a",
+     "metric": "beta",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "mixed-crossed-reml",
+     "fixture_sha256": "12c3b27562ed781b7ba2ef732db06470dea02e68cd4077e98c83022ed4a8060a",
+     "metric": "covariance",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "mixed-crossed-reml",
+     "fixture_sha256": "12c3b27562ed781b7ba2ef732db06470dea02e68cd4077e98c83022ed4a8060a",
+     "metric": "standard_errors",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "mixed-nested-ml",
+     "fixture_sha256": "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92",
+     "metric": "beta",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "mixed-nested-ml",
+     "fixture_sha256": "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92",
+     "metric": "covariance",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "mixed-nested-ml",
+     "fixture_sha256": "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92",
+     "metric": "variances",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "mixed-nested-reml",
+     "fixture_sha256": "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92",
+     "metric": "beta",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "mixed-nested-reml",
+     "fixture_sha256": "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92",
+     "metric": "covariance",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "mixed-nested-reml",
+     "fixture_sha256": "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92",
+     "metric": "standard_errors",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "mixed-nested-reml",
+     "fixture_sha256": "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92",
+     "metric": "variances",
+     "rule": "absolute-relative"
+    }
+   ],
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "lme4 2.0.1 lmer, minqa 1.2.8 commonArgs and bobyqa, parity/generate_mixed_effects_reference.py",
+     "statement": "The published BOBYQA run stops at its final trust radius before the variance score vanishes. The reflectance predictors are close to the intercept. Small errors in the variance ratios propagate to fixed coefficients and their plug-in covariance. Both nested fits maximize on the zero child-variance face."
+    },
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Independent orthogonal group contrasts reduce the Gaussian score to three variance equations or two on the boundary. The control checks positive observed information, negative one-sided scores at zero, GLS coefficients, variance components, conditional covariance and standard errors. Methods stays below 0.003 of each strict budget.",
+     "max_abs_diff": 3.637978807091713e-12,
+     "within_budget": true,
+     "evidence": "Run benchmarks/campaign/optimizer_precision.py SDK_ROOT with mpmath 1.3.0. The CLI and R SDK agree exactly on every shared observed field. The independent 50- and 80-digit controls round identically.",
+     "fixtures": [
+      "12c3b27562ed781b7ba2ef732db06470dea02e68cd4077e98c83022ed4a8060a",
+      "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92"
+     ]
+    }
+   }
   },
   {
    "id": "dtw-dtaidistance-default-cost",
@@ -5236,43 +5677,12 @@
    "paper_rule": "Choose the lag maximizing the signed cross-correlation of real spectra.",
    "implemented_rule": "coshifta.m computes cc = ifft(fft(x) .* conj(fft(t))) and selects [~, pos] = max(cc, [], 2). The product is exactly conjugate-symmetric, so its inverse is real in exact arithmetic and MATLAB's ifft returns a real array. GNU Octave 10.3.0 returns a complex array with imaginary roundoff up to 8e-17, and its max then orders by magnitude, so an anticorrelation can win (winning real parts down to -0.99). The published package code is unchanged. The difference is a property of the reference runtime, not of the algorithm. pyicoshift 0.0.3, a Python port of the same code, uses numpy.argmax, which orders complex values by real part first, and selects the signed maximum.",
    "native_compatibility": {
-    "tail_mode": "align",
-    "lag_bounds": "manual"
+    "preset": "icoshift_octave"
    },
    "compatibility_status": "reproducible-on-domain",
-   "compatibility_requirement": "Stock Octave is a valid primary execution only where every row and interval has a signed winner that also maximizes magnitude, or where Octave narrows the inverse FFT to a real array. The runtime artifact is not reproduced. The unmodified authors' code under MATLAB has not been measured.",
-   "magnitude": "Translated Gaussian peaks: exact, real inverse FFT, no magnitude/signed disagreement. Laplace campaign inputs of 115 and 17 channels (7-channel windows, max_shift 2) and random walks of 96 channels (12-channel windows, max_shift 4), CLI scenarios current-icoshift-defect-campaign-220, -campaign-24 and -random-walk-96-interval-12-shift-4 (fixture SHA-256 eea303f444cd542f2ccabec22f2826a8b8dbcc215cb3d75a52a7c8e2b2577c88, 0d084365897629c9539a38c3c837aca21ecd1ebb3ddb4586f92c29a38d565472 and c66a1fb10d8b9eaff4247b8790dba240b0e00774003a6e1cf13f0802137665ce): native vs stock Octave max absolute 7.0602623, 3.7053278 and 6.1843920. The stock output differs from the native on exactly the row-intervals whose magnitude winner is not the signed winner (35 of 68, 4 of 12 and 16 of 24). Stock pyicoshift 0.0.3 equals the native lag choice on every non-final interval of all four fixtures and is bitwise equal to tail_mode=keep_last. In the random walk's last 12 channels, all nine signed products are negative on rows 0 and 1. Their signed maximum occurs at lag -4, while the magnitude maximum occurs at zero. Stock Octave selects zero by magnitude. pyicoshift leaves this last interval untouched. Both preserve the original first point, so eleven values differ on each of the two rows. Row 2 has both maxima at zero. The 22 differences therefore have two independent causes. These cells remain measured differences against the primary.",
-   "reproduction": "benchmarks/cross_binding/tests/test_published_references_alignment.py::test_octave_orders_the_icoshift_correlation_by_magnitude (diagnostic of the scoring lines, not a verdict), ::test_icoshift_matches_the_authors_code and ::test_icoshift_pyicoshift_intervals, benchmarks/campaign/test_alignment.py::test_random_walk_final_interval",
-   "affected_comparisons": [
-    {
-     "mode": "cli",
-     "scenario": "current-icoshift-defect-campaign-220",
-     "fixture_sha256": "eea303f444cd542f2ccabec22f2826a8b8dbcc215cb3d75a52a7c8e2b2577c88",
-     "metric": "values",
-     "rule": "absolute-relative"
-    },
-    {
-     "mode": "cli",
-     "scenario": "current-icoshift-defect-campaign-24",
-     "fixture_sha256": "0d084365897629c9539a38c3c837aca21ecd1ebb3ddb4586f92c29a38d565472",
-     "metric": "values",
-     "rule": "absolute-relative"
-    },
-    {
-     "mode": "cli",
-     "scenario": "current-icoshift-defect-random-walk-96-interval-12-shift-4",
-     "fixture_sha256": "c66a1fb10d8b9eaff4247b8790dba240b0e00774003a6e1cf13f0802137665ce",
-     "metric": "values",
-     "rule": "absolute-relative"
-    }
-   ],
-   "reference_discrepancy": {
-    "mechanism": {
-     "source": "University of Copenhagen icoshift 3.0 private/coshifta.m lines 255-262, under GNU Octave 10.3.0",
-     "statement": "cc = ifft(bsxfun(@times, X_fft, conj(T_fft)), len_fft, TimeDim) (line 258) is exactly conjugate-symmetric for real input. GNU Octave 10.3.0 returns it as a complex array with imaginary roundoff up to 8e-17. [~, pos] = max(cc, [], 2) (line 262) then orders by magnitude, so an anticorrelation can win. The stock output differs from n4m exactly on the row-intervals whose magnitude winner is not the signed winner: 35 of 68 (campaign-220), 4 of 12 (campaign-24) and 16 of 24 (random-walk-96). MATLAB returns a real array here; the code was not run under MATLAB."
-    },
-    "probe_fixtures": []
-   }
+   "compatibility_requirement": "Choose correlation_peak=magnitude_full_intervals with the icoshift_octave preset for the tested Octave transforms.",
+   "magnitude": "The signed default differs by up to 7.0602623. All four outputs agree exactly under the preset.",
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_alignment.py::test_octave_orders_the_icoshift_correlation_by_magnitude (diagnostic of the scoring lines, not a verdict), ::test_icoshift_matches_the_authors_code and ::test_icoshift_pyicoshift_intervals, benchmarks/campaign/test_alignment.py::test_random_walk_final_interval"
   },
   {
    "id": "beads-pybaselines-sparse-rounding",
@@ -6111,15 +6521,15 @@
    "affected_comparisons": [
     {
      "mode": "cli",
-     "scenario": "compat-python-diplslib-dipls-stock-20x8-seed344-k3-lambda1",
-     "fixture_sha256": "5104516df6c568f5db835391667bb129dff5084294655ebb39632e966e195913",
+     "scenario": "compat-python-diplslib-dipls-stock-40x12-seed342-k3-lambda1",
+     "fixture_sha256": "eb409d044ba406b0463a7adc861dc0cc541b8fef69efc5f717e6a73acfe6b91b",
      "metric": "predictions",
      "rule": "absolute-relative"
     },
     {
-     "mode": "cli",
+     "mode": "sdk",
      "scenario": "compat-python-diplslib-dipls-stock-40x12-seed342-k3-lambda1",
-     "fixture_sha256": "5a1f4970917b7d23e5e6e0f260596db581c9a856270a2e9dfd7b5edfc79bf8fe",
+     "fixture_sha256": "eb409d044ba406b0463a7adc861dc0cc541b8fef69efc5f717e6a73acfe6b91b",
      "metric": "predictions",
      "rule": "absolute-relative"
     }
@@ -6140,19 +6550,32 @@
    "announcement": "The package manual does not describe this behavior. https://di-pls.readthedocs.io/en/latest/_modules/diPLSlib/models.html",
    "paper_rule": "A nonzero target matrix participates in latent deflation.",
    "implemented_rule": "For an array target the stock source tests np.sum(xt) before deflation, so a nonzero centered target with exact zero sum skips the update.",
-   "native_compatibility": null,
-   "compatibility_status": "package-defect-not-reproduced",
-   "magnitude": "The package skips deflation before a later component at step 2 for seed 342 and steps 1 and 2 for seed 344. Maximum absolute/relative prediction errors are 1.63105e-3/7.02183e-3 and 3.43562e-2/1.44352e-2. Eligible seeds 341 and 343 pass with maximum absolute 4.45e-15 and relative 5.62e-14 after correcting the native eigensolver tolerance.",
-   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.transfer.di_pls",
-   "compatibility_requirement": "Reproducing the stock guard would require a dedicated compatibility profile. The mathematical default deflates nonzero target matrices.",
+   "native_compatibility": {
+    "preset": "diplslib_2_5"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Seeds 341, 343 and 344 agree within 4.45e-15. Seed 342 differs by 0.0016311 because only the stock package obtains a rounded zero at step two.",
+   "reproduction": "python benchmarks/campaign/model_precision.py CLI_ROOT SDK_ROOT",
+   "compatibility_requirement": "Use preset=diplslib_2_5 for the nonzero sum guard. Its branch depends on cancellation. The default deflates every nonzero target score.",
    "reference_discrepancy": {
     "mechanism": {
-     "source": "diPLSlib 2.5.0 diPLSlib/functions.py:567 (function dipals, line 290)",
-     "statement": "For an array target, xt is deflated only if np.sum(xt) != 0. xt is column-centred and each deflation subtracts tt@pt with tt = xt w, so its total sum is exactly zero in exact arithmetic at every step. Whether the target is deflated therefore depends on binary64 rounding. On seed 342 the rounded sum is exactly 0.0 before component 3, which skips that deflation (max abs 1.63e-3). On seed 344 the mirrored integer target concatenate((half, -half)) makes the sum exactly zero before components 2 and 3 (max abs 3.44e-2)."
+     "source": "diPLSlib 2.5.0 diPLSlib/functions.py:567, array target in dipals",
+     "statement": "The stock guard deflates only if np.sum(xt) != 0. The diplslib_2_5 preset uses the same guard. The centered residual has zero sum in exact arithmetic, so rounding can change the decision. On seed 342 the stock sum rounds to zero before the third component and Methods continues. On the mirrored target of seed 344 both sums are exactly zero and both skip."
     },
     "probe_fixtures": [
-     "5104516df6c568f5db835391667bb129dff5084294655ebb39632e966e195913"
-    ]
+     "442a484f079f7b646b775dc61726b01059920515f00c0c87cb889ad6193502c6"
+    ],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "50- and 80-digit eigendecomposition of the covariance difference and direct solve of the penalized normal equation. Deflate every nonzero target score per the paper. All nine held-out predictions round identically. The maximum absolute errors are 1.34e-15 for Methods and 0.0016311 for diPLSlib. The CLI and SDK outputs match within each arm.",
+     "max_abs_diff": 1.3322676295501878e-15,
+     "within_budget": true,
+     "evidence": "python benchmarks/campaign/model_precision.py CLI_ROOT SDK_ROOT",
+     "fixtures": [
+      "eb409d044ba406b0463a7adc861dc0cc541b8fef69efc5f717e6a73acfe6b91b"
+     ]
+    }
    }
   },
   {
@@ -6246,14 +6669,16 @@
    "announced": false,
    "announcement": "The package manual does not describe this behavior. https://www.libpls.net/",
    "paper_rule": "The native uses a bounded relative-convergence iteration with a symmetric eigensolve fallback.",
-   "implemented_rule": "Stock ecr calls its powermethod helper.",
+   "implemented_rule": "The stock powermethod helper stops on relative eigenvector change at 1e-10. The first column seed can converge to a subdominant eigenvector. The default checks dominance and solves the symmetric eigenproblem if needed.",
    "native_compatibility": {
+    "preset": "libpls_1_95",
     "pretreatment": "center",
     "responses": 1
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Three direct held-out predictions pass, maximum absolute 5.92e-11 and relative 4.92e-11.",
-   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.specialized.ecr"
+   "magnitude": "All three synthetic and one sampled-band cases pass with the preset, maximum absolute error 2.67e-15. On sampled bands the certified default and the stock result differed by 3.09e-10.",
+   "reproduction": "python -m pytest -q benchmarks/cross_binding/tests/test_model_references.py -k \"relative_power or ecr\" and the reflectance-compat-models campaign lane.",
+   "compatibility_requirement": "Use preset=libpls_1_95 for the relative_change stopping rule on the centered single-response profiles."
   },
   {
    "id": "enpls-fs-accumulation-order",
@@ -6277,7 +6702,34 @@
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "Repository fixtures: component counts, variable order and selected variables are identical on all three; coefficients agree within budget on two and differ on mc-maxcomp0-cv7-n42x8-seed531 by 1.11e-11 (relative 2.95e-10, budget ratio 1.90). Near-collinear stress designs (60 x 30 and 50 x 40, rank about 3) differ by up to 5.8e-8 in coefficients with identical selection. A second long double SIMPLS that imitated R's accumulation was removed: it is platform dependent (80-bit on x86, 64-bit in WASM and MSVC) and still failed the stress designs.",
    "reproduction": "benchmarks/cross_binding/tests/test_enpls_fs_reference.py::test_enpls_fs_live_reference (the over-budget cell is an expected failure with its measured bound)",
-   "compatibility_requirement": "Selections, component counts and importance order are compared exactly; coefficients and importance within atol 1e-12 + rtol 1e-10 only on well-conditioned standardized resamples."
+   "compatibility_requirement": "Selections, component counts and importance order are compared exactly; coefficients and importance within atol 1e-12 + rtol 1e-10 only on well-conditioned standardized resamples.",
+   "affected_comparisons": [
+    {
+     "mode": "cli",
+     "scenario": "s16a-enpls_fs-531",
+     "fixture_sha256": "4f3a5fd621f1a6a12b6721b6159c95cffb7cf9d328391e9be093f5c3850e9728",
+     "metric": "coefficients_by_run",
+     "rule": "absolute-relative"
+    }
+   ],
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "enpls 6.1.1 enpls.fs and enpls.fs.core, pls 2.8-5 simpls.fit, deparse lines 46-65.",
+     "statement": "The stock final refit uses SIMPLS after resample standardization. The accumulation and deflation errors affect three coefficients in runs 7 and 10 (ranks 7 and 8). Both implementations selected the same ranks on the same recorded draws."
+    },
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Direct PLS1 deflation in decimal arithmetic at 50 and 80 digits yields identical binary64 values. All 80 Methods coefficients have budget ratios below 0.000719. Three stock coefficients exceed budget, with maximum error 1.113e-11 and ratio 1.895. The control checks the standardized resample coefficients at the shared component counts.",
+     "max_abs_diff": 2.6645352591003757e-15,
+     "within_budget": true,
+     "evidence": "python benchmarks/campaign/pls_precision.py CLI_ROOT SDK_ROOT with the matching partial-outputs and s16-r receipts.",
+     "fixtures": [
+      "4f3a5fd621f1a6a12b6721b6159c95cffb7cf9d328391e9be093f5c3850e9728"
+     ]
+    },
+    "probe_fixtures": []
+   }
   },
   {
    "id": "wavelet-denoise-skimage-zero-detail-nan",
@@ -6367,12 +6819,60 @@
    "announced": false,
    "announcement": "plsVarSel 0.10.0 WVC_pls (deparse lines 19-53) computes each weight as svd(crossprod(X, y), 1, 0)$u on the deflated X and y and deflates with X - s %*% t(p); neither the package nor the paper states the accuracy of components beyond the rank of the signal. https://cran.r-project.org/package=plsVarSel",
    "paper_rule": "Lin et al. (2018): sequential PLS weights w_a, loadings p_a, q_a and the weighted variable contribution of every component in exact arithmetic.",
-   "implemented_rule": "Methods evaluates the same recursion in binary64 with a different operation order. Once the deflated X holds only noise (components 3 and later of the rank-2 latent-reflectance design), both evaluations lose accuracy comparably: an 80-bit long double replay of WVC_pls, used only as a diagnostic, differs from R by 2.2e-12 to 4.4e-12 and from Methods by 3.9e-12 to 7.8e-12 on those components.",
+   "implemented_rule": "The stock implementation computes cross-products with the uncentered response. In exact arithmetic every score is centered, so subtracting the response mean changes no projection. Methods centers the response before deflation to prevent residual column sums from amplifying its offset.",
    "native_compatibility": null,
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Repository fixtures: final WVC scores and Q within budget on all six cells; W and P within budget on the band design and on components 1-2 of the reflectance design. Reflectance 40 x 120 k3-normalize1 differs by 8.14e-12 (budget ratio 1.01, loadings_p) and k5-normalize0 by 1.10e-11 (budget ratio 2.25), only in components 3-5.",
+   "magnitude": "After centering, all six cells pass on WVC scores and Q. At k=3 and k=5 on latent reflectance, only W and P exceed the comparison budget, by a maximum factor of 1.49. The maximum difference from stock is 4.41e-12. Both profiles agree with the 80-digit control on all Methods weights and loadings.",
    "reproduction": "benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference (the two over-budget cells are expected failures with their measured bounds)",
-   "compatibility_requirement": "W, P, Q and WVC scores within atol 1e-12 + rtol 1e-10 for components that carry signal; components fitted to a noise residual are bounded by their measured rounding."
+   "compatibility_requirement": "Compare the signal components and cumulative scores at the usual budget. The registered residual precision discrepancies cover only W and P on the two stated reflectance profiles.",
+   "affected_comparisons": [
+    {
+     "mode": "cli",
+     "scenario": "compat-r-plsvarsel-wvc-pls-reflectance-40x120-seed21-k3-normalize1",
+     "fixture_sha256": "829f9f85f7bdc0a09047a0edf052355c8df13957a844f3910f91dd0ec586ef1b",
+     "metric": "weights_w",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-plsvarsel-wvc-pls-reflectance-40x120-seed21-k3-normalize1",
+     "fixture_sha256": "829f9f85f7bdc0a09047a0edf052355c8df13957a844f3910f91dd0ec586ef1b",
+     "metric": "loadings_p",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-plsvarsel-wvc-pls-reflectance-40x120-seed21-k5-normalize0",
+     "fixture_sha256": "829f9f85f7bdc0a09047a0edf052355c8df13957a844f3910f91dd0ec586ef1b",
+     "metric": "weights_w",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "cli",
+     "scenario": "compat-r-plsvarsel-wvc-pls-reflectance-40x120-seed21-k5-normalize0",
+     "fixture_sha256": "829f9f85f7bdc0a09047a0edf052355c8df13957a844f3910f91dd0ec586ef1b",
+     "metric": "loadings_p",
+     "rule": "absolute-relative"
+    }
+   ],
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "plsVarSel 0.10.0 WVC_pls, deparse lines 4-9 and 19-53.",
+     "statement": "WVC_pls standardizes X and leaves the response uncentered. A nonzero mean multiplies the residual column sums in each cross-product after deflation. Conditioning worsens after the first two latent components. In a separate diagnostic, subtracting the response mean before calling the unchanged stock function reduced its worst weight ratio from 1.4875 to 0.000821 and loading ratio from 1.3434 to 0.000381."
+    },
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Direct PLS1 deflation in decimal arithmetic at 50 and 80 digits yields identical binary64 values. The control keeps the original uncentered response. Across both reflectance profiles, Methods has maximum budget ratios 0.000755 for W and 0.000413 for P. Stock has ratios 1.488 and 1.344 respectively, with two entries over budget at rank three and three in the five-component fit.",
+     "max_abs_diff": 1.6653345369377348e-15,
+     "within_budget": true,
+     "evidence": "python benchmarks/campaign/pls_precision.py CLI_ROOT SDK_ROOT with the matching partial-outputs and s16-r receipts.",
+     "fixtures": [
+      "829f9f85f7bdc0a09047a0edf052355c8df13957a844f3910f91dd0ec586ef1b"
+     ]
+    },
+    "probe_fixtures": []
+   }
   },
   {
    "id": "approximate-press-pls-simpls-residual-rank-rounding",
@@ -6391,12 +6891,46 @@
    "announced": false,
    "announcement": "pls 2.8-5 simpls.fit (deparse lines 56-61) orthogonalises each loading once: v.a <- p.a - V %*% crossprod(V, p.a), then deflates S <- S - v.a %*% crossprod(v.a, S), without reorthogonalisation. The package does not state the resulting accuracy.",
    "paper_rule": "de Jong (1993) SIMPLS: v_a orthogonal to all previous v in exact arithmetic; leave-one-out PRESS per component.",
-   "implemented_rule": "Methods' fold-local SIMPLS keeps the basis orthogonal to binary64 accuracy. At a rank that fits only the residual noise, the reference loses orthogonality: an 80-bit long double replay of the stock simpls.fit algorithm, used only as a diagnostic, differs from R by 8.5e-12 and from Methods by at most 4e-15.",
+   "implemented_rule": "The stock SIMPLS implementation projects once onto the complement of the previous loading basis. On the latent-reflectance design, the stock rank-four PRESS differs from the 80-digit result by 8.54e-12. The native maximum error is 4.11e-15.",
    "native_compatibility": null,
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "Repository fixtures: band 40 x 30 (k=3) within (7.8e-15) and the four press.py probe cells within (4.8e-13). Latent-reflectance 40 x 60 differs by 8.54e-12 at rank 4 only (budget ratio 1.27); ranks 1-3 are within budget.",
    "reproduction": "benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference (the over-budget cell is an expected failure with its measured bound)",
-   "compatibility_requirement": "press_per_component within atol 1e-12 + rtol 1e-10 for ranks that carry signal; noise ranks are bounded by the measured reference rounding."
+   "compatibility_requirement": "press_per_component within atol 1e-12 + rtol 1e-10 for ranks that carry signal; noise ranks are bounded by the measured reference rounding.",
+   "affected_comparisons": [
+    {
+     "mode": "cli",
+     "scenario": "compat-r-pls-simpls-loo-reflectance-40x60-seed21-k4",
+     "fixture_sha256": "9f2887e833b6888f15206dc20db2320054d6c4096f4ff9bf189377827c86c342",
+     "metric": "press_per_component",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "compat-r-pls-simpls-loo-reflectance-40x60-seed21-k4",
+     "fixture_sha256": "9f2887e833b6888f15206dc20db2320054d6c4096f4ff9bf189377827c86c342",
+     "metric": "press_per_component",
+     "rule": "absolute-relative"
+    }
+   ],
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "pls 2.8-5, simpls.fit, deparse lines 56-61, called by plsr(validation='LOO', method='simpls').",
+     "statement": "A single classical Gram-Schmidt projection precedes covariance deflation. In rank four, fitting the small post-signal residual amplifies the loss of orthogonality. The stock PRESS error exceeds the original budget only at that rank."
+    },
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Direct PLS1 deflation in decimal arithmetic at 50 and 80 digits yields identical binary64 values. Forty leave-one-out refits use fold-local centering and deflate the held-out spectrum independently. The largest Methods budget ratio over all four PRESS values is 0.000507. The R rank-four ratio is 1.267. Both CLI arms equal their corresponding SDK outputs.",
+     "max_abs_diff": 4.107825191113079e-15,
+     "within_budget": true,
+     "evidence": "python benchmarks/campaign/pls_precision.py CLI_ROOT SDK_ROOT with the matching partial-outputs and s16-r receipts.",
+     "fixtures": [
+      "9f2887e833b6888f15206dc20db2320054d6c4096f4ff9bf189377827c86c342"
+     ]
+    },
+    "probe_fixtures": []
+   }
   },
   {
    "id": "correlation-test-scipy-two-sided-doubling",
@@ -6421,6 +6955,68 @@
    "magnitude": "Latent-reflectance channel 30, n=7, Pearson: native and permutation_test of |r| with alternative='greater' both give 0.016468 (5040 arrangements); SciPy's two-sided default gives 0.024603.",
    "reproduction": "benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference compares the native exact p-value with permutation_test of the absolute statistic; the doubling value is reported here only.",
    "compatibility_requirement": "Exact p-values are compared against SciPy's permutation_test of the absolute statistic with alternative='greater'; the doubled two-sided convention is not offered."
+  },
+  {
+   "id": "hdbscan-generic-distance-cancellation",
+   "method_id": "diagnostics.hdbscan",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "hdbscan",
+    "version": "0.8.44",
+    "language": "Python",
+    "function": "hdbscan.HDBSCAN.fit"
+   },
+   "reference_id": "python-hdbscan-hdbscan-fit",
+   "cited_paper": "https://doi.org/10.1145/2733381",
+   "aspect": "GLOSH on nearby two-band observations",
+   "nature": "reference-numerical-precision",
+   "announced": false,
+   "announcement": "The API exposes generic, Prim and Boruvka paths without specifying equal-weight edge ordering. The 0.8.44 generic source calls NumPy argsort without a stable sort flag. https://github.com/scikit-learn-contrib/hdbscan/blob/release-0.8.44/hdbscan/hdbscan_.py",
+   "paper_rule": "Use Euclidean distance.",
+   "implemented_rule": "Subtracting nearly equal inner products loses precision on short Euclidean distances. GLOSH depends on the ratio of reciprocal distances.",
+   "native_compatibility": {
+    "preset": "hdbscan_generic"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "magnitude": "Stock GLOSH differs by 5.63e-12, up to 1.186 times the budget. Native differs by at most 2.36e-16.",
+   "reproduction": "python -m benchmarks.campaign.hdbscan_precision",
+   "compatibility_requirement": "Use hdbscan_generic (count_self=false) and the runtime tie permutation. The default counts self and preserves traversal order.",
+   "affected_comparisons": [
+    {
+     "mode": "cli",
+     "scenario": "s17b-reflectance-separated_blobs",
+     "fixture_sha256": "58e8c69e5adbe48e8b0b0b0a43f6096a301637f151db969906087b19e64e9d09",
+     "metric": "outlier_scores",
+     "rule": "absolute-relative"
+    },
+    {
+     "mode": "sdk",
+     "scenario": "s17b-reflectance-separated_blobs",
+     "fixture_sha256": "58e8c69e5adbe48e8b0b0b0a43f6096a301637f151db969906087b19e64e9d09",
+     "metric": "outlier_scores",
+     "rule": "absolute-relative"
+    }
+   ],
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "hdbscan 0.8.44 generic path, sklearn.metrics.pairwise.euclidean_distances",
+     "statement": "Subtracting nearly equal inner products loses precision on short Euclidean distances. GLOSH depends on the ratio of reciprocal distances."
+    },
+    "probe_fixtures": [
+     "58e8c69e5adbe48e8b0b0b0a43f6096a301637f151db969906087b19e64e9d09"
+    ],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Recompute distances from binary64 inputs at 50 and 80 digits and supply the rounded distance matrix to the published generic implementation.",
+     "max_abs_diff": 2.36e-16,
+     "within_budget": true,
+     "evidence": "python -m benchmarks.campaign.hdbscan_precision",
+     "fixtures": [
+      "58e8c69e5adbe48e8b0b0b0a43f6096a301637f151db969906087b19e64e9d09"
+     ]
+    }
+   }
   }
  ]
 }

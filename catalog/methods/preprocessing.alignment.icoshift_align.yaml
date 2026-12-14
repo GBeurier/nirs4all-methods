@@ -36,9 +36,9 @@ parity:
     - id: "published_preprocessing_v1"
       operation: "transform"
       kind: "independent_reference"
-      scenario: "Four translated Gaussian spectra with 64 channels, 16-channel intervals and max_shift=3. The qualified fixed-window domain requires a unique positive signed maximum that also uniquely maximizes magnitude in every row and interval."
+      scenario: "Explicit consecutive windows with unique maxima, manual lags and previous-point filling. The icoshift_octave preset scores magnitude on complete windows and signed correlation on a short tail."
       output: "Complete held-out array."
-      metric: "Exact on the translated peaks at elementwise atol 1e-12 + rtol 1e-10. Two Laplace campaign inputs and random-walk spectra are outside the domain and remain measured differences (7.0602623, 3.7053278 and 6.1843920 max absolute): GNU Octave returns the conjugate-symmetric correlation as a complex array and its max orders by magnitude. The stock output differs on exactly those row-intervals."
+      metric: "All four stock fixtures agree with icoshift 3.0 under GNU Octave 10.3.0. Complex inverse FFT results use magnitude ordering. A real transform can use the signed default. MATLAB was unavailable. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_published_references_alignment.py:test_icoshift_matches_the_authors_code"
       reference: "Authors' icoshift.m 3.0."
     - id: "pyicoshift_explicit_windows_v1"
@@ -76,7 +76,7 @@ publications:
 notes: |
   Score each consecutive interval by a signed zero-padded cross-product, using the first maximizing
   lag and endpoint replication. The authors' icoshift.m 3.0 comparison uses tail_mode=align and
-  lag_bounds=manual under GNU Octave 10.3. Under Octave the stock code can switch to magnitude
+  lag_bounds=manual under GNU Octave 10.3. The icoshift_octave preset scores magnitude on complete windows and signed correlation on a short tail. Under Octave the stock code can switch to magnitude
   ordering when its inverse FFT retains a tiny imaginary part; MATLAB returns a real array for that
   conjugate-symmetric input. This is a property of the reference runtime. Manual mode requires aligned intervals to be
   longer than max_shift. To
@@ -119,6 +119,16 @@ estimator:
       choices: "[manual, half_interval]"
       default: "manual"
       elided: true
+    - name: "correlation_peak"
+      type: "enum"
+      choices: "[signed, magnitude_full_intervals]"
+      default: "signed"
+      elided: true
+  presets:
+    - id: "icoshift_octave"
+      reference: "icoshift 3.0 with complex inverse FFT under GNU Octave"
+      fixed: "[correlation_peak=magnitude_full_intervals]"
+      defaults: "[]"
 fq_name: "n4m.transform.alignment.icoshift_align"
 leaf: "icoshift_align"
 legacy_ids:

@@ -231,6 +231,23 @@ def chemotools_reference(
     }
 
 
+def universal_soft_reference(query: np.ndarray) -> tuple[np.ndarray, dict[str, str]]:
+    """Apply the documented wden sqtwolog, soft, sln rule with PyWavelets."""
+    version = pinned("PyWavelets", "1.9.0")
+    import pywt
+
+    values = []
+    for row in query:
+        approx, *details = pywt.wavedec(row, "db4", mode="symmetric", level=2)
+        sigma = np.median(np.abs(details[-1])) / 0.6745
+        if not sigma > 0:
+            raise ValueError("The soft threshold comparison needs positive MAD.")
+        threshold = sigma * np.sqrt(2 * np.log(row.size))
+        shrunk = [pywt.threshold(d, threshold, mode="soft") for d in details]
+        values.append(pywt.waverec([approx, *shrunk], "db4", mode="symmetric")[: row.size])
+    return np.stack(values), {"PyWavelets": version}
+
+
 def skimage_reference(
     query: np.ndarray, params: dict
 ) -> tuple[np.ndarray, dict[str, str]]:
@@ -560,6 +577,15 @@ def spectral_profiles() -> Iterator[Profile]:
                     params,
                     partial(plantcv_reference, query, params),
                 )
+        yield Profile(
+            "preprocessing.wavelets.wavelet_denoise",
+            f"{design}-db4-universal-soft",
+            "pywt.threshold (universal soft, finest-level MAD)",
+            x,
+            x,
+            dict(family="db4", level=2, mode="symmetric", threshold_mode="soft"),
+            partial(universal_soft_reference, x),
+        )
         for family in ("haar", "db4", "sym4", "coif1"):
             params = {
                 "preset": "skimage",

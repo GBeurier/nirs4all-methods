@@ -124,7 +124,8 @@ def ecr_cases():
         def native(X=X, y=y, Xt=Xt, p=params):
             from n4m.roles import ECR
 
-            return {"predictions": ECR(**p).fit(X, y).predict(Xt).reshape(-1, 1)}
+            model = ECR(**p, preset="libpls_1_95").fit(X, y)
+            return {"predictions": model.predict(Xt).reshape(-1, 1)}
 
         yield Case(
             "models.specialized.ecr",
@@ -135,7 +136,7 @@ def ecr_cases():
             reference,
             native,
             {"predictions": "predictions"},
-            params,
+            {**params, "preset": "libpls_1_95"},
             "A=n_components, alpha unchanged, pretreatment='center'. "
             "ecrpred receives placeholder test responses for its error output; compare ypred.",
         )
@@ -181,21 +182,29 @@ def dipls_reference(X, y, Xt, target, n_components, di_lambda):
 
 
 def dipls_cases():
+    from benchmarks.cross_binding.model_references.partial_outputs import reflectance
+
     for seed, n, p, k, penalty in (
         (341, 40, 8, 1, 0.1),
         (342, 40, 12, 3, 1.0),
         (343, 20, 32, 3, 2.0),
         (344, 20, 8, 3, 1.0),
+        (21, 80, 120, 2, 1.0),
     ):
-        rng = np.random.default_rng(seed)
-        X = rng.normal(size=(n, p))
-        y = X[:, 0] + 0.5 * X[:, 1] + rng.normal(size=n)
-        if seed == 344:
-            half = rng.integers(-4, 5, size=(5, p)).astype(float)
-            target = np.concatenate((half, -half))
+        if seed == 21:
+            # Independent NIR cohorts with full joint predictor rank.
+            X, y, Xt = reflectance(n, p, seed)
+            target = reflectance(n, p, 42)[0]
         else:
-            target = rng.normal(1.0, 1.4, size=(n // 2, p))
-        Xt = rng.normal(1.0, 1.4, size=(9, p))
+            rng = np.random.default_rng(seed)
+            X = rng.normal(size=(n, p))
+            y = X[:, 0] + 0.5 * X[:, 1] + rng.normal(size=n)
+            if seed == 344:
+                half = rng.integers(-4, 5, size=(5, p)).astype(float)
+                target = np.concatenate((half, -half))
+            else:
+                target = rng.normal(1.0, 1.4, size=(n // 2, p))
+            Xt = rng.normal(1.0, 1.4, size=(9, p))
         params = {"n_components": k, "di_lambda": penalty}
 
         def reference(X=X, y=y, Xt=Xt, target=target, p=params):
@@ -204,7 +213,8 @@ def dipls_cases():
         def native(X=X, y=y, Xt=Xt, target=target, p=params):
             from n4m.roles import DIPLS
 
-            result = DIPLS(**p).fit(X, y, X_target=target).predict(Xt)
+            model = DIPLS(**p, preset="diplslib_2_5").fit(X, y, X_target=target)
+            result = model.predict(Xt)
             return {"predictions": result.reshape(-1, 1)}
 
         yield Case(
@@ -216,7 +226,7 @@ def dipls_cases():
             reference,
             native,
             {"predictions": "predictions"},
-            params,
+            {**params, "preset": "diplslib_2_5"},
             "A=n_components, l=di_lambda, centering=True, rescale='Target'. "
             "X and xs are the source calibration and xt is the unlabeled target matrix.",
         )

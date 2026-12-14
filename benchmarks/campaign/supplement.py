@@ -61,7 +61,17 @@ def generate(args):
                 if label == "balanced-6x4x3":
                     # Quarter-scale within-group variation around each standard.
                     x, _ = bands(30, 3)
-                    measured = x[:6][np.asarray(options["groups"])] + 0.25 * x[6:]
+                    groups = np.asarray(options["groups"])
+                    measured = x[:6][groups] + 0.25 * x[6:]
+                    # Repeat measurements around the six standard spectra.
+                    # Remove the replicate mean in each group and express
+                    # the deviations in sample SD units for each channel.
+                    standards = x[:6] - x[:6].mean(axis=0)
+                    repeats = x[6:].reshape(6, 4, 3)
+                    centered = repeats - repeats.mean(axis=1, keepdims=True)
+                    deviations = standards[groups] + 0.25 * centered.reshape(-1, 3)
+                    scaled = deviations / deviations.std(axis=0, ddof=1)
+                    yield method, label, dict(material, X=scaled), options, profile
                 elif label == "earlier-within-one-se":
                     x, y = bands(40, 4)
                     measured = np.array(
@@ -152,7 +162,58 @@ def generate(args):
                 "scikit-learn",
                 lanes.reference_by_id(label, rid)["implementation"],
             )
-            from benchmarks.cross_binding.published_references import baselines
+            from benchmarks.cross_binding.published_references import (
+                alignment,
+                baselines,
+            )
+
+            spectrum, query = x[0], x[1:12]
+            method = "preprocessing.alignment.icoshift_align"
+            identity = current.STOCK[method][0]
+            options = dict(interval_size=12, max_shift=4, preset="icoshift_octave")
+            yield current.Comparison(
+                method,
+                identity,
+                "icoshift-reflectance",
+                (spectrum, query),
+                options,
+                partial(
+                    alignment.native_alignment,
+                    "IcoshiftAlignment",
+                    spectrum,
+                    query,
+                    **options,
+                ),
+                lambda r=spectrum, q=query: alignment.icoshift_authors(
+                    r, q, interval=12, max_shift=4
+                ).outputs["corrected"],
+                None,
+                lanes.reference_by_id(method, identity)["implementation"],
+            )
+            fit, _ = bands(40, 120)
+            query = fit[:5]
+            identity = current.STOCK[current.AIRPLS][0]
+            options = dict(
+                lam=10.0,
+                max_iter=50,
+                tol=0.001,
+                edge_fraction=0.1,
+                edge_weight=0.05,
+                preset="authors_m",
+            )
+            yield current.Comparison(
+                current.AIRPLS,
+                identity,
+                "airpls-authors-reflectance",
+                (fit, query),
+                options,
+                partial(baselines.native_baseline, "AirPLS", fit, query, **options),
+                lambda q=query: baselines.airpls_authors_matlab(
+                    q, lam=10.0, itermax=51, wep=0.1, p=0.05
+                ).outputs["corrected"],
+                None,
+                lanes.reference_by_id(current.AIRPLS, identity)["implementation"],
+            )
 
             lam = dict(lam=10.0, max_iter=12, tol=0.001)
             settings = dict(**lam, edge_fraction=0.0, edge_weight=0.0)
@@ -381,8 +442,29 @@ def generate(args):
             x[:, [0, 2]] = features
             return x, y + targets, g
 
+        def within_cell(kind):
+            # Two standardized spectral contrasts within each four-replicate
+            # cell. Preserve the intercept, random effects and original noise
+            # while substituting these bands for the two design covariates.
+            x, y, groups = design(kind)
+            features = bands(len(x), 2)[0].reshape(-1, 4, 2)
+            centered = features - features.mean(axis=1, keepdims=True)
+            contrast = centered.reshape(-1, 2)
+            contrast /= contrast.std(axis=0)
+            slopes = np.array([0.75, -0.2])
+            y -= x[:, [0, 2]] @ slopes
+            x[:, [0, 2]] = contrast
+            y += contrast @ slopes
+            return x, y, groups
+
         with patch.object(models, "design", measured):
             result = current.diagnostics(args)
+        with patch.object(models, "design", within_cell):
+            balanced = current.diagnostics(args)
+        for row in balanced["cases"]:
+            row["spectral_design"] = "within-cell contrasts"
+        result["cases"].extend(balanced["cases"])
+        result["gaps"].extend(balanced["gaps"])
     elif args.label == "current-keras":
         from benchmarks.cross_binding import qualify_draws_published as draws
 

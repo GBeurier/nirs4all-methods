@@ -121,12 +121,24 @@ def diagnostic_profiles(args):
                 fixture_sha256=fixture(full), channels=channels.tolist()
             )
             yield method, "reflectance-" + label, inputs, params, profile
+            if method == diag.HDBSCAN:
+                yield (
+                    method,
+                    "full-spectrum-" + label,
+                    dict(material, X=full[:n]),
+                    params,
+                    profile,
+                )
 
     with patch.object(diag, "cases", cases):
         result = lanes.s17b(args)
     for row in result["cases"]:
         row.update(
-            derived_from=proofs[row["method"]],
+            derived_from=(
+                dict(proofs[row["method"]], channels=list(range(120)))
+                if "full-spectrum-" in row["scenario"]
+                else proofs[row["method"]]
+            ),
             fixture_domain=fixture_domain.classify(derived=True),
         )
     return result
@@ -341,6 +353,18 @@ def supplemental_profiles(args):
 
         def cases():
             yield finite_quantiles(reflectance(40, 120, 21)[0])
+            # The sampled designs include post-OLS requests without an
+            # identified direction. Also test both latent components on
+            # complete spectra at the PLS limit and on the PCR side.
+            designs = []
+            for n, seed in ((40, 21), (32, 42)):
+                x, y, _ = reflectance(n, 120, seed)
+                if fixture_domain.classify(x) != fixture_domain.NIRS:
+                    raise ValueError("unqualified reflectance source")
+                designs.append((f"full-reflectance-{n}x120-seed{seed}", x, y))
+            yield from partial_outputs.continuum_cases(
+                fixtures=designs, counts=(2,), alphas=(0.5, 0.75)
+            )
             for source in (
                 partial_outputs.approximate_press_cases,
                 partial_outputs.continuum_cases,

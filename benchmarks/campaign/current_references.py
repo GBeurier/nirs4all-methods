@@ -589,7 +589,12 @@ def stock_cases(*, sampled=None, signal_sample=None):
     fit, query = scenario_data("pls-reflectance-wide-v1")
     for lam in (10.0, 100.0):
         options = dict(
-            lam=lam, max_iter=50, tol=0.001, edge_fraction=0.1, edge_weight=0.05
+            lam=lam,
+            max_iter=50,
+            tol=0.001,
+            edge_fraction=0.1,
+            edge_weight=0.05,
+            preset="authors_m",
         )
         yield stock(
             "preprocessing.baselines.airpls",
@@ -988,7 +993,7 @@ def stock_cases(*, sampled=None, signal_sample=None):
             "preprocessing.alignment.icoshift_align",
             f"icoshift-defect-{scenario}",
             (reference, query),
-            {"interval_size": length, "max_shift": lag},
+            {"interval_size": length, "max_shift": lag, "preset": "icoshift_octave"},
             partial(
                 alignment.native_alignment,
                 "IcoshiftAlignment",
@@ -996,6 +1001,7 @@ def stock_cases(*, sampled=None, signal_sample=None):
                 query,
                 interval_size=length,
                 max_shift=lag,
+                preset="icoshift_octave",
             ),
             lambda r=reference, q=query, length=length, lag=lag: (
                 alignment.icoshift_authors(
@@ -1035,11 +1041,13 @@ def stock_cases(*, sampled=None, signal_sample=None):
         "preprocessing.alignment.icoshift_align",
         "translated-peaks",
         (anchor, x),
-        opts,
+        dict(opts, preset="icoshift_octave"),
     )
     yield stock(
         *common,
-        partial(alignment.native_alignment, "IcoshiftAlignment", anchor, x, **opts),
+        partial(
+            alignment.native_alignment, "IcoshiftAlignment", anchor, x, **common[3]
+        ),
         lambda: alignment.icoshift_authors(
             anchor, x, interval=interval, max_shift=shift
         ).outputs["corrected"],
@@ -1734,7 +1742,6 @@ def optional_matlab(args):
             "family": "db4",
             "level": 2,
             "mode": "symmetric",
-            "preset": "skimage",
             "threshold_mode": "soft",
         }
         with TemporaryDirectory(prefix="wden-") as directory:

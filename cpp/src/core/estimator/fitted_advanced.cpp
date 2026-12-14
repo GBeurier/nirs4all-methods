@@ -138,7 +138,8 @@ std::unique_ptr<Adapter> make_tr_icoshift_align(const MethodSpec&) {
         n4m_transform_icoshift_align_destroy, icoshift_align_state_save,
         icoshift_align_state_load,
         [](auto* h, const Params& p) {
-            icoshift_align_configure(h, p.get_int("tail_mode") == 1, p.get_int("lag_bounds") == 1);
+            icoshift_align_configure(h, p.get_int("tail_mode") == 1, p.get_int("lag_bounds") == 1,
+                                     p.get_int("correlation_peak") == 1);
         });
 }
 

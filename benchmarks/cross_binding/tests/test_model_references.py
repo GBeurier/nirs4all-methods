@@ -91,9 +91,7 @@ def test_adapter_matches_its_declared_status(case):
         if case.method == "models.sparse.sparse_pls_da":
             assert cell["status"] == "within", cell
         elif case.method == "models.transfer.di_pls":
-            if "seed344" in case.scenario:
-                assert cell["status"] == "outside-domain", cell
-            elif "seed342" in case.scenario and cell["status"] == "outside-domain":
+            if "seed342" in case.scenario and cell["status"] == "outside-domain":
                 assert "skipped nonzero target deflation" in cell["domain_note"], cell
             else:
                 assert cell["status"] == "within", cell
@@ -197,3 +195,37 @@ def test_jico_returns_fitted_direction_on_centered_design():
     np.testing.assert_allclose(
         np.abs(direction / np.linalg.norm(direction)), expected, atol=1e-12, rtol=1e-10
     )
+
+
+def test_relative_power_stopping_and_target_sum_guard():
+    """The package presets change a measured calibration and survive export."""
+    from n4m import roles
+
+    # First column is an eigenvector but not the leading one.
+    x = np.array([[1, 0, 0], [-1, 0, 0], [0, 2, 0], [0, -2, 0]], dtype=float)
+    y = x[:, 1]
+    model = roles.ECR(alpha=0, n_components=1, preset="libpls_1_95").fit(x, y)
+    direct = roles.ECR(alpha=0, n_components=1, eigenvector_stop="relative_change").fit(
+        x, y
+    )
+    default = roles.ECR(alpha=0, n_components=1).fit(x, y)
+    np.testing.assert_array_equal(model.predict(x), direct.predict(x))
+    np.testing.assert_allclose(default.predict(x), y, atol=1e-14)
+    np.testing.assert_allclose(model.predict(x), 0.0, atol=1e-14)
+    restored = roles.NativeRegressor.from_n4me(model.to_n4me())
+    np.testing.assert_array_equal(model.predict(x), restored.predict(x))
+
+    rng = np.random.default_rng(344)
+    x = rng.normal(size=(20, 8))
+    y = x[:, 0] + 0.5 * x[:, 1] + rng.normal(size=20)
+    half = rng.integers(-4, 5, size=(5, 8)).astype(float)
+    inputs = {"X_target": np.concatenate((half, -half))}
+    model = roles.DIPLS(n_components=3, preset="diplslib_2_5").fit(x, y, **inputs)
+    direct = roles.DIPLS(n_components=3, target_deflation="nonzero_sum").fit(
+        x, y, **inputs
+    )
+    default = roles.DIPLS(n_components=3).fit(x, y, **inputs)
+    np.testing.assert_array_equal(model.predict(x), direct.predict(x))
+    assert np.max(abs(model.predict(x) - default.predict(x))) > 1e-3
+    restored = roles.NativeRegressor.from_n4me(model.to_n4me())
+    np.testing.assert_array_equal(model.predict(x), restored.predict(x))

@@ -41,6 +41,7 @@ struct Params {
     std::int64_t min_samples = 5;
     Selection selection = Selection::eom;
     bool allow_single_cluster = false;
+    std::vector<std::int64_t> mst_tie_order{};  // Optional permutation of Prim edge indices.
 };
 
 // One condensed-tree cluster node. Node 0 is the root.

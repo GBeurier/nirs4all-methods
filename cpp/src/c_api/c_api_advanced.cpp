@@ -1109,6 +1109,7 @@ struct AlignState {
     bool cow = false;
     bool keep_last_interval = false;
     bool half_interval_lags = false;
+    bool magnitude_peak = false;
     std::int32_t interval_size = 32;
     std::int32_t max_shift = 5;
     std::int64_t features = 0;
@@ -1230,6 +1231,7 @@ void icoshift_segment(const MatrixIn& x, MatrixOut& out, const AlignState& s,
         const std::int64_t j0 = std::max<std::int64_t>(0, -k);
         const std::int64_t j1 = std::min<std::int64_t>(len, len - k);
         for (std::int64_t j = j0; j < j1; ++j) score += xr[j + k] * ref[j];
+        if (s.magnitude_peak && len == s.interval_size) score = std::abs(score);
         if (score > best_score) {
             best_score = score;
             best_shift = k;
@@ -1682,9 +1684,10 @@ struct n4m_filter_correlation_handle_t { SelectorState s; };
 struct n4m_interval_generator_handle_t { IntervalState s; };
 
 void icoshift_align_configure(n4m_pp_icoshift_align_handle_t* h, bool keep_last_interval,
-                             bool half_interval_lags) {
+                             bool half_interval_lags, bool magnitude_peak) {
     h->s.keep_last_interval = keep_last_interval;
     h->s.half_interval_lags = half_interval_lags;
+    h->s.magnitude_peak = magnitude_peak;
 }
 
 #define DEFINE_STATE_IO(name, HandleType, kernel) \

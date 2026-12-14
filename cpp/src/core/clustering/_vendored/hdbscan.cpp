@@ -216,6 +216,16 @@ Result fit(const double* data, std::int64_t n_rows, std::int64_t n_cols, const P
         if (e.current >= n || e.next >= n || e.current == e.next)
             return failure(Error::invalid_tree);
     }
+    // A caller can supply a runtime's tie order. The stable weight sort below
+    // still decides every strict comparison, independently of this permutation.
+    if (!params.mst_tie_order.empty()) {
+        std::vector<Edge> ordered;
+        ordered.reserve(mst.size());
+        for (auto index : params.mst_tie_order) {
+            ordered.push_back(mst[static_cast<std::size_t>(index)]);
+        }
+        mst.swap(ordered);
+    }
     const std::vector<Merge> merges = single_linkage(std::move(mst), n);
     if (merges.size() != n - 1) return failure(Error::invalid_tree);
     std::size_t k = 0;

@@ -2503,11 +2503,18 @@ class Hdbscan(NativeProcedure):
         "min_samples": "int",
         "selection_method": "enum",
         "allow_single_cluster": "bool",
+        "count_self": "bool",
+        "mst_tie_order": "int_array",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "selection_method": (
             "eom",
             "leaf",
+        ),
+        "preset": (
+            "none",
+            "hdbscan_generic",
         ),
     }
 
@@ -2518,11 +2525,17 @@ class Hdbscan(NativeProcedure):
         min_samples=None,
         selection_method="eom",
         allow_single_cluster=False,
+        count_self=True,
+        mst_tie_order=(),
+        preset="none",
     ) -> None:
         self.min_cluster_size = min_cluster_size
         self.min_samples = min_samples
         self.selection_method = selection_method
         self.allow_single_cluster = allow_single_cluster
+        self.count_self = count_self
+        self.mst_tie_order = mst_tie_order
+        self.preset = preset
 
 
 class HolmAdjust(NativeProcedure):
@@ -4550,6 +4563,18 @@ class ECR(NativeRegressor):
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
         "alpha": "double",
+        "eigenvector_stop": "enum",
+        "preset": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "eigenvector_stop": (
+            "certified",
+            "relative_change",
+        ),
+        "preset": (
+            "none",
+            "libpls_1_95",
+        ),
     }
 
     def __init__(
@@ -4557,9 +4582,13 @@ class ECR(NativeRegressor):
         *,
         n_components=2,
         alpha=0.5,
+        eigenvector_stop="certified",
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.alpha = alpha
+        self.eigenvector_stop = eigenvector_stop
+        self.preset = preset
 
 
 class GPRPLS(NativeRegressor):
@@ -4686,6 +4715,18 @@ class DIPLS(NativeRegressor):
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
         "di_lambda": "double",
+        "target_deflation": "enum",
+        "preset": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "target_deflation": (
+            "nonzero_score",
+            "nonzero_sum",
+        ),
+        "preset": (
+            "none",
+            "diplslib_2_5",
+        ),
     }
 
     def __init__(
@@ -4693,9 +4734,13 @@ class DIPLS(NativeRegressor):
         *,
         n_components=2,
         di_lambda=1,
+        target_deflation="nonzero_score",
+        preset="none",
     ) -> None:
         self.n_components = n_components
         self.di_lambda = di_lambda
+        self.target_deflation = target_deflation
+        self.preset = preset
 
 
 class DS(NativeTransformer):
@@ -4825,6 +4870,8 @@ class IcoshiftAlignment(NativeTransformer):
         "max_shift": "int",
         "tail_mode": "enum",
         "lag_bounds": "enum",
+        "correlation_peak": "enum",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "tail_mode": (
@@ -4834,6 +4881,14 @@ class IcoshiftAlignment(NativeTransformer):
         "lag_bounds": (
             "manual",
             "half_interval",
+        ),
+        "correlation_peak": (
+            "signed",
+            "magnitude_full_intervals",
+        ),
+        "preset": (
+            "none",
+            "icoshift_octave",
         ),
     }
 
@@ -4845,12 +4900,16 @@ class IcoshiftAlignment(NativeTransformer):
         max_shift=5,
         tail_mode="align",
         lag_bounds="manual",
+        correlation_peak="signed",
+        preset="none",
     ) -> None:
         self.reference = reference
         self.interval_size = interval_size
         self.max_shift = max_shift
         self.tail_mode = tail_mode
         self.lag_bounds = lag_bounds
+        self.correlation_peak = correlation_peak
+        self.preset = preset
 
 
 class CrossCorrelationAlignment(NativeTransformer):
@@ -4884,6 +4943,8 @@ class AirPLS(NativeTransformer):
         "edge_weight": "double",
         "endpoint_mode": "enum",
         "difference_order": "int",
+        "residual_mode": "enum",
+        "solve_policy": "enum",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -4891,8 +4952,17 @@ class AirPLS(NativeTransformer):
             "edge_window",
             "adaptive_endpoints",
         ),
+        "residual_mode": (
+            "normal_equation",
+            "subtraction",
+        ),
+        "solve_policy": (
+            "structural_rank",
+            "cholesky_pivots",
+        ),
         "preset": (
             "none",
+            "authors_m",
             "authors_r",
         ),
     }
@@ -4907,6 +4977,8 @@ class AirPLS(NativeTransformer):
         edge_weight=0.05,
         endpoint_mode="edge_window",
         difference_order=2,
+        residual_mode="normal_equation",
+        solve_policy="structural_rank",
         preset="none",
     ) -> None:
         self.lam = lam
@@ -4916,6 +4988,8 @@ class AirPLS(NativeTransformer):
         self.edge_weight = edge_weight
         self.endpoint_mode = endpoint_mode
         self.difference_order = difference_order
+        self.residual_mode = residual_mode
+        self.solve_policy = solve_policy
         self.preset = preset
 
 

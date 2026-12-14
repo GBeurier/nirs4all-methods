@@ -252,7 +252,8 @@ std::unique_ptr<Adapter> make_tr_airpls(const MethodSpec&) {
                  return N4M_ERR_INVALID_ARGUMENT;
              *h = n4m_pp_airpls_state_new_ex(
                  lam, iterations, p.get_double("tol"), p.get_double("edge_fraction"),
-                 p.get_double("edge_weight"), adaptive_endpoints, order);
+                 p.get_double("edge_weight"), adaptive_endpoints, order,
+                 p.get_int("residual_mode") == 1, p.get_int("solve_policy") == 1);
              return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
          [](const auto* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {

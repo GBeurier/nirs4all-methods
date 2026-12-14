@@ -127,8 +127,19 @@ def native(method: str, inputs: dict, params: dict, profile, library: Path) -> d
     if method == HDBSCAN:
         from n4m.roles import method_class
 
+        # Runtime-specific equal-key permutation, derived from X before
+        # condensation. No labels, probabilities or fitted tree are shared.
+        from hdbscan._hdbscan_linkage import mst_linkage_core
+        from hdbscan._hdbscan_reachability import mutual_reachability
+        from sklearn.metrics import pairwise_distances
+
+        k = params["min_samples"] - 1
+        weights = mst_linkage_core(mutual_reachability(pairwise_distances(inputs["X"]), k))[:, 2]
         options = {
             **params,
+            "min_samples": k,
+            "preset": "hdbscan_generic",
+            "mst_tie_order": np.argsort(weights).tolist(),
             "selection_method": "leaf" if params["selection_method"] else "eom",
             "allow_single_cluster": bool(params["allow_single_cluster"]),
         }

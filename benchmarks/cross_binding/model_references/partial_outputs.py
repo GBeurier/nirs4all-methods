@@ -200,15 +200,18 @@ def wvc_cases():
 # ----------------------------------------------- models.regularized.continuum_regression
 
 
-def continuum_cases():
-    """Compare unit Stone–Brooks directions on both fixtures up to column sign."""
-    fixtures = (
-        ("spectra-45x8-seed121", *spectra(121, 45, 8, k=4, noise=0.3)[:2]),
-        ("reflectance-40x60-seed21", *reflectance(40, 60)[:2]),
-    )
+def continuum_cases(
+    *, fixtures=None, counts=(1, 2, 3), alphas=(0.0, 0.25, 0.5, 0.75, 0.9)
+):
+    """Compare unit Stone–Brooks directions up to column sign."""
+    if fixtures is None:
+        fixtures = (
+            ("spectra-45x8-seed121", *spectra(121, 45, 8, k=4, noise=0.3)[:2]),
+            ("reflectance-40x60-seed21", *reflectance(40, 60)[:2]),
+        )
     for name, X, y in fixtures:
-        for k in (1, 2, 3):
-            for alpha in (0.0, 0.25, 0.5, 0.75, 0.9):
+        for k in counts:
+            for alpha in alphas:
                 params = {"n_components": k, "alpha": alpha, "preset": "jico_0_1"}
 
                 def reference(X=X, y=y, alpha=alpha, k=k):

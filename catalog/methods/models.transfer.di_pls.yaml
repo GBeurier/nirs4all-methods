@@ -29,9 +29,9 @@ parity:
       operation: "fit_predict"
       kind: "independent_reference"
       reference: "diPLSlib.models.DIPLS"
-      scenario: "Centered, unscaled PLS1 with one unlabeled target array and rescale='Target'. A=n_components and l=di_lambda. The reference domain excludes fits where the stock zero-sum guard skips target deflation relevant to a later regularized component. Tested with scikit-learn 1.7.2 and NumPy 2.4.6."
+      scenario: "Centered, unscaled PLS1 with one unlabeled target array and rescale='Target'. A=n_components and l=di_lambda. The preset diplslib_2_5 skips deflation when the sum of the target residual is zero. This guard can depend on rounding. Tested with scikit-learn 1.7.2 and NumPy 2.4.6."
       output: "Held-out predictions."
-      metric: "Both eligible seeds (341 and 343) pass. Maximum absolute 4.45e-15 and relative 5.62e-14. Seeds 342 and 344 reproduce the package defect and are outside the reference domain. Elementwise atol 1e-12 + rtol 1e-10."
+      metric: "Compare all seeds, including both guard probes 342 and 344. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.transfer.di_pls"
@@ -67,6 +67,16 @@ estimator:
       type: "double"
       default: 1.0
       min: 0.0
+    - name: "target_deflation"
+      type: "enum"
+      choices: "[nonzero_score, nonzero_sum]"
+      default: "nonzero_score"
+      elided: true
+  presets:
+    - id: "diplslib_2_5"
+      reference: "diPLSlib 2.5.0 DIPLS with a single target matrix"
+      fixed: "[target_deflation=nonzero_sum]"
+      defaults: "[]"
 fq_name: "n4m.domain_adaptation.invariant.di_pls"
 leaf: "di_pls"
 legacy_ids:

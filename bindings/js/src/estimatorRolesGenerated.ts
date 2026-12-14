@@ -2745,6 +2745,12 @@ export interface HdbscanParams {
     selection_method?: "eom" | "leaf";
     /** Default false. */
     allow_single_cluster?: boolean;
+    /** Default true. */
+    count_self?: boolean;
+    /** Default []. */
+    mst_tie_order?: number[];
+    /** Default "none". */
+    preset?: "none" | "hdbscan_generic";
 }
 
 /** Native `diagnostics.hdbscan` (generic). */
@@ -2755,6 +2761,9 @@ export class Hdbscan extends NativeProcedure implements Procedure {
         min_samples: "int",
         selection_method: "enum",
         allow_single_cluster: "bool",
+        count_self: "bool",
+        mst_tie_order: "int_array",
+        preset: "enum",
     } as const;
 
     constructor(params: HdbscanParams = {}) {
@@ -5051,6 +5060,10 @@ export interface ECRParams {
     n_components?: number;
     /** Default 0.5. */
     alpha?: number;
+    /** Default "certified". */
+    eigenvector_stop?: "certified" | "relative_change";
+    /** Default "none". */
+    preset?: "none" | "libpls_1_95";
 }
 
 /** Native `models.specialized.ecr` (regressor). */
@@ -5059,6 +5072,8 @@ export class ECR extends NativeEstimator implements Regressor {
     readonly paramTypes = {
         n_components: "int",
         alpha: "double",
+        eigenvector_stop: "enum",
+        preset: "enum",
     } as const;
 
     constructor(params: ECRParams = {}) {
@@ -5214,6 +5229,10 @@ export interface DIPLSParams {
     n_components?: number;
     /** Default 1. */
     di_lambda?: number;
+    /** Default "nonzero_score". */
+    target_deflation?: "nonzero_score" | "nonzero_sum";
+    /** Default "none". */
+    preset?: "none" | "diplslib_2_5";
 }
 
 /** Native `models.transfer.di_pls` (regressor). Required fit inputs: target_domain. */
@@ -5222,6 +5241,8 @@ export class DIPLS extends NativeEstimator implements Regressor {
     readonly paramTypes = {
         n_components: "int",
         di_lambda: "double",
+        target_deflation: "enum",
+        preset: "enum",
     } as const;
 
     constructor(params: DIPLSParams = {}) {
@@ -5373,6 +5394,10 @@ export interface IcoshiftAlignmentParams {
     tail_mode?: "align" | "keep_last";
     /** Default "manual". */
     lag_bounds?: "manual" | "half_interval";
+    /** Default "signed". */
+    correlation_peak?: "signed" | "magnitude_full_intervals";
+    /** Default "none". */
+    preset?: "none" | "icoshift_octave";
 }
 
 /** Native `preprocessing.alignment.icoshift_align` (transformer). */
@@ -5384,6 +5409,8 @@ export class IcoshiftAlignment extends NativeEstimator implements Transformer {
         max_shift: "int",
         tail_mode: "enum",
         lag_bounds: "enum",
+        correlation_peak: "enum",
+        preset: "enum",
     } as const;
 
     constructor(params: IcoshiftAlignmentParams = {}) {
@@ -5440,8 +5467,12 @@ export interface AirPLSParams {
     endpoint_mode?: "edge_window" | "adaptive_endpoints";
     /** Default 2. */
     difference_order?: number;
+    /** Default "normal_equation". */
+    residual_mode?: "normal_equation" | "subtraction";
+    /** Default "structural_rank". */
+    solve_policy?: "structural_rank" | "cholesky_pivots";
     /** Default "none". */
-    preset?: "none" | "authors_r";
+    preset?: "none" | "authors_m" | "authors_r";
 }
 
 /** Native `preprocessing.baselines.airpls` (transformer). */
@@ -5455,6 +5486,8 @@ export class AirPLS extends NativeEstimator implements Transformer {
         edge_weight: "double",
         endpoint_mode: "enum",
         difference_order: "int",
+        residual_mode: "enum",
+        solve_policy: "enum",
         preset: "enum",
     } as const;
 

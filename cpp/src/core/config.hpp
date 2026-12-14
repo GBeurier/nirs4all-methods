@@ -90,6 +90,11 @@ class Config {
     //     scalar `lambda/(1+lambda)` projection along (mu_source-mu_target).
     //     Predictions subtract the source mean.
     double di_lambda{0.0};
+    bool di_require_nonzero_sum{false};
+
+    // Stop ECR power iteration on vector change alone, without the
+    // dominant eigenvalue separation test.
+    bool ecr_relative_change{false};
 
     // Switch `fit_di_pls` to the pre-0.97.4 SIMPLS-direction projection
     // path. 0 (default) uses the diPLSlib algorithm and target-mean rescale

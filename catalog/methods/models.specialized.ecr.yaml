@@ -29,9 +29,9 @@ parity:
       operation: "fit_predict"
       kind: "independent_reference"
       reference: "libPLS::ecr + ecrpred"
-      scenario: "Centered PLS1 profile. Map n_components to A and pass alpha unchanged."
+      scenario: "Centered PLS1 with preset=libpls_1_95. Map n_components to A and pass alpha unchanged. The power iteration stops at relative change 1e-10."
       output: "Held-out predictions."
-      metric: "All three cases pass (alpha=0, 0.5 and 1), maximum absolute 5.92e-11 and relative 4.92e-11. Elementwise atol 1e-12 + rtol 1e-10."
+      metric: "Predictions for alpha=0, 0.5 and 1. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status"
 bench:
   bench_id: "models.specialized.ecr"
@@ -65,6 +65,16 @@ estimator:
       default: 0.5
       min: 0.0
       max: 1.0
+    - name: "eigenvector_stop"
+      type: "enum"
+      choices: "[certified, relative_change]"
+      default: "certified"
+      elided: true
+  presets:
+    - id: "libpls_1_95"
+      reference: "libPLS 1.95 ecr (powermethod relative eigenvector change)"
+      fixed: "[eigenvector_stop=relative_change]"
+      defaults: "[]"
 fq_name: "n4m.estimators.regression.latent.ecr"
 leaf: "ecr"
 legacy_ids:

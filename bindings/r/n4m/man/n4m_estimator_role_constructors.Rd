@@ -333,7 +333,7 @@ n4m_correlation_test(method = "pearson", n_permutations = 999L, seed = NULL)
 n4m_energy_distance(n_permutations = 999L, seed = NULL)
 n4m_factor_association_exact(categorical = FALSE, max_arrangements = 1000000L)
 n4m_group_means()
-n4m_hdbscan(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE)
+n4m_hdbscan(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE, count_self = TRUE, mst_tie_order = c(), preset = "none")
 n4m_holm_adjust()
 n4m_linear_sum_assignment(maximize = FALSE)
 n4m_local_density(valid_mask = c(), mode = "training", n_neighbors = 20L, neighbourhood = "k_distance", density_offset = 0.0, preset = "none")
@@ -400,19 +400,19 @@ n4m_fused_sparse_pls(n_components = 2L, l1_lambda = 0.05, fusion_lambda = 0.05)
 n4m_group_sparse_pls(n_components = 2L, keep_groups = c(0L), mode = "regression", scale = TRUE, max_iter = 500L, tol = 1e-06)
 n4m_sparse_pls_da(n_components = 2L, sparsity_lambda = 0.05, select = "simpls", classifier = "indicator")
 n4m_sparse_simpls(n_components = 2L, sparsity_lambda = 0.05)
-n4m_ecr(n_components = 2L, alpha = 0.5)
+n4m_ecr(n_components = 2L, alpha = 0.5, eigenvector_stop = "certified", preset = "none")
 n4m_gpr_pls(n_components = 2L, length_scale = 1.0, noise_level = 0.001)
 n4m_missing_aware_nipals(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_exhaustion = "error", missing_response = "drop_rows", preset = "none")
 n4m_recursive(n_components = 2L, window_size = NULL, scale_x = TRUE, scale_y = TRUE)
 n4m_tensor_pls(n_components = 2L, mode_j = NULL, mode_k = NULL)
-n4m_di_pls(n_components = 2L, di_lambda = 1.0)
+n4m_di_pls(n_components = 2L, di_lambda = 1.0, target_deflation = "nonzero_score", preset = "none")
 n4m_ds(fit_intercept = FALSE, n_components = 0L, tol = 0.0, preset = "none")
 n4m_pds(window_half_width = 2L, local_model = "least_squares", n_components = 2L, scale = TRUE, blend = 0.0, preset = "none")
 n4m_cow_align(reference = c(), interval_size = 32L, max_shift = 5L)
 n4m_dtw_align(reference = c())
-n4m_icoshift_align(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual")
+n4m_icoshift_align(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual", correlation_peak = "signed", preset = "none")
 n4m_xcorr_align(reference = c(), max_shift = 5L)
-n4m_airpls(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "edge_window", difference_order = 2L, preset = "none")
+n4m_airpls(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "edge_window", difference_order = 2L, residual_mode = "normal_equation", solve_policy = "structural_rank", preset = "none")
 n4m_arpls(lam = 100000.0, max_iter = 50L, tol = 0.001)
 n4m_asls(lam = 1000000.0, p = 0.01, max_iter = 50L, tol = 0.001)
 n4m_beads(lam_0 = 100.0, lam_1 = 0.5, lam_2 = 0.5, max_iter = 50L, tol = 0.001)
@@ -609,6 +609,8 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{convergence_tolerance}{Native parameter (double); defaults come from the n4m manifest.}
 \item{correction}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{correlation}{Native parameter (double); defaults come from the n4m manifest.}
+\item{correlation_peak}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{count_self}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{crop_max}{Native parameter (double); defaults come from the n4m manifest.}
 \item{crop_min}{Native parameter (double); defaults come from the n4m manifest.}
 \item{crossover_probability}{Native parameter (double); defaults come from the n4m manifest.}
@@ -649,6 +651,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{edge_width}{Native parameter (double); defaults come from the n4m manifest.}
 \item{edges}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{effect_strength}{Native parameter (double); defaults come from the n4m manifest.}
+\item{eigenvector_stop}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{elimination}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{elo_scale}{Native parameter (double); defaults come from the n4m manifest.}
 \item{embedding_dim}{Native parameter (int); defaults come from the n4m manifest.}
@@ -800,6 +803,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{mode_k}{Native parameter (int); defaults come from the n4m manifest.}
 \item{moisture_content}{Native parameter (double); defaults come from the n4m manifest.}
 \item{moment_policy}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{mst_tie_order}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{mstop}{Native parameter (int); defaults come from the n4m manifest.}
 \item{mult_high}{Native parameter (double); defaults come from the n4m manifest.}
 \item{mult_low}{Native parameter (double); defaults come from the n4m manifest.}
@@ -936,6 +940,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{regularization}{Native parameter (double); defaults come from the n4m manifest.}
 \item{regularizer}{Native parameter (double); defaults come from the n4m manifest.}
 \item{resampling}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{residual_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{residual_scale}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{return_lineage}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{ridge}{Native parameter (double); defaults come from the n4m manifest.}
@@ -981,6 +986,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{small_support_fallback}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{smooth_half_window}{Native parameter (int); defaults come from the n4m manifest.}
 \item{snv}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{solve_policy}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{solver}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{source_unit}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{sparsity_lambda}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1004,6 +1010,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{subset_expansion_factor}{Native parameter (int); defaults come from the n4m manifest.}
 \item{tail_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{taper}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{target_deflation}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{target_unit}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{target_wavelengths}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{temp_high}{Native parameter (double); defaults come from the n4m manifest.}

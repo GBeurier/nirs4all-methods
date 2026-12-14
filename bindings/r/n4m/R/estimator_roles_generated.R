@@ -946,8 +946,8 @@ n4m_group_means <- function() {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_hdbscan <- function(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE) {
-  .n4m_estimator("diagnostics.hdbscan", c("generic"), list(min_cluster_size = min_cluster_size, min_samples = min_samples, selection_method = selection_method, allow_single_cluster = allow_single_cluster))
+n4m_hdbscan <- function(min_cluster_size = 5L, min_samples = NULL, selection_method = "eom", allow_single_cluster = FALSE, count_self = TRUE, mst_tie_order = c(), preset = "none") {
+  .n4m_estimator("diagnostics.hdbscan", c("generic"), list(min_cluster_size = min_cluster_size, min_samples = min_samples, selection_method = selection_method, allow_single_cluster = allow_single_cluster, count_self = count_self, mst_tie_order = mst_tie_order, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1348,8 +1348,8 @@ n4m_sparse_simpls <- function(n_components = 2L, sparsity_lambda = 0.05) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_ecr <- function(n_components = 2L, alpha = 0.5) {
-  .n4m_estimator("models.specialized.ecr", c("regressor"), list(n_components = n_components, alpha = alpha))
+n4m_ecr <- function(n_components = 2L, alpha = 0.5, eigenvector_stop = "certified", preset = "none") {
+  .n4m_estimator("models.specialized.ecr", c("regressor"), list(n_components = n_components, alpha = alpha, eigenvector_stop = eigenvector_stop, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1378,8 +1378,8 @@ n4m_tensor_pls <- function(n_components = 2L, mode_j = NULL, mode_k = NULL) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_di_pls <- function(n_components = 2L, di_lambda = 1.0) {
-  .n4m_estimator("models.transfer.di_pls", c("regressor"), list(n_components = n_components, di_lambda = di_lambda))
+n4m_di_pls <- function(n_components = 2L, di_lambda = 1.0, target_deflation = "nonzero_score", preset = "none") {
+  .n4m_estimator("models.transfer.di_pls", c("regressor"), list(n_components = n_components, di_lambda = di_lambda, target_deflation = target_deflation, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1408,8 +1408,8 @@ n4m_dtw_align <- function(reference = c()) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_icoshift_align <- function(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual") {
-  .n4m_estimator("preprocessing.alignment.icoshift_align", c("transformer"), list(reference = reference, interval_size = interval_size, max_shift = max_shift, tail_mode = tail_mode, lag_bounds = lag_bounds))
+n4m_icoshift_align <- function(reference = c(), interval_size = 32L, max_shift = 5L, tail_mode = "align", lag_bounds = "manual", correlation_peak = "signed", preset = "none") {
+  .n4m_estimator("preprocessing.alignment.icoshift_align", c("transformer"), list(reference = reference, interval_size = interval_size, max_shift = max_shift, tail_mode = tail_mode, lag_bounds = lag_bounds, correlation_peak = correlation_peak, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1420,8 +1420,8 @@ n4m_xcorr_align <- function(reference = c(), max_shift = 5L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_airpls <- function(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "edge_window", difference_order = 2L, preset = "none") {
-  .n4m_estimator("preprocessing.baselines.airpls", c("transformer"), list(lam = lam, max_iter = max_iter, tol = tol, edge_fraction = edge_fraction, edge_weight = edge_weight, endpoint_mode = endpoint_mode, difference_order = difference_order, preset = preset))
+n4m_airpls <- function(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, edge_weight = 0.05, endpoint_mode = "edge_window", difference_order = 2L, residual_mode = "normal_equation", solve_policy = "structural_rank", preset = "none") {
+  .n4m_estimator("preprocessing.baselines.airpls", c("transformer"), list(lam = lam, max_iter = max_iter, tol = tol, edge_fraction = edge_fraction, edge_weight = edge_weight, endpoint_mode = endpoint_mode, difference_order = difference_order, residual_mode = residual_mode, solve_policy = solve_policy, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

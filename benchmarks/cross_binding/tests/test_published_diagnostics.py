@@ -53,24 +53,8 @@ def test_published_diagnostic(method, campaign_cases):
         if case[0] == method
     ]
     if method == "diagnostics.hdbscan":
-        # Stock hdbscan orders equal-weight MST edges with NumPy's unstable,
-        # CPU-dispatched argsort; Methods keeps Prim insertion order. The tied
-        # hierarchies below are documented in the discrepancy register.
-        failures = {
-            "pure_noise": 1.0,
-            "pure_noise_single_cluster": 1.0,
-            "continuum": 0.216,
-            "duplicates_ties": 0.0,
-        }
         assert len(results) == 8
-        for row in results:
-            if row["fixture"] in failures:
-                assert row["status"] == "fail", row
-                assert (
-                    row["fields"]["membership"]["max_abs"] <= failures[row["fixture"]]
-                ), row
-            else:
-                assert row["status"] == "pass", row
+        assert all(row["status"] == "pass" for row in results), results
     elif method == "diagnostics.variance_components":
         assert len(results) == 3
         for row in results:

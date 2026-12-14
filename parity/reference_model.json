@@ -1247,8 +1247,8 @@
     "basis": "authors-code",
     "version": "0.8.44",
     "draws": "deterministic",
-    "domain": "Generic Euclidean HDBSCAN (hdbscan 0.8.44 algorithm=generic, metric=euclidean, alpha=1) in its stock NumPy 2.4.6 runtime, with package min_samples equal to native min_samples minus one (native count >= 2). Equivalence is observed for density hierarchies insensitive to order among equal-weight mutual-reachability edges. Broad noise, continuous density gradients and repeated rows can yield order-dependent condensation or extraction.",
-    "provenance": "4/8 strict passes (maximum absolute 5.720e-14 and relative 1.323e-12 among passing cases). Two pure-noise cases, a continuum and duplicate rows retain their measured divergences. The package sorts Prim edges with NumPy's unstable, CPU-dispatched argsort; the order of equal weights is a runtime property and is not reproduced."
+    "domain": "Generic Euclidean HDBSCAN with hdbscan_generic. Supply the number of other neighbors and the installed NumPy argsort permutation of the generic Prim edges as mst_tie_order. Only ties in native weights use that order.",
+    "provenance": "All eight seeded cases including noise, a continuum and duplicates agree with hdbscan 0.8.44. The two-band reflectance control isolates distance cancellation in GLOSH."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -1730,7 +1730,7 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "Balanced one-way random-intercept profiles with positive between- and within-group estimates (6x4x3, 8x7x9 and 13x3x5), matching 95% residual SD limits from VCAinference.",
-    "provenance": "0/3 strict passes, 3/3 equivalent-at-optimum warnings. Maximum absolute 3.12516e-5 and relative 4.86364e-7 across the measured fields. Stock lme4 2.0.1 and minqa 1.2.8 BOBYQA (maxfun=10000, npt=3, rhobeg=min(0.95, 0.2*abs(theta_start)), rhoend=1e-6*rhobeg) gives a maximum variance score infinity norm of 1.64101e-4 and log-likelihood difference of 4.63630e-13. VCA exposes no optimizer tolerance."
+    "provenance": "The three original balanced fixtures have bounded warnings. The reflectance profile is checked against the closed-form REML solution and chi-square limits at 50 and 80 digits in benchmarks/campaign/optimizer_precision.py. VCA fixes lmerControl(optimizer='bobyqa') without exposing its optimizer tolerance."
    },
    "secondaries": [
     {
@@ -2039,8 +2039,8 @@
     "version": "2.0.1",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Four 96-row crossed and nested two-intercept fixtures with three fixed effects and positive variance estimates for ML and REML. Native uses TrustBQ and a COBYLA polish (tolerance=1e-10, max_evaluations=3000). lme4 uses minqa 1.2.8 BOBYQA (maxfun=1e6, npt=4, rhobeg=min(0.95, 0.2*max(abs(theta_start))), rhoend=1e-6*rhobeg).",
-    "provenance": "Fixed effects and log likelihood pass the strict budget. Variance, covariance and standard errors receive bounded equivalent-at-optimum warnings in all four cases, with maximum absolute errors of 4.01e-7, 6.66e-8 and 9.38e-8. Both fits have interior variance score infinity norm at most 9.66e-5 and log-likelihood difference at most 9.74e-12."
+    "domain": "Four 96-row crossed and nested interior designs and four reflectance designs with three fixed effects for ML and REML. The nested reflectance fits have zero child variance. Native uses TrustBQ, COBYLA and local Newton refinement (tolerance=1e-10, max_evaluations=3000). lme4 uses minqa 1.2.8 BOBYQA (maxfun=1e6, npt=4, rhobeg=min(0.95, 0.2*max(abs(theta_start))), rhoend=1e-6*rhobeg).",
+    "provenance": "The four original interior fits have bounded optimizer warnings for variance components, covariance and standard errors. Their fixed effects and log likelihood pass. Independent 50- and 80-digit variance score roots and boundary checks qualify the reflectance comparisons in benchmarks/campaign/optimizer_precision.py."
    },
    "secondaries": [
     {
@@ -2313,7 +2313,7 @@
   "models.ensembles.moment_stack": {
    "stochastic": false,
    "primary": null,
-   "no_reference": "AOM/POP family, moment_stack and multibranch_regressor are original n4m methods without a published implementation (maintainer decision).",
+   "no_reference": "original (no external reference). The native stack combines fold-local Ridge and PLS bases with a Ridge meta-model fitted on out-of-fold predictions. The independent four-fold composition checks both base columns and held-out predictions in bindings/python/tests/test_catalog_aom_profiles.py::test_moment_stack_matches_independent_foldwise_bases_and_oof_meta_fit.",
    "secondaries": []
   },
   "models.ensembles.random_subspace_pls": {
@@ -2469,7 +2469,7 @@
    "retired_composed_references": [
     "R pls::simpls.fit and regularized inverse regression"
    ],
-   "no_reference": "No published implementation verified. The former reference fits a reverse PLS model and constructs the regularized inverse in the adapter."
+   "no_reference": "original (no external reference). No published implementation of this reverse PLS and regularized inverse profile was verified. The one-component calibration checks the slope 2 / (4 + 1e-6) on separate queries in bindings/python/tests/test_catalog_analytic_profiles.py::test_mir_pls_inverts_one_dimensional_calibration_with_regularization."
   },
   "models.multiblock.o2pls": {
    "stochastic": false,
@@ -2619,7 +2619,7 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "preset=rchemo. It uses column-centered Gram PLS2. Two 50 x 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.",
-    "provenance": "nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpol for polynomial, ktanh for sigmoid. Match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. The saturated seed-91 sigmoid k=2/k=3 cells exceed the strict budget (ratios 1.07 and 1.48) through cancellation of the separately formed intercept, which depends on the reference's floating-point evaluation order."
+    "provenance": "nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpol for polynomial, ktanh for sigmoid. Match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. The saturated seed-91 sigmoid k=2/k=3 cells exceed the strict budget (ratios 1.07 and 1.48) through cancellation of the separately formed intercept, which depends on the reference's floating-point evaluation order. Independent 50- and 80-digit PLS2 deflation confirms all Methods predictions within budget and two rchemo disagreements."
    },
    "secondaries": [
     {
@@ -2851,7 +2851,7 @@
     "version": "0.1",
     "draws": "deterministic",
     "domain": "Partial output for one response with preset=jico_0_1. Compare directions against the columns of JICO continuum(X, Y, lambda=0, gam=alpha/(1-alpha), om=n_components) up to sign, with caller-centred X and y and one to three components.",
-    "provenance": "Use preset=jico_0_1. Of 30 direction comparisons, 25 meet the elementwise budget. Four request directions after OLS (continuum-jico-exhausted-ols). The third direction at alpha 0.9 on reflectance differs by 3.30e-6 within the Newton stopping tolerance on the root (continuum-jico-root-stopping). For the original one-component comparison against normalized coefficients, 10 cells on common.spectra 45 x 8 and latent-reflectance 40 x 60, alpha in {0, 0.25, 0.5, 0.75, 0.9}: maximum absolute 3.86e-13, maximum budget ratio 0.176. JICO 0.1 with nleqslv 3.3.7, R 4.3.3. The default root_stop=roundoff differs by up to 4.54e-11 at alpha 0.9 (register continuum-jico-root-stopping). benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+    "provenance": "JICO 0.1 with nleqslv 3.3.7. Six requests for additional directions after OLS normalize numerical noise in JICO. Of three other disagreements, two reflect tolerance-sensitive stopping and one is an unconverged stock root. See benchmarks/campaign/model_precision.py for 50- and 80-digit OLS and stationary equation checks."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -2933,7 +2933,7 @@
    "retired_composed_references": [
     "pls::simpls.fit and affine coefficient smoothing"
    ],
-   "no_reference": "No published implementation verified. The SIMPLS-based coefficient shrinkage and four neighborhood smoothing passes form a native heuristic."
+   "no_reference": "original (no external reference). The native post-fit heuristic shrinks SIMPLS coefficients and applies four simultaneous neighbor-averaging passes. The closed-form three-feature and zero-coefficient limits are checked in bindings/python/tests/test_catalog_analytic_profiles.py::test_fused_sparse_pls_three_feature_fusion_has_closed_form."
   },
   "models.sparse.group_sparse_pls": {
    "stochastic": false,
@@ -2993,8 +2993,8 @@
     "basis": "authors-code",
     "draws": "deterministic",
     "version": "1.95",
-    "domain": "Centered PLS1 profile. Map n_components to A and pass alpha unchanged.",
-    "provenance": "All three cases pass (alpha=0, 0.5 and 1), maximum absolute 5.92e-11 and relative 4.92e-11."
+    "domain": "Centered PLS1 with preset=libpls_1_95. Map n_components to A and pass alpha unchanged.",
+    "provenance": "The relative eigenvector change criterion of libPLS powermethod.m gives maximum absolute error 2.67e-15 on three synthetic and one sampled reflectance case."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -3086,8 +3086,8 @@
     "basis": "authors-code",
     "draws": "deterministic",
     "version": "2.5.0",
-    "domain": "Centered, unscaled PLS1 with a single unlabeled target array and rescale='Target'. A=n_components and l=di_lambda. With positive penalty, exclude cases where a zero sum causes stock diPLSlib to skip nonzero target deflation before a later component. Tested with scikit-learn 1.7.2 and NumPy 2.4.6.",
-    "provenance": "Both eligible seeds (341 and 343) pass the strict budget, maximum absolute 4.45e-15 and relative 5.62e-14. Seeds 342 and 344 exercise the stock array-target deflation defect and remain outside the reference domain."
+    "domain": "Centered, unscaled PLS1 with one unlabeled target array and rescale='Target'. A=n_components and l=di_lambda. The preset diplslib_2_5 requires a nonzero sum of the target residual before deflation.",
+    "provenance": "Seeds 341, 343 and 344 pass. The mirrored target of seed 344 has exact zero sum. Seed 342 yields a rounded zero in diPLSlib only. Its disagreement is measured against an independent 50- and 80-digit deflation control."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -3237,8 +3237,8 @@
     "version": "3.0",
     "basis": "authors-code",
     "draws": "deterministic",
-    "domain": "Finite spectra, explicit consecutive windows longer than max_shift, fixed positive integer max_shift, previous-point filling and aligned last interval. Every row and interval has a separated positive maximum of signed correlation that also maximizes its magnitude.",
-    "provenance": "Unmodified University of Copenhagen icoshift 3.0 under GNU Octave 10.3.0 agrees exactly on the translated Gaussian peaks, where Octave returns a real inverse FFT. On two Laplace campaign inputs and the random walks Octave returns the exactly conjugate-symmetric correlation as a complex array with roundoff imaginary parts, and its max orders by magnitude: the stock output differs from the native exactly on the row-intervals whose magnitude winner is not the signed winner (max absolute 7.0602623, 3.7053278 and 6.1843920). Those fixtures are outside this domain and remain measured differences (register icoshift-stock-octave-ifft). MATLAB returns a real array for conjugate-symmetric input; the unmodified code under MATLAB has not been measured."
+    "domain": "Explicit consecutive windows with unique maxima, manual lags and previous-point filling. The icoshift_octave preset scores magnitude on complete windows and signed correlation on a short tail.",
+    "provenance": "All four stock fixtures agree with icoshift 3.0 under GNU Octave 10.3.0. Complex inverse FFT results use magnitude ordering. A real transform can use the signed default. MATLAB was unavailable."
    },
    "secondaries": [
     {
@@ -3286,7 +3286,7 @@
     "implementation": "authors' airPLS.m (Zhang, Chen and Liang)",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "airPLS.m (zhimin zhang, 2011-03-30, github.com/zmzhang/airPLS) under GNU Octave 10.3.0: order 2, itermax = max_iter + 1, wep = edge_fraction, p = edge_weight, tol 0.001 fixed. At lambda 4000 the native recurrence uses (lambda DᵀD z) / w at positive weights. At lambda 4000, rounding the residual at a heavily weighted channel changes later weights. On 15 late rows native follows the 80-digit replay within 4.825e-09. Octave differs by 0.117 to 2.08 on 14 normal-tall rows and by 2.98e-12 on heavy-square row 5. The 15 late native results meet the conditioning budget against the high-precision control. With both edge parameters zero, native and the control refuse nine singular rows. Octave accepts four of those rows."
+    "provenance": "airPLS.m (zhimin zhang, 2011-03-30, github.com/zmzhang/airPLS) under GNU Octave 10.3.0: order 2, itermax = max_iter + 1, wep = edge_fraction, p = edge_weight, tol 0.001 fixed. At lambda 4000 the native recurrence uses (lambda DᵀD z) / w at positive weights. At lambda 4000, rounding the residual at a heavily weighted channel changes later weights. On 15 late rows native follows the 80-digit replay within 4.825e-09. Octave differs by 0.117 to 2.08 on 14 normal-tall rows and by 2.98e-12 on heavy-square row 5. The 15 late native results meet the conditioning budget against the high-precision control. With both edge parameters zero, native and the control refuse nine singular rows. Octave accepts four of those rows. The authors_m preset uses direct subtraction and accepts a solve on positive Cholesky pivots. It agrees on smooth spectra at lambda 10 and 100. At lambda 4000, subtraction and near-zero pivots are rounding-sensitive. Compare the stable paper solution against the precision control."
    },
    "secondaries": [
     {
@@ -4519,11 +4519,25 @@
      "draws": "deterministic",
      "domain": "Universal soft threshold with the finest detail noise estimate. Measurement gap on the S24 host because MATLAB R2026b with Wavelet Toolbox is unavailable.",
      "note": "No live numerical comparison recorded.",
-     "register_ids": ["wavelet-wden-matlab-runtime-gap"]
+     "register_ids": [
+      "wavelet-wden-matlab-runtime-gap"
+     ]
     }
    ],
    "retired_composed_references": [
     "pywt.wavedec+pywt.threshold+pywt.waverec"
+   ],
+   "additional_primaries": [
+    {
+     "id": "python-pywt-universal-soft",
+     "language": "Python",
+     "implementation": "pywt.threshold (universal soft, finest-level MAD)",
+     "version": "1.9.0",
+     "basis": "composed-primitives",
+     "draws": "deterministic",
+     "domain": "Symmetric db4, level two, positive finest-scale MAD. Compare the documented sqtwolog / soft / sln rule on every reconstructed channel.",
+     "provenance": "PyWavelets wavedec and waverec with pywt.threshold. The adapter supplies the universal threshold sqrt(2 log n) times median(abs(cD1))/0.6745. This checks the published rule, without claiming an execution of MATLAB wden."
+    }
    ]
   },
   "preprocessing.wavelets.wavelet_features": {
@@ -4988,7 +5002,7 @@
     "selection_path",
     "optimal_step"
    ],
-   "no_reference": "No published implementation verified for Zheng et al.'s stability-weighted resampling procedure. The libPLS CARS implementations rank by coefficient magnitude."
+   "no_reference": "original (no external reference). No matching implementation or reproducible paired outputs were verified for the published SCARS procedure of Zheng et al. (2012). The native profile uses coefficient stability where libPLS CARS uses magnitude. A rank-one PLS control checks stability, exponential elimination, replayed subsets, fold-local errors and selection in bindings/python/tests/test_catalog_analytic_profiles.py::test_scars_stability_and_fold_error_with_recorded_draws."
   },
   "selection.shaving": {
    "stochastic": false,
@@ -5324,7 +5338,7 @@
     "version": "0.10.0",
     "draws": "deterministic",
     "domain": "Partial output, numeric single response, no threshold, n_components and normalize as given: wvc_scores (all cumulative columns), final_scores (last WVC column), weights_w, loadings_p and y_loadings_q, with the largest |W| entry of each component made positive on both sides. The top_k ranking is outside the package output. Components fitted to the post-signal residual of a low-rank design are rounding-limited (register wvc-plsvarsel-residual-component-rounding).",
-    "provenance": "6 cells on the band 40 x 30 and latent-reflectance 40 x 120 designs, three profiles each: maximum absolute 1.1e-11, maximum budget ratio 2.25. The two reflectance cells with 3 and 5 components exceed the budget only in components 3 to 5 (maximum absolute 1.10e-11, budget ratio 2.25), an expected failure of the test. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
+    "provenance": "Six profiles cover the band 40 x 30 and latent-reflectance 40 x 120 designs. Only W and P exceed budget on reflectance at three and five components (maximum absolute 4.41e-12, maximum ratio 1.49). The 50- and 80-digit control verifies the native values. See benchmarks/campaign/pls_precision.py and benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference."
    },
    "secondaries": [],
    "selection_outputs": [

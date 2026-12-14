@@ -297,9 +297,28 @@ n4m_status_t run_hdbscan(n4m_context_t* ctx, const Params& params, const FitInpu
         params.raw(param_index(params.spec(), "min_samples")).set;
     const std::int64_t min_samples =
         min_samples_set ? params.get_int("min_samples") : min_cluster_size;
+    const auto n = in.X->rows;
+    const auto k = params.get_bool("count_self") || min_samples >= n
+                       ? min_samples
+                       : min_samples + 1;
+    auto order = params.get_ints("mst_tie_order");
+    if (!order.empty()) {
+        if (static_cast<std::int64_t>(order.size()) != n - 1) {
+            set_error(ctx, "mst_tie_order must contain one index per Prim edge");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        std::vector<bool> seen(order.size());
+        for (const auto i : order) {
+            if (i < 0 || i >= n - 1 || seen[static_cast<std::size_t>(i)]) {
+                set_error(ctx, "mst_tie_order must be a permutation of zero-based edge indices");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            seen[static_cast<std::size_t>(i)] = true;
+        }
+    }
     const core::hdbscan::Params options{
-        min_cluster_size, min_samples, static_cast<Selection>(params.get_int("selection_method")),
-        params.get_bool("allow_single_cluster")};
+        min_cluster_size, k, static_cast<Selection>(params.get_int("selection_method")),
+        params.get_bool("allow_single_cluster"), std::move(order)};
     Result cluster;
     const auto status = fit_view(ctx, in.X, options, cluster);
     if (status != N4M_OK) return status;

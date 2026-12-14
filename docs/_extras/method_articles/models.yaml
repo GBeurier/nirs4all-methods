@@ -737,9 +737,9 @@ models.pls.kernel:
     calibration designs, four kernels and one to three components. The saturated seed-91
     sigmoid k=2 and k=3 cells differ by 2.2110e-12 and 1.1724e-11 (budget ratios 1.07 and
     1.48). The reference forms its intercept separately and cancels large terms in
-    prediction, so these cells depend on the floating-point evaluation order of its matrix
-    products, which is not a published convention. The design-Gram conditioning rule does
-    not apply to truncated supervised latent scores.
+    prediction. At 50 and 80 digits, direct PLS2 deflation gives identical rounded
+    predictions. Maximum budget ratios are 0.600 for Methods and 1.063 for rchemo.
+    Both disagreements remain visible.
 
 models.pls.kernel_rosipal_trejo:
   purpose: Calibrate possibly nonlinear spectral responses using iterated latent scores in kernel space.
@@ -966,9 +966,9 @@ models.regularized.continuum_regression:
     valid columns in each block. Unused columns contain NaN. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
   reference_notes: |-
-    JICO 0.1 continuum is the partial-output primary. Compare the columns of C up to sign for one to three components with preset=jico_0_1. This preset selects the package's root stopping rule. At alpha zero the first direction already solves ordinary least squares. Further directions then have no remaining response to explain. At alpha 0.9 the third reflectance direction differs by 3.30e-6 even though both roots meet the solver tolerance. Held-out predictions are outside this comparison.
+    JICO 0.1 continuum is the partial-output primary. Compare the columns of C up to sign for one to three components with `preset=jico_0_1`. The preset uses the package's Newton stopping rule. When Newton fails near a pole, Methods brackets a root and checks the residual. JICO retains the last iterate. Held-out predictions are outside this comparison.
   validation: |-
-    The native witness checks the stated analytic or limiting prediction through the public binding.
+    At alpha zero the first direction solves ordinary least squares. The 50- and 80-digit controls confirm exhaustion on all three designs. JICO normalizes residual noise into additional columns. On the sampled bands at alpha 0.9 the third root has residual 1.007e-4 for JICO and 8.94e-18 for Methods. On the other two disputed directions both roots satisfy the declared 1e-8 tolerance.
 
 models.regularized.ridge:
   purpose: >-
@@ -1230,10 +1230,12 @@ models.specialized.ecr:
   parameters:
     n_components: Number of latent components extracted (k).
     alpha: Mixture of predictor variance and predictor–response association in the centred eigenproblem.
+    eigenvector_stop: Certify the dominant direction or stop on relative change alone.
+    preset: The libpls_1_95 preset selects the relative-change rule.
   reference_notes: |-
-    libPLS::ecr + ecrpred 1.95. Centered PLS1 profile. Map n_components to A and pass alpha unchanged.
+    libPLS::ecr + ecrpred 1.95. Centered PLS1 with `preset=libpls_1_95`. Map n_components to A and pass alpha unchanged. The power method can stop on a subdominant eigenvector if the starting column is orthogonal to the leading direction.
   validation: |-
-    All three cases pass (alpha=0, 0.5 and 1), maximum absolute 5.92e-11 and relative 4.92e-11.
+    All four cases pass, including the sampled bands at alpha zero. The maximum absolute error is 2.67e-15.
 
 models.specialized.gpr_pls:
   purpose: Model a nonlinear response to spectra using a Gaussian process on supervised PLS scores.
@@ -1398,6 +1400,8 @@ models.transfer.di_pls:
   parameters:
     n_components: Number of latent components extracted (k).
     di_lambda: Domain-invariance penalty weight balancing covariance alignment vs response fit.
+    target_deflation: Require a nonzero score or additionally require a nonzero residual sum.
+    preset: The diplslib_2_5 preset selects the sum guard.
   references: >-
     Nikzad-Langerodi, R., Zellinger, W., Lughofer, E. & Saminger-Platz, S. (2018).
     *Domain-Invariant Partial Least Squares Regression*. Analytical Chemistry 90(11), 6693–6701.
@@ -1410,12 +1414,12 @@ models.transfer.di_pls:
     diPLSlib 2.5.0 uses `centering=True`, `rescale="Target"`, `A=n_components` and
     `l=di_lambda`, with the source predictors also passed as `xs` and one unlabeled target
     array as `xt`. Its target-array branch skips deflation when the residual block sums to zero,
-    even with nonzero target scores. With a positive penalty, such fits are outside the qualified
-    domain if the skipped update can affect a later component.
+    even with nonzero target scores. Use `preset=diplslib_2_5` for this rounding-sensitive guard.
   validation: |-
-    Seeds 341 and 343 pass with maximum absolute error 4.45e-15 and relative error 5.62e-14.
-    Seeds 342 and 344 trigger the stock zero-sum defect and differ by up to 0.03436 absolute
-    and 0.01444 relative. Native uses the eigensolver precision floor for the covariance penalty.
+    Seeds 341, 343 and 344 pass with maximum absolute error 4.45e-15. Seed 344 has a mirrored
+    target with exact zero sum. On seed 342 only the package obtains a rounded zero after the
+    first update. The 50- and 80-digit paper controls agree with Methods within 1.34e-15 and
+    differ from diPLSlib by up to 0.0016311.
 
 models.transfer.ds:
   purpose: Transfer spectra from one instrument to another with a paired, affine wavelength map.

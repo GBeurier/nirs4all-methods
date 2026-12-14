@@ -541,6 +541,9 @@ std::unique_ptr<Adapter> make_affine_mb_pls(const MethodSpec& spec) {
 std::unique_ptr<Adapter> make_affine_ecr(const MethodSpec&) {
     return affine([](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
         return n4m_estimators_ecr_fit(ctx, cfg, in.X, in.Y, p.get_double("alpha"), out);
+    }, [](const Params& p, n4m_config_t* cfg) {
+        cfg->ecr_relative_change = p.get_int("eigenvector_stop") == 1;
+        return N4M_OK;
     });
 }
 
@@ -558,7 +561,8 @@ std::unique_ptr<Adapter> make_affine_di_pls(const MethodSpec&) {
             return n4m_domain_adaptation_di_pls_fit(ctx, cfg, in.X, in.Y, in.X_target,
                                                     p.get_double("di_lambda"), out);
         },
-        [](const Params&, n4m_config_t* cfg) {
+        [](const Params& p, n4m_config_t* cfg) {
+            cfg->di_require_nonzero_sum = p.get_int("target_deflation") == 1;
             n4m_status_t st = n4m_config_set_solver(cfg, N4M_SOLVER_SIMPLS);
             if (st == N4M_OK) st = n4m_config_set_scale_x(cfg, 0);
             if (st == N4M_OK) st = n4m_config_set_scale_y(cfg, 0);

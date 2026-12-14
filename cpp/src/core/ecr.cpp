@@ -96,7 +96,7 @@ void subtract_means(std::vector<double>& mat, std::size_t rows,
 // Otherwise solve the symmetric eigenproblem and keep the sign aligned with
 // the last iterate.
 n4m_status_t dominant_direction(const std::vector<double>& H, std::size_t p,
-                                std::vector<double>& w) {
+                                bool relative_change, std::vector<double>& w) {
     w.assign(p, 0.0);
     double trace = 0.0;
     for (std::size_t i = 0; i < p; ++i) trace += H[i * p + i];
@@ -147,6 +147,7 @@ n4m_status_t dominant_direction(const std::vector<double>& H, std::size_t p,
         const double change = std::sqrt(delta_sq);
         w = w_new;
         if (it > 0 && change <= kPowerTol) {
+            if (relative_change) return N4M_OK;
             // H is positive semidefinite. For Rayleigh quotient rho,
             // lambda_2 <= trace(H) - rho. The residual is bounded by the
             // step size times ||H w||. These bounds certify the dominant
@@ -341,7 +342,7 @@ n4m_status_t fit_ecr(Context& ctx,
         }
 
         std::vector<double> w_vec;
-        status = dominant_direction(H, p, w_vec);
+        status = dominant_direction(H, p, cfg.ecr_relative_change, w_vec);
         if (status != N4M_OK) {
             ctx.set_error("ECR: dominant eigenvector computation failed");
             return status;

@@ -30,9 +30,9 @@ parity:
       operation: "qualify"
       kind: "independent_reference"
       reference: "hdbscan 0.8.44 hdbscan.HDBSCAN.fit."
-      scenario: "Generic Euclidean HDBSCAN, with min_samples equal to native min_samples minus one. Equivalence is observed for density hierarchies insensitive to order among equal-weight mutual-reachability edges. Broad noise, continuous density gradients and repeated rows can yield order-dependent condensation or extraction."
+      scenario: "Generic Euclidean HDBSCAN with hdbscan_generic. Supply the number of other neighbors and the installed NumPy argsort permutation of the generic Prim edges as mst_tie_order. Only ties in native weights use that order."
       output: "Partition and noise, membership, GLOSH and cluster persistence. Cluster labels are aligned by member identity."
-      metric: "4/8 strict passes (maximum absolute 5.720e-14 and relative 1.323e-12 among passing cases). Two pure-noise cases, a continuum and duplicate rows retain their measured divergences, caused by the unstable NumPy sort of equal-weight edges in the stock runtime. Elementwise atol 1e-12 + rtol 1e-10."
+      metric: "All eight seeded cases including noise, a continuum and duplicates agree with hdbscan 0.8.44. The two-band reflectance control isolates distance cancellation in GLOSH. Elementwise atol 1e-12 + rtol 1e-10."
       test: "benchmarks/cross_binding/tests/test_published_diagnostics.py:test_published_diagnostic"
     - id: "stable_tree_external_v1"
       operation: "fit_cluster"
@@ -94,6 +94,19 @@ estimator:
     - name: "allow_single_cluster"
       type: "bool"
       default: false
+    - name: "count_self"
+      type: "bool"
+      default: true
+      elided: true
+    - name: "mst_tie_order"
+      type: "int_array"
+      default: []
+      elided: true
+  presets:
+    - id: "hdbscan_generic"
+      reference: "hdbscan.HDBSCAN 0.8.44 generic with runtime tie permutation"
+      fixed: "[count_self=false]"
+      defaults: "[]"
 fq_name: "n4m.cluster.hdbscan"
 leaf: "hdbscan"
 legacy_ids:

@@ -209,3 +209,71 @@ def test_cow_zero_slack_disables_warping_in_two_segments():
     )
     method.fit([reference])
     np.testing.assert_array_equal(method.transform(shifted), shifted)
+
+
+def test_scars_stability_and_fold_error_with_recorded_draws():
+    """Check Zheng et al.'s stability rule and the restricted one-component path."""
+    rng = np.random.default_rng(2)
+    x = rng.normal(size=(24, 8))
+    y = 4 + 3 * x[:, 1] - x[:, 5] + rng.normal(size=len(x)) / 5
+
+    def slopes(train, columns):
+        # One-component PLS1 regresses on the score X (X' y), with no need
+        # to normalize the direction or iterate a latent-variable solver.
+        design = x[train][:, columns]
+        design = design - design.mean(axis=0)
+        response = y[train] - y[train].mean()
+        direction = design.T @ response
+        score = design @ direction
+        return direction * ((score @ response) / (score @ score))
+
+    active = np.arange(x.shape[1])
+    ratios = np.geomspace(1, 2 / x.shape[1], 3)
+    draws = []
+    stability = np.zeros((len(ratios), x.shape[1]))
+    masks = np.zeros_like(stability)
+    errors = []
+    for loop, ratio in enumerate(ratios):
+        samples = [rng.permutation(len(x)) for _ in range(6)]
+        draws.extend(samples)
+        coefs = np.stack([slopes(sample[:18], active) for sample in samples])
+        stability[loop, active] = np.abs(coefs.mean(axis=0)) / coefs.std(axis=0, ddof=1)
+        keep = np.argsort(-stability[loop])[: round(x.shape[1] * ratio)]
+        weights = stability[loop, keep]
+        picks = rng.choice(keep, size=x.shape[1], p=weights / weights.sum())
+        draws.append(picks)
+        active = np.unique(picks)
+        masks[loop, active] = 1
+
+        # Interleaved three-fold validation, with each subset held fixed.
+        residual = np.empty_like(y)
+        for fold in range(3):
+            test = np.arange(len(x)) % 3 == fold
+            query = x[test][:, active] - x[~test][:, active].mean(axis=0)
+            residual[test] = y[test] - y[~test].mean() - query @ slopes(~test, active)
+        errors.append(np.sqrt(np.mean(residual**2)))
+
+    method = roles.SCARS(
+        n_components=1, n_loops=3, n_monte_carlo=6, n_folds=3,
+        sample_ratio=0.75, cv_order="original",
+    )
+    fit = method.fit(x, y, draws=draws)
+    result = fit.fit_result_
+    for field, expected in (
+        ("stability_by_loop", stability),
+        ("ratio_by_loop", ratios[None, :]),
+        ("rmsecv_by_loop", [errors]),
+    ):
+        np.testing.assert_allclose(result[field], expected, atol=1e-12, rtol=1e-10)
+    np.testing.assert_array_equal(result["subset_mask_by_loop"], masks)
+    best = np.argmin(errors)
+    assert result["best_loop"] == best
+    np.testing.assert_array_equal(fit.selected_indices_, np.flatnonzero(masks[best]))
+
+    # The third-ranked variable still has positive stability. At the final
+    # step only the top two are eligible for adaptive resampling.
+    rejected = np.argsort(-stability[-1])[2]
+    assert stability[-1, rejected] > 0
+    draws[-1][0] = rejected
+    with pytest.raises(N4MError, match="outside the sampled set"):
+        method.fit(x, y, draws=draws)

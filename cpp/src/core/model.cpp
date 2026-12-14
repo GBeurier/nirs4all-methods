@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <numeric>
 #include <vector>
 
 #include "core/common/linalg.hpp"
@@ -5451,8 +5452,10 @@ static n4m_status_t fit_di_pls_diplslib(Context& ctx,
         // xs -= ts * ps
         n4m::linalg::ger(n, p, -1.0, ts_score.data(), ps_load.data(),
                           xs.data(), p);
-        // xt -= tt * pt
-        if (tttt > std::numeric_limits<double>::epsilon()) {
+        // A sum guard is sensitive to rounding after centering. The paper
+        // rule only requires a nonzero score for the target projection.
+        if (tttt > std::numeric_limits<double>::epsilon() &&
+            (!cfg.di_require_nonzero_sum || std::accumulate(xt.begin(), xt.end(), 0.0) != 0.0)) {
             n4m::linalg::ger(n_target, p, -1.0, tt_score.data(), pt_load.data(),
                               xt.data(), p);
         }

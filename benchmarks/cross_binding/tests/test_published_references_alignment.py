@@ -54,13 +54,6 @@ _requires_icoshift = (
     ),
 )
 
-STOCK_OCTAVE_DIVERGENCE = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="under GNU Octave, icoshift 3.0 orders its complex inverse-FFT correlation by magnitude",
-)
-
-
 ICOSHIFT_CASES = (
     "campaign-220",
     "campaign-24",
@@ -86,10 +79,7 @@ def _icoshift_data(case):
 
 @_requires_icoshift[0]
 @_requires_icoshift[1]
-@pytest.mark.parametrize("case", [
-    pytest.param(case, marks=STOCK_OCTAVE_DIVERGENCE) if not case.startswith("peaks") else case
-    for case in ICOSHIFT_CASES
-])
+@pytest.mark.parametrize("case", ICOSHIFT_CASES)
 def test_icoshift_matches_the_authors_code(case):
     """Fixed intervals and previous-point filling on the stock Octave reference domain."""
     reference, evaluate, interval, max_shift = _icoshift_data(case)
@@ -99,6 +89,7 @@ def test_icoshift_matches_the_authors_code(case):
         evaluate,
         interval_size=interval,
         max_shift=max_shift,
+        preset="icoshift_octave",
     )
     run = alignment.icoshift_authors(
         reference, evaluate, interval=interval, max_shift=max_shift
