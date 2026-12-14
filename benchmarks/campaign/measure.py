@@ -1,0 +1,840 @@
+"""Fresh CLI operands and anchored projection for the qualification driver."""
+
+import argparse
+import gzip
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from collections import Counter, defaultdict
+from copy import deepcopy
+from pathlib import Path
+
+import numpy as np
+from campaign import (
+    ARCHIVE,
+    ROOT,
+    SMOKE,
+    WASM,
+    library,
+    module,
+    read,
+    runner,
+    runtime,
+    sha,
+    write,
+)
+
+from benchmarks.cross_binding import fixture_domain, reference_model
+from benchmarks.cross_binding.execution_host import execution_host
+from benchmarks.cross_binding.qualification_validation import (
+    POLICY,
+    observation_fields,
+    score_output,
+)
+from benchmarks.cross_binding.report_anchored_campaign import VERSION, project_scope
+
+HOST = execution_host()
+CLI_ONLY = "Phase 2 will execute and attest a separate SDK recipe on Methods 1.7.0."
+
+
+def document(cases=(), gaps=(), **extra):
+    return {"cases": list(cases), "gaps": list(gaps), **extra}
+
+
+def fixture(*arrays):
+    digest = hashlib.sha256()
+    for array in arrays:
+        values = np.ascontiguousarray(array, dtype="<f8")
+        digest.update(json.dumps(values.shape).encode())
+        digest.update(values.tobytes())
+    return digest.hexdigest()
+
+
+def elapsed(fn, *args, **kwargs):
+    started = time.perf_counter()
+    result = fn(*args, **kwargs)
+    return result, (time.perf_counter() - started) * 1000
+
+
+def fields(outputs):
+    return [
+        {
+            "name": name,
+            "dtype": array.dtype.name,
+            "shape": list(array.shape),
+            "values": array.tolist(),
+        }
+        for name, value in outputs.items()
+        if (array := np.asarray(value)).dtype.kind in "biuf"
+    ]
+
+
+def observation(identifier, role, implementation, language, output, ms, **kwargs):
+    return {
+        "id": identifier,
+        "mode": "cli",
+        "role": role,
+        "implementation": implementation,
+        "language": language,
+        "output": output,
+        "elapsed_ms": ms,
+        "timing_scope": kwargs.pop("timing_scope", "CLI call plus output capture"),
+        **kwargs,
+    }
+
+
+def native_run(output, ms, profile="dev-release", baseline="dev-release", **metadata):
+    return observation(
+        f"cli-cpp-{profile}",
+        "native" if profile == baseline else "variant",
+        "n4m C++",
+        "C++",
+        output,
+        ms,
+        build=profile,
+        native_library_sha256=sha(library(profile)),
+        **metadata,
+    )
+
+
+def case(method, scenario, digest, revision, runs, gaps=(), *, fit=None, **extra):
+    return {
+        "method": method,
+        "scenario": scenario,
+        "fixture_sha256": digest,
+        "fixture_domain": fixture_domain.classify(fit),
+        "revision": revision,
+        "host": HOST,
+        "runs": {"cli": runs, "sdk": []},
+        "comparisons": edges(method, runs),
+        "gaps": list(gaps),
+        **extra,
+    }
+
+
+def edges(method, runs):
+    anchor = next((run for run in runs if run["role"] == "native"), None)
+    if anchor is None:
+        return []
+    result = []
+    for other in runs:
+        if other is anchor:
+            continue
+        left, right = (
+            (anchor, other) if other["role"] == "reference" else (other, anchor)
+        )
+        result.extend(field_edges(method, left, right))
+    return result
+
+
+def field_edges(method, left, right):
+    common = (
+        observation_fields(left["output"]).keys()
+        & observation_fields(right["output"]).keys()
+    )
+    if common:
+        return [edge(method, left, right, metric) for metric in sorted(common)]
+    return [
+        {
+            "mode": "cli",
+            "left": left["id"],
+            "right": right["id"],
+            "metric": "Output contract",
+            "atol": 0,
+            "delta": None,
+            "status": "fail",
+            "validation": {
+                "rule": "output-contract",
+                "reason": "The outputs have no common fields",
+            },
+            "timing_paired": False,
+        }
+    ]
+
+
+def edge(method, left, right, metric):
+    row = {
+        "mode": "cli",
+        "left": left["id"],
+        "right": right["id"],
+        "metric": metric,
+        "atol": 1e-12,
+        "status": "pass",
+        "timing_paired": False,
+    }
+    try:
+        validation = score_output(row, left, right, metric)
+        row["delta"] = validation.get("max_abs_diff")
+    except (ValueError, KeyError, TypeError):
+        row["delta"] = None
+    return row
+
+
+def verify_build(args):
+    build = ROOT / "build" / args.profile
+    if args.profile in WASM:
+        files = [build / "bindings/js" / name for name in ("n4m.js", "n4m.wasm")]
+        if not files[1].read_bytes().startswith(b"\x00asm"):
+            raise ValueError(f"{files[1]} is not WebAssembly")
+        identity = {"preset": args.profile, "configured_revision": args.revision}
+    else:
+        files = [
+            library(args.profile),
+            runner(args.profile),
+            build / "bench/cpp/n4m_spectral_estimator_probe",
+            build / "bench/cpp/n4m_diagnostics_live_native",
+            build / "bench/cpp/n4m_qualify_predict",
+            build / "cpp/cli/n4m_cli",
+        ]
+        env = runtime(args.profile)
+        identity = json.loads(
+            subprocess.check_output([runner(args.profile), "--identity"], env=env)
+        )["identity"]
+        if (
+            identity["git_revision"] != args.revision
+            or not identity["version"].startswith("1.7.0+")
+            or Path(identity["library_path"]).resolve()
+            != library(args.profile).resolve()
+        ):
+            raise ValueError(f"{args.profile}: unexpected loaded binary: {identity}")
+        subprocess.run([files[-1], "--selfcheck"], env=env, check=True)
+    digests = {str(path): sha(path) for path in files}
+    frozen = {
+        "dev-release": ("CAMPAIGN_NATIVE_SHA256", files[0]),
+        "emscripten": ("CAMPAIGN_WASM_SHA256", files[1]),
+    }
+    if args.profile in frozen:
+        variable, path = frozen[args.profile]
+        if variable in os.environ and digests[str(path)] != os.environ[variable]:
+            raise ValueError(f"{path} differs from the frozen cohort")
+    return {**identity, "files": digests}
+
+
+def smoke(args):
+    from n4m import roles
+
+    from benchmarks.cross_binding.model_references import pls, snv
+    from benchmarks.cross_binding.spectral_estimator_probe import (
+        find_probe,
+        probe_transform,
+    )
+
+    released = library("dev-release").resolve()
+    probe = find_probe(released)
+    identity = json.loads(
+        subprocess.check_output([runner("dev-release"), "--identity"])
+    )["identity"]
+    result = []
+    width = 7
+    x = np.random.default_rng(width).normal(size=(8, width))
+    x = x * np.arange(1, 9)[:, None] + np.arange(8)[:, None]
+    snv_case = snv.snv_case(width, 1)
+    reference, reference_ms = elapsed(snv_case.reference)
+    binding, binding_ms = elapsed(snv_case.native)
+    observed, native_ms = probe_transform(
+        probe,
+        released,
+        args.revision,
+        identity["version"],
+        snv_case.method,
+        snv_case.parameters,
+        x,
+        x,
+        None,
+        None,
+        False,
+    )
+    result.append(
+        case(
+            snv_case.method,
+            snv_case.scenario,
+            fixture(x),
+            args.revision,
+            [
+                native_run(fields({"spectra": observed}), native_ms),
+                observation(
+                    "python-binding",
+                    "binding",
+                    "n4m.roles.SNV",
+                    "Python",
+                    fields(binding),
+                    binding_ms,
+                    native_library_sha256=sha(released),
+                ),
+                observation(
+                    "reference-prospectr",
+                    "reference",
+                    "prospectr::standardNormalVariate",
+                    "R",
+                    fields(reference["outputs"]),
+                    reference_ms,
+                    version=reference["versions"]["prospectr"],
+                ),
+            ],
+        )
+    )
+    _, rows, cols, rank, responses, components = pls.SCENARIOS[0]
+    x, y, query = pls.data(10, rows, cols, rank, responses)
+    pcr, secondary = list(pls.pcr_cases())[:2]
+    predictions, native_ms = probe_transform(
+        probe,
+        released,
+        args.revision,
+        identity["version"],
+        pcr.method,
+        pcr.parameters,
+        x,
+        query,
+        y,
+        None,
+        False,
+        role="predict",
+        threads=1,
+    )
+    observed, binding_ms = elapsed(
+        lambda: roles.PCR(**pcr.parameters).fit(x, y).predict(query)
+    )
+    runs = [
+        native_run(
+            fields({"predictions": np.asarray(predictions).reshape(len(query), -1)}),
+            native_ms,
+        ),
+        observation(
+            "python-binding",
+            "binding",
+            "n4m.roles.PCR",
+            "Python",
+            fields({"predictions": np.asarray(observed).reshape(len(query), -1)}),
+            binding_ms,
+            native_library_sha256=sha(released),
+        ),
+    ]
+    for spec, label, implementation, language, package in [
+        (pcr, "r-pls", "pls::pcr", "R", "pls"),
+        (
+            secondary,
+            "scikit-learn",
+            "sklearn.pipeline.Pipeline",
+            "Python",
+            "scikit-learn",
+        ),
+    ]:
+        reference, ms = elapsed(spec.reference)
+        runs.append(
+            observation(
+                label,
+                "reference",
+                implementation,
+                language,
+                fields({"predictions": reference["outputs"]["predictions"]}),
+                ms,
+                version=reference["versions"][package],
+            )
+        )
+    result.append(
+        case(pcr.method, pcr.scenario, fixture(x, y, query), args.revision, runs)
+    )
+    return document(result)
+
+
+def published(args):
+    result = subprocess.run(args.extra, check=False)
+    if not args.artifact.is_file():
+        raise ValueError(f"Runner exit {result.returncode} produced no artifact")
+    data = read(args.artifact)
+    if (
+        data["source_revision"]
+        != subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    ):
+        raise ValueError("Published runner used the wrong source revision")
+    gaps = [
+        {
+            "method": cell["method"],
+            "scenario": cell["id"],
+            "reason": cell.get("reason", cell.get("error")),
+            "status": cell["status"],
+        }
+        for cell in data["cells"]
+        if cell["status"] in {"error", "skipped"}
+    ]
+    folder = args.artifact.parent / "projected"
+    folder.mkdir(exist_ok=True)
+    for path in folder.glob("[0-9][0-9][0-9][0-9].json"):
+        path.unlink()
+    converter = subprocess.run(
+        module(args.projector, args.artifact, "--out", folder), check=False
+    )
+    projected = [
+        read(path) for path in sorted(folder.glob("[0-9][0-9][0-9][0-9].json"))
+    ]
+    joined = {identifier for scope in projected for identifier in scope["source_cells"]}
+    gaps.extend(
+        {
+            "method": cell["method"],
+            "scenario": cell["id"],
+            "required": True,
+            "reason": "A measured published-reference cell has no projected scope",
+        }
+        for cell in data["cells"]
+        if cell["status"] in {"pass", "fail", "measured"} and cell["id"] not in joined
+    )
+    for scope in projected:
+        scope["revision"] = args.revision
+        for run in scope["runs"]["cli"]:
+            if run.get("implementation") == (
+                "nirs4all.operators.augmentation.spectral.GaussianAdditiveNoise"
+            ):
+                run["version"] = run["versions"]["nirs4all"]
+        for comparison in scope["comparisons"]:
+            comparison["timing_paired"] = False
+    if converter.returncode:
+        gaps.append({"reason": f"Projector exit {converter.returncode}"})
+    if not projected:
+        gaps.append({"reason": "Projector returned zero anchored cases"})
+    return document(
+        projected,
+        gaps,
+        subprocess_exit=result.returncode,
+        projector_exit=converter.returncode,
+        executed_cells=len(data["cells"]),
+    )
+
+
+def assemble(args):
+    from reference_routes import missing_primary_lanes
+
+    plan = read(args.receipt_root / "plan.json")
+    if not args.smoke and (unmapped := missing_primary_lanes(plan)):
+        write(
+            args.receipt_root / "coverage.json",
+            {
+                "revision": args.revision,
+                "missing_primary_lanes": unmapped,
+            },
+        )
+        print(
+            f"Assembly refused: {len(unmapped)} current primary declarations lack a lane"
+        )
+        return 2
+    files = sorted((args.receipt_root / "raw").glob("*.json"))
+    cases, gaps, duplicates, patches = {}, [], [], []
+    for path in files:
+        receipt = read(path)
+        gaps.extend({"lane": path.stem, **row} for row in receipt["gaps"])
+        patches.extend((path.stem, patch) for patch in receipt.get("patches", ()))
+        for row in receipt["cases"]:
+            if row["revision"] != args.revision or row["runs"].get("sdk"):
+                raise ValueError(f"{path}: wrong revision or SDK data")
+            key = row["method"], row["scenario"], row["fixture_sha256"]
+            gaps.extend(
+                {"lane": path.stem, "method": key[0], "scenario": key[1], **gap}
+                for gap in row["gaps"]
+                if isinstance(gap, dict)
+            )
+            if key in cases:
+                duplicates.append({"key": key, "lane": path.stem})
+                continue
+            cases[key] = row
+    for lane, patch in patches:
+        key = patch["method"], patch["scenario"], patch["fixture_sha256"]
+        if key not in cases:
+            gaps.append(
+                {
+                    "lane": lane,
+                    "method": key[0],
+                    "scenario": key[1],
+                    "required": True,
+                    "reason": "A binding output has no same-fixture anchor",
+                }
+            )
+            continue
+        target = cases[key]
+        if target.get("archived_parameter_contract"):
+            gaps.append(
+                {
+                    "lane": lane,
+                    "method": key[0],
+                    "scenario": key[1],
+                    "required": True,
+                    "reason": "A binding accepted a recipe rejected by the current native manifest",
+                }
+            )
+            continue
+        runs = target["runs"]["cli"]
+        anchor = next((run for run in runs if run["role"] == "native"), None)
+        if anchor is None:
+            gaps.append(
+                {
+                    "lane": lane,
+                    "method": key[0],
+                    "scenario": key[1],
+                    "required": True,
+                    "reason": "A same-fixture binding output has no portable anchor",
+                }
+            )
+            continue
+        operand = patch["run"]
+        if any(run["id"] == operand["id"] for run in runs):
+            raise ValueError(f"{key}: duplicate binding run {operand['id']}")
+        runs.append(operand)
+        cohort = patch.get("cohort")
+        typed = {
+            "folds": "folds",
+            "classification": "classification",
+            "diagnostics": "diagnostics",
+        }
+        if cohort == "retention-selection":
+            typed[cohort] = (
+                "selection" if key[0].startswith("selection.") else "retention"
+            )
+        if cohort in typed:
+            from lanes import typed_edges
+
+            target["comparisons"].extend(
+                typed_edges(key[0], typed[cohort], [anchor, operand])
+            )
+        elif cohort == "published-selection":
+            actual = observation_fields(operand["output"])
+            expected = observation_fields(anchor["output"])
+            if actual.keys() != expected.keys():
+                raise ValueError(
+                    f"{key}: the selector binding omitted an observed field"
+                )
+            for name in sorted(expected):
+                if name == "selected":
+                    # Preserve the selected order when the selector declares ranked output.
+                    mismatch = int(actual[name]["values"] != expected[name]["values"])
+                    target["comparisons"].append(
+                        {
+                            "mode": "cli",
+                            "left": operand["id"],
+                            "right": anchor["id"],
+                            "metric": "Selected column differences",
+                            "delta": mismatch,
+                            "atol": 0,
+                            "status": "fail" if mismatch else "pass",
+                            "timing_paired": False,
+                        }
+                    )
+                else:
+                    target["comparisons"].append(edge(key[0], operand, anchor, name))
+        else:
+            target["comparisons"].extend(field_edges(key[0], operand, anchor))
+    declared = reference_model.load()["methods"]
+    catalog = {path.stem for path in (ROOT / "catalog/methods").glob("*.yaml")}
+    wanted = SMOKE if args.smoke else catalog
+    missing, pending, failures, projection_errors = [], [], [], []
+    secondary_scored = defaultdict(set)
+    discrepancy_entries = read(ROOT / "parity/discrepancy_register.json")["entries"]
+    discrepancies_by_reference = defaultdict(set)
+    for entry in discrepancy_entries:
+        if identity := entry.get("reference_id"):
+            discrepancies_by_reference[entry["method_id"], identity].add(entry["id"])
+    for method, declaration in declared.items():
+        for entry in declaration["secondaries"]:
+            discrepancies_by_reference[method, entry["id"]].update(
+                entry.get("register_ids", ())
+            )
+    secondary_divergences = []
+    primary_scored = defaultdict(set)
+    coverage = defaultdict(Counter)
+    from benchmarks.cross_binding.campaign_binding_matrix import (
+        MATRIX_SCHEMA,
+        audit_fixture,
+    )
+
+    host_plan = (
+        read(args.receipt_root / "host-matrix-plan.json") if not args.smoke else None
+    )
+    if host_plan and host_plan["schema"] != MATRIX_SCHEMA:
+        raise ValueError("Unsupported CLI host-matrix plan")
+    matrix_missing = []
+    scopes, archived_refusals = [], []
+    for key, raw in sorted(cases.items()):
+        if key[0] not in wanted:
+            gaps.append(
+                {
+                    "method": key[0],
+                    "scenario": key[1],
+                    "reason": "Historical or out-of-scope method ID",
+                }
+            )
+            continue
+        try:
+            raw.setdefault("fixture_domain", fixture_domain.OTHER)
+            scope = project_scope(
+                deepcopy(raw), validate_outputs=True, preserve_retired_controls=True
+            )
+        except (ValueError, KeyError, TypeError) as error:
+            projection_errors.append({"key": key, "reason": str(error)})
+            continue
+        method = scope["method"]
+        if method not in wanted:
+            projection_errors.append(
+                {"key": key, "reason": f"Projection resolved out-of-scope ID {method}"}
+            )
+            continue
+        scopes.append(scope)
+        counts = coverage[method]
+        counts["scopes"] += 1
+        if contract := raw.get("archived_parameter_contract"):
+            archived_refusals.append(
+                {"method": method, "scenario": scope["scenario"], **contract}
+            )
+            scope["archived_parameter_contract"] = contract
+            counts["archived_parameter_refusals"] += 1
+        else:
+            counts["native"] += sum(run["role"] == "native" for run in scope["runs"])
+        if host_plan and not raw.get("archived_parameter_contract"):
+            matrix = audit_fixture(scope, host_plan["methods"][method]["feature_build"])
+            scope["host_matrix"] = matrix
+            if matrix["missing"]:
+                matrix_missing.append(
+                    {
+                        "method": method,
+                        "scenario": scope["scenario"],
+                        "fixture_sha256": scope["fixture_sha256"],
+                        "missing": matrix["missing"],
+                    }
+                )
+        counts["reference_scopes"] += int(
+            any(
+                row["relation"] == reference_model.PRIMARY
+                and row["validation"]["rule"] != "measurement-only"
+                for row in scope["comparisons"]
+            )
+        )
+        identity = {run["id"]: run.get("reference_id") for run in scope["runs"]}
+        for row in scope["comparisons"]:
+            if (
+                row["relation"] == reference_model.PRIMARY
+                and row["validation"]["rule"]
+                not in {"measurement-only", "output-contract"}
+                and row["status"] != reference_model.PENDING
+            ):
+                primary_scored[method].add(
+                    identity[row["right"]] or identity[row["left"]]
+                )
+            elif (
+                row["relation"] == reference_model.SECONDARY
+                and row["validation"]["rule"] != "output-contract"
+                and row.get("equivalence") in {"within", "outside"}
+            ):
+                secondary_scored[method].add(identity[row["left"]])
+                if row["equivalence"] == "outside":
+                    secondary_divergences.append(
+                        {
+                            "method": method,
+                            "scenario": scope["scenario"],
+                            "reference": identity[row["left"]],
+                            "register_ids": sorted(
+                                discrepancies_by_reference[
+                                    method, identity[row["left"]]
+                                ]
+                            ),
+                            "metric": row["metric"],
+                            "delta": row["delta"],
+                        }
+                    )
+            counts[row["relation"]] += 1
+            if row["status"] == reference_model.PENDING:
+                pending.append(
+                    {"method": method, "scenario": scope["scenario"], "comparison": row}
+                )
+            if (
+                row["relation"] in reference_model.VERDICT_RELATIONS
+                and row["status"] == "fail"
+            ):
+                failures.append(
+                    {"method": method, "scenario": scope["scenario"], "comparison": row}
+                )
+        if "cli" in scope.get("requalification_modes", ()):
+            pending.append({"method": method, "scenario": scope["scenario"]})
+        if not any(run["role"] == "native" for run in scope["runs"]):
+            pending.append(
+                {
+                    "method": method,
+                    "scenario": scope["scenario"],
+                    "reason": "The CLI scope has no portable observation",
+                }
+            )
+    for method in sorted(wanted):
+        if method not in declared:
+            missing.append(
+                {"method": method, "reason": "Missing reference-model declaration"}
+            )
+        elif not coverage[method]["native"]:
+            missing.append({"method": method, "reason": "No fresh portable operand"})
+        else:
+            for spec in (
+                declared[method]["primary"],
+                *declared[method].get("additional_primaries", ()),
+            ):
+                if (
+                    spec
+                    and (not spec.get("modes") or "cli" in spec["modes"])
+                    and spec["id"] not in primary_scored[method]
+                ):
+                    missing.append(
+                        {
+                            "method": method,
+                            "reference": spec["id"],
+                            "reason": "No scored current primary",
+                        }
+                    )
+    matlab_gap = any(
+        gap.get("reference_id") == "matlab-wden"
+        and gap.get("gap_kind") == "measurement-gap"
+        and gap.get("register_id") == "wavelet-wden-matlab-runtime-gap"
+        for gap in gaps
+    )
+    reference_gaps = [
+        {
+            "method": method,
+            "reference": item["id"],
+            "reason": "No scored comparison matched this current secondary",
+            "accepted_measurement_gap": (item["id"] == "matlab-wden" and matlab_gap),
+        }
+        for method in sorted(wanted)
+        if method in declared
+        for item in declared[method]["secondaries"]
+        if item["id"] not in secondary_scored[method]
+        and (not item.get("modes") or "cli" in item["modes"])
+    ]
+    missing_lanes = []
+    for name, outputs in plan.items():
+        marker = args.receipt_root / "state" / f"{name}.json"
+        if (
+            not marker.is_file()
+            or any(not Path(path).is_file() for path in outputs)
+            or read(marker)["outputs"] != {path: sha(path) for path in outputs}
+        ):
+            missing_lanes.append(name)
+    if not args.smoke and read(args.receipt_root / "identity.json")["dirty"]:
+        gaps.append(
+            {
+                "required": True,
+                "reason": "The release artifact requires a clean source candidate",
+            }
+        )
+    report = {
+        "incomplete_lanes": missing_lanes,
+        "additional_reference_gaps": reference_gaps,
+        "revision": args.revision,
+        "scopes": len(scopes),
+        "methods": len(wanted),
+        "coverage": dict(coverage),
+        "missing": missing,
+        "pending_cli": pending,
+        "duplicate_inputs": duplicates,
+        "gaps": gaps,
+        "projection_errors": projection_errors,
+        "scientific_failures": failures,
+        "secondary_divergences": secondary_divergences,
+        "archived_parameter_refusals": archived_refusals,
+        "host_matrix_missing": matrix_missing,
+    }
+    write(args.receipt_root / "coverage.json", report)
+    candidate = args.out.with_name("anchored-campaign.candidate.json.gz")
+    with (
+        candidate.open("wb") as stream,
+        gzip.GzipFile(fileobj=stream, filename="", mode="wb", mtime=0) as zipped,
+    ):
+        zipped.write(
+            (
+                json.dumps(
+                    {
+                        "schema": VERSION,
+                        "validation_policy": POLICY,
+                        "reference_model": reference_model.SCHEMA,
+                        "reference_model_sha256": sha(reference_model.PATH),
+                        "equivalence_budget": reference_model.load()[
+                            "equivalence_budget"
+                        ],
+                        "pending_modes": {"sdk": CLI_ONLY},
+                        "scopes": scopes,
+                    },
+                    separators=(",", ":"),
+                    allow_nan=False,
+                )
+                + "\n"
+            ).encode()
+        )
+    blocked = (
+        missing
+        or pending
+        or duplicates
+        or projection_errors
+        or matrix_missing
+        or missing_lanes
+        or (
+            not args.smoke
+            and any(not gap["accepted_measurement_gap"] for gap in reference_gaps)
+        )
+        or any(not item["register_ids"] for item in secondary_divergences)
+        or any(gap.get("required") for gap in gaps)
+        or (args.smoke and (gaps or failures))
+    )
+    if blocked:
+        print(f"Projection gate blocked. Inspect {args.receipt_root / 'coverage.json'}")
+        return 2
+    candidate.replace(args.out)
+    print(
+        f"{len(scopes)} scopes, {len(wanted)} methods, {len(failures)} failed scientific comparisons"
+    )
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "command",
+        choices=(
+            "build",
+            "smoke",
+            "published",
+            "archive",
+            "special",
+            "checks",
+            "bindings",
+            "backend",
+            "assemble",
+        ),
+    )
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--profile", action="append", default=[])
+    parser.add_argument("--label")
+    parser.add_argument("--artifact", type=Path)
+    parser.add_argument("--projector")
+    parser.add_argument("--archive", type=Path, default=ARCHIVE)
+    parser.add_argument("--receipt-root", type=Path)
+    parser.add_argument("--operation")
+    parser.add_argument("--smoke", action="store_true")
+    parameters, separator, extra = sys.argv[1:], "--", []
+    if separator in parameters:
+        index = parameters.index(separator)
+        parameters, extra = parameters[:index], parameters[index + 1 :]
+    args = parser.parse_args(parameters)
+    args.extra = extra
+    if args.command in {"build", "bindings", "backend"}:
+        (args.profile,) = args.profile
+    if args.command == "assemble":
+        return assemble(args)
+    if args.command in {"build", "smoke", "published"}:
+        func = {"build": verify_build, "smoke": smoke, "published": published}[
+            args.command
+        ]
+    else:
+        import lanes
+
+        func = getattr(lanes, args.command)
+    write(args.out, func(args))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
