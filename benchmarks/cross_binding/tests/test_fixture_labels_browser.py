@@ -64,10 +64,15 @@ def test_catalogue_scores_open_run_charts_and_tables(browser, published):
             ["Catalogue", "Matrix", "Reference problems", "Protocol", "Documentation"]
         )
         page.get_by_label("Sort", exact=True).select_option("speed-cli")
-        ratios = page.locator(".n4c-family").first.locator('article[data-speed-cli]:not([data-speed-cli=""])').evaluate_all(
-            "cards => cards.map(card => Number(card.dataset.speedCli))"
+        # Paired timings are sparse and the first family can have only one.
+        families = page.locator(".n4c-family").evaluate_all(
+            """sections => sections.map(section =>
+                [...section.querySelectorAll('article[data-speed-cli]:not([data-speed-cli=""])')]
+                    .map(card => Number(card.dataset.speedCli)))"""
         )
-        assert len(ratios) > 1 and ratios == sorted(ratios, reverse=True)
+        assert any(len(ratios) > 1 for ratios in families)
+        for ratios in families:
+            assert ratios == sorted(ratios, reverse=True)
         page.get_by_role("searchbox", name="Search methods").fill("preprocessing.scatter.snv")
         card = page.locator('[data-algo="preprocessing.scatter.snv"]')
         expect(card).to_be_visible()
@@ -174,13 +179,35 @@ def test_pinned_details_do_not_block_filtering(browser, published):
         page.close()
 
 
+def snv_fixture_names(page, published):
+    """Check all filter values and display names against the exported evidence."""
+    data = page.request.get(f"{published}/_static/anchored-campaign/preprocessing.scatter.snv.json").json()
+    labels = data["fixture_labels"]
+    names = {}
+    for run in data["rows"] + data["unpaired"]:
+        raw = run["fixture"]
+        label = labels.get(raw)
+        if label:
+            assert label["sha256"] == run["fixture_sha256"]
+            assert label["name"] != raw
+        names[raw] = label["name"] if label else raw
+    assert labels and set(labels) <= names.keys()
+    buttons = page.locator(f"{FIXTURES} button[data-value]").all()
+    assert {c.get_attribute("data-value"): c.inner_text().strip() for c in buttons
+            if c.get_attribute("data-value")} == names
+    return names
+
+
 def test_table_titles_use_short_names_but_keep_raw_dataset_values(browser, published):
     page = open_method(browser, published, "preprocessing.scatter.snv")
     try:
-        names = {c.get_attribute("data-value"): c.inner_text().strip() for c in page.locator(CAPSULE).all()}
-        title = page.locator(".n4c-fixture-row .n4c-fx-title").first.text_content().strip()
-        raw_group = page.locator(".n4c-fixture-row").first.locator("xpath=ancestor-or-self::*[@data-fixture][1]").get_attribute("data-fixture")
-        assert title == names[raw_group]
+        names = snv_fixture_names(page, published)
+        titles = page.locator(".n4c-fixture-row .n4c-fx-title").evaluate_all(
+            "nodes => nodes.map(n => [n.closest('[data-fixture]').dataset.fixture, n.textContent.trim()])"
+        )
+        assert titles
+        for raw, title in titles:
+            assert title == names[raw]
     finally:
         page.close()
 
@@ -225,11 +252,10 @@ def test_chart_runs_carry_short_names_and_unchanged_numbers(browser, published):
         page.goto(f"{published}/{PAGE}preprocessing.scatter.snv")
         page.wait_for_selector("#method-result-content:not([hidden])")
         page.wait_for_function("window.__chartRuns.length > 0")
-        names = {c.inner_text().strip() for c in page.locator(CAPSULE).all()}
-        raw = {c.get_attribute("data-value") for c in page.locator(CAPSULE).all()}
+        names = snv_fixture_names(page, published)
         runs = page.evaluate("window.__chartRuns")
-        assert {run["scenario"] for run in runs} <= raw
-        assert {run["dataset"] for run in runs} <= names
-        assert not ({run["dataset"] for run in runs} & raw)
+        assert any(run["dataset"] != run["scenario"] for run in runs)
+        for run in runs:
+            assert run["dataset"] == names[run["scenario"]]
     finally:
         page.close()
