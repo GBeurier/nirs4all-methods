@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 //
 // Fit-result entries of the spectral coordinate contract of transformers that
-// take the `axis` fit input (documented with n4m_estimator_fit_result in
+// publish physical coordinates or positions (documented with n4m_estimator_fit_result in
 // n4m/estimator.h). Not part of the public ABI.
 
 #pragma once
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/estimator/spec.hpp"
@@ -24,6 +25,12 @@ inline constexpr const char* kUnspecifiedUnit = "unspecified";
 
 // The coordinate of each output column (1 x n_out double matrix).
 inline constexpr const char* kResultAxis = "axis";
+inline constexpr const char* kResultAxisPositions = "axis_positions";
+
+inline void set_axis_positions(core::MethodResult& result, std::vector<double> positions) {
+    const auto width = static_cast<std::int64_t>(positions.size());
+    result.set_double_matrix(kResultAxisPositions, std::move(positions), 1, width);
+}
 // The unit label of `axis` when the method converts units (one string).
 inline constexpr const char* kResultAxisUnit = "axis_unit";
 // The `axis` fit-input values the fitted state keeps (1 x k double matrix),

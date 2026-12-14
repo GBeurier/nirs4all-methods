@@ -63,7 +63,7 @@ int64_t n4m_pp_resample_output_cols_helper(const n4m_pp_resample_state_t* state,
  *   value[i] = start + step * i        (i in [0, n-1))
  *   value[n - 1] = stop                (numpy pins the endpoint explicitly)
  */
-static void fill_linspace01(double* buf, int64_t n) {
+void n4m_pp_resample_linspace01(double* buf, int64_t n) {
     if (n <= 0) return;
     if (n == 1) { buf[0] = 0.0; return; }
     const double step = 1.0 / (double)(n - 1);
@@ -146,8 +146,8 @@ n4m_status_t n4m_pp_resample_apply(const n4m_pp_resample_state_t* state,
         free(src);
         return N4M_ERR_OUT_OF_MEMORY;
     }
-    fill_linspace01(src, cols);
-    fill_linspace01(dst, out_cols);
+    n4m_pp_resample_linspace01(src, cols);
+    n4m_pp_resample_linspace01(dst, out_cols);
 
     /* Pre-compute the bracketing indices for every target query (independent
      * of the row data) so per-row work is dominated by the slope evaluation. */

@@ -34,6 +34,8 @@ n4m_pp_derivate_state_t* n4m_pp_derivate_state_new(int32_t order, double delta);
 /* Release a state allocated by n4m_pp_derivate_state_new. NULL-safe. */
 void n4m_pp_derivate_state_free(n4m_pp_derivate_state_t* state);
 
+int64_t n4m_pp_derivate_fitted_output_cols(const n4m_pp_derivate_state_t* state);
+
 int n4m_pp_derivate_state_is_fitted(const n4m_pp_derivate_state_t* state);
 
 /* Validate dimensions and mark the state fitted. Requires cols > order. */

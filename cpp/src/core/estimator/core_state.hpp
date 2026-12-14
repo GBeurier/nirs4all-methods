@@ -38,6 +38,7 @@ void flexible_svd_configure(n4m_pp_flex_svd_handle_t* h, bool right_sign);
 
 // Output width for an input width, from parameters the handle holds (the
 // public helpers take the parameters, not the handle).
+std::int64_t kernel_fitted_output_cols(const n4m_pp_derivate_handle_t* h);
 std::int64_t kernel_output_cols(const n4m_pp_derivate_handle_t* h, std::int64_t input_cols);
 std::int64_t kernel_output_cols(const n4m_pp_fck_static_handle_t* h, std::int64_t input_cols);
 

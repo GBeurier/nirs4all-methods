@@ -74,6 +74,10 @@ int64_t n4m_pp_derivate_output_cols_helper(int32_t order, int64_t input_cols) {
     return input_cols - (int64_t)order;
 }
 
+int64_t n4m_pp_derivate_fitted_output_cols(const n4m_pp_derivate_state_t* state) {
+    return n4m_pp_derivate_output_cols_helper(state->order, state->cols);
+}
+
 int64_t n4m_pp_derivate_state_output_cols(const n4m_pp_derivate_state_t* state,
                                           int64_t input_cols) {
     return n4m_pp_derivate_output_cols_helper(state->order, input_cols);

@@ -360,7 +360,11 @@ N4M_API n4m_status_t n4m_estimator_apply_mask(n4m_context_t* ctx, const n4m_esti
  * unknown (never inferred). The parameter is provenance only (values are
  * unchanged) and is stored in N4ME, so an import publishes the same labels;
  * an N4ME state without it (unspecified, or written before the parameter
- * existed) imports as unspecified. */
+ * existed) imports as unspecified.
+ * Crop, resample_transformer and derivate instead publish "axis_positions"
+ * after fit and import (1 x n_out double matrix). Element j is the zero-based
+ * fractional input column for output column j. The caller can interpolate its
+ * own axis at these positions. No physical unit is assumed. */
 N4M_API n4m_status_t n4m_estimator_fit_result(const n4m_estimator_t* est,
                                               const n4m_method_result_t** out_borrowed);
 

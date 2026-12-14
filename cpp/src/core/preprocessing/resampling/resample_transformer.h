@@ -40,6 +40,9 @@ n4m_pp_resample_state_t* n4m_pp_resample_state_new(int64_t num_samples);
 
 void n4m_pp_resample_state_free(n4m_pp_resample_state_t* state);
 
+/* The normalized grid shared by interpolation and fitted coordinates. */
+void n4m_pp_resample_linspace01(double* buf, int64_t n);
+
 /* Compute output column count from input column count. For num_samples == -1
  * (identity), returns input_cols. Otherwise returns the configured value. */
 int64_t n4m_pp_resample_output_cols_helper(const n4m_pp_resample_state_t* state,

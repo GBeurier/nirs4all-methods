@@ -16,7 +16,9 @@
 #include <string>
 #include <vector>
 
+#include "core/estimator/axis_result.hpp"
 #include "core/estimator/generated_factories.hpp"
+#include "core/preprocessing/resampling/resample_transformer.h"
 #include "core/estimator/spec.hpp"
 #include "core/estimator/state_io.hpp"
 #include "core/preprocessing/baselines/airpls.h"
@@ -105,12 +107,15 @@ struct Kernel {
     n4m_status_t (*validate_input)(const n4m_matrix_view_t&) = nullptr;
     bool (*is_affine)(const H*) = nullptr;
     n4m_status_t (*validate_params)(n4m_context_t*, const Params&) = nullptr;
+    void (*output_positions)(const Params&, std::int64_t, std::vector<double>&) = nullptr;
 };
 
 template <typename H>
 class StatelessTransformAdapter final : public Adapter {
   public:
     explicit StatelessTransformAdapter(Kernel<H> kernel) : kernel_(std::move(kernel)) {}
+
+    const n4m_method_result_t* fit_result() const noexcept override { return result_.get(); }
 
     std::uint64_t capabilities() const noexcept override {
         return N4M_CAP_TRANSFORM | N4M_CAP_SERIALIZABLE;
@@ -179,6 +184,7 @@ class StatelessTransformAdapter final : public Adapter {
 
     n4m_status_t build(n4m_context_t* ctx, const Params& params, std::int64_t width) {
         handle_.reset();
+        result_.reset();
         n_features_ = 0;
         if (kernel_.validate_params != nullptr) {
             const auto st = kernel_.validate_params(ctx, params);
@@ -199,6 +205,12 @@ class StatelessTransformAdapter final : public Adapter {
                 return st != N4M_OK ? st : N4M_ERR_INVALID_ARGUMENT;
             }
         }
+        if (kernel_.output_positions) {
+            std::vector<double> positions(static_cast<std::size_t>(cols));
+            kernel_.output_positions(params, width, positions);
+            result_ = std::make_unique<n4m_method_result_s>();
+            set_axis_positions(*result_, std::move(positions));
+        }
         n_features_ = width;
         out_cols_ = cols;
         if (kernel_.is_affine != nullptr) {
@@ -215,6 +227,7 @@ class StatelessTransformAdapter final : public Adapter {
     };
     Kernel<H> kernel_;
     std::unique_ptr<H, Destroy> handle_{nullptr, Destroy{kernel_.destroy}};
+    std::unique_ptr<n4m_method_result_s> result_;
     std::int64_t n_features_ = 0;
     std::int64_t out_cols_ = 0;
 };
@@ -477,6 +490,10 @@ std::unique_ptr<Adapter> make_tr_crop(const MethodSpec&) {
          [](const n4m_pp_crop_handle_t* h, std::int64_t in, std::int64_t* out) {
              *out = n4m_transform_crop_output_cols(h, in);
              return N4M_OK;
+         }, false, nullptr, nullptr, nullptr,
+         [](const Params& p, std::int64_t, std::vector<double>& pos) {
+             const double first = static_cast<double>(p.get_int("start"));
+             for (std::size_t j = 0; j < pos.size(); ++j) pos[j] = first + static_cast<double>(j);
          }}), kAffine);
 }
 
@@ -489,6 +506,14 @@ std::unique_ptr<Adapter> make_tr_resample(const MethodSpec&) {
          [](const n4m_pp_resample_handle_t* h, std::int64_t in, std::int64_t* out) {
              *out = n4m_transform_resample_transformer_output_cols(h, in);
              return N4M_OK;
+         }, false, nullptr, nullptr, nullptr,
+         [](const Params&, std::int64_t in, std::vector<double>& pos) {
+             if (in == static_cast<std::int64_t>(pos.size())) {
+                 for (std::size_t j = 0; j < pos.size(); ++j) pos[j] = static_cast<double>(j);
+                 return;
+             }
+             n4m_pp_resample_linspace01(pos.data(), static_cast<std::int64_t>(pos.size()));
+             for (auto& value : pos) value *= static_cast<double>(in - 1);
          }}), kAffine);
 }
 

@@ -485,7 +485,18 @@ std::unique_ptr<Adapter> make_tr_log_transform(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_tr_derivate(const MethodSpec&) {
-    return with_traits(fitted(with_core_state<n4m_pp_derivate_handle_t>(
+    using H = n4m_pp_derivate_handle_t;
+    FittedResult<H> coordinates = [](const H* h, const Params& params) {
+        const double offset = static_cast<double>(params.get_int("order")) / 2.0;
+        std::vector<double> positions(static_cast<std::size_t>(kernel_fitted_output_cols(h)));
+        for (std::size_t j = 0; j < positions.size(); ++j) {
+            positions[j] = static_cast<double>(j) + offset;
+        }
+        auto result = std::make_unique<n4m_method_result_s>();
+        set_axis_positions(*result, std::move(positions));
+        return result.release();
+    };
+    return with_traits(fitted<H>(with_core_state<H>(
         {[](n4m_pp_derivate_handle_t** h, const Params& p) {
              return n4m_transform_derivative_create(h, to_i32(p.get_int("order")),
                                                     p.get_double("delta"));
@@ -496,7 +507,7 @@ std::unique_ptr<Adapter> make_tr_derivate(const MethodSpec&) {
              *out = kernel_output_cols(h, in);
              return N4M_OK;
          },
-         {}, {}})), kAffine);
+         {}, {}}), std::move(coordinates)), kAffine);
 }
 
 // Column statistics learned at fit and applied to new rows (the public

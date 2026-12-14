@@ -1708,3 +1708,27 @@ def test_alignment_and_axis_requirements():
     assert entries["augmentation.environmental.temperature"]["axis_unit_required"] == "nm"
     for entry in entries.values():
         assert bool(entry["target_domain_alignment"]) == (entry["inputs"]["target_domain"] != "none")
+
+
+@pytest.mark.parametrize(("operator", "positions"), [
+    (roles.CropTransformer(start=3, end=18), np.arange(3, 18)),
+    (roles.CropTransformer(start=35, end=-1), np.arange(35, 40)),
+    (roles.CropTransformer(start=35, end=45), np.arange(35, 40)),
+    (roles.ResampleTransformer(num_samples=20), np.linspace(0, 1, 20) * 39),
+    (roles.ResampleTransformer(num_samples=-1), np.arange(40)),
+    (roles.ResampleTransformer(num_samples=40), np.arange(40)),
+    (roles.Derivate(order=2, delta=1.0), np.arange(38) + 1),
+    (roles.Derivate(order=1, delta=2.0), np.arange(39) + 0.5),
+])
+def test_output_axis_positions_survive_import(operator, positions):
+    x = np.arange(80, dtype=float).reshape(2, 40)
+    fitted = operator.fit(x)
+    state = fitted.to_n4me()
+    for model in (fitted, fitted.from_n4me(state)):
+        np.testing.assert_array_equal(model.fit_result_["axis_positions"], positions[None, :])
+        assert model.to_n4me() == state
+
+
+def test_single_column_resampling_identity_position():
+    model = roles.ResampleTransformer(num_samples=-1).fit(np.ones((2, 1)))
+    np.testing.assert_array_equal(model.fit_result_["axis_positions"], [[0.0]])

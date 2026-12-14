@@ -368,3 +368,8 @@ testthat::test_that("the manifest exports conditional input requirements", {
   fitted <- n4m_estimator_fit(n4m_epo(differences = "groups"), X, groups = rep(1:3, 4))
   testthat::expect_identical(dim(n4m_estimator_transform(fitted, X)), dim(X))
 })
+
+testthat::test_that("crop exposes zero-based input positions", {
+  fit <- n4m_estimator_fit(n4m_crop(start = 1L, end = 3L), fx$x_train)
+  testthat::expect_equal(as.numeric(n4m_fit_result(fit)$axis_positions), c(1, 2))
+})

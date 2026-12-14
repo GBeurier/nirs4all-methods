@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Added
+
+- Crop, ResampleTransformer and Derivate expose zero-based fractional
+  input column positions for each output, including after N4ME import.
+
+- The role manifest declares target-domain alignment, required axis units
+  and conditional reference or group inputs.
+
+- The high-leverage filter reports training leverages and its fitted threshold.
+
+- Continuum regression reports unit directions and direction_counts for
+  each target. Each target occupies a fixed-width column block, padded
+  with NaN after the fitted directions.
+
 ### Changed
 
 - X-outlier LOF now includes all ties at the k-distance with zero
@@ -269,15 +283,6 @@ advances to `n4m` 0.7.0 for ABI 2.29, including the updated `MethodInfo` and
 `FitInputs` types.
 
 ### Added
-
-- The role manifest declares target-domain alignment, required axis units
-  and conditional reference or group inputs.
-
-- The high-leverage filter reports training leverages and its fitted threshold.
-
-- Continuum regression reports unit directions and direction_counts for
-  each target. Each target occupies a fixed-width column block, padded
-  with NaN after the fitted directions.
 
 - Partial-output references for 16 methods previously declared without a
   published implementation (`benchmarks/cross_binding/tests/test_partial_output_references.py`,

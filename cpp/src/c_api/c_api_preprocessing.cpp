@@ -2324,6 +2324,10 @@ n4m_status_t kernel_load(n4m_pp_derivate_handle_t* h, n4m_state_reader_t* r,
     return n4m_pp_derivate_state_load(h->state, r, n_features);
 }
 
+std::int64_t kernel_fitted_output_cols(const n4m_pp_derivate_handle_t* h) {
+    return n4m_pp_derivate_fitted_output_cols(h->state);
+}
+
 std::int64_t kernel_output_cols(const n4m_pp_derivate_handle_t* h, std::int64_t input_cols) {
     return n4m_pp_derivate_state_output_cols(h->state, input_cols);
 }

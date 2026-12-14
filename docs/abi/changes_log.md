@@ -23,6 +23,8 @@ argument list.
 
 - Manifest JSON adds target_domain_alignment and axis_unit_required. No symbol change.
 
+- Crop, resample_transformer and derivate expose axis_positions. ABI unchanged.
+
 - UVE `monte_carlo` resampling is available only through the estimator
   role. The RNG kind no longer selects it in the direct C API.
 

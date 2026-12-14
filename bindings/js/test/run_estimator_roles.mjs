@@ -326,3 +326,11 @@ assert.deepEqual([summaries.rows, summaries.cols], [2, 11]);
 close(summaries.data, [2, 1, 1, 3, 3, 1, 2, 4, 2, 0.25, 1,
     6, 0, 6, 6, 8, 0, 8, 8, 1, 0, 1], 1e-12, "native ragged summary");
 console.log("independent ragged population summary PASS");
+
+const cropPositions = new n4m.CropTransformer({start: 1, end: 3});
+try {
+    cropPositions.fit(xTrain);
+    assert.deepEqual(Array.from(cropPositions.fitResult().axis_positions.data), [1, 2]);
+} finally {
+    cropPositions.dispose();
+}

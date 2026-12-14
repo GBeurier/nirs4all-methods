@@ -58,6 +58,9 @@ if ~strcmp(class(factory_mdl), "n4m.Regression")
     error("n4m_namespace:factory", "n4m.fit returned %s", class(factory_mdl));
 end
 
+crop = n4m.fit_diagnostics("preprocessing.resampling.crop", X, [], struct('start', 1, 'end', 3));
+assert(isequal(crop.axis_positions, [1 2]));
+
 diagnostics = n4m.fit_diagnostics("aom_pop.calibration", X, y, ...
     struct("max_components", 2, "max_depth", 1));
 assert(numel(diagnostics.chain_names) == 10);

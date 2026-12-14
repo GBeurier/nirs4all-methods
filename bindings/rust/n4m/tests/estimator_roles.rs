@@ -1384,3 +1384,17 @@ fn preset_reproduces_the_explicit_option() {
     assert!(clipped.data.contains(&0.0) && clipped.data.contains(&1.0));
     assert_eq!(run("preset", "plantcv"), clipped);
 }
+
+#[test]
+fn crop_reports_zero_based_input_positions() {
+    let ctx = Context::new().unwrap();
+    let x = Dense::new(&fixture()["x_train"]);
+    let id = "preprocessing.resampling.crop";
+    let params = params_for(&ctx, id, &serde_json::json!({"start": 1, "end": 3}));
+    let mut op = Estimator::new(&ctx, id, Some(&params)).unwrap();
+    op.fit(&ctx, &FitInputs::new(x.view())).unwrap();
+    let result = op.fit_result().unwrap().unwrap();
+    let positions = result.double_matrix("axis_positions").unwrap();
+    assert_eq!((positions.rows, positions.cols), (1, 2));
+    assert_eq!(positions.data, vec![1.0, 2.0]);
+}
