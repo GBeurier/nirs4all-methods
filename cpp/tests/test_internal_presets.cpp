@@ -110,8 +110,10 @@ bool resolves_to(const Params& params, std::int32_t index, Scalar v) {
     std::vector<double> doubles;
     if (!params.resolved(index, &ints, &doubles)) return false;
     const ParamSpec& p = params.spec().params[index];
-    return is_double(p) ? doubles.size() == 1 && doubles[0] == v.d
-                        : ints.size() == 1 && ints[0] == v.i;
+    if (!is_double(p)) return ints.size() == 1 && ints[0] == v.i;
+    // Unset optional thresholds and fractions use NaN as the catalog default.
+    return doubles.size() == 1 &&
+           (doubles[0] == v.d || (std::isnan(doubles[0]) && std::isnan(v.d)));
 }
 
 bool admissible(const ParamSpec& p, double v) {

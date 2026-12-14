@@ -306,7 +306,15 @@ std::unique_ptr<Adapter> make_filter_x_outlier(const MethodSpec&) {
                  p.get_int("max_samples"));
              if (state != nullptr) {
                  const n4m_mcd_options options{
-                     static_cast<n4m_mcd_profile>(p.get_int("mcd_profile")),
+                     to_i32(p.get_int("mcd_start")),
+                     to_i32(p.get_int("mcd_h_rounding")),
+                     to_i32(p.get_int("mcd_raw_ddof")),
+                     to_i32(p.get_int("mcd_exact_fit_support")),
+                     p.get_bool("mcd_correct_trivial_fits"),
+                     to_i32(p.get_int("mcd_raw_consistency")),
+                     to_i32(p.get_int("mcd_cutoff")),
+                     to_i32(p.get_int("mcd_reweight_ddof")),
+                     to_i32(p.get_int("mcd_reweight_consistency")),
                      static_cast<n4m_mcd_input>(p.get_int("mcd_input")),
                      p.get_int("mcd_h"), p.get_double("mcd_support_fraction"),
                      p.get_double("mcd_alpha"), p.get_int("mcd_nsamp"),

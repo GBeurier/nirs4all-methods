@@ -138,24 +138,33 @@ filters.x_outlier:
     squared distances. Forest and LOF defaults estimate an upper-tail cutoff from the requested contamination.
   quantitative: true
   parameters:
+    preset: "For robust Mahalanobis replay, sklearn_1_9 sets population refit scatter and robustbase_0_99 uses a sample divisor with finite-sample correction."
     threshold: Detector-specific cutoff on the selected outlier statistic.
     n_components: Retained rank for PCA residual or leverage detection. Mahalanobis modes reduce wide inputs to calibration PCA scores when their dimension exceeds the effective cap, which also depends on the row count.
     contamination: Expected outlying fraction used to establish a score cutoff where supported.
     seed: Seed that makes random draws reproducible.
     n_estimators: Number of trees in the isolation forest.
-    mcd_profile: Minimum covariance determinant support and covariance reweighting convention.
+    mcd_start: Construct the initial support from an elemental set or a random h-subset.
+    mcd_h_rounding: Round support down using alpha or up at alpha 0.5.
+    mcd_raw_ddof: Subtract from the raw support size for the covariance divisor.
+    mcd_exact_fit_support: Include every point on a singular fitted subspace or keep the fitted subset.
+    mcd_correct_trivial_fits: Apply correction and reweighting to univariate and full-support fits.
+    mcd_raw_consistency: Use the median squared distance or the normal support-fraction correction.
+    mcd_cutoff: Include or exclude equality at the automatic reweighting and mask cutoffs.
+    mcd_reweight_ddof: Subtract from the reweighted support size for the refit covariance divisor.
+    mcd_reweight_consistency: Skip normal correction, always apply it, or apply only after trimming with no constant column.
     mcd_kmini: Maximum number of initial screening subsets in a large-population search.
     mcd_support_fraction: Fraction of rows in the raw robust covariance support when no exact count is
       specified.
     mcd_nmini: Number of rows used to define a screening subset for large populations.
-    mcd_h: Explicit number of rows in the raw robust covariance support.
+    mcd_h: Raw support size, greater than the dimension. Below the paper default, breakdown protection decreases.
     method: Select the global or local measure of spectral outlyingness.
-    mcd_max_c_steps: Maximum number of concentration steps in robust covariance refinement.
+    mcd_max_c_steps: Maximum concentration steps in final refinement. Zero means to convergence.
     mcd_finite_sample_correction: Adjust the robust covariance scale for the calibration sample size.
     max_samples: Number of training spectra sampled for each isolation tree.
     mcd_input: Type of supplied MCD initialization data (permutations, initial supports, raw support, or initial estimates).
-    mcd_assume_centered: Use a fixed zero centre where the robust covariance profile supports it.
-    mcd_alpha: Robust support fraction used by the selected minimum covariance determinant profile.
+    mcd_assume_centered: Use a fixed zero centre in the final raw and reweighted fits.
+    mcd_alpha: Set the floor support and finite-sample corrections. Ceiling rounding requires 0.5.
     mcd_nsamp: Number of random starting subsets considered by the robust covariance search.
   reference_notes: |-
     The secondary FAST-MCD reference is scikit-learn 1.9.1 `MinCovDet`. `sklearn_1_9` uses ceiling support, strict reweighting, population scatter at both stages and both normal-consistency factors.

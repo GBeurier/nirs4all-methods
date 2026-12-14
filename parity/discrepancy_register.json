@@ -1120,7 +1120,7 @@
    "paper_rule": "Scale raw scatter by the median squared distance divided by the chi-square median.",
    "implemented_rule": "Scale by the asymptotic normal factor at h/n.",
    "native_compatibility": {
-    "mcd_profile": "sklearn_1_9"
+    "preset": "sklearn_1_9"
    },
    "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. scikit-learn maximum absolute final scatter 5.55e-16, distances 1.78e-14. See mcd-profiles-s5.md and the S10 re-run.",
    "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
@@ -1145,7 +1145,7 @@
    "paper_rule": "The unbiased reweighted scatter has no further scaling.",
    "implemented_rule": "Scale the refitted scatter by the normal-consistency factor at .975.",
    "native_compatibility": {
-    "mcd_profile": "sklearn_1_9"
+    "preset": "sklearn_1_9"
    },
    "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. scikit-learn maximum absolute final scatter 5.55e-16, distances 1.78e-14. See mcd-profiles-s5.md and the S10 re-run.",
    "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
@@ -1170,7 +1170,7 @@
    "paper_rule": "Use m-1 for m reweighted observations.",
    "implemented_rule": "Empirical covariance divides by m.",
    "native_compatibility": {
-    "mcd_profile": "sklearn_1_9"
+    "preset": "sklearn_1_9"
    },
    "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. scikit-learn maximum absolute final scatter 5.55e-16, distances 1.78e-14. See mcd-profiles-s5.md and the S10 re-run.",
    "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
@@ -1195,7 +1195,7 @@
    "paper_rule": "Keep squared distances at or below the .975 quantile.",
    "implemented_rule": "Keep squared distances strictly below the .975 quantile.",
    "native_compatibility": {
-    "mcd_profile": "sklearn_1_9"
+    "preset": "sklearn_1_9"
    },
    "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. scikit-learn maximum absolute final scatter 5.55e-16, distances 1.78e-14. See mcd-profiles-s5.md and the S10 re-run.",
    "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
@@ -1222,7 +1222,7 @@
    "native_compatibility": null,
    "magnitude": "Qualification replays the final raw support. Search differences have no search-equivalence verdict.",
    "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
-   "compatibility_requirement": "Search parity needs the package-specific candidate enumeration/C-step schedule and recorded starts. The existing profile reproduces post-search estimates by replaying the published final raw support.",
+   "compatibility_requirement": "The sklearn_1_9 preset specifies mcd_start, mcd_nsamp and mcd_max_c_steps. Search parity needs the package-specific candidate enumeration/C-step schedule and recorded starts. The preset reproduces post-search estimates by replaying the published final raw support.",
    "implementation_kind": "third-party",
    "reference_id": "python-sklearn-mincovdet",
    "compatibility_status": "not-reproducible-yet"
@@ -1244,7 +1244,7 @@
    "paper_rule": "Scale raw scatter by the median squared distance divided by the chi-square median.",
    "implemented_rule": "Scale by the asymptotic normal factor at h/n.",
    "native_compatibility": {
-    "mcd_profile": "robustbase_0_99"
+    "preset": "robustbase_0_99"
    },
    "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. robustbase maximum absolute final scatter 1.33e-15, distances 5.33e-15. See mcd-profiles-s5.md and the S10 re-run.",
    "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
@@ -1268,7 +1268,7 @@
    "paper_rule": "The unbiased reweighted scatter has no further scaling.",
    "implemented_rule": "Scale the refitted scatter by the normal-consistency factor at .975 when applied.",
    "native_compatibility": {
-    "mcd_profile": "robustbase_0_99"
+    "preset": "robustbase_0_99"
    },
    "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. robustbase maximum absolute final scatter 1.33e-15, distances 5.33e-15. See mcd-profiles-s5.md and the S10 re-run.",
    "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
@@ -1292,7 +1292,7 @@
    "paper_rule": "The raw and reweighted scatter use no finite-sample multiplier.",
    "implemented_rule": "Apply separate simulation-based correction factors by default. use.correction disables both.",
    "native_compatibility": {
-    "mcd_profile": "robustbase_0_99"
+    "preset": "robustbase_0_99"
    },
    "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. robustbase maximum absolute final scatter 1.33e-15, distances 5.33e-15. See mcd-profiles-s5.md and the S10 re-run.",
    "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
@@ -1316,7 +1316,7 @@
    "paper_rule": "Keep squared distances at or below the .975 quantile and use unbiased refit scatter.",
    "implemented_rule": "Use a strict cutoff and omit reweighting factors when all weights are one or the refit covariance has a zero column.",
    "native_compatibility": {
-    "mcd_profile": "robustbase_0_99"
+    "preset": "robustbase_0_99"
    },
    "magnitude": "Profile replay with published raw h-subsets passes the elementwise budget. robustbase maximum absolute final scatter 1.33e-15, distances 5.33e-15. See mcd-profiles-s5.md and the S10 re-run.",
    "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
@@ -1342,7 +1342,7 @@
    "native_compatibility": null,
    "magnitude": "Qualification replays the final raw support. Search differences have no search-equivalence verdict.",
    "reproduction": "benchmarks/cross_binding/tests/test_mcd_profiles.py",
-   "compatibility_requirement": "Search parity needs the package-specific candidate enumeration/C-step schedule and recorded starts. The existing profile reproduces post-search estimates by replaying the published final raw support.",
+   "compatibility_requirement": "The robustbase_0_99 preset specifies mcd_start, mcd_nsamp and mcd_max_c_steps. Search parity needs the package-specific candidate enumeration/C-step schedule and recorded starts. The preset reproduces post-search estimates by replaying the published final raw support.",
    "implementation_kind": "third-party",
    "compatibility_status": "not-reproducible-yet"
   },

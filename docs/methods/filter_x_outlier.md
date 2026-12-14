@@ -54,7 +54,7 @@ Liu, Ting & Zhou (2008), *Isolation Forest*, IEEE ICDM, 413–422 ([DOI](https:/
 
 ### Mathematical principle
 
-Robust Mahalanobis defaults to `paper_1999`. Its support rounds down. FAST-MCD constructs an initial support from an elemental start, takes two C-steps and refines up to ten distinct finalists. For more than 600 rows it screens disjoint random blocks, then expands candidates to the merged and full datasets. The raw covariance divides by h and uses the median squared-distance consistency factor. Reweighting includes the chi-square 97.5% boundary and divides the refit scatter by m−1. Full support returns population scatter and the univariate search minimizes variance over sorted windows. Both cases return before reweighting. Exact fits use all observations on the fitted subspace and score zero on it and infinity off it.
+Robust Mahalanobis follows the 1999 paper by default. Its support rounds down. FAST-MCD constructs an initial support from an elemental start, takes two C-steps and refines up to ten distinct finalists. For more than 600 rows it screens disjoint random blocks, then expands candidates to the merged and full datasets. The raw covariance divides by h and uses the median squared-distance consistency factor. Reweighting includes the chi-square 97.5% boundary and divides the refit scatter by m−1. Full support returns population scatter and the univariate search minimizes variance over sorted windows. Both cases return before reweighting. Exact fits use all observations on the fitted subspace and score zero on it and infinity off it.
 
 Isolation Forest uses the paper score: two to the negative normalized mean path length. LOF uses up to 20 neighbors. It excludes each fitted row by index when scoring the complete fitted matrix in row order.
 
@@ -72,7 +72,7 @@ Isolation Forest matches scikit-learn on the identical-partition profile. LOF us
 
 ### Implementation
 
-Use `n4m.roles.XOutlierFilter` in Python or `n4m_x_outlier` in R to set `mcd_profile`. Recorded `draws` may hold row permutations, initial supports, initial estimates or the final raw support, selected by `mcd_input`. In raw-support replay the single record gives distinct zero-based row indices. Fit diagnostics expose the supports, raw and final scatters, factors and training distances. The reference parity tests are in `benchmarks/cross_binding/tests/test_mcd_profiles.py`.
+Use `n4m.roles.XOutlierFilter` in Python or `n4m_x_outlier` in R to set `preset` or the individual MCD options. Recorded `draws` may hold row permutations, initial supports, initial estimates or the final raw support, selected by `mcd_input`. In raw-support replay the single record gives distinct zero-based row indices. Fit diagnostics expose the supports, raw and final scatters, factors and training distances. The reference parity tests are in `benchmarks/cross_binding/tests/test_mcd_profiles.py`.
 
 The ABI-2 implementation is the `n4m_outlier_detection_x_outlier_*` lifecycle in libn4m.
 

@@ -14,12 +14,6 @@ extern "C" {
 typedef struct n4m_mcd_t n4m_mcd_t;
 
 typedef enum {
-    MCD_PAPER_1999,
-    MCD_SKLEARN_1_9,
-    MCD_ROBUSTBASE_0_99
-} n4m_mcd_profile;
-
-typedef enum {
     MCD_PERMUTATIONS,
     MCD_INITIAL_SUPPORTS,
     MCD_RAW_SUPPORT,
@@ -27,13 +21,21 @@ typedef enum {
 } n4m_mcd_input;
 
 typedef struct {
-    n4m_mcd_profile profile;
+    int start; /* elemental, random_subset */
+    int h_rounding; /* floor, ceiling */
+    int raw_ddof;
+    int exact_fit_support; /* subspace, subset */
+    int correct_trivial_fits;
+    int raw_consistency; /* median, normal */
+    int cutoff; /* inclusive, strict */
+    int reweight_ddof;
+    int reweight_consistency; /* none, normal, normal_if_trimmed */
     n4m_mcd_input input;
-    int64_t h;                 /* 0: profile rule */
-    double support_fraction;   /* NaN: sklearn default */
-    double alpha;              /* robustbase, defaults to 0.5 */
-    int64_t nsamp;             /* 0: profile default, or number of recorded starts */
-    int64_t max_c_steps;       /* 0: profile default */
+    int64_t h;                 /* 0: derive from rounding and alpha */
+    double support_fraction;   /* NaN: derive from rounding and alpha */
+    double alpha;              /* defaults to 0.5 */
+    int64_t nsamp;             /* permutation starts */
+    int64_t max_c_steps;       /* 0: to convergence */
     int64_t nmini;
     int64_t kmini;
     int assume_centered;

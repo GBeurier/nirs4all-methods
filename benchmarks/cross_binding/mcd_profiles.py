@@ -105,14 +105,26 @@ def robustbase_reference(data, alpha, correction, rscript):
         return json.loads(process.stdout)
 
 
-def compare(data, profile, reference, **params):
+def compare(data, preset, reference, **params):
     from n4m.roles import XOutlierFilter
 
     # Replay the package's final raw h-subset, before correction or reweighting.
     # No covariance, location, scales or weights are passed to the native fit.
+    if preset == "robustbase_0_99" and not params.pop("mcd_finite_sample_correction", True):
+        # A preset default cannot be overridden by the catalog default (false).
+        params.update(
+            mcd_raw_ddof=1,
+            mcd_exact_fit_support="subset",
+            mcd_correct_trivial_fits=True,
+            mcd_raw_consistency="normal",
+            mcd_cutoff="strict",
+            mcd_reweight_consistency="normal_if_trimmed",
+            mcd_max_c_steps=200,
+        )
+    else:
+        params["preset"] = preset
     fit = XOutlierFilter(
         method="robust_mahalanobis",
-        mcd_profile=profile,
         mcd_input="raw_support",
         **params,
     ).fit(data, draws=[reference["raw_support"]])

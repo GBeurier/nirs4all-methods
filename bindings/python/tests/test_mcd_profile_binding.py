@@ -59,3 +59,13 @@ def test_recorded_starts_and_estimates_concentrate():
     np.testing.assert_allclose(
         fits[0]["scatter"], fits[1]["scatter"], atol=1e-12, rtol=1e-10
     )
+
+
+def test_full_support_with_one_more_row_than_columns():
+    x = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
+    model = XOutlierFilter(
+        method="robust_mahalanobis", preset="robustbase_0_99", mcd_input="raw_support"
+    )
+    result = model.fit(x, draws=[[0, 1, 2]]).fit_result_
+    np.testing.assert_allclose(result["raw_scatter"], np.cov(x, rowvar=False))
+    np.testing.assert_allclose(result["scatter"], np.cov(x, rowvar=False))

@@ -1921,7 +1921,7 @@
     "basis": "established-package",
     "draws": "injection-required",
     "domain": "Nonsingular multivariate robust Mahalanobis on the effective feature matrix; robustbase_0_99 replays the final raw support from covMcd.",
-    "provenance": "Closest estimator conventions to the 1999 paper: floor support at alpha=.5 and unbiased reweighted scatter. Finite-sample correction can be disabled. The raw divisor and consistency convention differ. benchmarks/cross_binding/tests/test_mcd_profiles.py"
+    "provenance": "Use preset=robustbase_0_99 and mcd_input=raw_support. Closest estimator conventions to the 1999 paper: floor support at alpha=.5 and unbiased reweighted scatter. Finite-sample correction can be disabled. The raw divisor and consistency convention differ. benchmarks/cross_binding/tests/test_mcd_profiles.py"
    },
    "secondaries": [
     {
@@ -1939,7 +1939,7 @@
      "note": "The package uses ceiling support, strict reweighting, population refit scatter and two normal-consistency factors. benchmarks/cross_binding/tests/test_mcd_profiles.py",
      "draws": "injection-required",
      "native_compatibility": {
-      "mcd_profile": "sklearn_1_9",
+      "preset": "sklearn_1_9",
       "draws": "final raw support"
      },
      "register_ids": [

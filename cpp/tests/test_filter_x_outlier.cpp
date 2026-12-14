@@ -410,10 +410,50 @@ void verify_lof_parity() {
     run_parity("filter_x_outlier_lof_v1.json", METHOD_LOF, false, 3);
 }
 
+void test_mcd_support_size() {
+    n4m_context_t* ctx = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    const char* method = "filters.x_outlier";
+    std::int32_t index = 0;
+    N4M_TEST_REQUIRE(n4m_method_find(method, &index) == N4M_OK);
+    for (const int cols : {2, 3}) {
+        const int rows = cols + 8;
+        std::vector<double> data(static_cast<std::size_t>(rows * cols));
+        for (std::size_t i = 0; i < data.size(); ++i)
+            data[i] = std::sin(static_cast<double>(i * i + 1));
+        auto X = make_rowmajor_view(data.data(), rows, cols);
+        n4m_fit_inputs_v1_t inputs{};
+        inputs.struct_size = sizeof(inputs);
+        inputs.X = &X;
+        n4m_params_t* params = nullptr;
+        N4M_TEST_REQUIRE(n4m_params_create(ctx, index, &params) == N4M_OK);
+        N4M_TEST_REQUIRE(n4m_params_set_enum(params, "method", "robust_mahalanobis") == N4M_OK);
+        n4m_estimator_t* estimator = nullptr;
+        N4M_TEST_REQUIRE(n4m_estimator_create(ctx, method, params, &estimator) == N4M_OK);
+        N4M_TEST_REQUIRE(n4m_estimator_fit(ctx, estimator, &inputs) == N4M_OK);
+        const n4m_method_result_t* result = nullptr;
+        N4M_TEST_REQUIRE(n4m_estimator_fit_result(estimator, &result) == N4M_OK);
+        const std::int64_t* indices = nullptr;
+        std::int64_t count = 0;
+        N4M_TEST_REQUIRE(n4m_method_result_get_int64_vector(
+            result, "raw_support", &indices, &count) == N4M_OK);
+        N4M_TEST_REQUIRE(count == (rows + cols + 1) / 2);
+        n4m_estimator_destroy(estimator);
+        N4M_TEST_REQUIRE(n4m_params_set_enum(params, "mcd_h_rounding", "ceiling") == N4M_OK);
+        N4M_TEST_REQUIRE(n4m_params_set_double(params, "mcd_alpha", 0.75) == N4M_OK);
+        N4M_TEST_REQUIRE(n4m_estimator_create(ctx, method, params, &estimator) == N4M_OK);
+        N4M_TEST_REQUIRE(n4m_estimator_fit(ctx, estimator, &inputs) == N4M_ERR_INVALID_ARGUMENT);
+        n4m_estimator_destroy(estimator);
+        n4m_params_destroy(params);
+    }
+    n4m_context_destroy(ctx);
+}
+
 }  // namespace
 
 void register_filter_x_outlier_tests(n4m_testing::Runner& r);
 void register_filter_x_outlier_tests(n4m_testing::Runner& r) {
+    r.run("filter_x_outlier_mcd_support_size", test_mcd_support_size);
     r.run("filter_x_outlier_mahalanobis_smoke",
             test_x_outlier_mahalanobis_smoke);
     r.run("filter_x_outlier_robust_mahalanobis_smoke",

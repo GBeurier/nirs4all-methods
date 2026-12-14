@@ -91,8 +91,9 @@ static n4m_status_t mahal_sq_row(const double* row, const double* mean, const do
 }
 
 n4m_mcd_options n4m_mcd_defaults(void) {
-    return (n4m_mcd_options){MCD_PAPER_1999, MCD_PERMUTATIONS, 0, (double)NAN, 0.5, 0, 0,
-                            300, 5, 0, 1};
+    return (n4m_mcd_options){
+        .input = MCD_PERMUTATIONS, .support_fraction = (double)NAN, .alpha = 0.5,
+        .nsamp = N4M_MCD_STARTS, .nmini = 300, .kmini = 5, .reweight_ddof = 1};
 }
 
 n4m_mcd_t* n4m_mcd_new(void) {
@@ -296,7 +297,7 @@ static n4m_status_t start_search(mcd_search* s, mcd_domain domain, n4m_draws* dr
     n4m_status_t st = n4m_draws_permutation(draws, "mcd.start", domain.size, s->order);
     if (st != N4M_OK) return st;
     for (int64_t i = 0; i < domain.h; ++i) s->indices[i] = row_at(domain, s->order[i]);
-    if (s->options->profile == MCD_SKLEARN_1_9) {
+    if (s->options->start == 1) {
         qsort(s->indices, (size_t)domain.h, sizeof(*s->indices), compare_index);
         return fit_subset(s, domain.h, s->raw_ddof, 0, det);
     }
@@ -555,8 +556,7 @@ static int zero_scatter_column(const double* cov, int64_t cols) {
 static n4m_status_t finish_estimate(mcd_search* s, n4m_mcd_t* mcd) {
     n4m_mcd_summary* result = &mcd->summary;
     const n4m_mcd_options* o = s->options;
-    const int paper = o->profile == MCD_PAPER_1999;
-    const int robustbase = o->profile == MCD_ROBUSTBASE_0_99;
+    const int conditional_refit = o->reweight_consistency == 2;
     const double df = (double)s->cols;
     const size_t width = (size_t)s->cols;
     const size_t square = width * width;
@@ -565,7 +565,7 @@ static n4m_status_t finish_estimate(mcd_search* s, n4m_mcd_t* mcd) {
     memcpy(s->indices, s->best, (size_t)s->best_count * sizeof(*s->indices));
     n4m_status_t st = fit_subset(s, s->best_count, s->raw_ddof, o->assume_centered, &det);
     if (st != N4M_OK) return st;
-    if (s->singular && paper && s->best_count == s->h && s->h < s->rows) {
+    if (s->singular && o->exact_fit_support == 0 && s->best_count == s->h && s->h < s->rows) {
         check_exact_fit(s);
         memcpy(s->indices, s->best, (size_t)s->best_count * sizeof(*s->indices));
         st = fit_subset(s, s->best_count, s->raw_ddof, 0, &det);
@@ -578,18 +578,18 @@ static n4m_status_t finish_estimate(mcd_search* s, n4m_mcd_t* mcd) {
     memcpy(mcd->scatters, s->cov, square * sizeof(double));
     for (int i = 0; i < 4; ++i) result->factors[i] = 1.0;
     int64_t count = result->raw_count;
-    if (!s->singular && !(paper && (s->h == s->rows || s->cols == 1))) {
+    if (!s->singular && (o->correct_trivial_fits || (s->h != s->rows && s->cols != 1))) {
         const mcd_domain full = {NULL, s->rows, s->h};
         st = distances_in(s, full);
         if (st != N4M_OK) return st;
         qsort(s->distances, (size_t)s->rows, sizeof(*s->distances), compare_distance);
-        if (paper) {
+        if (o->raw_consistency == 0) {
             const double median = 0.5 * (s->distances[s->rows / 2].d +
                                          s->distances[(s->rows - 1) / 2].d);
             result->factors[0] = median / n4m_chi2_quantile_c(0.5, df, 0);
         } else {
             result->factors[0] = normal_factor(df, (double)s->h / (double)s->rows);
-            if (robustbase && o->finite_sample_correction && s->h < s->rows)
+            if (o->finite_sample_correction && s->h < s->rows)
                 result->factors[1] = small_sample_factor(s->cols, s->rows, o->alpha, 0);
         }
         const double correction = result->factors[0] * result->factors[1];
@@ -598,19 +598,19 @@ static n4m_status_t finish_estimate(mcd_search* s, n4m_mcd_t* mcd) {
         count = 0;
         for (int64_t i = 0; i < s->rows; ++i) {
             const double d = s->distances[i].d / correction;
-            if (d < cutoff || (paper && d == cutoff)) s->indices[count++] = s->distances[i].i;
+            if (d < cutoff || (o->cutoff == 0 && d == cutoff)) s->indices[count++] = s->distances[i].i;
         }
-        const int ddof = o->profile != MCD_SKLEARN_1_9;
+        const int ddof = o->reweight_ddof;
         if (count <= ddof) return N4M_ERR_NUMERICAL_FAILURE;
         qsort(s->indices, (size_t)count, sizeof(*s->indices), compare_index);
         st = fit_subset(s, count, ddof, o->assume_centered, &det);
         if (st != N4M_OK) return st;
-        if (o->profile == MCD_SKLEARN_1_9 ||
-            (robustbase && count != s->rows && !zero_scatter_column(s->cov, s->cols))) {
-            const double fraction = robustbase && s->h == s->rows
+        if (o->reweight_consistency == 1 ||
+            (conditional_refit && count != s->rows && !zero_scatter_column(s->cov, s->cols))) {
+            const double fraction = conditional_refit && s->h == s->rows
                 ? (double)count / (double)s->rows : 0.975;
             result->factors[2] = normal_factor(df, fraction);
-            if (robustbase && o->finite_sample_correction && s->h < s->rows)
+            if (o->finite_sample_correction && s->h < s->rows)
                 result->factors[3] = small_sample_factor(s->cols, s->rows, o->alpha, 1);
             const double scale = result->factors[2] * result->factors[3];
             if (!(scale > 0.0) || !isfinite(scale)) return N4M_ERR_NUMERICAL_FAILURE;
@@ -628,26 +628,21 @@ static n4m_status_t finish_estimate(mcd_search* s, n4m_mcd_t* mcd) {
 
 static int64_t support_size(int64_t rows, int64_t cols, const n4m_mcd_options* o) {
     const int64_t half = rows - (rows - cols) / 2; /* floor((n+p+1)/2) */
-    if (o->h != 0) return o->h >= half || o->profile != MCD_PAPER_1999 ? o->h : 0;
-    if (o->profile == MCD_SKLEARN_1_9)
-        return isnan(o->support_fraction) ? half + ((rows - cols) % 2 == 0)
-                                          : (int64_t)(o->support_fraction * (double)rows);
-    if (o->profile == MCD_ROBUSTBASE_0_99)
-        return (int64_t)floor((double)(half - (rows - half)) +
-                             2.0 * (double)(rows - half) * o->alpha);
-    return half;
+    if (o->h != 0) return o->h;
+    if (!isnan(o->support_fraction)) return (int64_t)(o->support_fraction * (double)rows);
+    if (o->h_rounding == 1) return half + ((rows - cols) % 2 == 0);
+    return (int64_t)floor((double)(half - (rows - half)) +
+                          2.0 * (double)(rows - half) * o->alpha);
 }
 
 n4m_status_t n4m_mcd_fit(n4m_mcd_t* mcd, const double* X, int64_t rows, int64_t cols,
                          const n4m_mcd_options* o, n4m_draws* draws) {
     if (mcd == NULL || X == NULL || o == NULL || draws == NULL) return N4M_ERR_NULL_POINTER;
-    if (cols < 1 || rows <= cols || o->nmini < 2 || o->kmini < 1 || o->nsamp < 0 ||
+    if (cols < 1 || rows <= cols || o->nmini < 2 || o->kmini < 1 || o->nsamp < 1 ||
         o->max_c_steps < 0 || o->alpha < 0.5 || !(o->alpha <= 1.0) ||
         (!isnan(o->support_fraction) && !(o->support_fraction > 0 && o->support_fraction <= 1)) ||
-        (o->assume_centered && o->profile != MCD_SKLEARN_1_9) ||
+        (o->h_rounding == 1 && o->alpha != 0.5) ||
         (o->input != MCD_PERMUTATIONS && !n4m_draws_is_external(draws)))
-        return N4M_ERR_INVALID_ARGUMENT;
-    if (o->profile == MCD_ROBUSTBASE_0_99 && rows - cols == 1)
         return N4M_ERR_INVALID_ARGUMENT;
     const int64_t h = support_size(rows, cols, o);
     if (h <= cols || h > rows) return N4M_ERR_INVALID_ARGUMENT;
@@ -674,7 +669,7 @@ n4m_status_t n4m_mcd_fit(n4m_mcd_t* mcd, const double* X, int64_t rows, int64_t 
                                      mcd->locations, mcd->scatters, mcd->locations + p,
                                      mcd->scatters + pp, {0}, 0};
     mcd_search s = {
-        X, rows, cols, h, o->profile == MCD_ROBUSTBASE_0_99, o,
+        X, rows, cols, h, o->raw_ddof, o,
         mcd->locations + p, mcd->scatters + pp, mcd->qr, mcd->tau,
         malloc(p * (p + 1) * sizeof(double)),
         malloc(n * sizeof(int64_t)), malloc(n * sizeof(int64_t)), malloc(n * sizeof(int64_t)),
@@ -692,12 +687,9 @@ n4m_status_t n4m_mcd_fit(n4m_mcd_t* mcd, const double* X, int64_t rows, int64_t 
         } else if (cols == 1 && o->input == MCD_PERMUTATIONS) {
             st = search_univariate(&s);
         } else {
-            const int64_t starts = o->nsamp != 0 ? o->nsamp :
-                (o->input != MCD_PERMUTATIONS ? n4m_draws_record_count(draws) :
-                 (o->profile == MCD_SKLEARN_1_9 ? 30 : N4M_MCD_STARTS));
-            const int64_t limit = o->max_c_steps != 0 ? o->max_c_steps :
-                (o->profile == MCD_PAPER_1999 ? INT64_MAX :
-                 (o->profile == MCD_SKLEARN_1_9 ? 30 : 200));
+            const int64_t starts = o->input == MCD_PERMUTATIONS
+                ? o->nsamp : n4m_draws_record_count(draws);
+            const int64_t limit = o->max_c_steps != 0 ? o->max_c_steps : INT64_MAX;
             if (starts == 0) st = N4M_ERR_INVALID_ARGUMENT;
             else st = search_multivariate(&s, draws, starts, limit);
         }

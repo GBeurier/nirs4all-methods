@@ -51,7 +51,7 @@ def test_transfer_published(metric):
 def test_mcd_s3_recorded_starts():
     pytest.importorskip("sklearn")
     data, starts = mcd_case()
-    compare(data, "sklearn_1_9", sklearn_reference(data, None, starts=starts))
+    compare(data, preset="sklearn_1_9", reference=sklearn_reference(data, None, starts=starts))
 
 
 def test_robustbase_mcd_recorded_supports():

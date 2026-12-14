@@ -3290,8 +3290,24 @@ export interface XOutlierFilterParams {
     n_estimators?: number;
     /** Default 256. */
     max_samples?: number;
-    /** Default "paper_1999". */
-    mcd_profile?: "paper_1999" | "sklearn_1_9" | "robustbase_0_99";
+    /** Default "elemental". */
+    mcd_start?: "elemental" | "random_subset";
+    /** Default "floor". */
+    mcd_h_rounding?: "floor" | "ceiling";
+    /** Default 0. */
+    mcd_raw_ddof?: number;
+    /** Default "subspace". */
+    mcd_exact_fit_support?: "subspace" | "subset";
+    /** Default false. */
+    mcd_correct_trivial_fits?: boolean;
+    /** Default "median". */
+    mcd_raw_consistency?: "median" | "normal";
+    /** Default "inclusive". */
+    mcd_cutoff?: "inclusive" | "strict";
+    /** Default 1. */
+    mcd_reweight_ddof?: number;
+    /** Default "none". */
+    mcd_reweight_consistency?: "none" | "normal" | "normal_if_trimmed";
     /** Default "permutations". */
     mcd_input?: "permutations" | "initial_supports" | "raw_support" | "initial_estimates";
     /** Default 0. */
@@ -3300,7 +3316,7 @@ export interface XOutlierFilterParams {
     mcd_support_fraction?: number;
     /** Default 0.5. */
     mcd_alpha?: number;
-    /** Default 0. */
+    /** Default 500. */
     mcd_nsamp?: number;
     /** Default 0. */
     mcd_max_c_steps?: number;
@@ -3310,8 +3326,10 @@ export interface XOutlierFilterParams {
     mcd_kmini?: number;
     /** Default false. */
     mcd_assume_centered?: boolean;
-    /** Default true. */
+    /** Default false. */
     mcd_finite_sample_correction?: boolean;
+    /** Default "none". */
+    preset?: "none" | "sklearn_1_9" | "robustbase_0_99";
 }
 
 /** Native `filters.x_outlier` (sample_filter). */
@@ -3325,7 +3343,15 @@ export class XOutlierFilter extends NativeEstimator implements SampleFilter {
         seed: "int",
         n_estimators: "int",
         max_samples: "int",
-        mcd_profile: "enum",
+        mcd_start: "enum",
+        mcd_h_rounding: "enum",
+        mcd_raw_ddof: "int",
+        mcd_exact_fit_support: "enum",
+        mcd_correct_trivial_fits: "bool",
+        mcd_raw_consistency: "enum",
+        mcd_cutoff: "enum",
+        mcd_reweight_ddof: "int",
+        mcd_reweight_consistency: "enum",
         mcd_input: "enum",
         mcd_h: "int",
         mcd_support_fraction: "double",
@@ -3336,6 +3362,7 @@ export class XOutlierFilter extends NativeEstimator implements SampleFilter {
         mcd_kmini: "int",
         mcd_assume_centered: "bool",
         mcd_finite_sample_correction: "bool",
+        preset: "enum",
     } as const;
 
     constructor(params: XOutlierFilterParams = {}) {

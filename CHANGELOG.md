@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- FAST-MCD exposes support, scatter, consistency, reweighting and search
+  settings separately. The paper defaults use 500 starts and no small-sample
+  correction. Any explicit support larger than the dimension is accepted up
+  to the row count. The sklearn_1_9 and robustbase_0_99 presets describe the
+  package conventions for replay of a recorded raw support.
+
 - Local density separates the LOF neighbourhood from the offset added to
   mean reachability distances. The sklearn preset combines exactly k
   neighbours with an offset of 1e-10 in training and novelty scoring.

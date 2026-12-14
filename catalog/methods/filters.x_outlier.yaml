@@ -88,9 +88,9 @@ publications:
   - "Liu, F. T., Ting, K. M. & Zhou, Z.-H. (2008). Isolation Forest. IEEE ICDM, 413–422. https://doi.org/10.1109/ICDM.2008.17"
   - "Breunig, M. M., Kriegel, H.-P., Ng, R. T. & Sander, J. (2000). LOF: Identifying Density-Based Local Outliers. ACM SIGMOD, 93–104. https://doi.org/10.1145/342009.335388"
 notes: |
-  Robust Mahalanobis defaults to paper_1999. It uses floor((n+p+1)/2), raw scatter divided by h, the median squared-distance consistency factor, inclusive chi-square .975 reweighting, and scatter divided by m-1 with no further factors. It builds H1 from p+1 elemental observations (augmenting singular starts), takes two C-steps, and refines up to ten distinct finalists. Above 600 rows the default search screens disjoint random blocks, pools them, and extends the best merged solutions to all rows. Full support returns classical population scatter. The univariate case uses the exact minimum-variance window. As in section 4, those two cases return before correction and reweighting. In an exact fit the location and scatter use all points on the fitted affine subspace. The filter scores zero on that subspace and infinity off it.
-  sklearn_1_9 uses ceiling by default (or truncation of n times mcd_support_fraction), raw and refit divisors h and m, support-fraction and .975 normal-consistency factors, strict reweighting, and no finite-sample corrections. robustbase_0_99 uses h.alpha.n with mcd_alpha (default .5), divisors h-1 and m-1, strict reweighting, and support-fraction and .975 normal-consistency factors. Its finite-sample factors default on and can be disabled with mcd_finite_sample_correction. In robustbase_0_99 the reweighting factors are omitted when all rows receive weight one or the refit covariance has a zero column. Compatibility defaults also use a strict final mask cutoff. An explicit threshold keeps the existing inclusive filter rule.
-  Set mcd_h to override the default support size. The paper profile requires h at least its default. mcd_nsamp and mcd_max_c_steps control screening and final refinement. mcd_nmini and mcd_kmini control the native nested schedule. mcd_assume_centered applies the scikit-learn zero-centered refit convention. The existing dimension cap and PCA reduction apply before the covariance fit.
+  Robust Mahalanobis follows Rousseeuw and Van Driessen (1999) by default. It uses floor((n+p+1)/2), raw scatter divided by h, the median squared-distance consistency factor, inclusive chi-square .975 reweighting, and scatter divided by m-1 with no further factors. It builds H1 from p+1 elemental observations (augmenting singular starts), takes two C-steps, and refines up to ten distinct finalists. Above 600 rows the default search screens disjoint random blocks, pools them, and extends the best merged solutions to all rows. Full support returns classical population scatter. The univariate case uses the exact minimum-variance window. As in section 4, those two cases return before correction and reweighting. In an exact fit the location and scatter use all points on the fitted affine subspace. The filter scores zero on that subspace and infinity off it.
+  sklearn_1_9 uses ceiling by default (or truncation of n times mcd_support_fraction), raw and refit divisors h and m, support-fraction and .975 normal-consistency factors, strict reweighting, and no finite-sample corrections. robustbase_0_99 uses h.alpha.n with mcd_alpha (default .5), divisors h-1 and m-1, strict reweighting, and support-fraction and .975 normal-consistency factors. Its finite-sample factors default on. To disable them pass the fixed settings explicitly with mcd_max_c_steps=200 and no preset. In robustbase_0_99 the reweighting factors are omitted when all rows receive weight one or the refit covariance has a zero column. Compatibility defaults also use a strict final mask cutoff. An explicit threshold keeps the existing inclusive filter rule.
+  Set mcd_h to override the default support size. Any p < h <= n is allowed. Going below the paper default reduces breakdown protection. Ceiling rounding requires alpha=0.5. mcd_nsamp counts permutation starts. Recorded starts use the supplied record count. mcd_max_c_steps=0 refines to convergence. mcd_nmini and mcd_kmini control the native nested schedule. mcd_assume_centered applies the scikit-learn zero-centered refit convention. The existing dimension cap and PCA reduction apply before the covariance fit.
   With mcd_input=permutations, draws supplies the full-data partition permutation first if partitioning, followed by one local permutation per start, in block order. The unpartitioned paper search consumes 500 full-data permutations by default. Exact fit can end the search early. With mcd_input=initial_supports, draws holds one zero-based, distinct h-subset per record. With initial_estimates, each record holds a location and row-major scatter in effective feature space. With raw_support, provide one final h-subset and skip the search. Package qualification uses raw_support, preserving differences in RNG, partitioning, convergence, ties and special cases. In robustbase, initHsets takes one-based indices in columns with at least h rows, although the help page describes the transpose.
   Robust fits publish raw_support and reweight_support as zero-based row indices, raw_location and uncorrected raw_scatter, location and scatter, correction_factors ordered as raw consistency, raw finite sample, reweighted consistency, reweighted finite sample, distances on the training rows, and exact_fit. The package checks qualify nonsingular multivariate fits after search. robustbase 0.99-7 is primary because it shares floor rounding and the unbiased refit with the paper, and its finite-sample factors can be disabled. scikit-learn 1.9.1 is secondary on this domain. S3's historical continuous-distance failure reflects different reweighting support under the former native convention.
   Isolation Forest returns the positive paper anomaly score and keeps a sample when its score is strictly below the cutoff. The automatic cutoff preserves the historical contamination rank. Convert a supplied old cutoff t to 2^(-t). The reference profile forces identical partitions; different feature sampling, thresholds and the two-point leaf correction can affect unrestricted parity.
@@ -137,10 +137,43 @@ estimator:
       type: "int"
       default: 256
       min: 1
-    - name: "mcd_profile"
+    - name: "mcd_start"
       type: "enum"
-      choices: "[paper_1999, sklearn_1_9, robustbase_0_99]"
-      default: "paper_1999"
+      choices: "[elemental, random_subset]"
+      default: "elemental"
+    - name: "mcd_h_rounding"
+      type: "enum"
+      choices: "[floor, ceiling]"
+      default: "floor"
+    - name: "mcd_raw_ddof"
+      type: "int"
+      default: 0
+      min: 0
+      max: 1
+    - name: "mcd_exact_fit_support"
+      type: "enum"
+      choices: "[subspace, subset]"
+      default: "subspace"
+    - name: "mcd_correct_trivial_fits"
+      type: "bool"
+      default: false
+    - name: "mcd_raw_consistency"
+      type: "enum"
+      choices: "[median, normal]"
+      default: "median"
+    - name: "mcd_cutoff"
+      type: "enum"
+      choices: "[inclusive, strict]"
+      default: "inclusive"
+    - name: "mcd_reweight_ddof"
+      type: "int"
+      default: 1
+      min: 0
+      max: 1
+    - name: "mcd_reweight_consistency"
+      type: "enum"
+      choices: "[none, normal, normal_if_trimmed]"
+      default: "none"
     - name: "mcd_input"
       type: "enum"
       choices: "[permutations, initial_supports, raw_support, initial_estimates]"
@@ -161,8 +194,8 @@ estimator:
       max: 1
     - name: "mcd_nsamp"
       type: "int"
-      default: 0
-      min: 0
+      default: 500
+      min: 1
     - name: "mcd_max_c_steps"
       type: "int"
       default: 0
@@ -180,7 +213,16 @@ estimator:
       default: false
     - name: "mcd_finite_sample_correction"
       type: "bool"
-      default: true
+      default: false
+  presets:
+    - id: "sklearn_1_9"
+      reference: "scikit-learn 1.9 MinCovDet / EllipticEnvelope"
+      fixed: "[mcd_start=random_subset, mcd_h_rounding=ceiling, mcd_exact_fit_support=subset, mcd_correct_trivial_fits=true, mcd_raw_consistency=normal, mcd_cutoff=strict, mcd_reweight_ddof=0, mcd_reweight_consistency=normal, mcd_nsamp=30, mcd_max_c_steps=30]"
+      defaults: "[]"
+    - id: "robustbase_0_99"
+      reference: "robustbase 0.99 covMcd"
+      fixed: "[mcd_raw_ddof=1, mcd_exact_fit_support=subset, mcd_correct_trivial_fits=true, mcd_raw_consistency=normal, mcd_cutoff=strict, mcd_reweight_consistency=normal_if_trimmed]"
+      defaults: "[mcd_finite_sample_correction=true, mcd_max_c_steps=200]"
 fq_name: "n4m.outlier_detection.x_outlier"
 leaf: "x_outlier"
 legacy_ids:

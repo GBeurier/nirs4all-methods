@@ -25,7 +25,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/method_articles/selection.yaml` — SHA-256 `0714724797798fbbc9cebff32714ae1d0169e4f1300e28d8737d7b18093de473`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `84ce7cb17e85e1090f6eddb2342972277baa4d6fb75a7a7ec074fc422509b763`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
-- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `a4c7d3f197ba7accb94fbda05cf7671de3077ff7c24bfe2fee1f3d8907d9b8c7`
+- `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `007b95d8b1b60ff9c6ab6ade3cac96b242b94f3c72f04e49af24e47d88499eec`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `aa40a1cf553a9b0cb49add0cac0253e83dc17aa69d858df04e3fd9dd34081272`
 - `docs/_extras/scientific_remaining.py` — SHA-256 `6b83f2b1b2b90e3a6053ae575e5b31c464e9a455c7e917a98153f2cf20877999`
 

@@ -717,7 +717,7 @@ n4m_status_t n4m_filter_x_outlier_state_apply(
     if (st != N4M_OK) { free(scores); return st; }
 
     /* Thresholding:
-     *   - Mahalanobis and paper MCD use an inclusive cutoff
+     *   - Mahalanobis and default MCD use an inclusive cutoff
      *   - compatibility MCD uses a strict automatic cutoff
      *   - pca_residual:       keep iff score <= threshold
      *   - pca_leverage:       keep iff score <= threshold
@@ -730,7 +730,7 @@ n4m_status_t n4m_filter_x_outlier_state_apply(
         switch (state->method) {
             case N4M_CORE_X_OUTLIER_ROBUST_MAHALANOBIS:
                 if (isfinite(v)) {
-                    keep = !state->use_threshold && state->mcd_options.profile != MCD_PAPER_1999
+                    keep = !state->use_threshold && state->mcd_options.cutoff == 1
                         ? v < state->threshold_value : v <= state->threshold_value;
                 }
                 break;

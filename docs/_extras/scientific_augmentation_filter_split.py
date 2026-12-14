@@ -1096,7 +1096,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "111–123 ([DOI](https://doi.org/10.1007/s001840200191))."
         ),
         "principle": (
-            "Robust Mahalanobis defaults to `paper_1999`. Its support rounds down. "
+            "Robust Mahalanobis follows the 1999 paper by default. Its support rounds down. "
             "FAST-MCD constructs an initial support from an elemental start, takes two "
             "C-steps and refines up to ten distinct finalists. For more than 600 rows "
             "it screens disjoint random blocks, then expands candidates to the merged "
@@ -1137,7 +1137,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         ),
         "implementation": (
             "Use `n4m.roles.XOutlierFilter` in Python or `n4m_x_outlier` in R to set "
-            "`mcd_profile`. Recorded `draws` may hold row permutations, initial "
+            "`preset` or the individual MCD options. Recorded `draws` may hold row permutations, initial "
             "supports, initial estimates or the final raw support, selected by "
             "`mcd_input`. In raw-support replay the single record gives distinct "
             "zero-based row indices. Fit diagnostics expose the supports, raw and final "

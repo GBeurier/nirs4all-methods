@@ -2908,7 +2908,15 @@ class XOutlierFilter(NativeSampleFilter):
         "seed": "int",
         "n_estimators": "int",
         "max_samples": "int",
-        "mcd_profile": "enum",
+        "mcd_start": "enum",
+        "mcd_h_rounding": "enum",
+        "mcd_raw_ddof": "int",
+        "mcd_exact_fit_support": "enum",
+        "mcd_correct_trivial_fits": "bool",
+        "mcd_raw_consistency": "enum",
+        "mcd_cutoff": "enum",
+        "mcd_reweight_ddof": "int",
+        "mcd_reweight_consistency": "enum",
         "mcd_input": "enum",
         "mcd_h": "int",
         "mcd_support_fraction": "double",
@@ -2919,6 +2927,7 @@ class XOutlierFilter(NativeSampleFilter):
         "mcd_kmini": "int",
         "mcd_assume_centered": "bool",
         "mcd_finite_sample_correction": "bool",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "method": (
@@ -2929,16 +2938,41 @@ class XOutlierFilter(NativeSampleFilter):
             "isolation_forest",
             "lof",
         ),
-        "mcd_profile": (
-            "paper_1999",
-            "sklearn_1_9",
-            "robustbase_0_99",
+        "mcd_start": (
+            "elemental",
+            "random_subset",
+        ),
+        "mcd_h_rounding": (
+            "floor",
+            "ceiling",
+        ),
+        "mcd_exact_fit_support": (
+            "subspace",
+            "subset",
+        ),
+        "mcd_raw_consistency": (
+            "median",
+            "normal",
+        ),
+        "mcd_cutoff": (
+            "inclusive",
+            "strict",
+        ),
+        "mcd_reweight_consistency": (
+            "none",
+            "normal",
+            "normal_if_trimmed",
         ),
         "mcd_input": (
             "permutations",
             "initial_supports",
             "raw_support",
             "initial_estimates",
+        ),
+        "preset": (
+            "none",
+            "sklearn_1_9",
+            "robustbase_0_99",
         ),
     }
 
@@ -2952,17 +2986,26 @@ class XOutlierFilter(NativeSampleFilter):
         seed=None,
         n_estimators=100,
         max_samples=256,
-        mcd_profile="paper_1999",
+        mcd_start="elemental",
+        mcd_h_rounding="floor",
+        mcd_raw_ddof=0,
+        mcd_exact_fit_support="subspace",
+        mcd_correct_trivial_fits=False,
+        mcd_raw_consistency="median",
+        mcd_cutoff="inclusive",
+        mcd_reweight_ddof=1,
+        mcd_reweight_consistency="none",
         mcd_input="permutations",
         mcd_h=0,
         mcd_support_fraction=None,
         mcd_alpha=0.5,
-        mcd_nsamp=0,
+        mcd_nsamp=500,
         mcd_max_c_steps=0,
         mcd_nmini=300,
         mcd_kmini=5,
         mcd_assume_centered=False,
-        mcd_finite_sample_correction=True,
+        mcd_finite_sample_correction=False,
+        preset="none",
     ) -> None:
         self.method = method
         self.threshold = threshold
@@ -2971,7 +3014,15 @@ class XOutlierFilter(NativeSampleFilter):
         self.seed = seed
         self.n_estimators = n_estimators
         self.max_samples = max_samples
-        self.mcd_profile = mcd_profile
+        self.mcd_start = mcd_start
+        self.mcd_h_rounding = mcd_h_rounding
+        self.mcd_raw_ddof = mcd_raw_ddof
+        self.mcd_exact_fit_support = mcd_exact_fit_support
+        self.mcd_correct_trivial_fits = mcd_correct_trivial_fits
+        self.mcd_raw_consistency = mcd_raw_consistency
+        self.mcd_cutoff = mcd_cutoff
+        self.mcd_reweight_ddof = mcd_reweight_ddof
+        self.mcd_reweight_consistency = mcd_reweight_consistency
         self.mcd_input = mcd_input
         self.mcd_h = mcd_h
         self.mcd_support_fraction = mcd_support_fraction
@@ -2982,6 +3033,7 @@ class XOutlierFilter(NativeSampleFilter):
         self.mcd_kmini = mcd_kmini
         self.mcd_assume_centered = mcd_assume_centered
         self.mcd_finite_sample_correction = mcd_finite_sample_correction
+        self.preset = preset
 
 
 class YOutlierFilter(NativeSampleFilter):
