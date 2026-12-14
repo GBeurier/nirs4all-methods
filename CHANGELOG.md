@@ -122,6 +122,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Removed
 
+- `preprocessing.signal_conversion.from_kubelka_munk` drops
+  `profile="color_matching_ml"`. The reciprocal root avoids cancellation
+  and returns NaN for negative K/S. The maximum absolute difference on the
+  six positive reference cases was 4.73e-13.
+
 - The `preprocessing.scatter.robust_snv` `profile="desctools"` is removed. With
   centering enabled, `k=1.4826` reproduces it. With centering disabled, scaling
   uses the median absolute intensity.

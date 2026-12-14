@@ -36,20 +36,13 @@ n4m_status_t reflectance_from_references(const n4m_matrix_view_t& X,
 }
 
 n4m_status_t
-from_kubelka_munk(const n4m_matrix_view_t& X, double scale, n4m_matrix_view_t& out,
-                  bool clipped_direct_root) noexcept {
+from_kubelka_munk(const n4m_matrix_view_t& X, double scale, n4m_matrix_view_t& out) noexcept {
     const auto* values = static_cast<const double*>(X.data);
     auto* result = static_cast<double*>(out.data);
     for (std::int64_t row = 0; row < X.rows; ++row) {
         for (std::int64_t col = 0; col < X.cols; ++col) {
             const double f = values[row * X.row_stride + col * X.col_stride];
-            double r;
-            if (clipped_direct_root) {
-                const double ks = std::max(f, 0.0);
-                r = 1.0 + ks - std::sqrt(ks * ks + 2.0 * ks);
-            } else {
-                r = f >= 0.0 ? 1.0 / (1.0 + f + std::sqrt(f * (f + 2.0))) : kNaN;
-            }
+            const double r = f >= 0.0 ? 1.0 / (1.0 + f + std::sqrt(f * (f + 2.0))) : kNaN;
             result[row * out.row_stride + col * out.col_stride] = scale * r;
         }
     }

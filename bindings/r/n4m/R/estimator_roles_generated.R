@@ -1658,8 +1658,8 @@ n4m_from_absorbance <- function(is_percent = FALSE) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_from_kubelka_munk <- function(is_percent = FALSE, profile = "native") {
-  .n4m_estimator("preprocessing.signal_conversion.from_kubelka_munk", c("transformer"), list(is_percent = is_percent, profile = profile))
+n4m_from_kubelka_munk <- function(is_percent = FALSE) {
+  .n4m_estimator("preprocessing.signal_conversion.from_kubelka_munk", c("transformer"), list(is_percent = is_percent))
 }
 
 #' @rdname n4m_estimator_role_constructors

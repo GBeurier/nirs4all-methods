@@ -447,7 +447,7 @@ n4m_vsn(n_parameters = 2L, n_pairs = 0L, n_iterations = 0L, tolerance = 0.0, wei
 n4m_weighted_snv(weights = c(), ddof = 0L, eps = 1e-12)
 n4m_fraction_to_percent()
 n4m_from_absorbance(is_percent = FALSE)
-n4m_from_kubelka_munk(is_percent = FALSE, profile = "native")
+n4m_from_kubelka_munk(is_percent = FALSE)
 n4m_kubelka_munk(is_percent = FALSE, epsilon = 1e-10)
 n4m_percent_to_fraction()
 n4m_reflectance_from_references(white_reference = NULL, dark_reference = c(), as_percent = FALSE, clip = "none", preset = "none")

@@ -1529,14 +1529,13 @@ preprocessing.signal_conversion.from_kubelka_munk:
     Forward reflectance clipping limits what can be recovered.
   quantitative: true
   parameters:
-    profile: Choose the stable reciprocal expression or the published color matching convention
-      that clamps negative K/S before evaluating the direct quadratic root.
     is_percent: >-
       Interpret the supplied or returned reflectance according to the percentage convention for this conversion.
   reference_notes: >-
-    The pinned color-matching-ml repository provides a directly callable fallback for `profile=color_matching_ml`. The function clamps negative K/S before evaluating the subtractive quadratic root.
+    The pinned color-matching-ml function clamps negative K/S before evaluating the subtractive
+    quadratic root. The reciprocal expression avoids cancellation and returns NaN for negative K/S.
   validation: >-
-    Strictly positive K/S from approximately 3.57e-4 to 54.5982 on three widths, with fractional and percent output. Zero, negative and extreme K/S are outside measured coverage. 6/6 portable CLI cells passed exactly.
+    Strictly positive K/S from approximately 3.57e-4 to 54.5982 on three widths, with fractional and percent output. Zero, negative and extreme K/S are outside measured coverage. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 4.72511e-13 and relative 3.34498e-13.
 
 preprocessing.signal_conversion.kubelka_munk:
   purpose: Express diffuse reflectance as the Kubelka–Munk absorption-to-scattering function.

@@ -687,16 +687,15 @@
    "reference_id": "python-color-metrics-ks-to-reflectance",
    "cited_paper": null,
    "aspect": "stable inverse and negative inputs",
-   "nature": "algorithmic-choice",
+   "nature": "reference-numerical-precision",
    "announced": false,
    "announcement": "The source docstring states the subtracted radical and the following assignment clamps K/S before applying it. https://github.com/Nshakib30/color-matching-ml/blob/7a89d494e58b84ac31f31e2ffb4c326f060aabec/src/physics/color_metrics.py",
    "paper_rule": "The native default computes the equivalent reciprocal root and returns NaN for negative K/S.",
    "implemented_rule": "The third-party function clamps negatives and subtracts the radical directly, which loses significant digits on large K/S.",
-   "native_compatibility": {
-    "profile": "color_matching_ml"
-   },
+   "native_compatibility": null,
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.",
+   "compatibility_requirement": "The subtractive root loses digits at large K/S. The reciprocal root agrees within budget on positive inputs. Negative inputs yield NaN and are outside the measured domain of the reference clamp.",
+   "magnitude": "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 4.72511e-13 and relative 3.34498e-13.",
    "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.signal_conversion.from_kubelka_munk --implementation color_metrics.KS_to_reflectance --output report.jsonl"
   },
   {

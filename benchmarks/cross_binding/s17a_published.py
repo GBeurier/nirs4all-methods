@@ -527,7 +527,7 @@ def spectral_profiles() -> Iterator[Profile]:
                 "color_metrics.KS_to_reflectance",
                 km_inputs,
                 km_inputs,
-                {"is_percent": as_percent, "profile": "color_matching_ml"},
+                {"is_percent": as_percent},
                 partial(inverse_km, km_inputs, as_percent),
             )
             dark = x.min(axis=0) - 0.02

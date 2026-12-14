@@ -25,7 +25,6 @@ n4m_status_t reflectance_from_references(const n4m_matrix_view_t& X,
 // R = 1 / (1 + F + sqrt(F (F + 2))) to avoid cancellation for large F.
 // out = scale * R; F < 0 has no reflectance and gives NaN.
 n4m_status_t
-from_kubelka_munk(const n4m_matrix_view_t& X, double scale, n4m_matrix_view_t& out,
-                  bool clipped_direct_root = false) noexcept;
+from_kubelka_munk(const n4m_matrix_view_t& X, double scale, n4m_matrix_view_t& out) noexcept;
 
 }  // namespace n4m::core

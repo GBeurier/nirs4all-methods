@@ -8,9 +8,9 @@ _Namespace_: **`n4m.transform.signal_conversion`** · _Fully-qualified_: `n4m.tr
 
 **Python (verified public re-export):** `from n4m.roles import FromKubelkaMunk`
 
-**Signature:** [`FromKubelkaMunk(*, is_percent = False, profile = 'native')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5661)
+**Signature:** [`FromKubelkaMunk(*, is_percent = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5661)
 
-**R (source-verified):** [`n4m_from_kubelka_munk(is_percent = FALSE, profile = "native")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
+**R (source-verified):** [`n4m_from_kubelka_munk(is_percent = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 
 ```r
 library(n4m)
@@ -24,7 +24,6 @@ result <- n4m_from_kubelka_munk()
 | Name | Type | Default |
 |---|---|---|
 | `is_percent` | `—` | `False` |
-| `profile` | `—` | `'native'` |
 
 ## Explanations
 
@@ -59,12 +58,12 @@ Strictly positive K/S from approximately 3.57e-4 to 54.5982 on three widths, wit
 
 [Package source or manual](https://github.com/Nshakib30/color-matching-ml/blob/7a89d494e58b84ac31f31e2ffb4c326f060aabec/src/physics/color_metrics.py)
 
-Pinned color-matching-ml repository function, checked byte-for-byte before import. profile=color_matching_ml; is_percent is a unit conversion. 6/6 portable CLI cells passed exactly.
+Pinned color-matching-ml repository function, checked byte-for-byte before import. The is_percent option converts units. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 4.72511e-13 and relative 3.34498e-13.
 
 Strictly positive K/S from approximately 3.57e-4 to 54.5982 on three widths, with fractional and percent output. Zero, negative and extreme K/S are outside measured coverage.
 Full reflectance spectra.
 
-6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 0 and relative 0.
+6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 4.72511e-13 and relative 3.34498e-13.
 `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
 
 ## Catalog note

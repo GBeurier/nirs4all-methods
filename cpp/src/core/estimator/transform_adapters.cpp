@@ -674,15 +674,14 @@ std::unique_ptr<Adapter> make_tr_reflectance_from_references(const MethodSpec&) 
 std::unique_ptr<Adapter> make_tr_from_kubelka_munk(const MethodSpec&) {
     struct Scale {
         double factor;
-        bool clipped_direct_root;
     };
     return with_traits(stateless<Scale>(
         {[](Scale** h, const Params& p) {
-             *h = new Scale{p.get_bool("is_percent") ? 100.0 : 1.0, p.get_int("profile") == 1};
+             *h = new Scale{p.get_bool("is_percent") ? 100.0 : 1.0};
              return N4M_OK;
          },
          [](const Scale* h, n4m_matrix_view_t X, n4m_matrix_view_t out) {
-             return n4m::core::from_kubelka_munk(X, h->factor, out, h->clipped_direct_root);
+             return n4m::core::from_kubelka_munk(X, h->factor, out);
          },
          [](Scale* h) { delete h; },
          {},

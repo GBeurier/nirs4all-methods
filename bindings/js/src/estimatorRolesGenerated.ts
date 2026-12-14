@@ -6523,8 +6523,6 @@ NativeMethod.register("preprocessing.signal_conversion.from_absorbance", FromAbs
 export interface FromKubelkaMunkParams {
     /** Default false. */
     is_percent?: boolean;
-    /** Default "native". */
-    profile?: "native" | "color_matching_ml";
 }
 
 /** Native `preprocessing.signal_conversion.from_kubelka_munk` (transformer). */
@@ -6532,7 +6530,6 @@ export class FromKubelkaMunk extends NativeEstimator implements Transformer {
     readonly methodId = "preprocessing.signal_conversion.from_kubelka_munk";
     readonly paramTypes = {
         is_percent: "bool",
-        profile: "enum",
     } as const;
 
     constructor(params: FromKubelkaMunkParams = {}) {

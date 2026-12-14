@@ -5664,23 +5664,14 @@ class FromKubelkaMunk(NativeTransformer):
     _method_id = "preprocessing.signal_conversion.from_kubelka_munk"
     _param_types: ClassVar[dict[str, str]] = {
         "is_percent": "bool",
-        "profile": "enum",
-    }
-    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
-        "profile": (
-            "native",
-            "color_matching_ml",
-        ),
     }
 
     def __init__(
         self,
         *,
         is_percent=False,
-        profile="native",
     ) -> None:
         self.is_percent = is_percent
-        self.profile = profile
 
 
 class KubelkaMunk(NativeTransformer):
