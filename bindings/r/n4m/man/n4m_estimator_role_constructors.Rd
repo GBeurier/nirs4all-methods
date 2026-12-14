@@ -443,7 +443,7 @@ n4m_piecewise_msc(window_size = 32L, reference = c(), eps = 1e-12, segments = 0L
 n4m_piecewise_snv(window_size = 32L, ddof = 0L, eps = 1e-12, segments = 0L, preset = "none")
 n4m_robust_snv(with_center = TRUE, with_scale = TRUE, k = 1.4826, zero_spread = "unscaled", nan_policy = "propagate", nonfinite_output = "keep", preset = "none")
 n4m_snv(with_mean = TRUE, with_std = TRUE, ddof = 0L, zero_spread = "unscaled")
-n4m_vsn(n_parameters = 2L, n_pairs = 0L, n_iterations = 0L, tolerance = 0.0, weight_power = 1.0, correction = "auto", compat = "paper", seed = 0L, reference = c())
+n4m_vsn(n_parameters = 2L, n_pairs = 0L, n_iterations = 0L, tolerance = 0.0, weight_power = 1.0, correction = "auto", consensus_threshold = "strict", empty_consensus = "refuse", polynomial_correction = "weighted_emsc", seed = 0L, reference = c(), preset = "none")
 n4m_weighted_snv(weights = c(), ddof = 0L, eps = 1e-12)
 n4m_fraction_to_percent()
 n4m_from_absorbance(is_percent = FALSE)
@@ -580,10 +580,10 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{coeff_min}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{combination_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{comp_type}{Native parameter (enum); defaults come from the n4m manifest.}
-\item{compat}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{component_selection}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{components}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{confidence_threshold}{Native parameter (double); defaults come from the n4m manifest.}
+\item{consensus_threshold}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{constant_target}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{constant_value}{Native parameter (double); defaults come from the n4m manifest.}
 \item{contamination}{Native parameter (double); defaults come from the n4m manifest.}
@@ -630,6 +630,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{elimination}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{elo_scale}{Native parameter (double); defaults come from the n4m manifest.}
 \item{embedding_dim}{Native parameter (int); defaults come from the n4m manifest.}
+\item{empty_consensus}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{enable_broadening}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{enable_intensity}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{enable_shift}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -855,6 +856,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{perturbation_range_min}{Native parameter (double); defaults come from the n4m manifest.}
 \item{pls_components}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{pls_score_mode}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{polynomial_correction}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{polynomial_order}{Native parameter (int); defaults come from the n4m manifest.}
 \item{polynomial_strength}{Native parameter (double); defaults come from the n4m manifest.}
 \item{polyorder}{Native parameter (int); defaults come from the n4m manifest.}

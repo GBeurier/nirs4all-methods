@@ -5584,9 +5584,12 @@ class VariableSortingNormalization(NativeTransformer):
         "tolerance": "double",
         "weight_power": "double",
         "correction": "enum",
-        "compat": "enum",
+        "consensus_threshold": "enum",
+        "empty_consensus": "enum",
+        "polynomial_correction": "enum",
         "seed": "int",
         "reference": "double_array",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "correction": (
@@ -5595,8 +5598,20 @@ class VariableSortingNormalization(NativeTransformer):
             "weighted_emsc",
             "weighted_detrend_snv",
         ),
-        "compat": (
-            "paper",
+        "consensus_threshold": (
+            "strict",
+            "inclusive",
+        ),
+        "empty_consensus": (
+            "refuse",
+            "all_variables",
+        ),
+        "polynomial_correction": (
+            "weighted_emsc",
+            "weighted_detrend_snv",
+        ),
+        "preset": (
+            "none",
             "matlab",
         ),
     }
@@ -5610,9 +5625,12 @@ class VariableSortingNormalization(NativeTransformer):
         tolerance=0,
         weight_power=1,
         correction="auto",
-        compat="paper",
+        consensus_threshold="strict",
+        empty_consensus="refuse",
+        polynomial_correction="weighted_emsc",
         seed=0,
         reference=(),
+        preset="none",
     ) -> None:
         self.n_parameters = n_parameters
         self.n_pairs = n_pairs
@@ -5620,9 +5638,12 @@ class VariableSortingNormalization(NativeTransformer):
         self.tolerance = tolerance
         self.weight_power = weight_power
         self.correction = correction
-        self.compat = compat
+        self.consensus_threshold = consensus_threshold
+        self.empty_consensus = empty_consensus
+        self.polynomial_correction = polynomial_correction
         self.seed = seed
         self.reference = reference
+        self.preset = preset
 
 
 class WeightedSNV(NativeTransformer):

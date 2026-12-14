@@ -200,15 +200,25 @@ typedef enum n4m_vsn_correction_t {
     N4M_VSN_WEIGHTED_DETREND_SNV = 3
 } n4m_vsn_correction_t;
 
-typedef enum n4m_vsn_compat_t {
-    N4M_VSN_PAPER = 0,
-    N4M_VSN_MATLAB = 1
-} n4m_vsn_compat_t;
+typedef enum n4m_vsn_consensus_threshold_t {
+    N4M_VSN_CONSENSUS_STRICT = 0,
+    N4M_VSN_CONSENSUS_INCLUSIVE = 1
+} n4m_vsn_consensus_threshold_t;
+
+typedef enum n4m_vsn_empty_consensus_t {
+    N4M_VSN_EMPTY_CONSENSUS_REFUSE = 0,
+    N4M_VSN_EMPTY_CONSENSUS_ALL_VARIABLES = 1
+} n4m_vsn_empty_consensus_t;
+
+typedef enum n4m_vsn_polynomial_correction_t {
+    N4M_VSN_POLYNOMIAL_WEIGHTED_EMSC = 0,
+    N4M_VSN_POLYNOMIAL_WEIGHTED_DETREND_SNV = 1
+} n4m_vsn_polynomial_correction_t;
 
 /* A NULL config uses the paper defaults. Set struct_size to sizeof(config).
  * Zero q, pair count, iteration count or tolerance requests automatic
- * selection. MATLAB mode requires q and tolerance both automatic or both
- * explicit, and resolves weight_power=1 to 2 in the automatic case.
+ * selection independently. For the MATLAB automatic search set weight_power
+ * to 2 explicitly. polynomial_correction applies to auto correction at q > 2.
  * reference is optional and copied by create. It applies only to EMSC. */
 typedef struct n4m_vsn_config_v2_t {
     uint32_t struct_size;
@@ -218,7 +228,9 @@ typedef struct n4m_vsn_config_v2_t {
     double tolerance;
     double weight_power;
     int32_t correction; /* n4m_vsn_correction_t */
-    int32_t compat;     /* n4m_vsn_compat_t */
+    int32_t consensus_threshold; /* n4m_vsn_consensus_threshold_t */
+    int32_t empty_consensus; /* n4m_vsn_empty_consensus_t */
+    int32_t polynomial_correction; /* n4m_vsn_polynomial_correction_t */
     int64_t seed;
     const double* reference;
     int64_t n_reference;
@@ -232,7 +244,9 @@ typedef struct n4m_vsn_fitted_params_v2_t {
     double tolerance;
     double weight_power;
     int32_t correction; /* resolved n4m_vsn_correction_t */
-    int32_t compat;     /* n4m_vsn_compat_t */
+    int32_t consensus_threshold; /* n4m_vsn_consensus_threshold_t */
+    int32_t empty_consensus; /* n4m_vsn_empty_consensus_t */
+    int32_t polynomial_correction; /* n4m_vsn_polynomial_correction_t */
     int64_t n_features;
 } n4m_vsn_fitted_params_v2_t;
 

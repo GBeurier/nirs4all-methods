@@ -1634,8 +1634,8 @@ n4m_snv <- function(with_mean = TRUE, with_std = TRUE, ddof = 0L, zero_spread = 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_vsn <- function(n_parameters = 2L, n_pairs = 0L, n_iterations = 0L, tolerance = 0.0, weight_power = 1.0, correction = "auto", compat = "paper", seed = 0L, reference = c()) {
-  .n4m_estimator("preprocessing.scatter.vsn", c("transformer"), list(n_parameters = n_parameters, n_pairs = n_pairs, n_iterations = n_iterations, tolerance = tolerance, weight_power = weight_power, correction = correction, compat = compat, seed = seed, reference = reference))
+n4m_vsn <- function(n_parameters = 2L, n_pairs = 0L, n_iterations = 0L, tolerance = 0.0, weight_power = 1.0, correction = "auto", consensus_threshold = "strict", empty_consensus = "refuse", polynomial_correction = "weighted_emsc", seed = 0L, reference = c(), preset = "none") {
+  .n4m_estimator("preprocessing.scatter.vsn", c("transformer"), list(n_parameters = n_parameters, n_pairs = n_pairs, n_iterations = n_iterations, tolerance = tolerance, weight_power = weight_power, correction = correction, consensus_threshold = consensus_threshold, empty_consensus = empty_consensus, polynomial_correction = polynomial_correction, seed = seed, reference = reference, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

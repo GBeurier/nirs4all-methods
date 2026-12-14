@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- `preprocessing.scatter.vsn` replaces `compat` with `consensus_threshold`,
+  `empty_consensus` and `polynomial_correction`. Use `preset="matlab"`
+  and add `weight_power=2` for fully automatic search. Weight power is
+  always explicit. Mixed automatic settings, feasible orders below five
+  channels and explicit EMSC are now available with the preset. The
+  unreleased ABI 2.29 v2 structs and VSN1 state layout change.
+
 - `preprocessing.baselines.airpls` names its endpoint rules `edge_window`
   and `adaptive_endpoints`. The default penalty order is two. Order zero
   is removed. Use `preset="authors_r"` for order one or explicit adaptive

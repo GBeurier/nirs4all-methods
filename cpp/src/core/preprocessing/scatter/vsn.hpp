@@ -15,7 +15,9 @@ struct VsnConfig {
     double tolerance;
     double power;
     int correction;
-    int compat;
+    std::int32_t consensus_threshold;
+    std::int32_t empty_consensus;
+    std::int32_t polynomial_correction;
     std::uint64_t seed;
     std::vector<double> reference;
 };
@@ -44,6 +46,5 @@ n4m_status_t fit_vsn(
     Context& ctx, const VsnConfig& config, n4m_matrix_view_t X, DrawSource& draws, VsnState& out);
 n4m_status_t transform_vsn(const VsnState& state, n4m_matrix_view_t X, n4m_matrix_view_t out);
 int vsn_correction(const VsnConfig& config, int q);
-double vsn_power(const VsnConfig& config);
 
 }  // namespace n4m::core

@@ -74,9 +74,9 @@ publications:
 notes: >-
   Stochastic training-only RANSAC frequency weights. Paper defaults use a fixed affine model,
   automatic tolerance and weighted SNV. Correction auto dispatches to weighted EMSC for paper
-  polynomial orders and weighted detrending and standardization for MATLAB. MATLAB compatibility
-  covers both explicit parameters and full automatic search, with inclusive consensus and squared
-  automatic weights. The nirapi secondary has known divergences in the candidate, voting and
+  polynomial orders and weighted detrending and standardization for MATLAB. Use preset=matlab
+  for inclusive consensus and all-variable votes on empty pairs. Also set weight_power=2
+  for the full automatic search. The nirapi secondary has known divergences in the candidate, voting and
   normalization rules. Use correlation_weighted_snv for the historical correlation profile.
 c_surface:
   - "n4m_transform_vsn_create_v2"
@@ -122,20 +122,33 @@ estimator:
       type: "enum"
       choices: "[auto, weighted_snv, weighted_emsc, weighted_detrend_snv]"
       default: "auto"
-    - name: "compat"
+    - name: "consensus_threshold"
       type: "enum"
-      choices: "[paper, matlab]"
-      default: "paper"
+      choices: "[strict, inclusive]"
+      default: "strict"
+    - name: "empty_consensus"
+      type: "enum"
+      choices: "[refuse, all_variables]"
+      default: "refuse"
+    - name: "polynomial_correction"
+      type: "enum"
+      choices: "[weighted_emsc, weighted_detrend_snv]"
+      default: "weighted_emsc"
     - name: "seed"
       type: "int"
       default: 0
       min: 0
     - name: "reference"
       active_when:
-        parameter: "compat"
-        values: "[paper]"
+        parameter: "polynomial_correction"
+        values: "[weighted_emsc]"
       type: "double_array"
       default: "[]"
+  presets:
+    - id: "matlab"
+      reference: "Rabatel et al. MBA-GUI VSN MATLAB code (SHA-256 2b9a2dbf). For automatic order and tolerance also pass weight_power=2."
+      fixed: "[consensus_threshold=inclusive, empty_consensus=all_variables, polynomial_correction=weighted_detrend_snv]"
+      defaults: "[]"
 fq_name: "n4m.transform.scatter.vsn"
 leaf: "vsn"
 legacy_ids:

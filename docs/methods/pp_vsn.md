@@ -4,7 +4,7 @@ _Namespace_: **`n4m.transform.scatter`** · _Fully-qualified_: `n4m.transform.sc
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_transform_vsn_create_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L239) · [`n4m_transform_vsn_destroy_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L241) · [`n4m_transform_vsn_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L245) · [`n4m_transform_vsn_get_fitted_params_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L257) · [`n4m_transform_vsn_get_weights_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L254) · [`n4m_transform_vsn_is_fitted_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L250) · [`n4m_transform_vsn_transform_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L247). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_transform_vsn_create_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L253) · [`n4m_transform_vsn_destroy_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L255) · [`n4m_transform_vsn_fit_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L259) · [`n4m_transform_vsn_get_fitted_params_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L271) · [`n4m_transform_vsn_get_weights_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L268) · [`n4m_transform_vsn_is_fitted_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L264) · [`n4m_transform_vsn_transform_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/scatter.h#L261). Use the linked public header for the exact signature, configuration, and result handles.
 
 ### Parameters
 
@@ -14,11 +14,22 @@ _Namespace_: **`n4m.transform.scatter`** · _Fully-qualified_: `n4m.transform.sc
 | `n_pairs` | `int` | `0` | Number of calibration spectrum pairs. Zero resolves to rounded 200 log10 of the calibration row count. Minimum `0`. Maximum `2147483647`. |
 | `n_iterations` | `int` | `0` | Number of minimal wavelength proposals per pair. Zero resolves to rounded 100 log10 of the feature count. Minimum `0`. Maximum `2147483647`. |
 | `tolerance` | `double` | `0.0` | Absolute amplitude residual cutoff. Zero searches nine logarithmic tolerances about the calibration sample SD divided by 100. The winner maximizes the sample SD of the raw weights. Minimum `0.0`. |
-| `weight_power` | `double` | `1.0` | Positive exponent for contrast. The paper default is one. MATLAB uses one for explicit fitting and resolves one to two for its full automatic search. Minimum `0.0`. |
-| `correction` | `enum` | `"auto"` | Automatic correction resolves to weighted SNV at order two, paper weighted EMSC at higher orders, and weighted detrending with standardization for MATLAB polynomials and the order-one extension. Values are `auto`, `weighted_snv`, `weighted_emsc`, `weighted_detrend_snv`. |
-| `compat` | `enum` | `"paper"` | Paper uses a strict threshold and refuses a pair without a consensus. MATLAB includes threshold equality and gives a failed pair one vote per channel. MATLAB mode requires order and tolerance to be both explicit or both automatic. Values are `paper`, `matlab`. |
+| `weight_power` | `double` | `1.0` | Positive exponent for contrast. The default is one. Set two explicitly for MBA-GUI automatic search. Minimum `0.0`. |
+| `correction` | `enum` | `"auto"` | Automatic correction resolves to weighted SNV at order two, detrending with standardization at order one, and the polynomial correction above order two. Values are `auto`, `weighted_snv`, `weighted_emsc`, `weighted_detrend_snv`. |
+| `consensus_threshold` | `enum` | `"strict"` | Use strict residual comparison by default. MBA-GUI includes equality. Values are `strict`, `inclusive`. |
+| `empty_consensus` | `enum` | `"refuse"` | Refuse empty pairs by default. MBA-GUI gives every variable a vote. Values are `refuse`, `all_variables`. |
+| `polynomial_correction` | `enum` | `"weighted_emsc"` | Use weighted EMSC by default (Rabatel et al., section 3.4) or weighted detrending followed by standardization for MBA-GUI. Values are `weighted_emsc`, `weighted_detrend_snv`. |
 | `seed` | `int` | `0` | SplitMix64 seed for fitting. A recorded draw stream overrides it. Minimum `0`. |
 | `reference` | `double_array` | `"[]"` | Optional EMSC reference with one value per wavelength. The calibration mean is used by default. |
+| `preset` | `enum` | `"none"` | `preset="matlab"` sets `consensus_threshold=inclusive`, `empty_consensus=all_variables` and `polynomial_correction=weighted_detrend_snv` (MBA-GUI 17e04f07). For fully automatic search also set `weight_power=2`. Values are `none`, `matlab`. |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `matlab` | Rabatel et al. MBA-GUI VSN MATLAB code (SHA-256 2b9a2dbf). For automatic order and tolerance also pass weight_power=2. | `consensus_threshold=inclusive`, `empty_consensus=all_variables`, `polynomial_correction=weighted_detrend_snv` | — |
 
 ## Explanations
 
@@ -53,7 +64,7 @@ amplitude. Zero-weight wavelengths remain in the output.
 For polynomial weighted EMSC, fit the spectrum to $[r\;B]$ by least squares with row
 weights $h$, where $B$ has polynomial columns $1,j,\ldots,j^{q-2}$ and $r$ is a reference
 spectrum. Divide $x-B\widehat b$ by the fitted coefficient $\widehat a$ of $r$.
-The reference defaults to the calibration mean (section 3.4). In the MATLAB profile,
+The reference defaults to the calibration mean (section 3.4). With the MATLAB preset,
 weighted polynomial detrending instead projects onto $B$ using the pseudoinverse of
 $B^\mathsf{T}\operatorname{diag}(\pi)B$ and standardizes the residual using the
 weighted SNV scale. At order one it standardizes the original row.

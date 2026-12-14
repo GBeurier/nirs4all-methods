@@ -116,7 +116,7 @@ bool fit_candidate(Square matrix, Row& rhs, std::size_t q) {
 n4m_status_t estimate_weights(Context& ctx,
                               n4m_matrix_view_t X,
                               const VsnState& setting,
-                              bool matlab,
+                              const VsnConfig& config,
                               DrawSource& draws,
                               std::vector<double>& weights) {
     const auto q = static_cast<std::size_t>(setting.q);
@@ -155,7 +155,9 @@ n4m_status_t estimate_weights(Context& ctx,
                     predicted += coefficients[h] * basis[j * (q - 1) + h - 1];
                 }
                 const double residual = std::abs(predicted - value(X, response, j));
-                mask[j] = matlab ? residual <= setting.tolerance : residual < setting.tolerance;
+                mask[j] = config.consensus_threshold == N4M_VSN_CONSENSUS_INCLUSIVE
+                              ? residual <= setting.tolerance
+                              : residual < setting.tolerance;
                 score += mask[j];
             }
             if (score > best_score) {
@@ -164,7 +166,7 @@ n4m_status_t estimate_weights(Context& ctx,
             }
         }
         if (best_score == 0) {
-            if (!matlab) {
+            if (config.empty_consensus == N4M_VSN_EMPTY_CONSENSUS_REFUSE) {
                 ctx.set_errorf("VSN pair %d has no valid consensus (order %d)", i, setting.q);
                 return N4M_ERR_NUMERICAL_FAILURE;
             }
@@ -246,25 +248,16 @@ int vsn_correction(const VsnConfig& config, int q) {
         return config.correction;
     if (q == 2)
         return N4M_VSN_WEIGHTED_SNV;
-    if (q == 1 || config.compat == N4M_VSN_MATLAB)
+    if (q == 1 || config.polynomial_correction == N4M_VSN_POLYNOMIAL_WEIGHTED_DETREND_SNV)
         return N4M_VSN_WEIGHTED_DETREND_SNV;
     return N4M_VSN_WEIGHTED_EMSC;
-}
-
-double vsn_power(const VsnConfig& config) {
-    return config.compat == N4M_VSN_MATLAB && config.q == 0 ? 2.0 : config.power;
 }
 
 n4m_status_t validate_vsn_config(const VsnConfig& c) {
     if (c.q < 0 || c.q > kMaxOrder || c.pairs < 0 || c.iterations < 0 || !std::isfinite(c.tolerance)
         || c.tolerance < 0 || !std::isfinite(c.power) || c.power <= 0
         || c.correction < N4M_VSN_CORRECTION_AUTO || c.correction > N4M_VSN_WEIGHTED_DETREND_SNV
-        || (c.compat != N4M_VSN_PAPER && c.compat != N4M_VSN_MATLAB) || !finite(c.reference))
-        return N4M_ERR_INVALID_ARGUMENT;
-    const bool matlab_power = c.power == 1 || (c.q == 0 && c.power == 2);
-    if (c.compat == N4M_VSN_MATLAB
-        && ((c.q == 0) != (c.tolerance == 0) || !matlab_power
-            || c.correction == N4M_VSN_WEIGHTED_EMSC))
+        || !finite(c.reference))
         return N4M_ERR_INVALID_ARGUMENT;
     if (c.correction == N4M_VSN_WEIGHTED_SNV && c.q != 2)
         return N4M_ERR_INVALID_ARGUMENT;
@@ -303,9 +296,7 @@ n4m_status_t prepare_vsn_correction(VsnState& state) {
 
 n4m_status_t fit_vsn(
     Context& ctx, const VsnConfig& config, n4m_matrix_view_t X, DrawSource& draws, VsnState& out) {
-    const bool matlab = config.compat == N4M_VSN_MATLAB;
     if (X.rows < 2 || X.cols < 2 || X.cols < config.q
-        || (matlab && config.q == 0 && X.cols < kMaxOrder)
         || (!config.reference.empty()
             && config.reference.size() != static_cast<std::size_t>(X.cols))) {
         ctx.set_error("VSN calibration shape does not support the requested model or reference");
@@ -348,7 +339,7 @@ n4m_status_t fit_vsn(
     setting.iterations = config.iterations > 0
                              ? config.iterations
                              : static_cast<int>(std::round(100 * std::log10(X.cols)));
-    setting.power = vsn_power(config);
+    setting.power = config.power;
     VsnState winner;
     double best = -1;
     const int first_q = config.q > 0 ? config.q : 1;
@@ -363,7 +354,7 @@ n4m_status_t fit_vsn(
         }
         for (int q = first_q; q <= last_q; ++q) {
             setting.q = q;
-            auto status = estimate_weights(ctx, X, setting, matlab, draws, setting.raw_weights);
+            auto status = estimate_weights(ctx, X, setting, config, draws, setting.raw_weights);
             if (status != N4M_OK)
                 return status;
             const double score = sample_sd(setting.raw_weights);

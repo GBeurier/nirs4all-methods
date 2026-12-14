@@ -1397,7 +1397,7 @@ preprocessing.scatter.vsn:
     For polynomial weighted EMSC, fit the spectrum to $[r\;B]$ by least squares with row
     weights $h$, where $B$ has polynomial columns $1,j,\ldots,j^{q-2}$ and $r$ is a reference
     spectrum. Divide $x-B\widehat b$ by the fitted coefficient $\widehat a$ of $r$.
-    The reference defaults to the calibration mean (section 3.4). In the MATLAB profile,
+    The reference defaults to the calibration mean (section 3.4). With the MATLAB preset,
     weighted polynomial detrending instead projects onto $B$ using the pseudoinverse of
     $B^\mathsf{T}\operatorname{diag}(\pi)B$ and standardizes the residual using the
     weighted SNV scale. At order one it standardizes the original row.
@@ -1407,9 +1407,12 @@ preprocessing.scatter.vsn:
     n_pairs: Number of calibration spectrum pairs. Zero resolves to rounded 200 log10 of the calibration row count.
     n_iterations: Number of minimal wavelength proposals per pair. Zero resolves to rounded 100 log10 of the feature count.
     tolerance: Absolute amplitude residual cutoff. Zero searches nine logarithmic tolerances about the calibration sample SD divided by 100. The winner maximizes the sample SD of the raw weights.
-    weight_power: Positive exponent for contrast. The paper default is one. MATLAB uses one for explicit fitting and resolves one to two for its full automatic search.
-    correction: Automatic correction resolves to weighted SNV at order two, paper weighted EMSC at higher orders, and weighted detrending with standardization for MATLAB polynomials and the order-one extension.
-    compat: Paper uses a strict threshold and refuses a pair without a consensus. MATLAB includes threshold equality and gives a failed pair one vote per channel. MATLAB mode requires order and tolerance to be both explicit or both automatic.
+    weight_power: Positive exponent for contrast. The default is one. Set two explicitly for MBA-GUI automatic search.
+    correction: Automatic correction resolves to weighted SNV at order two, detrending with standardization at order one, and the polynomial correction above order two.
+    consensus_threshold: Use strict residual comparison by default. MBA-GUI includes equality.
+    empty_consensus: Refuse empty pairs by default. MBA-GUI gives every variable a vote.
+    polynomial_correction: Use weighted EMSC by default (Rabatel et al., section 3.4) or weighted detrending followed by standardization for MBA-GUI.
+    preset: '`preset="matlab"` sets `consensus_threshold=inclusive`, `empty_consensus=all_variables` and `polynomial_correction=weighted_detrend_snv` (MBA-GUI 17e04f07). For fully automatic search also set `weight_power=2`.'
     seed: SplitMix64 seed for fitting. A recorded draw stream overrides it.
     reference: Optional EMSC reference with one value per wavelength. The calibration mean is used by default.
   references: |-

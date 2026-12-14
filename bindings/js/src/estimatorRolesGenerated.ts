@@ -6416,12 +6416,18 @@ export interface VariableSortingNormalizationParams {
     weight_power?: number;
     /** Default "auto". */
     correction?: "auto" | "weighted_snv" | "weighted_emsc" | "weighted_detrend_snv";
-    /** Default "paper". */
-    compat?: "paper" | "matlab";
+    /** Default "strict". */
+    consensus_threshold?: "strict" | "inclusive";
+    /** Default "refuse". */
+    empty_consensus?: "refuse" | "all_variables";
+    /** Default "weighted_emsc". */
+    polynomial_correction?: "weighted_emsc" | "weighted_detrend_snv";
     /** Default 0. */
     seed?: number;
     /** Default []. */
     reference?: number[];
+    /** Default "none". */
+    preset?: "none" | "matlab";
 }
 
 /** Native `preprocessing.scatter.vsn` (transformer). */
@@ -6434,9 +6440,12 @@ export class VariableSortingNormalization extends NativeEstimator implements Tra
         tolerance: "double",
         weight_power: "double",
         correction: "enum",
-        compat: "enum",
+        consensus_threshold: "enum",
+        empty_consensus: "enum",
+        polynomial_correction: "enum",
         seed: "int",
         reference: "double_array",
+        preset: "enum",
     } as const;
 
     constructor(params: VariableSortingNormalizationParams = {}) {

@@ -4175,7 +4175,7 @@
     "draws": "injection-required",
     "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
     "domain": "Named nondegenerate float64 fixtures with explicit or full automatic parameters and replayed draws. The 33-channel cubic fixture passes the case-specific conditioning budget for polynomial correction, based on the 2-norm condition number of the weighted Gram matrix. Raw and effective weights meet the strict elementwise budget.",
-    "provenance": "https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip and the byte-identical FRUITNIR 98e984b3bff70610e4f96f8c7c6f0214ae470f71 distribution. vsn.m SHA-256 2b9a2dbfd656e6757a6548522186c1d560764937baa5cad154a94cde4d328644. Source license unverified. Executed unmodified in Octave 10.3.0. FRUITNIR corroborates distribution of the same code. Native replay uses the public Python role into libn4m."
+    "provenance": "https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip and the byte-identical FRUITNIR 98e984b3bff70610e4f96f8c7c6f0214ae470f71 distribution. vsn.m SHA-256 2b9a2dbfd656e6757a6548522186c1d560764937baa5cad154a94cde4d328644. Source license unverified. Executed unmodified in Octave 10.3.0. FRUITNIR corroborates distribution of the same code. Native replay uses the public Python role into libn4m with preset=matlab and adds weight_power=2 for fully automatic search."
    },
    "secondaries": [
     {

@@ -108,11 +108,13 @@ def test_paper_emsc():
     np.testing.assert_array_equal(restored.transform(query), model.transform(query))
 
 
-@pytest.mark.parametrize("compat, expected", [("paper", 0), ("matlab", 1)])
-def test_exact_threshold(compat, expected):
+@pytest.mark.parametrize(
+    "options, expected", [({}, 0), ({"consensus_threshold": "inclusive"}, 1)]
+)
+def test_exact_threshold(options, expected):
     train = np.array([[0, 1, 2, 3], [1, 3, 5.125, 7]], dtype=float)
     model = roles.VariableSortingNormalization(
-        n_pairs=2, n_iterations=1, tolerance=0.125, compat=compat
+        n_pairs=2, n_iterations=1, tolerance=0.125, **options
     ).fit(train, draws=[[1, 0], [0, 1]] * 2)
     np.testing.assert_array_equal(
         model.fit_result_["raw_weights"], [[1, 1, expected, 1]]
@@ -133,7 +135,7 @@ def test_first_winner_and_rank_deficient_attempt():
     with pytest.raises(N4MError, match="no valid consensus"):
         model.fit(train, draws=[[1, 0], [0, 1], [1, 0], [0, 1]])
     matlab = roles.VariableSortingNormalization(
-        n_pairs=2, n_iterations=1, tolerance=0.125, compat="matlab"
+        n_pairs=2, n_iterations=1, tolerance=0.125, preset="matlab"
     ).fit(train, draws=[[1, 0], [0, 1]] * 2)
     np.testing.assert_array_equal(matlab.fit_result_["raw_weights"], [[1, 1, 1, 1, 1]])
 
@@ -145,6 +147,19 @@ def test_first_winner_and_rank_deficient_attempt():
 def test_draw_refusals(draws):
     with pytest.raises(N4MError, match="vsn."):
         roles.VariableSortingNormalization(**PARAMS).fit(TRAIN, draws=draws)
+
+
+def test_mixed_automatic_mode_and_explicit_weight_power():
+    role = roles.VariableSortingNormalization(
+        preset="matlab", n_parameters=2, tolerance=0.0, weight_power=1.5
+    ).fit(TRAIN)
+    state = role.fit_result_
+    assert state["tolerance"] > 0
+    assert state["weight_power"] == 1.5
+    for name in ("consensus_threshold", "empty_consensus", "polynomial_correction"):
+        assert state[name] == 1
+    restored = roles.NativeEstimator.from_n4me(role.to_n4me())
+    np.testing.assert_array_equal(restored.transform(QUERY), role.transform(QUERY))
 
 
 def test_defaults_and_refusals():
@@ -159,7 +174,6 @@ def test_defaults_and_refusals():
         {"n_parameters": 6},
         {"weight_power": -1},
         {"tolerance": -1},
-        {"compat": "matlab"},
         {"n_parameters": 3, "correction": "weighted_snv"},
     ):
         with pytest.raises((N4MError, ValueError)):

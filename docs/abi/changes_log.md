@@ -11,6 +11,12 @@ ABI 2.28 entry points keep their exact 2.28 signatures and refuse, so a caller
 built on the 2.28 header gets a clean error instead of a call with the wrong
 argument list.
 
+- In the unreleased VSN v2 configuration and fitted parameters, three
+  int32 fields replace `compat` in order. These are `consensus_threshold`,
+  `empty_consensus` and `polynomial_correction`. Rebuild clients against
+  the new layouts. The VSN1 state and fit result carry the same three
+  values. Previous unreleased VSN1 packets are incompatible. No symbols change.
+
 - Catalog presets (no symbol change). `n4m_method_manifest_json` adds a
   `"presets"` array to every method: `{"id", "reference", "fixed",
   "defaults"}`, with values as labels, `true`/`false`, integers or `%.17g`

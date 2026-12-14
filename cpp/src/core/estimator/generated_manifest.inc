@@ -2061,10 +2061,16 @@ const double kDefault_preprocessing_scatter_vsn_tolerance[] = {0.0};
 const double kDefault_preprocessing_scatter_vsn_weight_power[] = {1.0};
 const std::int64_t kDefault_preprocessing_scatter_vsn_correction[] = {0};
 const char* const kChoices_preprocessing_scatter_vsn_correction[] = {"auto", "weighted_snv", "weighted_emsc", "weighted_detrend_snv"};
-const std::int64_t kDefault_preprocessing_scatter_vsn_compat[] = {0};
-const char* const kChoices_preprocessing_scatter_vsn_compat[] = {"paper", "matlab"};
+const std::int64_t kDefault_preprocessing_scatter_vsn_consensus_threshold[] = {0};
+const char* const kChoices_preprocessing_scatter_vsn_consensus_threshold[] = {"strict", "inclusive"};
+const std::int64_t kDefault_preprocessing_scatter_vsn_empty_consensus[] = {0};
+const char* const kChoices_preprocessing_scatter_vsn_empty_consensus[] = {"refuse", "all_variables"};
+const std::int64_t kDefault_preprocessing_scatter_vsn_polynomial_correction[] = {0};
+const char* const kChoices_preprocessing_scatter_vsn_polynomial_correction[] = {"weighted_emsc", "weighted_detrend_snv"};
 const std::int64_t kDefault_preprocessing_scatter_vsn_seed[] = {0};
 const double kDefault_preprocessing_scatter_vsn_reference[] = {0};
+const std::int64_t kDefault_preprocessing_scatter_vsn_preset[] = {0};
+const char* const kChoices_preprocessing_scatter_vsn_preset[] = {"none", "matlab"};
 const ParamSpec kParams_preprocessing_scatter_vsn[] = {
     {"n_parameters", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_scatter_vsn_n_parameters, nullptr, 1, 0.0, 5.0, nullptr, 0, false, false},
     {"n_pairs", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_scatter_vsn_n_pairs, nullptr, 1, 0.0, 2147483647.0, nullptr, 0, false, false},
@@ -2072,10 +2078,15 @@ const ParamSpec kParams_preprocessing_scatter_vsn[] = {
     {"tolerance", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_scatter_vsn_tolerance, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"weight_power", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_scatter_vsn_weight_power, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"correction", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_vsn_correction, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_vsn_correction, 4, false, false},
-    {"compat", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_vsn_compat, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_vsn_compat, 2, false, false},
+    {"consensus_threshold", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_vsn_consensus_threshold, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_vsn_consensus_threshold, 2, false, false},
+    {"empty_consensus", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_vsn_empty_consensus, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_vsn_empty_consensus, 2, false, false},
+    {"polynomial_correction", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_vsn_polynomial_correction, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_vsn_polynomial_correction, 2, false, false},
     {"seed", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_scatter_vsn_seed, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
-    {"reference", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_preprocessing_scatter_vsn_reference, 0, kNaN, kNaN, nullptr, 0, false, false, false, 6, UINT64_C(1)},
+    {"reference", N4M_METHOD_PARAM_DOUBLE_ARRAY, true, nullptr, kDefault_preprocessing_scatter_vsn_reference, 0, kNaN, kNaN, nullptr, 0, false, false, false, 8, UINT64_C(1)},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_scatter_vsn_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_scatter_vsn_preset, 2, false, false, true},
 };
+const PresetValue kPresetValues_preprocessing_scatter_vsn_0[] = {{6, INT64_C(1), 0.0, true}, {7, INT64_C(1), 0.0, true}, {8, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_preprocessing_scatter_vsn[] = {{"matlab", "Rabatel et al. MBA-GUI VSN MATLAB code (SHA-256 2b9a2dbf). For automatic order and tolerance also pass weight_power=2.", kPresetValues_preprocessing_scatter_vsn_0, 3}};
 const double kDefault_preprocessing_scatter_weighted_snv_weights[] = {0};
 const std::int64_t kDefault_preprocessing_scatter_weighted_snv_ddof[] = {0};
 const double kDefault_preprocessing_scatter_weighted_snv_eps[] = {1e-12};
@@ -3080,7 +3091,7 @@ const MethodSpec kMethods[] = {
     {"preprocessing.scatter.piecewise_snv", "n4m.transform.scatter.piecewise_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_piecewise_snv, 5, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_piecewise_snv, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_scatter_piecewise_snv, 1, 4},
     {"preprocessing.scatter.robust_snv", "n4m.transform.scatter.robust_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_robust_snv, 7, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_robust_snv, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_scatter_robust_snv, 1, 6},
     {"preprocessing.scatter.snv", "n4m.transform.scatter.snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_snv, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_snv, nullptr},
-    {"preprocessing.scatter.vsn", "n4m.transform.scatter.vsn", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_vsn, 9, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "vsn_weights_and_correction", &make_tr_vsn_v2, nullptr},
+    {"preprocessing.scatter.vsn", "n4m.transform.scatter.vsn", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_vsn, 12, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL}, "vsn_weights_and_correction", &make_tr_vsn_v2, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_scatter_vsn, 1, 11},
     {"preprocessing.scatter.weighted_snv", "n4m.transform.scatter.weighted_snv", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_scatter_weighted_snv, 3, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_weighted_snv, nullptr},
     {"preprocessing.signal_conversion.fraction_to_percent", "n4m.transform.signal_conversion.fraction_to_percent", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, nullptr, 0, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_fraction_to_percent, nullptr},
     {"preprocessing.signal_conversion.from_absorbance", "n4m.transform.signal_conversion.from_absorbance", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_signal_conversion_from_absorbance, 1, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_from_absorbance, nullptr},

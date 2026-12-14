@@ -16,7 +16,8 @@ void test_published_vsn() {
     std::unique_ptr<n4m_context_t, decltype(&n4m_context_destroy)> context(ctx,
                                                                            n4m_context_destroy);
     n4m_vsn_config_v2_t config{
-        sizeof(config), 2, 2, 2, 0.125, 1, N4M_VSN_CORRECTION_AUTO, N4M_VSN_PAPER, 42, nullptr, 0};
+        sizeof(config), 2, 2, 2, 0.125, 1, N4M_VSN_CORRECTION_AUTO, N4M_VSN_CONSENSUS_STRICT,
+        N4M_VSN_EMPTY_CONSENSUS_REFUSE, N4M_VSN_POLYNOMIAL_WEIGHTED_EMSC, 42, nullptr, 0};
     n4m_pp_vsn_v2_handle_t* handle = nullptr;
     N4M_TEST_REQUIRE(n4m_transform_vsn_create_v2(ctx, &handle, &config) == N4M_OK);
     std::unique_ptr<n4m_pp_vsn_v2_handle_t, decltype(&n4m_transform_vsn_destroy_v2)> model(
@@ -51,6 +52,9 @@ void test_published_vsn() {
     n4m_vsn_fitted_params_v2_t resolved{};
     resolved.struct_size = sizeof(resolved);
     N4M_TEST_REQUIRE(n4m_transform_vsn_get_fitted_params_v2(handle, &resolved) == N4M_OK);
+    N4M_TEST_REQUIRE(resolved.consensus_threshold == N4M_VSN_CONSENSUS_STRICT);
+    N4M_TEST_REQUIRE(resolved.empty_consensus == N4M_VSN_EMPTY_CONSENSUS_REFUSE);
+    N4M_TEST_REQUIRE(resolved.polynomial_correction == N4M_VSN_POLYNOMIAL_WEIGHTED_EMSC);
     N4M_TEST_REQUIRE(resolved.n_parameters == 2);
     N4M_TEST_REQUIRE(resolved.n_pairs == 2);
     N4M_TEST_REQUIRE(resolved.n_iterations == 2);

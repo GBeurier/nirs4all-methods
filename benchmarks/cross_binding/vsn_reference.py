@@ -110,7 +110,8 @@ class Case:
             "n_pairs": self.pairs,
             "n_iterations": self.iterations,
             "tolerance": self.tolerance,
-            "compat": "matlab",
+            "preset": "matlab",
+            **({"weight_power": 2} if self.parameters == 0 and self.tolerance == 0 else {}),
         }
 
 
@@ -356,7 +357,8 @@ def nirapi_comparison(case: Case, *, include_operands: bool = False) -> dict:
     held_out = VSN(query, weighed_martix=weights)
     reference_ms = (perf_counter() - reference_started) * 1000
     native_started = perf_counter()
-    params = {**case.native_params(), "compat": "paper"}
+    params = case.native_params()
+    params.pop("preset")
     fitted = VariableSortingNormalization(**params).fit(train, draws=draws)
     actual = {
         "raw_weights": fitted.fit_result_["raw_weights"],

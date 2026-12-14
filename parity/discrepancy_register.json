@@ -3542,8 +3542,8 @@
    "paper_rule": "Equation (1) predicts the second row from the first while equation (3) expresses the reverse residual.",
    "implemented_rule": "Predicts the first row from the second in both solve and scoring. The comment describes the opposite direction.",
    "native_compatibility": {
-    "compat": "paper or matlab",
-    "pair": "ordered first response, second predictor"
+    "pair": "ordered first response, second predictor",
+    "preset": "matlab"
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "See the raw and effective weights, calibration and held-out comparisons on the named fixtures in the replay CLI.",
@@ -3568,7 +3568,7 @@
    "paper_rule": "Equations (2)\u2013(3) count residuals strictly below tolerance.",
    "implemented_rule": "Counts residuals equal to the tolerance as inliers.",
    "native_compatibility": {
-    "compat": "matlab"
+    "preset": "matlab"
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "With residual and tolerance both 0.125, the boundary variable receives one vote under MATLAB and zero under paper.",
@@ -3593,7 +3593,7 @@
    "paper_rule": "Section 2.2 maximizes the consensus count and leaves ties unspecified.",
    "implemented_rule": "Keeps the first candidate with the largest consensus count.",
    "native_compatibility": {
-    "compat": "paper or matlab"
+    "preset": "matlab"
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "See the raw and effective weights, calibration and held-out comparisons on the named fixtures in the replay CLI.",
@@ -3618,7 +3618,7 @@
    "paper_rule": "Section 2.2 requires enough independent variables to determine the candidate.",
    "implemented_rule": "A singular draw spends an attempt and adds no replacement random call.",
    "native_compatibility": {
-    "compat": "paper or matlab"
+    "preset": "matlab"
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "See the raw and effective weights, calibration and held-out comparisons on the named fixtures in the replay CLI.",
@@ -3643,7 +3643,7 @@
    "paper_rule": "The article leaves an unsuccessful pair unspecified.",
    "implemented_rule": "A pair without a positive consensus votes for every variable.",
    "native_compatibility": {
-    "compat": "matlab"
+    "preset": "matlab"
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "An all-singular first proposal produces all-unit weights in MATLAB mode and a numerical refusal in paper mode.",
@@ -3746,7 +3746,8 @@
    "native_compatibility": {
     "n_parameters": 0,
     "tolerance": 0.0,
-    "compat": "matlab"
+    "preset": "matlab",
+    "weight_power": 2
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "The automatic fixture selects order four after drawing candidates at each of the five orders.",
@@ -3773,7 +3774,8 @@
    "native_compatibility": {
     "n_parameters": 0,
     "tolerance": 0.0,
-    "compat": "matlab"
+    "preset": "matlab",
+    "weight_power": 2
    },
    "compatibility_status": "documentation-only",
    "magnitude": "See the raw and effective weights, calibration and held-out comparisons on the named fixtures in the replay CLI.",
@@ -3825,7 +3827,8 @@
    "native_compatibility": {
     "n_parameters": 0,
     "tolerance": 0.0,
-    "compat": "matlab"
+    "preset": "matlab",
+    "weight_power": 2
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "See the raw and effective weights, calibration and held-out comparisons on the named fixtures in the replay CLI.",
@@ -3852,7 +3855,8 @@
    "native_compatibility": {
     "n_parameters": 0,
     "tolerance": 0.0,
-    "compat": "matlab"
+    "preset": "matlab",
+    "weight_power": 2
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "The automatic fixture compares both sqrt(res.weights) and res.weights with the native raw and effective weights.",
@@ -3878,7 +3882,7 @@
    "implemented_rule": "Exactly one explicit and one automatic argument bypass both branches and leave the weight vector undefined.",
    "native_compatibility": null,
    "compatibility_status": "not-reproducible-yet",
-   "compatibility_requirement": "MATLAB replay requires both fields explicit or both automatic. Paper mode implements independent automatic controls.",
+   "compatibility_requirement": "MATLAB replay requires both fields explicit or both automatic. The mixed-mode refusal was removed in M3. Methods fits independent automatic controls, including with preset=matlab.",
    "magnitude": "One fixed and one automatic field leave w undefined in vsn.m. The native MATLAB profile refuses that configuration.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
   },
@@ -3950,8 +3954,8 @@
    "paper_rule": "Section 3.4 specifies weighted EMSC using a reference spectrum and its fitted multiplicative coefficient.",
    "implemented_rule": "Uses weighted polynomial detrending followed by weighted residual standardization and omits the EMSC reference.",
    "native_compatibility": {
-    "compat": "matlab",
-    "correction": "weighted_detrend_snv"
+    "correction": "weighted_detrend_snv",
+    "preset": "matlab"
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "The named linear, quadratic and 13-channel cubic fixtures pass the strict replay budget. The 33-channel cubic fixture passes the declared conditioning budget. See vsn-matlab-cubic-conditioning.",
@@ -3976,8 +3980,8 @@
    "paper_rule": "The paper's demonstrated correction models include a constant or polynomial baseline.",
    "implemented_rule": "Order one estimates pure multiplicative consensus and scales the original row by the weighted sample SD.",
    "native_compatibility": {
-    "compat": "matlab",
-    "n_parameters": 1
+    "n_parameters": 1,
+    "preset": "matlab"
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "See the raw and effective weights, calibration and held-out comparisons on the named fixtures in the replay CLI.",
@@ -4050,7 +4054,7 @@
    "paper_rule": "Weighted EMSC is formulated with a polynomial basis and an independent spectral reference.",
    "implemented_rule": "Octave evaluates weighted matrix products and pinv of the unscaled polynomial Gram. Portable C++ assembles the Gram by scalar accumulation and uses its one-sided Jacobi SVD for the pseudoinverse.",
    "native_compatibility": {
-    "compat": "matlab",
+    "preset": "matlab",
     "correction": "weighted_detrend_snv"
    },
    "compatibility_status": "reproducible-on-domain",

@@ -19,15 +19,23 @@ namespace {
 
 constexpr char kMethod[] = "preprocessing.scatter.vsn";
 constexpr std::array kCorrection{"auto", "weighted_snv", "weighted_emsc", "weighted_detrend_snv"};
-constexpr std::array kCompat{"paper", "matlab"};
+constexpr std::array kConsensusThreshold{"strict", "inclusive"};
+constexpr std::array kEmptyConsensus{"refuse", "all_variables"};
+constexpr std::array kPolynomialCorrection{"weighted_emsc", "weighted_detrend_snv"};
 
 n4m_status_t
 create_with_config(n4m_context_t* ctx, n4m_estimator_t** out, const n4m_vsn_config_v2_t* c) {
     if (!c)
         return n4m_estimator_create(ctx, kMethod, nullptr, out);
     if (c->struct_size < sizeof(*c) || c->correction < 0
-        || c->correction >= static_cast<int>(kCorrection.size()) || c->compat < 0
-        || c->compat >= static_cast<int>(kCompat.size()) || c->seed < 0 || c->n_reference < 0
+        || c->correction >= static_cast<int>(kCorrection.size())
+        || c->consensus_threshold < 0
+        || c->consensus_threshold >= static_cast<int>(kConsensusThreshold.size())
+        || c->empty_consensus < 0
+        || c->empty_consensus >= static_cast<int>(kEmptyConsensus.size())
+        || c->polynomial_correction < 0
+        || c->polynomial_correction >= static_cast<int>(kPolynomialCorrection.size())
+        || c->seed < 0 || c->n_reference < 0
         || (c->n_reference > 0 && !c->reference))
         return N4M_ERR_INVALID_ARGUMENT;
 
@@ -37,7 +45,9 @@ create_with_config(n4m_context_t* ctx, n4m_estimator_t** out, const n4m_vsn_conf
                                 c->tolerance,
                                 c->weight_power,
                                 c->correction,
-                                c->compat,
+                                c->consensus_threshold,
+                                c->empty_consensus,
+                                c->polynomial_correction,
                                 static_cast<std::uint64_t>(c->seed),
                                 {}};
     if (c->n_reference > 0)
@@ -63,7 +73,14 @@ create_with_config(n4m_context_t* ctx, n4m_estimator_t** out, const n4m_vsn_conf
         || (st = n4m_params_set_enum(
                 raw, "correction", kCorrection[static_cast<std::size_t>(c->correction)]))
                != N4M_OK
-        || (st = n4m_params_set_enum(raw, "compat", kCompat[static_cast<std::size_t>(c->compat)]))
+        || (st = n4m_params_set_enum(
+                raw, "consensus_threshold", kConsensusThreshold[static_cast<std::size_t>(c->consensus_threshold)]))
+               != N4M_OK
+        || (st = n4m_params_set_enum(
+                raw, "empty_consensus", kEmptyConsensus[static_cast<std::size_t>(c->empty_consensus)]))
+               != N4M_OK
+        || (st = n4m_params_set_enum(
+                raw, "polynomial_correction", kPolynomialCorrection[static_cast<std::size_t>(c->polynomial_correction)]))
                != N4M_OK
         || (st = n4m_params_set_int(raw, "seed", c->seed)) != N4M_OK
         || (c->n_reference > 0
@@ -186,7 +203,9 @@ n4m_status_t n4m_transform_vsn_get_fitted_params_v2(const n4m_pp_vsn_v2_handle_t
             scalar(result, "tolerance"),
             scalar(result, "weight_power"),
             static_cast<int32_t>(scalar(result, "correction")),
-            static_cast<int32_t>(scalar(result, "compat")),
+            static_cast<int32_t>(scalar(result, "consensus_threshold")),
+            static_cast<int32_t>(scalar(result, "empty_consensus")),
+            static_cast<int32_t>(scalar(result, "polynomial_correction")),
             cols};
     return N4M_OK;
 }

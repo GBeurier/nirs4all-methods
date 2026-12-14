@@ -25,7 +25,9 @@ n4m_status_t save(const Vsn* handle, n4m_state_writer_t* w) {
                    std::int64_t{s.pairs},
                    std::int64_t{s.iterations},
                    std::int64_t{s.correction},
-                   std::int64_t{handle->config.compat}}) {
+                   std::int64_t{handle->config.consensus_threshold},
+                   std::int64_t{handle->config.empty_consensus},
+                   std::int64_t{handle->config.polynomial_correction}}) {
         n4m_state_write_i64(w, v);
     }
     n4m_state_write_f64(w, s.tolerance);
@@ -39,18 +41,21 @@ n4m_status_t save(const Vsn* handle, n4m_state_writer_t* w) {
 n4m_status_t load(Vsn* handle, n4m_state_reader_t* r, std::int64_t width) {
     const auto& c = handle->config;
     core::VsnState s;
-    std::int64_t tag = 0, q = 0, pairs = 0, iterations = 0, correction = 0, compat = 0;
+    std::int64_t tag = 0, q = 0, pairs = 0, iterations = 0, correction = 0;
+    std::int64_t threshold = 0, empty = 0, polynomial = 0;
     if (!n4m_state_read_i64(r, &tag) || tag != kVsnState || width < 2 || !n4m_state_read_i64(r, &q)
         || q < 1 || q > std::min<std::int64_t>(width, 5) || (c.q != 0 && c.q != q)
         || !n4m_state_read_i64(r, &pairs) || pairs < 1 || pairs > std::numeric_limits<int>::max()
         || (c.pairs != 0 && c.pairs != pairs) || !n4m_state_read_i64(r, &iterations)
         || iterations < 1 || iterations > std::numeric_limits<int>::max()
         || (c.iterations != 0 && c.iterations != iterations) || !n4m_state_read_i64(r, &correction)
-        || correction != core::vsn_correction(c, to_i32(q)) || !n4m_state_read_i64(r, &compat)
-        || compat != c.compat || (compat == N4M_VSN_MATLAB && c.q == 0 && width < 5)
+        || correction != core::vsn_correction(c, to_i32(q))
+        || !n4m_state_read_i64(r, &threshold) || threshold != c.consensus_threshold
+        || !n4m_state_read_i64(r, &empty) || empty != c.empty_consensus
+        || !n4m_state_read_i64(r, &polynomial) || polynomial != c.polynomial_correction
         || !n4m_state_read_f64(r, &s.tolerance) || !(s.tolerance > 0) || !std::isfinite(s.tolerance)
         || (c.tolerance != 0 && c.tolerance != s.tolerance) || !n4m_state_read_f64(r, &s.power)
-        || s.power != core::vsn_power(c)) {
+        || s.power != c.power) {
         return N4M_ERR_CORRUPT_BUFFER;
     }
     s.q = to_i32(q);
@@ -89,7 +94,9 @@ n4m_method_result_t* fit_result(const Vsn* h, const Params&) {
     result->set_scalar("tolerance", state.tolerance);
     result->set_scalar("weight_power", state.power);
     result->set_scalar("correction", state.correction);
-    result->set_scalar("compat", h->config.compat);
+    result->set_scalar("consensus_threshold", h->config.consensus_threshold);
+    result->set_scalar("empty_consensus", h->config.empty_consensus);
+    result->set_scalar("polynomial_correction", h->config.polynomial_correction);
     if (!state.reference.empty())
         result->set_double_matrix("reference", state.reference, 1, width);
     return result.release();
@@ -106,7 +113,9 @@ std::unique_ptr<Adapter> make_tr_vsn_v2(const MethodSpec&) {
                                                 p.get_double("tolerance"),
                                                 p.get_double("weight_power"),
                                                 to_i32(p.get_int("correction")),
-                                                to_i32(p.get_int("compat")),
+                                                to_i32(p.get_int("consensus_threshold")),
+                                                to_i32(p.get_int("empty_consensus")),
+                                                to_i32(p.get_int("polynomial_correction")),
                                                 static_cast<std::uint64_t>(p.get_int("seed")),
                                                 p.get_doubles("reference")};
                          const auto status = core::validate_vsn_config(config);
