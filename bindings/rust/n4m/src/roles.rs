@@ -1424,7 +1424,8 @@ impl RolePipeline {
             )
         })
     }
-    fn n_outputs(&self) -> Result<usize, Error> {
+    /// Prediction width of a fitted or imported role pipeline.
+    pub fn n_outputs(&self) -> Result<usize, Error> {
         self.width(|p, out| unsafe { n4m_role_pipeline_n_outputs(p, out) })
     }
     /// Training keep mask of the last fit (ABI 2.27): one entry per row
