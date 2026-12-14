@@ -215,6 +215,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Fixed
 
+- airPLS computes the reweighting residual as lam DᵀD z / w where
+  weights are positive to avoid cancellation. Output remains y − z.
+
 - Corrected the second-difference penalty for three channels in arPLS,
   IAsLS, airPLS and AOM sweeps.
 

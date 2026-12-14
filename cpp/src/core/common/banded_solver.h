@@ -90,6 +90,11 @@ void n4m_second_diff_penalty_pent5(int64_t n, double lam,
                                     double* main_diag,
                                     double* super1, double* super2);
 
+/* Multiply a symmetric pentadiagonal matrix by x. Output must be disjoint from x. */
+void n4m_banded5_symmetric_matvec(int64_t n, const double* main_diag,
+                                   const double* super1, const double* super2,
+                                   const double* x, double* out);
+
 /* Convergence helper: relative L2 difference
  *   ||w_new - w||_2 / max(||w||_2, DBL_MIN).
  * Matches `pybaselines.utils.relative_difference` exactly. */

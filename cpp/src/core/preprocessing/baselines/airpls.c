@@ -29,6 +29,7 @@
 #include <stdlib.h>
 
 #include "core/common/banded_solver.h"
+#include "core/common/pairwise_sum.h"
 
 struct n4m_pp_airpls_state_t {
     double  lam;
@@ -99,13 +100,15 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
     double* main_d   = (double*)malloc((size_t)n * sizeof(double));
     double* w        = (double*)malloc((size_t)n * sizeof(double));
     double* z        = (double*)malloc((size_t)n * sizeof(double));
+    double* Az       = (double*)malloc((size_t)n * sizeof(double));
+    double* residual = (double*)malloc((size_t)n * sizeof(double));
     double* rhs      = (double*)malloc((size_t)n * sizeof(double));
     double* L_buf    = (double*)malloc((size_t)n * (size_t)2 * sizeof(double));
     double* D_buf    = (double*)malloc((size_t)n * sizeof(double));
     if (!pen_main || !pen_sup1 || !pen_sup2 || !main_d ||
-        !w || !z || !rhs || !L_buf || !D_buf) {
+        !w || !z || !Az || !residual || !rhs || !L_buf || !D_buf) {
         free(pen_main); free(pen_sup1); free(pen_sup2);
-        free(main_d); free(w); free(z); free(rhs);
+        free(main_d); free(w); free(z); free(Az); free(residual); free(rhs);
         free(L_buf); free(D_buf);
         return N4M_ERR_OUT_OF_MEMORY;
     }
@@ -150,19 +153,27 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
             }
             if (status == N4M_OK) status = n4m_banded5_solve_into(L_buf, D_buf, n, rhs, z);
             if (status != N4M_OK) break;
-            double dssn = 0.0;
+            /* W(y-z) = lam D'D z. Avoid subtracting nearly equal values
+             * at heavily weighted channels when updating the weights. */
+            n4m_banded5_symmetric_matvec(n, pen_main, pen_sup1, pen_sup2, z, Az);
+            for (int64_t i = 0; i < n; ++i) {
+                residual[i] = w[i] > 0.0 ? Az[i] / w[i] : y[i] - z[i];
+            }
+            /* Reuse the product buffer for the negative residuals. Pairwise
+             * summation limits rounding amplified by the exponential update. */
+            size_t negatives = 0;
             double largest_negative = -HUGE_VAL;
             for (int64_t i = 0; i < n; ++i) {
-                const double d = y[i] - z[i];
+                const double d = residual[i];
                 if (d < 0.0) {
-                    dssn += d;
+                    Az[negatives++] = d;
                     if (d > largest_negative) largest_negative = d;
                 }
             }
-            dssn = fabs(dssn);
+            const double dssn = fabs(n4m_pairwise_sum(Az, negatives));
             if (dssn < tol * y_l1) break;
             for (int64_t i = 0; i < n; ++i) {
-                const double d = y[i] - z[i];
+                const double d = residual[i];
                 if (d < 0.0) {
                     double inner = ((double)j * fabs(d)) / dssn;
                     if (inner > clip_hi) inner = clip_hi;
@@ -186,7 +197,7 @@ n4m_status_t n4m_pp_airpls_state_apply(const n4m_pp_airpls_state_t* state,
     }
 
     free(pen_main); free(pen_sup1); free(pen_sup2);
-    free(main_d); free(w); free(z); free(rhs);
+    free(main_d); free(w); free(z); free(Az); free(residual); free(rhs);
     free(L_buf); free(D_buf);
     return status;
 }

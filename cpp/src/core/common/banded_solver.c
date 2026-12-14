@@ -267,6 +267,19 @@ void n4m_second_diff_penalty_pent5(int64_t n, double lam,
     }
 }
 
+void n4m_banded5_symmetric_matvec(int64_t n, const double* main_diag,
+                                   const double* super1, const double* super2,
+                                   const double* x, double* out) {
+    for (int64_t i = 0; i < n; ++i) {
+        double value = main_diag[i] * x[i];
+        if (i + 1 < n) value += super1[i] * x[i + 1];
+        if (i > 0)     value += super1[i - 1] * x[i - 1];
+        if (i + 2 < n) value += super2[i] * x[i + 2];
+        if (i > 1)     value += super2[i - 2] * x[i - 2];
+        out[i] = value;
+    }
+}
+
 double n4m_relative_l2_diff(const double* w, const double* w_new, int64_t n) {
     double num_sq = 0.0;
     double den_sq = 0.0;

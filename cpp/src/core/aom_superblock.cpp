@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "core/aom_operators.hpp"
+#include "core/common/pairwise_sum.h"
 #include "core/config.hpp"
 #include "core/extra_pls.hpp"
 #include "core/ridge.hpp"
@@ -57,31 +58,8 @@ n4m_status_t dense(Context& ctx, const n4m_matrix_view_t& V, const char* name, V
     return N4M_OK;
 }
 
-// numpy's pairwise summation of a contiguous buffer (np.sum, np.mean).
-double pairwise_sum(const double* a, std::size_t n) {
-    if (n < 8) {
-        double res = 0.0;
-        for (std::size_t i = 0; i < n; ++i) res += a[i];
-        return res;
-    }
-    if (n <= 128) {
-        double r[8];
-        for (std::size_t j = 0; j < 8; ++j) r[j] = a[j];
-        std::size_t i = 8;
-        for (; i < n - (n % 8); i += 8) {
-            for (std::size_t j = 0; j < 8; ++j) r[j] += a[i + j];
-        }
-        double res = ((r[0] + r[1]) + (r[2] + r[3])) + ((r[4] + r[5]) + (r[6] + r[7]));
-        for (; i < n; ++i) res += a[i];
-        return res;
-    }
-    std::size_t half = n / 2;
-    half -= half % 8;
-    return pairwise_sum(a, half) + pairwise_sum(a + half, n - half);
-}
-
 double mean_of(const Vec& v) {
-    return pairwise_sum(v.data(), v.size()) / static_cast<double>(v.size());
+    return n4m_pairwise_sum(v.data(), v.size()) / static_cast<double>(v.size());
 }
 
 // Column means with rows accumulated in order (numpy mean over axis 0).
@@ -138,7 +116,7 @@ double alignment(const Vec& K, double k_norm, const Vec& T, double t_norm) {
     if (!(k_norm > kTiny && t_norm > kTiny)) return 0.0;
     Vec prod(K.size());
     for (std::size_t i = 0; i < K.size(); ++i) prod[i] = K[i] * T[i];
-    return pairwise_sum(prod.data(), prod.size()) / (k_norm * t_norm);
+    return n4m_pairwise_sum(prod.data(), prod.size()) / (k_norm * t_norm);
 }
 
 // Indices by decreasing score, ties in index order.
@@ -314,7 +292,7 @@ void mkl_weights(const std::vector<Vec>& blocks, std::size_t rows, std::size_t p
     const Index order = order_desc(scores);
     Vec positive(n_ops, 0.0);
     for (std::size_t r = 0; r < keep; ++r) positive[order[r]] = std::max(scores[order[r]], 0.0);
-    const double total = pairwise_sum(positive.data(), n_ops);
+    const double total = n4m_pairwise_sum(positive.data(), n_ops);
     weights.assign(n_ops, 0.0);
     if (total > 0.0) {
         for (std::size_t b = 0; b < n_ops; ++b) weights[b] = positive[b] / total;
