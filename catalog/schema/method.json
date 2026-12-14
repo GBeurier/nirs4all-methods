@@ -198,6 +198,24 @@
         "roles": {"type": "string", "description": "Inline list, e.g. [regressor, transformer]."},
         "state": {"type": "string"},
         "inputs": {"type": "object", "additionalProperties": {"type": "string", "enum": ["none", "optional", "required"]}},
+        "axis_unit_required": {
+          "type": "string", "enum": ["nm"],
+          "description": "Required physical unit of the supplied axis. No automatic conversion."
+        },
+        "target_domain_alignment": {
+          "type": "array",
+          "description": "Row relationship of the target-domain input, optionally selected by the resolved parameter value.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["alignment"],
+            "properties": {
+              "alignment": {"type": "string", "enum": ["paired_rows", "independent_rows", "reference_rows", "single_row", "presence_mask"]},
+              "parameter": {"type": "string"},
+              "values": {"type": "string"}
+            }
+          }
+        },
         "required_inputs_when": {
           "type": "array",
           "description": "Optional inputs required when a parameter's resolved value is one of `values` (inline list of enum choices, true/false or integers); exported by n4m_method_input_condition_v1 and the manifest `required_when` entries.",
