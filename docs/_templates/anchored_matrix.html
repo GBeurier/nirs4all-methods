@@ -1,7 +1,7 @@
 {% import "campaign_filters.html" as filters with context %}
-{% set labels = {'pass-documented': 'Pass with witnessed discrepancy', 'insufficient-evidence': 'Insufficient evidence', 'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'measured': 'Outside parity scope', 'executed': 'Portable C++ run recorded', 'unmeasured': 'Not measured', 'pending': 'Pending, no verdict', 'pending-requalification': 'Pending requalification', 'none': 'No reference in this SDK'} %}
-{% set styles = {'pass-documented': 'pass', 'insufficient-evidence': 'na', 'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'gap': 'na', 'measured': 'scope', 'executed': 'anchor', 'unmeasured': 'na', 'pending': 'na', 'pending-requalification': 'na', 'none': 'na'} %}
-{% set marks = {'pass-documented': '✓', 'insufficient-evidence': '–', 'pass': '✓', 'warning': '!', 'fail': '×', 'gap': '–', 'measured': '◇', 'executed': '●', 'unmeasured': '·', 'pending': '…', 'pending-requalification': '…', 'none': '–'} %}
+{% set labels = {'insufficient-evidence': 'Insufficient evidence', 'pass': 'Pass', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'measured': 'Outside parity scope', 'executed': 'Portable C++ run recorded', 'unmeasured': 'Not measured', 'pending': 'Pending, no verdict', 'pending-requalification': 'Pending requalification', 'none': 'No reference in this SDK'} %}
+{% set styles = {'insufficient-evidence': 'na', 'pass': 'pass', 'warning': 'caveat', 'fail': 'fail', 'gap': 'na', 'measured': 'scope', 'executed': 'anchor', 'unmeasured': 'na', 'pending': 'na', 'pending-requalification': 'na', 'none': 'na'} %}
+{% set marks = {'insufficient-evidence': '–', 'pass': '✓', 'warning': '!', 'fail': '×', 'gap': '–', 'measured': '◇', 'executed': '●', 'unmeasured': '·', 'pending': '…', 'pending-requalification': '…', 'none': '–'} %}
 {% set width = anchored_columns | sum(attribute='columns', start=[]) | length %}
 <section class="n4c-hero" aria-labelledby="matrix-title">
   <div>

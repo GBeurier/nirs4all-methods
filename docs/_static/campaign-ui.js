@@ -141,7 +141,7 @@ window.n4cCampaignFilters = (panel, update) => {
     const itemFilters = groups.filter(group => group.dataset.filterScope !== "columns").map(group => group.dataset.filter);
     const numeric = { "speed-cli": "speedCli", "speed-sdk": "speedSdk", "diff-cli": "diffCli", "diff-sdk": "diffSdk" };
     const verdictOrder = { fail: 0, warning: 1, gap: 2, "pending-requalification": 2,
-        "insufficient-evidence": 2, "pass-documented": 3, pass: 4 };
+        "insufficient-evidence": 2, pass: 4 };
     // Time ratios read best from the largest; every other order starts ascending.
     const option = () => sort.selectedOptions[0]?.dataset || {};
     const defaultDescending = () => sort.value.startsWith("speed-") || option().descending === "true";

@@ -24,6 +24,7 @@ from anchored_campaign import (
     case_file,
     catalog_families,
     matrix_columns,
+    present_verdicts,
     publish_details,
 )
 from comparison_bindings import (
@@ -760,6 +761,7 @@ def configure_comparison(app, docs):
             for card in cards:
                 if card["status"] != problems["methods"][card["id"]]["status"]:
                     raise ValueError(f"Method verdict differs from campaign for {card['id']}")
+            present_verdicts(cards)
             # Keep large per-cell descriptions out of the global Sphinx config.
             # Ordinary article pages only need the injected validation panel.
             families = catalog_families(cards)
@@ -785,11 +787,13 @@ def configure_comparison(app, docs):
                         archived_card[field] = card[field]
                     else:
                         archived_card.pop(field, None)
+            present_verdicts(landing_cards)
             app.config.html_context["landing_catalog"] = landing_cards
             app.config.html_context["landing_families"] = catalog_families(landing_cards)
         if recipe_root:
             campaign_recipes = _link_campaign_recipes(anchor_details, Path(recipe_root))
         if not cohort:
+            present_verdicts(cards)
             app.config.html_context["anchored_catalog"] = cards
             app.config.html_context["anchored_families"] = catalog_families(cards)
             app.config.html_context["anchored_columns"] = matrix_columns(cards)

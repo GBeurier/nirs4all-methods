@@ -15,6 +15,14 @@ SDK_NAMES = {
 }
 
 
+def self_reference(*names):
+    """True for the nirs4all SDK or n4m itself, which is never an independent reference."""
+    return any(
+        name and (name.startswith(("nirs4all", "n4m")) or "-nirs4all-" in name)
+        for name in names
+    )
+
+
 def load_companions(campaign: Path) -> tuple[dict, dict]:
     """Bind the host observations and problem projection to the selected measurements."""
     digest = hashlib.sha256(campaign.read_bytes()).hexdigest()

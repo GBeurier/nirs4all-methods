@@ -62,7 +62,7 @@
         "known-divergence": "Known divergence", unqualified: "Unqualified",
     };
     const EQUIVALENCE = { within: "Within the equivalence budget", outside: "Outside the equivalence budget" };
-    const VERDICTS = { "pass-documented": ["✓", "Pass with witnessed discrepancy"], "insufficient-evidence": ["–", "Insufficient evidence"], pass: ["✓", "Pass"], warning: ["!", "Warning"], fail: ["×", "Fail"], gap: ["–", "Coverage gap"], "pending-requalification": ["", "Pending requalification"] };
+    const VERDICTS = { "insufficient-evidence": ["–", "Insufficient evidence"], pass: ["✓", "Pass"], warning: ["!", "Warning"], fail: ["×", "Fail"], gap: ["–", "Coverage gap"], "pending-requalification": ["", "Pending requalification"] };
     const HOURGLASS = '<svg class="n4c-hourglass" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 1.5h9M3.5 14.5h9M4.5 1.5c0 3.5 3.5 4.5 3.5 6.5S4.5 11 4.5 14.5M11.5 1.5c0 3.5-3.5 4.5-3.5 6.5s3.5 3 3.5 6.5"/></svg>';
 
     const escape = value => String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -699,7 +699,7 @@
         const explanation = row.explanation || row.reason;
         const reason = explanation ? `<small class="n4c-reason">${escape(explanation)}</small>` : "";
         const register = (row.reference_discrepancy_ids || []).map(id =>
-            '<a href="divergence-register.html#' + encodeURIComponent(id) + '">Documented reference discrepancy, witnessed</a>'
+            '<a href="divergence-register.html#' + encodeURIComponent(id) + '">Reference differs for a documented reason</a>'
         ).concat((row.unwitnessed_discrepancy_ids || []).map(id =>
             '<a href="divergence-register.html#' + encodeURIComponent(id) + '">Documented mechanism, no witness</a>'
         )).join(" · ");
@@ -881,27 +881,18 @@
                 ? '<svg class="n4c-mode-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="m4 6 2.5 2L4 10M8.5 10.5H12"/></svg>'
                 : `<img class="n4c-mode-icon" src="${assets}brand/nirs4all-icon.svg" alt="" width="13" height="13">`;
             const empty = score.delta_display == null && !score.speed_display ? " is-empty" : "";
-            const operator = key === "sdk" && score.operator_speed_display;
-            const pipelineClocks = score.timed + (score.reference_calls_only || 0);
-            const timingRatio = operator || score.speed_display || score.timing_note
-                || (score.reference_calls_only ? "Reference call timings" : "—");
-            const timingLabel = operator
-                ? (score.operator_timed < pipelineClocks ? ` · ${score.operator_timed}/${pipelineClocks} pairs` : "")
-                : key === "sdk" && score.speed_display ? " pipeline" : "";
+            // One compact ratio per mode, published only for validated clocks.
+            const timingRatio = (key === "sdk" && score.operator_speed_display) || score.speed_display || "—";
             if (score.pending) {
                 return `<div class="n4c-mode is-empty"><span class="n4c-mode-label">${modeIcon}${label}</span>`
                     + `<span class="n4c-mode-none">${escape(score.pending)}</span><small class="n4c-mode-metric">No verdict for this mode</small></div>`;
             }
             return `<div class="n4c-mode${empty}">`
                 + `<span class="n4c-mode-label">${modeIcon}${label}</span>`
-                + (card.original && !card.reference_display ? '<span class="n4c-mode-none">No published reference</span>'
+                + (!card.reference_display ? '<span class="n4c-mode-none">No published reference</span>'
                     : `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>${escape(score.relative_display ?? score.delta_display ?? "—")}</b></span>`
-                    + `<span class="n4c-time">${HOURGLASS}<span class="n4c-sr">Time ratio</span> ${escape(timingRatio + timingLabel)}</span>`)
-                + (operator && score.speed_display ? `<small class="n4c-mode-metric">${escape(score.speed_display)} pipeline</small>` : "")
-                + (operator && !score.speed_display && score.reference_calls_only ? '<small class="n4c-mode-metric">Absolute pipeline times</small>' : "")
-                + (!fromCatalogue && card.timing_review === "historical" && score.count ? '<small class="n4c-mode-metric">Timing review pending</small>' : "")
-                + (score.timing_reference ? `<small class="n4c-mode-metric">Timed against ${escape(score.timing_reference)}</small>` : "")
-                + (score.metric ? `<small class="n4c-mode-metric">${escape(score.relative_metric ?? score.metric)} · ${score.count} fixture${score.count === 1 ? "" : "s"}</small>` : "")
+                    + `<span class="n4c-time">${HOURGLASS}<span class="n4c-sr">Time ratio</span> ${escape(timingRatio)}</span>`)
+                + (card.reference_display && score.metric ? `<small class="n4c-mode-metric">${escape(score.relative_metric ?? score.metric)} · ${score.count} fixture${score.count === 1 ? "" : "s"}</small>` : "")
                 + (score.relative_excluded ? `<small class="n4c-mode-metric">${score.relative_excluded} near-zero reference${score.relative_excluded === 1 ? "" : "s"}${score.relative_display ? " excluded" : ""}</small>` : "")
                 + "</div>";
         }).join("");

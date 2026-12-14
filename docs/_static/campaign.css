@@ -43,7 +43,7 @@ body { background: var(--n4-color-bg, #faf7f0); }
 .n4c-badge.is-compact > span[aria-hidden] { width: 14px; height: 14px; font-size: 10px; }
 .n4c-badge[data-tip] { cursor: help; }
 .n4c-mini { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font: 700 11px/1.4 var(--c-sans); white-space: nowrap; }
-.n4c-mini.is-pass, .n4c-mini.is-pass-documented { background: var(--c-pass-soft); color: var(--c-pass); }
+.n4c-mini.is-pass { background: var(--c-pass-soft); color: var(--c-pass); }
 .n4c-mini.is-warning { background: var(--c-warn-soft); color: #92400e; }
 .n4c-mini.is-fail { background: var(--c-fail-soft); color: var(--c-fail); }
 .n4c-mini.is-gap, .n4c-mini.is-insufficient-evidence { background: var(--c-border); color: var(--c-muted); }
@@ -73,8 +73,7 @@ body { background: var(--n4-color-bg, #faf7f0); }
 .n4c-filter-rows .n4mc-cat { --n4mc-accent: var(--c-primary-deep); min-height: 30px; font-family: var(--c-sans); }
 .n4c-filter-rows .n4mc-cat:focus-visible { outline: 2px solid var(--c-primary-deep); outline-offset: 2px; }
 .n4c-filter-rows .n4mc-cat .n4mc-lang { width: 13px; height: 13px; }
-.n4c-filter-rows .n4mc-cat:is(.is-pass, .is-pass-documented) { --n4mc-accent: var(--c-pass); }
-.n4c-filter-rows .n4mc-cat.is-pass-documented { --n4mc-accent: #136276; }
+.n4c-filter-rows .n4mc-cat.is-pass { --n4mc-accent: var(--c-pass); }
 .n4c-filter-rows .n4mc-cat.is-warning { --n4mc-accent: var(--c-warn); }
 .n4c-filter-rows .n4mc-cat.is-fail { --n4mc-accent: var(--c-fail); }
 .n4c-filter-rows .n4mc-cat:is(.is-gap, .is-insufficient-evidence, .is-pending-requalification) { --n4mc-accent: var(--c-muted); }
@@ -380,9 +379,6 @@ a[data-catalog-score]:hover { border-color: var(--c-primary-deep); background: #
 }
 
 /* Keep the verdict readable alongside long scientific names. */
-.n4c-card-head:has(.is-pass-documented) { flex-wrap: wrap; }
-.n4c-badge.is-pass-documented { white-space: normal; line-height: 1.25; background: #136276; }
-.n4c-badge.is-pass-documented > span { flex-shrink: 0; }
 .n4c-original { color: var(--c-muted); margin: 0; font-size: 12px; font-weight: 650; }
 .n4c-mode-metric, .n4c-reason { overflow-wrap: anywhere; }
 #sdk-coverage { margin: 1rem 0; }

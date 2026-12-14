@@ -1,6 +1,6 @@
 {% import "campaign_filters.html" as filters with context %}
-{% set badges = {'pass': ('✓', 'Pass'), 'pass-documented': ('✓', 'Pass with witnessed discrepancy'), 'insufficient-evidence': ('–', 'Insufficient evidence'), 'warning': ('!', 'Warning'), 'fail': ('×', 'Fail'), 'gap': ('–', 'Coverage gap'), 'pending-requalification': ('', 'Pending requalification')} %}
-{% set verdicts = ('pass', 'pass-documented', 'insufficient-evidence', 'warning', 'fail', 'gap', 'pending-requalification') %}
+{% set badges = {'pass': ('✓', 'Pass'), 'insufficient-evidence': ('–', 'Insufficient evidence'), 'warning': ('!', 'Warning'), 'fail': ('×', 'Fail'), 'gap': ('–', 'Coverage gap'), 'pending-requalification': ('', 'Pending requalification')} %}
+{% set verdicts = ('pass', 'warning', 'fail', 'insufficient-evidence', 'gap', 'pending-requalification') %}
 {% set originals = anchored_catalog | selectattr('original') | list | length if sdk_campaign else anchored_catalog | selectattr('original') | rejectattr('reference') | list | length %}
 {% set referenced = anchored_catalog | length - originals if sdk_campaign else anchored_catalog | selectattr('reference') | list | length %}
 {% set fixtures = anchored_catalog | sum(attribute='fixtures') %}
@@ -28,7 +28,7 @@
 {{ filters.filter_panel('catalog', anchored_catalog, anchored_families, 'anchored-catalog-search') }}
 <div class="n4c-legend" aria-label="How to read a card">
   <span><b>Δ</b> {{ 'mean difference against the archived reference' if is_landing and not sdk_campaign else 'mean difference on the named output' }}</span>
-  <span>{{ hourglass() }} reference time ÷ n4m time. CLI uses portable C++. n4a uses the binding in the same SDK.</span>
+  <span>{{ hourglass() }} reference time ÷ n4m time, shown once timings are validated</span>
   <span>{{ mode_icon('cli') }} <b>CLI</b> standalone runs</span>
   <span>{{ mode_icon('sdk') }} <b>n4a</b> {% if is_landing and not sdk_campaign %}archived {% endif %}nirs4all pipeline runs</span>
   <a href="{{ pathto('benchmarks/protocol') }}#how-to-read-the-tables">Protocol</a>
@@ -60,6 +60,7 @@
           <p id="verdict-summary-{{ uid }}">{{ method.verdict_summary | e }}</p>
           <form method="dialog">
             {% if method.study %}<a href="{{ method.study.url | e }}">{{ method.study.label | e }}</a>{% endif %}
+            {% if method.documented_difference %}<a href="{{ pathto('divergence-register') }}#{{ method.id | e }}">Reference problems</a>{% endif %}
             <a class="n4c-details-link" href="{{ details | e }}&amp;verdict={{ method.status }}">Run details</a>
             <button type="submit" class="n4c-reset" autofocus>Close</button>
           </form>
@@ -67,7 +68,7 @@
         {% endif %}
       </div>
     </header>
-    {% if method.status in ('pass-documented', 'insufficient-evidence') %}<p class="n4c-reason">
+    {% if method.status == 'insufficient-evidence' %}<p class="n4c-reason">
       {{ method.verdict_summary }}
       {% for entry in method.reference_discrepancy_ids or () %}<a href="{{ pathto('divergence-register') }}#{{ entry | e }}">{{ 'Discrepancy register' if loop.length == 1 else entry | e }}</a>{% endfor %}
     </p>{% endif %}
@@ -99,7 +100,7 @@
     {% else %}
     <p class="n4c-ident is-original"><span class="n4c-desc">Primary reference pending</span></p>
     {% endif %}
-    {% if sdk_campaign or is_landing or not method.original %}<div class="n4c-modes">
+    {% if ref %}<div class="n4c-modes">
     {% for key, label in (('cli', 'CLI'), ('sdk', 'n4a')) %}{% set score = method.scores[key] %}
       {% if score.pending %}<div class="n4c-mode is-empty"><span class="n4c-mode-label">{{ mode_icon(key) }}{{ label }}</span><span class="n4c-mode-none">{{ score.pending | e }}</span><small class="n4c-mode-metric">No verdict for this mode</small></div>{% else %}
       {% set score_link = (is_landing or sdk_campaign) and landing_catalog and (method.sdk_hosts or score.count or score.timed or score.operator_timed) %}
@@ -109,25 +110,8 @@
         <span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>{{ (score.relative_display or score.delta_display or '—') | e }}</b></span>
         {% if score.relative_metric or score.delta_output or score.metric %}<small class="n4c-mode-metric">{{ ([score.relative_metric, score.delta_output or (score.metric if sdk_campaign or not score.relative_metric else none)] | select | join(' · ')) | e }}</small>{% endif %}
         {% if score.relative_excluded %}<small class="n4c-mode-metric">{{ score.relative_excluded }} near-zero reference{{ 's' if score.relative_excluded != 1 else '' }}{% if score.relative_display %} excluded{% endif %}</small>{% endif %}
-        <span class="n4c-time">{{ hourglass() }}<span class="n4c-sr">Time ratio</span>
-          {% if key == 'sdk' and score.operator_speed_display %}
-            {% set pipeline_clocks = score.timed + score.reference_calls_only | default(0) %}
-            {{ score.operator_speed_display }}{% if score.operator_timed < pipeline_clocks %} · {{ score.operator_timed }}/{{ pipeline_clocks }} pairs{% endif %}
-          {% elif key == 'sdk' and score.speed_display %}
-            {{ score.speed_display }} pipeline
-          {% elif sdk_campaign and method.original and not ref %}{{ "Direct times" if key == "cli" else "5 SDK times" }} ↗
-          {% elif sdk_campaign and score.reference_calls_only and not score.speed_display %}Absolute times
-          {% elif sdk_campaign and key == 'cli' and not score.speed_display %}No paired clock
-          {% elif score.timing_note %}{{ score.timing_note }}
-          {% elif score.reference_calls_only and not score.speed_display %}Reference call timings
-          {% else %}{{ score.speed_display or '—' }}{% endif %}
-        </span>
-        {% if not is_landing and method.timing_review == 'historical' and score.count %}<small class="n4c-mode-metric">Timing review pending</small>{% endif %}
-        {% if score.timing_reference %}<small class="n4c-mode-metric">Timed against {{ score.timing_reference | e }}</small>{% endif %}
-        {% if key == 'sdk' and score.operator_speed_display %}
-          {% if score.speed_display %}<small class="n4c-mode-metric">{{ score.speed_display }} pipeline</small>
-          {% elif score.reference_calls_only %}<small class="n4c-mode-metric">Absolute pipeline times</small>{% endif %}
-        {% endif %}
+        {#- One compact ratio per mode, published only for validated clocks. -#}
+        <span class="n4c-time">{{ hourglass() }}<span class="n4c-sr">Time ratio</span> {{ (score.operator_speed_display if key == 'sdk' else none) or score.speed_display or '—' }}</span>
       </{{ mode_tag }}>
       {% if score_link %}<span hidden id="tip-{{ key }}-{{ uid }}">
         {% if sdk_campaign and not ref %}Open direct and in-n4a times for all SDKs. No external ratio is defined.

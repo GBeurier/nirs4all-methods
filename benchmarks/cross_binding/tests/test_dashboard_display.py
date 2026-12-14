@@ -146,6 +146,16 @@ def check_unified_filters(page, published, method_count):
     assert [label for label, _ in catalogue] == ["Family", "Verdict", "Reference"]
     # Only the sort order is a list box; every filter is a chip.
     expect(page.get_by_role("combobox")).to_have_count(1)
+    # Three published verdicts: a pass explained by a reference problem is a pass.
+    assert dict(catalogue)["Verdict"] == ["", "pass", "warning", "fail"]
+    expect(page.locator("body")).not_to_contain_text("witnessed discrepancy")
+    # No measurement is marked timing_valid yet, so every mode shows one dash.
+    ratios = page.locator("#method-comparison .n4c-time").all_text_contents()
+    assert ratios and {" ".join(value.split()) for value in ratios} == {"Time ratio —"}
+    # The nirs4all SDK and n4m are never shown as a reference, and original methods show none.
+    references = page.locator("#method-comparison .n4c-ident.is-ref").all_text_contents()
+    assert references and not any(re.search(r"nirs4all|\bn4m\b", value) for value in references)
+    expect(page.locator('#method-comparison article[data-reference="original"]:not(:has(.is-ref)) .n4c-modes')).to_have_count(0)
     cards = page.locator("#method-comparison article[data-algo]")
     verdicts = page.get_by_role("group", name="Verdict", exact=True)
     warnings = page.locator('#method-comparison article[data-verdict="warning"]').count()
@@ -169,7 +179,8 @@ def check_unified_filters(page, published, method_count):
     expect(reset).to_be_hidden()
     expect(cards.filter(visible=True)).to_have_count(method_count)
 
-    # Time ratios start from the largest; the direction toggles and persists in the URL.
+    # Time ratios start from the largest once valid timings are published;
+    # the direction toggles and persists in the URL.
     direction = page.get_by_role("group", name="Sort direction")
     ascending = direction.get_by_role("button", name="Ascending")
     descending = direction.get_by_role("button", name="Descending")

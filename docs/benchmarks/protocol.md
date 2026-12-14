@@ -66,32 +66,32 @@ For 38 profiles a secondary control supplies a descriptive comparison.
 
 ## How verdicts are assigned
 
+The site publishes three verdicts.
+
 - **Fail** follows any failed binding or build check, or any failed primary cell
   without an applicable independent witness. An explanatory link alone cannot qualify it.
-- **Insufficient evidence** applies below two scored clean primary fixtures,
-  including at least one realistic NIRS case. A fixture is counted by mode and input
-  digest. Clean means all scored primary fields pass or carry justified warnings.
-  Probe fixtures and measurement-only rows are excluded.
-- **Warning** takes precedence over a documented pass. VCA and lme4 retain bounded
+- **Warning** takes precedence over a pass. VCA and lme4 retain bounded
   optimizer warnings. A near-equal likelihood can hide different variance scores.
-- **Pass with witnessed discrepancy** requires the clean minimum and an explanation
-  for every failed primary cell. The register must match the reference, mode,
-  scenario, digest, metric and validation rule. A second published implementation
-  or a control of at least 50 significant digits must corroborate the native result
-  within budget. The failed cell and its delta remain visible.
-- **Pass** records successful qualification with the required coverage. Missing
-  required coverage is a **coverage gap**. Secondary differences never decide a verdict.
+- **Pass** requires at least two scored clean primary fixtures, including at least
+  one realistic NIRS case, and the required coverage. A fixture is counted by mode and
+  input digest. Clean means all scored primary fields pass or carry justified warnings.
+  Probe fixtures and measurement-only rows are excluded. A failed primary cell is
+  compatible with a pass only when a documented reference problem explains it and a
+  second published implementation or a control of at least 50 significant digits
+  corroborates the native result within budget. The cell and its delta stay visible
+  in the run details. Secondary differences never decide a verdict.
 
 The [verdict implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/method_verdict.py)
-gives 257 passes, 10 passes with witnessed discrepancy and two warnings. The
-<a href="../divergence-register.html">reference problems</a> include 63 documented
-primary cells and 307 secondary discrepancies, including 21 witnessed secondary cells.
+gives 267 passes and two warnings. The
+<a href="../divergence-register.html">reference problems</a> explain where published
+implementations differ from their papers.
 
 (how-to-read-the-tables)=
 ## Read the results
 
-A card uses the declared headline primary or a labelled secondary control when
-there is no primary. Δ is the mean for the named output and metric. Relative RMS
+A card shows a reference only when an independent published implementation exists.
+Original methods, and comparisons with n4m or the nirs4all SDK itself, show no
+reference, difference or timing. Δ is the mean for the named output and metric. Relative RMS
 is RMS of the difference divided by reference RMS. Mismatch fractions count
 disagreeing entries. The display uses fractions, so 0.01 means 1 percent.
 Near-zero references with undefined relative error are excluded from that mean.
@@ -107,20 +107,9 @@ raw result and links to the run details.
 ### What the clocks measure
 
 Card ratios are geometric means of reference time divided by n4m time on matched
-pairs for the displayed reference. The CLI receipts contain 1,027 pairs
-across 248 methods. The 775 adapter pairs use one warm-up and five timed
-observations with the same fixture and both output hashes verified.
-Adapter clocks include costs such as conversion, process startup or
-output capture where the route requires them. The other clocks use the
-specialized measurement routes recorded in each receipt. Nine of those
-show absolute calls only because of pair-confusion overhead in adjusted
-Rand or per-spectrum pandas work in splice correction. The separate
-adapter ratios for these methods include those costs.
-
-The conditional SHAP secondary uses stochastic estimates. Its repeated
-outputs changed, so it has no matched CLI timing. The interventional
-primary supplies the card ratio. A dash on a card means that no qualified
-comparator is available.
+pairs for the displayed reference. A timing is published only when its measurement
+is marked valid. The clocks are being remeasured, so every timing currently shows
+a dash.
 
 SDK operator and pipeline clocks are single paired observations. Operator time can
 include conversion, loading, setup or calibration. Pipeline time can also include

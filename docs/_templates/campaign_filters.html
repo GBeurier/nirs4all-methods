@@ -1,7 +1,8 @@
 {#- Shared filters of the catalogue and the matrix: same controls, order, labels and URL state. -#}
-{% set verdict_labels = {'pass': 'Pass', 'pass-documented': 'Pass with witnessed discrepancy', 'insufficient-evidence': 'Insufficient evidence', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'pending-requalification': 'Pending requalification'} %}
-{% set verdict_marks = {'pass': '✓', 'pass-documented': '✓', 'insufficient-evidence': '–', 'warning': '!', 'fail': '×', 'gap': '–', 'pending-requalification': '…'} %}
-{% set verdict_order = ('pass', 'pass-documented', 'insufficient-evidence', 'warning', 'fail', 'gap', 'pending-requalification') %}
+{% set verdict_labels = {'pass': 'Pass', 'insufficient-evidence': 'Insufficient evidence', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'pending-requalification': 'Pending requalification'} %}
+{% set verdict_marks = {'pass': '✓', 'insufficient-evidence': '–', 'warning': '!', 'fail': '×', 'gap': '–', 'pending-requalification': '…'} %}
+{#- Three published verdicts; other states only appear while a method has one. -#}
+{% set verdict_order = ('pass', 'warning', 'fail', 'insufficient-evidence', 'gap', 'pending-requalification') %}
 
 {% macro reference_kind(method) -%}
 {{ 'external' if method.reference and not (sdk_campaign and method.original) else ('original' if method.original else 'pending') }}
@@ -62,7 +63,7 @@ data-name="{{ method.name | lower | e }}" data-family="{{ method.family | e }}" 
   {% endcall %}
   {% call row(prefix, 'verdict', 'Verdict') %}
   {{ chip('', 'All verdicts', cards | length, pressed=true) }}
-  {% for key in verdict_order %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}{{ chip(key, verdict_labels[key], count, mark=verdict_marks[key], kind=key) }}{% endif %}{% endfor %}
+  {% for key in verdict_order %}{% set count = statuses | select('equalto', key) | list | length %}{% if count or key in ('pass', 'warning', 'fail') %}{{ chip(key, verdict_labels[key], count, mark=verdict_marks[key], kind=key) }}{% endif %}{% endfor %}
   {% endcall %}
   {% call row(prefix, 'reference', 'Reference') %}
   {{ chip('', 'Any reference', cards | length, pressed=true) }}

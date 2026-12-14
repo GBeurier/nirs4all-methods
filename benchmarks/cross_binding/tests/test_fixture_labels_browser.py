@@ -64,13 +64,12 @@ def test_catalogue_scores_open_run_charts_and_tables(browser, published):
             ["Catalogue", "Matrix", "Reference problems", "Protocol", "Documentation"]
         )
         page.get_by_label("Sort", exact=True).select_option("speed-cli")
-        # Paired timings are sparse and the first family can have only one.
+        # Only timings marked valid are published and sorted; cards without one keep their place.
         families = page.locator(".n4c-family").evaluate_all(
             """sections => sections.map(section =>
                 [...section.querySelectorAll('article[data-speed-cli]:not([data-speed-cli=""])')]
                     .map(card => Number(card.dataset.speedCli)))"""
         )
-        assert any(len(ratios) > 1 for ratios in families)
         for ratios in families:
             assert ratios == sorted(ratios, reverse=True)
         page.get_by_role("searchbox", name="Search methods").fill("preprocessing.scatter.snv")

@@ -13,7 +13,7 @@ from statistics import geometric_mean, mean
 from urllib.parse import urlencode
 
 from comparison_inventory import BINDING_VALIDATION_ROUTES
-from sdk_campaign import SDK_NAMES, sdk_clocks
+from sdk_campaign import SDK_NAMES, sdk_clocks, self_reference
 
 from benchmarks.cross_binding import fixture_domain, method_verdict, reference_model
 from benchmarks.cross_binding.campaign_binding_matrix import MATRIX_SCHEMA
@@ -709,9 +709,13 @@ def _check_timing_reference(identifier, key, pair, timing):
 
 
 def _retired_timing_operands(cases):
+    """Operands whose clocks are not published: retired controls and nirs4all SDK runs."""
     return {
         (case["scenario"], case["fixture_sha256"], run_id)
         for case in cases for run_id in case.get("retired_reference_operands", ())
+    } | {
+        (case["scenario"], case["fixture_sha256"], run["id"])
+        for case in cases for run in case["runs"] if _self_run(run)
     }
 
 
@@ -901,6 +905,17 @@ PRIMARY_BASIS = {
 }
 
 
+def _self_run(run):
+    return run.get("role") == "reference" and self_reference(run.get("reference_id"), str(run.get("implementation") or ""))
+
+
+def timed(item, *keys):
+    """A copy without its clocks unless the measurement marks them valid (``timing_valid``)."""
+    if item.get("timing_valid") is True:
+        return item
+    return {**item, **{key: None for key in keys if key in item}}
+
+
 def reference_summary(identifier, canonical, versions, rows, cases):
     """The primary reference and every declared or measured secondary reference of one method."""
     declared = reference_model.declaration(identifier)
@@ -929,7 +944,7 @@ def reference_summary(identifier, canonical, versions, rows, cases):
          "evidence": "campaign", "draws": "deterministic"}
         for key, run in executed.items()
     )]:
-        if item["id"] in seen:
+        if item["id"] in seen or self_reference(item["id"], item["implementation"]):
             continue
         seen.add(item["id"])
         run = executed.get(item["id"])
@@ -1044,8 +1059,12 @@ def _measurement_line(row):
         (row["right"], row["left"]) if row["relation"] == "primary" else (row["left"], row["right"])
     )
     delta = f"Δ {_number(row['delta'])}" if row["delta"] is not None else "Δ unavailable"
-    timing = f"Recorded run clocks {_milliseconds(implementation['elapsed_ms'])} and C++ {_milliseconds(anchor['elapsed_ms'])}"
-    return f"{row['fixture']} · {row['metric']} {delta} · {timing} · {row['verdict']}"
+    clocks = tuple(timed(run, "elapsed_ms")["elapsed_ms"] for run in (implementation, anchor))
+    timing = (
+        f" · Recorded run clocks {_milliseconds(clocks[0])} and C++ {_milliseconds(clocks[1])}"
+        if None not in clocks else ""
+    )
+    return f"{row['fixture']} · {row['metric']} {delta}{timing} · {row['verdict']}"
 
 
 TOOLTIP_LINES = 14
@@ -1086,7 +1105,9 @@ def _matrix_cells(rows, cases):
                 "description": "\n".join(filter(None, (primary.get("description"), message))),
             }
         descriptions = [
-            f"{case['scenario']} · portable C++ {_milliseconds(run['elapsed_ms'])}"
+            f"{case['scenario']} · portable C++" + (
+                f" {_milliseconds(run['elapsed_ms'])}" if run.get("timing_valid") is True else " run recorded"
+            )
             for case in cases
             for run in case["runs"]
             if run["role"] == "native" and run["mode"] == mode
@@ -1251,7 +1272,9 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
         )
         rows, unpaired, pairs = [], [], []
         for case in cases:
-            runs = {run["id"]: run for run in case["runs"]}
+            # The nirs4all SDK is not a reference of its own methods; its runs are not shown.
+            # Clocks are published only when the measurement marks them valid.
+            runs = {run["id"]: run for run in case["runs"] if not _self_run(run)}
             compared = {
                 edge[operand]
                 for edge in case["comparisons"]
@@ -1268,7 +1291,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
                 if run["id"] not in compared
             )
             for edge in case["comparisons"]:
-                if edge["mode"] in pending:
+                if edge["mode"] in pending or not {edge["left"], edge["right"]} <= runs.keys():
                     continue
                 left, right = (runs[edge[key]] for key in ("left", "right"))
                 row = {
@@ -1302,13 +1325,16 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
         if cohort:
             # One declared identity per card, even for multiple primary profiles.
             # A secondary-only comparison is descriptive and never decides the verdict.
-            comparators = cohort[identifier]["comparators"]
+            comparators = [ref for ref in cohort[identifier]["comparators"] if not self_reference(ref["reference_id"])]
             candidates = [ref for ref in comparators if ref["cli_scored"] and ref["sdk_scored"]]
             primary_id = (declared["primary"] or {}).get("id")
             headline = next((ref for ref in candidates if ref["reference_id"] == primary_id),
                             candidates[0] if candidates else None)
             cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings, cases=cases, include_secondary=True)
-            sdk_pairs = sdk_clocks(cases, comparators)
+            sdk_pairs = [
+                pair for pair in sdk_clocks(cases, cohort[identifier]["comparators"])
+                if not self_reference(pair.get("reference_id"))
+            ]
             score_rows = []
             canonical = None
             if headline:
@@ -1352,6 +1378,9 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             sdk_pairs, cli_pairs = [], {}
         if "sdk" in pending:
             sdk_pairs = []
+        # Only clocks the measurement marks valid are published; the others show as "—".
+        sdk_pairs = [pair for pair in sdk_pairs if pair.get("timing_valid") is True]
+        cli_pairs = {key: pair for key, pair in cli_pairs.items() if pair.get("timing_valid") is True}
         headline_clocks = sdk_pairs
         cli_clocks = cli_pairs.values()
         if cohort:
@@ -1388,15 +1417,6 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             qualification.get("category") == "original" or declared.get("no_reference") is not None
         )
         original_reason = (qualification.get("reason") or declared.get("no_reference")) if original else None
-        if not (modes["sdk"]["timed"] or modes["sdk"].get("operator_timed")):
-            if modes["sdk"].get("reference_calls_only"):
-                modes["sdk"]["timing_note"] = "Absolute times only"
-            elif original:
-                modes["sdk"]["timing_note"] = "No independent reference"
-            elif any(record["mode"] == "sdk" for record in review_gaps.get(identifier, ())):
-                modes["sdk"]["timing_note"] = "No comparable timing"
-            else:
-                modes["sdk"]["timing_note"] = "Timing not recorded"
         gaps = [
             {"fixture": case["scenario"], **gap}
             for case in cases
@@ -1498,10 +1518,10 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
         if discrepancy_ids:
             card["reference_discrepancy_ids"] = discrepancy_ids
             if status == method_verdict.PASS_DOCUMENTED:
+                count = evidence["documented_fixtures"]
                 card["verdict_summary"] = (
-                    f"Pass on {evidence['scored_fixtures']} clean fixtures; "
-                    f"{evidence['documented_fixtures']} fixtures fail against the primary with a "
-                    "documented reference discrepancy and an independent witness"
+                    f"Pass. The reference differs on {count} fixture{'s' if count != 1 else ''} "
+                    "for a documented reason that an independent check confirms."
                 )
         catalog.append(card)
         if not cohort and len(counts) > 1 and canonical is None:
@@ -1550,9 +1570,16 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
                 fixture_settings[name] = {"native": native, "references": parameters}
         details[identifier] = {
             "method": card,
-            **({**cohort[identifier], "reference_pairs": pairs} if cohort else {}),
-            "rows": rows,
-            "unpaired": [run for run in unpaired if run["mode"] not in pending],
+            **({
+                **cohort[identifier],
+                "hosts": [timed(host, "cli_ns", "n4a_ns") for host in cohort[identifier]["hosts"]],
+                "comparators": comparators,
+                "reference_pairs": pairs,
+            } if cohort else {}),
+            # Run clocks are published only when the measurement marks them valid.
+            "rows": [{**row, "left": timed(row["left"], "elapsed_ms"), "right": timed(row["right"], "elapsed_ms")}
+                     for row in rows],
+            "unpaired": [timed(run, "elapsed_ms") for run in unpaired if run["mode"] not in pending],
             "reference_agreement": reference_agreement(rows, pairs, card["references"]),
             "reference_results": reference_results(rows, pairs),
             **(
@@ -1593,6 +1620,14 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
     return catalog, details
 
 
+def present_verdicts(cards):
+    """Publish three verdicts: a pass explained by a documented reference difference shows as a pass."""
+    for card in cards:
+        if card["status"] == method_verdict.PASS_DOCUMENTED:
+            card["status"] = "pass"
+            card["documented_difference"] = True
+
+
 def publish_details(out, details, *, directory_name="anchored-campaign"):
     directory = out / directory_name
     directory.mkdir(exist_ok=True)
@@ -1604,7 +1639,6 @@ def publish_details(out, details, *, directory_name="anchored-campaign"):
 
 STATUS_BADGES = {
     "pass": ("✓", "Pass"),
-    method_verdict.PASS_DOCUMENTED: ("✓", "Pass with witnessed discrepancy"),
     method_verdict.INSUFFICIENT: ("–", "Insufficient evidence"),
     "warning": ("!", "Warning"),
     "fail": ("×", "Fail"),
@@ -1617,6 +1651,12 @@ HOURGLASS = (
     '<path d="M3.5 1.5h9M3.5 14.5h9M4.5 1.5c0 3.5 3.5 4.5 3.5 6.5S4.5 11 4.5 14.5M11.5 1.5c0 3.5-3.5 4.5-3.5 6.5'
     's3.5 3 3.5 6.5"/></svg>'
 )
+
+
+def time_display(score, mode):
+    """One compact time ratio per mode, or "—" when no validated clock exists."""
+    value = (score.get("operator_speed_display") if mode == "sdk" else None) or score.get("speed_display")
+    return value or "—"
 
 
 def campaign_summary(card, prefix="../"):
@@ -1640,6 +1680,8 @@ def campaign_summary(card, prefix="../"):
     modes = []
     for key, mode in (("cli", "CLI"), ("sdk", "n4a")):
         score = card["scores"][key]
+        if not reference:
+            break
         if score.get("pending"):
             modes.append(
                 f'<tr><th scope="row">{mode}</th><td class="n4c-doc-delta" colspan="2">'
@@ -1647,29 +1689,14 @@ def campaign_summary(card, prefix="../"):
             )
             continue
         delta = f'<b>{escape(score["delta_display"])}</b>' if score["delta_display"] is not None else "<b>—</b>"
-        speed = escape(score["speed_display"] or score.get("timing_note") or "—")
-        if score["delta_display"] is not None:
-            note = f'{escape(score["metric"])} · {score["count"]} fixture{"s" if score["count"] != 1 else ""}'
-        elif card["original"]:
-            note = "No external reference, so no delta"
-        else:
-            note = "No common metric for a mean delta" if score["count"] else "No reference comparison"
-        inside = ""
-        if key == "sdk":
-            if operator := score.get("operator_speed_display"):
-                if score["speed_display"]:
-                    inside = f"<small>{speed} pipeline</small>"
-                elif score.get("reference_calls_only"):
-                    inside = "<small>Absolute pipeline times</small>"
-                speed = escape(operator)
-                pipeline_clocks = score["timed"] + score.get("reference_calls_only", 0)
-                if score["operator_timed"] < pipeline_clocks:
-                    speed += f' · {score["operator_timed"]}/{pipeline_clocks} pairs'
-            elif score["speed_display"]:
-                speed += " pipeline"
+        note = (
+            f'{escape(score["metric"])} · {score["count"]} fixture{"s" if score["count"] != 1 else ""}'
+            if score["delta_display"] is not None
+            else "No common metric for a mean delta" if score["count"] else "No reference comparison"
+        )
         modes.append(
             f'<tr><th scope="row">{mode}</th><td class="n4c-doc-delta">{delta}<small>{note}</small></td>'
-            f'<td class="n4c-doc-delta"><span class="n4c-doc-time">{HOURGLASS} {speed}</span>{inside}</td></tr>'
+            f'<td class="n4c-doc-delta"><span class="n4c-doc-time">{HOURGLASS} {escape(time_display(score, key))}</span></td></tr>'
         )
     if reference:
         meaning = (
@@ -1677,10 +1704,8 @@ def campaign_summary(card, prefix="../"):
             "the verdict. Bindings and build variants are validated against portable C++. Secondary references are "
             "measured against portable C++ and against each other and never change the verdict. "
             "Δ is the arithmetic mean difference between portable n4m C++ and the primary reference, separately for "
-            "CLI and n4a. The CLI time ratio compares the reference with portable C++. The n4a time ratio "
-            "compares the reference with the n4m binding in the same SDK. The main ratio measures the method "
-            "within those runs when that timing is available. The pipeline ratio covers the full runs. Above 1×, "
-            "n4m took less time."
+            "CLI and n4a. The time ratio divides the reference time by the n4m time; above 1×, n4m took less time. "
+            "Timings are shown only once they are validated."
         )
     else:
         meaning = escape(card.get("original_reason") or "No published reference comparison is recorded.")
@@ -1702,6 +1727,11 @@ def campaign_summary(card, prefix="../"):
     details = escape(prefix + card["details"], quote=True)
     matrix = escape(f"{prefix}validation.html#{card['id']}", quote=True)
     notes = "".join(f"<li>{escape(note)}</li>" for note in card.get("notes", ()))
+    if card.get("documented_difference"):
+        notes += (
+            f'<li>{escape(card.get("verdict_summary", ""))} '
+            f'<a href="{escape(prefix, quote=True)}divergence-register.html#{escape(card["id"], quote=True)}">Reference problems</a></li>'
+        )
     if study := card.get("study"):
         notes += f'<li><a href="{escape(prefix + study["url"], quote=True)}">{escape(study["label"])}</a></li>'
     return (
@@ -1710,9 +1740,12 @@ def campaign_summary(card, prefix="../"):
         f'<span class="n4c-doc-badge is-{card["status"]}"><span aria-hidden="true">{mark}</span> '
         f'{label}</span> '
         f'{against}</summary><div class="n4c-doc-body">'
-        '<table class="n4c-doc-modes" aria-label="Reference comparison summary"><thead><tr>'
-        '<th scope="col">Mode</th><th scope="col">Mean delta</th><th scope="col">Time ratio</th>'
-        f'</tr></thead><tbody>{"".join(modes)}</tbody></table><p class="n4c-doc-meaning">{meaning}</p>{secondary_html}'
+        + (
+            '<table class="n4c-doc-modes" aria-label="Reference comparison summary"><thead><tr>'
+            '<th scope="col">Mode</th><th scope="col">Mean delta</th><th scope="col">Time ratio</th>'
+            f'</tr></thead><tbody>{"".join(modes)}</tbody></table>' if modes else ""
+        )
+        + f'<p class="n4c-doc-meaning">{meaning}</p>{secondary_html}'
         + (f'<ul class="n4c-doc-notes">{notes}</ul>' if notes else "")
         + f'<p><a href="{details}">Run details</a> · <a href="{matrix}">Matrix row</a></p></div></details>'
     )

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from markdown_it import MarkdownIt
 from method_article import article, parameter_notes, parameter_table
+from sdk_campaign import self_reference
 
 REPO = Path(__file__).resolve().parents[2]
 SOURCE = "https://github.com/GBeurier/nirs4all-methods/blob/main/"
@@ -94,6 +95,8 @@ def _implementation_references(
     primaries = ([primary] if primary else []) + declaration.get("additional_primaries", [])
     for item in primaries + declaration.get("secondaries", []):
         name = item["implementation"]
+        if self_reference(item["id"], name):
+            continue
         status = (
             item["basis"].replace("-", " ").capitalize()
             if item in primaries
@@ -123,6 +126,8 @@ def _implementation_references(
         if isinstance(references, str):
             references = [references]
         for ref in references:
+            if self_reference(ref if isinstance(ref, str) else ref["library"]):
+                continue
             if isinstance(ref, str):
                 lines.append(f"- {ref}")
                 continue
@@ -258,6 +263,16 @@ def _api_additions(method: dict) -> str:
     return "\n".join(lines)
 
 
+# The nirs4all SDK is never an independent reference: drop its secondary
+# bullets and the catalogue sentences that name it as one.
+_SELF_SECONDARY = re.compile(r"^- Secondary: nirs4all\b.*\n(?:  .*\n)*", re.MULTILINE)
+_SELF_SENTENCE = re.compile(r"(?:(?<=\. )|^)(?:(?!\. )[^\n])*?\bnirs4all \d+(?:\.\d+)+\b[^\n]*?\.(?: |$)", re.MULTILINE)
+
+
+def _without_self_references(text: str) -> str:
+    return _SELF_SENTENCE.sub("", _SELF_SECONDARY.sub("", text)).strip()
+
+
 def layout_method(
     source: str, entry: dict, method: dict, declaration: dict, divergences: list[dict]
 ) -> tuple[str, list[str]]:
@@ -302,8 +317,10 @@ def layout_method(
             "### Registry comparison profiles\n\n**Registry parity references**"
             + registry
         )
-    qualification = sections.pop("Qualification", "")
-    catalog_note = method.get("notes", "") or sections.get("Catalog note", "")
+    qualification = _without_self_references(sections.pop("Qualification", "") + "\n")
+    catalog_note = _without_self_references(
+        method.get("notes", "") or sections.get("Catalog note", "")
+    )
     sections.pop("Catalog note", None)
     if catalog_note.startswith("Auto-discovered"):
         catalog_note = ""
