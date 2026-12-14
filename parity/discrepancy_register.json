@@ -718,11 +718,12 @@
    "paper_rule": "The native default uses its declared boundary mode and divides the median absolute finest coefficients by 0.6745.",
    "implemented_rule": "scikit-image uses symmetric extension, excludes zero coefficients and divides by the exact normal upper quartile before applying the universal threshold.",
    "native_compatibility": {
-    "profile": "skimage",
+    "preset": "skimage",
     "level": 2,
     "threshold_mode": "soft"
    },
    "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "The measured domain uses soft thresholding. PyWavelets keeps exact hard-threshold ties, whereas Methods sets them to zero.",
    "magnitude": "12/12 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 7.10543e-15 and relative 5.44398e-16.",
    "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.wavelets.wavelet_denoise --implementation skimage.restoration.denoise_wavelet --output report.jsonl"
   },
@@ -6193,7 +6194,7 @@
    "implemented_rule": "_sigma_est_dwt takes the median of an empty set of nonzero coefficients, returns NaN and the soft threshold turns the row into NaN.",
    "native_compatibility": null,
    "compatibility_status": "package-defect-not-reproduced",
-   "compatibility_requirement": "profile=skimage keeps the nonzero-coefficient estimate; with no nonzero finest detail it uses sigma = 0 and leaves the coefficients unchanged, as the default estimator does.",
+   "compatibility_requirement": "preset=skimage keeps the nonzero-coefficient estimate; with no nonzero finest detail it uses sigma = 0 and leaves the coefficients unchanged, as the default estimator does.",
    "magnitude": "On a 4 x 48 probe with one constant row (haar, level 2, soft), stock skimage returns 48 NaN on that row; Methods returns the row unchanged. All finite cells agree within 4.4e-16, and the db4 probe agrees on every cell.",
    "reproduction": "bindings/python/tests/test_numeric_defect_regressions.py::test_package_profiles_stay_finite_on_degenerate_rows; reference call benchmarks.cross_binding.s17a_published.skimage_reference on a constant row."
   },

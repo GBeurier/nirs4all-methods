@@ -714,14 +714,10 @@ std::unique_ptr<Adapter> make_tr_wavelet_denoise(const MethodSpec&) {
              const auto threshold = static_cast<n4m_pp_wavelet_threshold_mode_t>(
                  p.get_int("threshold_mode"));
              const auto level = i32(p.get_int("level"));
-             if (p.get_int("profile") == 1) {
-                 if (level < 1) return N4M_ERR_INVALID_ARGUMENT;
-                 *h = n4m_pp_wavelet_denoise_state_new_skimage(family, level, threshold);
-             } else {
-                 *h = n4m_pp_wavelet_denoise_state_new(
-                     family, static_cast<n4m_wavelet_mode_t>(p.get_int("mode")), level, threshold,
-                     static_cast<n4m_pp_wavelet_noise_estimator_t>(p.get_int("noise_estimator")));
-             }
+             *h = n4m_pp_wavelet_denoise_state_new_ex(
+                 family, level, threshold, static_cast<n4m_wavelet_mode_t>(p.get_int("mode")),
+                 static_cast<n4m_pp_wavelet_noise_estimator_t>(p.get_int("noise_estimator")),
+                 p.get_double("mad_divisor"), p.get_bool("exclude_zero_details"));
              return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
          [](const n4m_pp_wavelet_denoise_state_t* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {

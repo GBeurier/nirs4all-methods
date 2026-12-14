@@ -461,7 +461,7 @@ n4m_robust_direct_standardization(fit_intercept = TRUE, ridge = 0.0, trim_quanti
 n4m_slope_bias()
 n4m_haar()
 n4m_wavelet(family = "haar", mode = "periodization")
-n4m_wavelet_denoise(family = "db4", mode = "periodization", level = 3L, threshold_mode = "soft", noise_estimator = "median", profile = "native")
+n4m_wavelet_denoise(family = "db4", mode = "periodization", level = 3L, threshold_mode = "soft", noise_estimator = "median", mad_divisor = 0.6745, exclude_zero_details = FALSE, preset = "none")
 n4m_wavelet_features(family = "haar", mode = "periodization", max_level = 3L, entropy = "energy")
 n4m_wavelet_pca(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0)
 n4m_wavelet_svd(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0)
@@ -639,6 +639,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{epochs}{Native parameter (int); defaults come from the n4m manifest.}
 \item{eps}{Native parameter (double); defaults come from the n4m manifest.}
 \item{epsilon}{Native parameter (double); defaults come from the n4m manifest.}
+\item{exclude_zero_details}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{extrapolate}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{family}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{fast}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -712,6 +713,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{lv_rule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{m_max}{Native parameter (int); defaults come from the n4m manifest.}
 \item{m_min}{Native parameter (int); defaults come from the n4m manifest.}
+\item{mad_divisor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{mask_initial_peaks}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{max_arrangements}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_components}{Native parameter (int); defaults come from the n4m manifest.}

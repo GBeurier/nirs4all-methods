@@ -6933,8 +6933,12 @@ export interface WaveletDenoiseParams {
     threshold_mode?: "soft" | "hard";
     /** Default "median". */
     noise_estimator?: "median" | "std";
-    /** Default "native". */
-    profile?: "native" | "skimage";
+    /** Default 0.6745. */
+    mad_divisor?: number;
+    /** Default false. */
+    exclude_zero_details?: boolean;
+    /** Default "none". */
+    preset?: "none" | "skimage";
 }
 
 /** Native `preprocessing.wavelets.wavelet_denoise` (transformer). */
@@ -6946,7 +6950,9 @@ export class WaveletDenoise extends NativeEstimator implements Transformer {
         level: "int",
         threshold_mode: "enum",
         noise_estimator: "enum",
-        profile: "enum",
+        mad_divisor: "double",
+        exclude_zero_details: "bool",
+        preset: "enum",
     } as const;
 
     constructor(params: WaveletDenoiseParams = {}) {

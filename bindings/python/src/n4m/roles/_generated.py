@@ -6004,7 +6004,9 @@ class WaveletDenoise(NativeTransformer):
         "level": "int",
         "threshold_mode": "enum",
         "noise_estimator": "enum",
-        "profile": "enum",
+        "mad_divisor": "double",
+        "exclude_zero_details": "bool",
+        "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "family": (
@@ -6026,8 +6028,8 @@ class WaveletDenoise(NativeTransformer):
             "median",
             "std",
         ),
-        "profile": (
-            "native",
+        "preset": (
+            "none",
             "skimage",
         ),
     }
@@ -6040,14 +6042,18 @@ class WaveletDenoise(NativeTransformer):
         level=3,
         threshold_mode="soft",
         noise_estimator="median",
-        profile="native",
+        mad_divisor=0.6745,
+        exclude_zero_details=False,
+        preset="none",
     ) -> None:
         self.family = family
         self.mode = mode
         self.level = level
         self.threshold_mode = threshold_mode
         self.noise_estimator = noise_estimator
-        self.profile = profile
+        self.mad_divisor = mad_divisor
+        self.exclude_zero_details = exclude_zero_details
+        self.preset = preset
 
 
 class WaveletFeatures(NativeTransformer):

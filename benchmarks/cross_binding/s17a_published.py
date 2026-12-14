@@ -562,7 +562,7 @@ def spectral_profiles() -> Iterator[Profile]:
                 )
         for family in ("haar", "db4", "sym4", "coif1"):
             params = {
-                "profile": "skimage",
+                "preset": "skimage",
                 "family": family,
                 "level": 2,
                 "threshold_mode": "soft",

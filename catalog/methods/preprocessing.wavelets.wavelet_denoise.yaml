@@ -68,9 +68,6 @@ estimator:
       choices: "[haar, db4, sym4, coif1]"
       default: "db4"
     - name: "mode"
-      active_when:
-        parameter: "profile"
-        values: "[native]"
       type: "enum"
       choices: "[periodization, symmetric, zero]"
       default: "periodization"
@@ -83,17 +80,29 @@ estimator:
       choices: "[soft, hard]"
       default: "soft"
     - name: "noise_estimator"
-      active_when:
-        parameter: "profile"
-        values: "[native]"
       type: "enum"
       choices: "[median, std]"
       default: "median"
-    - name: "profile"
-      type: "enum"
-      choices: "[native, skimage]"
-      default: "native"
+    - name: "mad_divisor"
+      active_when:
+        parameter: "noise_estimator"
+        values: "[median]"
+      type: "double"
+      default: 0.6745
+      min: 1e-300
       elided: true
+    - name: "exclude_zero_details"
+      active_when:
+        parameter: "noise_estimator"
+        values: "[median]"
+      type: "bool"
+      default: false
+      elided: true
+  presets:
+    - id: "skimage"
+      reference: "scikit-image 0.25.2 denoise_wavelet (VisuShrink, symmetric extension)"
+      fixed: "[mode=symmetric, mad_divisor=0.6744897501960817, exclude_zero_details=true]"
+      defaults: "[]"
 fq_name: "n4m.transform.wavelet.wavelet_denoise"
 leaf: "wavelet_denoise"
 legacy_ids:

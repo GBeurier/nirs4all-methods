@@ -2180,16 +2180,22 @@ const std::int64_t kDefault_preprocessing_wavelets_wavelet_denoise_threshold_mod
 const char* const kChoices_preprocessing_wavelets_wavelet_denoise_threshold_mode[] = {"soft", "hard"};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_denoise_noise_estimator[] = {0};
 const char* const kChoices_preprocessing_wavelets_wavelet_denoise_noise_estimator[] = {"median", "std"};
-const std::int64_t kDefault_preprocessing_wavelets_wavelet_denoise_profile[] = {0};
-const char* const kChoices_preprocessing_wavelets_wavelet_denoise_profile[] = {"native", "skimage"};
+const double kDefault_preprocessing_wavelets_wavelet_denoise_mad_divisor[] = {0.6745};
+const std::int64_t kDefault_preprocessing_wavelets_wavelet_denoise_exclude_zero_details[] = {0};
+const std::int64_t kDefault_preprocessing_wavelets_wavelet_denoise_preset[] = {0};
+const char* const kChoices_preprocessing_wavelets_wavelet_denoise_preset[] = {"none", "skimage"};
 const ParamSpec kParams_preprocessing_wavelets_wavelet_denoise[] = {
     {"family", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_family, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_family, 4, false, false},
-    {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_mode, 3, false, false, false, 5, UINT64_C(1)},
+    {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_mode, 3, false, false},
     {"level", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_wavelets_wavelet_denoise_level, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"threshold_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_threshold_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_threshold_mode, 2, false, false},
-    {"noise_estimator", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_noise_estimator, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_noise_estimator, 2, false, false, false, 5, UINT64_C(1)},
-    {"profile", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_profile, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_profile, 2, false, false, true},
+    {"noise_estimator", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_noise_estimator, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_noise_estimator, 2, false, false},
+    {"mad_divisor", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_wavelets_wavelet_denoise_mad_divisor, 1, 1e-300, kNaN, nullptr, 0, false, false, true, 4, UINT64_C(1)},
+    {"exclude_zero_details", N4M_METHOD_PARAM_BOOL, true, kDefault_preprocessing_wavelets_wavelet_denoise_exclude_zero_details, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false, true, 4, UINT64_C(1)},
+    {"preset", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_preset, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_preset, 2, false, false, true},
 };
+const PresetValue kPresetValues_preprocessing_wavelets_wavelet_denoise_0[] = {{1, INT64_C(1), 0.0, true}, {5, INT64_C(0), 0.6744897501960817, true}, {6, INT64_C(1), 0.0, true}};
+const PresetSpec kPresets_preprocessing_wavelets_wavelet_denoise[] = {{"skimage", "scikit-image 0.25.2 denoise_wavelet (VisuShrink, symmetric extension)", kPresetValues_preprocessing_wavelets_wavelet_denoise_0, 3}};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_features_family[] = {0};
 const char* const kChoices_preprocessing_wavelets_wavelet_features_family[] = {"haar", "db4", "sym4", "coif1"};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_features_mode[] = {0};
@@ -3077,7 +3083,7 @@ const MethodSpec kMethods[] = {
     {"preprocessing.transfer.slope_bias", "n4m.domain_adaptation.standardization.slope_bias", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, nullptr, 0, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "coef", &make_tr_slope_bias, nullptr},
     {"preprocessing.wavelets.haar", "n4m.transform.wavelet.haar", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, nullptr, 0, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_haar, nullptr},
     {"preprocessing.wavelets.wavelet", "n4m.transform.wavelet.wavelet", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_wavelets_wavelet, 2, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_wavelet, nullptr},
-    {"preprocessing.wavelets.wavelet_denoise", "n4m.transform.wavelet.wavelet_denoise", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_wavelets_wavelet_denoise, 6, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_wavelet_denoise, nullptr},
+    {"preprocessing.wavelets.wavelet_denoise", "n4m.transform.wavelet.wavelet_denoise", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_wavelets_wavelet_denoise, 8, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_wavelet_denoise, nullptr, nullptr, 0, nullptr, kPresets_preprocessing_wavelets_wavelet_denoise, 1, 7},
     {"preprocessing.wavelets.wavelet_features", "n4m.transform.wavelet.wavelet_features", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_wavelets_wavelet_features, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "width", &make_tr_wavelet_features, nullptr},
     {"preprocessing.wavelets.wavelet_pca", "n4m.transform.wavelet.wavelet_pca", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_wavelets_wavelet_pca, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "components", &make_tr_wavelet_pca, nullptr},
     {"preprocessing.wavelets.wavelet_svd", "n4m.transform.wavelet.wavelet_svd", N4M_METHOD_ESTIMATOR, N4M_ROLE_TRANSFORMER, kParams_preprocessing_wavelets_wavelet_svd, 4, {N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "components", &make_tr_wavelet_svd, nullptr},

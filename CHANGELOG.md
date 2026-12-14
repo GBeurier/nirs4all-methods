@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- `preprocessing.wavelets.wavelet_denoise` replaces `profile` with
+  `mad_divisor` and `exclude_zero_details`. With symmetric extension,
+  `preset="skimage"` reproduces the former soft-threshold fixtures bit
+  for bit. Level zero copies the input and hard thresholding now
+  discards exact ties for every configuration.
+
 - `preprocessing.scatter.robust_snv`: `profile` is replaced by `zero_spread`,
   `nan_policy` and `nonfinite_output`; `preset="mioxpektron"` reproduces the former
   `profile="mioxpektron"` bit for bit on the existing fixtures. `k` is always active.

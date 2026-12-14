@@ -12,7 +12,8 @@ struct n4m_pp_wavelet_denoise_state_t {
     int32_t                            level;
     n4m_pp_wavelet_threshold_mode_t   threshold_mode;
     n4m_pp_wavelet_noise_estimator_t  noise_estimator;
-    int skimage;
+    double mad_divisor;
+    int exclude_zero_details;
 };
 
 n4m_pp_wavelet_denoise_state_t* n4m_pp_wavelet_denoise_state_new(
@@ -21,6 +22,14 @@ n4m_pp_wavelet_denoise_state_t* n4m_pp_wavelet_denoise_state_new(
     int32_t                            level,
     n4m_pp_wavelet_threshold_mode_t   threshold_mode,
     n4m_pp_wavelet_noise_estimator_t  noise_estimator) {
+    return n4m_pp_wavelet_denoise_state_new_ex(
+        family, level, threshold_mode, mode, noise_estimator, 0.6745, 0);
+}
+
+n4m_pp_wavelet_denoise_state_t* n4m_pp_wavelet_denoise_state_new_ex(
+    n4m_wavelet_family_t family, int32_t level, n4m_pp_wavelet_threshold_mode_t threshold_mode,
+    n4m_wavelet_mode_t mode, n4m_pp_wavelet_noise_estimator_t noise_estimator,
+    double mad_divisor, int exclude_zero_details) {
     if (level < 0) return NULL;
     n4m_pp_wavelet_denoise_state_t* s =
         (n4m_pp_wavelet_denoise_state_t*)malloc(sizeof(*s));
@@ -30,15 +39,8 @@ n4m_pp_wavelet_denoise_state_t* n4m_pp_wavelet_denoise_state_new(
     s->level           = level;
     s->threshold_mode  = threshold_mode;
     s->noise_estimator = noise_estimator;
-    s->skimage         = 0;
-    return s;
-}
-
-n4m_pp_wavelet_denoise_state_t* n4m_pp_wavelet_denoise_state_new_skimage(
-    n4m_wavelet_family_t family, int32_t level, n4m_pp_wavelet_threshold_mode_t threshold) {
-    n4m_pp_wavelet_denoise_state_t* s = n4m_pp_wavelet_denoise_state_new(
-        family, N4M_WAVELET_MODE_SYMMETRIC, level, threshold, N4M_PP_WD_NOISE_MEDIAN);
-    if (s != NULL) s->skimage = 1;
+    s->mad_divisor     = mad_divisor;
+    s->exclude_zero_details = exclude_zero_details;
     return s;
 }
 
@@ -94,7 +96,7 @@ static double median_inplace(double* buf, int64_t n) {
 }
 
 static void apply_threshold(double* buf, int64_t n, double thr,
-                             n4m_pp_wavelet_threshold_mode_t mode, int skimage) {
+                             n4m_pp_wavelet_threshold_mode_t mode) {
     if (mode == N4M_PP_WD_THRESHOLD_SOFT) {
         for (int64_t i = 0; i < n; ++i) {
             const double v = buf[i];
@@ -108,7 +110,7 @@ static void apply_threshold(double* buf, int64_t n, double thr,
         }
     } else {  /* hard */
         for (int64_t i = 0; i < n; ++i) {
-            if (fabs(buf[i]) < thr || (!skimage && fabs(buf[i]) == thr)) buf[i] = 0.0;
+            if (fabs(buf[i]) <= thr) buf[i] = 0.0;
         }
     }
 }
@@ -201,17 +203,14 @@ n4m_status_t n4m_pp_wavelet_denoise_state_apply(
         const int64_t fd_len = coef_lengths[level];
         const double* fd     = coeffs + offsets[level];
         double sigma;
-        if (state->skimage) {
+        if (state->noise_estimator == N4M_PP_WD_NOISE_MEDIAN) {
             int64_t n_detail = 0;
             for (int64_t j = 0; j < fd_len; ++j) {
-                if (fd[j] != 0.0) mscratch[n_detail++] = fabs(fd[j]);
+                if (!state->exclude_zero_details || fd[j] != 0.0)
+                    mscratch[n_detail++] = fabs(fd[j]);
             }
-            /* All-zero finest details estimate no noise: sigma 0 leaves
-             * the coefficients unchanged, as the default estimator does. */
-            sigma = n_detail == 0 ? 0.0 : median_inplace(mscratch, n_detail) / 0.6744897501960817;
-        } else if (state->noise_estimator == N4M_PP_WD_NOISE_MEDIAN) {
-            for (int64_t j = 0; j < fd_len; ++j) mscratch[j] = fabs(fd[j]);
-            sigma = median_inplace(mscratch, fd_len) / 0.6745;
+            /* median_inplace returns zero for an empty set of details. */
+            sigma = median_inplace(mscratch, n_detail) / state->mad_divisor;
         } else {  /* std (ddof=0, matching np.std default) */
             double mean = 0.0;
             for (int64_t j = 0; j < fd_len; ++j) mean += fd[j];
@@ -227,7 +226,7 @@ n4m_status_t n4m_pp_wavelet_denoise_state_apply(
         const double thr = sigma * universal_factor;
         for (int32_t k = 1; k <= level; ++k) {
             apply_threshold(coeffs + offsets[k], coef_lengths[k], thr,
-                             state->threshold_mode, state->skimage);
+                             state->threshold_mode);
         }
         /* Reconstruct directly into row_out. */
         st = n4m_wavelet_waverec_with_workspace(

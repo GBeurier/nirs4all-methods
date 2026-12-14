@@ -1742,8 +1742,8 @@ n4m_wavelet <- function(family = "haar", mode = "periodization") {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_wavelet_denoise <- function(family = "db4", mode = "periodization", level = 3L, threshold_mode = "soft", noise_estimator = "median", profile = "native") {
-  .n4m_estimator("preprocessing.wavelets.wavelet_denoise", c("transformer"), list(family = family, mode = mode, level = level, threshold_mode = threshold_mode, noise_estimator = noise_estimator, profile = profile))
+n4m_wavelet_denoise <- function(family = "db4", mode = "periodization", level = 3L, threshold_mode = "soft", noise_estimator = "median", mad_divisor = 0.6745, exclude_zero_details = FALSE, preset = "none") {
+  .n4m_estimator("preprocessing.wavelets.wavelet_denoise", c("transformer"), list(family = family, mode = mode, level = level, threshold_mode = threshold_mode, noise_estimator = noise_estimator, mad_divisor = mad_divisor, exclude_zero_details = exclude_zero_details, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

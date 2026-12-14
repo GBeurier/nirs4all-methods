@@ -1822,11 +1822,12 @@ preprocessing.wavelets.wavelet_denoise:
     and shrink detail coefficients before reconstructing the original grid.
   mathematics: >-
     For finest-scale detail coefficients $d_j$, estimate noise as $\hat\sigma=\operatorname{median}_j|d_j|/0.6745$
-    in the default profile. Threshold the detail coefficients before inverse reconstruction.
+    by default. Threshold the detail coefficients before inverse reconstruction.
   quantitative: true
   parameters:
-    profile: Choose the native extension and noise estimate or the scikit-image convention using
-      symmetric extension and nonzero finest-level coefficients.
+    mad_divisor: Divide the median absolute detail by 0.6745 by default or by the Gaussian upper quartile used by scikit-image.
+    exclude_zero_details: Include zeros by default. Exclude them for scikit-image, using zero noise if the set is empty.
+    preset: '`preset="skimage"` sets `mode=symmetric`, `mad_divisor=0.6744897501960817` and `exclude_zero_details=true` (scikit-image 0.25.2).'
     noise_estimator: >-
       Estimate noise from the finest details using an absolute-magnitude or standard-deviation statistic.
     mode: Boundary extension applied before filtering and downsampling.

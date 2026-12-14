@@ -77,7 +77,7 @@ One-dimensional VisuShrink with symmetric extension, an explicit feasible level 
 
 [Package source or manual](https://scikit-image.org/docs/0.25.x/api/skimage.restoration.html#skimage.restoration.denoise_wavelet)
 
-profile=skimage; method=VisuShrink; level=wavelet_levels; family=wavelet; matched threshold mode. 12/12 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 7.10543e-15 and relative 5.44398e-16.
+preset=skimage; method=VisuShrink; level=wavelet_levels; family=wavelet; matched threshold mode. 12/12 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 7.10543e-15 and relative 5.44398e-16.
 
 - Secondary: wden R2026b (`unqualified`). Universal soft threshold with the finest detail noise estimate. Measurement gap on the S24 host because MATLAB R2026b with Wavelet Toolbox is unavailable.
   No live numerical comparison recorded.
