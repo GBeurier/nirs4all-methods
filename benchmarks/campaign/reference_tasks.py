@@ -420,6 +420,37 @@ def remeasure(args, rows, label):
 
     with ExitStack() as stack:
         calls = stack.enter_context(observe())
+        if args.label == "vsn-mba":
+            from functools import wraps
+
+            from n4m.roles import VariableSortingNormalization
+
+            from benchmarks.cross_binding import vsn_reference
+
+            comparison = vsn_reference.nirapi_comparison
+            fit = VariableSortingNormalization.fit
+
+            def timed_comparison(*a, **kw):
+                # Stop the outer reference clock before the attached ABI replay.
+                started = time.perf_counter_ns()
+
+                @wraps(fit)
+                def stop(*args, **kwargs):
+                    nonlocal duration
+                    duration = time.perf_counter_ns() - started
+                    return fit(*args, **kwargs)
+
+                duration = None
+                with patch.object(VariableSortingNormalization, "fit", stop):
+                    result = comparison(*a, **kw)
+                if duration is None:
+                    raise ValueError("Missing VSN arm boundary")
+                clocks[result["elapsed_ms"]["reference"]] = duration
+                return result
+
+            stack.enter_context(
+                patch.object(vsn_reference, "nirapi_comparison", timed_comparison)
+            )
         for module in (lanes, current, ecosystem):
             stack.enter_context(patch.object(module, "case", track))
             stack.enter_context(patch.object(module, "elapsed", timed))
@@ -992,6 +1023,13 @@ def published(args, rows, label):
             def run_package(*args, run=item.runner, walls=walls):
                 start = time.perf_counter_ns()
                 result = run(*args)
+                # Record the same invocation for an in-process selector.
+                # Otherwise the projector times a second invocation while
+                # the pipeline clock still describes the warm-up.
+                if not result.get("elapsed_ms"):
+                    result = dict(
+                        result, elapsed_ms=[(time.perf_counter_ns() - start) / 1e6]
+                    )
                 walls.append(time.perf_counter_ns() - start)
                 return result
 

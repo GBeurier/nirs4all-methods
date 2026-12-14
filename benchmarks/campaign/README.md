@@ -113,3 +113,19 @@ direct catalog measurements and external comparisons for that language.
 The Rust and browser companions have only binding measurements when there
 is no declared external implementation in those languages. A candidate
 with `complete: false` must not replace a qualified default campaign.
+
+Use the optional `--cli-timings FILE` argument of `publish.py` to attach
+the repeated CLI measurements. The file must hash the source CLI
+campaign exactly. The exporter checks both output hashes again and keeps
+paired primary comparisons in the site timing file. SDK operator and
+pipeline clocks are attached to each matched scope in nanoseconds.
+The CLI and SDK counters in `reference-problems.json.gz` are per output
+comparison. A secondary disagreement remains visible even when the
+primary passes. Only an exact, witnessed attribution changes the
+classification of an out-of-budget primary.
+
+To inspect the local candidate in the documentation build, set
+`N4M_ANCHORED_CAMPAIGN` to the absolute path of the exported
+`anchored-campaign.json.gz`. Keep its timing companion in the same
+directory. The method panels show same-language SDK results when the
+campaign provides those receipts. The historical default stays separate.

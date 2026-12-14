@@ -197,6 +197,55 @@ def generate(args):
                 "statsmodels",
                 decl["implementation"],
             )
+            from benchmarks.cross_binding.model_references.common import run_r
+            from benchmarks.cross_binding.published_references import s20b
+            from benchmarks.cross_binding.published_references.transfer import (
+                native_transfer,
+            )
+
+            snv = "preprocessing.scatter.snv"
+            snv_ref = reference_model.declaration(snv)["primary"]
+            snv_params = dict(ddof=1, zero_spread="nan")
+            yield current.Comparison(
+                snv,
+                snv_ref["id"],
+                "snv-sample-variance",
+                (x,),
+                snv_params,
+                lambda: method_class(snv)(**snv_params).fit(x).transform(x),
+                lambda: run_r("snv.R", {"X": x})["outputs"]["spectra"],
+                "prospectr",
+                snv_ref["implementation"],
+            )
+            pds = "preprocessing.transfer.piecewise_direct_standardization"
+            pds_ref = reference_model.declaration(pds)["primary"]
+            pds_params = dict(window_size=3, ridge=0, fit_intercept=True)
+            for seed in (21, 42):
+                source = bands(48, 8, seed)[0]
+                target = source * 1.1 + 0.02
+                target[:, 1:] += 0.3 * source[:, :-1]
+                target[:, :-1] += 0.1 * source[:, 1:]
+                yield current.Comparison(
+                    pds,
+                    pds_ref["id"],
+                    f"paired-eight-band-transfer-{seed}",
+                    (source, target, source),
+                    pds_params,
+                    partial(
+                        native_transfer,
+                        "PiecewiseDirectStandardization",
+                        source,
+                        target,
+                        source,
+                        **pds_params,
+                    ),
+                    lambda x=source, y=target: s20b.specproc_transfer(
+                        "pds", x, y, x, radius=1
+                    ).outputs["corrected"],
+                    "specProc",
+                    pds_ref["implementation"],
+                )
+
             from benchmarks.cross_binding.qualify_registry_splitters import twinning
 
             name = "splitters.split_splitter"

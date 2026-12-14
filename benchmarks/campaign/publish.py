@@ -151,7 +151,48 @@ def census(scopes, coverage):
     )
 
 
-def publish(cli, root, out):
+def paired_cli(source, original, scopes, target_sha256):
+    """Carry paired clocks forward only for the exact CLI primary operands."""
+    timings = load(source)
+    if timings["campaign_sha256"] != sha(original):
+        raise ValueError("timing measurements belong to a different campaign")
+    checked = {}
+    for scope in scopes:
+        for run in scope["runs"]:
+            if run["mode"] != "cli":
+                continue
+            key = (
+                scope["method"],
+                scope["scenario"],
+                scope["fixture_sha256"],
+                run["id"],
+            )
+            if key in checked:
+                raise ValueError(f"duplicate CLI timing operand {key}")
+            checked[key] = run
+    methods = defaultdict(list)
+    for method, pairs in timings["methods"].items():
+        for pair in pairs:
+            prefix = (method, pair["fixture"], pair["fixture_sha256"])
+            native, reference = (
+                checked[(*prefix, pair[arm])] for arm in ("native", "reference")
+            )
+            if (
+                native["output_sha256"] != pair["native_output"]
+                or reference["output_sha256"] != pair["reference_output"]
+            ):
+                raise ValueError(f"timing operand changed for {prefix}")
+            if reference.get("reference_role") == model.PRIMARY:
+                methods[method].append(pair)
+    return dict(
+        timings,
+        methods=methods,
+        campaign_sha256=target_sha256,
+        source_campaign_sha256=sha(original),
+    )
+
+
+def publish(cli, root, out, cli_timings=None):
     out.mkdir(parents=True, exist_ok=True)
     file = cli / "anchored-campaign.json.gz"
     if not file.exists():
@@ -179,11 +220,48 @@ def publish(cli, root, out):
     for sdk, proof in catalog["cohort"].items():
         path = root / (sdk + ".json.gz")
         measured = load(path) if path.exists() else []
+        for scope in measured:
+            if scope.get("sdk") != sdk or scope["revision"] != catalog["revision"]:
+                raise ValueError(f"mismatched {sdk} companion")
+            for arm in ("native", "reference"):
+                clocks = scope["timings_ns"][arm]
+                if (
+                    not clocks["operator"]
+                    or not clocks["pipeline"]
+                    or not 0 < clocks["operator"] <= clocks["pipeline"]
+                ):
+                    raise ValueError(f"invalid {arm} clock for {scope['scenario']}")
         companions[sdk] = dict(
             sdk=sdk, revision=catalog["revision"], catalog=proof, scopes=measured
         )
         campaign["scopes"].extend(measured)
     summary = census(campaign["scopes"], coverage)
+    # Keep every detailed per-build matrix in the CLI scopes. Carry the
+    # per-method acceptance evidence once, independently of fixture order.
+    grouped = defaultdict(list)
+    for scope in campaign["scopes"]:
+        grouped[scope["method"]].append(scope)
+    for method, scopes in grouped.items():
+        required = [
+            gap["reason"]
+            for gap in coverage["gaps"]
+            if gap.get("required") and gap.get("method") == method
+        ]
+        if not any(scope["comparisons"] for scope in scopes):
+            required.append("No comparison edge was recorded for this method.")
+        scopes[0]["method_coverage"] = dict(
+            host_identity=coverage["host_identity"][method],
+            missing_hosts=[
+                row["host"]
+                for row in coverage["host_identity_missing"]
+                if row["method"] == method
+            ],
+            unmeasured=summary["methods"][method]["unmeasured"],
+            required_gaps=required,
+        )
+
+    summary["host_identity_missing"] = coverage["host_identity_missing"]
+    summary["additional_reference_gaps"] = coverage["additional_reference_gaps"]
     complete = file.name == "anchored-campaign.json.gz" and not any(
         m["unmeasured"] for m in summary["methods"].values()
     )
@@ -196,6 +274,11 @@ def publish(cli, root, out):
 
     write("anchored-campaign.json.gz", campaign)
     campaign_hash = manifest["anchored-campaign.json.gz"]
+    if cli_timings:
+        write(
+            "reference-cli-timings.json.gz",
+            paired_cli(cli_timings, file, campaign["scopes"], campaign_hash),
+        )
     for sdk, doc in companions.items():
         doc.update(campaign_sha256=campaign_hash)
         write(f"reference-{sdk}.json.gz", doc)
@@ -233,5 +316,6 @@ if __name__ == "__main__":
     parser.add_argument("cli", type=Path)
     parser.add_argument("root", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--cli-timings", type=Path)
     args = parser.parse_args()
-    publish(args.cli, args.root, args.out)
+    publish(args.cli, args.root, args.out, args.cli_timings)

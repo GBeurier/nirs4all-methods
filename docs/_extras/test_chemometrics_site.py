@@ -89,3 +89,12 @@ def test_reference_chart_preserves_the_primary_verdict_and_hides_sdk_results():
     assert "Reference vs native" in panel and "Reference vs reference" in panel
     assert "1.00e-08" in panel and "2.00e-06" in panel and "1.00e+01" not in panel
     assert "<details open" not in panel
+    paired = validation_panel(
+        {
+            "reference_results": comparisons,
+            "sdk_reference_results": reference_results([primary, sdk], [], mode="sdk"),
+            "method": {"id": "example", "details": "results.html"},
+        }
+    )
+    assert "pending: SDK update" not in paired
+    assert "Reference vs in-n4a SDK" in paired and "1.00e+01" in paired

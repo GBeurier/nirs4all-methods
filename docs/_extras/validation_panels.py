@@ -24,7 +24,7 @@ def _sci(value):
 
 
 def _name(run):
-    if run["role"] == "native":
+    if run["role"] == "native" and run.get("mode") != "sdk":
         return "Native C++"
     return run["implementation"]
 
@@ -42,11 +42,11 @@ def _differences(row):
     return absolute, relative, metric
 
 
-def reference_results(rows, pairs):
+def reference_results(rows, pairs, *, mode="cli"):
     """Aggregate the native/reference and reference/reference measurements by pair."""
     groups = defaultdict(list)
     for row in (*rows, *pairs):
-        if row["mode"] != "cli" or row["relation"] not in {
+        if row["mode"] != mode or row["relation"] not in {
             "primary",
             "secondary",
             "unqualified",
@@ -185,10 +185,14 @@ def validation_panel(detail):
     )
     links = f'<a href="../{escape(method["details"])}">Fixtures, bindings and build comparisons</a>'
     links += f' · <a href="../validation.html#{escape(method["id"])}">Matrix row</a>'
+    if "sdk_reference_results" in detail:
+        sdk = _section("Reference vs in-n4a SDK", detail["sdk_reference_results"])
+    else:
+        sdk = '<div class="validation-mode"><strong>In-n4a SDK</strong><span>pending: SDK update</span></div>'
     return (
         '<div class="site-validation">'
-        '<div class="validation-mode"><strong>In-n4a SDK</strong><span>pending: SDK update</span></div>'
-        "<p>Native C++ and the in-n4a SDK run are validated against the primary reference. "
+        + sdk
+        + "<p>Native C++ and the in-n4a SDK run are validated against the primary reference. "
         "Every binding and build variant is validated against native C++. "
         "Secondary comparisons report agreement. The primary gives the science verdict.</p>"
         + legend

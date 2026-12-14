@@ -16,11 +16,13 @@ from comparison_inventory import BINDING_VALIDATION_ROUTES
 
 from benchmarks.cross_binding import fixture_domain, method_verdict, reference_model
 from benchmarks.cross_binding.campaign_binding_matrix import MATRIX_SCHEMA
-from benchmarks.cross_binding.category_timing_receipts import ABSOLUTE_QUALIFICATION_REFERENCES
+from benchmarks.cross_binding.category_timing_receipts import (
+    ABSOLUTE_QUALIFICATION_REFERENCES,
+    verify_reviews,
+)
 from benchmarks.cross_binding.category_timing_receipts import (
     cli_spread as reviewed_cli_spread,
 )
-from benchmarks.cross_binding.category_timing_receipts import verify_reviews
 from benchmarks.cross_binding.pair_reference_sdk_timings import (
     SCHEMA as SDK_TIMING_SCHEMA,
 )
@@ -655,7 +657,7 @@ def _sdk_timing_pairs(identifier, cases, canonical, timings, operators=None, aug
 
 
 def _load_cli_timings(docs, campaign):
-    path = docs / "benchmarks" / CLI_TIMINGS
+    path = campaign.with_name(CLI_TIMINGS) if os.environ.get("N4M_ANCHORED_CAMPAIGN") else docs / "benchmarks" / CLI_TIMINGS
     if not path.is_file() or not campaign.is_file():
         return {}
     data = json.loads(gzip.decompress(path.read_bytes()))
@@ -1039,6 +1041,18 @@ def _matrix_cells(rows, cases):
 
 
 def _coverage_gaps(rows, cases, original, method, pending=()):
+    # The language-matched campaign audits direct identity once per
+    # shipped host. Its full fixture matrices remain available for review.
+    summaries = [case["method_coverage"] for case in cases if "method_coverage" in case]
+    if summaries:
+        [summary] = summaries
+        for host in summary["missing_hosts"]:
+            yield {"fixture": method, "profile": host, "reason": "No bit-identical native fixture."}
+        for reference in summary["unmeasured"]:
+            yield {"fixture": method, "profile": reference, "reason": "No eligible reference comparison."}
+        for reason in summary["required_gaps"]:
+            yield {"fixture": method, "profile": "CLI", "reason": reason}
+        return
     native_variants = {
         profile for profile, _, _ in PROFILES if method not in ANALYSIS_ONLY
     }
@@ -1106,7 +1120,10 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
         )
     groups = defaultdict(list)
     scopes, pending = _load_campaign(campaign, browse_archive=browse_archive)
-    if sdk_pending:
+    # The archived comparison site defaults to a pending SDK. An explicit
+    # language-matched campaign supplies its own per-arm receipts.
+    matched_sdk = any(case.get("sdk") and case.get("timings_ns") for case in scopes)
+    if sdk_pending and not matched_sdk:
         pending = {**pending, "sdk": "SDK update"}
     for case in scopes:
         groups[case["method"]].append(case)
@@ -1406,6 +1423,10 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             "unpaired": [run for run in unpaired if run["mode"] not in pending],
             "reference_agreement": reference_agreement(rows, pairs, card["references"]),
             "reference_results": reference_results(rows, pairs),
+            **(
+                {"sdk_reference_results": reference_results(rows, pairs, mode="sdk")}
+                if matched_sdk and "sdk" not in pending else {}
+            ),
             "pending_modes": card["pending"],
             "gaps": gaps,
             "timing_gaps": [

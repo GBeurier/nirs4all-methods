@@ -194,3 +194,9 @@ def test_retired_reference_timing_does_not_pair_with_a_new_reference():
         _sdk_timing_pairs(method, [{**case, "retired_reference_operands": []}], None, sdk)
     with pytest.raises(ValueError, match="No unique reference comparison"):
         _cli_timing_pairs(method, [], cli)
+
+def test_per_method_host_proof_retains_refusals():
+    evidence = {"missing_hosts": ["wasm"], "unmeasured": ["matlab-wden"], "required_gaps": []}
+    cases = [{"method_coverage": evidence}, {"sdk": "python"}]
+    gaps = list(_coverage_gaps([], cases, False, "example"))
+    assert [gap["profile"] for gap in gaps] == ["wasm", "matlab-wden"]
