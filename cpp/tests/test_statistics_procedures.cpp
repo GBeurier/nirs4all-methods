@@ -184,6 +184,36 @@ struct Declared {
 
 // ---- Manifest ------------------------------------------------------------
 
+void test_preflight(n4m_context_t* ctx) {
+    const auto x = table(8, 6, 3), t = transposed(x, 8, 6), y = table(8, 1, 0);
+    const auto X = rowmajor(x, 8, 6), T = colmajor(t, 8, 6), Y = rowmajor(y, 8, 1);
+    const int64_t groups[] = {0, 0, 1, 1, 2, 2, 3, 3};
+    for (const char* id : {"diagnostics.preflight_pca", "diagnostics.preflight_repeatability",
+                            "diagnostics.preflight_noise_proxy", "diagnostics.preflight_snv",
+                            "diagnostics.preflight_factor_association"}) {
+        current_ = id;
+        ParamsHandle params;
+        make_params(ctx, id, params);
+        auto in = inputs_of(&X);
+        if (current_ == "diagnostics.preflight_noise_proxy") {
+            CHECK(n4m_params_set_int(params.p, "window_length", 5) == N4M_OK);
+            CHECK(n4m_params_set_int(params.p, "polyorder", 2) == N4M_OK);
+        } else if (current_ == "diagnostics.preflight_factor_association") {
+            in.Y = &Y;
+            in.labels = groups;
+            in.n_labels = 8;
+        } else if (current_ != "diagnostics.preflight_pca") {
+            in.groups = groups;
+            in.n_groups = 8;
+        }
+        auto dense = run_role(ctx, id, &params, in);
+        in.X = &T;
+        auto strided = run_role(ctx, id, &params, in);
+        CHECK(dense.status == N4M_OK && strided.status == N4M_OK);
+        CHECK(same_result(*dense.result, *strided.result));
+    }
+}
+
 void test_manifest(n4m_context_t*) {
     constexpr auto N = N4M_INPUT_NONE;
     constexpr auto R = N4M_INPUT_REQUIRED;
@@ -203,6 +233,11 @@ void test_manifest(n4m_context_t*) {
         {"diagnostics.permanova", N, R, O, N},
         {"diagnostics.permdisp", N, N, R, N},
         {"diagnostics.regression_scores", R, N, N, N},
+        {"diagnostics.preflight_pca", N, N, N, N},
+        {"diagnostics.preflight_repeatability", N, N, R, N},
+        {"diagnostics.preflight_snv", N, N, O, N},
+        {"diagnostics.preflight_noise_proxy", N, N, N, N},
+        {"diagnostics.preflight_factor_association", R, R, N, N},
         {"diagnostics.variance_components", N, N, R, N},
     };
     for (const Declared& d : declared) {
@@ -1119,6 +1154,7 @@ int main() {
         }
     };
     guarded(test_manifest);
+    guarded(test_preflight);
     guarded(test_adjustments);
     guarded(test_regression_scores);
     guarded(test_correlation_test);
@@ -1134,6 +1170,6 @@ int main() {
     guarded(test_group_means);
     guarded(test_variance_components);
     n4m_context_destroy(ctx);
-    std::printf("n4m_statistics_procedure_tests: 15 roles, %d failures\n", failures);
+    std::printf("n4m_statistics_procedure_tests: 20 roles, %d failures\n", failures);
     return failures == 0 ? 0 : 1;
 }
