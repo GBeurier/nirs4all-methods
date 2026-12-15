@@ -77,6 +77,10 @@ def test_adaptive_prediction(policy):
         x, y, fold_ids=ids
     )
     result = fit.fit_result_
+    assert result["intercept"].shape == (1, 1)
+    np.testing.assert_allclose(
+        result["intercept"].ravel(), fit.predict(np.zeros((1, x.shape[1]))), atol=1e-12, rtol=0
+    )
     # Reconstruct the prediction independently from successive cross-kernels.
     r = y - y.mean()
     matrices = transforms(x.shape[1])

@@ -1257,7 +1257,7 @@ n4m_status_t adaptive_head(Context& ctx, const Chains& chains, const Screen& scr
                     head.beta[start + i] += transformed[i * p + j] * beta[b * p + j];
         }
     }
-    head.offset = {y_mean - inner_product_of(mean, head.beta)};
+    head.offset.assign(1, y_mean - inner_product_of(mean, head.beta));
     return N4M_OK;
 }
 
