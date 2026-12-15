@@ -286,3 +286,12 @@ sample space. The native implementation carries the dual coefficients
 of each deflated score. Its prediction needs one centered training
 kernel row per query. The live comparison uses ml-pls 4.4.1 with the
 same train-centered kernel matrices, including held-out rows.
+
+### Wavelet boundaries
+
+The shared analysis and reconstruction filters include `db2`, the
+four-tap orthonormal filter of [Daubechies (1988)](https://doi.org/10.1002/cpa.3160410705).
+In `reflect` mode the samples beyond each edge mirror the interior,
+with period 2(n−1). At least two samples are needed. In `symmetric`
+mode the edge itself is repeated. The selected family and boundary
+apply at every level of the multiresolution transforms.

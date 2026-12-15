@@ -57,6 +57,22 @@ static const double k_haar_rec_hi[2] = {
      0.7071067811865476, -0.7071067811865476
 };
 
+/* Daubechies D4 (db2). The reconstruction low-pass coefficients are
+ * (1+sqrt(3), 3+sqrt(3), 3-sqrt(3), 1-sqrt(3)) / (4 sqrt(2)).
+ * Reverse for analysis and alternate signs for the quadrature mirror. */
+static const double k_db2_dec_lo[4] = {
+    -0.12940952255126037, 0.2241438680420134, 0.8365163037378079, 0.48296291314453416
+};
+static const double k_db2_dec_hi[4] = {
+    -0.48296291314453416, 0.8365163037378079, -0.2241438680420134, -0.12940952255126037
+};
+static const double k_db2_rec_lo[4] = {
+    0.48296291314453416, 0.8365163037378079, 0.2241438680420134, -0.12940952255126037
+};
+static const double k_db2_rec_hi[4] = {
+    -0.12940952255126037, -0.2241438680420134, 0.8365163037378079, -0.48296291314453416
+};
+
 /* db4 (Daubechies-4, order 8). Vendored from PyWavelets 1.6.0. */
 static const double k_db4_dec_lo[8] = {
     -0.010597401785069032,  0.0328830116668852,
@@ -141,6 +157,7 @@ static void dec_filter_ptrs(n4m_wavelet_family_t family,
     switch (family) {
         case N4M_WAVELET_HAAR:  lo = k_haar_dec_lo;  hi = k_haar_dec_hi;  break;
         case N4M_WAVELET_DB4:   lo = k_db4_dec_lo;   hi = k_db4_dec_hi;   break;
+        case N4M_WAVELET_DB2:   lo = k_db2_dec_lo;   hi = k_db2_dec_hi;   break;
         case N4M_WAVELET_SYM4:  lo = k_sym4_dec_lo;  hi = k_sym4_dec_hi;  break;
         case N4M_WAVELET_COIF1: lo = k_coif1_dec_lo; hi = k_coif1_dec_hi; break;
     }
@@ -156,6 +173,7 @@ static void rec_filter_ptrs(n4m_wavelet_family_t family,
     switch (family) {
         case N4M_WAVELET_HAAR:  lo = k_haar_rec_lo;  hi = k_haar_rec_hi;  break;
         case N4M_WAVELET_DB4:   lo = k_db4_rec_lo;   hi = k_db4_rec_hi;   break;
+        case N4M_WAVELET_DB2:   lo = k_db2_rec_lo;   hi = k_db2_rec_hi;   break;
         case N4M_WAVELET_SYM4:  lo = k_sym4_rec_lo;  hi = k_sym4_rec_hi;  break;
         case N4M_WAVELET_COIF1: lo = k_coif1_rec_lo; hi = k_coif1_rec_hi; break;
     }
@@ -169,6 +187,7 @@ int n4m_wavelet_family_from_name(const char* name, n4m_wavelet_family_t* out) {
     if (strcmp(name, "db1")   == 0) { *out = N4M_WAVELET_HAAR;  return 0; }
     if (strcmp(name, "db4")   == 0) { *out = N4M_WAVELET_DB4;   return 0; }
     if (strcmp(name, "sym4")  == 0) { *out = N4M_WAVELET_SYM4;  return 0; }
+    if (strcmp(name, "db2") == 0) { *out = N4M_WAVELET_DB2; return 0; }
     if (strcmp(name, "coif1") == 0) { *out = N4M_WAVELET_COIF1; return 0; }
     return -1;
 }
@@ -177,6 +196,7 @@ int n4m_wavelet_mode_from_name(const char* name, n4m_wavelet_mode_t* out) {
     if (name == NULL || out == NULL) return -1;
     if (strcmp(name, "periodization") == 0) { *out = N4M_WAVELET_MODE_PERIODIZATION; return 0; }
     if (strcmp(name, "symmetric")     == 0) { *out = N4M_WAVELET_MODE_SYMMETRIC;     return 0; }
+    if (strcmp(name, "reflect") == 0) { *out = N4M_WAVELET_MODE_REFLECT; return 0; }
     if (strcmp(name, "zero")          == 0) { *out = N4M_WAVELET_MODE_ZERO;          return 0; }
     return -1;
 }
@@ -186,6 +206,7 @@ int32_t n4m_wavelet_filter_length(n4m_wavelet_family_t family) {
         case N4M_WAVELET_HAAR:  return 2;
         case N4M_WAVELET_DB4:   return 8;
         case N4M_WAVELET_SYM4:  return 8;
+        case N4M_WAVELET_DB2: return 4;
         case N4M_WAVELET_COIF1: return 6;
     }
     return 0;
@@ -332,7 +353,13 @@ static void dwt_symmetric_or_zero(const double* in, int64_t n,
             const int64_t ext_idx = base - i;
             if (ext_idx < 0 || ext_idx >= ext_len) continue;  /* leading zeros */
             double v;
-            if (ext_idx < (int64_t)(L - 1)) {
+            if (mode == N4M_WAVELET_MODE_REFLECT) {
+                /* Whole-sample symmetry, excluding both endpoints. */
+                const int64_t period = 2 * (n - 1);
+                int64_t pos = (ext_idx - (L - 1)) % period;
+                if (pos < 0) pos += period;
+                v = in[pos < n ? pos : period - pos];
+            } else if (ext_idx < (int64_t)(L - 1)) {
                 /* Left pad. */
                 if (mode == N4M_WAVELET_MODE_ZERO) {
                     v = 0.0;
@@ -390,11 +417,13 @@ n4m_status_t n4m_wavelet_dwt(const double* in, int64_t n,
         dwt_periodization(in, n, h_lo, h_hi, L, out_cA, out_cD);
         return N4M_OK;
     }
-    if (mode == N4M_WAVELET_MODE_SYMMETRIC || mode == N4M_WAVELET_MODE_ZERO) {
+    if (mode == N4M_WAVELET_MODE_SYMMETRIC || mode == N4M_WAVELET_MODE_ZERO ||
+        mode == N4M_WAVELET_MODE_REFLECT) {
         const double* h_lo = NULL;
         const double* h_hi = NULL;
         dec_filter_ptrs(family, &h_lo, &h_hi);
         if (h_lo == NULL || h_hi == NULL) return N4M_ERR_INVALID_ARGUMENT;
+        if (mode == N4M_WAVELET_MODE_REFLECT && n < 2) return N4M_ERR_INVALID_ARGUMENT;
         dwt_symmetric_or_zero(in, n, h_lo, h_hi, L, mode, out_cA, out_cD);
         return N4M_OK;
     }
@@ -430,7 +459,8 @@ n4m_status_t n4m_wavelet_idwt(const double* cA, const double* cD, int64_t m,
      * contribution of each upsampled tap (taps live at even positions in
      * the upsampled domain) without materialising the upsampled signal.
      */
-    if (mode == N4M_WAVELET_MODE_SYMMETRIC || mode == N4M_WAVELET_MODE_ZERO) {
+    if (mode == N4M_WAVELET_MODE_SYMMETRIC || mode == N4M_WAVELET_MODE_ZERO ||
+        mode == N4M_WAVELET_MODE_REFLECT) {
         /* full_conv has length 2*m + L - 1 == 2*m + L - 1, indexed
          * 0 .. 2*m + L - 2.  We need indices [L-2 .. L-2 + n_out - 1].
          * For each full-conv index ``f``, the upsample taps that contribute

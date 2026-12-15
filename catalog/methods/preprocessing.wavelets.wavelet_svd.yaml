@@ -41,7 +41,8 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Daubechies (1988). Orthonormal bases of compactly supported wavelets. https://doi.org/10.1002/cpa.3160410705"
 notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_transform_wavelet_svd_create"
@@ -60,11 +61,11 @@ estimator:
   params:
     - name: "family"
       type: "enum"
-      choices: "[haar, db4, sym4, coif1]"
+      choices: "[haar, db4, sym4, coif1, db2]"
       default: "haar"
     - name: "mode"
       type: "enum"
-      choices: "[periodization, symmetric, zero]"
+      choices: "[periodization, symmetric, zero, reflect]"
       default: "periodization"
     - name: "max_level"
       type: "int"

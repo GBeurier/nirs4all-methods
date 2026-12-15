@@ -245,7 +245,7 @@ def verify_build(args):
         )["identity"]
         if (
             identity["git_revision"] != args.revision
-            or identity["version"] != "1.9.0+abi.2.30.0"
+            or identity["version"] != "1.9.0+abi.2.31.0"
             or Path(identity["library_path"]).resolve()
             != library(args.profile).resolve()
         ):

@@ -1,5 +1,18 @@
 # ABI — Changes Log
 
+## 2026-12-15 — ABI 2.31.0 (unreleased)
+
+Methods 1.9.0 appends `N4M_PP_WAVELET_DB2 = 4` and
+`N4M_PP_WAVELET_BOUNDARY_REFLECT = 3` to the transform enums.
+Resampler method integers 3 and 4 request quadratic and zero-order
+interpolation. No changes to the symbol set or structure layouts.
+
+The generic estimator manifest adds PLS-DA, OPLS-DA, dynamic-inner PLS,
+exponentially weighted PLS and K-OPLS. Regenerate clients to obtain
+the [new controls](estimator_roles.md) on existing methods.
+The AsLS three-channel stencil and explicit absorbance clipping opt-out
+change numerical behavior as described in the changelog.
+
 ## 2026-12-14 — ABI 2.30.0 (unreleased)
 
 The exported symbol set is unchanged. The estimator manifest separates

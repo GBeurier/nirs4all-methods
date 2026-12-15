@@ -11,7 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 Correct the middle diagonal of the AsLS second-difference penalty for
 three-channel spectra in both the first and the reweighted solves. The
 middle coefficient is 4 when only one difference exists. Wider inputs
-retain their original stencil. ABI 2.30.0 is unchanged.
+retain their original stencil.
+
+ABI 2.31.0 adds Daubechies db2 and whole-sample reflection to the public
+wavelet enums. Existing values and the exported symbol set are unchanged.
 
 The generic roles now accept shared perturbations, irregular drift axes,
 PCA and distance options, clustered target bins, grouped holdouts, optional

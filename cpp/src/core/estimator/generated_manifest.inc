@@ -2715,17 +2715,17 @@ const AlignmentRule kAlign_preprocessing_transfer_robust_direct_standardization[
     {0, -1, UINT64_C(0)},
 };
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_family[] = {0};
-const char* const kChoices_preprocessing_wavelets_wavelet_family[] = {"haar", "db4", "sym4", "coif1"};
+const char* const kChoices_preprocessing_wavelets_wavelet_family[] = {"haar", "db4", "sym4", "coif1", "db2"};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_mode[] = {0};
-const char* const kChoices_preprocessing_wavelets_wavelet_mode[] = {"periodization", "symmetric", "zero"};
+const char* const kChoices_preprocessing_wavelets_wavelet_mode[] = {"periodization", "symmetric", "zero", "reflect"};
 const ParamSpec kParams_preprocessing_wavelets_wavelet[] = {
-    {"family", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_family, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_family, 4, false, false},
-    {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_mode, 3, false, false},
+    {"family", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_family, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_family, 5, false, false},
+    {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_mode, 4, false, false},
 };
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_denoise_family[] = {1};
-const char* const kChoices_preprocessing_wavelets_wavelet_denoise_family[] = {"haar", "db4", "sym4", "coif1"};
+const char* const kChoices_preprocessing_wavelets_wavelet_denoise_family[] = {"haar", "db4", "sym4", "coif1", "db2"};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_denoise_mode[] = {0};
-const char* const kChoices_preprocessing_wavelets_wavelet_denoise_mode[] = {"periodization", "symmetric", "zero"};
+const char* const kChoices_preprocessing_wavelets_wavelet_denoise_mode[] = {"periodization", "symmetric", "zero", "reflect"};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_denoise_level[] = {3};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_denoise_threshold_mode[] = {0};
 const char* const kChoices_preprocessing_wavelets_wavelet_denoise_threshold_mode[] = {"soft", "hard"};
@@ -2738,8 +2738,8 @@ const char* const kChoices_preprocessing_wavelets_wavelet_denoise_preset[] = {"n
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_denoise_empty_median[] = {0};
 const char* const kChoices_preprocessing_wavelets_wavelet_denoise_empty_median[] = {"zero", "nan"};
 const ParamSpec kParams_preprocessing_wavelets_wavelet_denoise[] = {
-    {"family", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_family, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_family, 4, false, false},
-    {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_mode, 3, false, false},
+    {"family", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_family, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_family, 5, false, false},
+    {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_mode, 4, false, false},
     {"level", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_wavelets_wavelet_denoise_level, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"threshold_mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_threshold_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_threshold_mode, 2, false, false},
     {"noise_estimator", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_denoise_noise_estimator, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_denoise_noise_estimator, 2, false, false},
@@ -2751,39 +2751,39 @@ const ParamSpec kParams_preprocessing_wavelets_wavelet_denoise[] = {
 const PresetValue kPresetValues_preprocessing_wavelets_wavelet_denoise_0[] = {{1, INT64_C(1), 0.0, true}, {5, INT64_C(0), 0.6744897501960817, true}, {6, INT64_C(1), 0.0, true}, {8, INT64_C(1), 0.0, true}};
 const PresetSpec kPresets_preprocessing_wavelets_wavelet_denoise[] = {{"skimage", "scikit-image 0.25.2 denoise_wavelet (VisuShrink, symmetric extension)", kPresetValues_preprocessing_wavelets_wavelet_denoise_0, 4}};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_features_family[] = {0};
-const char* const kChoices_preprocessing_wavelets_wavelet_features_family[] = {"haar", "db4", "sym4", "coif1"};
+const char* const kChoices_preprocessing_wavelets_wavelet_features_family[] = {"haar", "db4", "sym4", "coif1", "db2"};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_features_mode[] = {0};
-const char* const kChoices_preprocessing_wavelets_wavelet_features_mode[] = {"periodization", "symmetric", "zero"};
+const char* const kChoices_preprocessing_wavelets_wavelet_features_mode[] = {"periodization", "symmetric", "zero", "reflect"};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_features_max_level[] = {3};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_features_entropy[] = {0};
 const char* const kChoices_preprocessing_wavelets_wavelet_features_entropy[] = {"energy", "histogram"};
 const ParamSpec kParams_preprocessing_wavelets_wavelet_features[] = {
-    {"family", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_features_family, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_features_family, 4, false, false},
-    {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_features_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_features_mode, 3, false, false},
+    {"family", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_features_family, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_features_family, 5, false, false},
+    {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_features_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_features_mode, 4, false, false},
     {"max_level", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_wavelets_wavelet_features_max_level, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"entropy", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_features_entropy, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_features_entropy, 2, false, false},
 };
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_pca_family[] = {0};
-const char* const kChoices_preprocessing_wavelets_wavelet_pca_family[] = {"haar", "db4", "sym4", "coif1"};
+const char* const kChoices_preprocessing_wavelets_wavelet_pca_family[] = {"haar", "db4", "sym4", "coif1", "db2"};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_pca_mode[] = {0};
-const char* const kChoices_preprocessing_wavelets_wavelet_pca_mode[] = {"periodization", "symmetric", "zero"};
+const char* const kChoices_preprocessing_wavelets_wavelet_pca_mode[] = {"periodization", "symmetric", "zero", "reflect"};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_pca_max_level[] = {2};
 const double kDefault_preprocessing_wavelets_wavelet_pca_n_components[] = {5.0};
 const ParamSpec kParams_preprocessing_wavelets_wavelet_pca[] = {
-    {"family", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_pca_family, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_pca_family, 4, false, false},
-    {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_pca_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_pca_mode, 3, false, false},
+    {"family", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_pca_family, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_pca_family, 5, false, false},
+    {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_pca_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_pca_mode, 4, false, false},
     {"max_level", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_wavelets_wavelet_pca_max_level, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"n_components", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_wavelets_wavelet_pca_n_components, 1, 0.0, kNaN, nullptr, 0, false, false},
 };
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_svd_family[] = {0};
-const char* const kChoices_preprocessing_wavelets_wavelet_svd_family[] = {"haar", "db4", "sym4", "coif1"};
+const char* const kChoices_preprocessing_wavelets_wavelet_svd_family[] = {"haar", "db4", "sym4", "coif1", "db2"};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_svd_mode[] = {0};
-const char* const kChoices_preprocessing_wavelets_wavelet_svd_mode[] = {"periodization", "symmetric", "zero"};
+const char* const kChoices_preprocessing_wavelets_wavelet_svd_mode[] = {"periodization", "symmetric", "zero", "reflect"};
 const std::int64_t kDefault_preprocessing_wavelets_wavelet_svd_max_level[] = {2};
 const double kDefault_preprocessing_wavelets_wavelet_svd_n_components[] = {5.0};
 const ParamSpec kParams_preprocessing_wavelets_wavelet_svd[] = {
-    {"family", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_svd_family, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_svd_family, 4, false, false},
-    {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_svd_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_svd_mode, 3, false, false},
+    {"family", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_svd_family, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_svd_family, 5, false, false},
+    {"mode", N4M_METHOD_PARAM_ENUM, true, kDefault_preprocessing_wavelets_wavelet_svd_mode, nullptr, 1, kNaN, kNaN, kChoices_preprocessing_wavelets_wavelet_svd_mode, 4, false, false},
     {"max_level", N4M_METHOD_PARAM_INT, true, kDefault_preprocessing_wavelets_wavelet_svd_max_level, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
     {"n_components", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_preprocessing_wavelets_wavelet_svd_n_components, 1, 0.0, kNaN, nullptr, 0, false, false},
 };

@@ -12,13 +12,15 @@ typedef enum n4m_pp_wavelet_family_t {
     N4M_PP_WAVELET_HAAR  = 0,
     N4M_PP_WAVELET_DB4   = 1,
     N4M_PP_WAVELET_SYM4  = 2,
-    N4M_PP_WAVELET_COIF1 = 3
+    N4M_PP_WAVELET_COIF1 = 3,
+    N4M_PP_WAVELET_DB2   = 4
 } n4m_pp_wavelet_family_t;
 
 typedef enum n4m_pp_wavelet_boundary_t {
     N4M_PP_WAVELET_BOUNDARY_PERIODIZATION = 0,
     N4M_PP_WAVELET_BOUNDARY_SYMMETRIC     = 1,
-    N4M_PP_WAVELET_BOUNDARY_ZERO          = 2
+    N4M_PP_WAVELET_BOUNDARY_ZERO          = 2,
+    N4M_PP_WAVELET_BOUNDARY_REFLECT       = 3
 } n4m_pp_wavelet_boundary_t;
 
 typedef enum n4m_pp_wavelet_threshold_t {

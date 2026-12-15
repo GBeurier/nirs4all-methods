@@ -31,7 +31,7 @@ compile_error!(
 );
 
 const ABI_MAJOR: u32 = 2;
-const ABI_MINOR: u32 = 30;
+const ABI_MINOR: u32 = 31;
 const OK: i32 = 0;
 const NOT_FITTED: i32 = 6;
 const DTYPE_I64: i32 = 4;

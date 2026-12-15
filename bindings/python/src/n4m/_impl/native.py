@@ -57,8 +57,8 @@ _GAUSSIAN_MODES = {
     3: 3,
     4: 4,
 }
-_WAVELET_FAMILIES = {"haar": 0, "db4": 1, "sym4": 2, "coif1": 3, 0: 0, 1: 1, 2: 2, 3: 3}
-_WAVELET_BOUNDARIES = {"periodization": 0, "symmetric": 1, "zero": 2, 0: 0, 1: 1, 2: 2}
+_WAVELET_FAMILIES = {"haar": 0, "db4": 1, "sym4": 2, "coif1": 3, "db2": 4, 4: 4, 0: 0, 1: 1, 2: 2, 3: 3}
+_WAVELET_BOUNDARIES = {"periodization": 0, "symmetric": 1, "zero": 2, "reflect": 3, 3: 3, 0: 0, 1: 1, 2: 2}
 _WAVELET_THRESHOLDS = {"soft": 0, "hard": 1, 0: 0, 1: 1}
 _WAVELET_NOISE = {"median": 0, "std": 1, 0: 0, 1: 1}
 _WAVELET_FEATURE_ENTROPY = {"energy": 0, "histogram": 1, 0: 0, 1: 1}

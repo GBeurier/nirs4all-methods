@@ -479,7 +479,7 @@ class Campaign:
                         "--revision",
                         self.revision,
                         "--version",
-                        "1.9.0+abi.2.30.0",
+                        "1.9.0+abi.2.31.0",
                         "--rscript",
                         CONDA / "bin/Rscript",
                         "--python-spectra",

@@ -45,14 +45,16 @@ typedef enum n4m_wavelet_family_t {
     N4M_WAVELET_HAAR  = 0,
     N4M_WAVELET_DB4   = 1,
     N4M_WAVELET_SYM4  = 2,
-    N4M_WAVELET_COIF1 = 3
+    N4M_WAVELET_COIF1 = 3,
+    N4M_WAVELET_DB2   = 4
 } n4m_wavelet_family_t;
 
 /* Boundary modes — v1 subset of the PyWavelets modes. */
 typedef enum n4m_wavelet_mode_t {
     N4M_WAVELET_MODE_PERIODIZATION = 0,
     N4M_WAVELET_MODE_SYMMETRIC     = 1,
-    N4M_WAVELET_MODE_ZERO          = 2
+    N4M_WAVELET_MODE_ZERO          = 2,
+    N4M_WAVELET_MODE_REFLECT       = 3
 } n4m_wavelet_mode_t;
 
 /* Maximum supported filter length across the v1 families. db4 and sym4 are

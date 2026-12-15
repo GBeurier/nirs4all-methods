@@ -105,13 +105,15 @@ n4m_status_t require_rowmajor_f64_mut(n4m_matrix_view_t& v,
 
 bool family_is_valid(n4m_pp_wavelet_family_t f) {
     return f == N4M_PP_WAVELET_HAAR  || f == N4M_PP_WAVELET_DB4 ||
-           f == N4M_PP_WAVELET_SYM4  || f == N4M_PP_WAVELET_COIF1;
+           f == N4M_PP_WAVELET_SYM4  || f == N4M_PP_WAVELET_COIF1 ||
+           f == N4M_PP_WAVELET_DB2;
 }
 
 bool mode_is_valid(n4m_pp_wavelet_boundary_t m) {
     return m == N4M_PP_WAVELET_BOUNDARY_PERIODIZATION ||
            m == N4M_PP_WAVELET_BOUNDARY_SYMMETRIC     ||
-           m == N4M_PP_WAVELET_BOUNDARY_ZERO;
+           m == N4M_PP_WAVELET_BOUNDARY_ZERO          ||
+           m == N4M_PP_WAVELET_BOUNDARY_REFLECT;
 }
 
 bool entropy_is_valid(n4m_pp_wavelet_features_entropy_t e) {

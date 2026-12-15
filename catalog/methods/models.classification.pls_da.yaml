@@ -3,7 +3,7 @@ method_id: "models.classification.pls_da"
 family: "models.classification"
 category: "models"
 subcategory: "classification"
-since_abi: "2.30.0"
+since_abi: "2.31.0"
 abi_symbols: []
 tu:
   - "cpp/src/core/estimator/classifier_adapters.cpp"

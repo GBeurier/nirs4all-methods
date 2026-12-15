@@ -1823,8 +1823,8 @@ preprocessing.wavelets.wavelet:
     band first and the detail band second.
   quantitative: true
   parameters:
-    family: Wavelet filter family used in the multiresolution decomposition.
-    mode: Boundary extension applied before filtering and downsampling.
+    family: Filter family. The db2 filter is the four-tap Daubechies wavelet with two vanishing moments.
+    mode: Boundary extension. Reflect mirrors about the endpoint sample while symmetric repeats it.
 
 preprocessing.wavelets.wavelet_denoise:
   purpose: Suppress fine-scale noise while reconstructing the spectrum on its original grid.
@@ -1845,10 +1845,10 @@ preprocessing.wavelets.wavelet_denoise:
     preset: '`preset="skimage"` sets `mode=symmetric`, `mad_divisor=0.6744897501960817` and `exclude_zero_details=true` (scikit-image 0.25.2).'
     noise_estimator: >-
       Estimate noise from the finest details using an absolute-magnitude or standard-deviation statistic.
-    mode: Boundary extension applied before filtering and downsampling.
+    mode: Boundary extension. Reflect mirrors about the endpoint sample while symmetric repeats it.
     level: Number of decomposition stages, subject to the available input width and filter length.
     threshold_mode: Softly shrink detail coefficients toward zero or apply a hard cutoff.
-    family: Wavelet filter family used in the multiresolution decomposition.
+    family: Filter family. The db2 filter is the four-tap Daubechies wavelet with two vanishing moments.
   reference_notes: >-
     skimage.restoration.denoise_wavelet 0.25.2 is the primary reference. One-dimensional
     VisuShrink with symmetric extension, an explicit feasible level and a finite noise estimate.
@@ -1874,9 +1874,9 @@ preprocessing.wavelets.wavelet_features:
     Output width is $4(L+1)$.
   quantitative: true
   parameters:
-    family: Wavelet filter family used in the multiresolution decomposition.
+    family: Filter family. The db2 filter is the four-tap Daubechies wavelet with two vanishing moments.
     entropy: Entropy is emitted for every band. Choose normalized-energy entropy or ten-bin histogram entropy.
-    mode: Boundary extension applied before filtering and downsampling.
+    mode: Boundary extension. Reflect mirrors about the endpoint sample while symmetric repeats it.
     max_level: Maximum number of wavelet decomposition stages to retain, subject to filter and data width.
   reference_notes: >-
     No published implementation verified. Searched PyWavelets, wavFeatExt and specProc
@@ -1900,8 +1900,8 @@ preprocessing.wavelets.wavelet_pca:
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
-    family: Wavelet filter family used in the multiresolution decomposition.
-    mode: Boundary extension applied before filtering and downsampling.
+    family: Filter family. The db2 filter is the four-tap Daubechies wavelet with two vanishing moments.
+    mode: Boundary extension. Reflect mirrors about the endpoint sample while symmetric repeats it.
     max_level: Maximum number of wavelet decomposition stages to retain, subject to filter and data width.
   reference_notes: >-
     No published implementation verified. Searched PyWavelets, scikit-learn PCA, wavFeatExt and
@@ -1925,8 +1925,8 @@ preprocessing.wavelets.wavelet_svd:
   quantitative: true
   parameters:
     n_components: Number of latent components extracted (k).
-    family: Wavelet filter family used in the multiresolution decomposition.
-    mode: Boundary extension applied before filtering and downsampling.
+    family: Filter family. The db2 filter is the four-tap Daubechies wavelet with two vanishing moments.
+    mode: Boundary extension. Reflect mirrors about the endpoint sample while symmetric repeats it.
     max_level: Maximum number of wavelet decomposition stages to retain, subject to filter and data width.
   reference_notes: >-
     No published implementation verified. Searched PyWavelets, scikit-learn TruncatedSVD,
