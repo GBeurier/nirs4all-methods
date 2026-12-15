@@ -26,7 +26,12 @@
    "compatibility_status": "reproducible-on-domain",
    "compatibility_requirement": "Only compare primary membership where both requests give the same holdout count and the distance order has no ties.",
    "magnitude": "At n=48, 25 and 13 the stock counts were 24, 13 and 7, and the original native counts were 20, 10 and 6. The symmetric differences were 18, 15 and 11 rows for each of two seeds. Six r=4 scopes matched exactly.",
-   "reproduction": "campaign-v2/run_cli.sh --full --lane archived-folds --samples 5 --jobs 6"
+   "reproduction": "campaign-v2/run_cli.sh --full --lane archived-folds --samples 5 --jobs 6",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "An integer ratio holds out half the samples instead of the requested 40%, changing up to 18 memberships, and n4m reproduces twinning exactly at the matching fraction.",
+    "replay": true
+   }
   },
   {
    "id": "kernel-pls-fastpls-linear-design",
@@ -57,110 +62,130 @@
    "compatibility_status": "reproducible-on-domain",
    "compatibility_requirement": "Use the explicit SIMPLS solver and keep Y centered for the fastPLS linear branch with scaling=none. Set center_x=True for scaling=centering. For fastPLS nonlinear scaling=none use Kernel PLS with profile=native, matching gamma, degree and offset.",
    "magnitude": "Six linear held-out cells on two 27 × 8 designs differ by up to 0.542815782269259 with Gram SIMPLS. Direct SIMPLS agrees within 3.78e-15 for scaling=none and within 2.84e-15 for scaling=centering. Twelve nonlinear cells agree within 4.67e-15.",
-   "reproduction": "campaign-v2/run_cli.sh --full --lane current-stock --samples 5 --jobs 6 with the isolated fastPLS 0.1.0 interpreter and OpenBLAS C headers"
+   "reproduction": "campaign-v2/run_cli.sh --full --lane current-stock --samples 5 --jobs 6 with the isolated fastPLS 0.1.0 interpreter and OpenBLAS C headers",
+   "reassignment": {
+    "method": "models.pls.pls_regression",
+    "profile": "linear",
+    "reference_id": "python-fastpls-direct-simpls"
+   }
   },
- {
-  "id": "lof-sklearn-fixed-k-neighbourhood",
-  "method_id": "diagnostics.local_density",
-  "implementation_kind": "third-party",
-  "implementation": {
-   "package": "scikit-learn",
-   "version": "1.9.1",
-   "function": "sklearn.neighbors.LocalOutlierFactor",
-   "language": "Python"
+  {
+   "id": "lof-sklearn-fixed-k-neighbourhood",
+   "method_id": "diagnostics.local_density",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "scikit-learn",
+    "version": "1.9.1",
+    "function": "sklearn.neighbors.LocalOutlierFactor",
+    "language": "Python"
+   },
+   "reference_id": "python-sklearn-neighbors-localoutlierfactor",
+   "cited_paper": "https://doi.org/10.1145/335191.335388",
+   "aspect": "Neighbour selection at the k-distance boundary and the density constant",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The LocalOutlierFactor documentation describes k nearest neighbours and the local reachability density; it does not state that distance ties at the k-distance are cut to exactly k neighbours or that 1e-10 is added to the mean reachability distance (sklearn/neighbors/_lof.py, _local_reachability_density). https://scikit-learn.org/stable/modules/generated/sklearn.neighbors.LocalOutlierFactor.html",
+   "paper_rule": "The LOF neighbourhood includes all non-self observations at or within the k-distance, and the local reachability density is the inverse mean reachability distance without a constant.",
+   "implemented_rule": "scikit-learn keeps exactly k neighbours, breaking distance ties by index, and computes 1 / (mean reachability distance + 1e-10), in training and novelty mode. The default k_distance neighbourhood follows the paper (and dbscan::lof in training mode); the sklearn preset reproduces scikit-learn.",
+   "native_compatibility": {
+    "preset": "sklearn"
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Complete finite rows and Euclidean distance; training or novelty mode.",
+   "magnitude": "With distance ties the neighbourhoods differ: on the 81-row lattice at k=5 the two profiles differ by up to 0.04357526277857815. Without ties only the constant differs: on the 40 x 4 Gaussian design at k=7 the k_distance neighbourhood differs from scikit-learn by 3.37e-11 (training) and 4.31e-10 absolute, 5.6e-11 relative (novelty). With the sklearn preset every case agrees within 8.88e-16.",
+   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <directory> --only diagnostics.local_density",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Keeping exactly k neighbours instead of including all ties shifts outlier scores by up to 0.044 on the lattice, and the n4m scikit-learn profile reproduces that departure from the paper."
+   }
   },
-  "reference_id": "python-sklearn-neighbors-localoutlierfactor",
-  "cited_paper": "https://doi.org/10.1145/335191.335388",
-  "aspect": "Neighbour selection at the k-distance boundary and the density constant",
-  "nature": "algorithmic-choice",
-  "announced": false,
-  "announcement": "The LocalOutlierFactor documentation describes k nearest neighbours and the local reachability density; it does not state that distance ties at the k-distance are cut to exactly k neighbours or that 1e-10 is added to the mean reachability distance (sklearn/neighbors/_lof.py, _local_reachability_density). https://scikit-learn.org/stable/modules/generated/sklearn.neighbors.LocalOutlierFactor.html",
-  "paper_rule": "The LOF neighbourhood includes all non-self observations at or within the k-distance, and the local reachability density is the inverse mean reachability distance without a constant.",
-  "implemented_rule": "scikit-learn keeps exactly k neighbours, breaking distance ties by index, and computes 1 / (mean reachability distance + 1e-10), in training and novelty mode. The default k_distance neighbourhood follows the paper (and dbscan::lof in training mode); the sklearn preset reproduces scikit-learn.",
-  "native_compatibility": {
-   "preset": "sklearn"
+  {
+   "id": "linear-shap-conditional-background",
+   "reference_id": "python-shap-linearexplainer-conditional",
+   "method_id": "diagnostics.explain.linear_shap",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "shap",
+    "version": "0.51.0",
+    "function": "LinearExplainer(feature_perturbation='correlation_dependent')",
+    "language": "Python"
+   },
+   "cited_paper": "https://doi.org/10.48550/arXiv.1705.07874",
+   "aspect": "Conditional and interventional background models",
+   "nature": "algorithmic-choice",
+   "announced": true,
+   "announcement": "The LinearExplainer API documents both background models and describes sampling for conditional attributions. https://shap.readthedocs.io/en/latest/generated/shap.LinearExplainer.html",
+   "paper_rule": "Interventional linear SHAP uses each coefficient times its feature's displacement from the background mean.",
+   "implemented_rule": "The correlation-dependent option distributes attribution using conditional background expectations and estimates that transform by sampling.",
+   "native_compatibility": null,
+   "compatibility_status": "distinct-method",
+   "compatibility_requirement": "The declared primary uses the package's interventional option. Conditional attribution uses a different background model.",
+   "magnitude": "On the S24 correlation-dependent probe, the attribution maximum absolute difference was 0.9974584792184008 and relative RMS difference was 0.29710297556609816. Expected values agreed exactly.",
+   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <directory> --only diagnostics.explain.linear_shap"
   },
-  "compatibility_status": "reproducible-on-domain",
-  "compatibility_requirement": "Complete finite rows and Euclidean distance; training or novelty mode.",
-  "magnitude": "With distance ties the neighbourhoods differ: on the 81-row lattice at k=5 the two profiles differ by up to 0.04357526277857815. Without ties only the constant differs: on the 40 x 4 Gaussian design at k=7 the k_distance neighbourhood differs from scikit-learn by 3.37e-11 (training) and 4.31e-10 absolute, 5.6e-11 relative (novelty). With the sklearn preset every case agrees within 8.88e-16.",
-  "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <directory> --only diagnostics.local_density"
- },
- {
-  "id": "linear-shap-conditional-background",
-  "reference_id": "python-shap-linearexplainer-conditional",
-  "method_id": "diagnostics.explain.linear_shap",
-  "implementation_kind": "third-party",
-  "implementation": {
-   "package": "shap",
-   "version": "0.51.0",
-   "function": "LinearExplainer(feature_perturbation='correlation_dependent')",
-   "language": "Python"
+  {
+   "id": "wavelet-wden-matlab-runtime-gap",
+   "method_id": "preprocessing.wavelets.wavelet_denoise",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "Wavelet Toolbox",
+    "version": "R2026b",
+    "function": "wden",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-wden",
+   "cited_paper": "https://doi.org/10.1093/biomet/81.3.425",
+   "aspect": "Live measurement of the universal soft-threshold profile",
+   "nature": "measurement-gap",
+   "announced": true,
+   "announcement": "The Wavelet Toolbox reference documents wden and the sqtwolog, s and sln arguments. https://www.mathworks.com/help/wavelet/ref/wden.html",
+   "paper_rule": "The measured profile calls for universal soft thresholding with a noise estimate from the finest detail coefficients.",
+   "implemented_rule": "MATLAB wden exposes the threshold selector, soft or hard thresholding, and the noise rescaling mode as separate arguments.",
+   "native_compatibility": null,
+   "compatibility_status": "measurement-gap",
+   "compatibility_requirement": "Run the stock MATLAB R2026b Wavelet Toolbox callable on the matched campaign fixture with CAMPAIGN_MATLAB configured.",
+   "magnitude": "The required MATLAB runtime was unavailable on the S24 host. No discrepancy magnitude was measured.",
+   "reproduction": "campaign-v2/run_cli.sh --full --lane current-matlab --samples 5 --jobs 6"
   },
-  "cited_paper": "https://doi.org/10.48550/arXiv.1705.07874",
-  "aspect": "Conditional and interventional background models",
-  "nature": "algorithmic-choice",
-  "announced": true,
-  "announcement": "The LinearExplainer API documents both background models and describes sampling for conditional attributions. https://shap.readthedocs.io/en/latest/generated/shap.LinearExplainer.html",
-  "paper_rule": "Interventional linear SHAP uses each coefficient times its feature's displacement from the background mean.",
-  "implemented_rule": "The correlation-dependent option distributes attribution using conditional background expectations and estimates that transform by sampling.",
-  "native_compatibility": null,
-  "compatibility_status": "distinct-method",
-  "compatibility_requirement": "The declared primary uses the package's interventional option. Conditional attribution uses a different background model.",
-  "magnitude": "On the S24 correlation-dependent probe, the attribution maximum absolute difference was 0.9974584792184008 and relative RMS difference was 0.29710297556609816. Expected values agreed exactly.",
-  "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out <directory> --only diagnostics.explain.linear_shap"
- },
- {
-  "id": "wavelet-wden-matlab-runtime-gap",
-  "method_id": "preprocessing.wavelets.wavelet_denoise",
-  "implementation_kind": "third-party",
-  "implementation": {
-   "package": "Wavelet Toolbox",
-   "version": "R2026b",
-   "function": "wden",
-   "language": "MATLAB"
+  {
+   "id": "airpls-pybaselines-endpoint-profile",
+   "method_id": "preprocessing.baselines.airpls",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "pybaselines",
+    "version": "1.2.1",
+    "function": "Baseline.airpls",
+    "language": "Python"
+   },
+   "reference_id": "python-pybaselines-baseline-airpls",
+   "cited_paper": "https://doi.org/10.1039/B922045C",
+   "aspect": "Endpoint weights and early termination",
+   "nature": "algorithmic-choice",
+   "announced": false,
+   "announcement": "The public API documents normalize_weights and cites Zhang et al. It does not specify the exponent cap or early return on fewer than two negative residuals. https://pybaselines.readthedocs.io/en/stable/generated/api/pybaselines.Baseline.airpls.html",
+   "paper_rule": "The authors' MATLAB implementation exposes an endpoint override through wep and p. The positive-weight support controls whether the updated Whittaker system has sufficient rank.",
+   "implemented_rule": "pybaselines uses negative-residual weights without the MATLAB endpoint override, caps the iteration multiplier at 50, and returns the last fitted baseline if fewer than two negative residuals remain.",
+   "native_compatibility": {
+    "edge_fraction": 0.0,
+    "edge_weight": 0.0,
+    "difference_order": 2
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Use the declared zero-endpoint profile on converging rows with nonsingular systems. The last-baseline fallback on underdetermined systems is specific to the secondary.",
+   "magnitude": "On the three S24 archived scenarios with the native default endpoint weights, matched lambda 4000, 50 iterations and tolerance 0.001, maximum absolute errors were 2.284930691444801 (normal tall), 0.005437543985728377 (reflectance wide), and 2.3301951927409035 (heavy square).",
+   "reproduction": "campaign-v2/run_cli.sh --full --lane archived-spectra --samples 5 --jobs 6",
+   "assessment": {
+    "kind": "rounding",
+    "sentence": "Solving the penalized baseline system in different orders gives a 6.1e-12 difference, and neither n4m nor pybaselines has a demonstrated accuracy advantage.",
+    "bound": 7e-12,
+    "fixtures": [
+     "6a300c753965103080a73d44865a9ee6d4f3b71a282085f8b11775dc4b5ef438",
+     "9ef89d8b627f996dbb26c3fe822d32a9d3310dd1dc8faf32d89bb9320a7d03b7",
+     "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
+     "d72fec647d7fd07175efc2f4b53dee5469edc38dc07f4f8619347975af9bda58"
+    ]
+   }
   },
-  "reference_id": "matlab-wden",
-  "cited_paper": "https://doi.org/10.1093/biomet/81.3.425",
-  "aspect": "Live measurement of the universal soft-threshold profile",
-  "nature": "measurement-gap",
-  "announced": true,
-  "announcement": "The Wavelet Toolbox reference documents wden and the sqtwolog, s and sln arguments. https://www.mathworks.com/help/wavelet/ref/wden.html",
-  "paper_rule": "The measured profile calls for universal soft thresholding with a noise estimate from the finest detail coefficients.",
-  "implemented_rule": "MATLAB wden exposes the threshold selector, soft or hard thresholding, and the noise rescaling mode as separate arguments.",
-  "native_compatibility": null,
-  "compatibility_status": "measurement-gap",
-  "compatibility_requirement": "Run the stock MATLAB R2026b Wavelet Toolbox callable on the matched campaign fixture with CAMPAIGN_MATLAB configured.",
-  "magnitude": "The required MATLAB runtime was unavailable on the S24 host. No discrepancy magnitude was measured.",
-  "reproduction": "campaign-v2/run_cli.sh --full --lane current-matlab --samples 5 --jobs 6"
- },
- {
-  "id": "airpls-pybaselines-endpoint-profile",
-  "method_id": "preprocessing.baselines.airpls",
-  "implementation_kind": "third-party",
-  "implementation": {
-   "package": "pybaselines",
-   "version": "1.2.1",
-   "function": "Baseline.airpls",
-   "language": "Python"
-  },
-  "reference_id": "python-pybaselines-baseline-airpls",
-  "cited_paper": "https://doi.org/10.1039/B922045C",
-  "aspect": "Endpoint weights and early termination",
-  "nature": "algorithmic-choice",
-  "announced": false,
-  "announcement": "The public API documents normalize_weights and cites Zhang et al. It does not specify the exponent cap or early return on fewer than two negative residuals. https://pybaselines.readthedocs.io/en/stable/generated/api/pybaselines.Baseline.airpls.html",
-  "paper_rule": "The authors' MATLAB implementation exposes an endpoint override through wep and p. The positive-weight support controls whether the updated Whittaker system has sufficient rank.",
-  "implemented_rule": "pybaselines uses negative-residual weights without the MATLAB endpoint override, caps the iteration multiplier at 50, and returns the last fitted baseline if fewer than two negative residuals remain.",
-  "native_compatibility": {
-   "edge_fraction": 0.0,
-   "edge_weight": 0.0,
-   "difference_order": 2
-  },
-  "compatibility_status": "reproducible-on-domain",
-  "compatibility_requirement": "Use the declared zero-endpoint profile on converging rows with nonsingular systems. The last-baseline fallback on underdetermined systems is specific to the secondary.",
-  "magnitude": "On the three S24 archived scenarios with the native default endpoint weights, matched lambda 4000, 50 iterations and tolerance 0.001, maximum absolute errors were 2.284930691444801 (normal tall), 0.005437543985728377 (reflectance wide), and 2.3301951927409035 (heavy square).",
-  "reproduction": "campaign-v2/run_cli.sh --full --lane archived-spectra --samples 5 --jobs 6"
- },
   {
    "id": "boosting-pls-mboost-weak-learner",
    "method_id": "models.ensembles.componentwise_boosting",
@@ -177,7 +202,7 @@
    "nature": "algorithmic-choice",
    "announced": true,
    "announcement": "glmboost help explicitly defines a component-wise linear weak learner. https://github.com/cran/mboost/blob/2.9-11/man/glmboost.Rd",
-   "paper_rule": "B\u00fchlmann and Yu componentwise L2 boosting selects one univariate least-squares learner at each stage. The separate Zhang, Xu and Massart method uses a shrunken PLS model.",
+   "paper_rule": "Bühlmann and Yu componentwise L2 boosting selects one univariate least-squares learner at each stage. The separate Zhang, Xu and Massart method uses a shrunken PLS model.",
    "implemented_rule": "Gaussian glmboost selects one predictor per update. It serves as the primary for componentwise boosting.",
    "native_compatibility": {
     "preset": "mboost",
@@ -318,6 +343,13 @@
       "4f0a22927ac38d1240494598beea4178607dac988202bc5f468b0e2dc91b19f8"
      ]
     }
+   },
+   "assessment": {
+    "kind": "faulty",
+    "sentence": "Centering a nearly saturated kernel amplifies rounding in rchemo to 1.2e-11 in predictions, and the 80-digit control supports n4m on the affected components.",
+    "fixtures": [
+     "4f0a22927ac38d1240494598beea4178607dac988202bc5f468b0e2dc91b19f8"
+    ]
    }
   },
   {
@@ -535,7 +567,11 @@
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.22045e-15 and relative 1.04551e-11.",
-   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.derivatives.norris_williams --implementation chemotools.derivative.NorrisWilliams --output report.jsonl"
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.derivatives.norris_williams --implementation chemotools.derivative.NorrisWilliams --output report.jsonl",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Chemotools combines smoothing and differentiation in one stencil instead of repeating gap differences, and the n4m preset reproduces that variant to within 3e-15."
+   }
   },
   {
    "id": "norris-williams-prospectr-trimmed-segments",
@@ -560,7 +596,11 @@
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "9/9 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.77636e-15 and relative 2.39061e-12.",
-   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.derivatives.norris_williams --implementation prospectr::gapDer --output report.jsonl"
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.derivatives.norris_williams --implementation prospectr::gapDer --output report.jsonl",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Unlike the full-width paper method, prospectr drops edge wavelengths without complete segments, and the n4m preset matches its retained values within 2e-15."
+   }
   },
   {
    "id": "local-snv-psnv-truncated-sample-windows",
@@ -664,7 +704,11 @@
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.3376e-12 and relative 5.53063e-12.",
-   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.scatter.localized_msc --implementation 'PSNV pmsc' --output report.jsonl"
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.scatter.localized_msc --implementation 'PSNV pmsc' --output report.jsonl",
+   "assessment": {
+    "kind": "rounding",
+    "sentence": "Dividing by small local slopes amplifies rounding to 1.8e-12, and neither n4m nor PSNV has a demonstrated accuracy advantage."
+   }
   },
   {
    "id": "area-normalization-mdatools-divisor",
@@ -1311,7 +1355,7 @@
    "aspect": "reweighted normal consistency",
    "nature": "algorithmic-choice",
    "announced": true,
-   "announcement": "covMcd.Rd documents cnp2 https://github.com/cran/robustbase/blob/0.99-7/man/covMcd.Rd#L118-L129 and installed NEWS.Rd lines 136\u2013141 specify .975.",
+   "announcement": "covMcd.Rd documents cnp2 https://github.com/cran/robustbase/blob/0.99-7/man/covMcd.Rd#L118-L129 and installed NEWS.Rd lines 136–141 specify .975.",
    "paper_rule": "The unbiased reweighted scatter has no further scaling.",
    "implemented_rule": "Scale the refitted scatter by the normal-consistency factor at .975 when applied.",
    "native_compatibility": {
@@ -1566,6 +1610,11 @@
      "381805f8156adf8b625d4c606e3f9fcd1940b49cc9e0144c64fa4368002eb46c",
      "2c14837f99a12d2c4b511976392fb9487104b680a9fb2febb4f93f55936d215b"
     ]
+   },
+   "assessment": {
+    "kind": "variant",
+    "sentence": "The pooled multiblock projection differs from sequential block prediction by up to 0.51, and the n4m package preset reproduces the pooled rule within tolerance.",
+    "replay": true
    }
   },
   {
@@ -1616,6 +1665,11 @@
      "statement": "rosa.fit computes Ymeans <- colMeans(y) and centres with y - rep(Ymeans, nobj), which recycles the mean vector down the column-major matrix. With q responses and distinct means, each column receives a mixture of the means. Fitted values and predictions add back rep(Ymeans, each = nobj), which is column-wise, so the two operations do not cancel. The two measured cells use response means 5, 10 (q2) and 5, 10, 15 (q3) and differ by 3.148 and 0.758 at most."
     },
     "probe_fixtures": []
+   },
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Recycling response means by row can shift predictions by 3.15 from correct column centering, and the n4m multiblock preset still differs from the package by 4.8e-11 through rounding.",
+    "replay": false
    }
   },
   {
@@ -1741,7 +1795,12 @@
    "magnitude": "Single-cluster, all-singleton and one-row partitions return native NaN by default and scikit-learn 1. All three are exact in the compatibility profile.",
    "reproduction": "benchmarks/cross_binding/model_references/ari.py::cases",
    "implementation_kind": "third-party",
-   "compatibility_status": "reproducible-on-domain"
+   "compatibility_status": "reproducible-on-domain",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "For identical trivial partitions the adjusted index is undefined but scikit-learn reports 1, which the n4m perfect-match option reproduces exactly.",
+    "replay": true
+   }
   },
   {
    "id": "emcuve-plsvarsel-stage-policy",
@@ -1795,7 +1854,12 @@
    "reproduction": "benchmarks/cross_binding/model_references/rolling_ball.py::cases",
    "reference_id": "python-pybaselines-baseline-rolling-ball",
    "implementation_kind": "third-party",
-   "compatibility_status": "reproducible"
+   "compatibility_status": "reproducible",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Extrapolating the ends as pybaselines does changes corrected intensities by up to 1.15 versus truncated windows, and the matching n4m edge option agrees within 3e-15.",
+    "replay": true
+   }
   },
   {
    "id": "pls-diagnostics-mdatools-uncentered-t2",
@@ -1824,7 +1888,12 @@
    "magnitude": "Maximum absolute 6.22e-15 and relative 1.77e-15 on stock uncentered score distance.",
    "reproduction": "benchmarks/cross_binding/tests/test_mdatools_compatibility.py:test_mdatools_diagnostics_and_monitoring",
    "implementation_kind": "third-party",
-   "compatibility_status": "reproducible"
+   "compatibility_status": "reproducible",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Measuring scores from zero instead of their mean changes the distance on uncentred data, and the matching n4m option agrees with mdatools within 6.3e-15.",
+    "replay": false
+   }
   },
   {
    "id": "pls-diagnostics-mdatools-dmodx",
@@ -1911,7 +1980,12 @@
    "reproduction": "benchmarks/cross_binding/tests/test_mdatools_compatibility.py:test_mdatools_diagnostics_and_monitoring",
    "implementation_kind": "third-party",
    "compatibility_status": "reproducible",
-   "compatibility_requirement": "The four stock-limit comparisons used single-response native NIPALS and mdatools SIMPLS, with centering enabled, scaling disabled, two components and alpha=0.05."
+   "compatibility_requirement": "The four stock-limit comparisons used single-response native NIPALS and mdatools SIMPLS, with centering enabled, scaling disabled, two components and alpha=0.05.",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Using parametric limits instead of calibration quantiles changes the alarm threshold, and the matched n4m settings reproduce the mdatools limits within 2.5e-14.",
+    "replay": false
+   }
   },
   {
    "id": "vip-spa-auswahl-threshold-selection",
@@ -1937,7 +2011,12 @@
    "reference_id": "python-auswahl-vip-spa",
    "implementation_kind": "third-party",
    "compatibility_requirement": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons.",
-   "compatibility_status": "reproducible-on-domain"
+   "compatibility_status": "reproducible-on-domain",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "The auswahl procedure screens at VIP 0.3 before a fixed-length selection, and the n4m preset matches every selected wavelength under that package-specific rule.",
+    "replay": false
+   }
   },
   {
    "id": "pso-pyswarms-shared-position-uniforms",
@@ -1977,7 +2056,7 @@
    "nature": "algorithmic-choice",
    "announced": false,
    "announcement": "The paper describes shuffling within one minibatch in section 2 and examples of minibatch mixing in section 4.3. The README does not state that mixup_data samples just one coefficient: https://github.com/facebookresearch/mixup-cifar10#readme.",
-   "paper_rule": "Equations 2\u20133 define pairwise convex interpolation. The native default samples a separate coefficient per row, as Keras MixUp does.",
+   "paper_rule": "Equations 2–3 define pairwise convex interpolation. The native default samples a separate coefficient per row, as Keras MixUp does.",
    "implemented_rule": "The released training function samples a scalar Beta(alpha, alpha) once and broadcasts it to all minibatch pairs.",
    "native_compatibility": {
     "per_batch": true
@@ -2406,7 +2485,16 @@
    "reproduction": "benchmarks/cross_binding/tests/test_optimizer_compatibility.py::test_variance_components_at_the_optimum",
    "reference_id": "r-lme4-lmer",
    "compatibility_requirement": "No solver replay is required for the optimum comparison. The strict field budget is retained; a justified warning requires both variance score infinity norms <= 1.7e-9 and log-likelihood difference <= 1.5e-14.",
-   "compatibility_status": "equivalent-at-optimum"
+   "compatibility_status": "equivalent-at-optimum",
+   "assessment": {
+    "kind": "rounding",
+    "sentence": "Different optimizer stopping tolerances change variance estimates by up to 3.4e-9, with no proven advantage for either fit.",
+    "bound": 4e-09,
+    "fixtures": [
+     "706f12bc750a4259bfdc96a91bb4450adbd3c890d52ccd6517bb231cd2b3bd82",
+     "ee8eb577f1da1b2f933b61b38b3b7b6e0d7dce134d67b7a48ac3219aab8beaec"
+    ]
+   }
   },
   {
    "id": "mixed-effects-lme4-single-intercept",
@@ -2430,7 +2518,16 @@
    "reproduction": "benchmarks/cross_binding/tests/test_optimizer_compatibility.py::test_mixed_effects_at_the_optimum",
    "reference_id": "r-lme4-lmer-single-intercept",
    "compatibility_requirement": "Compare the same optimum with both variance score infinity norms <= 8.3e-7 and log-likelihood differences <= 3e-14; retain the strict budget and declare the optimizer warning bound.",
-   "compatibility_status": "equivalent-at-optimum"
+   "compatibility_status": "equivalent-at-optimum",
+   "assessment": {
+    "kind": "rounding",
+    "sentence": "Different optimizer stopping tolerances change single-intercept estimates by up to 4.2e-9, with no proven advantage for either fit.",
+    "bound": 5e-09,
+    "fixtures": [
+     "cfc065924ef5807a612a3d5d6eb90ae843b87b8c5ea11cce8033c65cc601d34b",
+     "d34825cbe4849ed9ad425a46b8366e40f1aa5e239aaef69927c569de4e83ef20"
+    ]
+   }
   },
   {
    "id": "mixed-effects-statsmodels-optimizer",
@@ -2681,7 +2778,12 @@
      "metric": "values",
      "rule": "absolute-relative"
     }
-   ]
+   ],
+   "assessment": {
+    "kind": "faulty",
+    "sentence": "Rounding tiny residuals changes later Octave weights and singularity decisions by enough to shift corrected spectra by 2.1, while the 80-digit control supports the stable n4m solution.",
+    "fixtures": []
+   }
   },
   {
    "id": "airpls-authors-r-endpoint-weights",
@@ -2708,7 +2810,11 @@
    "reproduction": "benchmarks/cross_binding/tests/test_published_references_baselines.py::test_airpls_authors_r_profile; register-triage-s10.md",
    "reference_id": "r-authors-airpls-r",
    "compatibility_requirement": "Use preset=authors_r for order 1 or endpoint_mode=adaptive_endpoints for order 2 and set max_iter to R's itermax minus one. Order above 2 and strict equivalence on ill-conditioned paths would need the wider R sparse penalty and matched factorization and accumulation.",
-   "compatibility_status": "reproducible-on-domain"
+   "compatibility_status": "reproducible-on-domain",
+   "assessment": {
+    "kind": "rounding",
+    "sentence": "Repeated baseline weighting amplifies rounding to 4.1e-11, and neither n4m nor the R implementation is demonstrably more accurate."
+   }
   },
   {
    "id": "bipls-mdatools-backward-path",
@@ -2740,7 +2846,12 @@
    "reproduction": "benchmarks/cross_binding/selector_references/mdatools_ipls.py",
    "reference_id": "r-mdatools-bipls",
    "compatibility_status": "reproducible",
-   "compatibility_requirement": "Match component_selection minimum or wold to mdatools ncomp.selcrit min or wold, max_steps to int.niter and full_path to full."
+   "compatibility_requirement": "Match component_selection minimum or wold to mdatools ncomp.selcrit min or wold, max_steps to int.niter and full_path to full.",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Excluding the full model and choosing components at each step can change the retained intervals, and the n4m preset matches the mdatools selections exactly under that rule.",
+    "replay": false
+   }
   },
   {
    "id": "ipls-mdatools-forward-component-path",
@@ -2772,7 +2883,12 @@
    "reproduction": "benchmarks/cross_binding/selector_references/mdatools_ipls.py",
    "reference_id": "r-mdatools-ipls",
    "compatibility_status": "reproducible",
-   "compatibility_requirement": "Match component_selection minimum or wold to mdatools ncomp.selcrit min or wold, max_steps to int.niter and full_path to full."
+   "compatibility_requirement": "Match component_selection minimum or wold to mdatools ncomp.selcrit min or wold, max_steps to int.niter and full_path to full.",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Choosing components per window and combining windows differs from a fixed-component scan, and the n4m preset matches the mdatools selections exactly under that rule.",
+    "replay": false
+   }
   },
   {
    "id": "cars-enpls-ensemble-importance",
@@ -2814,7 +2930,7 @@
    "announced": true,
    "announcement": "Checked the pinned package source and user/API documentation. The guide covers the broad selection strategy for documented selectors. https://cran.r-project.org/web/packages/carsAlgo/refman/carsAlgo.html",
    "paper_rule": "Original CARS applies a different exponential budget, weighted sampling with replacement, one Monte Carlo calibration per step, and an LV selection rule.",
-   "implemented_rule": "At iteration t, starting at zero, the budget is ceil((p / 4) \u00d7 exp(\u2212t / 2)); stop when it is below two or no run succeeds. Each iteration runs N calibrations of size min(n, max(10, floor(0.8 n))). Fit centered, unscaled kernel PLS with components capped by min(n_cal \u2212 1, active width, max_components). Sample distinct variables proportionally to absolute coefficients (uniform fallback for all-zero or nonfinite weights). Repeated fold labels are randomly permuted with at most floor(n/2) folds, reseeded per iteration and run. Skip unusable folds and pool squared errors over scored rows. The first minimum-RMSECV subset advances the path and the first global minimum is sorted for output.",
+   "implemented_rule": "At iteration t, starting at zero, the budget is ceil((p / 4) × exp(−t / 2)); stop when it is below two or no run succeeds. Each iteration runs N calibrations of size min(n, max(10, floor(0.8 n))). Fit centered, unscaled kernel PLS with components capped by min(n_cal − 1, active width, max_components). Sample distinct variables proportionally to absolute coefficients (uniform fallback for all-zero or nonfinite weights). Repeated fold labels are randomly permuted with at most floor(n/2) folds, reseeded per iteration and run. Skip unusable folds and pool squared errors over scored rows. The first minimum-RMSECV subset advances the path and the first global minimum is sorted for output.",
    "native_compatibility": {
     "preset": "carsalgo_0_5"
    },
@@ -2822,7 +2938,11 @@
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (carsalgo)",
    "reference_id": "r-carsalgo-fit",
    "compatibility_requirement": "R 4.3.3 and pls 2.8-5. Finite, single-response designs with successful, full-rank calibration and CV fits and recorded semantic sample results.",
-   "compatibility_status": "reproducible-on-domain"
+   "compatibility_status": "reproducible-on-domain",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "carsAlgo shrinks an initial quarter of the bands by a fixed exponential factor instead of the original CARS schedule, and the n4m preset matches every selected band."
+   }
   },
   {
    "id": "cars-carsalgo-plot-false",
@@ -2891,7 +3011,7 @@
    "nature": "citation",
    "announced": true,
    "announcement": "plsVarSel spa_pls help, Title and References (Li et al. 2010). https://search.r-project.org/CRAN/refmans/plsVarSel/html/spa_pls.html",
-   "paper_rule": "Ara\u00fajo et al. use successive geometric projections to construct variable chains and score the resulting linear models.",
+   "paper_rule": "Araújo et al. use successive geometric projections to construct variable chains and score the resulting linear models.",
    "implemented_rule": "The package correctly cites Li et al. 2010 and describes sub-window permutation analysis. Its spa_pls identifier shares the acronym used for successive projections but uses Monte Carlo sub-sampling and paired Wilcoxon tests.",
    "native_compatibility": null,
    "magnitude": "0/62 exact supports, up to 86 columns different. On seed 101, stock selects [2,3,5,7,12,13,16,17,18], native [5,17].",
@@ -2940,7 +3060,7 @@
    "announced": true,
    "announcement": "Checked the pinned package source and user/API documentation. The guide covers the broad selection strategy for documented selectors. https://auswahl.readthedocs.io/en/latest/point_selection.html",
    "paper_rule": "Original CARS evaluates a series of shrinking Monte Carlo models and chooses variable count and components from the path.",
-   "implemented_rule": "Draw independent integer run seeds in [0, 1000000]. Each run samples floor(n \u00d7 fit_samples_ratio) distinct rows per step, assigns inactive wavelengths zero PLS coefficient weight, and truncates an exponentially decaying budget to an integer, floored at top_k. Draw a top_k weighted base without replacement, add the rest of the budget with replacement, and deduplicate. Stop the run when it reaches top_k. Select the first smallest CV MSE among final per-run supports. Feature importance is the fraction of these supports that contain each variable. With scale enabled, scikit-learn 1.4.2 exposes coefficients in standardized predictor units; the profile ranks on that scale. The mean is unweighted over contiguous folds, including when the first folds contain an extra row.",
+   "implemented_rule": "Draw independent integer run seeds in [0, 1000000]. Each run samples floor(n × fit_samples_ratio) distinct rows per step, assigns inactive wavelengths zero PLS coefficient weight, and truncates an exponentially decaying budget to an integer, floored at top_k. Draw a top_k weighted base without replacement, add the rest of the budget with replacement, and deduplicate. Stop the run when it reaches top_k. Select the first smallest CV MSE among final per-run supports. Feature importance is the fraction of these supports that contain each variable. With scale enabled, scikit-learn 1.4.2 exposes coefficients in standardized predictor units; the profile ranks on that scale. The mean is unweighted over contiguous folds, including when the first folds contain an extra row.",
    "native_compatibility": {
     "preset": "auswahl_0_9"
    },
@@ -2948,7 +3068,11 @@
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (cars)",
    "reference_id": "python-auswahl-cars",
    "compatibility_requirement": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons.",
-   "compatibility_status": "reproducible-on-domain"
+   "compatibility_status": "reproducible-on-domain",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "The auswahl repeated search retains a fixed number of wavelengths instead of selecting the subset size by prediction error as in the paper, and the n4m preset matches every selected wavelength."
+   }
   },
   {
    "id": "auswahl-randomfrog-procedure",
@@ -2966,7 +3090,7 @@
    "announced": false,
    "announcement": "Checked the pinned package source and user/API documentation. The guide covers the broad selection strategy for documented selectors. https://auswahl.readthedocs.io/en/latest/point_selection.html",
    "paper_rule": "libPLS uses a minimum subset size of two, libPLS coefficient weighting, response-sorted CV and RMSECV over components. It draws an acceptance uniform on each iteration.",
-   "implemented_rule": "Draw the initial support without replacement. Round the Gaussian subset size with ties to even and clip it to the original component count and feature count. An unchanged size counts a visit without fitting or drawing an acceptance uniform. Expansion draws from the complement and sorts the union. Rank by absolute PLS coefficient and persist the component cap reduced by each fit and scored support. Accept a candidate with no greater mean fold MSE or with probability acceptance_factor \u00d7 current MSE / proposed MSE. Return top_k by visit count in input-column order. With scale enabled, scikit-learn 1.4.2 exposes coefficients in standardized predictor units; the profile ranks on that scale. The mean is unweighted over contiguous folds, including when the first folds contain an extra row.",
+   "implemented_rule": "Draw the initial support without replacement. Round the Gaussian subset size with ties to even and clip it to the original component count and feature count. An unchanged size counts a visit without fitting or drawing an acceptance uniform. Expansion draws from the complement and sorts the union. Rank by absolute PLS coefficient and persist the component cap reduced by each fit and scored support. Accept a candidate with no greater mean fold MSE or with probability acceptance_factor × current MSE / proposed MSE. Return top_k by visit count in input-column order. With scale enabled, scikit-learn 1.4.2 exposes coefficients in standardized predictor units; the profile ranks on that scale. The mean is unweighted over contiguous folds, including when the first folds contain an extra row.",
    "native_compatibility": {
     "preset": "auswahl_0_9"
    },
@@ -2992,11 +3116,11 @@
    "announced": false,
    "announcement": "The auswahl public API documents selection by frequency but gives no ordering for tied frequencies. NumPy documents that the default quicksort is unstable. https://numpy.org/doc/1.26/reference/generated/numpy.argsort.html",
    "paper_rule": "The paper ranks wavelengths using visit or inclusion frequency.",
-   "implemented_rule": "The package truncates NumPy\u2019s unstable argsort. The native implementation breaks exact score ties by input index in ascending ranking.",
+   "implemented_rule": "The package truncates NumPy’s unstable argsort. The native implementation breaks exact score ties by input index in ascending ranking.",
    "native_compatibility": {
     "preset": "auswahl_0_9"
    },
-   "magnitude": "On the 53 \u00d7 26 design with dataset seed 5353 and RNG seed 403, native selected [11,15,17] and auswahl [5,11,17]. Columns 5 and 15 both have 37 visits. All visit counts agree.",
+   "magnitude": "On the 53 × 26 design with dataset seed 5353 and RNG seed 403, native selected [11,15,17] and auswahl [5,11,17]. Columns 5 and 15 both have 37 visits. All visit counts agree.",
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (random_frog)",
    "reference_id": "python-auswahl-randomfrog",
    "compatibility_requirement": "Use scalar NumPy partition order for equal visit counts and preserve positional coefficient order. The tie order is qualified on the pinned NumPy runtime.",
@@ -3026,7 +3150,11 @@
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (random_frog)",
    "reference_id": "python-auswahl-randomfrog",
    "compatibility_requirement": "Use wavelength-aligned coefficients by default. Explicit coefficient_order=position enables the historical permutation for replay.",
-   "compatibility_status": "reproducible-on-domain"
+   "compatibility_status": "reproducible-on-domain",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "The auswahl search uses coefficients in positional order instead of matching wavelengths, and the n4m preset reproduces its visit frequencies exactly on the tested domain."
+   }
   },
   {
    "id": "auswahl-intervalrandomfrog-procedure",
@@ -3044,7 +3172,7 @@
    "announced": true,
    "announcement": "Checked the pinned package source and user/API documentation. The guide covers the broad selection strategy for documented selectors. https://auswahl.readthedocs.io/en/latest/interval_selection.html",
    "paper_rule": "Yun et al. rank starts by visit frequency and choose a prefix by the minimum CV error. The paper route permits overlapping windows in that prefix.",
-   "implemented_rule": "Run the auswahl Gaussian chain over the p \u2212 window_size + 1 window starts. Fit on the sorted union, score each explored start by the sum of absolute PLS coefficients inside its window, use fixed-component mean fold MSE and draw a uniform only for a worse proposal. Persist the component cap as in RandomFrog. Greedily pick the first highest visit count, then suppress all starts whose windows overlap it. Return the union in input order. With scale enabled, scikit-learn 1.4.2 exposes coefficients in standardized predictor units; the profile ranks on that scale. The mean is unweighted over contiguous folds, including when the first folds contain an extra row.",
+   "implemented_rule": "Run the auswahl Gaussian chain over the p − window_size + 1 window starts. Fit on the sorted union, score each explored start by the sum of absolute PLS coefficients inside its window, use fixed-component mean fold MSE and draw a uniform only for a worse proposal. Persist the component cap as in RandomFrog. Greedily pick the first highest visit count, then suppress all starts whose windows overlap it. Return the union in input order. With scale enabled, scikit-learn 1.4.2 exposes coefficients in standardized predictor units; the profile ranks on that scale. The mean is unweighted over contiguous folds, including when the first folds contain an extra row.",
    "native_compatibility": {
     "preset": "auswahl_0_9"
    },
@@ -3052,7 +3180,11 @@
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (irf)",
    "reference_id": "python-auswahl-intervalrandomfrog",
    "compatibility_requirement": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. Greedy exclusion must leave the requested number of disjoint windows.",
-   "compatibility_status": "reproducible-on-domain"
+   "compatibility_status": "reproducible-on-domain",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "The auswahl search greedily keeps a fixed number of intervals instead of minimizing prediction error over ranked prefixes, and the n4m preset matches every interval on the tested domain."
+   }
   },
   {
    "id": "auswahl-intervalrandomfrog-greedy-exhaustion",
@@ -3095,7 +3227,7 @@
    "nature": "algorithmic-choice",
    "announced": false,
    "announcement": "Checked the pinned package source and user/API documentation. The guide covers the broad selection strategy for documented selectors. https://auswahl.readthedocs.io/en/latest/point_selection.html",
-   "paper_rule": "Authors\u2019 SPA uses QR projections, MLR PRESS over all allowed lengths, and optional elimination.",
+   "paper_rule": "Authors’ SPA uses QR projections, MLR PRESS over all allowed lengths, and optional elimination.",
    "implemented_rule": "Start a fixed-length chain at each raw column. For a normalized residual direction u, subtract u times its dot product with each remaining column; the first largest residual norm determines the next wavelength. Rank complete chains by mean fold MSE from contiguous K-fold PLS. Keep the first minimum-scoring chain and return the support in input order.",
    "native_compatibility": {
     "preset": "auswahl_0_9"
@@ -3104,7 +3236,12 @@
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (spa)",
    "reference_id": "python-auswahl-spa",
    "compatibility_requirement": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons.",
-   "compatibility_status": "reproducible-on-domain"
+   "compatibility_status": "reproducible-on-domain",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Choosing a fixed number of wavelengths by PLS validation changes up to 22 memberships from the original SPA procedure, and the n4m auswahl preset reproduces every support exactly.",
+    "replay": true
+   }
   },
   {
    "id": "auswahl-spa-zero-norm",
@@ -3148,7 +3285,7 @@
    "announced": true,
    "announcement": "Checked the pinned package source and user/API documentation. The guide covers the broad selection strategy for documented selectors. https://auswahl.readthedocs.io/en/latest/point_selection.html",
    "paper_rule": "Deng et al. optimize latent variables and use outer rounds over recursively contracted variable spaces, with a calibration-based RMSE criterion.",
-   "implemented_rule": "Initialize each feature\u2019s mask with floor(n_submodels / 2) ones and independently permute each column. Score nonempty masks by mean fold PLS MSE and rank empty masks last. Take floor(ratio \u00d7 n_submodels) elite masks clamped to [2, n_submodels]. Truncate n_submodels times their feature frequencies. Retain the previous frequencies when elite mean MSE is NumPy-isclose to the previous mean (1e-8 + 1e-5 \u00d7 |current|), or when too few features remain. Stop at max_iter or convergence and return top_k by the retained frequencies.",
+   "implemented_rule": "Initialize each feature’s mask with floor(n_submodels / 2) ones and independently permute each column. Score nonempty masks by mean fold PLS MSE and rank empty masks last. Take floor(ratio × n_submodels) elite masks clamped to [2, n_submodels]. Truncate n_submodels times their feature frequencies. Retain the previous frequencies when elite mean MSE is NumPy-isclose to the previous mean (1e-8 + 1e-5 × |current|), or when too few features remain. Stop at max_iter or convergence and return top_k by the retained frequencies.",
    "native_compatibility": {
     "preset": "auswahl_0_9"
    },
@@ -3156,7 +3293,11 @@
    "reproduction": "benchmarks/cross_binding/tests/test_selector_package_profiles.py::test_package_selector_profile (vissa)",
    "reference_id": "python-auswahl-vissa",
    "compatibility_requirement": "auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. NumPy unstable argsort ties must agree with index-order ties where they affect the path or support.",
-   "compatibility_status": "reproducible-on-domain"
+   "compatibility_status": "reproducible-on-domain",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "The auswahl search fixes the number of components instead of optimizing it as in the paper, and the n4m preset matches every visit frequency on the tested domain."
+   }
   },
   {
    "id": "auswahl-vissa-argsort-cutoff",
@@ -3174,7 +3315,7 @@
    "announced": false,
    "announcement": "The auswahl public API documents selection by frequency but gives no ordering for tied frequencies. NumPy documents that the default quicksort is unstable. https://numpy.org/doc/1.26/reference/generated/numpy.argsort.html",
    "paper_rule": "The paper ranks wavelengths using visit or inclusion frequency.",
-   "implemented_rule": "The package truncates NumPy\u2019s unstable argsort. The native implementation breaks exact score ties by input index in ascending ranking.",
+   "implemented_rule": "The package truncates NumPy’s unstable argsort. The native implementation breaks exact score ties by input index in ascending ranking.",
    "native_compatibility": {
     "preset": "auswahl_0_9"
    },
@@ -3340,6 +3481,15 @@
       "f45b5abf236a25667db503791399e0f10459989d11122a48f0bd04fc422566b1"
      ]
     }
+   },
+   "assessment": {
+    "kind": "faulty",
+    "sentence": "JICO stops the root search early and retains directions after least squares has exhausted the response, giving differences up to 0.858 where the 80-digit control supports the identifiable n4m solution.",
+    "fixtures": [
+     "9f2887e833b6888f15206dc20db2320054d6c4096f4ff9bf189377827c86c342",
+     "c8ae3b684ebdb6e24cb8034acf603b28fa523d59e96db003ae294ecab05db76a",
+     "f45b5abf236a25667db503791399e0f10459989d11122a48f0bd04fc422566b1"
+    ]
    }
   },
   {
@@ -3367,7 +3517,13 @@
    "magnitude": "12/12 CLI and 10/10 paired in-n4a comparisons exact with liland_2010. The fixed-radius default differs by up to 2.3037662933726666 in CLI and 2.450603485107422 in-n4a.",
    "reproduction": "benchmarks/cross_binding/model_references/rolling_ball.py::liland_case and rolling_ball_sdk.py",
    "compatibility_status": "reproducible",
-   "compatibility_requirement": "Finite rows with both radii at least two and row width at least twice the larger radius plus two."
+   "compatibility_requirement": "Finite rows with both radii at least two and row width at least twice the larger radius plus two.",
+   "reference_id": "r-baseline-rolling-ball",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "The R baseline package uses uneven edge windows and indexes the wrong channel at the right edge, shifting intensities by up to 2.46 versus the paper rule, and the n4m preset matches it exactly.",
+    "replay": false
+   }
   },
   {
    "id": "rolling-ball-kneen-printed-comparisons",
@@ -3391,7 +3547,8 @@
    "magnitude": "Free Pascal 3.2.2 in Turbo Pascal mode exits 207 with the printed calibration, even after reversing the comparisons. Applying only the width floor produces a zero background on all 1024 channels. Applying both changes yields exact corrected-spectrum agreement with the kneen_1996 preset.",
    "reproduction": "benchmarks/cross_binding/tests/test_kneen_pascal.py",
    "compatibility_requirement": "Documentation defect. The separately declared corrected CLI secondary applies the width floor and the minimum-then-maximum comparisons.",
-   "compatibility_status": "documentation-only"
+   "compatibility_status": "documentation-only",
+   "problem_only": true
   },
   {
    "id": "wvc-plsvarsel-paper-notation",
@@ -3459,6 +3616,10 @@
      "statement": "bestChro <- which(gapls.results$population[which.max(rowSums(gapls.results$population))[1], ]) returns the first widest chromosome of the final population. Seed 1 then returns [0,1,4,6]; n4m returns [0,1,4], the support with minimum terminal fitness under the same replayed population and fitness trajectories, which pass. Seeds 70, 271 and 955 pass because the widest chromosome is also the fittest."
     },
     "probe_fixtures": []
+   },
+   "assessment": {
+    "kind": "variant",
+    "sentence": "The R package reports the widest final subset instead of the documented lowest-error subset, adding one band on the seed-1 control, and the n4m preset reproduces the package."
    }
   },
   {
@@ -3476,7 +3637,7 @@
    "aspect": "regression direction",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m local function header and candidate solver, lines 258\u2013314. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m local function header and candidate solver, lines 258–314. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Equation (1) predicts the second row from the first while equation (3) expresses the reverse residual.",
    "implemented_rule": "Predicts the first row from the second in both solve and scoring. The comment describes the opposite direction.",
    "native_compatibility": {
@@ -3485,7 +3646,11 @@
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "See the raw and effective weights, calibration and held-out comparisons on the named fixtures in the replay CLI.",
-   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference",
+   "assessment": {
+    "kind": "rounding",
+    "sentence": "Rounding in the fitted wavelength regressions shifts corrected values by up to 1.1e-9, with neither implementation shown to be more accurate."
+   }
   },
   {
    "id": "vsn-matlab-inclusive-threshold",
@@ -3502,8 +3667,8 @@
    "aspect": "inclusive threshold",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m tolerance documentation and score, lines 24\u201331 and 310\u2013314. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
-   "paper_rule": "Equations (2)\u2013(3) count residuals strictly below tolerance.",
+   "announcement": "Pinned vsn.m tolerance documentation and score, lines 24–31 and 310–314. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Equations (2)–(3) count residuals strictly below tolerance.",
    "implemented_rule": "Counts residuals equal to the tolerance as inliers.",
    "native_compatibility": {
     "preset": "matlab"
@@ -3527,7 +3692,7 @@
    "aspect": "first maximum",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m candidate score update, lines 309\u2013317. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m candidate score update, lines 309–317. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Section 2.2 maximizes the consensus count and leaves ties unspecified.",
    "implemented_rule": "Keeps the first candidate with the largest consensus count.",
    "native_compatibility": {
@@ -3552,7 +3717,7 @@
    "aspect": "singular attempt",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m rank check and loop, lines 297\u2013318. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m rank check and loop, lines 297–318. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Section 2.2 requires enough independent variables to determine the candidate.",
    "implemented_rule": "A singular draw spends an attempt and adds no replacement random call.",
    "native_compatibility": {
@@ -3577,7 +3742,7 @@
    "aspect": "empty consensus",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m winner initialization and update, lines 291\u2013318. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m winner initialization and update, lines 291–318. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "The article leaves an unsuccessful pair unspecified.",
    "implemented_rule": "A pair without a positive consensus votes for every variable.",
    "native_compatibility": {
@@ -3602,7 +3767,7 @@
    "aspect": "iteration defaults",
    "nature": "default",
    "announced": true,
-   "announcement": "Pinned vsn.m options header and empirical iteration laws, lines 32\u201334 and 72\u201385. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m options header and empirical iteration laws, lines 32–34 and 72–85. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Sections 2 and 5 treat the numbers of spectrum pairs and subset attempts as tunable.",
    "implemented_rule": "Rounds 200 log10(n) for pairs and 100 log10(p) for proposals per pair.",
    "native_compatibility": {
@@ -3628,7 +3793,7 @@
    "aspect": "automatic tolerance grid",
    "nature": "default",
    "announced": false,
-   "announcement": "Pinned vsn.m automatic option and grid, lines 18\u201330 and 152\u2013171. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m automatic option and grid, lines 18–30 and 152–171. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Section 4.1 proposes maximizing weight dispersion and leaves the grid empirical.",
    "implemented_rule": "Evaluates nine logarithmically ranged tolerances around the sample SD of all entries divided by 100.",
    "native_compatibility": {
@@ -3678,7 +3843,7 @@
    "aspect": "automatic model order",
    "nature": "default",
    "announced": true,
-   "announcement": "Pinned vsn.m options header and automatic grid, lines 10\u201322 and 157\u2013171. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m options header and automatic grid, lines 10–22 and 157–171. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "The paper's experiments use orders two through four, and Section 5 cautions against higher degrees.",
    "implemented_rule": "Accepts a multiplicative-only model and searches orders one through five in full automatic mode.",
    "native_compatibility": {
@@ -3706,7 +3871,7 @@
    "aspect": "model order default comment",
    "nature": "documentation-defect",
    "announced": false,
-   "announcement": "Pinned vsn.m nparameters header and parameter resolution, lines 12 and 96\u2013102. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m nparameters header and parameter resolution, lines 12 and 96–102. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "The main affine model has two parameters.",
    "implemented_rule": "The option header states two as the default. The executable sets the omitted field to automatic.",
    "native_compatibility": {
@@ -3734,8 +3899,8 @@
    "aspect": "linear baseline comment",
    "nature": "documentation-defect",
    "announced": false,
-   "announcement": "Pinned vsn.m nparameters header and Vandermonde construction, lines 15 and 286\u2013289. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
-   "paper_rule": "Section 2.4 assigns degree q\u22122 to a model with q parameters.",
+   "announcement": "Pinned vsn.m nparameters header and Vandermonde construction, lines 15 and 286–289. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "paper_rule": "Section 2.4 assigns degree q−2 to a model with q parameters.",
    "implemented_rule": "The header calls order three quadratic. The executable fits a linear baseline at order three.",
    "native_compatibility": {
     "n_parameters": 3
@@ -3759,7 +3924,7 @@
    "aspect": "automatic tie order",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m grid evaluation and flattened maximum, lines 162\u2013181. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m grid evaluation and flattened maximum, lines 162–181. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Section 4.1 gives a weight-dispersion maximum without a tie rule.",
    "implemented_rule": "Draws in tolerance-first order and selects equal scores by lower order, then lower tolerance index.",
    "native_compatibility": {
@@ -3815,7 +3980,7 @@
    "aspect": "mixed automatic mode",
    "nature": "defect",
    "announced": false,
-   "announcement": "Pinned vsn.m options examples and branch conditions, lines 49\u201367 and 138\u2013209. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m options examples and branch conditions, lines 49–67 and 138–209. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "The discussion in Section 4.1 allows tolerance selection for a fixed order.",
    "implemented_rule": "Exactly one explicit and one automatic argument bypass both branches and leave the weight vector undefined.",
    "native_compatibility": {
@@ -3841,7 +4006,7 @@
    "aspect": "interactive selection",
    "nature": "algorithmic-choice",
    "announced": true,
-   "announcement": "Pinned vsn.m option documentation and prompt branches, lines 21\u201331 and 183\u2013203. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m option documentation and prompt branches, lines 21–31 and 183–203. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Section 4.1 discusses choosing tolerance using weight dispersion.",
    "implemented_rule": "Prompt mode opens plots and reruns the fit after interactive entry.",
    "native_compatibility": {
@@ -3871,14 +4036,14 @@
    "aspect": "weighted snv denominator",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m ApplyWeightedCorrection lines 324\u2013354; the normalization comment attributes it to the paper. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m ApplyWeightedCorrection lines 324–354; the normalization comment attributes it to the paper. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Sections 3.4 and 4.1 describe weighted spectra and use binary weighting to select variables for normalization.",
    "implemented_rule": "Uses sample SD on the weighted residual at full spectral width, including zero-weight positions, and restores the original weight scale.",
    "native_compatibility": {
     "correction": "weighted_snv"
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "For m selected channels out of p, the scale is sqrt((m\u22121)/(p\u22121)) times selected-channel sample SD.",
+   "magnitude": "For m selected channels out of p, the scale is sqrt((m−1)/(p−1)) times selected-channel sample SD.",
    "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
   },
   {
@@ -3896,7 +4061,7 @@
    "aspect": "polynomial correction",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m ApplyWeightedCorrection lines 338\u2013352; the public header only describes the effects model. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m ApplyWeightedCorrection lines 338–352; the public header only describes the effects model. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Section 3.4 specifies weighted EMSC using a reference spectrum and its fitted multiplicative coefficient.",
    "implemented_rule": "Uses weighted polynomial detrending followed by weighted residual standardization and omits the EMSC reference.",
    "native_compatibility": {
@@ -3922,7 +4087,7 @@
    "aspect": "no baseline correction",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m order-one option and ApplyWeightedCorrection branch, lines 13 and 345\u2013354. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m order-one option and ApplyWeightedCorrection branch, lines 13 and 345–354. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "The paper's demonstrated correction models include a constant or polynomial baseline.",
    "implemented_rule": "Order one estimates pure multiplicative consensus and scales the original row by the weighted sample SD.",
    "native_compatibility": {
@@ -3975,7 +4140,7 @@
    "aspect": "degenerate normalization",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m divisions in ApplyWeightedCorrection, lines 331\u2013352. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m divisions in ApplyWeightedCorrection, lines 331–352. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "The normalization formulas require a nonzero scale.",
    "implemented_rule": "Unconditionally divides by the weight sum and residual SD and can emit nonfinite outputs.",
    "native_compatibility": {
@@ -4001,7 +4166,7 @@
    "aspect": "cubic conditioning",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "Pinned vsn.m pseudoinverse of the unscaled polynomial Gram matrix, lines 342\u2013346. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
+   "announcement": "Pinned vsn.m pseudoinverse of the unscaled polynomial Gram matrix, lines 342–346. https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip",
    "paper_rule": "Weighted EMSC is formulated with a polynomial basis and an independent spectral reference.",
    "implemented_rule": "Octave evaluates weighted matrix products and pinv of the unscaled polynomial Gram. Portable C++ assembles the Gram by scalar accumulation and uses its one-sided Jacobi SVD for the pseudoinverse.",
    "native_compatibility": {
@@ -4028,7 +4193,7 @@
    "aspect": "candidate direction",
    "nature": "defect",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN candidate comments and slope expression, lines 251\u2013260. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN candidate comments and slope expression, lines 251–260. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Solve an affine relation between the two spectra at corresponding wavelengths.",
    "implemented_rule": "Regresses the two sampled wavelengths against each other across spectra.",
    "native_compatibility": {
@@ -4037,7 +4202,11 @@
    "compatibility_status": "reproducible",
    "compatibility_requirement": "Fit the first sampled wavelength as a function of the second across the two sampled spectra.",
    "magnitude": "With identical ordered draws on the affine fixture, the fit weight sum is 2 versus 12. Maximum raw-weight, calibration and held-out differences are 1.0, 9.79 and 9.62.",
-   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary"
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference --case affine --secondary",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Fitting across spectra instead of wavelengths changes the total voting weight from 12 to 2 on the affine control, and the n4m nirapi preset reproduces this departure from the paper."
+   }
   },
   {
    "id": "vsn-nirapi-residual-scoring",
@@ -4054,7 +4223,7 @@
    "aspect": "residual scoring",
    "nature": "defect",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN score comments and loop, lines 263\u2013269. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN score comments and loop, lines 263–269. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Score residuals from both spectra at each corresponding variable.",
    "implemented_rule": "Scores one spectrum against a predictor value held fixed at the second sampled wavelength.",
    "native_compatibility": {
@@ -4080,7 +4249,7 @@
    "aspect": "sampled only voting",
    "nature": "defect",
    "announced": true,
-   "announcement": "nirapi 1.0.0 VSN Sz comment and accumulation, lines 228 and 271\u2013286. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN Sz comment and accumulation, lines 228 and 271–286. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Every variable in the winning consensus receives one vote.",
    "implemented_rule": "Only the two proposal wavelengths receive votes.",
    "native_compatibility": {
@@ -4223,7 +4392,7 @@
    "aspect": "population scale",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN weighted normalization body, lines 299\u2013305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN weighted normalization body, lines 299–305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "The MATLAB weighted SNV uses the full-width sample standard deviation.",
    "implemented_rule": "Uses the NumPy default population standard deviation.",
    "native_compatibility": {
@@ -4249,7 +4418,7 @@
    "aspect": "one row fit",
    "nature": "algorithmic-choice",
    "announced": true,
-   "announcement": "nirapi 1.0.0 VSN one-row branch comment, lines 221\u2013226. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN one-row branch comment, lines 221–226. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Fitting requires distinct spectrum pairs. Application can use a single new spectrum.",
    "implemented_rule": "Silently uses unit weights when asked to fit a single row.",
    "native_compatibility": {
@@ -4275,7 +4444,7 @@
    "aspect": "singular resampling",
    "nature": "defect",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN wavelength draw loop and denominator guard, lines 241\u2013252. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN wavelength draw loop and denominator guard, lines 241–252. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "A reference rank-deficient proposal consumes its attempt.",
    "implemented_rule": "Retries without spending an attempt when the second wavelength has equal values between rows.",
    "native_compatibility": {
@@ -4301,7 +4470,7 @@
    "aspect": "default counts tolerance",
    "nature": "default",
    "announced": true,
-   "announcement": "nirapi 1.0.0 VSN signature and docstring, lines 188\u2013214. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN signature and docstring, lines 188–214. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "The paper leaves counts and tolerance empirical. The MATLAB code computes counts and searches the tolerance.",
    "implemented_rule": "Defaults to 100 pairs, 100 proposals and an explicit tolerance of 1e-5.",
    "native_compatibility": {
@@ -4328,7 +4497,7 @@
    "aspect": "fixed affine order",
    "nature": "algorithmic-choice",
    "announced": true,
-   "announcement": "nirapi 1.0.0 VSN docstring proposal count description, lines 202\u2013206. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN docstring proposal count description, lines 202–206. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Section 2.4 permits polynomial baselines and MATLAB can select the model order.",
    "implemented_rule": "Always draws two wavelengths and has no polynomial or automatic mode.",
    "native_compatibility": {
@@ -4354,7 +4523,7 @@
    "aspect": "threshold comparison",
    "nature": "algorithmic-choice",
    "announced": true,
-   "announcement": "nirapi 1.0.0 VSN scoring equation comment, lines 262\u2013269. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN scoring equation comment, lines 262–269. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "Equation (3) uses a strict threshold. The distributed MATLAB code includes equality.",
    "implemented_rule": "Uses a strict comparison on its own residual.",
    "native_compatibility": {
@@ -4380,7 +4549,7 @@
    "aspect": "empty consensus",
    "nature": "defect",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN index initialization and vote, lines 237\u2013238 and 279\u2013285. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN index initialization and vote, lines 237–238 and 279–285. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "MATLAB votes across all variables when no positive consensus is found. The paper is silent.",
    "implemented_rule": "Both retained indices default to index zero, which receives both votes.",
    "native_compatibility": {
@@ -4406,7 +4575,7 @@
    "aspect": "integer output storage",
    "nature": "algorithmic-choice",
    "announced": false,
-   "announcement": "nirapi 1.0.0 VSN input docstring and output allocation, lines 200 and 300\u2013305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
+   "announcement": "nirapi 1.0.0 VSN input docstring and output allocation, lines 200 and 300–305. https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/blob/19dab21d87528fd3e9da4fed2c2294d882289737/nirapi/preprocessing.py",
    "paper_rule": "VSN returns corrected real intensities.",
    "implemented_rule": "Output inherits integer input dtype through zeros_like and can truncate corrected values.",
    "native_compatibility": {
@@ -4441,7 +4610,12 @@
    "compatibility_status": "reproducible",
    "magnitude": "447 matched permutation statistics agree to 3.74e-14 absolute or less. Tail counts can differ on ties.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.energy_distance]",
-   "compatibility_requirement": "Count statistics strictly above the observation and retain the Monte Carlo correction."
+   "compatibility_requirement": "Count statistics strictly above the observation and retain the Monte Carlo correction.",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Excluding tied permutations lowers the p-value by the tied fraction versus the inclusive test, and the n4m preset reproduces the strict energy rule within tolerance.",
+    "replay": false
+   }
   },
   {
    "id": "hdbscan-core-neighbor-count",
@@ -4507,7 +4681,7 @@
    },
    "reference_id": "r-specproc-q-residuals",
    "cited_paper": "https://doi.org/10.1080/00401706.1979.10489779",
-   "aspect": "Near-zero Jackson\u2013Mudholkar power",
+   "aspect": "Near-zero Jackson–Mudholkar power",
    "nature": "algorithmic-choice",
    "announced": true,
    "announcement": "The q_residuals help describes using the lognormal limit close to zero. https://christiangoueguel.com/specProc/reference/q_residuals.html",
@@ -4666,17 +4840,17 @@
    },
    "reference_id": "r-modelskill-model-metrics",
    "cited_paper": null,
-   "aspect": "Residual R\u00b2 on a constant target",
+   "aspect": "Residual R² on a constant target",
    "nature": "algorithmic-choice",
    "announced": true,
-   "announcement": "The modelskill help describes undefined residual R\u00b2 when observed variance is zero. https://cran.r-project.org/web/packages/modelskill/refman/modelskill.html",
+   "announcement": "The modelskill help describes undefined residual R² when observed variance is zero. https://cran.r-project.org/web/packages/modelskill/refman/modelskill.html",
    "paper_rule": "The Methods default returns 1 for an exact constant fit and 0 otherwise.",
-   "implemented_rule": "model_metrics reports a missing residual R\u00b2 for both exact and inexact constant fits.",
+   "implemented_rule": "model_metrics reports a missing residual R² for both exact and inexact constant fits.",
    "native_compatibility": {
     "constant_target": "undefined"
    },
    "compatibility_status": "reproducible",
-   "magnitude": "Both constant fixtures match undefined R\u00b2 and exact RMSE and MAE.",
+   "magnitude": "Both constant fixtures match undefined R² and exact RMSE and MAE.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_published_diagnostic[diagnostics.regression_scores]"
   },
   {
@@ -4749,7 +4923,7 @@
    "implemented_rule": "The stock function uses observed, one-based partition labels and returns similarities only.",
    "native_compatibility": null,
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "3/3 role comparisons passed exactly on the complete 2\u00d73, 3\u00d72 and 3\u00d73 cluster matrices (maximum absolute and relative differences 0).",
+   "magnitude": "3/3 role comparisons passed exactly on the complete 2×3, 3×2 and 3×3 cluster matrices (maximum absolute and relative differences 0).",
    "reproduction": "python -m benchmarks.cross_binding.qualify_published_diagnostics --method diagnostics.cluster_jaccard_matrix --out report.json",
    "compatibility_requirement": "Two ordinary populated partitions with consecutive cluster labels and no noise. Map native zero-based labels to R one-based labels. The package returns the Jaccard matrix only."
   },
@@ -4857,14 +5031,29 @@
     "witness": {
      "kind": "high-precision-control",
      "digits": 80,
-     "comparison": "Balanced error contrasts give the within and between variances and ICC. Inverting the regularized incomplete gamma gives the two residual SD limits. All three bands satisfy the strict budget for Methods. Only CLI reports the limits.",
-     "max_abs_diff": 3.469446951953614e-18,
+     "comparison": "Balanced error contrasts give the within and between variances and ICC. Inverting the regularized incomplete gamma gives the two residual SD limits. All five balanced designs satisfy the publication budget for Methods. Only the CLI reports the limits.",
+     "max_abs_diff": 1.4210854715202004e-14,
      "within_budget": true,
-     "evidence": "Run benchmarks/campaign/optimizer_precision.py SDK_ROOT with mpmath 1.3.0. The CLI and R SDK agree exactly on every shared observed field. The independent 50- and 80-digit controls round identically.",
+     "evidence": "Run benchmarks/campaign/optimizer_precision.py SDK_ROOT --cli CLI_ROOT with mpmath 1.3.0. The CLI and R SDK agree exactly on every shared observed field. The independent 50- and 80-digit controls round identically.",
      "fixtures": [
-      "0a7bb09584c5ff1e768f9a6cf92b5aea890c1876e6c4a6e3fadfb8dc5d3b7cfb"
+      "0a7bb09584c5ff1e768f9a6cf92b5aea890c1876e6c4a6e3fadfb8dc5d3b7cfb",
+      "0ea63302ba9493c43870115d4c20c4af6a3be09d07dc2ca298228dc62db67f53",
+      "12b1d16a51d7519deb2888004368004fcb40bdd831e774d759a9e297719bf7a5",
+      "5b504db0cef2a4f21eebf3d00418ccd07271464872cf450311c41235ca345abc",
+      "92ce012476700d55ef87b53b5ba11932f055ee4d3ea0b317204814a6d6f82133"
      ]
     }
+   },
+   "assessment": {
+    "kind": "faulty",
+    "sentence": "The VCA stopping tolerance shifts variance estimates and limits by up to 3.1e-5, and the high-precision variance equations support the n4m optimum on the balanced control.",
+    "fixtures": [
+     "0a7bb09584c5ff1e768f9a6cf92b5aea890c1876e6c4a6e3fadfb8dc5d3b7cfb",
+     "0ea63302ba9493c43870115d4c20c4af6a3be09d07dc2ca298228dc62db67f53",
+     "12b1d16a51d7519deb2888004368004fcb40bdd831e774d759a9e297719bf7a5",
+     "5b504db0cef2a4f21eebf3d00418ccd07271464872cf450311c41235ca345abc",
+     "92ce012476700d55ef87b53b5ba11932f055ee4d3ea0b317204814a6d6f82133"
+    ]
    }
   },
   {
@@ -4889,7 +5078,8 @@
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "3/3 fixtures pass. Maximum absolute 4.948e-13 and relative 6.467e-12.",
    "reproduction": "benchmarks/cross_binding/tests/test_published_diagnostics.py::test_anova_balanced_secondary",
-   "compatibility_requirement": "Use one-way balanced groups with a positive between-group estimate. Match 95% two-sided residual SD intervals. Compare the ANOVA estimates on the balanced interior REML domain."
+   "compatibility_requirement": "Use one-way balanced groups with a positive between-group estimate. Match 95% two-sided residual SD intervals. Compare the ANOVA estimates on the balanced interior REML domain.",
+   "problem_only": true
   },
   {
    "implementation_kind": "third-party",
@@ -4962,7 +5152,7 @@
    "paper_rule": "Offset and index slope have independent configurable bounds.",
    "implemented_rule": "A common symmetric bound sets the offset and normalized-axis slope.",
    "native_compatibility": {
-    "mapping": "Set offset to the recorded constant and slope to the recorded linear coefficient times 2/(p\u22121)."
+    "mapping": "Set offset to the recorded constant and slope to the recorded linear coefficient times 2/(p−1)."
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "2 cases, maximum absolute 4.44e-16 and relative 6.74e-15.",
@@ -5348,15 +5538,39 @@
     "witness": {
      "kind": "high-precision-control",
      "digits": 80,
-     "comparison": "Independent orthogonal group contrasts reduce the Gaussian score to three variance equations or two on the boundary. The control checks positive observed information, negative one-sided scores at zero, GLS coefficients, variance components, conditional covariance and standard errors. Methods stays below 0.003 of each strict budget.",
+     "comparison": "Orthogonal group contrasts reduce the Gaussian score to three variance equations or two on the boundary. All 16 fits satisfy the publication budget for variance components, coefficients, conditional covariance and standard errors. The control checks positive observed information and negative one-sided scores at zero.",
      "max_abs_diff": 3.637978807091713e-12,
      "within_budget": true,
-     "evidence": "Run benchmarks/campaign/optimizer_precision.py SDK_ROOT with mpmath 1.3.0. The CLI and R SDK agree exactly on every shared observed field. The independent 50- and 80-digit controls round identically.",
+     "evidence": "Run benchmarks/campaign/optimizer_precision.py SDK_ROOT --cli CLI_ROOT with mpmath 1.3.0. The CLI and R SDK agree exactly on every shared observed field. The independent 50- and 80-digit controls round identically.",
      "fixtures": [
+      "09dca870c264cf28f8892e9f397be38ce7ec8fb97eff6554682cb3e52cc292f9",
+      "0ee6b3e9c895e197d676e4f027169897b183f567a0800618c0a52285d1139102",
       "12c3b27562ed781b7ba2ef732db06470dea02e68cd4077e98c83022ed4a8060a",
+      "14a7215904d22baeecfd7d487b07d3d350881115920f7bcb396c8f7ef7d80b3c",
+      "5d353640d7a63a62092fd3a49bac8fe60f83110f72e441072df43d7b0d8cafd6",
+      "5f4c7006e969dabc78c26298a2559d71125c56f40ddbf9fb74b35f8b779dba28",
+      "a225c57f402d9d6ca75c660ca7db505216eff3a0a2d2d5ad932dead952b68e31",
+      "e3a5f99caa20c9da9b7d5dd4a79bf4dc983daca5558db968658d2c4a61d4616e",
+      "e7eabe1cb7adf44a8653b2471488f760c8270bfd360d2e056b6b5293a608a81c",
       "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92"
      ]
     }
+   },
+   "assessment": {
+    "kind": "faulty",
+    "sentence": "The lme4 optimizer stops short of the optimum on the crossed and nested controls, shifting covariance estimates by up to 5.5e-6, while n4m reaches the independently verified optimum.",
+    "fixtures": [
+     "09dca870c264cf28f8892e9f397be38ce7ec8fb97eff6554682cb3e52cc292f9",
+     "0ee6b3e9c895e197d676e4f027169897b183f567a0800618c0a52285d1139102",
+     "12c3b27562ed781b7ba2ef732db06470dea02e68cd4077e98c83022ed4a8060a",
+     "14a7215904d22baeecfd7d487b07d3d350881115920f7bcb396c8f7ef7d80b3c",
+     "5d353640d7a63a62092fd3a49bac8fe60f83110f72e441072df43d7b0d8cafd6",
+     "5f4c7006e969dabc78c26298a2559d71125c56f40ddbf9fb74b35f8b779dba28",
+     "a225c57f402d9d6ca75c660ca7db505216eff3a0a2d2d5ad932dead952b68e31",
+     "e3a5f99caa20c9da9b7d5dd4a79bf4dc983daca5558db968658d2c4a61d4616e",
+     "e7eabe1cb7adf44a8653b2471488f760c8270bfd360d2e056b6b5293a608a81c",
+     "ed73dad4c624a0f0d4f9960b42e85c2eb5a1ba9f6d37787f70cd1f77d4309e92"
+    ]
    }
   },
   {
@@ -5408,7 +5622,11 @@
    "compatibility_status": "reproducible-on-domain",
    "compatibility_requirement": "Choose correlation_peak=magnitude_full_intervals with the icoshift_octave preset for the tested Octave transforms.",
    "magnitude": "The signed default differs by up to 7.0602623. All four outputs agree exactly under the preset.",
-   "reproduction": "benchmarks/cross_binding/tests/test_published_references_alignment.py::test_octave_orders_the_icoshift_correlation_by_magnitude (diagnostic of the scoring lines, not a verdict), ::test_icoshift_matches_the_authors_code and ::test_icoshift_pyicoshift_intervals, benchmarks/campaign/test_alignment.py::test_random_walk_final_interval"
+   "reproduction": "benchmarks/cross_binding/tests/test_published_references_alignment.py::test_octave_orders_the_icoshift_correlation_by_magnitude (diagnostic of the scoring lines, not a verdict), ::test_icoshift_matches_the_authors_code and ::test_icoshift_pyicoshift_intervals, benchmarks/campaign/test_alignment.py::test_random_walk_final_interval",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Octave ranks complex correlations by magnitude even with tiny imaginary parts, shifting aligned intensities by up to 7.06 from the correct signed rule, and the n4m Octave preset matches exactly."
+   }
   },
   {
    "id": "beads-pybaselines-sparse-rounding",
@@ -5469,6 +5687,11 @@
      "evidence": "python -m parity.scripts.beads_precision_diagnostic <live-spectral receipt> (nirs4all-methods); output campaign-v2 receipts: integration-s23/beads-precision.log; docs/parity/beads_solver_sensitivity.md"
     },
     "probe_fixtures": []
+   },
+   "assessment": {
+    "kind": "faulty",
+    "sentence": "Rounding in the sparse pybaselines solve accumulates over 30 iterations to a difference of 0.0013, while the 80-digit recurrence supports n4m.",
+    "fixtures": []
    }
   },
   {
@@ -5643,7 +5866,7 @@
    "announced": true,
    "announcement": "IntensityConversion documents the logarithmic conversion and the warnings for nonpositive transmittance. https://chemotools.org/methods/generated/chemotools.physics.IntensityConversion.html",
    "paper_rule": "Methods floors fractions at epsilon when it is positive.",
-   "implemented_rule": "Stock chemotools applies \u2212log10 directly; zero gives positive infinity and negative input gives NaN.",
+   "implemented_rule": "Stock chemotools applies −log10 directly; zero gives positive infinity and negative input gives NaN.",
    "native_compatibility": {
     "is_percent": false,
     "epsilon": 0
@@ -5739,6 +5962,13 @@
      ]
     },
     "probe_fixtures": []
+   },
+   "assessment": {
+    "kind": "faulty",
+    "sentence": "Rounding in the local regressions shifts specProc predictions by 9.5e-11, and independent 80-digit fits support the n4m transfer.",
+    "fixtures": [
+     "2587f8f3e7196af8f382bf89db7e2572a6a5c7a0a8b9356b38173321d743f6bc"
+    ]
    }
   },
   {
@@ -5927,6 +6157,11 @@
      ]
     },
     "probe_fixtures": []
+   },
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Centering new samples on their own mean instead of the calibration mean shifts predictions by up to 1.03, and the n4m package preset reproduces this multiblock convention within 1e-12.",
+    "replay": false
    }
   },
   {
@@ -6037,6 +6272,11 @@
      ]
     },
     "probe_fixtures": []
+   },
+   "assessment": {
+    "kind": "variant",
+    "sentence": "Standardizing each new batch instead of using calibration means and scales shifts predictions by up to 1.66, and the n4m package preset reproduces this multiblock convention within 1e-12.",
+    "replay": false
    }
   },
   {
@@ -6089,7 +6329,69 @@
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "Two default multiresponse cells exceed budget, max absolute 6.04e-4 and relative 5.49e-3.",
-   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.pls.pls_regression"
+   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.pls.pls_regression",
+   "assessment": {
+    "kind": "rounding",
+    "sentence": "The scikit-learn stopping tolerance of 1e-6 changes multiresponse predictions by up to 0.000604, while tighter convergence agrees with n4m.",
+    "bound": 0.00061,
+    "fixtures": [
+     "14335872ae7e2d4355f6566382765e18db8d4651d424431a28926e21bde9f5da",
+     "15189333061ef1df68c66f2629a4165e0ead1820dd4b80571746a6aef60a957b",
+     "1eeff465df916dd5a76b935361eeec98fad7d0059e025686ef69fb7b0344c545",
+     "1f338aa1bdc0199086b340cf2d6d4317728ade4c00a4ead271acfa3020ebfdd6",
+     "239c3be0b2e20387d2acc7b193e1d893cc9bd1f518ff5cc8ddcfe39eec6eb26c",
+     "26ffb71ba9f909e1d27c6ad1e787711d6dadd6f5a9bb08f9f2b58127e5602384",
+     "2776f40ffc21d6c6876aa45e84013c930a1b9e324340397625bbee8529ed2412",
+     "27850cebe50dc64c4b2fbff9269830aa0ecb901b34ac13becc4caccddaf1c8f1",
+     "27ba104d7fb5fde53285d03e7948a8cff14558564d6e2e0e223b404f76a633df",
+     "3751660d47ba9ea9013f654b1e315d5da4ec917bc69c39b03623349a2945dab1",
+     "3db2abfb68d2e694c5580d17256c8ec04613ea32eb9bc75f17d898640b98194d",
+     "48af265e3209d393161285e77b7b5f363b89e6b37002f8ffef2e7515fcb03e68",
+     "4a11c6909558cdac7fece1e34bae93a0058a8ed7a11ba1dfc6430a7c551ce936",
+     "4ca8aeb4c9b8130aff55307be1dfd077308a6fc71ab79faae20d489870abcc78",
+     "56ee6f89d754f492e6769bb1e199e5c5e2926f81edf2a2b249447fda1a9ba215",
+     "57ccbbd4ad6d9dbf3b7015f47ad1578bbc9f54a5fd3e9e98b45b73b704fe63ea",
+     "5e2a65ad6ba1c3b5bb2b882a92069a16f5aca3b4e64308f5bba4226fe98c88d4",
+     "603bc6950d79bf7aa41c9d1dbbcfe87811dd1bc4bea3d8e219ccd3884af324dc",
+     "634737f5b0a41536ec01155ccb71b444057b6497db33421fd862ff812745143d",
+     "679a8f15711266c1a27ebbc722356962750e0728092ec0a7cd5f71982de936bf",
+     "6e89612febbedb73c5ae37cac11bc7dc266c0512cea66af665969c4528b40821",
+     "7704052488411da2fd809684548b53e0265062e1cb62bdbc67700c397bfcec9f",
+     "79ab8e9de2821ba4d3134f788c966489fb9972e00a906c0e27052725bab56a01",
+     "7c5119497cf27121f620e9a565167f81b4add22531e86c9706ab5123777e8902",
+     "83ed93ce5a4440a24bf56da2eb08b8c5e313bb0bc96dfef1a7f95851dd7ebb52",
+     "8502b94583f71f08de4a2fd643cd00e3f86305d860055153055f24ce755da81a",
+     "85f3a89e83b8245a2d5f76f7f196b53b9833f2c6715f2ea4eed0dc1ba92f2818",
+     "8b107fbf3337e63606ca35ae88a2a3f9a7d6701f84d91288b16cb84856f6d017",
+     "8bdda765366f2a4ca90008120867d0b4a8ec3851c8474d93ff53dcc279ef8dd9",
+     "9cc111f7ce218603678bc6c85171bf5fc56bcdd584b6c03674eee316d9001267",
+     "a3565aba46f4f2e35af811d0abc58cf494cc8d972b1280e4c031755664a2b7e8",
+     "a3af5b018d9c9e0c42c090166dbacc05aa7e9fb02fc2435505836a94fcd510be",
+     "a55fcf6ab1e60e30278335f6951b490732871482102e2d119421c68dc5771153",
+     "ab4919331a3a42dd10e6993a26946abfca02b7629ef419a3e654aa0c1ca7510a",
+     "b0eacb87215e1d08146b2b08a4843ee0b8caa8abf256bcc9dbaa28f4b2af80e0",
+     "b618a6f6e28bc46a4fbd36214b07f3c38a82ee05bc9e2875bc93eeefb2b8f20f",
+     "bc536a76a4181807fd1b7300ae2a0a64ce10e3730c0eab779beb1ac53d07eaf9",
+     "bcc73b980ba0731f63eb6d49ab03cfd35df6bd1328429761c1775788d02d6c10",
+     "c0cce8dcd30d710b97109211e04f0aed003aef923252a9184c9d5b3473c0858b",
+     "c1b8831f7e5fea30e0d976d6dc4f6587b59771cf25c5273735503b730ab28d79",
+     "cfb82f35655a818fd2f60c66164234a4ebb8b5d5b6c2eb998a9a45b0d88902e6",
+     "d1e2ddb0e67167262f9dfe1910857c7f67a8496475a52ff8b00d386bee6576a7",
+     "d20cfc8ca189915496e871ba4df086d6e48b45f8ae0c5ca8dee771b1ee2aabc3",
+     "da3069cdd70506d0c1effab139133de55ae62188daf285d293ff967317971269",
+     "de2b168aba66e4aeb5ee49265253eb496168c6d62aa45b2dd9647a2506273adf",
+     "e2ebcf72bbd679226018cb044d1c266e8c8e9c2fcad3f2a54bf13cc73f6da23c",
+     "ea078eb3f206d2ff0236f65be41c8edd6c39f6cb069352197a8dbe01db07f228",
+     "eda7a558f19141222bc3892aff9d974e9a0e7b04be2a0819eb55bb8664e052a8",
+     "f003598313177e5077a86046890dc40845d7820052fa95807fd2ee281776509d",
+     "f27475361608ea5566fc1312aeeee6d6aaa73668844e87f0e12e6c90da7e3972",
+     "f43e694b36f4972d768f07cae4e1bc728efe382bb7ebd1bbad7923da1b4e1e21",
+     "f5038409c550daab861f636c6ec763365303992b538ac494be7f479e30c5a51a",
+     "f732b097179904fe31cf14d579c4023d2ced3880ac6e79fe214929ea6bbfc919",
+     "fad80d6893ad55a0103f2447fb85704a11e01334e66a417968be02e94533542c",
+     "fd3af048954e13e91b4b3fb79976c66e09327e02f1a18dca957958d88ea946e0"
+    ]
+   }
   },
   {
    "id": "simple-pls-scikit-learn-deflation",
@@ -6110,11 +6412,13 @@
    "paper_rule": "SimplePLS uses standardized SIMPLS.",
    "implemented_rule": "The package's tested fit uses NIPALS-style regression deflation.",
    "native_compatibility": {
-    "responses": 1
+    "method": "models.pls.pls_regression",
+    "solver": "nipals"
    },
-   "compatibility_status": "reproducible-on-domain",
+   "compatibility_status": "distinct-method",
    "magnitude": "Two PLS1 cells agree. The three-response cell differs by 0.0316100 absolute and 2.98811 relative.",
-   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.pls.pls_fit_simple"
+   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.pls.pls_fit_simple",
+   "problem_only": true
   },
   {
    "id": "simple-pls-ikpls-deflation",
@@ -6135,11 +6439,13 @@
    "paper_rule": "SimplePLS uses standardized SIMPLS.",
    "implemented_rule": "The package's tested fit uses NIPALS-style regression deflation.",
    "native_compatibility": {
-    "responses": 1
+    "method": "models.pls.pls_regression",
+    "solver": "nipals"
    },
-   "compatibility_status": "reproducible-on-domain",
+   "compatibility_status": "distinct-method",
    "magnitude": "Two PLS1 cells agree. The three-response cell differs by 0.0316100 absolute and 2.98811 relative.",
-   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.pls.pls_fit_simple"
+   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.pls.pls_fit_simple",
+   "problem_only": true
   },
   {
    "id": "simple-pls-mixomics-deflation",
@@ -6160,11 +6466,13 @@
    "paper_rule": "SimplePLS uses standardized SIMPLS.",
    "implemented_rule": "The package's tested fit uses NIPALS-style regression deflation.",
    "native_compatibility": {
-    "responses": 1
+    "method": "models.pls.pls_regression",
+    "solver": "nipals"
    },
-   "compatibility_status": "reproducible-on-domain",
+   "compatibility_status": "distinct-method",
    "magnitude": "Two PLS1 cells agree. The three-response cell differs by 0.0316100 absolute and 2.98811 relative.",
-   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.pls.pls_fit_simple"
+   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.pls.pls_fit_simple",
+   "problem_only": true
   },
   {
    "id": "robust-pls-prm-preprocessing",
@@ -6306,6 +6614,13 @@
       "eb409d044ba406b0463a7adc861dc0cc541b8fef69efc5f717e6a73acfe6b91b"
      ]
     }
+   },
+   "assessment": {
+    "kind": "faulty",
+    "sentence": "A rounded sum switches off target deflation in diPLSlib, changing predictions by 0.00163, while n4m agrees with the 80-digit solution within 1.34e-15.",
+    "fixtures": [
+     "eb409d044ba406b0463a7adc861dc0cc541b8fef69efc5f717e6a73acfe6b91b"
+    ]
    }
   },
   {
@@ -6461,6 +6776,13 @@
      ]
     },
     "probe_fixtures": []
+   },
+   "assessment": {
+    "kind": "faulty",
+    "sentence": "Accumulating small coefficient errors changes enpls importance values by up to 4.6e-10, and the 80-digit check supports n4m with identical rankings and selections.",
+    "fixtures": [
+     "4f3a5fd621f1a6a12b6721b6159c95cffb7cf9d328391e9be093f5c3850e9728"
+    ]
    }
   },
   {
@@ -6610,6 +6932,13 @@
      ]
     },
     "probe_fixtures": []
+   },
+   "assessment": {
+    "kind": "faulty",
+    "sentence": "Rounding in nearly exhausted PLS components shifts plsVarSel weights by up to 4.5e-12, and the 80-digit calculation supports n4m with unchanged variable scores.",
+    "fixtures": [
+     "829f9f85f7bdc0a09047a0edf052355c8df13957a844f3910f91dd0ec586ef1b"
+    ]
    }
   },
   {
@@ -6668,6 +6997,13 @@
      ]
     },
     "probe_fixtures": []
+   },
+   "assessment": {
+    "kind": "faulty",
+    "sentence": "Fitting weak residual components shifts the R leave-one-out result by 8.5e-12, and 80-digit fold refits support n4m.",
+    "fixtures": [
+     "9f2887e833b6888f15206dc20db2320054d6c4096f4ff9bf189377827c86c342"
+    ]
    }
   },
   {
@@ -6754,6 +7090,13 @@
       "58e8c69e5adbe48e8b0b0b0a43f6096a301637f151db969906087b19e64e9d09"
      ]
     }
+   },
+   "assessment": {
+    "kind": "faulty",
+    "sentence": "Subtracting nearly equal squared distances changes Python HDBSCAN outlier scores by up to 5.7e-12, and 80-digit distances support n4m.",
+    "fixtures": [
+     "58e8c69e5adbe48e8b0b0b0a43f6096a301637f151db969906087b19e64e9d09"
+    ]
    }
   },
   {
@@ -6803,6 +7146,16 @@
       "decbec8af6ea1fe5fe8c5c3f7eaa4bdc1848fa4af5a31286aa0a916c81fa9c8d"
      ]
     }
+   },
+   "assessment": {
+    "kind": "ill-conditioned",
+    "sentence": "The maximum difference is 4.28e-10 in an ill-conditioned penalized system; n4m and the reference are equally accurate (high-precision control).",
+    "fixtures": [
+     "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
+     "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
+     "decbec8af6ea1fe5fe8c5c3f7eaa4bdc1848fa4af5a31286aa0a916c81fa9c8d"
+    ],
+    "bound": 1e-09
    }
   },
   {
@@ -6851,6 +7204,16 @@
       "decbec8af6ea1fe5fe8c5c3f7eaa4bdc1848fa4af5a31286aa0a916c81fa9c8d"
      ]
     }
+   },
+   "assessment": {
+    "kind": "ill-conditioned",
+    "sentence": "The maximum difference is 5.98e-12 in an ill-conditioned penalized system; n4m and the reference are equally accurate (high-precision control).",
+    "fixtures": [
+     "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
+     "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
+     "decbec8af6ea1fe5fe8c5c3f7eaa4bdc1848fa4af5a31286aa0a916c81fa9c8d"
+    ],
+    "bound": 7e-12
    }
   },
   {
@@ -6901,6 +7264,179 @@
       "decbec8af6ea1fe5fe8c5c3f7eaa4bdc1848fa4af5a31286aa0a916c81fa9c8d"
      ]
     }
+   },
+   "assessment": {
+    "kind": "ill-conditioned",
+    "sentence": "The maximum difference is 4.71e-9 in an ill-conditioned penalized system; n4m and the reference are equally accurate (high-precision control).",
+    "fixtures": [
+     "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
+     "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
+     "decbec8af6ea1fe5fe8c5c3f7eaa4bdc1848fa4af5a31286aa0a916c81fa9c8d"
+    ],
+    "bound": 8e-09
+   }
+  },
+  {
+   "id": "ml-pls-loading-prediction",
+   "method_id": "models.pls.pls_regression",
+   "reference_id": "js-ml-pls-pls-regression",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "ml-pls",
+    "version": "4.4.1",
+    "language": "JavaScript",
+    "function": "PLS.predict"
+   },
+   "cited_paper": null,
+   "aspect": "Regress on the two orthogonal PLS scores.",
+   "nature": "defect",
+   "announced": false,
+   "announcement": "No separate warning is documented for this numerical difference.",
+   "paper_rule": "Regress on the two orthogonal PLS scores.",
+   "implemented_rule": "The ml-pls prediction matrix uses loadings in place of the rotation from input columns to scores.",
+   "native_compatibility": null,
+   "compatibility_status": "package-defect-not-reproduced",
+   "compatibility_requirement": "Review the independent control and the complete paired outputs.",
+   "magnitude": "Maximum prediction error 0.16299047286696 in ml-pls and 4.45e-16 or less in Methods.",
+   "reproduction": "python benchmarks/campaign/javascript_precision.py",
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "ml-pls 4.4.1 lib/PLS.js, train and predict",
+     "statement": "The ml-pls prediction matrix uses loadings in place of the rotation from input columns to scores."
+    },
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Least squares in the two-dimensional Krylov space at 50 and 80 digits.",
+     "max_abs_diff": 4.45e-16,
+     "within_budget": true,
+     "evidence": "python benchmarks/campaign/javascript_precision.py",
+     "fixtures": [
+      "9687ea52124d29f3d9ef018414ce43540d76762fdd8fb63ba96885f4a24cb5cd",
+      "f25f9c7d9a75972e0652fe8d503a159e6d692b978a6102005c4f49c7e58e7d7c"
+     ]
+    }
+   },
+   "assessment": {
+    "kind": "faulty",
+    "sentence": "ml-pls predicts with loadings instead of score rotations, shifting fitted values by up to 0.163, while n4m agrees with the 80-digit least-squares solution within 4.45e-16.",
+    "fixtures": [
+     "9687ea52124d29f3d9ef018414ce43540d76762fdd8fb63ba96885f4a24cb5cd",
+     "f25f9c7d9a75972e0652fe8d503a159e6d692b978a6102005c4f49c7e58e7d7c"
+    ]
+   }
+  },
+  {
+   "id": "r-plsrcox-coxplsdr-precision",
+   "method_id": "models.heads.pls_cox",
+   "reference_id": "r-plsrcox-coxplsdr",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "plsRcox",
+    "version": "1.8.2",
+    "language": "R",
+    "function": "plsRcox::coxplsDR"
+   },
+   "cited_paper": null,
+   "aspect": "Cox regression on fitted PLS components",
+   "nature": "reference-numerical-precision",
+   "announced": false,
+   "announcement": "No separate warning is documented for this numerical difference.",
+   "paper_rule": "Cox regression on fitted PLS components",
+   "implemented_rule": "Rounding in the iterative Cox fit changes the predicted log hazard by 2.3e-12, and neither implementation has a demonstrated accuracy advantage.",
+   "native_compatibility": null,
+   "compatibility_status": "documentation-only",
+   "compatibility_requirement": "Review the independent control and the complete paired outputs.",
+   "magnitude": "Rounding in the iterative Cox fit changes the predicted log hazard by 2.3e-12, and neither implementation has a demonstrated accuracy advantage.",
+   "reproduction": "Run the CLI and matching SDK with the registered campaign profile.",
+   "assessment": {
+    "kind": "rounding",
+    "sentence": "Rounding in the iterative Cox fit changes the predicted log hazard by 2.3e-12, and neither implementation has a demonstrated accuracy advantage."
+   }
+  },
+  {
+   "id": "r-survival-coxph-breslow-pls-oscorespls-fit-precision",
+   "method_id": "models.heads.pls_cox",
+   "reference_id": "r-survival-coxph-breslow-pls-oscorespls-fit",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "survival",
+    "version": "3.8-3",
+    "language": "R",
+    "function": "survival::coxph (Breslow) + pls::oscorespls.fit"
+   },
+   "cited_paper": null,
+   "aspect": "Breslow partial likelihood on PLS scores",
+   "nature": "reference-numerical-precision",
+   "announced": false,
+   "announcement": "No separate warning is documented for this numerical difference.",
+   "paper_rule": "Breslow partial likelihood on PLS scores",
+   "implemented_rule": "The iterative survival fit changes the predicted log hazard by 1.9e-12 through floating-point rounding, and neither implementation is demonstrably more accurate.",
+   "native_compatibility": null,
+   "compatibility_status": "documentation-only",
+   "compatibility_requirement": "Review the independent control and the complete paired outputs.",
+   "magnitude": "The iterative survival fit changes the predicted log hazard by 1.9e-12 through floating-point rounding, and neither implementation is demonstrably more accurate.",
+   "reproduction": "Run the CLI and matching SDK with the registered campaign profile.",
+   "assessment": {
+    "kind": "rounding",
+    "sentence": "The iterative survival fit changes the predicted log hazard by 1.9e-12 through floating-point rounding, and neither implementation is demonstrably more accurate."
+   }
+  },
+  {
+   "id": "r-multiblock-rosa-precision",
+   "method_id": "models.multiblock.rosa",
+   "reference_id": "r-multiblock-rosa",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "multiblock",
+    "version": "0.8.10",
+    "language": "R",
+    "function": "multiblock::rosa(canonical=TRUE)"
+   },
+   "cited_paper": null,
+   "aspect": "Sequential PLS block deflation",
+   "nature": "reference-numerical-precision",
+   "announced": false,
+   "announcement": "No separate warning is documented for this numerical difference.",
+   "paper_rule": "Sequential PLS block deflation",
+   "implemented_rule": "Rounding during successive block deflation changes ROSA predictions by 2e-12, and neither implementation is demonstrably more accurate.",
+   "native_compatibility": null,
+   "compatibility_status": "documentation-only",
+   "compatibility_requirement": "Review the independent control and the complete paired outputs.",
+   "magnitude": "Rounding during successive block deflation changes ROSA predictions by 2e-12, and neither implementation is demonstrably more accurate.",
+   "reproduction": "Run the CLI and matching SDK with the registered campaign profile.",
+   "assessment": {
+    "kind": "rounding",
+    "sentence": "Rounding during successive block deflation changes ROSA predictions by 2e-12, and neither implementation is demonstrably more accurate."
+   }
+  },
+  {
+   "id": "python-stock-wavelet-pca-precision",
+   "method_id": "preprocessing.wavelets.wavelet_pca",
+   "reference_id": "python-stock-wavelet-pca",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "PyWavelets",
+    "version": "1.8.0",
+    "language": "Python",
+    "function": "pywt.wavedec+sklearn.decomposition"
+   },
+   "cited_paper": null,
+   "aspect": "Wavelet decomposition followed by PCA",
+   "nature": "reference-numerical-precision",
+   "announced": false,
+   "announcement": "No separate warning is documented for this numerical difference.",
+   "paper_rule": "Wavelet decomposition followed by PCA",
+   "implemented_rule": "Rounding in the principal-component decomposition changes the wavelet scores by 1.1e-12, and neither implementation is demonstrably more accurate.",
+   "native_compatibility": null,
+   "compatibility_status": "documentation-only",
+   "compatibility_requirement": "Review the independent control and the complete paired outputs.",
+   "magnitude": "Rounding in the principal-component decomposition changes the wavelet scores by 1.1e-12, and neither implementation is demonstrably more accurate.",
+   "reproduction": "Run the CLI and matching SDK with the registered campaign profile.",
+   "assessment": {
+    "kind": "rounding",
+    "sentence": "Rounding in the principal-component decomposition changes the wavelet scores by 1.1e-12, and neither implementation is demonstrably more accurate."
    }
   }
  ]

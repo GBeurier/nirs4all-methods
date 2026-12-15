@@ -1,5 +1,12 @@
 # Qualification methodology
 
+The following budgets diagnose individual comparisons and build differences.
+The published method verdict uses the stricter elementwise rule in the
+[validation protocol](protocol.md#how-verdicts-are-assigned). The default
+keeps arPLS, AsLS and IAsLS at Warning even when the high-precision control
+shows comparable accuracy for both solvers.
+
+
 ### What parity measures
 
 The campaign checks whether implementations of the same operation agree on matched inputs, parameters and output identities. It tests agreement with an independent scientific reference where one exists. A comparison between two implementations of a predictor measures differences in their predictions. Accuracy against the observed targets is a separate measurement.

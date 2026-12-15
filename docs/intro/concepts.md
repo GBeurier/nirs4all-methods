@@ -23,8 +23,8 @@ pybaselines in Python, or the authors' own MATLAB code.
 - The **main reference** is the implementation closest to the paper, often the
   authors' own code or the most widely cited package.
 - **Secondary references** are other widely used packages for the same method.
-  They count just as much in the result: a method shows a plain Pass only if it
-  agrees with all of them, as the four statuses below explain.
+  Each has a separate flag and explanation. The main reference determines
+  the method verdict.
 
 The exact package, version and function of every reference appear on the
 method page. A method with no published implementation is called
@@ -37,9 +37,7 @@ The same inputs are given to n4m and to the reference, and their outputs are
 compared number by number.
 
 - For continuous outputs, such as corrected spectra, predictions or scores,
-  n4m and the reference **agree** when the largest difference is at most
-  1e-12, in absolute or relative terms. That is about twelve significant
-  digits, close to the limit of double-precision arithmetic.
+  the tolerance is 1e-12 plus 1e-12 times the absolute reference value.
 - For discrete outputs, such as selected wavelengths, classes, clusters or the
   samples in a calibration split, they must be **identical**.
 
@@ -58,31 +56,34 @@ available for each method, and the
 <a href="../divergence-register.html">Reference problems</a> page describes
 what each package does differently.
 
-## The four statuses
+## Reading the status
 
-Each method receives one status, from one written rule that is the same on
-every page of this site.
+The primary reference determines the method's status. Each secondary reference
+has its own flag, so you can see which package disagrees and why. A comparison
+uses the same inputs and checks every output. For a reference value $b$, the
+allowed absolute difference is $10^{-12} + 10^{-12}|b|$. Labels, variable
+selections and sample partitions must match exactly.
 
-- **Pass.** n4m, with its paper defaults, agrees with every published
-  reference within 1e-12, or exactly for discrete outputs.
-- **Pass, reference deviates.** n4m follows the paper. At least one package
-  departs from the paper for a documented reason, and a preset reproduces that
-  package exactly. A note names the difference and the preset.
-- **Warning.** A difference larger than 1e-12 remains that n4m does not
-  reproduce exactly. Typical causes are a package that loses precision, which
-  a high-precision calculation confirms, an optimiser that stops before the
-  optimum, or rounding that grows over many iterations. A note gives the size
-  of the difference, its cause and which side is right.
-- **Fail.** A difference that nothing explains.
-
-A method whose largest difference exceeds 1e-12 can never show a plain Pass.
+- **Pass** means the primary comparison agrees.
+- **Pass · reference variant** means a package differs from the paper and
+  n4m reproduces the package rule with the corresponding settings.
+- **Pass · faulty reference** means an independent high-precision calculation
+  or a verified optimum supports n4m and shows where the reference is wrong.
+- **Warning** means a numerical difference remains above the threshold for
+  the correct algorithm. In an ill-conditioned baseline fit, two equally
+  accurate solvers can still produce such a difference.
+- **Fail** means the comparison fails without the required evidence or the
+  implementation uses the wrong algorithm.
+- **Original** means there is no independent implementation of the complete
+  profile. Tests check the equations or a known solution. A comparison of
+  one stage alone cannot establish equivalence of the full method.
 
 ## The same result in every language
 
 The numerical work is written once, in C++. Every language calls that same
 code, and the campaign checks that each language, and each optional faster
 build, gives the same result as the standard C++ build on every test dataset.
-A method validated once is therefore validated in every language.
+The matrix lists the hosts and builds actually checked for each method.
 
 ## Where the results appear
 

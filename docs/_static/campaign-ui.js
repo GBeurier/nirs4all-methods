@@ -142,7 +142,7 @@ window.n4cCampaignFilters = (panel, update) => {
     const filters = Object.fromEntries(groups.map(group => [group.dataset.filter, window.n4cButtonFilter(group)]));
     const itemFilters = groups.filter(group => group.dataset.filterScope !== "columns").map(group => group.dataset.filter);
     const verdictOrder = { fail: 0, warning: 1, gap: 2, "pending-requalification": 2,
-        "insufficient-evidence": 2, deviates: 3, pass: 4 };
+        "insufficient-evidence": 2, faulty: 3, deviates: 4, original: 5, pass: 6 };
     const option = () => sort.selectedOptions[0]?.dataset || {};
     const defaultDescending = () => option().descending === "true";
     let descending = false;

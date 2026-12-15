@@ -1,0 +1,17 @@
+{
+  "name": "methods-reference-checks",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "ml-kmeans": "7.0.1",
+    "ml-matrix": "6.15.1",
+    "ml-pca": "4.1.1",
+    "ml-pls": "4.4.1",
+    "ml-savitzky-golay": "5.0.0",
+    "ml-savitzky-golay-generalized": "5.1.0",
+    "ml-spectra-processing": "14.35.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

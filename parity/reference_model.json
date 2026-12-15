@@ -1845,7 +1845,22 @@
     "provenance": "Live R reference, synthetic training and held-out rows in bindings/python/tests/test_indicator_heads.py. Complementary class scores are equivalent to a single binary indicator.",
     "lane": "extended"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "js-ml-pls-opls-indicator",
+     "language": "JavaScript",
+     "implementation": "ml-pls OPLS.predict on the binary indicator",
+     "package": "ml-pls",
+     "version": "4.4.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "One orthogonal projection and one predictive component, standardized balanced binary response and midpoint decision.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    }
+   ]
   },
   "models.classification.pls_da": {
    "stochastic": false,
@@ -2402,7 +2417,22 @@
     "provenance": "Live trendfitter comparison in test_dynamic_pls.py. The package also fits past responses. General input-only inner regression follows Dong and Qin (2015) Table 1 and has separate univariate SVD controls.",
     "lane": "extended"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "r-stats-lagged-regression",
+     "language": "R",
+     "implementation": "stats::lm on the lagged inner regression",
+     "package": "stats",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Single-channel limiting check of the inner regression with one lag, no autoregressive term and chronological predictions.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "R license"
+    }
+   ]
   },
   "models.pls.kopls": {
    "stochastic": false,
@@ -2419,7 +2449,36 @@
     "package": "ml-pls",
     "license": "MIT"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "r-kopls-model",
+     "language": "R",
+     "implementation": "koplsModel and koplsPredict",
+     "package": "kopls",
+     "version": "1.1.2",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Centered Gaussian Gram and response, one predictive and one orthogonal component.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "GPL-2.0-only"
+    },
+    {
+     "id": "octave-kopls-model",
+     "language": "GNU Octave",
+     "implementation": "koplsModel and koplsPredict",
+     "package": "kopls",
+     "version": "1.1.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Centered Gaussian Gram and response, one predictive and one orthogonal component.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "GPL-2.0-only"
+    }
+   ]
   },
   "models.pls.opls": {
    "stochastic": false,
@@ -2585,6 +2644,21 @@
      "evidence": "campaign",
      "match": [],
      "license": "MIT"
+    },
+    {
+     "id": "python-fastpls-direct-simpls",
+     "language": "Python",
+     "implementation": "fastpls.PLS(method='kernelpls', kernel='linear')",
+     "version": "0.1.0",
+     "package": "fastPLS",
+     "lane": "extended",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Direct SIMPLS on unscaled predictors and centered response, one to three components.",
+     "match": [
+      "fastpls.PLS(method='kernelpls', kernel='linear')"
+     ],
+     "evidence": "campaign"
     }
    ]
   },
@@ -2615,7 +2689,61 @@
     "basis": "established-package",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "octave-octave-ridge",
+     "language": "GNU Octave",
+     "implementation": "Octave mldivide",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Unit penalty on unscaled predictors using an augmented least-squares system, with an unpenalized intercept.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-stats-ridge",
+     "language": "R",
+     "implementation": "stats::lm.fit",
+     "package": "stats",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Unit penalty on unscaled predictors using an augmented least-squares system, with an unpenalized intercept.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "js-ml-matrix-ridge",
+     "language": "JavaScript",
+     "implementation": "ml-matrix QrDecomposition.solve",
+     "package": "ml-matrix",
+     "version": "6.15.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Unit penalty on unscaled predictors using an augmented least-squares system, with an unpenalized intercept.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    },
+    {
+     "id": "python-numpy-ridge",
+     "language": "Python",
+     "implementation": "numpy linalg.lstsq",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Unit penalty on unscaled predictors using an augmented least-squares system, with an unpenalized intercept.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ]
   },
   "models.regularized.ridge_pls": {
    "stochastic": false,
@@ -3860,7 +3988,47 @@
     "basis": "established-package",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "octave-octave-resample-transformer",
+     "language": "GNU Octave",
+     "implementation": "Octave interp1",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Linear interpolation to 31 evenly spaced points including both endpoints.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-stats-resample-transformer",
+     "language": "R",
+     "implementation": "stats::approx",
+     "package": "stats",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Linear interpolation to 31 evenly spaced points including both endpoints.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "python-numpy-resample-transformer",
+     "language": "Python",
+     "implementation": "numpy interp",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Linear interpolation to 31 evenly spaced points including both endpoints.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ]
   },
   "preprocessing.resampling.resampler": {
    "stochastic": false,
@@ -3888,7 +4056,61 @@
     "basis": "established-package",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "octave-octave-baseline",
+     "language": "GNU Octave",
+     "implementation": "Octave center",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Center each channel by its calibration mean.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-base-baseline",
+     "language": "R",
+     "implementation": "base::scale",
+     "package": "base",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Center each channel by its calibration mean.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "js-ml-matrix-baseline",
+     "language": "JavaScript",
+     "implementation": "ml-matrix Matrix.center",
+     "package": "ml-matrix",
+     "version": "6.15.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Center each channel by its calibration mean.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    },
+    {
+     "id": "python-numpy-baseline",
+     "language": "Python",
+     "implementation": "numpy mean",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Center each channel by its calibration mean.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ]
   },
   "preprocessing.scaling.block_rms": {
    "stochastic": false,
@@ -3912,7 +4134,48 @@
     "provenance": "Composed stock primitives. numpy.log (fitted offset).",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "octave-octave-log-transform",
+     "language": "GNU Octave",
+     "implementation": "Octave log",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive intensities with zero offset and natural logarithms.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-base-log-transform",
+     "language": "R",
+     "implementation": "base::log",
+     "package": "base",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive intensities with zero offset and natural logarithms.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "js-ml-matrix-log-transform",
+     "language": "JavaScript",
+     "implementation": "ml-matrix Matrix.log",
+     "package": "ml-matrix",
+     "version": "6.15.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive intensities with zero offset and natural logarithms.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    }
+   ]
   },
   "preprocessing.scaling.normalize": {
    "stochastic": false,
@@ -3926,7 +4189,61 @@
     "domain": "Explicit non-default bounds selecting fitted range scaling, clip=False. Default (-1, 1) selects native fitted column L2.",
     "provenance": "MinMaxScaler owns fit and held-out transform. The default fitted column-L2 mode uses a native witness."
    },
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "octave-octave-normalize",
+     "language": "GNU Octave",
+     "implementation": "Octave norm",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Normalize each nonzero channel by its calibration Euclidean norm.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-base-normalize",
+     "language": "R",
+     "implementation": "base::norm",
+     "package": "base",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Normalize each nonzero channel by its calibration Euclidean norm.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "js-ml-matrix-normalize",
+     "language": "JavaScript",
+     "implementation": "ml-matrix Matrix.norm",
+     "package": "ml-matrix",
+     "version": "6.15.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Normalize each nonzero channel by its calibration Euclidean norm.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    },
+    {
+     "id": "python-numpy-normalize",
+     "language": "Python",
+     "implementation": "numpy linalg.norm",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Normalize each nonzero channel by its calibration Euclidean norm.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ],
    "retired_composed_references": [
     "sklearn.preprocessing.MinMaxScaler",
     "sklearn.preprocessing.normalize"
@@ -4006,7 +4323,48 @@
     "basis": "established-package",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "octave-octave-simple-scale",
+     "language": "GNU Octave",
+     "implementation": "Octave rescale",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Fit each nonconstant channel to the unit interval.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-stats-simple-scale",
+     "language": "R",
+     "implementation": "stats::approxfun",
+     "package": "stats",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Fit each nonconstant channel to the unit interval.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "js-ml-matrix-simple-scale",
+     "language": "JavaScript",
+     "implementation": "ml-matrix Matrix.scaleColumns",
+     "package": "ml-matrix",
+     "version": "6.15.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Fit each nonconstant channel to the unit interval.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    }
+   ]
   },
   "preprocessing.scaling.standard_scale": {
    "stochastic": false,
@@ -4017,7 +4375,61 @@
     "basis": "established-package",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "octave-octave-standard-scale",
+     "language": "GNU Octave",
+     "implementation": "Octave zscore",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Center and divide by the sample standard deviation of each nonconstant channel.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-base-standard-scale",
+     "language": "R",
+     "implementation": "base::scale",
+     "package": "base",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Center and divide by the sample standard deviation of each nonconstant channel.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "js-ml-matrix-standard-scale",
+     "language": "JavaScript",
+     "implementation": "ml-matrix Matrix.center and Matrix.scale",
+     "package": "ml-matrix",
+     "version": "6.15.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Center and divide by the sample standard deviation of each nonconstant channel.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    },
+    {
+     "id": "python-numpy-standard-scale",
+     "language": "Python",
+     "implementation": "numpy std",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Center and divide by the sample standard deviation of each nonconstant channel.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ]
   },
   "preprocessing.scatter.area_normalization": {
    "stochastic": false,
@@ -4309,7 +4721,34 @@
     "domain": "Centered and scaled spectra with k mapped to mad_scale. Three campaign widths, a planted outlier, a constant spectrum and a nonconstant zero-MAD spectrum. The two measured factors are 1.4826 and 1.37.",
     "provenance": "Use preset=mioxpektron and call the published normalization independently per spectrum. 6/6 portable CLI cells passed exactly (maximum absolute and relative differences 0)."
    },
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "octave-octave-robust-snv",
+     "language": "GNU Octave",
+     "implementation": "Octave mad",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Median and 1.4826 times median absolute deviation per spectrum, finite data with nonzero scale.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-stats-robust-snv",
+     "language": "R",
+     "implementation": "stats::mad",
+     "package": "stats",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Median and 1.4826 times median absolute deviation per spectrum, finite data with nonzero scale.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ],
    "retired_composed_references": [
     "scipy.stats.median_abs_deviation+numpy.median",
     "DescTools::RobScale",
@@ -5644,7 +6083,50 @@
   "splitters.kmeans": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "js-lloyd-representatives",
+     "language": "JavaScript",
+     "implementation": "ml-kmeans kmeans",
+     "package": "ml-kmeans",
+     "version": "7.0.1",
+     "status": "equivalent-on-domain",
+     "draws": "shared-draws",
+     "domain": "Partial control of Lloyd clustering from identical starting centers, followed by nearest observed representatives and the exact holdout complement.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    },
+    {
+     "id": "r-lloyd-representatives",
+     "language": "R",
+     "implementation": "stats::kmeans",
+     "package": "stats",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "shared-draws",
+     "domain": "Partial control of Lloyd clustering from identical starting centers, followed by nearest observed representatives and the exact holdout complement.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "R license"
+    },
+    {
+     "id": "python-lloyd-representatives",
+     "language": "Python",
+     "implementation": "sklearn.cluster.KMeans",
+     "package": "scikit-learn",
+     "version": "1.9.1",
+     "status": "equivalent-on-domain",
+     "draws": "shared-draws",
+     "domain": "Partial control of Lloyd clustering from identical starting centers, followed by nearest observed representatives and the exact holdout complement.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "BSD-3-Clause"
+    }
+   ],
    "no_reference": "No published implementation verified. The qualified scikit-learn Lloyd profile covers clustering with matched initial centers. The complete representative-selection splitter has no published implementation verified."
   },
   "splitters.split_splitter": {

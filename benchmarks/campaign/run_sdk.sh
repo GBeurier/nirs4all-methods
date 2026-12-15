@@ -8,7 +8,7 @@ out=$2
 shift 2
 if (( $# == 1 )) && [[ $1 == --all ]]; then
     set -- \
-        composed s17a-numpy126 s17a-mdatools016 s17a current-registry-models \
+        extended composed s17a-numpy126 s17a-mdatools016 s17a current-registry-models \
         current-r-metrics current-kernel-trejo current-diagnostics current-keras \
         current-mixed current-stock partial-outputs \
         compat-models-dipls compat-models-imgaug compat-models-onpls compat-models \
@@ -80,8 +80,23 @@ sdk() (
     "$SDKPY" "$here/sdk_runner.py" "$host" "$out/pairs/$label.tasks" "$out/hosts/$label.$host" \
       --runner "$CT/examples/catalog_runner" --manifest "$B/manifest.json" "${entry[@]}"
 )
+extended() (
+    local host=$1
+    source "$CAMPAIGN_SDK_ENV"
+    local py=$CAMPAIGN_PYTHON
+    if [[ $host == python ]]; then py=$SDKPY; fi
+    PYTHONPATH="$here:$PYTHONPATH" "$py" "$here/extended.py" "$host" \
+        "$(cat "$out/owner")" "$out/extended/$host.json"
+)
 for lane in "$@"; do
     echo "$lane"
+    if [[ $lane == extended ]]; then
+        mkdir -p "$out/extended"
+        for host in python r octave wasm; do
+            extended "$host" >"$out/logs/extended.$host" 2>&1 || { fail=1; echo "extended $host failed"; }
+        done
+        continue
+    fi
     if [[ ${SDK_ONLY:-0} != 1 ]]; then
         stock "$lane" >"$out/logs/$lane.stock" 2>&1 || { fail=1; echo "$lane stock failed"; continue; }
     fi
@@ -91,4 +106,15 @@ for lane in "$@"; do
         fi
     done
 done
+if (( fail == 0 )) && [[ " $* " == *" compat-models "* && " $* " == *" archived-domain "* && " $* " == *" archived-folds "* ]]; then
+    "$CAMPAIGN_PYTHON" "$here/preset_proofs.py" prepare "$out"
+    (
+        source "$CAMPAIGN_SDK_ENV"
+        PYTHONPATH="$here:$PYTHONPATH" "$SDKPY" "$here/sdk_runner.py" r "$out/presets/tasks" "$out/presets/r" \
+            --runner "$CT/examples/catalog_runner" --manifest "$B/manifest.json" --entry "$RS/tests/qualification/catalog.R"
+        PYTHONPATH="$here:$PYTHONPATH" "$SDKPY" "$here/sdk_runner.py" python "$out/presets/tasks" "$out/presets/python" \
+            --runner "$CT/examples/catalog_runner" --manifest "$B/manifest.json"
+    )
+    "$CAMPAIGN_PYTHON" "$here/preset_proofs.py" evaluate "$out" "$cli"
+fi
 exit "$fail"

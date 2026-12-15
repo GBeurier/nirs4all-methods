@@ -31,14 +31,6 @@ parity:
       output: "Every augmented channel and unchanged input data."
       metric: "Absolute tolerance 2e-12 and relative tolerance 2e-13."
       test: "bindings/python/tests/test_catalog_augmentation_references.py:test_gaussian_noise_numpy"
-    - id: "draws_published_reference_v1"
-      operation: "augment"
-      kind: "related_comparison"
-      reference: "nirs4all 1.6.1 GaussianAdditiveNoise (pinned class source), its numpy Generator normal call recorded and replayed as the draws fit input."
-      scenario: "Three seeded band designs (20x50, 7x120, 40x31) with sigma 0.01, 0.05 and 0.2."
-      output: "Every augmented channel."
-      metric: "atol 1e-12 + rtol 1e-10 (the reference-model equivalence budget)."
-      test: "benchmarks/cross_binding/tests/test_qualify_draws_published.py:test_gaussian_noise_replays_nirs4all"
 bench:
   bench_id: "augmentation.noise.gaussian_noise"
   registry_entry: null
@@ -46,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "No published implementation verified for per-row standard-deviation-scaled Gaussian noise with this profile. The nirs4all 1.7.0 `GaussianAdditiveNoise` operator is a secondary (equivalent-on-domain). Additive Gaussian noise scaled per row: out[i, j] = X[i, j] + sigma * s_i * z[i, j], where s_i is the population standard deviation of row i and z is one row-major block of standard normals (one numpy Generator normal(0, 1, size=(rows, cols)) call on PCG64 seeded by seed). This is the sample-scope operator of the nirs4all Python package (GaussianAdditiveNoise with variation_scope = 'sample' and no smoothing), an equivalent secondary reference replayed on its recorded draws (an ecosystem implementation, so not an independent primary). The optional draws fit input replaces the seeded stream with one recorded record of rows x cols standard normals."
+notes: "No published implementation verified for per-row standard-deviation-scaled Gaussian noise with this profile. Additive Gaussian noise scaled per row: out[i, j] = X[i, j] + sigma * s_i * z[i, j], where s_i is the population standard deviation of row i and z is one row-major block of standard normals (one numpy Generator normal(0, 1, size=(rows, cols)) call on PCG64 seeded by seed). The optional draws fit input replaces the seeded stream with one recorded block of rows x cols standard normals."
 c_surface:
   - "n4m_augmentation_gaussian_noise_apply"
   - "n4m_augmentation_gaussian_noise_create"

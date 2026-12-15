@@ -70,6 +70,26 @@
         "compatibility_requirement": {"$ref": "#/$defs/text"},
         "magnitude": {"$ref": "#/$defs/text"},
         "reproduction": {"$ref": "#/$defs/text"},
+        "problem_only": {"type": "boolean"},
+        "reassignment": {
+          "type": "object", "additionalProperties": false,
+          "required": ["method", "profile", "reference_id"],
+          "properties": {
+            "method": {"$ref": "#/$defs/text"},
+            "profile": {"$ref": "#/$defs/text"},
+            "reference_id": {"$ref": "#/$defs/text"}
+          }
+        },
+        "assessment": {
+          "type": "object", "additionalProperties": false, "required": ["kind", "sentence"],
+          "properties": {
+            "kind": {"enum": ["faulty", "variant", "rounding", "ill-conditioned"]},
+            "sentence": {"$ref": "#/$defs/text"},
+            "fixtures": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+            "bound": {"type": "number", "minimum": 0},
+            "replay": {"type": "boolean"}
+          }
+        },
         "reference_discrepancy": {"$ref": "#/$defs/reference_discrepancy"}
       },
       "allOf": [

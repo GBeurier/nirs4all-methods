@@ -2058,6 +2058,10 @@ def vsn(args):
 
 
 def special(args):
+    if args.label == "extended":
+        from extended import cli
+
+        return cli(args.revision)
     if args.label == "composed":
         from composed import measure as composed_measure
 
@@ -2151,9 +2155,21 @@ def checks(args):
                 "catalog_aom_profiles",
                 "s20b_analytic_witnesses",
                 "reference_selection_witnesses",
+                "catalog_aom_campaign_references",
+                "catalog_augmentation_references",
+                "catalog_splitter_references",
+                "linear_ridge_stack",
+                "emcuve",
             )
         ],
     }[args.label]
+    if args.label == "original-witnesses":
+        tests.extend(
+            [
+                f"{python}/test_catalog_preprocessing_references.py::test_signal_detector_scoring_contract",
+                f"{common}/test_qualify_selector_published.py::test_pso_minimum_size_repair",
+            ]
+        )
     xml = args.out.with_suffix(".junit")
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-rsxX", "--junitxml", xml, *tests],
@@ -2180,6 +2196,20 @@ def checks(args):
                     "reason": detail.get("message") if detail is not None else None,
                 }
             )
+    if args.label == "original-witnesses":
+        gradient = "n4m_multibranch_gradient_tests"
+        subprocess.run(
+            [
+                "ctest",
+                "--preset",
+                "dev-release",
+                "--no-tests=error",
+                "-R",
+                f"^{gradient}$",
+            ],
+            check=True,
+        )
+        cases.append({"test": f"ctest::{gradient}", "status": "pass"})
     gaps = [item for item in cases if item["status"] != "pass"]
     if result.returncode or not cases:
         gaps.append({"reason": f"Pytest exit {result.returncode}", "required": True})

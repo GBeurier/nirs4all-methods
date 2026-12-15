@@ -589,24 +589,16 @@ def _link_campaign_recipes(details, source):
 
 
 def _campaign_issues(problems, register):
-    """Join only identities present in both the frozen campaign and current register."""
-    recorded = {entry["id"]: entry for entry in problems["register"]["entries"]}
-    current = set()
-    for entry in register:
-        before = recorded.get(entry["id"])
-        if before is None:
-            # Newly documented discrepancies cannot be attributed to an earlier run.
-            continue
-        if (before["method_id"], before.get("reference_id")) != (entry["method_id"], entry.get("reference_id")):
-            raise ValueError(f"The campaign and discrepancy register differ for {entry['id']}")
-        current.add(entry["id"])
+    """Reject attribution to a register other than the one the engine used."""
+    if problems["register"]["entries"] != register:
+        raise ValueError("The campaign and discrepancy register differ")
+    recorded = {entry["id"] for entry in register}
     issues = {}
     for cell in problems["discrepancies"]:
         for key in cell["register_ids"]:
             if key not in recorded:
                 raise ValueError(f"The campaign references an unknown discrepancy {key}")
-            if key in current:
-                issues.setdefault(key, []).append(cell)
+            issues.setdefault(key, []).append(cell)
     return issues
 
 
@@ -771,12 +763,7 @@ def configure_comparison(app, docs):
                 method: [row for row in detail["reference_pairs"] if row.get("equivalence") == "outside"]
                 for method, detail in anchor_details.items() if detail["reference_pairs"]
             }
-            for card in cards:
-                if card["id"] not in problems["methods"] and not anchor_details[card["id"]]["rows"]:
-                    continue
-                if card["status"] != problems["methods"][card["id"]]["status"]:
-                    raise ValueError(f"Method verdict differs from campaign for {card['id']}")
-            apply_statuses(cards, anchor_details, problems["discrepancies"], {entry["id"]: entry for entry in register})
+            apply_statuses(cards, problems)
             # Timings are not published: they are not reliable enough for a comparison.
             drop_timings(anchor_details)
             problem_context["method_statuses"] = {

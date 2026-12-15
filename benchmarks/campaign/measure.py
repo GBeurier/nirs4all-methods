@@ -450,6 +450,61 @@ def published(args):
 
 # Only these profiles have equation controls in place of a stock implementation.
 ORIGINAL_CONTROLS = {
+    "aom_pop.aom_chain_ridge_pls": "tests.test_catalog_aom_campaign_references::test_chain_ridge_pls_external_fold_oracle",
+    "aom_pop.aom_chain_screen_refit": "tests.test_catalog_aom_campaign_references::test_screen_refit_external_fold_oracles",
+    "aom_pop.aom_pls": "tests.test_catalog_aom_profiles::test_global_aom_selects_the_minimum_of_independent_validation_grid",
+    "aom_pop.aom_preprocessing": "tests.test_catalog_aom_profiles::test_aom_preprocessing_gates_match_independent_operator_outputs",
+    "aom_pop.aom_ridge_pls_superblock": "tests.test_catalog_aom_profiles::test_ridge_pls_superblock_zero_penalty_matches_pls1_fold_fits",
+    "aom_pop.aom_staged_chain_campaign": "tests.test_catalog_aom_campaign_references::test_staged_campaign_external_fold_oracles",
+    "aom_pop.aom_sweep": "tests.test_catalog_aom_profiles::test_preset_sweep_selects_identity_for_planted_raw_linear_response",
+    "aom_pop.linear_ridge_stack": "tests.test_linear_ridge_stack::test_stack_against_independent_sklearn_fixed_alpha",
+    "aom_pop.operator_pls_stack": "tests.test_catalog_aom_campaign_references::test_operator_pls_stack_compact_external_oracle",
+    "aom_pop.pop_pls": "tests.test_catalog_aom_profiles::test_pop_pls_uses_paired_validation_predictions_for_single_target",
+    "aom_pop.ridge_active_superblock": "tests.test_catalog_aom_profiles::test_active_superblock_single_unscaled_block_matches_fold_fits",
+    "aom_pop.ridge_blender": "tests.test_catalog_aom_campaign_references::test_ridge_blender_compact_external_oracle",
+    "aom_pop.ridge_mkl_superblock": "tests.test_catalog_aom_profiles::test_mkl_superblock_single_unscaled_block_matches_fold_fits",
+    "aom_pop.robust_hpo": "tests.test_catalog_aom_campaign_references::test_robust_hpo_compact_bank_external_oracle",
+    "augmentation.drift.path_length": "tests.test_catalog_augmentation_references::test_path_length_numpy",
+    "augmentation.edge_artifacts.detector_rolloff": "tests.test_catalog_augmentation_references::test_detector_rolloff_model",
+    "augmentation.edge_artifacts.edge_artifacts": "tests.test_catalog_augmentation_references::test_edge_artifacts_composition",
+    "augmentation.edge_artifacts.edge_curvature": "tests.test_catalog_augmentation_references::test_edge_curvature_model",
+    "augmentation.edge_artifacts.stray_light": "tests.test_catalog_augmentation_references::test_stray_light_model",
+    "augmentation.edge_artifacts.truncated_peak": "tests.test_catalog_augmentation_references::test_truncated_peak_model",
+    "augmentation.environmental.moisture": "tests.test_catalog_augmentation_references::test_moisture_model",
+    "augmentation.environmental.temperature": "tests.test_catalog_augmentation_references::test_temperature_model",
+    "augmentation.mixup.local_mixup": "tests.test_catalog_augmentation_references::test_local_mixup_neighbor_law",
+    "augmentation.noise.gaussian_noise": "tests.test_catalog_augmentation_references::test_gaussian_noise_numpy",
+    "augmentation.noise.hetero_noise": "tests.test_catalog_augmentation_references::test_hetero_noise_numpy",
+    "augmentation.noise.spike_noise": "tests.test_catalog_augmentation_references::test_spike_noise_numpy",
+    "augmentation.random.rotate_translate": "tests.test_catalog_augmentation_references::test_rotate_translate_numpy",
+    "augmentation.scattering.batch_effect": "tests.test_catalog_augmentation_references::test_batch_effect_numpy",
+    "augmentation.scattering.dead_band": "tests.test_catalog_augmentation_references::test_dead_band_numpy",
+    "augmentation.scattering.emsc_distort": "tests.test_catalog_augmentation_references::test_emsc_distort_model",
+    "augmentation.scattering.particle_size": "tests.test_catalog_augmentation_references::test_particle_size_model",
+    "augmentation.spectral.band_mask": "tests.test_catalog_augmentation_references::test_band_mask_numpy",
+    "augmentation.spectral.band_perturb": "tests.test_catalog_augmentation_references::test_band_perturb_numpy",
+    "augmentation.spectral.local_clip": "tests.test_catalog_augmentation_references::test_local_clip_numpy",
+    "augmentation.spectral.magnitude_warp": "tests.test_catalog_augmentation_references::test_magnitude_warp_numpy",
+    "augmentation.splines.spline_curve_simplification": "tests.test_catalog_augmentation_references::test_spline_curve_simplification_scipy",
+    "augmentation.splines.spline_x_perturbations": "tests.test_catalog_augmentation_references::test_spline_x_perturbations_scipy",
+    "augmentation.splines.spline_x_simplification": "tests.test_catalog_augmentation_references::test_spline_x_simplification_scipy",
+    "augmentation.splines.spline_y_perturbations": "tests.test_catalog_augmentation_references::test_spline_y_perturbations_scipy",
+    "augmentation.wavelength.local_warp": "tests.test_catalog_augmentation_references::test_local_warp_numpy",
+    "augmentation.wavelength.wavelength_shift": "tests.test_catalog_augmentation_references::test_wavelength_shift_numpy",
+    "augmentation.wavelength.wavelength_stretch": "tests.test_catalog_augmentation_references::test_wavelength_stretch_numpy",
+    "models.ensembles.boosting_pls": "tests.test_s17a_analytic_witnesses::test_boosting_pls_geometric_shrinkage_on_an_exact_rank_one_design",
+    "models.neural.multibranch_regressor": "ctest::n4m_multibranch_gradient_tests",
+    "models.regularized.ridge_pls": "tests.test_s17a_analytic_witnesses::test_ridge_pls_rank_one_shrinks_the_slope",
+    "models.specialized.recursive": "tests.test_s17a_analytic_witnesses::test_recursive_pls_uses_only_the_final_window",
+    "preprocessing.scatter.weighted_snv": "tests.test_catalog_analytic_profiles::test_weighted_snv_respects_nonuniform_weights",
+    "selection.emcuve": "tests.test_emcuve::test_emcuve_members_vote_on_their_own_calibration_subsets",
+    "selection.pso": "::test_pso_minimum_size_repair",
+    "splitters.binned_strat_group_kfold": "tests.test_catalog_splitter_references::test_binned_group_folds_match_independent_group_allocation",
+    "splitters.kmeans": "tests.test_catalog_splitter_references::test_kmeans_representatives_with_shared_initial_centroids",
+    "splitters.spxy_fold": "tests.test_catalog_splitter_references::test_spxy_fold_matches_independent_distance_assignment",
+    "splitters.spxy_g_fold": "tests.test_catalog_splitter_references::test_spxy_group_fold_matches_independent_group_representatives",
+    "splitters.systematic_circular": "tests.test_catalog_splitter_references::test_systematic_circular_uses_pcg64_offset_and_even_spacing",
+    "utilities.signal_type_detector": "tests.test_catalog_preprocessing_references::test_signal_detector_scoring_contract",
     "models.ensembles.moment_stack": "tests.test_catalog_aom_profiles::test_moment_stack_matches_independent_foldwise_bases_and_oof_meta_fit",
     "models.multiblock.mir_pls": "tests.test_catalog_analytic_profiles::test_mir_pls_inverts_one_dimensional_calibration_with_regularization",
     "models.sparse.fused_sparse_pls": "tests.test_catalog_analytic_profiles::test_fused_sparse_pls_three_feature_fusion_has_closed_form",
@@ -480,7 +535,9 @@ def assemble(args):
         receipt = read(path)
         if path.stem == "original-witnesses" and receipt["subprocess_exit"] == 0:
             passed_controls.update(
-                row["test"] for row in receipt["witnesses"] if row["status"] == "pass"
+                row["test"].split("[")[0]
+                for row in receipt["witnesses"]
+                if row["status"] == "pass"
             )
         gaps.extend({"lane": path.stem, **row} for row in receipt["gaps"])
         patches.extend((path.stem, patch) for patch in receipt.get("patches", ()))
@@ -701,6 +758,8 @@ def assemble(args):
             projection_errors.append({"key": key, "reason": str(error)})
             continue
         method = scope["method"]
+        if method == "models.pls.kernel" and "kernel" in (raw.get("parameters") or {}):
+            scope["kernel"] = raw["parameters"]["kernel"]
         if method not in wanted:
             projection_errors.append(
                 {"key": key, "reason": f"Projection resolved out-of-scope ID {method}"}

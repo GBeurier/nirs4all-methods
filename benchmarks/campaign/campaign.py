@@ -110,6 +110,16 @@ def fingerprint():
 # differ from the frozen build. Keep the owner and reference model pinned.
 CAMPAIGN_PATHS = (
     ":(exclude)benchmarks/campaign",
+    ":(exclude)parity/reference_model.json",
+    ":(exclude)benchmarks/cross_binding/reference_model.py",
+    ":(exclude)docs/_extras/test_comparison_evidence.py",
+    ":(exclude)docs/_extras/test_sdk_campaign.py",
+    ":(exclude)docs/_extras/build_methods.py",
+    ":(exclude)parity/discrepancy_summaries.json",
+    ":(exclude)parity/schema/discrepancy_register_v1.json",
+    ":(exclude)benchmarks/cross_binding/qualification_validation.py",
+    ":(exclude)benchmarks/cross_binding/method_verdict.py",
+    ":(exclude)benchmarks/cross_binding/tests/test_mf4_verdict.py",
     ":(exclude)parity/discrepancy_register.json",
     ":(exclude)benchmarks/cross_binding/qualification_drivers/direct_spectral.R",
     ":(exclude)benchmarks/cross_binding/qualification_drivers/direct_spectral.m",
@@ -137,6 +147,44 @@ CAMPAIGN_PATHS = (
 )
 
 
+def check_reference_extension(frozen, current):
+    """Allow only appended secondary calls in the separately rerun extended lane."""
+    if frozen == current:
+        return
+    original = json.loads(frozen)
+    candidate = json.loads(current)
+    for name, old in original["methods"].items():
+        refs = candidate["methods"][name]["secondaries"]
+        added = refs[len(old["secondaries"]) :]
+        if len({ref["id"] for ref in refs}) != len(refs) or any(
+            ref.get("lane") != "extended" for ref in added
+        ):
+            raise ValueError(f"{name}: only new extended secondaries may be appended")
+        del refs[len(old["secondaries"]) :]
+    if (json.dumps(candidate, indent=1, ensure_ascii=False) + "\n").encode() != frozen:
+        raise ValueError("Frozen reference declarations changed")
+
+
+MODEL_FILE = "parity/reference_model.json"
+
+
+def check_catalog_documentation(frozen, current):
+    """Allow prose changes and deletion of internal comparisons only."""
+    import yaml
+
+    old, new = map(yaml.safe_load, (frozen, current))
+    for method in (old, new):
+        method.pop("notes", None)
+    profiles = old["parity"].get("profiles", [])
+    profiles[:] = [
+        item for item in profiles
+        if not (item["kind"] == "related_comparison"
+                and item["reference"].startswith("nirs4all "))
+    ]
+    if old != new:
+        raise ValueError("Frozen method specification changed")
+
+
 class Campaign:
     def __init__(self, args):
         self.args = args
@@ -147,7 +195,7 @@ class Campaign:
             .decode()
             .strip()
         )
-        if git(
+        changes = git(
             "diff",
             "--name-only",
             self.revision,
@@ -155,10 +203,17 @@ class Campaign:
             "--",
             ".",
             *CAMPAIGN_PATHS,
-        ):
-            raise ValueError(
-                "Only campaign, site and register changes may follow the frozen owner build"
+        )
+        for path in changes.decode().splitlines():
+            if not Path(path).match("catalog/methods/*.yaml"):
+                raise ValueError(f"Frozen owner file changed: {path}")
+            check_catalog_documentation(
+                git("show", f"{self.revision}:{path}"), (ROOT / path).read_bytes()
             )
+        check_reference_extension(
+            git("show", f"{self.revision}:{MODEL_FILE}"),
+            (ROOT / MODEL_FILE).read_bytes(),
+        )
         self.failures = []
         self.ready = collections.OrderedDict()
         self.identity = {}
@@ -500,6 +555,7 @@ class Campaign:
                 "CAMPAIGN_NUMPY126_PYTHON",
                 None,
             ),
+            ("extended", (), "dev-release", None, None),
             ("composed", (), "dev-release", None, None),
             ("current-stock", (), "dev-release", None, None),
             ("original-anchors", (), "dev-release", None, None),
@@ -682,11 +738,28 @@ class Campaign:
         if previous["driver_revision"] != self.head and not self.args.lane:
             raise ValueError("Specify the lanes affected by the campaign driver change")
 
+        prior_model = git("show", f"{previous['driver_revision']}:{MODEL_FILE}")
+        if (
+            hashlib.sha256(prior_model).hexdigest()
+            != previous["reference_model_sha256"]
+        ):
+            raise ValueError(
+                "Replay reference digest differs from its clean driver revision"
+            )
+        if (
+            previous["reference_model_sha256"]
+            != self.identity["reference_model_sha256"]
+        ):
+            if "extended" not in (self.args.lane or ()):
+                raise ValueError("A reference extension requires a fresh extended lane")
+            check_reference_extension(prior_model, (ROOT / MODEL_FILE).read_bytes())
+
         def stable(identity):
             return {
                 key: value
                 for key, value in identity.items()
-                if key not in {"source_sha256", "driver_revision"}
+                if key
+                not in {"source_sha256", "driver_revision", "reference_model_sha256"}
             }
 
         if (

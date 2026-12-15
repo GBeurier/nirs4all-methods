@@ -788,6 +788,26 @@
       "summary": "At a smoothing penalty of 5000, IAsLS amplifies rounding in both solvers. Independent high-precision solves confirm the same reweighting rule.",
       "effect": "rounding",
       "difference": "max abs 4.706e-09 (corrected spectra)"
+    },
+    "ml-pls-loading-prediction": {
+      "summary": "The ml-pls prediction matrix uses loadings in place of the rotation from input columns to scores.",
+      "effect": "continuous"
+    },
+    "r-plsrcox-coxplsdr-precision": {
+      "summary": "Rounding in the iterative Cox fit changes the predicted log hazard by 2.3e-12, and neither implementation has a demonstrated accuracy advantage.",
+      "effect": "continuous"
+    },
+    "r-survival-coxph-breslow-pls-oscorespls-fit-precision": {
+      "summary": "The iterative survival fit changes the predicted log hazard by 1.9e-12 through floating-point rounding, and neither implementation is demonstrably more accurate.",
+      "effect": "continuous"
+    },
+    "r-multiblock-rosa-precision": {
+      "summary": "Rounding during successive block deflation changes ROSA predictions by 2e-12, and neither implementation is demonstrably more accurate.",
+      "effect": "continuous"
+    },
+    "python-stock-wavelet-pca-precision": {
+      "summary": "Rounding in the principal-component decomposition changes the wavelet scores by 1.1e-12, and neither implementation is demonstrably more accurate.",
+      "effect": "continuous"
     }
   }
 }

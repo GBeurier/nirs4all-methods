@@ -63,6 +63,8 @@ def write_pair(args, row, reference, jobs, wall_ns):
         args.gap(method, identity, key[2], "No matched ABI projection for this output")
         return
     tasks = []
+    if jobs[0]["request"].get("params", {}).get("kernel") is not None:
+        record["kernel"] = jobs[0]["request"]["params"]["kernel"]
     record["fixture_domain"] = row.get("fixture_domain", "other")
     record["steps"] = []
     for field in ("conditioning_inputs",):

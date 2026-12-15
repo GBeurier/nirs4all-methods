@@ -14,8 +14,8 @@
   --c-warn-soft: #fff6e0;
   --c-fail: #be123c;
   --c-fail-soft: #fff0f2;
-  --c-deviates: #1d5fa8;
-  --c-deviates-soft: #e8f1fc;
+  --c-deviates: #925000;
+  --c-deviates-soft: #fff0c7;
   --c-scope: #3730a3;
   --c-scope-soft: #eef0ff;
   --c-shadow: var(--n4-shadow, 0 4px 16px -4px rgba(17, 24, 39, .08), 0 2px 4px -2px rgba(17, 24, 39, .04));
@@ -476,9 +476,15 @@ ul.rp-what { display: grid; gap: 4px; padding-left: 17px; }
 .n4m-mark { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 22px; height: 20px; padding: 0 3px; border-radius: 5px; font: 800 11px/1 var(--c-sans); text-decoration: none; vertical-align: middle; }
 .n4m-mark .n4mc-lang { width: 11px; height: 11px; }
 .n4m-mark.is-pass { background: #cdeedd; color: #04664a; }
-.n4m-mark.is-deviates { background: #d6e6fa; color: var(--c-deviates); }
+.n4m-mark.is-deviates { background: var(--c-deviates-soft); color: var(--c-deviates); }
 .n4m-mark.is-warning { background: var(--c-warn); color: #fff; }
 .n4m-mark.is-fail { background: var(--c-fail); color: #fff; }
 .n4m-mark.is-unmeasured { background: transparent; color: #a8b4be; box-shadow: inset 0 0 0 1px #e2e8f0; }
 a.n4m-mark:hover { outline: 2px solid var(--c-primary-deep); outline-offset: 1px; }
 a.n4m-mark:focus-visible { outline: 2px solid #0c4a5a; outline-offset: 1px; }
+
+.n4c-badge.is-faulty { background: #ad2336; color: #fff; }
+.n4c-mini.is-faulty, .n4m-mark.is-faulty { color: #951c2b; background: #ffe2e6; }
+.n4c-badge.is-original, .n4m-mark.is-original { background: #48566e; color: #fff; }
+.n4c-filter-rows .n4mc-cat.is-faulty { --n4mc-accent: #ad2336; }
+.n4c-filter-rows .n4mc-cat.is-original { --n4mc-accent: #48566e; }

@@ -35,6 +35,9 @@ def load_companions(campaign: Path) -> tuple[dict, dict]:
         return data
 
     problems = read("problems")
+    register = Path(__file__).resolve().parents[2] / "parity/discrepancy_register.json"
+    if problems["register_sha256"] != hashlib.sha256(register.read_bytes()).hexdigest():
+        raise ValueError("The campaign and discrepancy register differ")
     methods = defaultdict(lambda: {"hosts": [], "comparators": []})
     for ref in problems["references"]:
         methods[ref["method"]]["comparators"].append(ref)
@@ -44,6 +47,8 @@ def load_companions(campaign: Path) -> tuple[dict, dict]:
             raise ValueError(f"Expected {sdk} companion")
         for cell in host["catalog"]["cells"]:
             methods[cell["method_id"]]["hosts"].append({"sdk": name, **cell})
+    for name, result in problems["methods"].items():
+        methods[name]["verdict"] = result
     return dict(methods), problems
 
 

@@ -66,6 +66,7 @@ def budget(
         diff = np.abs(a - b)
         ratio = float((diff / (atol + rtol * np.abs(b))).max(initial=0))
     result = {"rule": "absolute-relative", "atol": atol, "rtol": rtol}
+    result["agrees_1e12"] = bool(np.all(diff <= 1e-12 + 1e-12 * np.abs(b)))
     error, scale = (rms(diff), rms(b)) if b.size else (0.0, 0.0)
     result["max_abs_diff"] = finite_score(float(diff.max(initial=0)))
     if error and scale <= atol:
@@ -236,7 +237,13 @@ def qualified_edge(edge, left, right, *, method=None, profile=None):
             result = declared_budget(edge)
             if typed["relative"]:
                 relative = score_output(edge, left, right, metric)
-                result.update({key: value for key, value in relative.items() if key.startswith("relative_")})
+                result.update(
+                    {
+                        key: value
+                        for key, value in relative.items()
+                        if key.startswith("relative_") or key in {"agrees_1e12", "max_abs_diff"}
+                    }
+                )
         else:
             result = score_output(
                 edge, left, right, metric, method=method, conditioning=conditioning
@@ -329,6 +336,10 @@ def reference_pair_edge(left, right, metric):
 
 
 def score_output(edge, left, right, metric, *, method=None, conditioning=None):
+    # Secondary edges list the external arm first. Keep its values as the
+    # denominator of the relative tolerance, as for primary references.
+    if left.get("role") == "reference" and right.get("role") == "native":
+        left, right = right, left
     actual, expected = left["output"], right["output"]
     if metric == "Maximum fold relative RMSE":
         folds = [output.get("folds", ()) for output in (actual, expected)]
@@ -344,6 +355,9 @@ def score_output(edge, left, right, metric, *, method=None, conditioning=None):
             key=lambda score: math.inf if score["score"] is None else score["score"],
         )
         peak = {key: value for key, value in peak.items() if not key.startswith("relative_")}
+        peak["agrees_1e12"] = all(
+            score.get("agrees_1e12", score["within_budget"]) for score in scores
+        )
         peak["max_abs_diff"] = max(score["max_abs_diff"] for score in scores)
         relative = [score["relative_error"] for score in scores if "relative_error" in score]
         unavailable = [score for score in scores if "relative_unavailable" in score]

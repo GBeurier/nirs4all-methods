@@ -51,6 +51,21 @@ def load(path=PATH):
     return data
 
 
+@functools.cache
+def published_declarations():
+    """Present active references without recorded controls for other methods."""
+    excluded = {
+        (e["method_id"], e["reference_id"]) for e in _register_entries() if e.get("problem_only")
+    }
+    return {
+        method: dict(
+            entry,
+            secondaries=[s for s in entry["secondaries"] if (method, s["id"]) not in excluded],
+        )
+        for method, entry in load()["methods"].items()
+    }
+
+
 def equivalence_budget():
     budget = load()["equivalence_budget"]
     return budget["atol"], budget["rtol"]

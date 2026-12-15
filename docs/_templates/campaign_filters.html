@@ -1,8 +1,8 @@
 {#- Shared filters of the catalogue and the matrix: same controls, order, labels and URL state. -#}
-{% set verdict_labels = {'pass': 'Pass', 'deviates': 'Pass, reference deviates', 'insufficient-evidence': 'Insufficient evidence', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'pending-requalification': 'Pending requalification'} %}
-{% set verdict_marks = {'pass': '✓', 'deviates': '✓', 'insufficient-evidence': '–', 'warning': '!', 'fail': '×', 'gap': '–', 'pending-requalification': '…'} %}
-{#- Four published statuses (see method_status.py); other states only appear while a method has one. -#}
-{% set verdict_order = ('pass', 'deviates', 'warning', 'fail', 'insufficient-evidence', 'gap', 'pending-requalification') %}
+{% set verdict_labels = {'pass': 'Pass', 'deviates': 'Pass · reference variant', 'faulty': 'Pass · faulty reference', 'original': 'Original', 'insufficient-evidence': 'Insufficient evidence', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'pending-requalification': 'Pending requalification'} %}
+{% set verdict_marks = {'pass': '✓', 'deviates': '⚑', 'faulty': '⚑', 'original': '○', 'insufficient-evidence': '–', 'warning': '!', 'fail': '×', 'gap': '–', 'pending-requalification': '…'} %}
+{#- Owner verdicts from the campaign, other states only appear while a method has one. -#}
+{% set verdict_order = ('pass', 'deviates', 'faulty', 'original', 'warning', 'fail', 'insufficient-evidence', 'gap', 'pending-requalification') %}
 
 {% macro reference_kind(method) -%}
 {{ 'original' if method.original else ('external' if method.reference or method.reference_checks else 'pending') }}
@@ -60,12 +60,12 @@ data-name="{{ method.name | lower | e }}" data-family="{{ method.family | e }}" 
   {% endcall %}
   {% call row(prefix, 'verdict', 'Status') %}
   {{ chip('', 'All statuses', cards | length, pressed=true) }}
-  {% for key in verdict_order %}{% set count = statuses | select('equalto', key) | list | length %}{% if count or key in ('pass', 'deviates', 'warning', 'fail') %}{{ chip(key, verdict_labels[key], count, mark=verdict_marks[key], kind=key) }}{% endif %}{% endfor %}
+  {% for key in verdict_order %}{% set count = statuses | select('equalto', key) | list | length %}{% if count or key in ('pass', 'deviates', 'faulty', 'original', 'warning', 'fail') %}{{ chip(key, verdict_labels[key], count, mark=verdict_marks[key], kind=key) }}{% endif %}{% endfor %}
   {% endcall %}
   {% call row(prefix, 'reference', 'Reference') %}
   {{ chip('', 'Any reference', cards | length, pressed=true) }}
   {% if referenced %}{{ chip('external', 'External reference', referenced) }}{% endif %}
-  {% if originals %}{{ chip('original', 'Original (no external reference)', originals) }}{% endif %}
+  {% if originals %}{{ chip('original', 'Original (equation tests)', originals) }}{% endif %}
   {% if pending_references %}{{ chip('pending', 'Reference pending', pending_references) }}{% endif %}
   {% endcall %}
   {% if languages %}{% call row(prefix, 'language', 'Reference language') %}

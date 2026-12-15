@@ -58,3 +58,49 @@ def test_paired_trials_require_stable_operands_and_complete_budget(tmp_path):
     records.pop()
     with pytest.raises(ValueError, match="incomplete set"):
         replay()
+
+
+def test_replay_can_only_append_separately_measured_secondaries():
+    import json
+
+    import pytest
+    from campaign import check_reference_extension
+
+    def model(*refs, primary="stock"):
+        data = {"methods": {"fit": {"primary": primary, "secondaries": list(refs)}}}
+        return (json.dumps(data, indent=1) + "\n").encode()
+
+    old = dict(id="old", lane="archive")
+    new = dict(id="new", lane="extended")
+    frozen = model(old)
+    check_reference_extension(frozen, model(old, new))
+    for changed in (
+        model(old, primary="different"),
+        model(new),
+        model(old, old),
+        model(old, dict(new, lane="archive")),
+        model(),
+    ):
+        with pytest.raises(ValueError):
+            check_reference_extension(frozen, changed)
+
+
+def test_replay_preserves_science_when_removing_internal_catalog_notes():
+    import pytest
+    from campaign import check_catalog_documentation
+
+    old = """
+notes: Internal comparison.
+alpha: 1
+parity:
+  profiles:
+    - {kind: related_comparison, reference: nirs4all 1.6.1}
+    - {kind: analytic_witness, reference: equation}
+"""
+    current = old.replace("Internal comparison.", "Equation.").replace(
+        "    - {kind: related_comparison, reference: nirs4all 1.6.1}\n", ""
+    )
+    check_catalog_documentation(old, current)
+    for change in (current.replace("alpha: 1", "alpha: 2"), current.replace("equation", "other")):
+        with pytest.raises(ValueError):
+            check_catalog_documentation(old, change)

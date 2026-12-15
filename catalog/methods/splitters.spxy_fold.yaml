@@ -46,8 +46,7 @@ publications:
 notes: >-
   Assign individual rows using Euclidean X-only distance or the normalized joint sum of X
   distance and Y distance. The Y distance can be Euclidean or Hamming, with a mismatch when any
-  response coordinate differs. The nirs4all 1.7.0 SPXYFold comparison is an unqualified
-  secondary.
+  response coordinate differs.
 c_surface:
   - "n4m_model_selection_spxy_fold_create"
   - "n4m_model_selection_spxy_fold_destroy"

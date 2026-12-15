@@ -38,7 +38,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "No published implementation verified. The nirs4all 1.7.0 `LocalMixupAugmenter` operator is a secondary (known-divergence). Choose uniformly among the k nearest other rows by squared Euclidean distance. Exclude the query by row index and break distance ties by increasing row index. Mix spectra and targets using the same beta weight."
+notes: "No published implementation verified. Choose uniformly among the k nearest other rows by squared Euclidean distance. Exclude the query by row index and break distance ties by increasing row index. Mix spectra and targets using the same beta weight."
 c_surface:
   - "n4m_augmentation_local_mixup_apply"
   - "n4m_augmentation_local_mixup_create"

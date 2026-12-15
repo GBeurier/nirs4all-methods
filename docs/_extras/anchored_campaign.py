@@ -13,7 +13,7 @@ from statistics import geometric_mean, mean
 from urllib.parse import urlencode
 
 from comparison_inventory import BINDING_VALIDATION_ROUTES
-from sdk_campaign import SDK_NAMES, sdk_clocks, self_reference
+from sdk_campaign import SDK_NAMES, self_reference
 
 from benchmarks.cross_binding import fixture_domain, method_verdict, reference_model
 from benchmarks.cross_binding.campaign_binding_matrix import MATRIX_SCHEMA
@@ -465,17 +465,7 @@ def _historical_verdicts(scope):
 
 
 def _same_reference_model(data, raw):
-    """Allow catalog additions only when the campaign's exact digest is reproducible."""
-    digest = data.get("reference_model_sha256")
-    if not digest:
-        return False
-    if hashlib.sha256(raw).hexdigest() == digest:
-        return True
-    model = json.loads(raw)
-    covered = {case["method"] for case in data["scopes"]}
-    model["methods"] = {k: v for k, v in model["methods"].items() if k in covered}
-    serialized = (json.dumps(model, indent=1) + "\n").encode()
-    return hashlib.sha256(serialized).hexdigest() == digest
+    return data.get("reference_model_sha256") == hashlib.sha256(raw).hexdigest()
 
 
 def _load_campaign(path, *, browse_archive=False, register=None):
@@ -497,6 +487,17 @@ def _load_campaign(path, *, browse_archive=False, register=None):
         raise ValueError(f"Unsupported measurement schema in {path}")
     attributions = reference_model.discrepancy_index(register) if register is not None else None
     preserve_controls = _same_reference_model(data, reference_model.PATH.read_bytes())
+    if register is not None:
+        if not preserve_controls or not data.get("complete"):
+            raise ValueError("Unsealed campaign or reference model mismatch")
+        if (
+            data.get("register_sha256")
+            != hashlib.sha256(
+                reference_model.PATH.with_name("discrepancy_register.json").read_bytes()
+            ).hexdigest()
+        ):
+            raise ValueError("Campaign register digest mismatch")
+        return data["scopes"], {}
     return [
         _historical_verdicts(reference_model.qualify_scope_identities(
             scope, preserve_retired_controls=preserve_controls, attributions=attributions,
@@ -1071,7 +1072,7 @@ def _measurement_line(row):
         (row["right"], row["left"]) if row["relation"] == "primary" else (row["left"], row["right"])
     )
     delta = f"Δ {_number(row['delta'])}" if row["delta"] is not None else "Δ unavailable"
-    clocks = tuple(timed(run, "elapsed_ms")["elapsed_ms"] for run in (implementation, anchor))
+    clocks = tuple(timed(run, "elapsed_ms").get("elapsed_ms") for run in (implementation, anchor))
     timing = (
         f" · Recorded run clocks {_milliseconds(clocks[0])} and C++ {_milliseconds(clocks[1])}"
         if None not in clocks else ""
@@ -1244,7 +1245,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
     scopes, pending = _load_campaign(campaign, browse_archive=browse_archive, register=register)
     # The archived comparison site defaults to a pending SDK. An explicit
     # language-matched campaign supplies its own per-arm receipts.
-    matched_sdk = any(case.get("sdk") and case.get("timings_ns") for case in scopes)
+    matched_sdk = any(case.get("sdk") for case in scopes)
     if sdk_pending and not matched_sdk:
         pending = {**pending, "sdk": "SDK update"}
     for case in scopes:
@@ -1345,11 +1346,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             primary_id = (declared["primary"] or {}).get("id")
             headline = next((ref for ref in candidates if ref["reference_id"] == primary_id),
                             candidates[0] if candidates else None)
-            cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings, cases=cases, include_secondary=True)
-            sdk_pairs = [
-                pair for pair in sdk_clocks(cases, observations["comparators"])
-                if not self_reference(pair.get("reference_id"))
-            ]
+            cli_pairs, sdk_pairs = [], []
             score_rows = []
             canonical = None
             if headline:
@@ -1450,18 +1447,26 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
         # Only the primary reference, the bindings and the builds decide the verdict.
         verdict_rows = [row for row in rows if row["relation"] in reference_model.VERDICT_RELATIONS]
         requalification = any(set(case.get("requalification_modes", ())) - pending.keys() for case in cases)
-        status, evidence = method_verdict.method_status(
-            verdict_rows,
-            has_primary=bool(declared_primary := reference_model.declaration(identifier)["primary"]),
-            realistic={
-                case["fixture_sha256"] for case in cases
-                if case.get("fixture_domain") == fixture_domain.NIRS
-            },
-            probes=reference_model.probe_fixtures(identifier),
-            complete=bool(cases) and not coverage_gaps,
-        )
-        if requalification and status != "fail":
-            status = reference_model.PENDING
+        if cohort:
+            declared_primary = declared["primary"]
+            status = cohort[identifier]["verdict"]["status"]
+            evidence = cohort[identifier]["verdict"]["evidence"]
+        else:
+            status, evidence = method_verdict.method_status(
+                verdict_rows,
+                has_primary=bool(
+                    declared_primary := reference_model.declaration(identifier)["primary"]
+                ),
+                realistic={
+                    case["fixture_sha256"]
+                    for case in cases
+                    if case.get("fixture_domain") == fixture_domain.NIRS
+                },
+                probes=reference_model.probe_fixtures(identifier),
+                complete=bool(cases) and not coverage_gaps,
+            )
+            if requalification and status != "fail":
+                status = reference_model.PENDING
         for mode, reason in pending.items():
             modes[mode] = {**modes[mode], "pending": PENDING_LABEL.format(reason=reason)}
         versions = sorted({
@@ -1653,6 +1658,9 @@ def publish_details(out, details, *, directory_name="anchored-campaign"):
 
 
 STATUS_BADGES = {
+    "deviates": ("✓", "Pass · reference variant"),
+    "faulty": ("⚑", "Pass · faulty reference"),
+    "original": ("○", "Original"),
     "pass": ("✓", "Pass"),
     method_verdict.INSUFFICIENT: ("–", "Insufficient evidence"),
     "warning": ("!", "Warning"),

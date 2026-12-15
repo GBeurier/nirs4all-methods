@@ -1,62 +1,49 @@
-"""The site status rule: Pass, Pass with a deviating reference, Warning and Fail."""
+"""Check the thin site reader against the verdicts published by the owner."""
 
-import pytest
-from method_status import NOTES, drop_timings, method_status
+from pathlib import Path
 
-REFERENCE = {"id": "ref-run", "role": "reference", "reference_id": "pkg-fn"}
-NATIVE = {"id": "native", "role": "native"}
-
-
-def row(value, *, status="pass", rule="absolute-relative", relation="primary", within=True, fixture="f1"):
-    validation = {"rule": rule, "within_budget": within}
-    if rule == "exact":
-        validation["relative_error"] = value
-    else:
-        validation.update(max_abs_diff=value, relative_error=value)
-    return {"relation": relation, "status": status, "validation": validation, "left": NATIVE,
-            "right": REFERENCE, "mode": "cli", "fixture": fixture, "fixture_sha256": "sha", "metric": "values"}
+from method_status import LABELS, apply_statuses, drop_timings
+from sdk_campaign import load_companions
 
 
-def status(rows, *, cells=None, register=None, campaign="pass", method="preprocessing.baselines.airpls"):
-    return method_status({"id": method, "status": campaign}, rows, cells or {}, register or {})[0]
+def test_published_cards_and_secondary_flags_follow_the_owner():
+    _, problems = load_companions(
+        Path(__file__).resolve().parents[1] / "benchmarks/mf1/anchored-campaign.json.gz"
+    )
+    cards = [{"id": name} for name in problems["methods"]]
+    apply_statuses(cards, problems)
+    refs = {(r["method"], r["reference_id"]): r for r in problems["references"]}
+    for card in cards:
+        owner = problems["methods"][card["id"]]
+        assert card["status"] == owner["status"]
+        assert card["status_label"] == LABELS[owner["status"]]
+        assert card["original"] == (owner["status"] == "original")
+        if card["status"] not in {"pass", "original"}:
+            assert card["status_note"] == owner["note"] and owner["note"]
+        for check in card["reference_checks"]:
+            assert check["state"] == refs[card["id"], check["id"]]["state"]
+    assert refs["models.pls.pls_regression", "js-ml-pls-pls-regression"]["state"] == "faulty"
+    assert problems["methods"]["models.pls.pls_regression"]["status"] == "pass"
 
 
-def test_agreement_within_1e_12_is_a_pass():
-    assert status([row(0.0), row(1e-12), row(0.0, rule="exact")]) == "pass"
-
-
-def test_any_larger_difference_is_never_a_plain_pass():
-    assert status([row(0.0), row(2e-12)]) == "warning"
-    # A secondary reference carries only the campaign budget, and still counts.
-    assert status([row(0.0), row(3e-11, status="measured", relation="secondary")]) == "warning"
-    # One mismatching discrete output is enough.
-    assert status([row(0.25, rule="exact")]) == "warning"
-
-
-def test_a_difference_outside_the_budget_without_explanation_fails():
-    assert status([row(0.3, status="fail", within=False)]) == "fail"
-    assert status([row(0.3, status="measured", relation="secondary", within=False)]) == "fail"
-    # The campaign already qualified the method as a warning (bounded optimizer differences).
-    assert status([row(0.3, status="fail", within=False)], campaign="warning") == "warning"
-
-
-def test_documented_departures_reproduced_exactly_are_a_deviating_pass():
-    cells = {("f1", "sha", "cli", "values", "pkg-fn"): {"entry"}}
-    exact = {"entry": {"compatibility_status": "reproducible", "nature": "reference-default"}}
-    assert status([row(0.3, status="fail", within=False)], cells=cells, register=exact) == "deviates"
-    for entry in ({"compatibility_status": "reproducible-on-domain", "nature": "reference-default"},
-                  {"compatibility_status": "reproducible", "nature": "reference-numerical-precision"}):
-        assert status([row(0.3, status="fail", within=False)], cells=cells, register={"entry": entry}) == "warning"
-
-
-def test_measurement_only_probes_do_not_count():
-    assert status([row(0.0), row(5.0, status="measured", rule="measurement-only", within=False)]) == "pass"
-
-
-def test_every_other_status_needs_a_plain_language_note():
-    assert "preprocessing.baselines.airpls" in NOTES
-    with pytest.raises(ValueError, match="without a plain-language note"):
-        status([row(1.0)], method="no.such.method")
+def test_secondary_differences_do_not_change_the_primary_verdict():
+    cards = [{"id": "m"}]
+    owner = dict(status="pass", coverage_status="pass", note=None, largest={})
+    ref = dict(
+        method="m",
+        reference_id="secondary",
+        language="JavaScript",
+        role="secondary",
+        state="warning",
+        note="The final digit differs.",
+        comparisons=2,
+        largest=2e-12,
+        metric="scores",
+    )
+    apply_statuses(cards, dict(methods={"m": owner}, references=[ref]))
+    assert cards[0]["status"] == "pass"
+    assert cards[0]["reference_checks"][0]["state"] == "warning"
+    assert cards[0]["reference_languages"] == ["javascript"]
 
 
 def test_published_records_carry_no_timing():

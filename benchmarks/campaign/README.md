@@ -14,6 +14,15 @@ The archive is never downloaded by the driver. Set `CAMPAIGN_ARCHIVE`,
 `CAMPAIGN_CONDA`, `CAMPAIGN_NODE` and `TMPDIR` to absolute local paths.
 The special lanes use the interpreter and R library variables in
 `campaign.py`. Check the generated commands before running on a new host.
+Install the pinned JavaScript references with `npm ci --ignore-scripts --prefix benchmarks/campaign/javascript`.
+For the [authors’ K-OPLS releases](https://sourceforge.net/projects/kopls/files/)
+install R kopls 1.1.2 in `N4M_KOPLS_R_LIB` and point `N4M_KOPLS_OCTAVE` at
+the extracted `kopls_MATLAB_1.1.0` directory. Both are GPL version 2.
+Verify the respective archive SHA-256 digests before use.
+
+- `kopls_1.1.2.tar.gz` has digest `a1fbb9f2a515904abf8520e51e9f9b008afb9790214edd02931c230d08aa2ef1`.
+- `kopls_MATLAB_1.1.0.zip` has digest `daa00f13f379ff71a3398c9af17f1c5f8b3a55abbd940994a0731559dee41ea4`.
+
 Use an output directory below the workspace's `.campaign-v2` directory.
 
 ```bash
@@ -24,8 +33,11 @@ benchmarks/campaign/run_cli.sh --full --owner-revision "$owner" --out "$cli" \
 ```
 
 The owner revision identifies the measured library. Changes between it and
-the clean driver revision may only touch this directory, the direct R qualification driver and the discrepancy
-register. The catalog evidence directory contains the five per-host
+the clean driver revision are limited by the campaign path list. The compiled owner and all existing reference declarations remain frozen.
+Only new secondaries in the extended lane may be appended. Replay checks
+the prior model digest against Git and reconstructs its exact bytes before
+allowing a fresh extended lane and assembly. Publication locks the full new
+model and register. The catalog evidence directory contains the five per-host
 `records.jsonl` files and `evidence-sha.log`. The catalog checks use each
 host's direct output and preserve differences from native Rust. The
 per-method identity gate can also use an exact same-fixture CLI comparison.
@@ -48,6 +60,7 @@ catalog runners on its `PYTHONPATH`, the installed R libraries on
 native Methods library as the catalog measurement.
 
 ```bash
+printf '%s\n' "$owner" > "$sdk/owner"
 python benchmarks/campaign/cohort.py "$catalog" "$owner" "$sdk/catalog.json.gz"
 benchmarks/campaign/run_sdk.sh "$cli" "$sdk" --all
 python benchmarks/campaign/project_sdk.py "$sdk" "$owner" --cli "$cli"
@@ -62,12 +75,11 @@ language of the reference. The held-out regressor probe predicts from the
 refit. Recorded draws for resampling must match the candidate, ordered fit
 population and fold. Input or identity mismatches refuse a comparison.
 
-The local artifacts include reference outputs, SDK requests, timing
-boundaries, SDK results, refused requests and unscored outputs. Check
-`pairs/*.errors` and `unscored.json` before interpreting coverage. Timings
-include adapter costs according to their recorded boundaries. A stock
-process wall clock and a native SDK call do not establish an operator
-speedup. An omitted reference field is outside the measured SDK comparison.
+Check `pairs/*.errors` and `unscored.json` before interpreting coverage.
+An omitted field is outside the measured SDK comparison. JavaScript runs
+in the Chromium page that executes the WASM SDK. The CLI uses Node with
+the same package lock. Run `python benchmarks/campaign/javascript_precision.py`
+to check the two-component PLS predictions in the Krylov subspace.
 
 Only publish compressed projections and their SHA-256 manifest. The
 campaign is a candidate while a required comparison or identity check
@@ -110,23 +122,23 @@ Partial checks name the outputs shared by both public APIs.
 The manifest names one combined campaign, a companion for each shipped
 SDK, and a register projection. Each companion carries the campaign hash,
 direct catalog measurements and external comparisons for that language.
-The Rust and browser companions have only binding measurements when there
-is no declared external implementation in those languages. A candidate
-with `complete: false` must not replace a qualified default campaign.
+A candidate with `complete: false` must not replace a qualified default campaign.
 
-Use the optional `--cli-timings FILE` argument of `publish.py` to attach
-the repeated CLI measurements. The file must hash the source CLI
-campaign exactly. The exporter checks both output hashes again and keeps
-paired primary and secondary comparisons in the site timing file.
-For the live adapters, use the Python executable and environment from the
-corresponding CLI lane. Run `repeat_cli.py LABEL REVISION CLOCKS/LABEL --samples 5`
-once per lane. The optional `--selection FILE` restricts expensive replay
-to the listed fixtures (JSON map from lane to method/scenario pairs).
-The composed lane captures observations directly in its raw file.
-Pass `--clock-root CLOCKS` alongside `--cli-timings` at publication.
-Each adapter pair includes a warm-up and five observations of the exact
-CLI calls including adapter costs. Reject any changed output, fixture,
-implementation or owner build. A secondary clock never affects a verdict.
+## Read the owner verdicts
+
+The combined export checks fixture coverage, the five hosts and the native
+controls before assigning a scientific status. The primary determines the
+method verdict. Each secondary carries a separate result. The reporting
+budget is elementwise absolute plus relative error, both at 1e-12, and exact
+agreement on discrete outputs. The broader qualification budgets are kept
+in each cell for diagnosis. A package variant needs a matching profile across
+the tested fixtures. A faulty reference needs an independent control.
+Original methods require their named equation tests. References for other
+methods remain in the register, which also records profile reassignments.
+
+`publish.py --conditioning-aware` applies the registered backward-error
+controls only on the verified systems. The default keeps those disagreements
+as warnings. Use separate output directories and publish the default.
 
 The `composed` lane uses independent stock operations selected by the
 reference model. The nine spectral profiles reuse the archived recipes.
@@ -135,15 +147,13 @@ implementations of a complete algorithm. Only the named outputs and
 tested options are covered, including column signs canonicalized for
 the latent spectral encoding and unordered randomization supports.
 
-SDK operator and
-pipeline clocks are attached to each matched scope in nanoseconds.
 The CLI and SDK counters in `reference-problems.json.gz` are per output
 comparison. A secondary disagreement remains visible even when the
 primary passes. Only an exact, witnessed attribution changes the
 classification of an out-of-budget primary.
 
-To inspect the local candidate in the documentation build, set
+To inspect a sealed local export in the documentation build, set
 `N4M_ANCHORED_CAMPAIGN` to the absolute path of the exported
-`anchored-campaign.json.gz`. Keep its timing companion in the same
+`anchored-campaign.json.gz`. Keep all six companions in the same
 directory. The method panels show same-language SDK results when the
 campaign provides those receipts. The historical default stays separate.

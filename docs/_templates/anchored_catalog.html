@@ -1,6 +1,6 @@
 {% import "campaign_filters.html" as filters with context %}
-{% set badges = {'pass': ('✓', 'Pass'), 'deviates': ('✓', 'Pass, reference deviates'), 'insufficient-evidence': ('–', 'Insufficient evidence'), 'warning': ('!', 'Warning'), 'fail': ('×', 'Fail'), 'gap': ('–', 'Coverage gap'), 'pending-requalification': ('', 'Pending requalification')} %}
-{% set verdicts = ('pass', 'deviates', 'warning', 'fail', 'insufficient-evidence', 'gap', 'pending-requalification') %}
+{% set badges = {'pass': ('✓', 'Pass'), 'deviates': ('⚑', 'Pass · reference variant'), 'faulty': ('⚑', 'Pass · faulty reference'), 'original': ('○', 'Original'), 'insufficient-evidence': ('–', 'Insufficient evidence'), 'warning': ('!', 'Warning'), 'fail': ('×', 'Fail'), 'gap': ('–', 'Coverage gap'), 'pending-requalification': ('', 'Pending requalification')} %}
+{% set verdicts = ('pass', 'deviates', 'faulty', 'original', 'warning', 'fail', 'insufficient-evidence', 'gap', 'pending-requalification') %}
 {% set originals = anchored_catalog | selectattr('original') | list | length %}
 {% set referenced = anchored_catalog | rejectattr('original') | list | length if sdk_campaign else anchored_catalog | selectattr('reference') | list | length %}
 {% set fixtures = anchored_catalog | sum(attribute='fixtures') %}
@@ -12,13 +12,13 @@
 <section class="n4c-hero" aria-labelledby="catalog-title">
   <div>
     <h1 id="catalog-title">Method catalog</h1>
-    {% if sdk_campaign %}<p class="n4c-lead">Compare Methods 1.7.0 with published implementations of each method, in two ways: the <b>native library</b>, n4m’s compiled core compared directly with the package’s output, and <b>in the reference’s language</b>, n4m running in R, Python or Octave in the same environment as the package. <b>Pass</b>: n4m agrees with every external reference within 1e-12. <b>Pass, reference deviates</b>: a package departs from the paper for a documented reason and an n4m preset reproduces it exactly. <b>Warning</b>: a documented difference remains; open <b>?</b> for its size, cause and which side is right. Open a method name for its equations and presets, or a score for every run.</p>
+    {% if sdk_campaign %}<p class="n4c-lead">Methods 1.9.0 is compared with published implementations in the native library and in R, Python, Octave or JavaScript with WebAssembly. The primary reference determines the verdict. <b>Pass</b> requires agreement within 1e-12 absolute plus 1e-12 relative, or identical discrete outputs. An amber flag marks a reproduced package variant. A red flag marks a faulty reference where an independent control supports n4m. <b>Warning</b> means a larger numerical difference remains. <b>Original</b> identifies methods checked against equations without a primary reference. Open <b>?</b> for the evidence.</p>
     {% elif is_landing %}<p class="n4c-lead">Compare portable n4m C++ with the reference recorded in the archived campaign, in standalone CLI and n4a pipelines. The badges show current qualification verdicts. The <a href="{{ pathto('validation') }}">validation matrix</a> covers the current references, bindings and builds.</p>
     {% else %}<p class="n4c-lead">Portable C++ and the in-n4a SDK run are validated against each method's primary reference, which gives the verdict. Bindings and builds are validated against portable C++. Secondary references are measured without a verdict. The <a href="{{ pathto('validation') }}">validation matrix</a> and run details cover each binding and build.</p>{% endif %}
   </div>
   <ul class="n4c-stats" aria-label="Campaign totals">
     <li><strong>{{ anchored_catalog | length }}</strong> methods</li>
-    <li><strong>{{ referenced }}</strong> with an external reference</li>
+    <li><strong>{{ referenced }}</strong> with a primary reference</li>
     <li><strong>{{ originals }}</strong> original methods</li>
     <li><strong>{{ fixtures }}</strong> {{ "comparisons" if sdk_campaign else "fixtures" }}</li>
   </ul>
@@ -26,7 +26,7 @@
 
 {{ filters.filter_panel('catalog', anchored_catalog, anchored_families, 'anchored-catalog-search') }}
 <div class="n4c-legend" aria-label="How to read a card">
-  <span><b>Δ</b> {{ 'largest difference against the external references (absolute or relative, whichever is smaller)' if sdk_campaign else 'mean difference against the archived reference' }}</span>
+  <span><b>Δ</b> {{ 'largest absolute difference against external references (mismatch fraction for discrete arrays)' if sdk_campaign else 'mean difference against the archived reference' }}</span>
   <span>{{ mode_icon('cli') }} <b>Native library</b> compared directly with the package</span>
   <span>{{ mode_icon('sdk') }} <b>In &lt;language&gt;</b> n4m in the package’s own language, same environment</span>
   <a href="{{ pathto('benchmarks/protocol') }}#how-to-read-the-tables">Protocol</a>
@@ -60,7 +60,7 @@
           <p id="verdict-summary-{{ uid }}">{{ note | e }}</p>
           <form method="dialog">
             {% if method.study %}<a href="{{ method.study.url | e }}">{{ method.study.label | e }}</a>{% endif %}
-            {% if method.reference_checks and method.reference_checks | selectattr('explained') | list %}<a href="{{ pathto('divergence-register') }}#{{ method.id | e }}">Reference problems</a>{% endif %}
+            {% if method.status_entries %}<a href="{{ pathto('divergence-register') }}#{{ method.status_entries[0] | e }}">Reference problems</a>{% endif %}
             <a class="n4c-details-link" href="{{ details | e }}&amp;verdict={{ method.status }}">Run details</a>
             <button type="submit" class="n4c-reset" autofocus>Close</button>
           </form>
@@ -80,9 +80,9 @@
       </span>
     </p>
     {% if sdk_campaign and method.original %}
-    <p class="n4c-original">Original (no external reference)</p>
+    <p class="n4c-original">Original (equation tests)</p>
     {% endif %}
-    {% if method.cli_only %}<small>Native library only · Kneen–Annegarn Pascal listing (original and corrected)</small>{% endif %}
+    {% if method.cli_only %}<small>Native library only · Kneen–Annegarn Pascal listing (corrected)</small>{% endif %}
     {% if ref %}
     <p class="n4c-ident is-ref"{% if is_landing %} tabindex="0" data-tip aria-describedby="tip-ref-{{ uid }}"{% endif %}>
       <span class="n4c-vs">vs</span>

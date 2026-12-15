@@ -41,7 +41,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "No published implementation verified. The nirs4all 1.7.0 `StrayLightAugmenter` operator is a secondary (unqualified). Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
+notes: "No published implementation verified. Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_augmentation_stray_light_apply"
   - "n4m_augmentation_stray_light_create"

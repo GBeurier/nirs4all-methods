@@ -43,7 +43,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Lloyd, S. (1982). Least squares quantization in PCM. https://doi.org/10.1109/TIT.1982.1056489"
-notes: "No published implementation verified. The nirs4all 1.7.0 `BinnedStratifiedGroupKFold` operator is a secondary (known-divergence). The first observed sample labels each group with its stratum. Groups are optionally shuffled within each stratum, then assigned in one round-robin traversal over all strata in bin order. With at least n_splits groups, every fold receives a group."
+notes: "No published implementation verified. The first observed sample labels each group with its stratum. Groups are optionally shuffled within each stratum, then assigned in one round-robin traversal over all strata in bin order. With at least n_splits groups, every fold receives a group."
 c_surface:
   - "n4m_model_selection_binned_strat_group_kfold_create"
   - "n4m_model_selection_binned_strat_group_kfold_destroy"

@@ -47,7 +47,6 @@ notes: >-
   Compute coordinatewise mean or median representatives for each group. Use Euclidean X-only
   distance or normalized joint distance between representatives, with Euclidean or Hamming Y
   distance. Assign whole groups to folds by propagating the representative’s fold to each member.
-  The nirs4all 1.7.0 SPXYGFold comparison is an unqualified secondary.
 c_surface:
   - "n4m_model_selection_spxy_g_fold_create"
   - "n4m_model_selection_spxy_g_fold_destroy"

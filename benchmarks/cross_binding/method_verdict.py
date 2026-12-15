@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Method verdict from its qualified comparisons.
 
-Only primary, binding and variant comparisons decide a verdict (``reference_model``).
+The coverage gate below retains the original measurements. The published verdict
+uses the stricter elementwise budget in ``reference_status`` and the primary alone
+in ``published_status``, after coverage passes.
 
 * Any failed binding or variant comparison, or a failed primary comparison that no
   witnessed register entry explains, makes the method **fail**.
@@ -85,3 +87,114 @@ def method_status(rows, *, has_primary, realistic=(), probes=(), complete=True):
     if evidence["documented_fixtures"]:
         return PASS_DOCUMENTED, evidence
     return ("pass" if complete else "gap"), evidence
+
+
+# The coverage gate above is independent of the scientific reporting threshold.
+PUBLISHED = {"pass", "original", "deviates", "faulty", "warning"}
+# One independently proven defect makes the reference faulty even if other
+# fixtures have smaller, ordinary rounding differences. Keep their row flags.
+SEVERITY = ("fail", "faulty", "warning", "deviates", "pass")
+
+
+def agrees(row):
+    """Test every value against the publication budget, including discrete outputs."""
+    validation = row["validation"]
+    if validation["rule"] in {"bitwise", "exact"}:
+        return validation["within_budget"]
+    if validation["rule"] == "declared" and "agrees_1e12" not in validation:
+        return validation["within_budget"] and row.get("delta") == 0
+    return validation.get("agrees_1e12", False)
+
+
+def difference(row):
+    """Report maximum absolute error, or the fraction of different discrete values."""
+    check = row["validation"]
+    return check.get("max_abs_diff", check.get("relative_error", row.get("delta"))) or 0.0
+
+
+def reference_status(rows, entries, presets, *, conditioning_aware=False):
+    """Decide one reference independently and annotate the scored comparison cells.
+
+    A preset must cover all compared fixtures, including those on which the default
+    already agreed. Proof of a faulty reference must cover the actual discrepancy.
+    Mere presence of a compatibility option or register link proves neither.
+    """
+    if not rows:
+        return dict(state="unmeasured", comparisons=0)
+    claims = [entry for entry in entries if "assessment" in entry]
+    if len(claims) > 1:
+        raise ValueError("Ambiguous assessment for one reference")
+    claim = claims[0] if claims else {}
+    assessment = claim.get("assessment", {})
+    kind = assessment.get("kind")
+    fixtures = {(r["scenario"], r["fixture_sha256"]) for r in rows}
+    reproduced = {k for k, proof in presets.items() if proof["agrees"]}
+    variant = kind == "variant" and all(
+        (agrees(r) and r["status"] != "fail")
+        or (r["scenario"], r["fixture_sha256"]) in reproduced
+        for r in rows
+    )
+    if assessment.get("replay"):
+        variant = variant and fixtures <= reproduced
+    states = []
+    for row in rows:
+        check = row["validation"]
+        documented = set(row.get("reference_discrepancy_ids", ()))
+        if check["rule"] == "output-contract":
+            state = "fail"
+        elif variant:
+            state = "deviates"
+        elif agrees(row) and row["status"] != "fail":
+            state = "pass"
+        elif kind == "faulty" and (
+            documented
+            or (
+                row["fixture_sha256"] in assessment.get("fixtures", ())
+                and reference_model.valid_witness(claim, row["fixture_sha256"])
+            )
+        ):
+            state = "faulty"
+        elif check["rule"] in {"exact", "bitwise"} or (
+            row["status"] == "fail"
+            and not documented
+            and not (
+                kind == "rounding"
+                and row["fixture_sha256"] in assessment.get("fixtures", ())
+                and difference(row) <= assessment["bound"]
+            )
+        ):
+            state = "fail"
+        elif (
+            kind == "ill-conditioned"
+            and conditioning_aware
+            and row["fixture_sha256"] in assessment["fixtures"]
+            and difference(row) <= assessment["bound"]
+        ):
+            state = "pass"
+        else:
+            state = "warning"
+        row["display_status"] = state
+        states.append(state)
+    state = next(key for key in SEVERITY if key in states)
+    peak = max(rows, key=difference)
+    return dict(
+        state=state,
+        comparisons=len(rows),
+        largest=difference(peak),
+        metric=peak["metric"],
+        note=assessment.get("sentence") if state != "pass" else None,
+        explained=[claim["id"]] if claim and state != "pass" else [],
+    )
+
+
+def published_status(coverage, references, *, original=False):
+    """Use only the primary references for the method. Coverage remains mandatory."""
+    if coverage not in ("pass", PASS_DOCUMENTED, "warning"):
+        return "fail", None, []
+    if original:
+        return "original", None, []
+    primaries = [r for r in references if r["role"] == reference_model.PRIMARY]
+    if not primaries or any(r["state"] == "unmeasured" for r in primaries):
+        return "fail", None, []
+    worst = min(primaries, key=lambda r: SEVERITY.index(r["state"]))
+    return worst["state"], worst["note"], worst["explained"]

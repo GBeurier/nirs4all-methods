@@ -58,7 +58,7 @@
         "known-divergence": "Known divergence", unqualified: "Unqualified",
     };
     const EQUIVALENCE = { within: "Within the equivalence budget", outside: "Outside the equivalence budget" };
-    const VERDICTS = { "insufficient-evidence": ["–", "Insufficient evidence"], pass: ["✓", "Pass"], deviates: ["✓", "Pass, reference deviates"], warning: ["!", "Warning"], fail: ["×", "Fail"], gap: ["–", "Coverage gap"], "pending-requalification": ["", "Pending requalification"] };
+    const VERDICTS = { "insufficient-evidence": ["–", "Insufficient evidence"], pass: ["✓", "Pass"], deviates: ["⚑", "Pass · reference variant"], faulty: ["⚑", "Pass · faulty reference"], original: ["○", "Original"], warning: ["!", "Warning"], fail: ["×", "Fail"], gap: ["–", "Coverage gap"], "pending-requalification": ["", "Pending requalification"] };
     const escape = value => String(value ?? "").replace(/[&<>"']/g, character => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
     })[character]);

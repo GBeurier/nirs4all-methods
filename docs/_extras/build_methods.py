@@ -908,8 +908,13 @@ def _stock_selector_profile(cat: dict) -> bool:
 
 @functools.cache
 def _reference_model() -> dict:
-    path = ROOT / "parity" / "reference_model.json"
-    return json.loads(path.read_text(encoding="utf-8"))["methods"]
+    sys.path.insert(0, str(ROOT))
+    try:
+        from benchmarks.cross_binding.reference_model import published_declarations
+
+        return published_declarations()
+    finally:
+        sys.path.pop(0)
 
 
 def render_published_references(entry: dict, cat: dict) -> list[str]:
@@ -940,7 +945,11 @@ def render_published_references(entry: dict, cat: dict) -> list[str]:
                 f"{secondary.get('note', '')}\n"
             )
             continue
-        run = "measured in the campaign" if secondary.get("evidence") == "campaign" else "not run"
+        run = (
+            "registered comparison"
+            if secondary.get("evidence") != "campaign"
+            else "measured in the campaign"
+        )
         lines.append(
             f"- **Secondary** — {secondary['implementation']} ({secondary['language']}) · "
             f"`{secondary['status']}` · {run}: {detail}\n"

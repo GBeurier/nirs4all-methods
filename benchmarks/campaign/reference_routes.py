@@ -114,6 +114,8 @@ def reference_routes():
     from composed import SPECTRA
 
     for method, spec, _ in specifications():
+        if spec.get("lane") == "extended":
+            routes[method, spec["id"]].add("extended")
         if spec["id"].startswith("python-stock-"):
             lane = (
                 "archived-spectra"

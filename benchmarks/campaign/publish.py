@@ -49,15 +49,30 @@ def original_profile(method, declaration, coverage):
     )
 
 
-def census(scopes, coverage):
+def census(scopes, coverage, proofs=(), *, conditioning_aware=False):
+    presets = defaultdict(dict)
+    for proof in proofs:
+        presets[proof["method"], proof["reference_id"]][
+            proof["scenario"], proof["fixture_sha256"]
+        ] = proof
+    observations = defaultdict(list)
+    summaries = defaultdict(dict)
     register = read(ROOT / "parity/discrepancy_register.json")
     links = defaultdict(set)
     for entry in register["entries"]:
         if rid := entry.get("reference_id"):
             links[entry["method_id"], rid].add(entry["id"])
+    entries = {entry["id"]: entry for entry in register["entries"]}
+    excluded = {
+        (e["method_id"], e.get("reference_id"))
+        for e in entries.values()
+        if e.get("problem_only")
+    }
     all_refs = {}
     for m, spec, role in specifications():
         rid = spec["id"]
+        if (m, rid) in excluded:
+            continue
         links[m, rid].update(spec.get("register_ids", []))
         sdk = host(spec)
         if rid == "matlab-wden":
@@ -68,6 +83,7 @@ def census(scopes, coverage):
             role=role,
             sdk=sdk or "cli-only",
             language=spec["language"],
+            implementation=spec["implementation"],
             cli=Counter(),
             in_n4a=Counter(),
         )
@@ -75,8 +91,32 @@ def census(scopes, coverage):
     realistic = defaultdict(set)
     failures = []
     modes = defaultdict(Counter)
+    transfers = {e["method_id"]: e for e in register["entries"] if "reassignment" in e}
     for scope in scopes:
         m = scope["method"]
+        retired = {
+            run["id"]
+            for run in scope["runs"]
+            if (m, run.get("reference_id")) in excluded and run.get("reference_id")
+        }
+        if entry := transfers.get(m):
+            if scope.get("kernel") == entry["reassignment"]["profile"]:
+                retired.update(
+                    run["id"]
+                    for run in scope["runs"]
+                    if run.get("reference_id") == entry["reference_id"]
+                )
+        if retired:
+            removed = {r["reference_id"] for r in scope["runs"] if r["id"] in retired}
+            scope["references"] = [
+                ref for ref in scope.get("references", []) if ref["id"] not in removed
+            ]
+            scope["runs"] = [run for run in scope["runs"] if run["id"] not in retired]
+            scope["comparisons"] = [
+                e
+                for e in scope["comparisons"]
+                if not retired.intersection((e["left"], e["right"]))
+            ]
         model.document_reference_discrepancies(scope)
         if scope.get("fixture_domain") == "nirs":
             realistic[m].add(scope["fixture_sha256"])
@@ -103,6 +143,15 @@ def census(scopes, coverage):
             mode = "cli" if edge["mode"] == "cli" else "in_n4a"
             item[mode][category] += 1
             modes[m][category] += 1
+            if category != "measurement-only":
+                observations[m, rid].append((scope, edge))
+                value = method_verdict.difference(edge)
+                peak = summaries[m].setdefault(
+                    edge["mode"], dict(value=0.0, comparisons=0, outputs=set())
+                )
+                peak["value"] = max(peak["value"], value)
+                peak["comparisons"] += 1
+                peak["outputs"].add(edge["metric"])
             if category in ("fail", "documented"):
                 failures.append(
                     dict(
@@ -132,6 +181,22 @@ def census(scopes, coverage):
         def scored(mode, row=row):
             return sum(row[mode][k] for k in ("pass", "fail", "documented", "warning"))
 
+        key = row["method"], row["reference_id"]
+        cells = observations[key]
+        scored_rows = [
+            dict(e, scenario=s["scenario"], fixture_sha256=s["fixture_sha256"])
+            for s, e in cells
+        ]
+        row.update(
+            method_verdict.reference_status(
+                scored_rows,
+                [entries[i] for i in links[key]],
+                presets[key],
+                conditioning_aware=conditioning_aware,
+            )
+        )
+        for (_, edge), result in zip(cells, scored_rows, strict=True):
+            edge["display_status"] = result["display_status"]
         row.update(cli_scored=scored("cli"), sdk_scored=scored("in_n4a"))
         if not row["cli_scored"] or (
             row["sdk"] != "cli-only" and not row["sdk_scored"]
@@ -139,6 +204,8 @@ def census(scopes, coverage):
             reason = unavailable.get((row["method"], row["reference_id"]))
             if reason and row["role"] == "secondary" and not row["cli_scored"]:
                 row["unavailable"] = reason
+                row["note"] = reason
+                row["explained"] = sorted(links[key])
             else:
                 missing[row["method"]].append(row["reference_id"])
     incomplete = {gap["method"] for gap in coverage.get("host_identity_missing", [])}
@@ -162,8 +229,20 @@ def census(scopes, coverage):
         if original:
             evidence["qualification"] = declaration["no_reference"]
             evidence["equation_control"] = coverage["equation_controls"][m]
+        coverage_status = status
+        status, note, explained = method_verdict.published_status(
+            coverage_status,
+            [ref for (name, _), ref in all_refs.items() if name == m],
+            original=original,
+        )
+        for peak in summaries[m].values():
+            peak["outputs"] = sorted(peak["outputs"])
         counts[m] = dict(
             status=status,
+            note=note,
+            explained=explained,
+            largest=summaries[m],
+            coverage_status=coverage_status,
             comparisons=modes[m],
             evidence=evidence,
             unmeasured=missing[m],
@@ -176,55 +255,27 @@ def census(scopes, coverage):
         references=list(all_refs.values()),
         discrepancies=failures,
         register=register,
+        preset_proofs=proofs,
+        conditioning_aware=conditioning_aware,
     )
 
 
-def paired_cli(source, original, scopes, target_sha256, clock_root=None):
-    """Carry paired clocks forward only for the exact declared CLI operands."""
-    timings = load(source)
-    if timings["campaign_sha256"] != sha(original):
-        raise ValueError("timing measurements belong to a different campaign")
-    if clock_root:
-        from paired_cli import merge
-
-        timings = merge(timings, original.parent, clock_root, scopes)
-    checked = {}
-    for scope in scopes:
-        for run in scope["runs"]:
-            if run["mode"] != "cli":
-                continue
-            key = (
-                scope["method"],
-                scope["scenario"],
-                scope["fixture_sha256"],
-                run["id"],
-            )
-            if key in checked:
-                raise ValueError(f"duplicate CLI timing operand {key}")
-            checked[key] = run
-    methods = defaultdict(list)
-    for method, pairs in timings["methods"].items():
-        for pair in pairs:
-            prefix = (method, pair["fixture"], pair["fixture_sha256"])
-            native, reference = (
-                checked[(*prefix, pair[arm])] for arm in ("native", "reference")
-            )
-            if (
-                native["output_sha256"] != pair["native_output"]
-                or reference["output_sha256"] != pair["reference_output"]
+def remove_clocks(data):
+    """Omit measurements and timing annotations at the artifact boundary."""
+    if isinstance(data, dict):
+        for key in list(data):
+            if key.startswith(("timing", "elapsed_", "speed")) or key.endswith(
+                ("_ns", "_ms")
             ):
-                raise ValueError(f"timing operand changed for {prefix}")
-            if reference.get("reference_role") in (model.PRIMARY, model.SECONDARY):
-                methods[method].append(pair)
-    return dict(
-        timings,
-        methods=methods,
-        campaign_sha256=target_sha256,
-        source_campaign_sha256=sha(original),
-    )
+                del data[key]
+            else:
+                remove_clocks(data[key])
+    elif isinstance(data, list):
+        for item in data:
+            remove_clocks(item)
 
 
-def publish(cli, root, out, cli_timings=None, clock_root=None):
+def publish(cli, root, out, *, conditioning_aware=False):
     out.mkdir(parents=True, exist_ok=True)
     file = cli / "anchored-campaign.json.gz"
     if not file.exists():
@@ -255,19 +306,18 @@ def publish(cli, root, out, cli_timings=None, clock_root=None):
         for scope in measured:
             if scope.get("sdk") != sdk or scope["revision"] != catalog["revision"]:
                 raise ValueError(f"mismatched {sdk} companion")
-            for arm in ("native", "reference"):
-                clocks = scope["timings_ns"][arm]
-                if (
-                    not clocks["operator"]
-                    or not clocks["pipeline"]
-                    or not 0 < clocks["operator"] <= clocks["pipeline"]
-                ):
-                    raise ValueError(f"invalid {arm} clock for {scope['scenario']}")
         companions[sdk] = dict(
             sdk=sdk, revision=catalog["revision"], catalog=proof, scopes=measured
         )
         campaign["scopes"].extend(measured)
-    summary = census(campaign["scopes"], coverage)
+    summary = census(
+        campaign["scopes"],
+        coverage,
+        read(root / "presets/proofs.json"),
+        conditioning_aware=conditioning_aware,
+    )
+    campaign["register_sha256"] = sha(ROOT / "parity/discrepancy_register.json")
+    campaign["conditioning_aware"] = conditioning_aware
     # Keep every detailed per-build matrix in the CLI scopes. Carry the
     # per-method acceptance evidence once, independently of fixture order.
     grouped = defaultdict(list)
@@ -301,9 +351,12 @@ def publish(cli, root, out, cli_timings=None, clock_root=None):
         and not coverage["host_identity_missing"]
         and not any(gap.get("required") for gap in coverage["gaps"])
         and all(
-            not m["unmeasured"]
-            and m["status"] in {"pass", method_verdict.PASS_DOCUMENTED, "warning"}
+            not m["unmeasured"] and m["status"] in method_verdict.PUBLISHED
             for m in summary["methods"].values()
+        )
+        and all(
+            r["state"] != "fail" and (r["state"] in {"pass", "unmeasured"} or r["note"])
+            for r in summary["references"]
         )
         and all(row["register_ids"] for row in summary["discrepancies"])
     )
@@ -312,17 +365,11 @@ def publish(cli, root, out, cli_timings=None, clock_root=None):
     manifest = {}
 
     def write(name, data):
+        remove_clocks(data)
         manifest[name] = save(out / name, data)
 
     write("anchored-campaign.json.gz", campaign)
     campaign_hash = manifest["anchored-campaign.json.gz"]
-    if cli_timings:
-        write(
-            "reference-cli-timings.json.gz",
-            paired_cli(
-                cli_timings, file, campaign["scopes"], campaign_hash, clock_root
-            ),
-        )
     for sdk, doc in companions.items():
         doc.update(campaign_sha256=campaign_hash)
         write(f"reference-{sdk}.json.gz", doc)
@@ -362,8 +409,9 @@ if __name__ == "__main__":
     parser.add_argument("cli", type=Path)
     parser.add_argument("root", type=Path)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--cli-timings", type=Path)
-    parser.add_argument("--clock-root", type=Path)
+    parser.add_argument("--conditioning-aware", action="store_true")
     args = parser.parse_args()
-    if not publish(args.cli, args.root, args.out, args.cli_timings, args.clock_root):
+    if not publish(
+        args.cli, args.root, args.out, conditioning_aware=args.conditioning_aware
+    ):
         raise SystemExit(2)

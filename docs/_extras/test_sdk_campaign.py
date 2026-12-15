@@ -18,7 +18,7 @@ def test_campaign_hosts_and_declarations():
     for evidence in cohort.values():
         assert {host["sdk"] for host in evidence["hosts"]} == set(SDK_NAMES.values())
     rolling = cohort["preprocessing.baselines.rolling_ball"]["comparators"]
-    assert sum(ref["sdk"] == "cli-only" for ref in rolling) == 2
+    assert sum(ref["sdk"] == "cli-only" for ref in rolling) == 1
     assert {r["sdk"] for r in rolling if r["role"] == "primary"} == {"r"}
 
 

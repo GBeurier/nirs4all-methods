@@ -278,6 +278,8 @@ def join(record, observations, revision, operands=None):
             edge.update(status="measured", reason=record["measurement_only"])
     scope = project_scope(row, validate_outputs=True, preserve_retired_controls=True)
     scope["sdk"] = sdk
+    if "kernel" in record:
+        scope["kernel"] = record["kernel"]
     scope["omitted_reference_fields"] = omitted
     scope["input_sha256"] = [s["operand_sha256"] for s in record["steps"]]
     scope["timings_ns"] = {
@@ -356,6 +358,28 @@ def project(args):
                         reason=str(err),
                     )
                 )
+    extended = args.cli / "raw/extended.json"
+    if extended.exists():
+
+        def key(row):
+            return (
+                row["method"],
+                row["scenario"],
+                row["fixture_sha256"],
+                row["revision"],
+            )
+
+        pending = {key(row) for row in json.loads(extended.read_bytes())["cases"]}
+        for sdk in ("python", "r", "octave", "wasm"):
+            for row in json.loads(
+                (args.root / "extended" / f"{sdk}.json").read_bytes()
+            ):
+                if row["sdk"] != sdk or key(row) not in pending:
+                    raise ValueError(f"Unpaired extended {sdk} fixture")
+                pending.remove(key(row))
+                groups[sdk].append(row)
+        if pending:
+            raise ValueError(f"Missing extended SDK fixtures: {pending}")
     (args.root / "unscored.json").write_text(json.dumps(failures, indent=2) + "\n")
     for sdk, rows in groups.items():
         (args.root / (sdk + ".json.gz")).write_bytes(

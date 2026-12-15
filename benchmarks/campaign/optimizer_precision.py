@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-"""Independent ML/REML score roots for the balanced reflectance fixtures."""
+"""Independent ML/REML score roots for the balanced synthetic and reflectance fixtures."""
 
 from __future__ import annotations
 
@@ -128,7 +128,10 @@ def one_way(x, groups, arms):
             initial,
         )
 
-    high, low = quantile("0.975", 32), quantile("0.025", 8)
+    # Wilson-Hilferty starting points keep both tail roots close as df varies.
+    center, spread = 1 - 2 / (9 * df), 1.96 * (2 / (9 * df)) ** 0.5
+    high = quantile("0.975", df * (center + spread) ** 3)
+    low = quantile("0.025", df * (center - spread) ** 3)
     rows = []
     for j in range(p):
         within = ss[j, j] / df
@@ -175,29 +178,33 @@ def one_way(x, groups, arms):
     )
 
 
-def compare(sdk: Path) -> None:
-    for label, method in [
-        ("extra-s17b", "diagnostics.variance_components"),
-        ("extra-current-mixed", "model_selection.mixed_effects"),
-    ]:
+def compare(sdk: Path, cli: Path | None = None) -> None:
+    variance = "diagnostics.variance_components"
+    regression = "model_selection.mixed_effects"
+    lanes = [
+        ("extra-s17b", variance, 2),
+        ("extra-current-mixed", regression, 8),
+    ]
+    if cli:
+        lanes.extend(
+            [
+                ("current-mixed", regression, 4),
+                ("archived-diagnostics", regression, 4),
+                ("s17b", variance, 3),
+            ]
+        )
+    for label, method, expected_count in lanes:
         tasks = {
             item["key"]: item["request"]
             for item in load(sdk / "pairs" / (label + ".tasks"))
         }
         outputs = {item["key"]: item for item in load(sdk / "hosts" / (label + ".r"))}
         references = list(load(sdk / "pairs" / (label + ".references")))
-        cases = json.loads((sdk / "supplement" / (label + ".json")).read_bytes())[
-            "cases"
-        ]
+        raw = sdk / "supplement" if label.startswith("extra-") else cli / "raw"
+        cases = json.loads((raw / (label + ".json")).read_bytes())["cases"]
         count = 0
         for case in cases:
             if case["method"] != method:
-                continue
-            # These controls target the raw reflectance fixtures. The
-            # standardized profiles are qualified by the normal verdict.
-            if case.get("spectral_design") == "within-cell contrasts" or (
-                label == "extra-s17b" and case["scenario"] != "balanced-6x4x3-reflectance"
-            ):
                 continue
             count += 1
             (ref,) = [
@@ -214,13 +221,17 @@ def compare(sdk: Path) -> None:
                 raise ValueError("different operands")
             arms = [
                 {
-                    name: np.asarray(field["values"])
+                    name: np.asarray(field["values"]).reshape(field["shape"])
                     for name, field in arm["output"]["fields"].items()
                 }
+                for role in ("native", "reference")
                 for arm in case["runs"]["cli"]
+                if arm["role"] == role
             ]
             for f in ref["output"]:
-                np.testing.assert_array_equal(arms[1][f["name"]], f["values"])
+                np.testing.assert_array_equal(
+                    arms[1][f["name"]].ravel(), np.ravel(f["values"])
+                )
             observed = output["output"]
             for field in step["fields"]:
                 name = field["name"]
@@ -239,7 +250,7 @@ def compare(sdk: Path) -> None:
             if "numerical" in req:
                 op = req["numerical"]
                 groups = np.column_stack([c["values"] for c in op["group_columns"]])
-                if (
+                if label != "archived-diagnostics" and (
                     fixture(x, op["response"]["y"], groups) != case["fixture_sha256"]
                     or op["reml"] != case["parameters"]["reml"]
                 ):
@@ -265,19 +276,20 @@ def compare(sdk: Path) -> None:
                     ):
                         raise ValueError(f"{side} invalid {name}")
                     delta = np.abs(arm[name] - expected)
-                    ratio = delta / (1e-12 + 1e-10 * np.abs(expected))
+                    ratio = delta / (1e-12 + 1e-12 * np.abs(expected))
                     print(
                         side, name, "max error", delta.max(), "max ratio", ratio.max()
                     )
                     if side == "Methods" and not np.all(ratio <= 1):
                         raise ValueError("owner outside budget")
 
-        if count != (4 if label == "extra-current-mixed" else 1):
+        if count != expected_count:
             raise ValueError(f"{label} missing optimizer controls")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sdk", type=Path)
+    parser.add_argument("--cli", type=Path)
     args = parser.parse_args()
-    compare(args.sdk)
+    compare(args.sdk, args.cli)

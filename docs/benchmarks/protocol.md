@@ -5,18 +5,16 @@
 The validation campaign gives the same inputs to n4m and to the published
 implementations of each method, then compares the outputs number by number.
 
-- **What is compared.** For each method, n4m with its paper defaults is
-  compared with every published package that implements the method: a main
-  reference and, where they exist, secondary references. The method page names
+- **What is compared.** The tests pair the paper method or a documented package
+  preset with a primary reference and any measured secondary references. The method page names
   each package, its version and the function used.
 - **On which data.** Each method runs on several test datasets: simulated
   spectra with known properties, realistic near-infrared designs, and edge
   cases such as constant spectra, ties or missing values. Random procedures use
   recorded random draws, so both sides make the same choices.
 - **How it is compared.** Each comparison is made directly, and where possible
-  a second time with n4m running inside the package's own language (R, Python
-  or Octave), so both sides read exactly the same data. Results agree when they
-  differ by at most 1e-12, or are identical for discrete outputs such as
+  a second time with n4m running in R, Python, Octave or JavaScript with WASM.
+  Results agree within 1e-12 absolute plus 1e-12 relative, or are identical for discrete outputs such as
   selected wavelengths or classes.
 - **Every language.** The same datasets run through every language that can
   call n4m and through each optional faster build, which must give the result
@@ -26,50 +24,43 @@ implementations of each method, then compares the outputs number by number.
   possible, reproduced by a preset. When the cause is numerical precision, a
   calculation with 50 or more significant digits decides which side is right.
 - **Publishing.** Every comparison, including the failed ones, is published
-  with its data, so anyone can check or reproduce it.
+  with its input digest and output differences. Raw datasets stay local.
 
 The rest of the page explains the statuses, then gives the technical details.
 
 (how-verdicts-are-assigned)=
 ## How statuses are assigned
 
-Every method shows one of four statuses. The same rule gives the status on the
-catalogue, the matrix, the method pages and the reference problems page. The rule
-considers every published reference of a method, main and secondary, in both
-comparison modes: a direct comparison with the standard C++ build, and n4m running
-inside the reference’s own language. Comparisons with n4m or the nirs4all SDK
-itself, and out-of-domain probes, do not count.
+The primary reference determines the method's status. Each secondary reference
+has its own flag, so you can see which package disagrees and why. A comparison
+uses the same inputs and checks every output. For a reference value $b$, the
+allowed absolute difference is $10^{-12} + 10^{-12}|b|$. Labels, variable
+selections and sample partitions must match exactly.
 
-A reference **agrees** with n4m when the largest difference is at most 1e-12, in
-absolute or relative terms. Discrete outputs, such as selected variables, classes,
-clusters or splits, must be identical.
+- **Pass** means the primary comparison agrees.
+- **Pass · reference variant** means a package differs from the paper and
+  n4m reproduces the package rule with the corresponding settings.
+- **Pass · faulty reference** means an independent high-precision calculation
+  or a verified optimum supports n4m and shows where the reference is wrong.
+- **Warning** means a numerical difference remains above the threshold for
+  the correct algorithm. In an ill-conditioned baseline fit, two equally
+  accurate solvers can still produce such a difference.
+- **Fail** means the comparison fails without the required evidence or the
+  implementation uses the wrong algorithm.
+- **Original** means there is no independent implementation of the complete
+  profile. Tests check the equations or a known solution. A comparison of
+  one stage alone cannot establish equivalence of the full method.
 
-- **Pass**: n4m, with its paper defaults, agrees with every published reference.
-- **Pass, reference deviates**: n4m follows the paper. At least one package departs
-  from the paper for a documented reason, and an n4m package preset reproduces that
-  package exactly. The method’s note names the difference and the preset.
-- **Warning**: a difference larger than 1e-12 remains that n4m does not reproduce
-  exactly. Typical causes are a reference proven inaccurate by a high-precision
-  control, an optimizer that stops before the optimum, or rounding that grows with
-  the number of iterations. The method’s note gives the size of the difference,
-  its cause and which side is right.
-- **Fail**: a difference that nothing explains.
-
-A method whose largest displayed difference exceeds 1e-12 therefore never shows a
-plain Pass. A language binding or an optional build that differs from the standard
-C++ build also lowers the status. The current campaign gives 235 Pass, 3 Pass with
-a deviating reference, 31 Warning and no Fail.
-The [site rule](https://github.com/GBeurier/nirs4all-methods/blob/main/docs/_extras/method_status.py)
-is the written form of these definitions. The
-<a href="../divergence-register.html">reference problems</a> page lists the
-unexplained differences and, separately, the documented choices of each package.
+The [Methods verdict engine](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/method_verdict.py)
+assigns these statuses after checking qualification coverage. The site reads
+that decision from the campaign. See <a href="../divergence-register.html">Reference problems</a>
+for package conventions, defects and references that implement another method.
 
 (how-to-read-the-tables)=
 ## Read the results
 
 A card shows a reference only when an independent published implementation exists.
-Original methods, and comparisons with n4m or the nirs4all SDK itself, show no
-reference or difference. Δ is the largest difference with any published reference,
+Independent partial checks can appear beside an Original method. Δ is the largest difference with any published reference,
 for the named output. Relative RMS is the RMS of the difference divided by the
 reference RMS. Mismatch fractions count disagreeing entries, so 0.01 means 1 percent.
 
@@ -83,10 +74,9 @@ click it to open the run details.
 
 ### Campaign scope
 
-The Methods 1.7.0 campaign (MF2b, ABI 2.29.0) covers 269 methods on Linux x86-64.
-The measured owner revision is `bf15b19e8`. The 4,901 scopes comprise 2,940 CLI scopes,
-63 supplemental CLI scopes and 1,898 scored SDK scopes. Several scopes can share
-an input and each may test several output fields.
+The Methods 1.9.0 campaign (ABI 2.31.0) covers 275 methods on Linux x86-64.
+The measured owner revision is `f9368c0dd`. Each scope records one design
+and can cover multiple output fields.
 
 ### Direct and in-language comparisons
 
@@ -107,37 +97,23 @@ language. Both arms receive the ordered inputs. The n4m arm receives no expected
 outputs. Comparisons cover shared public fields. The authors’ MATLAB VSN code ran
 under Octave.
 
-| SDK | Reference pairs | Scored scopes | Direct vs SDK checks passed |
-|---|---:|---:|---:|
-| Rust/Core | 0 | 0 | 275 |
-| Python | 195 | 964 | 275 |
-| R | 113 | 780 | 275 |
-| WASM | 0 | 0 | 275 |
-| Octave | 21 | 154 | 275 |
-
-The five host catalogues exercise 275 roles across the 269 methods. Rust/Core and WASM
-have no stock comparator in their language. Two Pascal Kneen–Annegarn listings run
-in CLI only. MATLAB `wden` needs the unavailable Wavelet Toolbox and remains an
-unmeasured secondary. The campaign excludes 56 unscored SDK requests, including
-unsupported sample counts and a singular airPLS probe. Coverage is per method.
-It does not imply a full host matrix on every fixture.
-
-Python, R and Octave agree with Rust on all 275 direct outputs. WASM matches 259
-digests. The host gate uses other exact direct observations where available.
-Eight operations use measured numerical limits across the catalogue, band spectra
-and dyadic transfers. See the <a href="../divergence-register.html#wasm-controls">WASM controls</a>
-for the libm differences, errors and limits. Metadata and discrete choices stay exact.
+The five host catalogues cover all 275 methods. The JavaScript comparisons
+execute the pinned stock function and the WebAssembly SDK in the same Chromium
+page. The Pascal Kneen–Annegarn control runs in the CLI only. MATLAB `wden`
+requires the unavailable Wavelet Toolbox and remains an unmeasured secondary.
+The <a href="../divergence-register.html#wasm-controls">WASM controls</a>
+identify platform differences. Host coverage is per method and does not imply
+a full matrix on every fixture.
 
 ### Main and secondary references
 
-The model declares 211 primary and 121 secondary pairs. There are 210 methods
-with a primary. Wavelet denoising has separate scikit-image and PyWavelets
+There are 216 methods with a primary reference. Wavelet denoising has separate scikit-image and PyWavelets
 primary profiles. The latter uses symmetric db4, level two, and soft universal
 thresholding with finest-detail MAD divided by 0.6745. Each result applies to
 the recorded version, options, inputs and outputs. Defaults follow the paper
 where specified. The method pages list the presets for reproducing package rules.
 
-For 43 methods the primary reference composes stock primitives. For example,
+Some primary references compose stock primitives. For example,
 the stratified splitter uses scikit-learn binning followed by a stratified
 shuffle split. Each composition checks the listed fields on its declared
 domain. The AOM calibration profile checks the raw one-stage grid. Its
@@ -151,7 +127,7 @@ evidence. The profile may have a published paper. For example, SCARS checks
 stability, folds and elimination with recorded draws. Moment stacking checks
 fold-local predictions and the out-of-fold meta-fit. MIR-PLS checks a reverse
 calibration slope and fused sparse PLS checks a closed-form shrinkage case.
-For 38 profiles a secondary control supplies a descriptive comparison.
+Secondary checks on individual stages remain separate from this qualification.
 
 ### Numerical acceptance
 

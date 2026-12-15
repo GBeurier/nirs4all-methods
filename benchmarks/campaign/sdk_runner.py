@@ -409,6 +409,21 @@ def probe_host(sdk, case, workers):
     return result
 
 
+def python_predict(case):
+    from catalog_runner import cell, nirs4all
+
+    probe = case.pop("probe")
+
+    def predict(case=case, probe=probe):
+        fitted = nirs4all.run(engine="native", **case)
+        if fitted.execution_lane != "native_methods":
+            raise ValueError("wrong engine")
+        cold = fitted.predict(probe["x"], sample_ids=probe["sample_ids"])
+        return [cold["outputs"][0]["predictions"][0]]
+
+    return cell(predict)
+
+
 def main():
     workers = {}
     parser = argparse.ArgumentParser(description=__doc__)
@@ -463,20 +478,7 @@ def main():
                     if "probe" in case and args.sdk != "python":
                         result = probe_host(args.sdk, case, workers)
                     elif "probe" in case:
-                        from catalog_runner import cell, nirs4all
-
-                        probe = case.pop("probe")
-
-                        def predict(case=case, probe=probe):
-                            fitted = nirs4all.run(engine="native", **case)
-                            if fitted.execution_lane != "native_methods":
-                                raise ValueError("wrong engine")
-                            cold = fitted.predict(
-                                probe["x"], sample_ids=probe["sample_ids"]
-                            )
-                            return [cold["outputs"][0]["predictions"][0]]
-
-                        result = cell(predict)
+                        result = python_predict(case)
                     else:
                         result = invoke(message)["n4a"]
                     if result["status"] != "pass":

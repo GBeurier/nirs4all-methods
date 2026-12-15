@@ -3454,15 +3454,17 @@ def test_campaign_issue_attribution_is_frozen():
     new = dict(old, id="b")
     cell = {"register_ids": ["a"]}
     problems = {"register": {"entries": [old]}, "discrepancies": [cell]}
-    assert _campaign_issues(problems, [old, new]) == {"a": [cell]}
-    assert _campaign_issues(problems, [new]) == {}
+    assert _campaign_issues(problems, [old]) == {"a": [cell]}
+    for changed in ([old, new], [new]):
+        with pytest.raises(ValueError, match="differ"):
+            _campaign_issues(problems, changed)
     with pytest.raises(ValueError, match="differ"):
         _campaign_issues(problems, [dict(old, reference_id="other")])
     with pytest.raises(ValueError, match="unknown discrepancy"):
-        _campaign_issues(dict(problems, discrepancies=[{"register_ids": ["b"]}]), [old, new])
+        _campaign_issues(dict(problems, discrepancies=[{"register_ids": ["b"]}]), [old])
 
 
-def test_campaign_digest_survives_additions_only():
+def test_campaign_digest_rejects_all_changes():
     import json
 
     from anchored_campaign import _same_reference_model
@@ -3473,6 +3475,6 @@ def test_campaign_digest_survives_additions_only():
                 "scopes": [{"method": "a"}]}
     assert _same_reference_model(campaign, original)
     model["methods"]["b"] = {"primary": "y"}
-    assert _same_reference_model(campaign, json.dumps(model).encode())
+    assert not _same_reference_model(campaign, json.dumps(model).encode())
     model["methods"]["a"]["primary"] = "z"
     assert not _same_reference_model(campaign, json.dumps(model).encode())
