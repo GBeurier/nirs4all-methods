@@ -676,9 +676,9 @@
     },
     {
       "name": "wvc_threshold_select",
-      "paper_only": true,
+      "paper_only": false,
       "has_python_reference": false,
-      "has_r_reference": false,
+      "has_r_reference": true,
       "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,
       "prediction_key": "mask"

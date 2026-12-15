@@ -175,7 +175,7 @@
         "id": "r_pls",
         "language": "R",
         "library": "pls",
-        "notes": "NIPALS that skips missing X cells. The legacy drop_rows policy removes rows with incomplete responses. On complete inputs the fit is centred, unscaled PLS, so R pls::plsr is the reference here. The missing-value scenarios use mixOmics::pls 6.26.0 in unscaled regression mode.",
+        "notes": "NIPALS that skips missing X cells (mixOmics pls, regression mode, unscaled); rows with a missing response are not used as targets. On complete inputs it is centred, unscaled PLS, so R pls::plsr is the reference here; the missing-value scenarios use mixOmics::pls 6.26.0.",
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-08,
@@ -628,7 +628,19 @@
       }
     },
     "wvc_select": {},
-    "wvc_threshold_select": {}
+    "wvc_threshold_select": {
+      "ref.r_plsvarsel": {
+        "comparison": "exact_mask",
+        "id": "r_plsvarsel",
+        "language": "R",
+        "library": "plsVarSel",
+        "notes": "R plsVarSel::WVC_pls with threshold, union of nonzero weight rows.",
+        "quality": "strict",
+        "role": "r",
+        "tolerance": 0.0,
+        "version": "0.10.0"
+      }
+    }
   },
   "schema": 1,
   "source": {
@@ -636,6 +648,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "539370a18cc158908ead71d3ff699b6f16fe0f5ae2e65770304b167a3146804e"
+    "sha256": "a295cf9514ea78c1fdf878066ac61f31377dd1b7ca8cbd729668ce33c14e4cbe"
   }
 }

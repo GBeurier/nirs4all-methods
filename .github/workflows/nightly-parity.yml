@@ -409,6 +409,14 @@ jobs:
             cmake --preset "$preset" -DN4M_BUILD_BENCH=ON -DN4M_BUILD_GIT_REVISION="$GITHUB_SHA"
             cmake --build --preset "$preset" --target n4m_qualify_predict n4m_spectral_estimator_probe --parallel 4
           done
+          for preset in ci-linux-gcc12-release blas-on omp-on blas-omp; do
+            library="$PWD/build/$preset/cpp/src/libn4m.so"
+            for threads in 1 2; do
+              env -u LD_LIBRARY_PATH N4M_LIB_PATH="$library" PLS4ALL_LIB_PATH="$library" \
+                OMP_NUM_THREADS="$threads" OPENBLAS_NUM_THREADS="$threads" python -m pytest -q \
+                benchmarks/cross_binding/tests/test_registry_reference_adapters.py::test_singular_wvc_registry_cell
+            done
+          done
           env -u LD_LIBRARY_PATH python -m benchmarks.cross_binding.qualify_compute_variants \
             --portable build/ci-linux-gcc12-release/bench/cpp/n4m_qualify_predict \
             --blas build/blas-on/bench/cpp/n4m_qualify_predict \

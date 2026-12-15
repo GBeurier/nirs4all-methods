@@ -4036,6 +4036,25 @@ class _CarsEnplsReference(_MaskReferenceAdapter):
         )
 
 
+class _ThresholdWvcReference(_PlsVarSelRReference):
+    """Support of the thresholded weights, as in record_plsvarsel.R."""
+
+    notes = "R plsVarSel::WVC_pls with threshold, union of nonzero weight rows."
+
+    def __init__(self, n_components: int, normalize: bool, threshold: float):
+        super().__init__()
+        self._k = int(n_components)
+        self._normalize = bool(normalize)
+        self._threshold = float(threshold)
+
+    def _r_call(self, n, p):
+        return (
+            f"res <- WVC_pls(y, X, ncomp={self._k}, normalize={str(self._normalize).upper()}, "
+            f"threshold={self._threshold})\n"
+            "selected <- which(rowSums(res$W != 0) > 0)\n"
+        )
+
+
 class _WvcPlsReference(_PlsVarSelRReference):
     notes = "R `plsVarSel::WVC_pls` — weighted-variable-component scoring."
 
@@ -6797,14 +6816,9 @@ METHODS: list[MethodSpec] = [
         description="Thresholded WVC-PLS selection",
         pls4all_fn=_wvc_threshold_select_pls4all,
         cell_params={"n_samples": 200, "n_features": 40,
-                      "n_components": 4, "normalize": True, "threshold": 0.5},
-        python_reference=None,
-        r_reference=None,
-        paper_only=(
-            "Qualified out of band against R plsVarSel 0.10 WVC_pls with threshold: "
-            "benchmarks/cross_binding/qualify_selector_published.py; parity and timings in the anchored "
-            "campaign through benchmarks/cross_binding/selector_published_campaign.py."
-        ),
+                      "n_components": 2, "normalize": True, "threshold": 0.4},
+        r_reference=lambda **kw: _ThresholdWvcReference(
+            kw["n_components"], kw["normalize"], kw["threshold"]),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),

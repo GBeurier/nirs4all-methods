@@ -127,3 +127,21 @@ def test_onpls_adapter_centers_each_calibration_block():
     control._estimator = CenteredEstimator
     control.fit(x, None)
     np.testing.assert_array_equal(control.predict(x), (x - x.mean(axis=0))[:, :4])
+
+
+def test_singular_wvc_registry_cell():
+    """The original four-component inventory must refuse its zero third direction."""
+    import pls4all
+    from pls4all._errors import Pls4allError
+
+    from benchmarks.cross_binding.orchestrator import DEFAULT_SEED_BASE
+
+    rng = np.random.default_rng(DEFAULT_SEED_BASE)
+    x = rng.standard_normal((200, 40))
+    y = 2 * x[:, 2] - x[:, 5] + 0.5 * x[:, 8] + 0.05 * rng.standard_normal(200)
+    with pls4all.Context() as ctx, pytest.raises(Pls4allError) as refusal:
+        pls4all.wvc_threshold_select(
+            ctx, x, y[:, None], n_components=4, normalize=True, threshold=0.5
+        )
+    assert refusal.value.status_name == "numerical failure"
+    assert refusal.value.last_error == "WVC threshold 0.5 zeroes every weight of component 3"
