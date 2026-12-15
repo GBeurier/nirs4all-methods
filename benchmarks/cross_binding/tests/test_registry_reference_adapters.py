@@ -229,3 +229,12 @@ def test_auswahl_vip_is_specific_to_the_vip_operation():
     assert mask.sum() == 10 and mask[[2, 5, 8]].all()
     with pytest.raises(ValueError, match="one response"):
         reference.fit(x, np.column_stack((y, y)))
+
+
+def test_n_pls_registry_components_match_receipt():
+    from benchmarks.cross_binding.scripts.bench_registry_common import adapted_params
+
+    method = get_method("n_pls")
+    actual = adapted_params(method, 200, 48, 5, registry_cell=True)
+    assert actual == method.cell_params
+    assert adapted_params(method, 200, 48, 4, registry_cell=False)["n_components"] == 4

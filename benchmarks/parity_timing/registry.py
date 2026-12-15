@@ -6072,7 +6072,7 @@ METHODS: list[MethodSpec] = [
         description="N-PLS — supervised 3-way tensor partial least squares",
         pls4all_fn=_n_pls_pls4all,
         cell_params={"n_samples": 200, "n_features": 48,
-                      "n_components": 4, "mode_j": 8, "mode_k": 6},
+                      "n_components": 5, "mode_j": 6, "mode_k": 8},
         python_reference=None,
         r_reference=None,
         rmse_rel_tol=1e-6,
