@@ -2,7 +2,8 @@
 
 import numpy as np
 import pls4all
-from n4m import roles
+import pytest
+from n4m import N4MError, roles
 from n4m._impl import native
 
 
@@ -50,3 +51,15 @@ def test_pls_solver_canonical_names_and_kernel_alias():
         np.testing.assert_array_equal(
             PLSRegression(n_components=1, solver=token).fit(x, y).predict(x), expected
         )
+
+
+def test_missing_nipals_exhaustion_reports_one_based_component():
+    rng = np.random.default_rng(815)
+    x = rng.normal(size=(16, 5))
+    x[1, 2] = np.nan
+    y = rng.normal(size=(16, 2))
+    model = roles.MissingAwareNIPALS(n_components=2, max_iter=1)
+    with pytest.raises(
+        N4MError, match="missing-aware NIPALS did not converge at component 1$"
+    ):
+        model.fit(x, y)

@@ -2339,8 +2339,8 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
             }
             if (!converged || !std::isfinite(rho)) {
                 ctx.set_errorf("continuum regression: the Stone-Brooks root of component "
-                               "%zu did not converge",
-                               k + 1);
+                               "%llu did not converge",
+                               static_cast<unsigned long long>(k + 1));
                 return N4M_ERR_CONVERGENCE_FAILED;
             }
             const double kept = stone_brooks_direction(e, d, Z, k, gam, rho, z);
@@ -3775,7 +3775,8 @@ n4m_status_t fit_missing_aware_nipals(Context& ctx,
             }
         }
         if (!converged && !options.keep_last_on_exhaustion) {
-            ctx.set_errorf("missing-aware NIPALS did not converge at component %zu", comp + 1);
+            ctx.set_errorf("missing-aware NIPALS did not converge at component %llu",
+                           static_cast<unsigned long long>(comp + 1));
             return N4M_ERR_CONVERGENCE_FAILED;
         }
         const double tt = squared_norm(t);
