@@ -41,7 +41,8 @@ SPLINE_SMOOTHING = "augmentation.splines.spline_smoothing"
 SPLINE_REFERENCE_PACKAGES = {"numpy": "1.26.4", "scipy": "1.11.4"}
 FITTED_LOG_REFERENCE = "numpy.log (fitted offset)"
 LOCAL_CENTERING_REFERENCE = "numpy.mean of paired calibration differences"
-EXTERNAL_PARAMETER_REFERENCE = "NumPy SVD projector of the sklearn LinearRegression direction"
+EXTERNAL_PARAMETER_REFERENCE = "sklearn.linear_model.LinearRegression"
+EPO_PROJECTION_REFERENCE = "NumPy SVD projector of the sklearn LinearRegression direction"
 POSITIONAL_CROP_REFERENCE = "numpy.ndarray.__getitem__"
 SPECTRAL_QUALITY_REFERENCE = "NumPy nanvar, nanmin, nanmax and boolean reductions"
 SPECTRAL_QUALITY_OPTIONS = {"max_nan_ratio", "max_zero_ratio", "min_variance", "min_value", "max_value"}
@@ -445,7 +446,7 @@ def fitted_preprocessing_cases(x):
             "preprocessing.orthogonalization.epo",
             f"regression-projection-centered-{centered}",
             shifted,
-            EXTERNAL_PARAMETER_REFERENCE,
+            EPO_PROJECTION_REFERENCE,
             ("numpy", "scikit-learn"),
             epo_regression_projection,
             {"scale": centered},
@@ -457,7 +458,7 @@ def fitted_preprocessing_cases(x):
             "preprocessing.orthogonalization.epo",
             f"external-parameter-centered-{centered}",
             shifted,
-            EXTERNAL_PARAMETER_REFERENCE,
+            EPO_PROJECTION_REFERENCE,
             ("numpy", "scikit-learn"),
             epo_regression_projection,
             {"scale": centered},
