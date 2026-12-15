@@ -450,6 +450,7 @@ jobs:
       - name: Execute the complete live registry inventory
         run: |
           python -m pytest -q benchmarks/cross_binding/tests/test_registry_reference_adapters.py::test_wide_di_pls_covariance_null_space
+          python -m pytest -q benchmarks/cross_binding/tests/test_registry_reference_adapters.py::test_ga_pls_tied_frequencies_refuse_stepwise_selection
           ln -sfn ci-linux-gcc12-release build/dev-release
           python -u benchmarks/cross_binding/orchestrator.py \
             --algorithms all --registry-cells --threads 1 \

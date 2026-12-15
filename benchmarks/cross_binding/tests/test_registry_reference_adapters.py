@@ -178,3 +178,31 @@ def test_wide_di_pls_covariance_null_space(distribution):
         expected = oracle.predict(x)
         assert actual.shape == expected.shape
         assert reference_parity(actual, expected, method.rmse_rel_tol).ok
+
+
+def test_ga_pls_tied_frequencies_refuse_stepwise_selection():
+    """Five runs leave no frequency boundary on this wide Student t design."""
+    import pls4all
+    from pls4all._errors import Pls4allError
+
+    from benchmarks.cross_binding.qualification_scenarios import generate
+    from benchmarks.cross_binding.scripts.bench_registry_common import adapted_params, benchmark_inputs
+    from benchmarks.cross_binding.synthetic_registry_campaign import DEFAULT_SEED, Case
+
+    method = get_method("ga_select")
+    case = Case("wide", "student_t").scenario(DEFAULT_SEED)
+    data = generate(case)
+    x = data["x_train"]
+    params = adapted_params(method, *x.shape, case.components, registry_cell=True)
+    y, extras = benchmark_inputs(method, x, data["y_train"][:, 0], params, DEFAULT_SEED)
+    with pls4all.Context() as ctx, pls4all.Config() as cfg:
+        with pytest.raises(Pls4allError, match="every variable has the same selection frequency"):
+            method.pls4all_fn(ctx, cfg, x, y, **{**params, "n_runs": 5}, **extras)
+        assert params["n_runs"] == 100
+        result = method.pls4all_fn(ctx, cfg, x, y, **params, **extras)
+        try:
+            support = result.matrix(method.prediction_key)
+            assert support.shape == (1, x.shape[1])
+            assert 0 < support.sum() < x.shape[1]
+        finally:
+            result.close()

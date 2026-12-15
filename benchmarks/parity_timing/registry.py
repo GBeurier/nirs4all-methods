@@ -6759,7 +6759,7 @@ METHODS: list[MethodSpec] = [
                       "population_size": 30, "initial_variables_mean": 5.0,
                       "max_variables": 30, "mutation_probability": 0.01,
                       "crossover_probability": 0.5, "backward_frequency": 100,
-                      "n_runs": 5, "max_components": 4,
+                      "n_runs": 100, "max_components": 4,
                       "n_evaluations": 200, "seed": 11},
         python_reference=None,
         r_reference=None,
