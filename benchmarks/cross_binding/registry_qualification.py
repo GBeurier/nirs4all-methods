@@ -151,8 +151,15 @@ def compare(root, row, receipt):
             good = bool(np.array_equal(a, b))
             check = {"exact": good}
         else:
-            good, worst = lane.compare(a, b)
-            check = {"max_abs": worst, "atol": lane.ATOL, "rtol": lane.RTOL}
+            within, worst = lane.compare(a, b)
+            # The catalogue verdict additionally requires the publication budget.
+            good = within and bool(np.all(np.abs(a - b) <= 1e-12 + 1e-12 * np.abs(a)))
+            check = {
+                "max_abs": worst,
+                "atol": 1e-12,
+                "rtol": 1e-12,
+                "within_equivalence_budget": within,
+            }
             if m == "robust_pls" and not good:
                 proof = control(
                     x, y, p["n_components"], b, a, calibration=key == "calibration"

@@ -76,3 +76,13 @@ def test_registry_route_inventory():
     assert len(q.ORIGINAL) == 6
     assert "variable_select_vip" not in q.ROUTES
     assert not q.RECORDED.intersection(q.ORIGINAL)
+
+
+def test_publication_requires_stricter_comparison_than_profile(tmp_path):
+    row, values = sample(tmp_path, "variable_select_coef", {"top_k": 2})
+    row["method"] = "continuum_regression"
+    reference = q.store_array(tmp_path, np.array([1.0]))
+    observed = q.store_array(tmp_path, np.array([1.0 + 1e-11]))
+    pair = {"reference": {"directions": reference}, "native": {"directions": observed}}
+    check = q.compare(tmp_path, row, pair)["directions"]
+    assert check["within_equivalence_budget"] and not check["passed"]
