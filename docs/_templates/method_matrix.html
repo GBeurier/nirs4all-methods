@@ -1,7 +1,7 @@
 {#- Campaign matrix: one row per method, its references, languages and builds. -#}
 {% import "campaign_filters.html" as filters with context %}
 {% set state_marks = {'pass': '✓', 'deviates': '⚑', 'faulty': '⚑', 'original': '○', 'warning': '!', 'fail': '×', 'unmeasured': '·', 'insufficient-evidence': '–'} %}
-{% set state_names = {'pass': 'Agreement or independently verified rounding', 'original': 'Paper-equation tests', 'faulty': 'Faulty reference, independently verified', 'deviates': 'Documented departure, reproduced by a preset', 'warning': 'A difference remains', 'fail': 'Unexplained difference', 'unmeasured': 'Not measured'} %}
+{% set state_names = {'pass': 'Agreement or independently verified rounding', 'original': 'Paper-equation tests', 'faulty': 'Faulty reference, independently verified', 'deviates': 'Package variant, reproduced by an n4m preset', 'warning': 'Open difference with a secondary reference', 'fail': 'Unexplained difference', 'unmeasured': 'Not measured'} %}
 {% set slots = anchored_catalog | map(attribute='reference_checks') | map('length') | max %}
 {% set sdk_columns = anchored_catalog[0].sdk_checks %}
 {% set build_columns = anchored_catalog[0].build_checks %}
@@ -24,7 +24,7 @@
 {% for column in build_columns %}{% set _ = column_sorts.append(('build-' ~ column.key, 'build' ~ column.key.split('-') | map('capitalize') | join, false)) %}{% endfor %}
 {{ filters.filter_panel('validation', anchored_catalog, anchored_families, 'validation-search', languages=languages, column_sorts=column_sorts) }}
 <div class="n4c-legend n4m-matrix-legend" aria-label="Legend">
-  {% for key in ('pass', 'deviates', 'faulty', 'original', 'warning', 'fail', 'unmeasured') %}<span><span class="n4m-mark is-{{ key }}" aria-hidden="true">{{ state_marks[key] }}</span> {{ state_names[key] }}</span>{% endfor %}
+  {% for key in ('pass', 'deviates', 'faulty', 'original', 'warning', 'unmeasured') %}<span><span class="n4m-mark is-{{ key }}" aria-hidden="true">{{ state_marks[key] }}</span> {{ state_names[key] }}</span>{% endfor %}
   <a href="{{ pathto('benchmarks/protocol') }}#how-verdicts-are-assigned">How statuses are assigned</a>
 </div>
 <p id="validation-count" class="n4c-count" role="status">{{ anchored_catalog | length }} methods</p>

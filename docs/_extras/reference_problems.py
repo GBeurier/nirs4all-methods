@@ -1,8 +1,11 @@
-"""Projection of the discrepancy register for the Reference problems page.
+"""Projection of the owner verdicts and the discrepancy register for the Reference problems page.
 
-Each published reference is either a scientific problem (the package departs
-from the paper without saying so) or a warning (the package documents the
-departure).
+The owner campaign flags each reference: faulty (an independent control supports
+n4m) or variant (an n4m preset reproduces the package). The page lists faulty
+references and unannounced variants as scientific problems, the choices that
+packages document in their own section, and, for information, references that
+implement another method and references that disagree with each other. Every
+state, sentence and maximum comes from the sealed campaign projection.
 """
 
 from __future__ import annotations
@@ -14,18 +17,28 @@ from collections import defaultdict
 from anchored_campaign import FAMILY_ACCENTS, FAMILY_LABELS, LANGUAGE_ICONS
 
 RISK_ORDER = {"high": 3, "medium": 2, "low": 1}
-RISK_LABELS = {"high": "High risk", "medium": "Medium risk", "low": "Low risk"}
-LANGUAGES = (("r", "R"), ("python", "Python"), ("matlab", "MATLAB / Octave"), ("other", "Other"))
+LANGUAGES = (("r", "R"), ("python", "Python"), ("matlab", "MATLAB / Octave"), ("javascript", "JavaScript"),
+             ("other", "Other"))
+KINDS = {"faulty": "Faulty reference", "variant": "Reference variant", "choice": "Documented choice"}
+# Register entries for a package that implements another method. The campaign
+# compares that package with the method it implements; None marks a different
+# definition that no n4m method implements.
+OTHER_METHOD = {
+    "cars-enpls-ensemble-importance": "selection.enpls_fs",
+    "spa-plsvarsel-swp-name": "selection.swpa_pls",
+    "stability-plsvarsel-centner-uve": "selection.uve",
+    "simple-pls-scikit-learn-deflation": "models.pls.pls_regression",
+    "simple-pls-ikpls-deflation": "models.pls.pls_regression",
+    "simple-pls-mixomics-deflation": "models.pls.pls_regression",
+    "swpa-libpls-classification": None,
+    "linear-shap-conditional-background": None,
+}
 # Methods where two references disagree with each other, explained in one sentence.
 REFERENCE_PAIR_NOTES = {
-    "selection.spa": "The acronym SPA covers two different algorithms: auswahl runs successive projections, "
-    "while plsVarSel runs sub-window permutation analysis. Their selections are not comparable.",
     "models.specialized.recursive": "The windowed control uses only the most recent training rows, while the "
     "archived batch fit uses all of them, so their predictions differ by design.",
     "preprocessing.signal_conversion.to_absorbance": "One reference floors small transmittance values before "
     "the logarithm and the other does not, which changes absorbance at very low intensities.",
-    "models.multiblock.so_pls": "The multiblock package's prediction path disagrees with its own fitted "
-    "values, even on calibration blocks.",
 }
 
 
@@ -53,40 +66,16 @@ def entry_risk(entry: dict) -> str:
 
 def _language(text: str) -> tuple[list[str], str | None]:
     parts = re.split(r" and | / ", text.lower())
-    families = {"matlab": "matlab", "gnu octave": "matlab", "octave": "matlab", "r": "r", "python": "python"}
+    families = {"matlab": "matlab", "gnu octave": "matlab", "octave": "matlab", "r": "r", "python": "python",
+                "javascript": "javascript"}
     tokens = sorted({families.get(part, "other") for part in parts})
     return tokens, LANGUAGE_ICONS.get(parts[0])
 
 
-def _number(text: str | None) -> float | None:
-    match = re.search(r"[-+]?\d*\.?\d+(?:e[-+]?\d+)?", text or "")
-    return float(match.group()) if match else None
-
-
-def _difference(entries: list[dict], cells: dict) -> dict | None:
-    """Largest measured difference against the paper-default n4m output."""
-    best = None
-    witnessed = 0
-    total = 0
-    for entry in entries:
-        for cell in cells.get(entry["id"], ()):
-            total += 1
-            witnessed += entry["id"] in cell["witnessed"]
-            delta = cell.get("delta")
-            if isinstance(delta, (int, float)) and math.isfinite(delta):
-                if best is None or abs(delta) > best[0]:
-                    best = (abs(delta), cell["metric"])
-    if best:
-        return {"value": best[0], "display": f"{best[0]:.3g}", "metric": best[1],
-                "cells": total, "witnessed": witnessed}
-    for entry in entries:
-        if text := entry.get("difference"):
-            return {"value": _number(text), "display": text.removeprefix("max abs ").split(" (")[0],
-                    "metric": "max abs" + (f" {text.split(' (')[1].rstrip(')')}" if " (" in text else ""),
-                    "cells": total, "witnessed": witnessed}
-    if total:
-        return {"value": None, "display": "not finite", "metric": "", "cells": total, "witnessed": witnessed}
-    return None
+def _display(value: float | None) -> str | None:
+    if value is None:
+        return None
+    return "0" if value == 0 else f"{value:.3g}"
 
 
 def _presets(method: dict, package: str) -> list[dict]:
@@ -95,68 +84,150 @@ def _presets(method: dict, package: str) -> list[dict]:
     return [preset for preset in presets if preset["reference"].lower().startswith(name)]
 
 
-def problem_page(entries: list[dict], index: dict, methods: dict, cells: dict | None,
-                 outside_pairs: dict | None) -> dict:
-    """Cards for the two tables and the reference-versus-reference section."""
-    cells = cells or {}
+def _card(method_id: str, refs: list[dict], index: dict, accents: dict, statuses: dict, suffix: str = "") -> dict:
+    family = method_id.split(".")[0]
+    method = index.get(method_id)
+    differences = [ref["deviation"] for ref in refs if ref.get("deviation") is not None]
+    return {
+        "id": method_id + suffix,
+        "method_id": method_id,
+        "name": method["name"] if method else method_id,
+        "page": method["page"] if method else None,
+        "family": family,
+        "family_label": FAMILY_LABELS.get(family, family.replace("_", " ").capitalize()),
+        "accent": accents.get(family, FAMILY_ACCENTS[0]),
+        "references": refs,
+        "difference": max(differences) if differences else None,
+        "status": statuses.get(method_id),
+    }
+
+
+def problem_page(entries: list[dict], index: dict, methods: dict, engine: dict,
+                 outside_pairs: dict | None, statuses: dict | None = None) -> dict:
+    """Scientific problems, documented package choices and information sections."""
+    statuses = statuses or {}
+    register = {entry["id"]: entry for entry in entries}
     families = sorted({identifier.split(".")[0] for identifier in methods},
                       key=lambda name: (name == "aom_pop", name))
     accents = {name: FAMILY_ACCENTS[number % len(FAMILY_ACCENTS)] for number, name in enumerate(families)}
-    references = defaultdict(list)
-    for entry in entries:
-        found = cells.get(entry["id"], [])
-        entry = {**entry, "cells": found, "witnessed": sum(entry["id"] in cell["witnessed"] for cell in found)}
-        implementation = entry["implementation"]
-        key = (entry["announced"], entry["method_id"], implementation["package"],
-               implementation["version"], implementation["function"])
-        references[key].append(entry)
-    tables = {False: defaultdict(list), True: defaultdict(list)}
-    for (announced, method_id, package, version, function), items in references.items():
-        items.sort(key=lambda item: item["id"])
-        tokens, icon = _language(items[0]["implementation"]["language"])
+    cells = defaultdict(list)
+    for cell in engine["discrepancies"]:
+        cells[(cell["method"], cell["reference_id"])].append(cell)
+    presets = defaultdict(list)
+    for proof in engine.get("preset_proofs", ()):
+        presets[(proof["method"], proof["reference_id"])].append(proof)
+
+    shown = set()
+    tables = {"problems": defaultdict(list), "choices": defaultdict(list)}
+    open_differences = []
+    rounding = []
+    for result in engine["references"]:
+        key = (result["method"], result["reference_id"])
+        explained = [register[item] for item in result.get("explained", []) if item in register]
+        if result["state"] == "warning":
+            open_differences.append({**result, "entries": explained})
+            shown.update(entry["id"] for entry in explained)
+            continue
+        if result["state"] == "pass" and explained:
+            # A pass whose rounding difference an independent high-precision control explains.
+            rounding.append({**result, "entries": explained})
+            shown.update(entry["id"] for entry in explained)
+            continue
+        if result["state"] not in {"faulty", "deviates"}:
+            continue
+        shown.update(entry["id"] for entry in explained)
+        kind = "faulty" if result["state"] == "faulty" else "variant"
+        announced = bool(explained) and all(entry["announced"] for entry in explained)
+        implementation = explained[0]["implementation"] if explained else {}
+        language = implementation.get("language") or result.get("language") or ""
+        tokens, icon = _language(language)
+        raw = [abs(cell["delta"]) for cell in cells[key]
+               if isinstance(cell.get("delta"), (int, float)) and math.isfinite(cell["delta"])]
+        after = [abs(proof["delta"]) for proof in presets[key] if isinstance(proof.get("delta"), (int, float))]
+        if kind == "variant" and not raw and not after:
+            # The comparisons ran with the preset itself, so the measured maximum is the preset check.
+            after = [result["largest"]] if result.get("largest") is not None else []
+        package = implementation.get("package") or result.get("implementation") or result["reference_id"]
         reference = {
-            "id": f"{'w' if announced else 'p'}-{items[0]['id']}",
+            "id": f"ref-{result['method']}-{result['reference_id']}",
+            "reference_id": result["reference_id"],
+            "role": result["role"],
+            "kind": kind if kind == "faulty" or not announced else "choice",
+            "flag": kind,
             "package": package,
-            "version": version,
-            "function": function,
-            "language": items[0]["implementation"]["language"],
+            "version": implementation.get("version", ""),
+            "function": implementation.get("function") or result.get("implementation") or "",
+            "language": language,
             "languages": tokens,
             "icon": icon,
-            "entries": items,
-            "presets": _presets(methods.get(method_id, {}), package),
-            "difference": None if announced else _difference(items, cells),
+            "sentence": result["note"],
+            "entries": explained,
+            "deviation": max(raw) if raw else None,
+            "deviation_display": _display(max(raw)) if raw else None,
+            "deviation_cells": len(raw),
+            "after_preset": _display(max(after)) if after else None,
+            "comparisons": result["comparisons"],
+            "presets": _presets(methods.get(result["method"], {}), package),
         }
-        if not announced:
-            for item in items:
-                item["risk"] = entry_risk(item)
-            items.sort(key=lambda item: (-RISK_ORDER[item["risk"]], item["id"]))
-            reference["risk"] = items[0]["risk"]
-        tables[announced][method_id].append(reference)
-    anchored = set()
+        section = "problems" if kind == "faulty" or not announced else "choices"
+        tables[section][result["method"]].append(reference)
+
+    # Documented choices that no flagged reference carries, grouped by package call.
+    grouped = defaultdict(list)
+    for entry in entries:
+        if entry["announced"] and entry["id"] not in shown and entry["id"] not in OTHER_METHOD:
+            implementation = entry["implementation"]
+            grouped[(entry["method_id"], implementation["package"], implementation["version"],
+                     implementation["function"])].append(entry)
+    for (method_id, package, version, function), items in grouped.items():
+        items.sort(key=lambda item: item["id"])
+        tokens, icon = _language(items[0]["implementation"]["language"])
+        tables["choices"][method_id].append({
+            "id": f"choice-{items[0]['id']}", "reference_id": items[0].get("reference_id"), "role": None,
+            "kind": "choice", "flag": None, "package": package, "version": version, "function": function,
+            "language": items[0]["implementation"]["language"], "languages": tokens, "icon": icon,
+            "sentence": None, "entries": items, "deviation": None, "deviation_display": None,
+            "deviation_cells": 0, "after_preset": None, "comparisons": None,
+            "presets": _presets(methods.get(method_id, {}), package),
+        })
+
     result = {}
-    for announced, name in ((False, "problems"), (True, "warnings")):
+    for name, table in tables.items():
         cards = []
-        for method_id, refs in tables[announced].items():
-            family = method_id.split(".")[0]
-            method = index.get(method_id)
-            refs.sort(key=lambda ref: (-RISK_ORDER.get(ref.get("risk"), 0), ref["package"].casefold()))
-            differences = [ref["difference"]["value"] for ref in refs
-                           if ref.get("difference") and ref["difference"]["value"] is not None]
-            cards.append({
-                "id": method_id if method_id not in anchored else f"{method_id}--warnings",
-                "method_id": method_id,
-                "name": method["name"] if method else method_id,
-                "page": method["page"] if method else None,
-                "family": family,
-                "family_label": FAMILY_LABELS.get(family, family.replace("_", " ").capitalize()),
-                "accent": accents.get(family, FAMILY_ACCENTS[0]),
-                "references": refs,
-                "risk": refs[0].get("risk"),
-                "difference": max(differences) if differences else None,
-            })
-            anchored.add(method_id)
+        for method_id, refs in table.items():
+            refs.sort(key=lambda ref: (ref["kind"] != "faulty", ref["package"].casefold()))
+            cards.append(_card(method_id, refs, index, accents, statuses, "" if name == "problems" else "--choices"))
         cards.sort(key=lambda card: (card["name"].casefold(), card["method_id"]))
         result[name] = cards
+
+    # Information: packages that implement another method, open secondary differences, reference pairs.
+    other = []
+    for entry_id, target in OTHER_METHOD.items():
+        entry = register.get(entry_id)
+        if not entry:
+            raise ValueError(f"Register entry {entry_id} is missing")
+        if target is not None and not any(item["method"] == target for item in engine["references"]):
+            raise ValueError(f"{entry_id} names {target}, which has no published reference")
+        source = index.get(entry["method_id"])
+        destination = index.get(target) if target else None
+        other.append({"entry": entry, "source": source["name"] if source else entry["method_id"],
+                      "source_page": source["page"] if source else None,
+                      "target": destination["name"] if destination else None,
+                      "target_page": destination["page"] if destination else None})
+    open_rows = []
+    for item in open_differences:
+        method = index.get(item["method"])
+        open_rows.append({"method": method["name"] if method else item["method"],
+                          "page": method["page"] if method else None, "reference": item["implementation"],
+                          "language": item["language"], "sentence": item["note"],
+                          "display": _display(item.get("largest")), "entries": item["entries"]})
+    rounding_rows = []
+    for item in rounding:
+        method = index.get(item["method"])
+        rounding_rows.append({"method": method["name"] if method else item["method"],
+                              "page": method["page"] if method else None, "reference": item["implementation"],
+                              "language": item["language"], "sentence": item["note"], "entries": item["entries"]})
+    rounding_rows.sort(key=lambda row: row["method"].casefold())
     pairs = []
     for method_id, rows in sorted((outside_pairs or {}).items()):
         if not rows:
@@ -172,26 +243,22 @@ def problem_page(entries: list[dict], index: dict, methods: dict, cells: dict | 
         pairs.append({"method_id": method_id, "name": method["name"] if method else method_id,
                       "page": method["page"] if method else None, "sentence": sentence,
                       "count": len(rows), "pairs": names})
-    for method_id, sentence in REFERENCE_PAIR_NOTES.items():
-        if not any(pair["method_id"] == method_id for pair in pairs):
-            method = index.get(method_id)
-            pairs.append({"method_id": method_id, "name": method["name"] if method else method_id,
-                          "page": method["page"] if method else None, "sentence": sentence,
-                          "count": 0, "pairs": []})
     pairs.sort(key=lambda pair: pair["name"].casefold())
-    result["pairs"] = pairs
-    # Documented package choices are not problems: the filter counts cover the problems only.
-    all_refs = [ref for card in result["problems"] for ref in card["references"]]
+    result.update(other=other, open=open_rows, rounding=rounding_rows, pairs=pairs, gaps=engine.get("additional_reference_gaps", []))
+
+    problem_refs = [ref for card in result["problems"] for ref in card["references"]]
     result["families"] = [
         {"key": family, "label": FAMILY_LABELS.get(family, family.replace("_", " ").capitalize()),
          "accent": accents[family],
-         "count": sum(ref["entries"][0]["method_id"].split(".")[0] == family for ref in all_refs)}
+         "count": sum(card["family"] == family for card in result["problems"] for _ in card["references"])}
         for family in families
-        if any(ref["entries"][0]["method_id"].split(".")[0] == family for ref in all_refs)
+        if any(card["family"] == family for card in result["problems"])
     ]
-    result["risks"] = {level: sum(ref.get("risk") == level for ref in all_refs) for level in RISK_ORDER}
-    result["languages"] = [(key, label, sum(key in ref["languages"] for ref in all_refs))
+    result["kinds"] = {kind: sum(ref["kind"] == kind for ref in problem_refs) for kind in ("faulty", "variant")}
+    result["languages"] = [(key, label, sum(key in ref["languages"] for ref in problem_refs))
                            for key, label in LANGUAGES]
-    result["warning_count"] = sum(len(card["references"]) for card in result["warnings"])
-    result["problem_count"] = sum(len(card["references"]) for card in result["problems"])
+    result["problem_count"] = len(problem_refs)
+    result["choice_count"] = sum(len(card["references"]) for card in result["choices"])
+    result["unexercised"] = sum(not entry["announced"] and entry["id"] not in shown
+                                and entry["id"] not in OTHER_METHOD for entry in entries)
     return result

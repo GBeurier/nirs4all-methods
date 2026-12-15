@@ -93,7 +93,7 @@ from comparison_standalone import (
     standalone_protocols,
 )
 from method_parity_protocols import protocol_sections, sdk_protocol_section
-from method_status import apply_statuses, drop_timings
+from method_status import apply_statuses, drop_timings, mode_breakdown
 from sdk_campaign import load_companions
 
 from benchmarks.cross_binding.category_timing_receipts import (
@@ -746,7 +746,7 @@ def configure_comparison(app, docs):
         issues = _campaign_issues(problems, register)
         app.config.html_context["sdk_campaign"] = True
         problem_context = dict(
-            issue_cells=issues, issue_count=len(problems["discrepancies"]),
+            engine=problems, issue_cells=issues, issue_count=len(problems["discrepancies"]),
             wasm_controls=[(key, host) for key, evidence in cohort.items() for host in evidence["hosts"]
                            if host.get("cross_runtime")],
         )
@@ -764,6 +764,7 @@ def configure_comparison(app, docs):
                 for method, detail in anchor_details.items() if detail["reference_pairs"]
             }
             apply_statuses(cards, problems)
+            mode_breakdown(cards, anchor_details, problems)
             # Timings are not published: they are not reliable enough for a comparison.
             drop_timings(anchor_details)
             problem_context["method_statuses"] = {

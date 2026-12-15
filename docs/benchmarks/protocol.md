@@ -43,14 +43,14 @@ selections and sample partitions must match exactly.
   n4m reproduces the package rule with the corresponding settings.
 - **Pass · faulty reference** means an independent high-precision calculation
   or a verified optimum supports n4m and shows where the reference is wrong.
-- **Warning** means a numerical difference remains above the threshold for
-  the correct algorithm and the evidence does not establish a stable,
-  comparably accurate result.
-- **Fail** means the comparison fails without the required evidence or the
-  implementation uses the wrong algorithm.
 - **Original** means there is no independent implementation of the complete
   profile. Tests check the equations or a known solution. A comparison of
   one stage alone cannot establish equivalence of the full method.
+
+The engine has two further statuses, for a difference that this evidence does
+not explain and for a failed comparison; no method has either in the
+Methods 1.10.0 campaign. The 275 methods are 191 Pass, 9 Pass · reference
+variant, 16 Pass · faulty reference and 59 Original.
 
 The [Methods verdict engine](https://github.com/GBeurier/nirs4all-methods/blob/main/benchmarks/cross_binding/method_verdict.py)
 assigns these statuses after checking qualification coverage. The site reads
@@ -61,9 +61,19 @@ for package conventions, defects and references that implement another method.
 ## Read the results
 
 A card shows a reference only when an independent published implementation exists.
-Independent partial checks can appear beside an Original method. Δ is the largest difference with any published reference,
-for the named output. Relative RMS is the RMS of the difference divided by the
-reference RMS. Mismatch fractions count disagreeing entries, so 0.01 means 1 percent.
+Independent partial checks can appear beside an Original method. Δ is the
+largest difference between n4m and the references that agree with it, for each
+comparison mode. When a reference is flagged faulty or variant, a ⚑ line gives
+that package's own deviation, and for a variant the difference once the n4m
+preset reproduces it. A flagged deviation is never an n4m error. Mismatch
+fractions count disagreeing entries, so 0.01 means 1 percent.
+
+Each card and method page gives the number of comparisons in each mode. The
+in-language mode is a subset of the native-library mode: some requests cannot be
+expressed through a language's SDK (54 in this campaign, such as unsupported
+shapes, metadata or ordering), and the stress cases where packages fail mostly
+run in the native library only. Native-library differences can therefore look
+larger than in-language ones.
 
 Open a score to select the comparison mode. Change the mode, implementation, metric
 or fixture to update the chart and comparison table together. In the matrix, each
@@ -75,9 +85,11 @@ click it to open the run details.
 
 ### Campaign scope
 
-The Methods 1.9.0 campaign (ABI 2.31.0) covers 275 methods on Linux x86-64.
-The measured owner revision is `f9368c0dd`. Each scope records one design
-and can cover multiple output fields.
+The Methods 1.10.0 campaign (ABI 2.31.0) covers 275 methods and 358 references
+on Linux x86-64, in 5,056 comparisons, 3,003 of them in the native library. The
+measured owner revision is `f9368c0dd`; the transfer-distance and EMSC
+corrections were replayed at `7c23958ae`. Each comparison records one design
+and can cover several output fields.
 
 ### Direct and in-language comparisons
 

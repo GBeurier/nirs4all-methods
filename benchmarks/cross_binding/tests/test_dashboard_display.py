@@ -146,8 +146,9 @@ def check_unified_filters(page, published, method_count):
     assert [label for label, _ in catalogue] == ["Family", "Status", "Reference"]
     # Only the sort order is a list box; every filter is a chip.
     expect(page.get_by_role("combobox")).to_have_count(1)
-    # Both kinds of flagged Pass and the equation-only state have their own filters.
-    states = ["", "pass", "deviates", "faulty", "original", "warning", "fail"]
+    # Both kinds of flagged Pass and the equation-only state have their own filters;
+    # a status no method has gets no chip.
+    states = ["", "pass", "deviates", "faulty", "original"]
     unmeasured = page.locator('#method-comparison article[data-verdict="insufficient-evidence"]')
     if unmeasured.count():
         states.append("insufficient-evidence")
@@ -174,21 +175,28 @@ def check_unified_filters(page, published, method_count):
     partial = page.locator('#method-comparison article[data-reference="original"]:has(.n4c-ident.is-ref)')
     assert set(partial.evaluate_all("rs => rs.map(r => r.dataset.algo)")) == components
     assert all(ref["role"] == "secondary" for ref in owner["references"] if ref["method"] in components)
-    # A pass based on a rounding control links to its evidence, too.
+    # The "?" carries the owner note and one plain sentence per flagged reference.
     explained = cards.locator("button[data-verdict-dialog]").evaluate_all(
         """buttons => Object.fromEntries(buttons.map(b => [b.closest("article").dataset.algo,
             document.getElementById(b.dataset.verdictDialog).querySelector("[id^=verdict-summary-]").textContent]))"""
     )
-    assert explained == {key: item["note"] for key, item in owner["methods"].items() if item["note"]}
+    flagged = {ref["method"] for ref in owner["references"] if ref["state"] in {"faulty", "deviates", "warning"}}
+    assert set(explained) == {key for key, item in owner["methods"].items() if item["note"]} | flagged
+    for key, item in owner["methods"].items():
+        if item["note"]:
+            assert " ".join(item["note"].split()) in " ".join(explained[key].split())
+    for ref in owner["references"]:
+        if ref["state"] in {"faulty", "deviates", "warning"} and ref["note"]:
+            assert " ".join(ref["note"].split()) in " ".join(explained[ref["method"]].split())
     verdicts = page.get_by_role("group", name="Status", exact=True)
-    warnings = list(expected.values()).count("warning")
-    warning = verdicts.get_by_role("button", name=f"Warning {warnings}")
+    warnings = list(expected.values()).count("faulty")
+    warning = verdicts.get_by_role("button", name=f"Pass · faulty reference {warnings}")
     warning.focus()
     page.keyboard.press("Space")
     expect(warning).to_have_attribute("aria-pressed", "true")
     expect(verdicts.get_by_role("button", name=re.compile("^All statuses"))).to_have_attribute("aria-pressed", "false")
     expect(cards.filter(visible=True)).to_have_count(warnings)
-    expect(page).to_have_url(re.compile(r"[?&]verdict=warning(&|$)"))
+    expect(page).to_have_url(re.compile(r"[?&]verdict=faulty(&|$)"))
     page.keyboard.press("Enter")
     expect(warning).to_have_attribute("aria-pressed", "false")
     expect(cards.filter(visible=True)).to_have_count(method_count)
@@ -262,7 +270,8 @@ def check_unified_filters(page, published, method_count):
     expect(airpls.locator("a.n4m-mark.is-warning")).to_have_count(2)
     main = airpls.locator("td a.n4m-mark").first
     main.hover()
-    expect(page.locator("#n4c-tip")).to_contain_text(re.compile(r"airPLS.*largest difference", re.S | re.I))
+    # A faulty reference's difference is the package's own deviation, not an n4m error.
+    expect(page.locator("#n4c-tip")).to_contain_text(re.compile(r"airPLS.*the package deviates by 2\.08", re.S | re.I))
     original = table.locator('tr[data-reference="original"]').first
     expect(original.locator(".n4m-original")).to_have_text("Original method, no external reference")
     expect(original.locator("td.n4m-original ~ td a.n4m-mark")).to_have_count(9)
@@ -276,7 +285,7 @@ def check_unified_filters(page, published, method_count):
     table.get_by_role("button", name="Status", exact=True).click()
     expect(table.locator("th[aria-sort]")).to_have_count(1)
     expect(page).to_have_url(re.compile(r"[?&]sort=verdict(&|$)"))
-    page.get_by_role("group", name="Status", exact=True).get_by_role("button", name=re.compile("^Warning")).click()
+    page.get_by_role("group", name="Status", exact=True).get_by_role("button", name=re.compile("^Pass · faulty")).click()
     expect(table.locator("tr[data-method]:visible")).to_have_count(warnings)
     page.reload()
     expect(table.locator("tr[data-method]:visible")).to_have_count(warnings)
@@ -692,12 +701,17 @@ def test_reference_problems_page(published):
         entries = json.load(response)["entries"]
     assert entries and all(entry["implementation_kind"] == "third-party" for entry in entries)
     assert all(entry["summary"] for entry in entries)
-    assert all(entry["risk"] in {"high", "medium", "low"} for entry in entries if not entry["announced"])
-    references = {
-        (entry["announced"], entry["method_id"], *(entry["implementation"][key] for key in ("package", "version", "function")))
-        for entry in entries
+    campaign = Path(os.environ.get("N4M_ANCHORED_CAMPAIGN") or DOCS / "benchmarks/mf1/anchored-campaign.json.gz")
+    with gzip.open(campaign.with_name("reference-problems.json.gz")) as stream:
+        owner = json.load(stream)
+    announced = {entry["id"]: entry["announced"] for entry in entries}
+    # Scientific problems: faulty references, and variants the package does not document.
+    expected = {
+        (ref["method"], ref["reference_id"]) for ref in owner["references"]
+        if ref["state"] == "faulty"
+        or (ref["state"] == "deviates" and not all(announced.get(item, False) for item in ref["explained"]))
     }
-    problems = sum(not key[0] for key in references)
+    problems = len(expected)
     with sync_playwright() as runtime:
         browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
         page = browser.new_page(viewport={"width": 1280, "height": 900})
@@ -710,26 +724,34 @@ def test_reference_problems_page(published):
             problem_rows = page.locator("#scientific-problems [data-rp-ref]")
             warning_rows = page.locator("#warnings [data-rp-ref]")
             expect(problem_rows).to_have_count(problems)
-            expect(warning_rows).to_have_count(len(references) - problems)
+            assert {row for row in problem_rows.evaluate_all("rs => rs.map(r => r.dataset.kind)")} == {"faulty", "variant"}
+            # Every flagged reference shows the owner's plain sentence.
+            sentences = " ".join(" ".join(text.split()) for text in problem_rows.locator(".rp-what").all_text_contents())
+            for ref in owner["references"]:
+                if (ref["method"], ref["reference_id"]) in expected:
+                    assert " ".join(ref["note"].split()) in sentences
             # Documented package choices sit below the problems and stay out of their counts.
             expect(page.get_by_role("heading", name="Documented package choices")).to_be_visible()
             assert page.evaluate("""() => document.querySelector('#scientific-problems')
                 .compareDocumentPosition(document.querySelector('#warnings')) & Node.DOCUMENT_POSITION_FOLLOWING""")
-            assert {row for row in warning_rows.evaluate_all("rows => rows.map(row => row.dataset.risk)")} == {"announced"}
-            assert not page.locator("#warnings .rp-risk").count()
-            assert filter_groups(page, "problems")[1] == ["Risk", ["", "high", "medium", "low"]]
-            # Each card carries the method status of the site rule.
+            assert {row for row in warning_rows.evaluate_all("rows => rows.map(row => row.dataset.kind)")} == {"choice"}
+            assert filter_groups(page, "problems")[1] == ["Flag", ["", "faulty", "variant"]]
+            assert [label for label, _ in filter_groups(page, "problems")] == ["Family", "Flag", "Language"]
+            assert "javascript" in filter_groups(page, "problems")[2][1]
+            # Each card carries the owner status of its method, and no stale wording remains.
             expect(page.locator("#scientific-problems [data-rp-card] .n4c-badge").first).to_be_visible()
-            assert [label for label, _ in filter_groups(page, "problems")] == ["Family", "Risk", "Language"]
-            expect(page.get_by_role("heading", name="Disagreements between references")).to_be_visible()
+            main = page.locator("main")
+            expect(main).not_to_contain_text(re.compile(r"High risk|Announced \(warning\)|\bWarning\b"))
+            expect(page.get_by_role("heading", name="Packages that implement another method")).to_be_visible()
+            expect(page.locator("#spa-plsvarsel-swp-name")).to_contain_text("Subwindow permutation analysis")
 
-            high = page.locator("#problems-risk button[data-value='high']")
-            high.focus()
+            faulty = page.locator("#problems-kind button[data-value='faulty']")
+            faulty.focus()
             page.keyboard.press("Enter")
-            expect(high).to_have_attribute("aria-pressed", "true")
-            expect(page).to_have_url(re.compile(r"[?&]risk=high"))
+            expect(faulty).to_have_attribute("aria-pressed", "true")
+            expect(page).to_have_url(re.compile(r"[?&]kind=faulty"))
             visible = page.locator("[data-rp-ref]:visible")
-            assert set(visible.evaluate_all("rows => rows.map(row => row.dataset.risk)")) == {"high"}
+            assert set(visible.evaluate_all("rows => rows.map(row => row.dataset.kind)")) == {"faulty"}
             expect(page.locator("#warnings [data-rp-empty]")).to_be_visible()
             page.locator("#problems-language button[data-value='r']").click()
             assert all("r" in row.split() for row in visible.evaluate_all("rows => rows.map(row => row.dataset.language)"))
@@ -739,15 +761,11 @@ def test_reference_problems_page(published):
             expect(status).to_have_text(f"{problems} of {problems} references with problems")
             expect(page.locator("#problems-reset")).to_be_hidden()
 
-            page.get_by_label("Sort", exact=True).select_option("risk")
+            page.get_by_label("Sort", exact=True).select_option("difference")
             expect(page.locator("#problems-direction button[data-value='desc']")).to_have_attribute("aria-pressed", "true")
-            first = page.locator("#scientific-problems [data-rp-card]").first
-            expect(first).to_have_attribute("data-risk-rank", "3")
-            page.locator("#problems-direction button[data-value='asc']").click()
-            expect(first).to_have_attribute("data-risk-rank", "1")
-            page.reload()
-            expect(page).to_have_url(re.compile(r"sort=risk.*direction=asc|direction=asc.*sort=risk"))
-            expect(page.locator("#scientific-problems [data-rp-card]").first).to_have_attribute("data-risk-rank", "1")
+            values = [float(value) for value in page.locator("#scientific-problems [data-rp-card]").evaluate_all(
+                "cs => cs.map(c => c.dataset.difference)") if value]
+            assert values == sorted(values, reverse=True)
             page.locator("#problems-reset").click()
 
             row = problem_rows.first
@@ -759,10 +777,11 @@ def test_reference_problems_page(published):
             page.keyboard.press("Escape")
             expect(page.locator("dialog[open]")).to_have_count(0)
 
-            page.goto(f"{published}/divergence-register.html?risk=low#kernel-pls-bigplsr-response-deflation")
-            expect(page.locator("dialog[open] #kernel-pls-bigplsr-response-deflation")).to_be_visible()
-            page.goto(f"{published}/divergence-register.html#preprocessing.scatter.snv")
-            expect(page.locator("[id='preprocessing.scatter.snv']")).to_have_class(re.compile("is-target"))
+            # The catalogue and matrix link a flagged reference to its register entry, which opens its details.
+            page.goto(f"{published}/divergence-register.html?kind=variant#airpls-octave-late-residual-cancellation")
+            expect(page.locator("dialog[open] #airpls-octave-late-residual-cancellation")).to_be_visible()
+            page.goto(f"{published}/divergence-register.html#preprocessing.baselines.airpls")
+            expect(page.locator("[id='preprocessing.baselines.airpls']")).to_have_class(re.compile("is-target"))
             page.set_viewport_size({"width": 390, "height": 844})
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
             assert not errors

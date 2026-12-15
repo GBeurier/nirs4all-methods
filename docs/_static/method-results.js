@@ -731,7 +731,7 @@
             const modeIcon = key === "cli"
                 ? '<svg class="n4c-mode-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="m4 6 2.5 2L4 10M8.5 10.5H12"/></svg>'
                 : `<img class="n4c-mode-icon" src="${assets}brand/nirs4all-icon.svg" alt="" width="13" height="13">`;
-            // The site status uses the largest difference with any reference (method_status.py).
+            // Owner maxima, split into agreement and flagged deviations (method_status.mode_breakdown).
             const largest = card.largest?.[key];
             const empty = score.delta_display == null && !largest ? " is-empty" : "";
             if (score.pending) {
@@ -741,12 +741,19 @@
             return `<div class="n4c-mode${empty}">`
                 + `<span class="n4c-mode-label">${modeIcon}${label}</span>`
                 + (!card.reference_display ? '<span class="n4c-mode-none">No published reference</span>'
+                    : largest?.flags ? `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Largest difference with the agreeing references</span> <b>${escape(largest.agreement_display ?? "—")}</b></span>`
+                        + `<small class="n4c-mode-metric">${largest.comparisons} comparison${largest.comparisons === 1 ? "" : "s"}${largest.agreement_display ? "" : " · no agreeing reference in this mode"}</small>`
+                        // A flagged reference's deviation is the package's own, never an n4m error.
+                        + largest.flags.map(flag => `<small class="n4c-flag is-${escape(flag.state)}"><span aria-hidden="true">⚑</span> `
+                            + `${escape(flag.name)} ${flag.state === "warning" ? "differs" : "deviates"} by ${escape(flag.display)}`
+                            + `${flag.after_preset ? `; ${escape(flag.after_preset)} with the preset` : ""} (${escape(flag.label)})</small>`).join("")
                     : largest ? `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Largest difference</span> <b>${escape(largest.display)}</b></span>`
                         + `<small class="n4c-mode-metric">largest of ${largest.comparisons} comparison${largest.comparisons === 1 ? "" : "s"}</small>`
                     : `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>${escape(score.relative_display ?? score.delta_display ?? "—")}</b></span>`
                         + (score.metric ? `<small class="n4c-mode-metric">${escape(score.relative_metric ?? score.metric)} · ${score.count} fixture${score.count === 1 ? "" : "s"}</small>` : ""))
                 + "</div>";
         }).join("");
+        root.querySelector("#method-result-subset").hidden = !(card.reference_display && card.largest?.sdk);
         const fixtures = new Set([...rows, ...unpaired].map(item => item.fixture)).size;
         const implementations = new Set(rows.map(row => `${row.type}:${row.implementation.implementation}:${row.implementation.build || ""}:${routeOf(row.implementation) || ""}`)).size;
         const counts = {};

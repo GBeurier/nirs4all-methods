@@ -12,7 +12,7 @@
 <section class="n4c-hero" aria-labelledby="catalog-title">
   <div>
     <h1 id="catalog-title">Method catalog</h1>
-    {% if sdk_campaign %}<p class="n4c-lead">Methods 1.9.0 is compared with published implementations in the native library and in R, Python, Octave or JavaScript with WebAssembly. The primary reference determines the verdict. <b>Pass</b> requires agreement within 1e-12 absolute plus 1e-12 relative or independent high-precision evidence of stability and comparable accuracy. Discrete outputs must match exactly. An amber flag marks a reproduced package variant. A red flag marks a faulty reference where an independent control supports n4m. <b>Warning</b> means a larger numerical difference remains. <b>Original</b> identifies methods checked against equations without a primary reference. Open <b>?</b> for the evidence.</p>
+    {% if sdk_campaign %}<p class="n4c-lead">Methods {{ release }} is compared with the published implementations of each method in two ways: the <b>native library</b>, n4m’s compiled core compared directly with the package’s output, and <b>in the package’s language</b>, n4m running in R, Python, Octave or JavaScript in the same environment as the package. The main reference decides the status. <b>Pass</b>: n4m agrees within 1e-12, or exactly for discrete outputs. <b>Pass · reference variant</b>: the package departs from the paper and an n4m preset reproduces it. <b>Pass · faulty reference</b>: the package is wrong and an independent high-precision control supports n4m. <b>Original</b>: no published implementation exists; the method is checked against its equations. Open <b>?</b> for the plain explanation.</p>
     {% elif is_landing %}<p class="n4c-lead">Compare portable n4m C++ with the reference recorded in the archived campaign, in standalone CLI and n4a pipelines. The badges show current qualification verdicts. The <a href="{{ pathto('validation') }}">validation matrix</a> covers the current references, bindings and builds.</p>
     {% else %}<p class="n4c-lead">Portable C++ and the in-n4a SDK run are validated against each method's primary reference, which gives the verdict. Bindings and builds are validated against portable C++. Secondary references are measured without a verdict. The <a href="{{ pathto('validation') }}">validation matrix</a> and run details cover each binding and build.</p>{% endif %}
   </div>
@@ -26,9 +26,10 @@
 
 {{ filters.filter_panel('catalog', anchored_catalog, anchored_families, 'anchored-catalog-search') }}
 <div class="n4c-legend" aria-label="How to read a card">
-  <span><b>Δ</b> {{ 'largest absolute difference against external references (mismatch fraction for discrete arrays)' if sdk_campaign else 'mean difference against the archived reference' }}</span>
+  <span><b>Δ</b> {{ 'largest difference with the references that agree with n4m (mismatch fraction for discrete outputs); ⚑ lines give a flagged reference’s own deviation' if sdk_campaign else 'mean difference against the archived reference' }}</span>
   <span>{{ mode_icon('cli') }} <b>Native library</b> compared directly with the package</span>
   <span>{{ mode_icon('sdk') }} <b>In &lt;language&gt;</b> n4m in the package’s own language, same environment</span>
+  {% if sdk_campaign %}<span>The in-language comparisons are a subset: some requests cannot be expressed through a language’s SDK, and the stress cases where packages fail mostly run in the native library only.</span>{% endif %}
   <a href="{{ pathto('benchmarks/protocol') }}#how-to-read-the-tables">Protocol</a>
 </div>
 <p id="anchored-catalog-count" class="n4c-count" role="status">{{ anchored_catalog | length }} of {{ anchored_catalog | length }} methods</p>
@@ -52,15 +53,21 @@
       <div class="n4c-card-verdict">
         <span class="n4c-badge is-{{ method.status }}"><span aria-hidden="true">{{ badge[0] }}</span> {{ badge[1] }}</span>
         {% set note = method.status_note if method.status_label is defined else method.verdict_summary %}
-        {% if note and (method.status != 'pass' or method.status_entries) %}
+        {% set flagged = (method.reference_checks or []) | selectattr('state', 'in', ['faulty', 'deviates', 'warning']) | list %}
+        {% if note or flagged %}
         <button type="button" class="n4c-verdict-help" data-verdict-dialog="verdict-{{ uid }}" aria-haspopup="dialog" aria-controls="verdict-{{ uid }}" aria-label="Explain the {{ badge[1] | lower }} for {{ method.name | e }}">?</button>
         <dialog class="n4c-verdict-dialog" id="verdict-{{ uid }}" aria-labelledby="verdict-title-{{ uid }}" aria-describedby="verdict-summary-{{ uid }}">
           <h2 id="verdict-title-{{ uid }}">{{ method.name | e }}</h2>
           <p class="n4c-dialog-status"><span class="n4c-badge is-{{ method.status }}"><span aria-hidden="true">{{ badge[0] }}</span> {{ badge[1] }}</span></p>
-          <p id="verdict-summary-{{ uid }}">{{ note | e }}</p>
+          <div id="verdict-summary-{{ uid }}">
+            {% if note %}<p>{{ note | e }}</p>{% endif %}
+            {% if flagged %}<ul class="n4c-dialog-refs">{% for check in flagged %}
+              <li><b>{{ check.name | e }}</b> · {{ {'faulty': 'faulty reference', 'deviates': 'reference variant', 'warning': 'open difference, secondary reference'}[check.state] }}{% if check.note and check.note != note %}: {{ check.note | e }}{% endif %}
+              {% if check.explained %}<a href="{{ pathto('divergence-register') }}#{{ check.explained[0] | e }}">Details in Reference problems</a>{% endif %}</li>
+            {% endfor %}</ul>{% endif %}
+          </div>
           <form method="dialog">
             {% if method.study %}<a href="{{ method.study.url | e }}">{{ method.study.label | e }}</a>{% endif %}
-            {% if method.status_entries %}<a href="{{ pathto('divergence-register') }}#{{ method.status_entries[0] | e }}">Reference problems</a>{% endif %}
             <a class="n4c-details-link" href="{{ details | e }}&amp;verdict={{ method.status }}">Run details</a>
             <button type="submit" class="n4c-reset" autofocus>Close</button>
           </form>
@@ -108,14 +115,18 @@
       <{{ mode_tag }} class="n4c-mode{% if score.delta_display is none %} is-empty{% endif %}"{% if score_link %} href="{{ details | e }}&amp;mode={{ key }}" data-catalog-score aria-haspopup="dialog" aria-label="{{ label }} run comparisons for {{ method.name | e }}" data-tip aria-describedby="tip-{{ key }}-{{ uid }}"{% endif %}>
         <span class="n4c-mode-label">{{ mode_icon(key) }}{{ label }}</span>
         {% set largest = (method.largest or {}).get(key) %}
-        {% if largest %}<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Largest difference</span> <b>{{ largest.display }}</b></span>
+        {% if largest and largest.flags is defined %}<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Largest difference with the agreeing references</span> <b>{{ largest.agreement_display or '—' }}</b></span>
+        <small class="n4c-mode-metric">{{ largest.comparisons }} comparison{{ 's' if largest.comparisons != 1 }}{% if not largest.agreement_display %} · no agreeing reference in this mode{% endif %}</small>
+        {% for flag in largest.flags[:2] %}<small class="n4c-flag is-{{ flag.state }}"><span aria-hidden="true">⚑</span> {{ flag.name | e }} {{ 'differs' if flag.state == 'warning' else 'deviates' }} by {{ flag.display }}{% if flag.after_preset %}; {{ flag.after_preset }} with the preset{% endif %}</small>{% endfor %}
+        {% elif largest %}<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Largest difference</span> <b>{{ largest.display }}</b></span>
         <small class="n4c-mode-metric">largest of {{ largest.comparisons }} comparison{{ 's' if largest.comparisons != 1 }}</small>
         {% else %}<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>{{ (score.relative_display or score.delta_display or '—') | e }}</b></span>
         {% if score.relative_metric or score.delta_output or score.metric %}<small class="n4c-mode-metric">{{ ([score.relative_metric, score.delta_output or (score.metric if sdk_campaign or not score.relative_metric else none)] | select | join(' · ')) | e }}</small>{% endif %}{% endif %}
       </{{ mode_tag }}>
       {% if score_link and sdk_campaign %}<span hidden id="tip-{{ key }}-{{ uid }}">
         {{ 'Native library: n4m’s compiled core compared directly with the output of each published package' if key == 'cli' else label ~ ': n4m running in the package’s own language, in the same environment' }}.
-        {% if largest %}The largest difference is {{ largest.display }} over {{ largest.comparisons }} comparison{{ 's' if largest.comparisons != 1 }}.{% endif %} Open it for every run.
+        {% if largest and largest.flags is defined %}{{ largest.comparisons }} comparison{{ 's' if largest.comparisons != 1 }}. {% if largest.agreement_display %}n4m differs from the agreeing references by at most {{ largest.agreement_display }}.{% endif %}
+        {% for flag in largest.flags %}{{ flag.name | e }} is a {{ flag.label }}: it deviates by {{ flag.display }}{% if flag.after_preset %}, and by {{ flag.after_preset }} once the n4m preset reproduces it{% endif %}; this is the package’s deviation, not an n4m error. {% endfor %}{% endif %}Open it for every run.
       </span>{% elif score_link %}<span hidden id="tip-{{ key }}-{{ uid }}">
         {{ label }} comparisons against the {{ method.headline.role if method.headline else 'archived' }} reference across {{ score.count }} fixtures.
         {% if score.metric %}Mean {{ score.metric | e }} {{ score.delta_display | e }} over {{ score.delta_samples }} comparisons.{% endif %}

@@ -420,8 +420,9 @@ def configure_site(app, docs: Path) -> None:
                 entries,
                 index,
                 methods,
-                context.get("issue_cells"),
+                context["engine"],
                 context.get("outside_pairs"),
+                context.get("method_statuses"),
             )
 
     def publish(_, exception):

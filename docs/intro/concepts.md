@@ -69,14 +69,14 @@ selections and sample partitions must match exactly.
   n4m reproduces the package rule with the corresponding settings.
 - **Pass · faulty reference** means an independent high-precision calculation
   or a verified optimum supports n4m and shows where the reference is wrong.
-- **Warning** means a numerical difference remains above the threshold for
-  the correct algorithm. In an ill-conditioned baseline fit, two equally
-  accurate solvers can still produce such a difference.
-- **Fail** means the comparison fails without the required evidence or the
-  implementation uses the wrong algorithm.
 - **Original** means there is no independent implementation of the complete
   profile. Tests check the equations or a known solution. A comparison of
   one stage alone cannot establish equivalence of the full method.
+
+The engine has two further statuses, for a difference that the evidence does not
+explain and for a failed comparison. No method has either in the current
+campaign: 191 methods pass, 9 pass with a reference variant, 16 pass with a
+faulty reference, and 59 are original.
 
 ## The same result in every language
 
@@ -88,8 +88,9 @@ The matrix lists the hosts and builds actually checked for each method.
 ## Where the results appear
 
 - The <a href="../index.html">catalogue</a> shows each method's status and its
-  largest difference with the references; the **?** button explains any
-  status other than a plain Pass.
+  largest difference with the references that agree with it; a flagged
+  reference's own deviation is shown separately, and the **?** button explains
+  each flag in one sentence.
 - The <a href="../validation.html">matrix</a> shows, for every method, one
   column per reference, then one column per language and per build.
 - The <a href="../divergence-register.html">Reference problems</a> page lists

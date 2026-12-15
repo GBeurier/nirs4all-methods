@@ -57,8 +57,8 @@ pipelines.
 
 1. [Get started](getting_started.md): install for your language and run a
    first calibration on spectra.
-2. [How we validate](concepts.md): what "Pass", "Warning" and the other
-   statuses mean, and how the comparisons are made.
+2. [How we validate](concepts.md): what "Pass", "faulty reference",
+   "reference variant" and "Original" mean, and how the comparisons are made.
 3. [Protocol](../benchmarks/protocol.md): how the validation campaign is run.
 4. [Catalogue](../methods/index.md): choose a method by analytical task and
    read its page.

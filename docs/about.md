@@ -11,7 +11,7 @@ order for a first visit.
 2. [Get started](intro/getting_started.md): install for your language and run a
    first calibration on spectra.
 3. [How we validate scientifically](intro/concepts.md): paper defaults,
-   references, agreement, package presets and the four statuses.
+   references, agreement, package presets and the method statuses.
 4. [Protocol](benchmarks/protocol.md): how the validation campaign is run.
 5. [Catalogue](methods/index.md): choose a method by analytical task and open
    its page. The <a href="index.html">campaign catalogue</a>, the

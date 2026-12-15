@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from method_status import LABELS, apply_statuses, drop_timings
+from method_status import LABELS, apply_statuses, drop_timings, mode_breakdown
 from sdk_campaign import load_companions
 
 
@@ -53,3 +53,32 @@ def test_published_records_carry_no_timing():
     drop_timings(details)
     assert details == {"m": {"rows": [{"left": {"id": "a"}}], "method": {"scores": {"cli": {"delta_display": "0"}}},
                              "fixture_settings": {"f": {"timed": True}}}}
+
+
+def _row(reference, value, mode="cli", relation="primary"):
+    return {"relation": relation, "mode": mode, "left": {"role": "native"},
+            "right": {"role": "reference", "reference_id": reference},
+            "validation": {"rule": "absolute-relative", "max_abs_diff": value}}
+
+
+def test_a_flagged_reference_deviation_is_never_shown_as_an_n4m_difference():
+    owner = dict(status="faulty", coverage_status="pass", note="The package is wrong.", explained=["e"],
+                 largest={"cli": {"value": 2.0, "comparisons": 3}})
+    refs = [
+        dict(method="m", reference_id="bad", role="primary", state="faulty", note="Bad.", comparisons=1,
+             largest=2.0, metric="values", explained=["e"], language="R"),
+        dict(method="m", reference_id="good", role="secondary", state="pass", note=None, comparisons=2,
+             largest=4e-15, metric="values", explained=[], language="Python"),
+        dict(method="m", reference_id="variant", role="secondary", state="deviates", note="Convention.",
+             comparisons=1, largest=0.5, metric="values", explained=["v"], language="Python"),
+    ]
+    problems = dict(methods={"m": owner}, references=refs,
+                    preset_proofs=[{"method": "m", "reference_id": "variant", "delta": 3e-15}])
+    cards = [{"id": "m"}]
+    apply_statuses(cards, problems)
+    rows = [_row("bad", 2.0), _row("good", 4e-15, relation="secondary"), _row("variant", 0.5, relation="secondary")]
+    mode_breakdown(cards, {"m": {"rows": rows}}, problems)
+    largest = cards[0]["largest"]["cli"]
+    assert largest["agreement"] == 4e-15
+    assert [(flag["id"], flag["display"], flag["after_preset"]) for flag in largest["flags"]] == [
+        ("bad", "2", None), ("variant", "0.5", "3e-15")]

@@ -60,7 +60,7 @@ data-name="{{ method.name | lower | e }}" data-family="{{ method.family | e }}" 
   {% endcall %}
   {% call row(prefix, 'verdict', 'Status') %}
   {{ chip('', 'All statuses', cards | length, pressed=true) }}
-  {% for key in verdict_order %}{% set count = statuses | select('equalto', key) | list | length %}{% if count or key in ('pass', 'deviates', 'faulty', 'original', 'warning', 'fail') %}{{ chip(key, verdict_labels[key], count, mark=verdict_marks[key], kind=key) }}{% endif %}{% endfor %}
+  {% for key in verdict_order %}{% set count = statuses | select('equalto', key) | list | length %}{% if count or key in ('pass', 'deviates', 'faulty', 'original') %}{{ chip(key, verdict_labels[key], count, mark=verdict_marks[key], kind=key) }}{% endif %}{% endfor %}
   {% endcall %}
   {% call row(prefix, 'reference', 'Reference') %}
   {{ chip('', 'Any reference', cards | length, pressed=true) }}
