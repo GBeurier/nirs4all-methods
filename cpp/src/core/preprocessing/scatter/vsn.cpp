@@ -228,36 +228,30 @@ n4m_status_t estimate_weights(Context& ctx,
     return N4M_OK;
 }
 
-// Cache the coefficient map for each rowwise correction. The MATLAB path
-// uses the pseudoinverse of the polynomial Gram matrix. Weighted EMSC uses
-// the SVD of the weighted design itself, avoiding squared conditioning.
+// Factor the weighted design directly. The Gram matrix squares its condition
+// number. Rescaling the polynomial coordinate preserves the fitted subspace
+// when all terms are identifiable. Keep the original monomials for a sparse
+// consensus so the minimum-norm extension to unobserved wavelengths is unchanged.
 n4m_status_t prepare_projection(VsnState& state, std::size_t width, bool emsc) {
     const auto baseline = static_cast<std::size_t>(state.q - 1);
     const auto cols = baseline + (emsc ? 1 : 0);
-    std::vector<double> design(width * cols);
-    for (std::size_t j = 0; j < width; ++j) {
-        if (emsc)
-            design[j * cols] = state.reference[j];
-        for (std::size_t h = 0; h < baseline; ++h) {
-            design[j * cols + h + (emsc ? 1 : 0)] = state.basis[j * baseline + h];
-        }
-    }
-    const auto rows = emsc ? width : cols;
+    const auto rows = width;
+    const bool rescale = !emsc &&
+        std::count_if(state.probabilities.begin(), state.probabilities.end(),
+                      [](double p) { return p > 0; }) >= static_cast<std::ptrdiff_t>(cols);
     std::vector<double> matrix(rows * cols);
-    if (emsc) {
-        for (std::size_t j = 0; j < width; ++j) {
-            for (std::size_t h = 0; h < cols; ++h) {
-                matrix[j * cols + h] = std::sqrt(state.probabilities[j]) * design[j * cols + h];
-            }
-        }
-    } else {
-        for (std::size_t i = 0; i < cols; ++i) {
-            for (std::size_t h = 0; h < cols; ++h) {
-                for (std::size_t j = 0; j < width; ++j) {
-                    matrix[i * cols + h] +=
-                        design[j * cols + i] * state.probabilities[j] * design[j * cols + h];
-                }
-            }
+    for (std::size_t j = 0; j < width; ++j) {
+        const double weight = std::sqrt(state.probabilities[j]);
+        if (emsc)
+            matrix[j * cols] = weight * state.reference[j];
+        const double x = 2.0 * static_cast<double>(j) / static_cast<double>(width - 1) - 1.0;
+        double power = 1;
+        for (std::size_t h = 0; h < baseline; ++h) {
+            double& term = state.basis[j * baseline + h];
+            if (rescale)
+                term = power;
+            matrix[j * cols + h + (emsc ? 1 : 0)] = weight * term;
+            power *= x;
         }
     }
     std::vector<double> left(matrix.size()), right(cols * cols), singular(cols);
@@ -277,8 +271,7 @@ n4m_status_t prepare_projection(VsnState& state, std::size_t width, bool emsc) {
     for (std::size_t j = 0; j < rows; ++j) {
         for (std::size_t k = 0; k < cols && singular[k] > cutoff; ++k) {
             double observation = left[j * cols + k] / singular[k];
-            if (emsc)
-                observation *= std::sqrt(state.probabilities[j]);
+            observation *= std::sqrt(state.probabilities[j]);
             for (std::size_t h = 0; h < cols; ++h) {
                 state.coefficients[j * cols + h] += right[k * cols + h] * observation;
             }
@@ -479,24 +472,9 @@ n4m_status_t transform_vsn(const VsnState& state, n4m_matrix_view_t X, n4m_matri
                 x -= mean;
         } else if (terms > 0) {
             Row coeff{};
-            if (emsc) {
-                for (std::size_t j = 0; j < width; ++j) {
-                    for (std::size_t h = 0; h < terms; ++h) {
-                        coeff[h] += row[j] * state.coefficients[j * terms + h];
-                    }
-                }
-            } else {
-                Row moment{};
-                for (std::size_t j = 0; j < width; ++j) {
-                    const double weighted_value = row[j] * state.probabilities[j];
-                    for (std::size_t h = 0; h < terms; ++h) {
-                        moment[h] += weighted_value * state.basis[j * terms + h];
-                    }
-                }
+            for (std::size_t j = 0; j < width; ++j) {
                 for (std::size_t h = 0; h < terms; ++h) {
-                    for (std::size_t k = 0; k < terms; ++k) {
-                        coeff[h] += moment[k] * state.coefficients[h * terms + k];
-                    }
+                    coeff[h] += row[j] * state.coefficients[j * terms + h];
                 }
             }
             for (std::size_t j = 0; j < width; ++j) {

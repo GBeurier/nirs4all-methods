@@ -231,3 +231,21 @@ def test_historical_correlation_witness_has_no_published_verdict():
         edge["relation"] in {"primary", "secondary"} for edge in migrated["comparisons"]
     )
     assert any(run["role"] == "native" for run in migrated["runs"])
+
+
+def test_polynomial_correction_preserves_weighted_orthogonality():
+    """A cubic trend must disappear even when unscaled moments nearly cancel."""
+    j = np.linspace(-1, 1, 65)
+    signal = np.sin(12 * j) + 3 + j - 0.3 * j**3
+    x = np.stack([signal, 1.2 * signal + 0.2 * j**2])
+    fitted = roles.VariableSortingNormalization(
+        preset="matlab", n_parameters=5, n_pairs=2, n_iterations=1, tolerance=0.001
+    ).fit(x, draws=[[1, 0], [0, 7, 18, 30, 59]] * 2)
+    np.testing.assert_array_equal(fitted.fit_result_["effective_weights"], np.ones((1, 65)))
+    basis = np.vander(j, 4)
+    residual = x - (basis @ np.linalg.lstsq(basis, x.T, rcond=None)[0]).T
+    expected = residual / residual.std(axis=1, ddof=1, keepdims=True)
+    actual = fitted.transform(x)
+    np.testing.assert_allclose(actual, expected, atol=4e-14, rtol=0)
+    restored = roles.NativeEstimator.from_n4me(fitted.to_n4me())
+    np.testing.assert_array_equal(restored.transform(x), actual)
