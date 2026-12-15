@@ -98,7 +98,31 @@ def test_core_dispatch_preserves_named_recipe_and_data(monkeypatch):
 
     public = {"request": {"method_id": "aom_pop.aom_chain_screen_refit"}, "x": [[1.0]]}
     monkeypatch.setattr(core_aom, "lower", lambda payload, environment: '{"bank": []}')
-    host, = core_aom.host_fixtures([public], {})
+    (host,) = core_aom.host_fixtures([public], {})
     assert host["recipe"] == public["request"]
     assert host["request"] == {"bank": []}
     assert host["x"] == public["x"]
+
+
+def test_strict_model_preserves_permuted_calibration_ids(monkeypatch):
+    from benchmarks.cross_binding import staged_aom_estimator as host
+
+    ids = ["c", "a", "b"]
+    request = {"fold_set": {"sample_ids": ["a", "b", "c"]}}
+    x, y = [[3], [1], [2]], [30, 10, 20]
+    observed = []
+
+    def fit(sample_ids, features, targets, recipe):
+        observed.append((sample_ids, features.tolist(), targets.tolist(), recipe))
+        return {}, None
+
+    monkeypatch.setattr(host, "fit_campaign", fit)
+    model = host.StagedCampaign(
+        request, ids, host.raw_f64le_sha256(x), host.raw_f64le_sha256(y)
+    )
+    model.fit(x, y)
+    with pytest.raises(ValueError, match="calibration rows"):
+        model.fit(x[::-1], y)
+    with pytest.raises(ValueError, match="calibration rows"):
+        model.fit(x, y[::-1])
+    assert observed == [(ids, x, y, request)]

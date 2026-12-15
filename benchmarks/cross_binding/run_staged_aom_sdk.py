@@ -17,13 +17,12 @@ from time import perf_counter
 import dag_ml
 import numpy as np
 from n4m import library_path
-from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data import SpectroDataset
 
-from benchmarks.cross_binding.core_aom import execute_staged_selection_json
 from benchmarks.cross_binding.pipeline_qualification import (
     SDK_ENGINE,
     collect,
+    raw_f64le_sha256,
     read_archive,
     run_sdk_strict,
     write_json,
@@ -35,57 +34,15 @@ from benchmarks.cross_binding.run_aom_sdk_qualification import (
     preview_entry,
 )
 from benchmarks.cross_binding.run_transform_qualification import runtime_versions
+from benchmarks.cross_binding.staged_aom_estimator import StagedCampaign, fit_campaign
 
-CONTROLLER = "qualification_staged_aom"
+CONTROLLER = f"{StagedCampaign.__module__}.{StagedCampaign.__name__}"
 
 
 def execute(ids, x, y, request, query):
     """Call the installed DAG-ML scheduler and the Methods numerical controller."""
-    from adapters.methods_staged_selection import MethodsStagedSelection
-
-    controller = MethodsStagedSelection(ids, x, y)
-    outcome = json.loads(
-        execute_staged_selection_json(json.dumps(request), controller.invoke)
-    )
-    fitted = controller.models[outcome.pop("model")["handle"]]
+    outcome, fitted = fit_campaign(ids, x, y, request)
     return outcome, fitted.predict(query)
-
-
-@register_controller
-class StagedCampaign(OperatorController):
-    """Fit the explicitly declared campaign through the SDK calibration context."""
-
-    captured = None
-
-    @classmethod
-    def matches(cls, step, operator, keyword):
-        return keyword == CONTROLLER
-
-    @classmethod
-    def use_multi_source(cls):
-        return False
-
-    def execute(self, step_info, dataset, context, runtime_context, **kwargs):
-        config = step_info.original_step[CONTROLLER]
-        fit = context.with_partition("train").selector
-        query = context.with_partition("test").selector
-        fit_ids = dataset.metadata(fit, columns=["sample_id"])["sample_id"].to_list()
-        query_ids = dataset.metadata(query, columns=["sample_id"])[
-            "sample_id"
-        ].to_list()
-        if fit_ids != config["fit_ids"] or query_ids != config["query_ids"]:
-            raise ValueError(
-                "The SDK reordered or changed calibration or query identities"
-            )
-        outcome, values = execute(
-            fit_ids,
-            np.asarray(dataset.x(fit), dtype=np.float64),
-            np.asarray(dataset.y(fit), dtype=np.float64).reshape(-1),
-            config["request"],
-            np.asarray(dataset.x(query), dtype=np.float64),
-        )
-        type(self).captured = outcome, values
-        return context, None
 
 
 def sdk_run(name, data, step):
@@ -98,12 +55,19 @@ def sdk_run(name, data, step):
         dataset.add_targets(np.asarray(values["y"], dtype=np.float32))
         dataset.add_metadata(np.asarray(values["sample_ids"])[:, None], ["sample_id"])
     dataset.set_task_type("regression")
-    config = {
-        "request": step["params"]["request"],
-        "fit_ids": data["fit"]["sample_ids"],
-        "query_ids": data["evaluate"]["sample_ids"],
-    }
-    StagedCampaign.captured = None
+    for role, partition in (("fit", "train"), ("evaluate", "test")):
+        ids = dataset.metadata({"partition": partition}, columns=["sample_id"])[
+            "sample_id"
+        ].to_list()
+        if ids != data[role]["sample_ids"]:
+            raise ValueError(f"The SDK reordered or changed {role} identities")
+    fit = data["fit"]
+    estimator = StagedCampaign(
+        step["params"]["request"],
+        fit["sample_ids"],
+        raw_f64le_sha256(fit["x"]),
+        raw_f64le_sha256(fit["y"]),
+    )
     with (
         TemporaryDirectory() as work,
         warnings.catch_warnings(record=True) as caught,
@@ -111,8 +75,8 @@ def sdk_run(name, data, step):
     ):
         warnings.simplefilter("always")
         start = perf_counter()
-        _, receipt = run_sdk_strict(
-            [{CONTROLLER: config}],
+        result, receipt = run_sdk_strict(
+            [{"model": estimator}],
             dataset,
             engine=SDK_ENGINE,
             workspace_path=work,
@@ -122,18 +86,29 @@ def sdk_run(name, data, step):
             verbose=0,
         )
         elapsed = (perf_counter() - start) * 1000
-    if (
-        any(warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught)
-        or StagedCampaign.captured is None
+    if any(
+        warning.category.__name__ == "LegacyEngineUsageWarning" for warning in caught
     ):
-        raise ValueError(
-            "nirs4all.run did not execute the declared acquisition controller"
-        )
-    return *StagedCampaign.captured, {
-        "engine_receipt": receipt,
-        "execution_engine": receipt["engine"],
-        "elapsed_ms": elapsed,
-    }
+        raise ValueError("The SDK executed the legacy engine")
+    (model,) = result._dagml_refit_artifacts
+    (test,) = [
+        row
+        for row in result.predictions.filter_predictions(load_arrays=True)
+        if row["partition"] == "test"
+    ]
+    if list(test["sample_indices"]) != list(
+        dataset.index_column("sample", {"partition": "test"})
+    ):
+        raise ValueError("The SDK reordered or changed query predictions")
+    return (
+        model["estimator"].outcome_,
+        np.asarray(test["y_pred"]).ravel(),
+        {
+            "engine_receipt": receipt,
+            "execution_engine": receipt["engine"],
+            "elapsed_ms": elapsed,
+        },
+    )
 
 
 def run_recipe(name, data, recipe):
