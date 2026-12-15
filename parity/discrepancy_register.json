@@ -6755,6 +6755,153 @@
      ]
     }
    }
+  },
+  {
+   "id": "pybaselines-asls-penalty-rounding",
+   "method_id": "preprocessing.baselines.asls",
+   "implementation_kind": "third-party",
+   "reference_id": "python-pybaselines-baseline-asls",
+   "implementation": {
+    "package": "pybaselines",
+    "language": "Python",
+    "version": "1.2.1",
+    "function": "Baseline.asls"
+   },
+   "cited_paper": "https://doi.org/10.1021/ac034173t",
+   "aspect": "Roundoff at large second-difference penalties",
+   "nature": "reference-numerical-precision",
+   "announced": false,
+   "announcement": "The Whittaker documentation describes the smoothing parameter without promising elementwise accuracy at large penalties.",
+   "paper_rule": "Use p above the baseline and 1-p otherwise.",
+   "implemented_rule": "Both solvers use the same second-difference equations and relative weight stop. Large penalties amplify rounding in both double-precision factorizations.",
+   "native_compatibility": {
+    "lam": 50000,
+    "max_iter": 50,
+    "tol": 0.001,
+    "p": 0.02
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Compare with the published conditioning budget. The absolute difference alone does not identify a package defect.",
+   "magnitude": "At lambda 50000 the maximum absolute difference is 4.2700243e-10. Against the independent solve the maxima are 9.2713881e-10 for Methods and 1.2528827e-09 for pybaselines.",
+   "reproduction": "python -m benchmarks.campaign.whittaker_precision",
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "pybaselines.whittaker._Whittaker.asls",
+     "statement": "Both solvers satisfy the reweighted normal equations to double precision. The smoothing term dominates the data weights."
+    },
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Independent band Cholesky at 50 and 80 digits agrees after binary64 rounding on every iteration for 36 rows. Reweighted normwise backward errors of both implementations are at most 6.139e-16. Final errors meet the conditioning budget.",
+     "max_abs_diff": 9.271388101694811e-10,
+     "within_budget": true,
+     "evidence": "python -m benchmarks.campaign.whittaker_precision",
+     "fixtures": [
+      "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
+      "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
+      "decbec8af6ea1fe5fe8c5c3f7eaa4bdc1848fa4af5a31286aa0a916c81fa9c8d"
+     ]
+    }
+   }
+  },
+  {
+   "id": "pybaselines-arpls-penalty-rounding",
+   "method_id": "preprocessing.baselines.arpls",
+   "implementation_kind": "third-party",
+   "reference_id": "python-pybaselines-baseline-arpls",
+   "implementation": {
+    "package": "pybaselines",
+    "language": "Python",
+    "version": "1.2.1",
+    "function": "Baseline.arpls"
+   },
+   "cited_paper": "https://doi.org/10.1039/C4AN01061B",
+   "aspect": "Roundoff at large second-difference penalties",
+   "nature": "reference-numerical-precision",
+   "announced": false,
+   "announcement": "The Whittaker documentation describes the smoothing parameter without promising elementwise accuracy at large penalties.",
+   "paper_rule": "Update weights by the logistic function of negative-residual mean and sample standard deviation.",
+   "implemented_rule": "Both solvers use the same second-difference equations and relative weight stop. Large penalties amplify rounding in both double-precision factorizations.",
+   "native_compatibility": {
+    "lam": 7000,
+    "max_iter": 50,
+    "tol": 0.001
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Compare with the published conditioning budget. The absolute difference alone does not identify a package defect.",
+   "magnitude": "At lambda 7000 the maximum absolute difference is 5.9712235e-12. Against the independent solve the maxima are 6.2431171e-12 for Methods and 6.2190253e-12 for pybaselines.",
+   "reproduction": "python -m benchmarks.campaign.whittaker_precision",
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "pybaselines.whittaker._Whittaker.arpls",
+     "statement": "Both solvers satisfy the reweighted normal equations to double precision. The smoothing term dominates the data weights."
+    },
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Independent band Cholesky at 50 and 80 digits agrees after binary64 rounding on every iteration for 36 rows. Reweighted normwise backward errors of both implementations are at most 4.87e-16. Final errors meet the conditioning budget.",
+     "max_abs_diff": 6.243117134374643e-12,
+     "within_budget": true,
+     "evidence": "python -m benchmarks.campaign.whittaker_precision",
+     "fixtures": [
+      "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
+      "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
+      "decbec8af6ea1fe5fe8c5c3f7eaa4bdc1848fa4af5a31286aa0a916c81fa9c8d"
+     ]
+    }
+   }
+  },
+  {
+   "id": "pybaselines-iasls-penalty-rounding",
+   "method_id": "preprocessing.baselines.iasls",
+   "implementation_kind": "third-party",
+   "reference_id": "python-pybaselines-baseline-iasls",
+   "implementation": {
+    "package": "pybaselines",
+    "language": "Python",
+    "version": "1.2.1",
+    "function": "Baseline.iasls"
+   },
+   "cited_paper": "https://doi.org/10.1039/C4AY00068D",
+   "aspect": "Roundoff at large second-difference penalties",
+   "nature": "reference-numerical-precision",
+   "announced": false,
+   "announcement": "The Whittaker documentation describes the smoothing parameter without promising elementwise accuracy at large penalties.",
+   "paper_rule": "Square the asymmetric weights and add the first-difference penalty on residuals to both sides of the system.",
+   "implemented_rule": "Both solvers use the same second-difference equations and relative weight stop. Large penalties amplify rounding in both double-precision factorizations.",
+   "native_compatibility": {
+    "lam": 5000,
+    "max_iter": 50,
+    "tol": 0.001,
+    "p": 0.02,
+    "lam_1": 0.0001
+   },
+   "compatibility_status": "reproducible-on-domain",
+   "compatibility_requirement": "Compare with the published conditioning budget. The absolute difference alone does not identify a package defect.",
+   "magnitude": "At lambda 5000 the maximum absolute difference is 4.7057278e-09. Against the independent solve the maxima are 3.2978573e-09 for Methods and 6.8067494e-09 for pybaselines.",
+   "reproduction": "python -m benchmarks.campaign.whittaker_precision",
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "pybaselines.whittaker._Whittaker.iasls",
+     "statement": "Both solvers satisfy the reweighted normal equations to double precision. The smoothing term dominates the data weights."
+    },
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Independent band Cholesky at 50 and 80 digits agrees after binary64 rounding on every iteration for 36 rows. Reweighted normwise backward errors of both implementations are at most 2.436e-16. Final errors meet the conditioning budget.",
+     "max_abs_diff": 3.297857320561093e-09,
+     "within_budget": true,
+     "evidence": "python -m benchmarks.campaign.whittaker_precision",
+     "fixtures": [
+      "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
+      "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
+      "decbec8af6ea1fe5fe8c5c3f7eaa4bdc1848fa4af5a31286aa0a916c81fa9c8d"
+     ]
+    }
+   }
   }
  ]
 }

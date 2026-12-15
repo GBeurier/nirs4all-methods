@@ -66,7 +66,7 @@ void n4m_pp_asls_state_free(n4m_pp_asls_state_t* state) {
 static inline double asls_penalty_main(int64_t k, int64_t n, double lam) {
     double m;
     if (k == 0 || k == n - 1)             m = 1.0;
-    else if (k == 1 || k == n - 2)        m = 5.0;
+    else if (k == 1 || k == n - 2)        m = (n == 3) ? 4.0 : 5.0;
     else                                  m = 6.0;
     return lam * m;
 }
@@ -138,7 +138,7 @@ static n4m_status_t asls_factor_weighted_into(double* N4M_ASLS_RESTRICT L,
                                                double* N4M_ASLS_RESTRICT z,
                                                int64_t n, double lam) {
     const double main_edge = lam;
-    const double main_near = 5.0 * lam;
+    const double main_near = asls_penalty_main(1, n, lam);
     const double main_mid  = 6.0 * lam;
     const double sup_edge  = -2.0 * lam;
     const double sup_mid   = -4.0 * lam;

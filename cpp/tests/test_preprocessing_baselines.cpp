@@ -82,6 +82,23 @@ void test_detrend_smoke() {
 }
 
 void test_asls_smoke() {
+    // With just one difference d = (1,-2,1), Sherman-Morrison gives
+    // y-z = W^-1 d (d^T y) / (1/lambda + d^T W^-1 d).
+    for (int steps : {0, 5}) {
+        double x[] = {1, 3, 1};
+        double result[3]{};
+        n4m_pp_asls_handle_t* short_fit = nullptr;
+        N4M_TEST_REQUIRE(n4m_transform_asls_create(&short_fit, 10, .02, steps, .001) == N4M_OK);
+        N4M_TEST_REQUIRE(n4m_transform_asls_transform(short_fit, make_rowmajor_view(x, 1, 3),
+                                                     make_rowmajor_view(result, 1, 3)) == N4M_OK);
+        n4m_transform_asls_destroy(short_fit);
+        const double edge = steps ? .98 : 1;
+        const double mid = steps ? .02 : 1;
+        const double factor = -4 / (.1 + 2 / edge + 4 / mid);
+        N4M_TEST_REQUIRE(std::abs(result[0] - factor / edge) < 1e-12);
+        N4M_TEST_REQUIRE(std::abs(result[1] + 2 * factor / mid) < 1e-12);
+        N4M_TEST_REQUIRE(std::abs(result[2] - factor / edge) < 1e-12);
+    }
     // A row of constant 1.0 should yield a baseline equal to 1.0 → detrended
     // ~ 0 (within iteration tolerance).
     double X[10] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1};

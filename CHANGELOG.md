@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.9.0] - Unreleased
+
+Correct the middle diagonal of the AsLS second-difference penalty for
+three-channel spectra in both the first and the reweighted solves. The
+middle coefficient is 4 when only one difference exists. Wider inputs
+retain their original stencil. ABI 2.30.0 is unchanged.
+
 ## [1.8.0] - Unreleased
 
 Methods 1.8.0 uses ABI 2.30.0. Package presets now own conventions that

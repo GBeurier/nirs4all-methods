@@ -773,6 +773,21 @@
     "hdbscan-generic-distance-cancellation": {
       "summary": "hdbscan computes short distances by subtracting nearly equal numbers, losing digits in outlier scores; high-precision controls confirm the native result.",
       "effect": "rounding"
+    },
+    "pybaselines-asls-penalty-rounding": {
+      "summary": "At a smoothing penalty of 50000, AsLS amplifies rounding in both solvers. Independent high-precision solves confirm the same reweighting rule.",
+      "effect": "rounding",
+      "difference": "max abs 4.27e-10 (corrected spectra)"
+    },
+    "pybaselines-arpls-penalty-rounding": {
+      "summary": "At a smoothing penalty of 7000, arPLS amplifies rounding in both solvers. Independent high-precision solves confirm the same reweighting rule.",
+      "effect": "rounding",
+      "difference": "max abs 5.971e-12 (corrected spectra)"
+    },
+    "pybaselines-iasls-penalty-rounding": {
+      "summary": "At a smoothing penalty of 5000, IAsLS amplifies rounding in both solvers. Independent high-precision solves confirm the same reweighting rule.",
+      "effect": "rounding",
+      "difference": "max abs 4.706e-09 (corrected spectra)"
     }
   }
 }
