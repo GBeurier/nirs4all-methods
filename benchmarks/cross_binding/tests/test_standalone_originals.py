@@ -117,3 +117,36 @@ def test_projection_recomputes_comparisons_from_archived_arrays(tmp_path):
     np.save(tmp_path / native["path"], np.array([[0.5], [9.0]]), allow_pickle=False)
     with pytest.raises(ValueError, match="digest"):
         projection.project(tmp_path, "r", "l")
+
+
+def test_unobserved_estimator_reuses_observed_address(monkeypatch):
+    import ctypes
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from benchmarks.cross_binding import standalone_originals_capture as capture
+
+    monkeypatch.setattr(capture, "Manifest", lambda lib: SimpleNamespace(by_index={0: "other"}))
+    monkeypatch.setattr(capture, "ESTIMATORS", {})
+    lib = Mock()
+    lib.n4m_estimator_create.return_value = lib.n4m_estimator_import_from_buffer.return_value = 0
+    capture.install(lib, {"observed"})
+    out = ctypes.byref(ctypes.c_void_p(1))
+    lib.n4m_estimator_create(None, b"observed", None, out)
+    assert capture.ESTIMATORS[1]["method_id"] == "observed"
+    lib.n4m_estimator_create(None, b"other", None, out)
+    assert not capture.ESTIMATORS
+    lib.n4m_estimator_create(None, b"observed", None, out)
+    lib.n4m_estimator_import_from_buffer(None, b"data", 4, out)
+    assert not capture.ESTIMATORS
+
+
+def test_procedure_fixture_restores_exact_missing_positions():
+    case = {"outputs": {"icc": [[0.0], [0.0]]}, "nan_masks": {"icc": [[1], [0]]}}
+    matrix = {"rows": 2, "cols": 1, "data": [np.nan, 0.0]}
+    entry = {"kind": "double_matrix", "value": matrix}
+    response = {"status": "ok", "outputs": {"result": {"icc": entry}}}
+    binding, comparison = run.evaluate_fixture(case, "procedure", response)
+    assert comparison["status"] == "pass" and np.isnan(binding["icc"][0][0])
+    for matrix["data"] in ([0.0, 0.0], [0.0, np.nan]):
+        assert run.evaluate_fixture(case, "procedure", response)[1]["status"] == "fail"

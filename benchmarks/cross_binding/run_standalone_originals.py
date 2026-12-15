@@ -438,8 +438,13 @@ def evaluate_fixture(case: dict, operation: str, response: dict) -> tuple[dict, 
             entry = native[name]
             binding[name] = expected
             if entry["kind"] == "double_matrix":
-                parts[name] = _float_compare(matrix_of(entry["value"]), np.asarray(expected, float).reshape(
-                    entry["value"]["rows"], entry["value"]["cols"]))
+                values = np.asarray(expected, float)
+                if name in case.get("nan_masks", {}):
+                    mask = np.asarray(case["nan_masks"][name], bool)
+                    values[mask] = np.nan
+                    binding[name] = values.tolist()
+                actual = matrix_of(entry["value"])
+                parts[name] = _float_compare(actual, values.reshape(actual.shape))
             elif entry["kind"] == "scalar":
                 parts[name] = _float_compare(entry["value"], expected)
             else:

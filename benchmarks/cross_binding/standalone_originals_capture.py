@@ -173,8 +173,13 @@ def install(lib, targets: set[str]) -> Callable[[], None]:
     def create(ctx, method_id, params, out):
         status = original["n4m_estimator_create"](ctx, method_id, params, out)
         name = method_id.decode() if isinstance(method_id, bytes) else str(method_id)
-        if status == 0 and name in targets:
-            ESTIMATORS[_pointer(out)] = {
+        if status != 0:
+            return status
+        # Allocators can reuse an observed handle for an unobserved estimator.
+        handle = _pointer(out)
+        ESTIMATORS.pop(handle, None)
+        if name in targets:
+            ESTIMATORS[handle] = {
                 "method_id": name,
                 "op": "fit",
                 "params": _params(lib, manifest, name, params) if params else {},
@@ -199,6 +204,7 @@ def install(lib, targets: set[str]) -> Callable[[], None]:
         status = original["n4m_estimator_import_from_buffer"](ctx, buffer, size, out)
         if status == 0:
             handle = _pointer(out)
+            ESTIMATORS.pop(handle, None)
             index, caps = ctypes.c_int32(), ctypes.c_uint64()
             lib.n4m_estimator_info(handle, ctypes.byref(index), ctypes.byref(caps))
             name = manifest.by_index.get(index.value)
