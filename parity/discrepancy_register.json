@@ -3283,54 +3283,48 @@
      "scenario": "compat-r-jico-continuum-bands-from-nirs-reflectance-40x60-seed21-k2-alpha0.0",
      "fixture_sha256": "f45b5abf236a25667db503791399e0f10459989d11122a48f0bd04fc422566b1",
      "metric": "directions",
-     "rule": "output-contract",
-     "reason": "Different declared output dimensions for directions"
+     "rule": "absolute-relative"
     },
     {
      "mode": "cli",
      "scenario": "compat-r-jico-continuum-bands-from-nirs-reflectance-40x60-seed21-k3-alpha0.0",
      "fixture_sha256": "f45b5abf236a25667db503791399e0f10459989d11122a48f0bd04fc422566b1",
      "metric": "directions",
-     "rule": "output-contract",
-     "reason": "Different declared output dimensions for directions"
+     "rule": "absolute-relative"
     },
     {
      "mode": "cli",
      "scenario": "compat-r-jico-continuum-reflectance-40x60-seed21-k2-alpha0.0",
      "fixture_sha256": "9f2887e833b6888f15206dc20db2320054d6c4096f4ff9bf189377827c86c342",
      "metric": "directions",
-     "rule": "output-contract",
-     "reason": "Different declared output dimensions for directions"
+     "rule": "absolute-relative"
     },
     {
      "mode": "cli",
      "scenario": "compat-r-jico-continuum-reflectance-40x60-seed21-k3-alpha0.0",
      "fixture_sha256": "9f2887e833b6888f15206dc20db2320054d6c4096f4ff9bf189377827c86c342",
      "metric": "directions",
-     "rule": "output-contract",
-     "reason": "Different declared output dimensions for directions"
+     "rule": "absolute-relative"
     },
     {
      "mode": "cli",
      "scenario": "compat-r-jico-continuum-spectra-45x8-seed121-k2-alpha0.0",
      "fixture_sha256": "c8ae3b684ebdb6e24cb8034acf603b28fa523d59e96db003ae294ecab05db76a",
      "metric": "directions",
-     "rule": "output-contract",
-     "reason": "Different declared output dimensions for directions"
+     "rule": "absolute-relative"
     },
     {
      "mode": "cli",
      "scenario": "compat-r-jico-continuum-spectra-45x8-seed121-k3-alpha0.0",
      "fixture_sha256": "c8ae3b684ebdb6e24cb8034acf603b28fa523d59e96db003ae294ecab05db76a",
      "metric": "directions",
-     "rule": "output-contract",
-     "reason": "Different declared output dimensions for directions"
+     "rule": "absolute-relative"
     }
    ],
    "reference_discrepancy": {
     "mechanism": {
      "source": "JICO 0.1 continuum, while (ncol(Z) < om), z = Mq/norm(Mq, \"2\")",
-     "statement": "At alpha zero, ordinary least squares exhausts the response projection after one direction. JICO still normalizes the rounding residual and returns the requested width. The resulting scores violate the orthogonality constraint. The jico_0_1 preset retains the single identified direction."
+     "statement": "At alpha zero, ordinary least squares exhausts the response projection after one direction. JICO still normalizes the rounding residual and returns the requested width. The resulting scores violate the orthogonality constraint. The jico_0_1 preset returns the requested width. Only the first direction is identifiable. Subsequent directions depend on solver rounding."
     },
     "probe_fixtures": [],
     "witness": {

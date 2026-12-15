@@ -98,6 +98,7 @@ utilities.q_residuals:
     in the moment-based approximation of the upper Q limit.
   quantitative: true
   parameters:
+    preset: The specproc preset uses the limiting Jackson approximation for absolute power below 0.001.
     n_components: Number of latent components extracted (k).
     alpha: Upper-tail probability of the fitted residual-space control limit.
   references: >-

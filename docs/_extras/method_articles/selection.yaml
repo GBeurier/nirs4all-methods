@@ -223,7 +223,7 @@ selection.ga:
     A chromosome with fewer than two variables has preset fitness 100.
   quantitative: true
   parameters:
-    preset: "plsvarsel selects the elitist binary search with mutation_fitness=parent."
+    preset: "plsvarsel retains parent fitness at endpoint crossover and returns the first widest terminal mask."
     population_size: Number of candidate feature subsets per generation.
     seed: Seed that makes random draws reproducible.
     mutation_probability: Probability controlling random edits to a candidate wavelength mask.
@@ -240,7 +240,6 @@ selection.ga:
     binary_population_size: Number of chromosomes per generation in the plsVarSel preset.
     generations: Number of scored generations in the plsVarSel preset.
     zero_to_one_ratio: Relative weight of zero versus one in initial and replacement bits.
-    mutation_fitness: Recompute after mutation by default. The plsvarsel preset can retain stale parent fitness after an endpoint crossover.
   reference_notes: >-
     Leardi's gapls.m in GNU Octave remains primary for the default. The secondary uses
     plsVarSel 0.10.0 ga_pls and genalg 0.2.1. Its stock monitor provides the population
@@ -402,6 +401,7 @@ selection.iriv:
     3. Continue until a round retains every candidate. A new round needs at least five candidate wavelengths for viable mask sampling. In the final backward check, remove a wavelength only if the resulting validation RMSE does not increase.
   quantitative: true
   parameters:
+    preset: The libpls_1_95 preset reports an impossible sampling loop if at most three active variables remain.
     n_components: Number of latent components extracted (k).
     n_folds: Number of cross-validation folds used inside the selector.
     seed: Seed that makes random draws reproducible.
@@ -478,7 +478,6 @@ selection.random_frog:
     variance_factor: Gaussian proposal standard deviation divided by the current subset size.
     subset_expansion_factor: Scale the increase in candidate size before ranking the expanded set.
     acceptance_factor: Multiplier applied to the error ratio when the proposal scores worse.
-    coefficient_order: Align by wavelength. The auswahl_0_9 preset maps coefficients by position even on unsorted subsets.
     top_k: Number of features to retain.
     n_components: Number of latent components extracted (k).
     n_iterations: Number of selection iterations or Monte-Carlo passes.

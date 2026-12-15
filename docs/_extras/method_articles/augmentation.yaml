@@ -724,6 +724,7 @@ augmentation.splines.spline_smoothing:
     satisfy the smoothing bound with $R<s$.
   quantitative: true
   parameters:
+    preset: The scipy_1_18_1 preset retries the knot search with the full workspace.
     seed: Retained for interface compatibility. The fit is deterministic and does not use the seed.
   reference_notes: |-
     Fit a cubic smoothing spline independently to each row on the channel grid and evaluate it on that same grid, following `scipy.interpolate.UnivariateSpline(x, y, k=3, s=1/p)` for $p$ channels: FITPACK `curfit` knot selection and smoothing followed by `splev`.

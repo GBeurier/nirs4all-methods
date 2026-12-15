@@ -125,8 +125,8 @@ The native comparison runs through the public Python role into libn4m. The MATLA
 [Pinned archive](https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip).
 
 Secondary `nirapi.preprocessing.VSN` 1.0.0 (MIT) has known divergences in the fitted
-model, residual scoring, inlier votes and normalization. With matching recorded draws,
-its affine weight sum is 2 versus 12, and the maximum held-out error is 9.62.
+model, residual scoring, inlier votes and normalization. The nirapi_1_0 preset reproduces its two-wavelength
+votes and population scale with recorded draws. Select nirapi_1_0_integer for integer storage.
 [Pinned source](https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/tree/19dab21d87528fd3e9da4fed2c2294d882289737).
 
 ### Sources and provenance

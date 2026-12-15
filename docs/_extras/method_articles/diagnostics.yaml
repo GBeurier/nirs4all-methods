@@ -167,6 +167,7 @@ diagnostics.energy_distance:
     null.
   quantitative: true
   parameters:
+    preset: The energy preset counts only permutation statistics strictly above the observation.
     n_permutations: Number of random group membership permutations under the equal-distribution null.
     seed: Seed that makes random draws reproducible.
   reference_notes: >-
@@ -338,14 +339,13 @@ diagnostics.hdbscan:
     min_samples: Number of neighbours used to estimate local density.
     min_cluster_size: Smallest number of spectra accepted as a cluster.
     count_self: Include the observation itself in the density count by default. Disable this to count only other rows.
-    mst_tie_order: Permutation of Prim edge indices used to order equal weights. An empty list keeps insertion order.
     preset: The hdbscan_generic preset counts other rows. Supply the runtime tie permutation separately.
   reference_notes: |-
     The result has labels (-1 for noise, clusters numbered by increasing condensed-tree node), membership strengths (scikit-learn `probabilities_`), GLOSH outlier scores in $[0,1]$, cluster persistence and the condensed tree (parent, size, label, birth and death $\lambda$, stability).
 
     Tied mutual-reachability distances can give different condensed trees. The default keeps Prim insertion order and counts the row itself.
 
-    For the generic path of `hdbscan.HDBSCAN` 0.8.44 use `preset=hdbscan_generic` with the package count. Pass the NumPy argsort permutation of the generic Prim edges in `mst_tie_order`. The owner still ranks all distinct weights.
+    For the generic path of `hdbscan.HDBSCAN` 0.8.44 use `preset=hdbscan_generic` with the package count. Pass the NumPy argsort permutation of the generic Prim edges as a single `draws` record. The owner still ranks all distinct weights.
   validation: >-
     The eight seeded cases agree, including pure noise, a continuum and duplicates. On closely spaced
     two-band spectra, cancellation in the reference distance calculation changes GLOSH by up to

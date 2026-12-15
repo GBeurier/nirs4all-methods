@@ -388,6 +388,7 @@ models.multiblock.mb_pls:
     and use the fitted centring and divisors when predicting.
   quantitative: true
   parameters:
+    preset: The multiblock_0_8_10 preset centers each query batch independently.
     n_components: Number of latent components extracted (k).
     block_weighting: Choose how width or calibration inertia determines the magnitude of each centred
       feature block.
@@ -434,6 +435,7 @@ models.multiblock.mb_pls_standardized_simpls:
     and fit SIMPLS to the centred response.
   quantitative: true
   parameters:
+    preset: The multiblock_0_8_10 preset centers and scales each query batch using its own sample statistics.
     n_components: Number of latent components extracted (k).
   reference_notes: |-
     MBAnalysis::MBPLS 2.1.1. One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE.
@@ -570,6 +572,7 @@ models.multiblock.rosa:
     The superscript distinguishes deflated blocks from the original calibration inputs.
   quantitative: true
   parameters:
+    preset: The multiblock_0_8_10 preset recycles the response means in column-major order during calibration.
     n_components: Number of latent components extracted (k).
     weight_rule: Rule for constructing a candidate component direction within each block.
   references: >-
@@ -621,6 +624,7 @@ models.multiblock.so_pls:
     in the declared block order.
   quantitative: true
   parameters:
+    preset: The multiblock_0_8_10 preset projects the pooled active blocks during prediction.
     n_components_per_block: Per-block latent-component budget (one int per block).
   reference_notes: |-
     Primary: R `multiblock::sopls` 0.8.10 on calibration fitted values.
@@ -1230,7 +1234,6 @@ models.specialized.ecr:
   parameters:
     n_components: Number of latent components extracted (k).
     alpha: Mixture of predictor variance and predictor–response association in the centred eigenproblem.
-    eigenvector_stop: Certify the dominant direction or stop on relative change alone.
     preset: The libpls_1_95 preset selects the relative-change rule.
   reference_notes: |-
     libPLS::ecr + ecrpred 1.95. Centered PLS1 with `preset=libpls_1_95`. Map n_components to A and pass alpha unchanged. The power method can stop on a subdominant eigenvector if the starting column is orthogonal to the leading direction.
@@ -1400,7 +1403,6 @@ models.transfer.di_pls:
   parameters:
     n_components: Number of latent components extracted (k).
     di_lambda: Domain-invariance penalty weight balancing covariance alignment vs response fit.
-    target_deflation: Require a nonzero score or additionally require a nonzero residual sum.
     preset: The diplslib_2_5 preset selects the sum guard.
   references: >-
     Nikzad-Langerodi, R., Zellinger, W., Lughofer, E. & Saminger-Platz, S. (2018).

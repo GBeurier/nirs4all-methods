@@ -140,6 +140,7 @@ filters.x_outlier:
     squared distances. Forest and LOF defaults estimate an upper-tail cutoff from the requested contamination.
   quantitative: true
   parameters:
+    mcd_schedule: Use the paper schedule, the partitioned MinCovDet schedule above 500 rows, or refine every supplied initial support.
     lof_neighbourhood: Include all observations at the k-distance or exactly k nearest neighbours.
     lof_n_neighbors: Number of neighbours before including ties, capped at the training size minus one.
     lof_density_offset: Nonnegative offset added to the mean reachability distance before inversion.
@@ -192,6 +193,7 @@ filters.y_outlier:
     rules compare directly with the fitted lower and upper quantiles.
   quantitative: true
   parameters:
+    preset: The feature_engine_1_9 preset refuses a zero fitted span for the selected trimming method.
     threshold: >-
       Multiplier for IQR fences or magnitude cutoff for the standardized deviation used by the selected
       rule.

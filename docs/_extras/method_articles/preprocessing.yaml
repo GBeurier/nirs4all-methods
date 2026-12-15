@@ -73,7 +73,6 @@ preprocessing.alignment.icoshift_align:
     interval_size: Nominal number of channels in one wavelength alignment region.
     tail_mode: With `align`, align all intervals. With `keep_last`, copy the final interval unchanged, including when it is full-width.
     lag_bounds: With `manual`, each aligned interval of length $L$ must satisfy $L>\mathrm{max\_shift}$. With `half_interval`, use $\lfloor L/2\rfloor$ in each direction and ignore `max_shift` for the search.
-    correlation_peak: Maximize signed correlation by default. The magnitude option scores absolute correlation on complete windows and signed correlation on a short tail.
     preset: The icoshift_octave preset selects magnitude_full_intervals for the tested Octave transforms.
   reference_notes: >-
     GNU Octave 10.3.0 can return a complex inverse FFT with tiny imaginary parts. Its maximum then
@@ -140,8 +139,6 @@ preprocessing.baselines.airpls:
     tol: Tolerance on negative-residual mass relative to the input L1 norm.
     endpoint_mode: Use a fixed edge window by default or adaptive weights at the two endpoints as in the authors' R code.
     difference_order: Difference penalty order, two by default or one for the R listing.
-    residual_mode: Use the normal equations at positive weights to preserve small residuals, or subtract the fitted baseline directly.
-    solve_policy: Check structural rank by default or use positive Cholesky pivots alone. Rounding can make a singular system appear solvable under the pivot rule.
     preset: The authors_r preset sets adaptive endpoints and defaults to order one. The authors_m preset uses direct subtraction and the Cholesky pivot rule.
     edge_fraction: Fraction of channels at each end eligible for endpoint anchoring.
     edge_weight: Fixed weight for eligible nonnegative residuals near the endpoints.
@@ -1439,8 +1436,8 @@ preprocessing.scatter.vsn:
     [Pinned archive](https://github.com/puneetmishra2/Multi-block/blob/17e04f07a6a53e0600d41ae20a5c5f446b9e3aff/Toolbox.zip).
 
     Secondary `nirapi.preprocessing.VSN` 1.0.0 (MIT) has known divergences in the fitted
-    model, residual scoring, inlier votes and normalization. With matching recorded draws,
-    its affine weight sum is 2 versus 12, and the maximum held-out error is 9.62.
+    model, residual scoring, inlier votes and normalization. The nirapi_1_0 preset reproduces its two-wavelength
+    votes and population scale with recorded draws. Select nirapi_1_0_integer for integer storage.
     [Pinned source](https://github.com/ZataZhang/API_FOR_NIR_ANALYSIS/tree/19dab21d87528fd3e9da4fed2c2294d882289737).
   validation: |-
     At the elementwise budget 1e-12 + 1e-10 times the absolute reference, the named fixtures
