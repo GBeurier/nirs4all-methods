@@ -4,7 +4,7 @@ _Namespace_: **`n4m.domain_adaptation.metrics`** · _Fully-qualified_: `n4m.doma
 
 ## API surface
 
-**C ABI (ABI 2):** [`n4m_domain_adaptation_transfer_metrics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L83) · [`n4m_domain_adaptation_transfer_metrics_compute_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L109). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_domain_adaptation_transfer_metrics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L85) · [`n4m_domain_adaptation_transfer_metrics_compute_v2`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L111). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):** `from n4m.domain_adaptation.metrics import transfer_metrics`
 
@@ -41,7 +41,7 @@ Comparing source and target representations around calibration transfer.
 
 ### Limits and validation
 
-Unpaired and constant representations yield NaN for CKA. The SDK fits a common PCA space for several distances, including centroid distance. Native fits PCA separately. Spread subsampling depends on `seed`.
+Unpaired and constant representations yield NaN for CKA. Centroid and spread use a single PCA fitted on the stacked domains. A shared origin preserves mean shifts along the retained axes. Align features first. Unequal widths yield NaN for both distances. Spread subsampling depends on `seed`. Set `compute_trust=false` in the procedure to omit trustworthiness.
 
 ### Implementation
 
@@ -56,7 +56,8 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/utilities/tr
 Declare paired rows explicitly with `paired=true`. Equal row counts and corresponding sample order are required. Linear CKA compares the centered input representations, including representations of different feature widths. A constant representation or an unpaired domain yields NaN for CKA.
 `covariance_similarity` is the n4m covariance-based comparison on separately fitted PCA score matrices and also accepts unpaired domains.
 Trustworthiness uses the standard rank penalty and requires `1 <= k_neighbors < min(n_source, n_target) / 2`. For unequal domain sizes it compares the common-length row prefixes of the separately fitted PCA scores.
-The Python SDK uses common-space PCA for several distances (including centroid distance), whereas native fits PCA independently per domain. The older SDK covariance score and spread subsampling have separate semantics. The legacy C layout keeps its original covariance value in the historical field.
+Centroid and spread use one PCA on the stacked observations, with a common mean and axes. Align features before calling. Both distances are NaN for unequal widths. Spread subsampling uses the native seed convention. The legacy C layout keeps its original covariance value in the historical field.
+Set compute_trust=false in the generic procedure to omit the neighborhood calculation and result.
 
 
 _See also_: [methods index](index.md).

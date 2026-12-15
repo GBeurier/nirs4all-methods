@@ -83,7 +83,7 @@ Compare all seeds, including both guard probes 342 and 344. Elementwise atol 1e-
 
 ### API and bindings
 
-**C ABI (ABI 2):** [`n4m_domain_adaptation_di_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L186). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_domain_adaptation_di_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L188). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 
