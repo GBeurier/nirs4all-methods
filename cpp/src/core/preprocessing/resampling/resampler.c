@@ -36,11 +36,12 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include "core/common/bspline.h"
 #include <string.h>
 
 struct n4m_pp_resampler_state_t {
     /* Configuration */
-    int32_t  method;          /* 0 linear, 1 nearest, 2 cubic */
+    int32_t  method;          /* 0 linear, 1 nearest, 2 cubic, 3 quadratic, 4 zero */
     int32_t  use_crop;
     double   crop_min;
     double   crop_max;
@@ -83,7 +84,7 @@ n4m_pp_resampler_state_t* n4m_pp_resampler_state_new(
     int32_t method,
     double crop_min, double crop_max, int use_crop,
     double fill_value, int bounds_error, int extrapolate) {
-    if (method != 0 && method != 1 && method != 2) {
+    if (method < 0 || method > 4) {
         return NULL;
     }
     if (n_target != -1) {
@@ -191,7 +192,8 @@ static n4m_status_t state_prepare(n4m_pp_resampler_state_t* state) {
     const int64_t n_eff = state->n_source;
     /* Cubic requires at least 4 source points for the not-a-knot system;
      * linear/nearest interpolation needs 2 (a crop can keep fewer). */
-    if (state->method == 2 && n_eff < 4) {
+    if ((state->method == 2 && n_eff < 4) ||
+        (state->method == 3 && (n_eff < 3 || n_eff > INT32_MAX - 3))) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     if (state->n_target != -1 && n_eff < 2) {
@@ -494,7 +496,7 @@ n4m_status_t n4m_pp_resampler_state_apply(
     /* Cubic per-row Thomas scratch, owned by this call so concurrent
      * transforms on one fitted state do not share it. */
     double* cs_buf = NULL;
-    if (state->method == 2) {
+    if (state->method == 2 || state->method == 3) {
         cs_buf = (double*)malloc(4 * (size_t)state->n_source * sizeof(double));
         if (cs_buf == NULL) {
             free(row_scratch);
@@ -517,6 +519,29 @@ n4m_status_t n4m_pp_resampler_state_apply(
             case 0:  linear_evaluate_row(state, row, dst); break;
             case 1:  nearest_evaluate_row(state, row, dst); break;
             case 2:  cubic_evaluate_row(state, row, cs_buf, dst); break;
+            case 3: {
+                double* coef = cs_buf + state->n_source + 3;
+                const int32_t n = (int32_t)state->n_source;
+                const int rc = n4m_bspline_interpolate(state->source_wl, row, n, 2, cs_buf, coef);
+                if (rc != 0) {
+                    free(row_scratch); free(cs_buf);
+                    return rc == 4 ? N4M_ERR_OUT_OF_MEMORY : N4M_ERR_NUMERICAL_FAILURE;
+                }
+                for (int64_t j = 0; j < out_cols; ++j) {
+                    dst[j] = !state->extrapolate && (state->out_of_lo[j] || state->out_of_hi[j])
+                        ? state->fill_value
+                        : n4m_bspline_deboor_eval(cs_buf, coef, n, 2, state->target_wl[j], 1);
+                }
+                break;
+            }
+            case 4:
+                for (int64_t j = 0; j < out_cols; ++j) {
+                    const int64_t last = state->n_source - 1;
+                    dst[j] = !state->extrapolate && (state->out_of_lo[j] || state->out_of_hi[j])
+                        ? state->fill_value
+                        : row[state->target_wl[j] >= state->source_wl[last] ? last : state->seg_idx[j]];
+                }
+                break;
             default: /* unreachable */ break;
         }
     }

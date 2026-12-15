@@ -23,6 +23,12 @@ PLS regression adds improved kernel algorithms 1 and 2. Kernel PLS can
 standardize responses, LW-PLS accepts an explicit localization divisor
 and robust PLS adds Huber and Tukey residual weighting.
 
+Set the OPLS predictive rank within the total component count. Flexible
+PCA supports full decomposition and unit-variance scores. Wavelength
+perturbation supports spline degrees 1 through 5. Resampling adds
+quadratic interpolation and zero-order hold (method integers 3 and 4).
+The signal type detector accepts nm, um and cm-1 coordinates.
+
 ## [1.8.0] - Unreleased
 
 Methods 1.8.0 uses ABI 2.30.0. Package presets now own conventions that

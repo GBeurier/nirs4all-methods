@@ -428,11 +428,11 @@ std::unique_ptr<Adapter> make_pls_fit_simple(const MethodSpec&) {
 
 // OPLS with the kernel's only route, NIPALS with orthogonal deflation; the
 // other settings keep the n4m_config defaults (as the R `opls_nipals` gateway
-// does). n_components is the total: one predictive plus n_components - 1
-// Y-orthogonal components.
+// does). n_components combines predictive and orthogonal ranks.
 std::unique_ptr<Adapter> make_opls(const MethodSpec&) {
     return std::make_unique<ModelFitAdapter>(
-        [](const Params&, n4m_config_t* cfg) {
+        [](const Params& p, n4m_config_t* cfg) {
+            cfg->opls_predictive = narrow(p.get_int("pls_components"));
             n4m_status_t st = n4m_config_set_algorithm(cfg, N4M_ALGO_OPLS);
             if (st == N4M_OK) st = n4m_config_set_solver(cfg, N4M_SOLVER_NIPALS);
             if (st == N4M_OK) st = n4m_config_set_deflation(cfg, N4M_DEFLATION_ORTHOGONAL);

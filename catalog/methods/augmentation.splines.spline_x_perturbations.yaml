@@ -37,7 +37,8 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "de Boor, C. (2001). A Practical Guide to Splines. Springer. https://doi.org/10.1007/978-1-4612-6333-3"
 notes: "No published implementation verified. The nirs4all 1.7.0 `Spline_X_Perturbations` operator is a secondary (unqualified). Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_augmentation_spline_x_perturbations_apply"
@@ -52,6 +53,7 @@ estimator:
       type: "int"
       default: 3
       min: 1
+      max: 5
     - name: "perturbation_density"
       type: "double"
       default: 0.05

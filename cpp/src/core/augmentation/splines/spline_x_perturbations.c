@@ -18,8 +18,7 @@ struct n4m_aug_spline_x_perturb_state_t {
 n4m_aug_spline_x_perturb_state_t* n4m_aug_spline_x_perturb_state_new(
     int32_t spline_degree, double perturbation_density,
     double perturbation_range_min, double perturbation_range_max) {
-    if (spline_degree != 3) {
-        /* Only cubic is supported in this vendored bspline. */
+    if (spline_degree < 1 || spline_degree > 5) {
         return NULL;
     }
     if (perturbation_density < 0.0 || perturbation_density > 1.0) return NULL;
@@ -73,15 +72,13 @@ n4m_status_t n4m_aug_spline_x_perturb_state_apply(
         if (out != X) memcpy(out, X, (size_t)(rows * cols) * sizeof(double));
         return N4M_OK;
     }
-    if (cols < 4) {
+    const int32_t degree = state->spline_degree;
+    if (cols <= degree) {
         if (out != X) memcpy(out, X, (size_t)(rows * cols) * sizeof(double));
         return N4M_OK;
     }
     n4m_rng_pcg64* rng = (n4m_rng_pcg64*)rng_void;
-    /* Sizing: mimic Python splrep(..., s=0, k=3), whose knot vector length is
-     * cols + 4. nearbyint follows the default half-even mode used by
-     * numpy.around. */
-    const int64_t knots_proxy = cols + 4;
+    const int64_t knots_proxy = cols + degree + 1;
     int64_t delta_size = (int64_t)nearbyint((double)knots_proxy *
                                             state->perturbation_density);
     if (delta_size < 2) delta_size = 2;
@@ -96,9 +93,9 @@ n4m_status_t n4m_aug_spline_x_perturb_state_apply(
     }
     /* Build x[i] = (double)i. */
     double* x = (double*)malloc((size_t)cols * sizeof(double));
-    double* knots = (double*)malloc((size_t)(cols + 4) * sizeof(double));
-    double* coef  = (double*)malloc((size_t)(cols + 4) * sizeof(double));
-    double* t_perturbed = (double*)malloc((size_t)(cols + 4) * sizeof(double));
+    double* knots = (double*)malloc((size_t)(knots_proxy) * sizeof(double));
+    double* coef  = (double*)malloc((size_t)(knots_proxy) * sizeof(double));
+    double* t_perturbed = (double*)malloc((size_t)(knots_proxy) * sizeof(double));
     double* delta_y = (double*)malloc((size_t)delta_size * sizeof(double));
     if (x == NULL || knots == NULL || coef == NULL || t_perturbed == NULL ||
         delta_y == NULL) {
@@ -115,18 +112,19 @@ n4m_status_t n4m_aug_spline_x_perturb_state_apply(
             delta_y[k] = uniform(rng, state->perturbation_range_min,
                                   state->perturbation_range_max);
         }
-        const int rc = n4m_bspline_build_not_a_knot_cubic(
-            x, xrow, (int32_t)cols, knots, coef);
+        const int rc = n4m_bspline_interpolate(
+            x, xrow, (int32_t)cols, degree, knots, coef);
         if (rc != 0) {
-            memcpy(orow, xrow, (size_t)cols * sizeof(double));
-            continue;
+            free(x); free(knots); free(coef); free(t_perturbed); free(delta_y);
+            free(delta_x);
+            return rc == 4 ? N4M_ERR_OUT_OF_MEMORY : N4M_ERR_NUMERICAL_FAILURE;
         }
-        for (int64_t j = 0; j < cols + 4; ++j) {
+        for (int64_t j = 0; j < knots_proxy; ++j) {
             t_perturbed[j] = knots[j] +
                 interp_linear(delta_x, delta_y, delta_size, knots[j]);
         }
         n4m_bspline_deboor_eval_array(
-            t_perturbed, coef, (int32_t)cols, /*degree=*/3,
+            t_perturbed, coef, (int32_t)cols, degree,
             x, (int32_t)cols, /*extrapolate=*/1, orow);
     }
     free(x); free(knots); free(coef); free(t_perturbed); free(delta_y);

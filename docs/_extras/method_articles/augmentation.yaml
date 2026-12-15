@@ -750,11 +750,11 @@ augmentation.splines.spline_x_perturbations:
   when_to_use: |-
     Robustness to sparse wavelength-registration errors with smooth interpolation between points.
 
-    Only `spline_degree=3` is accepted by the native constructor. Perturbed knots can become poorly ordered at excessive ranges; cubic evaluation can overshoot, and channel coordinates rather than physical wavelengths drive this API.
+    Degrees 1 through 5 are available. Rows shorter than degree plus one are copied unchanged. Perturbed knots can become poorly ordered at excessive ranges; cubic evaluation can overshoot, and channel coordinates rather than physical wavelengths drive this API.
   principle: Interpolate a wavelength perturbation field and evaluate the spectral spline using that field.
   mathematics: >-
-    Fit a not-a-knot cubic B-spline to each row. Set the number of equally spaced perturbation anchors
-    to $\max[2,\operatorname{round}((p+4)d)]$, where d is `perturbation_density`; draw an offset at each
+    Fit an interpolating B-spline of degree $k$ to each row. Set the number of equally spaced perturbation anchors
+    to $\max[2,\operatorname{round}((p+k+1)d)]$, where d is `perturbation_density`; draw an offset at each
     anchor from `perturbation_range_min` to `perturbation_range_max`, linearly interpolate those offsets
     onto the spline knot vector, perturb the knots, and evaluate the altered spline on the original channel
     grid.

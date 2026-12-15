@@ -10,6 +10,7 @@
 
 #include "core/augmentation/splines/spline_smoothing.h"
 #include "core/utilities/q_residuals.h"
+#include "core/preprocessing/resampling/axis_unit_conversion.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -1203,7 +1204,19 @@ n4m_status_t run_signal_type(n4m_context_t* ctx, const Params& params, const Fit
     n4m_signal_type_t type = N4M_SIGNAL_UNKNOWN;
     double confidence = 0.0;
     char reason[256] = {0};
-    st = n4m_transform_signal_type_detector(X, in.axis, in.n_axis,
+    const double* axis = in.axis;
+    const auto unit = static_cast<std::int32_t>(params.get_int("wavelength_unit"));
+    std::vector<double> nm;
+    if (axis && unit != core::kAxisNm) {
+        core::AxisUnitPlan plan;
+        st = core::plan_axis_unit_conversion(axis, in.n_axis, unit, core::kAxisNm, false, plan);
+        if (st != N4M_OK) return failed(ctx, params, st);
+        nm.resize(plan.axis.size());
+        for (std::size_t j = 0; j < nm.size(); ++j)
+            nm[static_cast<std::size_t>(plan.order[j])] = plan.axis[j];
+        axis = nm.data();
+    }
+    st = n4m_transform_signal_type_detector(X, axis, in.n_axis,
                                             params.get_double("confidence_threshold"), &type,
                                             &confidence, reason);
     if (st != N4M_OK) return failed(ctx, params, st);

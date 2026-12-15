@@ -62,6 +62,7 @@ typedef struct n4m_pp_flex_pca_state_t n4m_pp_flex_pca_state_t;
 n4m_pp_flex_pca_state_t* n4m_pp_flex_pca_state_new(double n_components_param);
 
 /* Release a state allocated by n4m_pp_flex_pca_state_new. NULL-safe. */
+void n4m_pp_flex_pca_configure(n4m_pp_flex_pca_state_t* state, int whiten, int full);
 void n4m_pp_flex_pca_state_free(n4m_pp_flex_pca_state_t* state);
 
 /* Returns 1 if `_fit` has been called successfully on this state, 0

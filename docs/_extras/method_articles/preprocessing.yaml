@@ -639,6 +639,8 @@ preprocessing.feature_selection.flexible_pca:
     is interpreted either as an integer count or as a target cumulative explained-variance fraction.
   quantitative: true
   parameters:
+    svd_solver: Use automatic decomposition or a full compact SVD. Whitening always uses the full decomposition.
+    whiten: Rescale scores to unit training sample variance. Requires nonzero retained singular values.
     n_components: Number of latent components extracted (k).
 
 preprocessing.feature_selection.flexible_svd:
@@ -884,7 +886,7 @@ preprocessing.resampling.resampler:
     tgt_step: Wavelength spacing of the generated target grid.
     crop_min: Lower coordinate bound used when cropping is enabled.
     axis_unit: Unit used to interpret wavelength coordinates and explicit grid settings.
-    method: Interpolation rule between observed source wavelength positions.
+    method: Linear (equivalent to slinear), nearest, cubic, quadratic or zero-order hold with the left sample at each interval.
     crop_max: Upper coordinate bound used when cropping is enabled.
     bounds_error: Reject a target outside the source range, taking precedence over the extrapolation switch.
     use_crop: Restrict the source wavelength range used by the interpolator.

@@ -387,7 +387,7 @@ n4m_multibranch_regressor(branch_kinds = c(), branch_shapes = c(), filters = 4L,
 n4m_cppls(n_components = 2L, gamma = 0.5)
 n4m_kernel(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, gram_centering = "double", solver = "simpls", scale_y = FALSE, preset = "none")
 n4m_kernel_rosipal_trejo(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, deflation = "bilateral")
-n4m_opls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
+n4m_opls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, pls_components = 1L)
 n4m_pcr(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = FALSE)
 n4m_pls_fit_simple(n_components = 2L)
 n4m_pls_regression(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, kernel_variant = "standard")
@@ -428,7 +428,7 @@ n4m_first_derivative(delta = 1.0, edge_order = 2L)
 n4m_norris_williams(segment = 5L, gap = 5L, derivative_order = 1L, delta = 1.0, formulation = "centered_gap", preset = "none")
 n4m_savitzky_golay(window_length = 5L, polyorder = 2L, deriv = 0L, delta = 1.0, mode = "mirror", cval = 0.0)
 n4m_second_derivative(delta = 1.0, edge_order = 2L)
-n4m_flexible_pca(n_components = 5.0)
+n4m_flexible_pca(n_components = 5.0, whiten = FALSE, svd_solver = "auto")
 n4m_flexible_svd(n_components = 5.0, sign_orientation = "left")
 n4m_spectral_encoding(kind = "lvse", width = 64L, rank = 4L, overlap = 0.0, standardize = TRUE, snv = FALSE, max_iter = 60L, tol = 0.001)
 n4m_epo(scale = TRUE, n_components = 1L, differences = "regression")
@@ -522,7 +522,7 @@ n4m_hotelling_t2(n_components = 5L, alpha = 0.05)
 n4m_moments()
 n4m_q_residuals(n_components = 5L, alpha = 0.05, preset = "none")
 n4m_ragged_summary(offsets = NULL, presence = c(), time_coordinates = c(), missing_policy = "reject")
-n4m_signal_type_detector(confidence_threshold = 0.7)
+n4m_signal_type_detector(confidence_threshold = 0.7, wavelength_unit = "nm")
 n4m_sweep(cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(1L, 2L, 3L, 4L, 5L), heads = "ridge", score_only = FALSE, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
 n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired = FALSE, compute_trust = TRUE)
 }
@@ -1011,6 +1011,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{stretch_hi}{Native parameter (double); defaults come from the n4m manifest.}
 \item{stretch_lo}{Native parameter (double); defaults come from the n4m manifest.}
 \item{subset_expansion_factor}{Native parameter (int); defaults come from the n4m manifest.}
+\item{svd_solver}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{tail_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{taper}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{target_unit}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -1052,12 +1053,14 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{w}{Native parameter (double); defaults come from the n4m manifest.}
 \item{water_activity_delta}{Native parameter (double); defaults come from the n4m manifest.}
 \item{wavelength_exponent}{Native parameter (double); defaults come from the n4m manifest.}
+\item{wavelength_unit}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{weight_decay}{Native parameter (double); defaults come from the n4m manifest.}
 \item{weight_power}{Native parameter (double); defaults come from the n4m manifest.}
 \item{weight_rule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{weighting}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{weights}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{white_reference}{Native parameter (double_array); defaults come from the n4m manifest.}
+\item{whiten}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{width}{Native parameter (int); defaults come from the n4m manifest.}
 \item{width_hi}{Native parameter (int); defaults come from the n4m manifest.}
 \item{width_high}{Native parameter (int); defaults come from the n4m manifest.}

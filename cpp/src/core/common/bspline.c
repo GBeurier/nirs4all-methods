@@ -338,12 +338,12 @@ static int32_t deboor_find_span(const double* t, int32_t n_coeff,
     return lo;
 }
 
-static void cubic_basis_funs(const double* t, int32_t span, double xq,
-                             double* N) {
-    double left[4];
-    double right[4];
+static void spline_basis_funs(const double* t, int32_t span, double xq,
+                              int32_t degree, double* N) {
+    double left[6];
+    double right[6];
     N[0] = 1.0;
-    for (int32_t j = 1; j <= 3; ++j) {
+    for (int32_t j = 1; j <= degree; ++j) {
         left[j] = xq - t[span + 1 - j];
         right[j] = t[span + j] - xq;
         double saved = 0.0;
@@ -436,19 +436,29 @@ static int band_lu_solve(const double* LU, int32_t n, int32_t lower,
 int n4m_bspline_build_not_a_knot_cubic(const double* x, const double* y,
                                        int32_t n, double* knots_out,
                                        double* coef_out) {
+    return n4m_bspline_interpolate(x, y, n, 3, knots_out, coef_out);
+}
+
+int n4m_bspline_interpolate(const double* x, const double* y, int32_t n,
+                            int32_t degree, double* knots_out, double* coef_out) {
     if (x == NULL || y == NULL || knots_out == NULL || coef_out == NULL) {
         return 1;
     }
-    if (n < 4) return 2;
+    if (degree < 1 || degree > 5 || n <= degree) return 2;
     for (int32_t i = 1; i < n; ++i) {
         if (!(x[i] > x[i - 1])) return 3;
     }
+    for (int32_t i = 0; i <= degree; ++i) {
+        knots_out[i] = x[0];
+        knots_out[n + i] = x[n - 1];
+    }
+    /* Odd degrees use interior data sites, even degrees use midpoints. */
+    for (int32_t i = 0; i < n - degree - 1; ++i) {
+        const int32_t j = i + degree / 2 + 1;
+        knots_out[degree + 1 + i] = degree % 2 ? x[j] : 0.5 * x[j - 1] + 0.5 * x[j];
+    }
 
-    for (int32_t i = 0; i < 4; ++i) knots_out[i] = x[0];
-    for (int32_t i = 0; i < n - 4; ++i) knots_out[4 + i] = x[2 + i];
-    for (int32_t i = 0; i < 4; ++i) knots_out[n + i] = x[n - 1];
-
-    enum { LOWER = 3, UPPER = 6 };
+    const int32_t LOWER = degree, UPPER = 2 * degree;
     const size_t width = (size_t)(LOWER + UPPER + 1);
     double* A = (double*)calloc((size_t)n * width, sizeof(double));
     double* work = (double*)malloc((size_t)n * sizeof(double));
@@ -458,11 +468,11 @@ int n4m_bspline_build_not_a_knot_cubic(const double* x, const double* y,
     }
 
     for (int32_t i = 0; i < n; ++i) {
-        const int32_t span = deboor_find_span(knots_out, n, 3, x[i]);
-        const int32_t first = span - 3;
-        double N[4] = {0.0, 0.0, 0.0, 0.0};
-        cubic_basis_funs(knots_out, span, x[i], N);
-        for (int32_t r = 0; r < 4; ++r) {
+        const int32_t span = deboor_find_span(knots_out, n, degree, x[i]);
+        const int32_t first = span - degree;
+        double N[6] = {0.0};
+        spline_basis_funs(knots_out, span, x[i], degree, N);
+        for (int32_t r = 0; r <= degree; ++r) {
             const int32_t col = first + r;
             if (col >= 0 && col < n) {
                 band_set(A, n, LOWER, UPPER, i, col, N[r]);
@@ -475,7 +485,7 @@ int n4m_bspline_build_not_a_knot_cubic(const double* x, const double* y,
         free(A); free(work);
         return 5;
     }
-    for (int32_t i = 0; i < 4; ++i) coef_out[n + i] = 0.0;
+    for (int32_t i = 0; i <= degree; ++i) coef_out[n + i] = 0.0;
     free(A); free(work);
     return 0;
 }

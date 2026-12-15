@@ -80,6 +80,10 @@ void n4m_bspline_eval_array(const double* knots, const double* coef,
  *   - coef_out  length n + 4; the first n entries are active coefficients and
  *     the final 4 entries are zero padding, matching SciPy's returned c array.
  */
+/* Degrees 1..5. Both output buffers hold n + degree + 1 entries. */
+int n4m_bspline_interpolate(const double* x, const double* y, int32_t n,
+                            int32_t degree, double* knots_out, double* coef_out);
+
 int n4m_bspline_build_not_a_knot_cubic(const double* x, const double* y,
                                        int32_t n, double* knots_out,
                                        double* coef_out);

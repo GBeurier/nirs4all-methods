@@ -34,6 +34,7 @@ N4M_CORE_STATE_IO(n4m_spectral_encoder_t)
 
 #undef N4M_CORE_STATE_IO
 
+void flexible_pca_configure(n4m_pp_flex_pca_handle_t* h, bool whiten, bool full);
 void flexible_svd_configure(n4m_pp_flex_svd_handle_t* h, bool right_sign);
 
 // Output width for an input width, from parameters the handle holds (the

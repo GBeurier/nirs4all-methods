@@ -4289,6 +4289,7 @@ class OPLS(NativeRegressor, NativeTransformer):
         "scale_x": "bool",
         "center_y": "bool",
         "scale_y": "bool",
+        "pls_components": "int",
     }
 
     def __init__(
@@ -4299,12 +4300,14 @@ class OPLS(NativeRegressor, NativeTransformer):
         scale_x=True,
         center_y=True,
         scale_y=True,
+        pls_components=1,
     ) -> None:
         self.n_components = n_components
         self.center_x = center_x
         self.scale_x = scale_x
         self.center_y = center_y
         self.scale_y = scale_y
+        self.pls_components = pls_components
 
 
 class PCR(NativeRegressor, NativeTransformer):
@@ -5557,14 +5560,26 @@ class FlexiblePCA(NativeTransformer):
     _method_id = "preprocessing.feature_selection.flexible_pca"
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "double",
+        "whiten": "bool",
+        "svd_solver": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "svd_solver": (
+            "auto",
+            "full",
+        ),
     }
 
     def __init__(
         self,
         *,
         n_components=5,
+        whiten=False,
+        svd_solver="auto",
     ) -> None:
         self.n_components = n_components
+        self.whiten = whiten
+        self.svd_solver = svd_solver
 
 
 class FlexibleSVD(NativeTransformer):
@@ -5822,6 +5837,8 @@ class Resampler(NativeTransformer):
             "linear",
             "nearest",
             "cubic",
+            "quadratic",
+            "zero",
         ),
         "axis_unit": (
             "unspecified",
@@ -8585,14 +8602,24 @@ class SignalTypeDetector(NativeProcedure):
     _method_id = "utilities.signal_type_detector"
     _param_types: ClassVar[dict[str, str]] = {
         "confidence_threshold": "double",
+        "wavelength_unit": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "wavelength_unit": (
+            "nm",
+            "um",
+            "cm-1",
+        ),
     }
 
     def __init__(
         self,
         *,
         confidence_threshold=0.7,
+        wavelength_unit="nm",
     ) -> None:
         self.confidence_threshold = confidence_threshold
+        self.wavelength_unit = wavelength_unit
 
 
 class Sweep(NativeProcedure):

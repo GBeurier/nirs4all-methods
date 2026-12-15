@@ -4636,6 +4636,8 @@ export interface OPLSParams {
     center_y?: boolean;
     /** Default true. */
     scale_y?: boolean;
+    /** Default 1. */
+    pls_components?: number;
 }
 
 /** Native `models.pls.opls` (transformer, regressor). */
@@ -4647,6 +4649,7 @@ export class OPLS extends NativeEstimator implements Regressor, Transformer {
         scale_x: "bool",
         center_y: "bool",
         scale_y: "bool",
+        pls_components: "int",
     } as const;
 
     constructor(params: OPLSParams = {}) {
@@ -6055,6 +6058,10 @@ NativeMethod.register("preprocessing.derivatives.second_derivative", SecondDeriv
 export interface FlexiblePCAParams {
     /** Default 5. */
     n_components?: number;
+    /** Default false. */
+    whiten?: boolean;
+    /** Default "auto". */
+    svd_solver?: "auto" | "full";
 }
 
 /** Native `preprocessing.feature_selection.flexible_pca` (transformer). */
@@ -6062,6 +6069,8 @@ export class FlexiblePCA extends NativeEstimator implements Transformer {
     readonly methodId = "preprocessing.feature_selection.flexible_pca";
     readonly paramTypes = {
         n_components: "double",
+        whiten: "bool",
+        svd_solver: "enum",
     } as const;
 
     constructor(params: FlexiblePCAParams = {}) {
@@ -6341,7 +6350,7 @@ export interface ResamplerParams {
     /** Default []. */
     target_wavelengths?: number[];
     /** Default "linear". */
-    method?: "linear" | "nearest" | "cubic";
+    method?: "linear" | "nearest" | "cubic" | "quadratic" | "zero";
     /** Default 0. */
     crop_min?: number;
     /** Default 0. */
@@ -9401,6 +9410,8 @@ NativeMethod.register("utilities.ragged_summary", RaggedSummary);
 export interface SignalTypeDetectorParams {
     /** Default 0.7. */
     confidence_threshold?: number;
+    /** Default "nm". */
+    wavelength_unit?: "nm" | "um" | "cm-1";
 }
 
 /** Native `utilities.signal_type_detector` (generic). */
@@ -9408,6 +9419,7 @@ export class SignalTypeDetector extends NativeProcedure implements Procedure {
     readonly methodId = "utilities.signal_type_detector";
     readonly paramTypes = {
         confidence_threshold: "double",
+        wavelength_unit: "enum",
     } as const;
 
     constructor(params: SignalTypeDetectorParams = {}) {

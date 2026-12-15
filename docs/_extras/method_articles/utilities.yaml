@@ -147,6 +147,7 @@ utilities.signal_type_detector:
     the confidence is $\max_k s_k/\sum_k s_k$. Equal positive scores
     for two candidates and zero for the rest give confidence $1/2$.
   parameters:
+    wavelength_unit: Coordinate unit of the supplied axis. Water-band locations use vacuum wavelengths in nanometres.
     confidence_threshold: Minimal confidence required to assign an inferred signal type.
 
 utilities.sweep:

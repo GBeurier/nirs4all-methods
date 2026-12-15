@@ -70,6 +70,11 @@ estimator:
       default: 0.7
       min: 0.0
       max: 1.0
+    - name: "wavelength_unit"
+      elided: true
+      type: "enum"
+      default: "nm"
+      choices: "[nm, um, cm-1]"
 fq_name: "n4m.transform.signal_conversion.signal_type_detector"
 leaf: "signal_type_detector"
 legacy_ids:

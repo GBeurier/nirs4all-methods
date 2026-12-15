@@ -793,20 +793,21 @@ models.pls.opls:
 
     Orthogonal filtering is supervised and must be fitted inside each validation fold; it does not make the final predictor nonlinear.
   principle: >-
-    Extract $k-1$ orthogonal components and then one predictive score from the filtered X.
+    With predictive rank $r$, extract $k-r$ orthogonal components and then $r$ regression components from the filtered X.
     At each orthogonal step, estimate a predictive weight on the current X, remove its direction from
     the X loading, and use the resulting orthogonal direction to deflate the block. With one response,
     the predictive weight is proportional to $X^\top y$. With multiple responses, use the leading
-    left singular direction of $X^\top Y$ and regress all response columns on the final score.
+    left singular direction of $X^\top Y$ and regress all response columns on the predictive scores.
   mathematics: >-
-    For total component count $k$, decompose the model-space predictor matrix as
+    For the default predictive rank one and total component count $k$, decompose the model-space predictor matrix as
     $X=t_p p_p^\top+T_oP_o^\top+E$, where $T_o$ contains $k-1$ orthogonal scores and $t_p$
     is the single retained predictive score. In the multiresponse fit that score represents the
     leading cross-covariance direction after filtering, while other directions may also carry
     response-associated variation.
   quantitative: true
   parameters:
-    n_components: Total count including one predictive and the remaining orthogonal components.
+    pls_components: Number of predictive components within the total count. The other components are used for orthogonal filtering.
+    n_components: Total count of predictive and orthogonal components.
     center_x: Subtract the column mean of X before fitting.
     scale_x: Standardize X columns to unit variance before fitting.
     center_y: Subtract the column mean of y before fitting.

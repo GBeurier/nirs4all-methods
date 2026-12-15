@@ -147,7 +147,7 @@ N4M_API n4m_status_t n4m_transform_resampler_create(n4m_pp_resampler_handle_t** 
         return N4M_ERR_NULL_POINTER;
     }
     *out = nullptr;
-    if (method < 0 || method > 2) {
+    if (method < 0 || method > 4) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     if (n_target != -1 && n_target < 1) {

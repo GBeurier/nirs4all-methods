@@ -3040,7 +3040,12 @@ n4m_status_t fit_opls_nipals(
             return N4M_OK;
         };
 
-    for (std::size_t orth = 0; orth + 1U < a; ++orth) {
+    if (cfg.opls_predictive < 1 || cfg.opls_predictive > cfg.n_components) {
+        ctx.set_error("OPLS predictive rank must be within the total component count");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    const auto predictive = static_cast<std::size_t>(cfg.opls_predictive);
+    for (std::size_t orth = 0; orth < a - predictive; ++orth) {
         std::vector<double> predictive_weights;
         std::vector<double> predictive_scores;
         std::vector<double> predictive_loadings;
@@ -3100,7 +3105,7 @@ n4m_status_t fit_opls_nipals(
         std::vector<double> raw_rotation;
         projection_times_vector(orth_weights, raw_rotation);
 
-        const std::size_t col = orth + 1U;
+        const std::size_t col = orth + predictive;
         for (std::size_t feature = 0; feature < p; ++feature) {
             model->weights_w[idx(feature, a, col)] = orth_weights[feature];
             model->loadings_p[idx(feature, a, col)] = orth_loadings[feature];
@@ -3123,44 +3128,60 @@ n4m_status_t fit_opls_nipals(
         }
     }
 
-    std::vector<double> predictive_weights;
-    std::vector<double> predictive_scores;
-    std::vector<double> predictive_loadings;
-    std::vector<double> predictive_y_loadings;
-    std::vector<double> predictive_y_score;
-    status = predictive_component(xk, 0U, predictive_weights, predictive_scores,
-                                  predictive_loadings, predictive_y_loadings,
-                                  predictive_y_score);
-    if (status != N4M_OK) {
-        return status;
-    }
-
-    std::vector<double> raw_predictive_rotation;
-    projection_times_vector(predictive_weights, raw_predictive_rotation);
-    const double predictive_denom = dot(predictive_loadings, predictive_weights);
-    if (std::fabs(predictive_denom) <= std::numeric_limits<double>::epsilon()) {
-        ctx.set_error("OPLS predictive denominator vanished");
-        return N4M_ERR_NUMERICAL_FAILURE;
-    }
-
-    for (std::size_t feature = 0; feature < p; ++feature) {
-        model->weights_w[idx(feature, a, 0U)] = predictive_weights[feature];
-        model->loadings_p[idx(feature, a, 0U)] = predictive_loadings[feature];
-        model->rotations_r[idx(feature, a, 0U)] = raw_predictive_rotation[feature];
-        for (std::size_t target = 0; target < q; ++target) {
-            const double coef_std =
-                raw_predictive_rotation[feature] *
-                predictive_y_loadings[target] / predictive_denom;
-            model->coefficients[idx(feature, q, target)] =
-                coef_std * model->y_scale[target] / model->x_scale[feature];
+    for (std::size_t h = 0; h < predictive; ++h) {
+        std::vector<double> predictive_weights;
+        std::vector<double> predictive_scores;
+        std::vector<double> predictive_loadings;
+        std::vector<double> predictive_y_loadings;
+        std::vector<double> predictive_y_score;
+        status = predictive_component(xk, h, predictive_weights, predictive_scores,
+                                      predictive_loadings, predictive_y_loadings,
+                                      predictive_y_score);
+        if (status != N4M_OK) {
+            return status;
         }
-    }
-    for (std::size_t target = 0; target < q; ++target) {
-        model->y_loadings_q[idx(target, a, 0U)] = predictive_y_loadings[target];
-    }
-    for (std::size_t row = 0; row < n; ++row) {
-        scores_t[idx(row, a, 0U)] = predictive_scores[row];
-        y_scores_u[idx(row, a, 0U)] = predictive_y_score[row];
+
+        std::vector<double> raw_predictive_rotation;
+        projection_times_vector(predictive_weights, raw_predictive_rotation);
+        const double predictive_denom = dot(predictive_loadings, predictive_weights);
+        if (std::fabs(predictive_denom) <= std::numeric_limits<double>::epsilon()) {
+            ctx.set_error("OPLS predictive denominator vanished");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+
+        for (std::size_t feature = 0; feature < p; ++feature) {
+            model->weights_w[idx(feature, a, h)] = predictive_weights[feature];
+            model->loadings_p[idx(feature, a, h)] = predictive_loadings[feature];
+            model->rotations_r[idx(feature, a, h)] = raw_predictive_rotation[feature];
+            for (std::size_t target = 0; target < q; ++target) {
+                const double coef_std =
+                    raw_predictive_rotation[feature] *
+                    predictive_y_loadings[target] / predictive_denom;
+                const double coefficient = coef_std * model->y_scale[target] / model->x_scale[feature];
+                if (h == 0) model->coefficients[idx(feature, q, target)] = coefficient;
+                else model->coefficients[idx(feature, q, target)] += coefficient;
+            }
+        }
+        for (std::size_t target = 0; target < q; ++target) {
+            model->y_loadings_q[idx(target, a, h)] = predictive_y_loadings[target];
+        }
+        for (std::size_t row = 0; row < n; ++row) {
+            scores_t[idx(row, a, h)] = predictive_scores[row];
+            y_scores_u[idx(row, a, h)] = predictive_y_score[row];
+        }
+        if (h + 1 == predictive) break;
+        // PLS regression deflates both blocks by the predictor score.
+        // Carry the projection forward so held-out rows need only the
+        // stored rotations, including the preceding orthogonal filter.
+        for (std::size_t i = 0; i < n; ++i) {
+            for (std::size_t j = 0; j < p; ++j)
+                xk[i * p + j] -= predictive_scores[i] * predictive_loadings[j];
+            for (std::size_t j = 0; j < q; ++j)
+                yk[i * q + j] -= predictive_scores[i] * predictive_y_loadings[j];
+        }
+        for (std::size_t i = 0; i < p; ++i)
+            for (std::size_t j = 0; j < p; ++j)
+                projection[i * p + j] -= raw_predictive_rotation[i] * predictive_loadings[j];
     }
 
     if (cfg.store_scores != 0) {

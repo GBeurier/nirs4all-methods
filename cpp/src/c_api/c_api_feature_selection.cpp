@@ -390,6 +390,10 @@ n4m_status_t kernel_save(const n4m_pp_flex_svd_handle_t* h, n4m_state_writer_t* 
     return n4m_pp_flex_svd_state_save(h->state, w);
 }
 
+void flexible_pca_configure(n4m_pp_flex_pca_handle_t* h, bool whiten, bool full) {
+    n4m_pp_flex_pca_configure(h->state, whiten, full);
+}
+
 void flexible_svd_configure(n4m_pp_flex_svd_handle_t* h, bool right_sign) {
     n4m_pp_flex_svd_state_set_right_sign(h->state, right_sign);
 }

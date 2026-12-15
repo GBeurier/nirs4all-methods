@@ -37,7 +37,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Trygg, J. and Wold, S. (2002). Orthogonal projections to latent structures (O-PLS). Journal of Chemometrics 16(3), 119-128. https://doi.org/10.1002/cem.695"
-notes: "OPLS regression through the N4MM model life cycle (n4m_model_fit) with the kernel's only route: NIPALS with orthogonal deflation. n_components is the total: one predictive plus n_components - 1 Y-orthogonal components; transform returns the predictive score first, then the orthogonal scores in extraction order. R ropls 1.34.0 is the primary for one response with one predictive and one orthogonal component. Both scaleC = center and the package default standard (unit variance for X and Y) passed on held-out rows, with maximum absolute error 9.4e-15 at atol 1e-12 + rtol 1e-10."
+notes: "OPLS regression through the N4MM model life cycle (n4m_model_fit) with the kernel's only route: NIPALS with orthogonal deflation. n_components is the total: pls_components predictive plus n_components - pls_components orthogonal components; transform returns the predictive scores first, then the orthogonal scores in extraction order. R ropls 1.34.0 is the primary for one response with one predictive and one orthogonal component. Both scaleC = center and the package default standard (unit variance for X and Y) passed on held-out rows, with maximum absolute error 9.4e-15 at atol 1e-12 + rtol 1e-10."
 c_surface:
   - "n4m_model_fit"
 estimator:
@@ -69,6 +69,11 @@ estimator:
       type: "bool"
       default: true
       recorded: true
+    - name: "pls_components"
+      elided: true
+      type: "int"
+      default: 1
+      min: 1
 fq_name: "n4m.estimators.regression.latent.opls"
 leaf: "opls"
 legacy_ids:

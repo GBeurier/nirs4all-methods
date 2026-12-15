@@ -186,3 +186,22 @@ for the window conventions.
   respectively. A vanishing median uses unit scale before the factor
   1.4826. Positive `tol` stops when the maximum absolute weight change
   is at most that value. See [Holland and Welsch (1977)](https://doi.org/10.1080/03610927708827533).
+
+### Coordinate and projection controls
+
+For `models.pls.opls`, set `n_components` to the sum of the orthogonal
+and predictive ranks and `pls_components` to the predictive rank. The
+first score columns are predictive. In the multiresponse case the
+orthogonal filter uses the leading singular direction, so a filtered
+direction need not be orthogonal to every response. No class membership
+probabilities are implied by regression on an indicator matrix.
+
+For `preprocessing.feature_selection.flexible_pca`, `whiten=true`
+multiplies retained right singular vectors by √(n−1) / σ on training
+rows and refuses singular directions at machine precision. The saved
+linear map includes this factor. `svd_solver=full` forces the compact SVD.
+
+For resampling, `zero` uses the left observation and `quadratic` uses
+interior midpoint knots. Use `linear` for first-order splines. Degree k
+wavelength perturbations use p+k+1 knots and retain the cubic default.
+See [de Boor](https://doi.org/10.1007/978-1-4612-6333-3).

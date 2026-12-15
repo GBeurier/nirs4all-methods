@@ -329,10 +329,11 @@ def test_pcr_matches_n4m_reference(data):
 
 
 def test_opls_role_surface():
-    # The generated class mirrors the manifest: five parameters, no solver.
+    # The generated class mirrors the manifest: six parameters, no solver.
     assert roles.OPLS._method_id == "models.pls.opls"
     assert set(roles.OPLS._param_types) == {
         "n_components",
+        "pls_components",
         "center_x",
         "scale_x",
         "center_y",
@@ -340,6 +341,7 @@ def test_opls_role_surface():
     }
     assert roles.OPLS().get_params() == {
         "n_components": 2,
+        "pls_components": 1,
         "center_x": True,
         "scale_x": True,
         "center_y": True,

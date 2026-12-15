@@ -1270,8 +1270,8 @@ n4m_kernel_rosipal_trejo <- function(n_components = 2L, kernel = "rbf", gamma = 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_opls <- function(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE) {
-  .n4m_estimator("models.pls.opls", c("transformer", "regressor"), list(n_components = n_components, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y))
+n4m_opls <- function(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, pls_components = 1L) {
+  .n4m_estimator("models.pls.opls", c("transformer", "regressor"), list(n_components = n_components, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, pls_components = pls_components))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1516,8 +1516,8 @@ n4m_second_derivative <- function(delta = 1.0, edge_order = 2L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_flexible_pca <- function(n_components = 5.0) {
-  .n4m_estimator("preprocessing.feature_selection.flexible_pca", c("transformer"), list(n_components = n_components))
+n4m_flexible_pca <- function(n_components = 5.0, whiten = FALSE, svd_solver = "auto") {
+  .n4m_estimator("preprocessing.feature_selection.flexible_pca", c("transformer"), list(n_components = n_components, whiten = whiten, svd_solver = svd_solver))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -2080,8 +2080,8 @@ n4m_ragged_summary <- function(offsets = NULL, presence = c(), time_coordinates 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_signal_type_detector <- function(confidence_threshold = 0.7) {
-  .n4m_estimator("utilities.signal_type_detector", c("generic"), list(confidence_threshold = confidence_threshold))
+n4m_signal_type_detector <- function(confidence_threshold = 0.7, wavelength_unit = "nm") {
+  .n4m_estimator("utilities.signal_type_detector", c("generic"), list(confidence_threshold = confidence_threshold, wavelength_unit = wavelength_unit))
 }
 
 #' @rdname n4m_estimator_role_constructors

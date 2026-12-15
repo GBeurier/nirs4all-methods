@@ -31,7 +31,8 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Jolliffe, I. T. (2002). Principal Component Analysis. Springer. https://doi.org/10.1007/b98835"
 notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_decomposition_flexible_pca_create"
@@ -52,6 +53,15 @@ estimator:
       type: "double"
       default: 5.0
       min: 0.0
+    - name: "whiten"
+      elided: true
+      type: "bool"
+      default: false
+    - name: "svd_solver"
+      elided: true
+      type: "enum"
+      default: "auto"
+      choices: "[auto, full]"
 fq_name: "n4m.decomposition.flexible_pca"
 leaf: "flexible_pca"
 legacy_ids:

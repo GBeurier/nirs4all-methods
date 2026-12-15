@@ -317,7 +317,10 @@ std::unique_ptr<Adapter> make_tr_spectral_encoding(const MethodSpec&) {
 std::unique_ptr<Adapter> make_tr_flexible_pca(const MethodSpec&) {
     return with_traits(fitted(with_core_state<n4m_pp_flex_pca_handle_t>(
         {[](n4m_pp_flex_pca_handle_t** h, const Params& p) {
-             return n4m_decomposition_flexible_pca_create(h, p.get_double("n_components"));
+             const auto st = n4m_decomposition_flexible_pca_create(h, p.get_double("n_components"));
+             if (st == N4M_OK) flexible_pca_configure(*h, p.get_bool("whiten"),
+                                                     p.get_int("svd_solver") == 1);
+             return st;
          },
          fit_on_x(n4m_decomposition_flexible_pca_fit), n4m_decomposition_flexible_pca_transform,
          n4m_decomposition_flexible_pca_destroy,

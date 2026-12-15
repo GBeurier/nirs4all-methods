@@ -30,6 +30,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <float.h>
 
 #include "core/common/svd.h"
 
@@ -37,6 +38,8 @@ struct n4m_pp_flex_pca_state_t {
     /* Constructor parameter — preserved verbatim so refits stay
      * stable across changes in the surrounding data. */
     double  n_components_param;
+    int whiten;
+    int full;
 
     /* Fitted state. */
     int      fitted;
@@ -45,6 +48,11 @@ struct n4m_pp_flex_pca_state_t {
     double*  mean;                 /* length n_features_in */
     double*  components;           /* k' x n_features_in, row-major */
 };
+
+void n4m_pp_flex_pca_configure(n4m_pp_flex_pca_state_t* state, int whiten, int full) {
+    state->whiten = whiten;
+    state->full = full || whiten;
+}
 
 static int use_truncated_svd(int64_t rows, int64_t cols,
                              int64_t k_full, int64_t k) {
@@ -74,6 +82,8 @@ n4m_pp_flex_pca_state_t* n4m_pp_flex_pca_state_new(double n_components_param) {
         return NULL;
     }
     s->n_components_param = n_components_param;
+    s->whiten = 0;
+    s->full = 0;
     s->fitted             = 0;
     s->n_features_in      = 0;
     s->n_components       = 0;
@@ -166,7 +176,7 @@ static n4m_status_t flex_pca_fit_impl(n4m_pp_flex_pca_state_t* state,
         }
     }
 
-    if (state->n_components_param >= 1.0) {
+    if (!state->full && state->n_components_param >= 1.0) {
         const int64_t k_kept =
             flex_pca_select_k(state->n_components_param, k_full, NULL);
         if (exact || use_tall_gram_svd(rows, cols, k_full, k_kept) ||
@@ -261,6 +271,18 @@ static n4m_status_t flex_pca_fit_impl(n4m_pp_flex_pca_state_t* state,
         return N4M_ERR_OUT_OF_MEMORY;
     }
     memcpy(components, Vt, (size_t)k_kept * (size_t)cols * sizeof(double));
+    if (state->whiten) {
+        const double cutoff = DBL_EPSILON * (double)(rows > cols ? rows : cols) * S[0];
+        if (!(S[k_kept - 1] > cutoff)) {
+            free(evar); free(var_ratio); free(components);
+            free(U); free(S); free(Vt); free(mean);
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        for (int64_t k = 0; k < k_kept; ++k) {
+            const double scale = sqrt((double)(rows - 1)) / S[k];
+            for (int64_t j = 0; j < cols; ++j) components[k * cols + j] *= scale;
+        }
+    }
 
     free(evar);
     free(var_ratio);
