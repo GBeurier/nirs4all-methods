@@ -32,6 +32,7 @@
 #include "core/preprocessing/scaling/row_l2_normalize.hpp"
 #include "core/preprocessing/signal_conversion/reference_conversions.hpp"
 #include "core/preprocessing/wavelets/wavelet_denoise.h"
+#include "core/estimator/core_state.hpp"
 
 namespace n4m::estimator {
 
@@ -819,11 +820,13 @@ std::unique_ptr<Adapter> make_tr_wavelet_denoise(const MethodSpec&) {
 std::unique_ptr<Adapter> make_tr_wavelet_features(const MethodSpec&) {
     return stateless<n4m_pp_wavelet_features_handle_t>(
         {[](auto** h, const Params& p) {
-             return n4m_transform_wavelet_features_create_ex(
+             const auto status = n4m_transform_wavelet_features_create_ex(
                  h, static_cast<n4m_pp_wavelet_family_t>(p.get_int("family")),
                  static_cast<n4m_pp_wavelet_boundary_t>(p.get_int("mode")),
                  i32(p.get_int("max_level")),
                  static_cast<n4m_pp_wavelet_features_entropy_t>(p.get_int("entropy")));
+             if (status == N4M_OK) wavelet_features_configure(*h, i32(p.get_int("n_coeffs_per_level")));
+             return status;
          },
          n4m_transform_wavelet_features_transform, n4m_transform_wavelet_features_destroy,
          n4m_transform_wavelet_features_output_cols});

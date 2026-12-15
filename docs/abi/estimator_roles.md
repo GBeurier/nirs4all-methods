@@ -295,3 +295,50 @@ In `reflect` mode the samples beyond each edge mirror the interior,
 with period 2(n−1). At least two samples are needed. In `symmetric`
 mode the edge itself is repeated. The selected family and boundary
 apply at every level of the multiresolution transforms.
+
+### Training references, external designs and encodings
+
+For MSC simulation, run `GroupMeans` with one group covering the training
+rows and pass its single `means` row as `ScatterSimMSC(reference=r)` for the
+whole fold. The simulation adds an intercept and the gain change times r.
+Omitting r applies the gain to each individual spectrum.
+
+EPO with `differences="design"` accepts the external matrix in the fit
+argument y. Do not supply prediction targets there. With centering enabled,
+write D and X for the centered training matrices. The row space of
+D⁺X gives the interference directions. Following the projection in
+[Roger et al.](https://doi.org/10.1016/S0169-7439(03)00051-0), remove
+the resolved directions and restore the training mean. Rank uses the
+compact SVD resolution bound at both stages. A zero-rank design or
+interference span is refused. No external measurement is needed for
+projection of new spectra.
+
+`IntegerKBinsDiscretizer(encode="onehot", return_centers=True)` emits
+dense indicators in input column order. To decode ordinal c in feature j,
+check that c is an integer from zero through
+`bin_offsets[j+1] - bin_offsets[j] - 1` and look up the row
+`bin_centers[bin_offsets[j] + c]` in the fitted result. The table survives
+N4ME import. A constant column has one representative. A single target
+column with uniform bins learns its range solely on training data.
+No artificial endpoints are assigned to unbounded, user-defined bins.
+
+`RaggedSummary` keeps the supplied statistic order inside each channel.
+The three switches for length, duration and presence control trailing
+features. The separate presence vector is always available. Bounds are
+inclusive and apply to every observation of each present sequence.
+
+### Projection choices
+
+`FlexibleSVD(algorithm="randomized")` uses subspace iteration with a seeded
+uniform sketch, up to eight extra columns and explicit `n_iter`.
+See [Halko, Martinsson and Tropp](https://doi.org/10.1137/090771806).
+Compare the resolved subspace for different random number generators.
+
+`WaveletPCA` and `WaveletSVD` accept `per_level=True` to fit the requested
+rank separately in the last approximation and each detail band, from coarse
+to fine. The rank is clipped to the smaller band dimension and training row
+count, with one fewer row for centered PCA. PCA whitening divides scores by
+the training sample standard deviation and refuses unresolved directions.
+`WaveletFeatures(n_coeffs_per_level=k)` appends k signed coefficients to
+each band's four statistics in descending absolute value, positive first
+on ties and zero padded for short bands.

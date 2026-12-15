@@ -354,7 +354,7 @@ testthat::test_that("the manifest exports conditional input requirements", {
   testthat::expect_identical(epo$inputs$y, "optional")
   testthat::expect_identical(
     epo$required_when,
-    list(list(input = "y", parameter = "differences", values = list("regression")),
+    list(list(input = "y", parameter = "differences", values = list("regression", "design")),
          list(input = "groups", parameter = "differences", values = list("groups"))))
   transfer <- manifest$methods[[match("utilities.transfer_metrics", ids)]]
   testthat::expect_length(transfer$target_domain_alignment, 2L)

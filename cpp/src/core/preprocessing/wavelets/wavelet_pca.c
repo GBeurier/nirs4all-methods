@@ -6,9 +6,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "core/common/svd.h"
+#include "band_projection.h"
 
 struct n4m_pp_wavelet_pca_state_t {
+    int32_t per_level;
+    int32_t whiten;
+
     /* Constructor parameters. */
     n4m_wavelet_family_t family;
     n4m_wavelet_mode_t   mode;
@@ -25,6 +28,11 @@ struct n4m_pp_wavelet_pca_state_t {
     double*  components;    /* k' x flat_dim, row-major */
 };
 
+void n4m_pp_wavelet_pca_configure(n4m_pp_wavelet_pca_state_t* state, int32_t per_level, int32_t whiten) {
+    state->per_level = per_level;
+    state->whiten = whiten;
+}
+
 n4m_pp_wavelet_pca_state_t* n4m_pp_wavelet_pca_state_new(
     n4m_wavelet_family_t family,
     n4m_wavelet_mode_t   mode,
@@ -35,6 +43,8 @@ n4m_pp_wavelet_pca_state_t* n4m_pp_wavelet_pca_state_new(
     n4m_pp_wavelet_pca_state_t* s =
         (n4m_pp_wavelet_pca_state_t*)malloc(sizeof(*s));
     if (s == NULL) return NULL;
+    s->per_level = 0;
+    s->whiten = 0;
     s->family             = family;
     s->mode               = mode;
     s->max_level          = max_level;
@@ -156,6 +166,25 @@ n4m_status_t n4m_pp_wavelet_pca_state_fit(
             return st;
         }
     }
+    if (state->per_level) {
+        double* projection = NULL;
+        int64_t count = 0;
+        double* center = NULL;
+        st = band_projection(F, rows, flat_dim, level + 1, coef_lengths,
+                             state->n_components_param, state->whiten, &center, &count, &projection);
+        free(F); free(coef_lengths); free(offsets);
+        if (st != N4M_OK) return st;
+        free(state->mean);
+        state->mean = center;
+        free(state->components);
+        state->components = projection;
+        state->actual_level = level;
+        state->flat_dim = flat_dim;
+        state->n_components = count;
+        state->n_features_in = cols;
+        state->fitted = 1;
+        return N4M_OK;
+    }
     free(coef_lengths);
     free(offsets);
 
@@ -222,6 +251,16 @@ n4m_status_t n4m_pp_wavelet_pca_state_fit(
         return N4M_ERR_OUT_OF_MEMORY;
     }
     memcpy(components, Vt, (size_t)k_kept * (size_t)n * sizeof(double));
+    if (state->whiten) {
+        if (!(S[k_kept - 1] > 16.0 * DBL_EPSILON * (double)(m > n ? m : n) * S[0])) {
+            free(components); free(evar); free(var_ratio);
+            free(U); free(S); free(Vt); free(mean);
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        for (int64_t a = 0; a < k_kept; ++a)
+            for (int64_t j = 0; j < n; ++j)
+                components[a * n + j] *= sqrt((double)(m - 1)) / S[a];
+    }
     free(evar); free(var_ratio);
     free(U); free(S); free(Vt);
 
@@ -342,7 +381,7 @@ n4m_status_t n4m_pp_wavelet_pca_state_load(
     int64_t k = 0;
     st = n4m_state_read_f64_array_new(r, flat_dim, &mean);
     if (st == N4M_OK) st = (n4m_state_read_i64(r, &k) && k >= 1 && k <= flat_dim &&
-                           within_request(state->n_components_param, k))
+                           within_request(state->n_components_param, state->per_level ? (k + level) / (level + 1) : k))
              ? n4m_state_read_f64_array_new(r, k * flat_dim, &components)
              : N4M_ERR_CORRUPT_BUFFER;
     if (st != N4M_OK) {

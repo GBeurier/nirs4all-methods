@@ -8,7 +8,7 @@ _Namespace_: **`n4m.estimators.regression.latent`** · _Fully-qualified_: `n4m.e
 
 **Python (verified public re-export):** `from n4m.roles import DynamicPLS`
 
-**Signature:** [`DynamicPLS(*, n_components = 2, lags = 1, scale = True, tol = 1e-12, max_iter = 1000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4242)
+**Signature:** [`DynamicPLS(*, n_components = 2, lags = 1, scale = True, tol = 1e-12, max_iter = 1000)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4245)
 
 **R (source-verified):** [`n4m_dynamic_pls(n_components = 2L, lags = 1L, scale = TRUE, tol = 1e-12, max_iter = 1000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 

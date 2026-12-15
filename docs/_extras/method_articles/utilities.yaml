@@ -126,6 +126,12 @@ utilities.ragged_summary:
     these yield four values per channel. For $p$ channels, the three
     sequence descriptors bring the width to $4p+3$.
   parameters:
+    channel_bounds: Inclusive lower and upper pairs in channel order, applied only to present rows.
+    min_observations: Minimum positive observation count per present sequence.
+    include_presence: Append the indicator to the feature matrix. The result always includes the presence vector.
+    include_duration: Append elapsed time or the index span.
+    include_length: Append the observation count after all channels.
+    statistics: Ordered subset of mean (0), population standard deviation (1), minimum (2) and maximum (3). Empty selects all four.
     missing_policy: Choose how missing values enter or are excluded from the group statistics.
     presence: Mask identifying observations eligible for each ragged group summary.
     time_coordinates: Acquisition coordinates used for time-dependent group summaries.

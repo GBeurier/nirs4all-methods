@@ -3445,3 +3445,18 @@ def test_absorbance_keeps_the_same_floored_reference_in_both_modes():
     assert direct["canonicalReferenceOperand"] == sdk["canonicalReferenceOperand"] == "reference"
     assert "canonicalReferenceOperand" not in historical
     assert all("canonicalImplementation" not in scenario["libraries"][0] for scenario in (direct, sdk))
+
+
+def test_campaign_issue_attribution_is_frozen():
+    from comparison_site import _campaign_issues
+
+    old = {"id": "a", "method_id": "m", "reference_id": "pkg"}
+    new = dict(old, id="b")
+    cell = {"register_ids": ["a"]}
+    problems = {"register": {"entries": [old]}, "discrepancies": [cell]}
+    assert _campaign_issues(problems, [old, new]) == {"a": [cell]}
+    assert _campaign_issues(problems, [new]) == {}
+    with pytest.raises(ValueError, match="differ"):
+        _campaign_issues(problems, [dict(old, reference_id="other")])
+    with pytest.raises(ValueError, match="unknown discrepancy"):
+        _campaign_issues(dict(problems, discrepancies=[{"register_ids": ["b"]}]), [old, new])

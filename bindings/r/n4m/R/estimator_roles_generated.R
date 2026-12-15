@@ -812,8 +812,8 @@ n4m_particle_size <- function(mean_size_um = 50.0, size_variation_um = 15.0, use
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_scatter_sim_msc <- function(a_low = -0.05, a_high = 0.05, b_low = 0.9, b_high = 1.1, seed = NULL) {
-  .n4m_estimator("augmentation.scattering.scatter_sim_msc", c("augmenter"), list(a_low = a_low, a_high = a_high, b_low = b_low, b_high = b_high, seed = seed))
+n4m_scatter_sim_msc <- function(a_low = -0.05, a_high = 0.05, b_low = 0.9, b_high = 1.1, seed = NULL, reference = c()) {
+  .n4m_estimator("augmentation.scattering.scatter_sim_msc", c("augmenter"), list(a_low = a_low, a_high = a_high, b_low = b_low, b_high = b_high, seed = seed, reference = reference))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1562,8 +1562,8 @@ n4m_flexible_pca <- function(n_components = 5.0, whiten = FALSE, svd_solver = "a
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_flexible_svd <- function(n_components = 5.0, sign_orientation = "left") {
-  .n4m_estimator("preprocessing.feature_selection.flexible_svd", c("transformer"), list(n_components = n_components, sign_orientation = sign_orientation))
+n4m_flexible_svd <- function(n_components = 5.0, sign_orientation = "left", algorithm = "auto", n_iter = 2L, random_state = 0L) {
+  .n4m_estimator("preprocessing.feature_selection.flexible_svd", c("transformer"), list(n_components = n_components, sign_orientation = sign_orientation, algorithm = algorithm, n_iter = n_iter, random_state = random_state))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1598,8 +1598,8 @@ n4m_crop <- function(start = NULL, end = NULL) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_kbins_discretizer <- function(n_bins = 5L, strategy = "uniform") {
-  .n4m_estimator("preprocessing.resampling.kbins_discretizer", c("transformer"), list(n_bins = n_bins, strategy = strategy))
+n4m_kbins_discretizer <- function(n_bins = 5L, strategy = "uniform", encode = "ordinal", return_centers = FALSE) {
+  .n4m_estimator("preprocessing.resampling.kbins_discretizer", c("transformer"), list(n_bins = n_bins, strategy = strategy, encode = encode, return_centers = return_centers))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1844,20 +1844,20 @@ n4m_wavelet_denoise <- function(family = "db4", mode = "periodization", level = 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_wavelet_features <- function(family = "haar", mode = "periodization", max_level = 3L, entropy = "energy") {
-  .n4m_estimator("preprocessing.wavelets.wavelet_features", c("transformer"), list(family = family, mode = mode, max_level = max_level, entropy = entropy))
+n4m_wavelet_features <- function(family = "haar", mode = "periodization", max_level = 3L, entropy = "energy", n_coeffs_per_level = 0L) {
+  .n4m_estimator("preprocessing.wavelets.wavelet_features", c("transformer"), list(family = family, mode = mode, max_level = max_level, entropy = entropy, n_coeffs_per_level = n_coeffs_per_level))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_wavelet_pca <- function(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0) {
-  .n4m_estimator("preprocessing.wavelets.wavelet_pca", c("transformer"), list(family = family, mode = mode, max_level = max_level, n_components = n_components))
+n4m_wavelet_pca <- function(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0, per_level = FALSE, whiten = FALSE) {
+  .n4m_estimator("preprocessing.wavelets.wavelet_pca", c("transformer"), list(family = family, mode = mode, max_level = max_level, n_components = n_components, per_level = per_level, whiten = whiten))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_wavelet_svd <- function(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0) {
-  .n4m_estimator("preprocessing.wavelets.wavelet_svd", c("transformer"), list(family = family, mode = mode, max_level = max_level, n_components = n_components))
+n4m_wavelet_svd <- function(family = "haar", mode = "periodization", max_level = 2L, n_components = 5.0, per_level = FALSE) {
+  .n4m_estimator("preprocessing.wavelets.wavelet_svd", c("transformer"), list(family = family, mode = mode, max_level = max_level, n_components = n_components, per_level = per_level))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -2114,8 +2114,8 @@ n4m_q_residuals <- function(n_components = 5L, alpha = 0.05, preset = "none") {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_ragged_summary <- function(offsets = NULL, presence = c(), time_coordinates = c(), missing_policy = "reject") {
-  .n4m_estimator("utilities.ragged_summary", c("generic"), list(offsets = offsets, presence = presence, time_coordinates = time_coordinates, missing_policy = missing_policy))
+n4m_ragged_summary <- function(offsets = NULL, presence = c(), time_coordinates = c(), missing_policy = "reject", statistics = c(), include_length = TRUE, include_duration = TRUE, include_presence = TRUE, min_observations = 1L, channel_bounds = c()) {
+  .n4m_estimator("utilities.ragged_summary", c("generic"), list(offsets = offsets, presence = presence, time_coordinates = time_coordinates, missing_policy = missing_policy, statistics = statistics, include_length = include_length, include_duration = include_duration, include_presence = include_presence, min_observations = min_observations, channel_bounds = channel_bounds))
 }
 
 #' @rdname n4m_estimator_role_constructors

@@ -51,13 +51,13 @@ training rows; provide the original typed label table as `class_names` to
 library(n4m)
 
 n4m_version()
-# "1.9.0+abi.2.30.0"
+# "1.9.0+abi.2.31.0"
 
 # Seeded native training-only augmentation of X (no paired Y output):
 # n4m::n4m_augmentation_apply("gaussian_noise", train_X, 0.03, seed = 42)
 
 n4m_abi_version()
-# c(2, 30, 0)
+# c(2, 31, 0)
 
 set.seed(42)
 X <- matrix(rnorm(2000), nrow = 200)

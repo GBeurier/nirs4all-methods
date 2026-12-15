@@ -42,7 +42,8 @@ bindings:
     module: "n4m.roles"
     class: "RaggedSummary"
     legacy_aliases: []
-publications: []
+publications:
+  - "Welford, B. (1962). Note on a Method for Calculating Corrected Sums of Squares and Products. https://doi.org/10.1080/00401706.1962.10490022"
 notes: "Packed ragged series summary: per-channel mean/population std/min/max, length, duration and presence. Default refuses absence; explicit zero_with_indicator emits zeros for absent sequences. No resampling or learned imputation."
 c_surface: "none"
 estimator:
@@ -65,6 +66,25 @@ estimator:
       type: "enum"
       default: "reject"
       choices: "[reject, zero_with_indicator]"
+    - name: "statistics"
+      type: "int_array"
+      default: []
+    - name: "include_length"
+      type: "bool"
+      default: true
+    - name: "include_duration"
+      type: "bool"
+      default: true
+    - name: "include_presence"
+      type: "bool"
+      default: true
+    - name: "min_observations"
+      type: "int"
+      default: 1
+      min: 1
+    - name: "channel_bounds"
+      type: "double_array"
+      default: []
 fq_name: "n4m.utilities.ragged_summary"
 leaf: "ragged_summary"
 legacy_ids:

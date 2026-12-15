@@ -74,7 +74,7 @@ estimator:
   required_inputs_when:
     - input: "y"
       parameter: "differences"
-      values: "[regression]"
+      values: "[regression, design]"
     - input: "groups"
       parameter: "differences"
       values: "[groups]"
@@ -89,7 +89,7 @@ estimator:
       elided: true
     - name: "differences"
       type: "enum"
-      choices: "[regression, groups]"
+      choices: "[regression, groups, design]"
       default: "regression"
       elided: true
 fq_name: "n4m.domain_adaptation.orthogonalization.epo"

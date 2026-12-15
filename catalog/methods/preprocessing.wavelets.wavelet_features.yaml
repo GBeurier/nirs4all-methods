@@ -73,6 +73,11 @@ estimator:
       type: "enum"
       choices: "[energy, histogram]"
       default: "energy"
+    - name: "n_coeffs_per_level"
+      elided: true
+      type: "int"
+      default: 0
+      min: 0
 fq_name: "n4m.transform.wavelet.wavelet_features"
 leaf: "wavelet_features"
 legacy_ids:

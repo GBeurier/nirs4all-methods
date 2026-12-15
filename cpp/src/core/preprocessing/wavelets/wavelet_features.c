@@ -7,11 +7,17 @@
 #include <string.h>
 
 struct n4m_pp_wavelet_features_state_t {
+    int32_t n_coeffs_per_level;
+
     n4m_wavelet_family_t              family;
     n4m_wavelet_mode_t                mode;
     int32_t                           max_level;
     n4m_pp_wavelet_features_entropy_t entropy_mode;
 };
+
+void n4m_pp_wavelet_features_configure(n4m_pp_wavelet_features_state_t* state, int32_t n_coeffs_per_level) {
+    state->n_coeffs_per_level = n_coeffs_per_level;
+}
 
 n4m_pp_wavelet_features_state_t* n4m_pp_wavelet_features_state_new(
     n4m_wavelet_family_t family,
@@ -34,6 +40,7 @@ n4m_pp_wavelet_features_state_t* n4m_pp_wavelet_features_state_new_ex(
     n4m_pp_wavelet_features_state_t* s =
         (n4m_pp_wavelet_features_state_t*)malloc(sizeof(*s));
     if (s == NULL) return NULL;
+    s->n_coeffs_per_level = 0;
     s->family       = family;
     s->mode         = mode;
     s->max_level    = max_level;
@@ -56,7 +63,7 @@ int64_t n4m_pp_wavelet_features_output_size(
     const n4m_pp_wavelet_features_state_t* state, int64_t cols) {
     const int32_t lvl =
         n4m_pp_wavelet_features_actual_level(state, cols);
-    return 4 * (int64_t)(lvl + 1);
+    return (4LL + state->n_coeffs_per_level) * (int64_t)(lvl + 1);
 }
 
 static double entropy_energy(const double* x, int64_t n, double energy) {
@@ -144,6 +151,12 @@ static void band_stats(const double* x, int64_t n,
     out_stats[3] = entropy;
 }
 
+static int decreasing_magnitude(const void* a, const void* b) {
+    const double x = *(const double*)a, y = *(const double*)b;
+    if (fabs(x) == fabs(y)) return (x < y) - (x > y);
+    return (fabs(x) < fabs(y)) - (fabs(x) > fabs(y));
+}
+
 n4m_status_t n4m_pp_wavelet_features_state_apply(
     const n4m_pp_wavelet_features_state_t* state,
     const double* X, int64_t rows, int64_t cols,
@@ -156,7 +169,7 @@ n4m_status_t n4m_pp_wavelet_features_state_apply(
     }
     const int32_t level =
         n4m_pp_wavelet_features_actual_level(state, cols);
-    const int64_t expected_cols = 4 * (int64_t)(level + 1);
+    const int64_t expected_cols = n4m_pp_wavelet_features_output_size(state, cols);
     if (out_cols != expected_cols) {
         return N4M_ERR_SHAPE_MISMATCH;
     }
@@ -200,8 +213,15 @@ n4m_status_t n4m_pp_wavelet_features_state_apply(
         }
         double* o = out + (size_t)i * (size_t)out_cols;
         for (int32_t k = 0; k <= level; ++k) {
-            band_stats(coeffs + offsets[k], coef_lengths[k],
-                       state->entropy_mode, o + 4 * k);
+            const int64_t top = state->n_coeffs_per_level;
+            double* block = o + (4 + top) * k;
+            double* band = coeffs + offsets[k];
+            const int64_t n = coef_lengths[k];
+            band_stats(band, n, state->entropy_mode, block);
+            if (top) {
+                qsort(band, (size_t)n, sizeof(double), decreasing_magnitude);
+                for (int64_t j = 0; j < top; ++j) block[4 + j] = j < n ? band[j] : 0.0;
+            }
         }
     }
     free(coeffs);

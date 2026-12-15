@@ -16,6 +16,10 @@ retain their original stencil.
 ABI 2.31.0 adds Daubechies db2 and whole-sample reflection to the public
 wavelet enums. Existing values and the exported symbol set are unchanged.
 
+Training-only references, joint external designs, ordered ragged summaries,
+seeded SVD, dense bin indicators with fitted representatives and independent
+wavelet band projections are available through the generic roles.
+
 The generic roles now accept shared perturbations, irregular drift axes,
 PCA and distance options, clustered target bins, grouped holdouts, optional
 trustworthiness, segmented detrending, SNIP window controls and intercept-only

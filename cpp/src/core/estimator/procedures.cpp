@@ -29,6 +29,7 @@
 #include "core/augmentation/drift/linear_drift.h"
 #include "core/augmentation/drift/poly_drift.h"
 #include "core/augmentation/scattering/batch_effect.h"
+#include "core/augmentation/scattering/scatter_sim_msc.h"
 #include "core/augmentation/mixup/local_mixup.h"
 #include "core/augmentation/mixup/mixup.h"
 #include "core/augmentation/noise/multiplicative_noise.h"
@@ -502,6 +503,21 @@ n4m_status_t run_augmentation_dispatch(n4m_context_t* ctx, const Params& params,
         values.push_back(positional(params, name));
     }
     return augment(ctx, params, in, out, [&](n4m_matrix_view_t X, n4m_matrix_view_t o) {
+        if (e.kind == N4M_AUG_SCATTER_SIM_MSC) {
+            const auto reference = params.get_doubles("reference");
+            if (!reference.empty()) {
+                if (static_cast<std::int64_t>(reference.size()) != X.cols)
+                    return N4M_ERR_SHAPE_MISMATCH;
+                n4m_rng_pcg64 rng{};
+                n4m_pcg64_engine_seed(&rng, seed_of(params));
+                auto* state = n4m_aug_scatter_sim_state_new(values[0], values[1], values[2], values[3]);
+                if (!state) return N4M_ERR_INVALID_ARGUMENT;
+                const auto status = n4m_aug_scatter_sim_apply_reference(state, &rng, f64(X),
+                    X.rows, X.cols, reference.data(), static_cast<double*>(o.data));
+                n4m_aug_scatter_sim_state_free(state);
+                return status;
+            }
+        }
         if (!in.axis && (e.kind == N4M_AUG_BATCH_EFFECT ||
                          int_or_zero(params, "variation_scope") == 0 ||
                          e.kind == N4M_AUG_DEAD_BAND)) {
@@ -1132,7 +1148,24 @@ n4m_status_t run_ragged_summary(n4m_context_t* ctx, const Params& params, const 
     if (presence.empty()) presence.assign(samples, 1);
     if (presence.size() != samples || (!times.empty() && times.size() != static_cast<std::size_t>(X.rows)))
         return invalid("presence/time coordinate dimensions disagree with packed rows");
-    const std::size_t width = static_cast<std::size_t>(4 * X.cols + 3);
+    auto statistics = params.get_ints("statistics");
+    if (statistics.empty()) statistics = {0, 1, 2, 3};
+    bool seen[4]{};
+    for (auto index : statistics) {
+        if (index < 0 || index >= 4 || seen[index]) return invalid("invalid or duplicate statistic");
+        seen[index] = true;
+    }
+    const auto bounds = params.get_doubles("channel_bounds");
+    if (!bounds.empty() && bounds.size() != static_cast<std::size_t>(2 * X.cols))
+        return invalid("expected one pair of bounds per channel");
+    for (std::size_t j = 0; j < bounds.size(); j += 2)
+        if (!(bounds[j] <= bounds[j + 1])) return invalid("channel bounds are reversed");
+    const auto minimum = params.get_int("min_observations");
+    const bool length = params.get_bool("include_length");
+    const bool duration = params.get_bool("include_duration");
+    const bool indicator = params.get_bool("include_presence");
+    const auto channels = static_cast<std::size_t>(X.cols) * statistics.size();
+    const std::size_t width = channels + length + duration + indicator;
     std::vector<double> features(samples * width, 0.0);
     for (std::size_t sample = 0; sample < samples; ++sample) {
         const auto start = offsets[sample], end = offsets[sample + 1];
@@ -1150,6 +1183,7 @@ n4m_status_t run_ragged_summary(n4m_context_t* ctx, const Params& params, const 
                     return invalid("time coordinates must be finite and strictly increasing within each sequence");
         }
         const auto count = end - start;
+        if (count < minimum) return invalid("sequence shorter than min_observations");
         auto* output = features.data() + sample * width;
         for (std::int64_t col = 0; col < X.cols; ++col) {
             const auto* column = static_cast<const double*>(X.data) + col * X.col_stride;
@@ -1160,6 +1194,8 @@ n4m_status_t run_ragged_summary(n4m_context_t* ctx, const Params& params, const 
                 if (row == start) lo = hi = value;
                 else { lo = std::min(lo, value); hi = std::max(hi, value); }
             }
+            if (!bounds.empty() && (lo < bounds[2 * col] || hi > bounds[2 * col + 1]))
+                return invalid("observation outside channel_bounds");
             // Welford updates in double on the channel prescaled by the exact
             // power of two 2^-e bounding max |x|: deltas stay below 2 in
             // magnitude, so no intermediate overflows for any finite input,
@@ -1173,14 +1209,16 @@ n4m_status_t run_ragged_summary(n4m_context_t* ctx, const Params& params, const 
                 mean += delta / static_cast<double>(row - start + 1);
                 m2 += delta * (value - mean);
             }
-            output[static_cast<std::size_t>(4 * col)] = std::ldexp(mean, e);
-            output[static_cast<std::size_t>(4 * col + 1)] = std::ldexp(std::sqrt(std::max(0.0, m2 / static_cast<double>(count))), e);
-            output[static_cast<std::size_t>(4 * col + 2)] = lo;
-            output[static_cast<std::size_t>(4 * col + 3)] = hi;
+            const double values[] = {std::ldexp(mean, e),
+                std::ldexp(std::sqrt(std::max(0.0, m2 / static_cast<double>(count))), e), lo, hi};
+            auto* channel = output + static_cast<std::size_t>(col) * statistics.size();
+            for (auto index : statistics) *channel++ = values[index];
         }
-        output[static_cast<std::size_t>(4 * X.cols)] = static_cast<double>(count);
-        output[static_cast<std::size_t>(4 * X.cols + 1)] = times.empty() ? static_cast<double>(count - 1) : times[static_cast<std::size_t>(end - 1)] - times[static_cast<std::size_t>(start)];
-        output[static_cast<std::size_t>(4 * X.cols + 2)] = 1.0;
+        auto* tail = output + channels;
+        if (length) *tail++ = static_cast<double>(count);
+        if (duration) *tail++ = times.empty() ? static_cast<double>(count - 1)
+            : times[static_cast<std::size_t>(end - 1)] - times[static_cast<std::size_t>(start)];
+        if (indicator) *tail = 1.0;
         for (std::size_t col = 0; col < width; ++col)
             if (!std::isfinite(output[col])) return invalid("ragged summary output exceeds finite F64 range");
     }

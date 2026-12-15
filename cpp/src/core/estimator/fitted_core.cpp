@@ -8,7 +8,11 @@
 // handles through core_state.hpp. RangeDiscretizer and FCK static learn
 // nothing: their state is the input width alone.
 
+#include <algorithm>
+#include <limits>
 #include <cmath>
+
+#include "core/common/svd.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -231,9 +235,61 @@ std::unique_ptr<Adapter> make_tr_osc(const MethodSpec&) {
 //     external_parameter at transform time leaves the projection unchanged.
 // The parameters reach the fit through the create step (one adapter per
 // estimator; create always precedes fit and load).
+// Joint external design D. The row space of D^+ X equals that of
+// diag(1/s) U^T X because the retained right singular vectors of D
+// are orthonormal. Fit EPO on that compact difference matrix.
+static n4m_status_t fit_epo_design(n4m_pp_epo_handle_t* h, n4m_matrix_view_t x,
+                                    n4m_matrix_view_t d, bool center) {
+    const auto n = x.rows, p = x.cols, q = d.cols, r = std::min(n, q);
+    if (n < 2 || d.rows != n || r == 0) return N4M_ERR_SHAPE_MISMATCH;
+    const auto* xp = static_cast<const double*>(x.data);
+    const auto* dp = static_cast<const double*>(d.data);
+    std::vector<double> design(dp, dp + n * q), mu(p, 0.0);
+    if (center) {
+        for (std::int64_t j = 0; j < q; ++j) {
+            double sum = 0.0;
+            for (std::int64_t i = 0; i < n; ++i) sum += dp[i * q + j];
+            for (std::int64_t i = 0; i < n; ++i) design[i * q + j] -= sum / static_cast<double>(n);
+        }
+        for (std::int64_t i = 0; i < n; ++i)
+            for (std::int64_t j = 0; j < p; ++j) mu[j] += xp[i * p + j];
+        for (double& value : mu) value /= static_cast<double>(n);
+    }
+    const auto rank = [](const std::vector<double>& s, std::int64_t size) {
+        const double cutoff = 16.0 * static_cast<double>(size)
+            * std::numeric_limits<double>::epsilon() * s.front();
+        return static_cast<std::int64_t>(std::count_if(s.begin(), s.end(),
+            [cutoff](double v) { return v > cutoff; }));
+    };
+    std::vector<double> u(n * r), s(r), vt(r * q);
+    auto st = n4m_svd_compact(design.data(), n, q, u.data(), s.data(), vt.data());
+    if (st != N4M_OK) return st;
+    const auto k = rank(s, std::max(n, q));
+    if (!k) return N4M_ERR_NUMERICAL_FAILURE;
+    std::vector<double> b(k * p, 0.0);
+    for (std::int64_t a = 0; a < k; ++a) {
+        for (std::int64_t i = 0; i < n; ++i)
+            for (std::int64_t j = 0; j < p; ++j)
+                b[a * p + j] += u[i * r + a] * (xp[i * p + j] - mu[j]);
+        for (std::int64_t j = 0; j < p; ++j) b[a * p + j] /= s[a];
+    }
+    const auto l = std::min(k, p);
+    u.resize(k * l);
+    s.resize(l);
+    vt.resize(l * p);
+    st = n4m_svd_compact(b.data(), k, p, u.data(), s.data(), vt.data());
+    if (st != N4M_OK) return st;
+    const auto directions = rank(s, std::max(k, p));
+    if (!directions) return N4M_ERR_NUMERICAL_FAILURE;
+    n4m_matrix_view_t difference{};
+    n4m_matrix_view_init_rowmajor(&difference, vt.data(), directions, p, N4M_DTYPE_F64);
+    return n4m_domain_adaptation_epo_fit_differences(h, x, difference, to_i32(directions));
+}
+
 std::unique_ptr<Adapter> make_tr_epo(const MethodSpec&) {
     struct EpoConfig {
-        std::int64_t differences = 0;  // 0 regression, 1 groups
+        std::int64_t differences = 0;  // regression, groups, design
+        bool center = true;
         std::int64_t n_components = 1;
     };
     auto config = std::make_shared<EpoConfig>();
@@ -241,12 +297,20 @@ std::unique_ptr<Adapter> make_tr_epo(const MethodSpec&) {
         fitted<n4m_pp_epo_handle_t>(with_core_state<n4m_pp_epo_handle_t>(
                    {[config](n4m_pp_epo_handle_t** h, const Params& p) {
                         config->differences = p.get_int("differences");
+                        config->center = p.get_bool("scale");
                         config->n_components = p.get_int("n_components");
                         return n4m_domain_adaptation_epo_create(h, p.get_bool("scale") ? 1 : 0);
                     },
                     [config](n4m_context_t* ctx, n4m_pp_epo_handle_t* h, const FitInputs& in) {
                         std::vector<double> x_storage, y_storage;
                         const n4m_matrix_view_t x = contiguous_view(*in.X, x_storage);
+                        if (config->differences == 2) {
+                            if (!in.Y || in.external_parameter || config->n_components != 1) {
+                                set_error(ctx, "EPO design requires y and determines rank automatically");
+                                return N4M_ERR_INVALID_ARGUMENT;
+                            }
+                            return fit_epo_design(h, x, contiguous_view(*in.Y, y_storage), config->center);
+                        }
                         if (config->differences == 1) {
                             if (in.groups == nullptr) {
                                 set_error_named(ctx, "differences=groups needs the fit input",
@@ -335,7 +399,10 @@ std::unique_ptr<Adapter> make_tr_flexible_svd(const MethodSpec&) {
         {[](n4m_pp_flex_svd_handle_t** h, const Params& p) {
              const auto status =
                  n4m_decomposition_flexible_svd_create(h, p.get_double("n_components"));
-             if (status == N4M_OK) flexible_svd_configure(*h, p.get_int("sign_orientation") == 1);
+             if (status == N4M_OK)
+                 flexible_svd_configure(*h, p.get_int("sign_orientation") == 1,
+                     to_i32(p.get_int("algorithm")), p.get_int("n_iter"),
+                     static_cast<std::uint64_t>(p.get_int("random_state")));
              return status;
          },
          fit_on_x(n4m_decomposition_flexible_svd_fit), n4m_decomposition_flexible_svd_transform,
@@ -349,10 +416,12 @@ std::unique_ptr<Adapter> make_tr_flexible_svd(const MethodSpec&) {
 std::unique_ptr<Adapter> make_tr_wavelet_pca(const MethodSpec&) {
     return with_traits(fitted(with_core_state<n4m_pp_wavelet_pca_handle_t>(
         {[](n4m_pp_wavelet_pca_handle_t** h, const Params& p) {
-             return n4m_transform_wavelet_pca_create(
+             const auto status = n4m_transform_wavelet_pca_create(
                  h, static_cast<n4m_pp_wavelet_family_t>(p.get_int("family")),
                  static_cast<n4m_pp_wavelet_boundary_t>(p.get_int("mode")),
                  to_i32(p.get_int("max_level")), p.get_double("n_components"));
+             if (status == N4M_OK) wavelet_pca_configure(*h, p.get_bool("per_level"), p.get_bool("whiten"));
+             return status;
          },
          fit_on_x(n4m_transform_wavelet_pca_fit), n4m_transform_wavelet_pca_transform,
          n4m_transform_wavelet_pca_destroy,
@@ -365,10 +434,12 @@ std::unique_ptr<Adapter> make_tr_wavelet_pca(const MethodSpec&) {
 std::unique_ptr<Adapter> make_tr_wavelet_svd(const MethodSpec&) {
     return with_traits(fitted(with_core_state<n4m_pp_wavelet_svd_handle_t>(
         {[](n4m_pp_wavelet_svd_handle_t** h, const Params& p) {
-             return n4m_transform_wavelet_svd_create(
+             const auto status = n4m_transform_wavelet_svd_create(
                  h, static_cast<n4m_pp_wavelet_family_t>(p.get_int("family")),
                  static_cast<n4m_pp_wavelet_boundary_t>(p.get_int("mode")),
                  to_i32(p.get_int("max_level")), p.get_double("n_components"));
+             if (status == N4M_OK) wavelet_svd_configure(*h, p.get_bool("per_level"));
+             return status;
          },
          fit_on_x(n4m_transform_wavelet_svd_fit), n4m_transform_wavelet_svd_transform,
          n4m_transform_wavelet_svd_destroy,
@@ -381,18 +452,69 @@ std::unique_ptr<Adapter> make_tr_wavelet_svd(const MethodSpec&) {
 // ---- discretizers and resampling ------------------------------------------
 
 std::unique_ptr<Adapter> make_tr_kbins_discretizer(const MethodSpec&) {
-    return fitted(with_core_state<n4m_pp_kbins_disc_handle_t>(
-        {[](n4m_pp_kbins_disc_handle_t** h, const Params& p) {
+    using H = n4m_pp_kbins_disc_handle_t;
+    auto onehot = std::make_shared<bool>(false);
+    FittedResult<H> representatives = [](const H* h, const Params& params) -> n4m_method_result_t* {
+        if (!params.get_bool("return_centers")) return nullptr;
+        std::vector<std::int64_t> offsets{0};
+        std::vector<double> centers;
+        std::int32_t count = 0;
+        for (std::int64_t j = 0; ; ++j) {
+            const auto* edges = kbins_edges(h, j, &count);
+            if (!edges) break;
+            if (count == 1) centers.push_back(edges[0]);
+            for (std::int32_t i = 1; i < count; ++i)
+                centers.push_back(0.5 * edges[i - 1] + 0.5 * edges[i]);
+            offsets.push_back(static_cast<std::int64_t>(centers.size()));
+        }
+        auto result = std::make_unique<n4m_method_result_s>();
+        result->set_double_matrix("bin_centers", std::move(centers), offsets.back(), 1);
+        result->set_int64_vector("bin_offsets", std::move(offsets));
+        return result.release();
+    };
+    return fitted<H>(with_core_state<H>(
+        {[onehot](H** h, const Params& p) {
+             *onehot = p.get_int("encode") == 1;
              return n4m_transform_kbins_discretizer_create(h, to_i32(p.get_int("n_bins")),
                                                            to_i32(p.get_int("strategy")));
          },
          fit_on_x(n4m_transform_kbins_discretizer_fit),
-         [](const n4m_pp_kbins_disc_handle_t* h, n4m_matrix_view_t X, n4m_matrix_view_t out) {
-             return int32_codes(out, [&](n4m_matrix_view_t codes) {
-                 return n4m_transform_kbins_discretizer_transform(h, X, codes);
-             });
+         [onehot](const H* h, n4m_matrix_view_t X, n4m_matrix_view_t out) {
+             if (!*onehot) {
+                 return int32_codes(out, [&](n4m_matrix_view_t codes) {
+                     return n4m_transform_kbins_discretizer_transform(h, X, codes);
+                 });
+             }
+             std::vector<std::int32_t> codes(X.rows * X.cols);
+             n4m_matrix_view_t view{};
+             n4m_matrix_view_init_rowmajor(&view, codes.data(), X.rows, X.cols, N4M_DTYPE_I32);
+             const auto st = n4m_transform_kbins_discretizer_transform(h, X, view);
+             if (st != N4M_OK) return st;
+             auto* values = static_cast<double*>(out.data);
+             std::fill_n(values, out.rows * out.cols, 0.0);
+             std::int64_t offset = 0;
+             for (std::int64_t j = 0; j < X.cols; ++j) {
+                 for (std::int64_t i = 0; i < X.rows; ++i)
+                     values[i * out.cols + offset + codes[i * X.cols + j]] = 1.0;
+                 std::int32_t count = 0;
+                 kbins_edges(h, j, &count);
+                 offset += std::max(1, count - 1);
+             }
+             return N4M_OK;
          },
-         n4m_transform_kbins_discretizer_destroy, {}, {}, {}}));
+         n4m_transform_kbins_discretizer_destroy,
+         [onehot](const H* h, std::int64_t cols, std::int64_t* out) {
+             *out = cols;
+             if (*onehot) {
+                 *out = 0;
+                 for (std::int64_t j = 0; j < cols; ++j) {
+                     std::int32_t count = 0;
+                     if (!kbins_edges(h, j, &count)) return N4M_ERR_SHAPE_MISMATCH;
+                     *out += std::max(1, count - 1);
+                 }
+             }
+             return N4M_OK;
+         }, {}, {}}), std::move(representatives));
 }
 
 std::unique_ptr<Adapter> make_tr_range_discretizer(const MethodSpec&) {

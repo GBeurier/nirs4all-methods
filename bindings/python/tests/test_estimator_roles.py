@@ -1435,10 +1435,10 @@ def test_public_class_lookup_token_and_tags():
 
 
 def test_conditional_input_requirements_from_the_manifest():
-    """EPO's y is optional in the manifest and required in regression mode."""
+    """EPO's y is optional in the manifest and required for regression and design."""
     from sklearn.utils import get_tags
 
-    rule = {"input": "y", "parameter": "differences", "values": ("regression",)}
+    rule = {"input": "y", "parameter": "differences", "values": ("regression", "design")}
     group_rule = {"input": "groups", "parameter": "differences", "values": ("groups",)}
     assert roles.input_conditions("preprocessing.orthogonalization.epo") == [rule, group_rule]
     assert roles.input_conditions("preprocessing.scatter.snv") == []
@@ -1456,6 +1456,7 @@ def test_conditional_input_requirements_from_the_manifest():
     assert roles.EPO.input_requirements()["y"] == "optional"
     assert roles.EPO().fit_input_requirements()["y"] == "required"
     assert roles.EPO(differences="regression").fit_input_requirements()["y"] == "required"
+    assert roles.EPO(differences="design").fit_input_requirements()["y"] == "required"
     assert roles.EPO(differences="groups").fit_input_requirements()["y"] == "optional"
     assert get_tags(roles.EPO()).target_tags.required
     assert not get_tags(roles.EPO(differences="groups")).target_tags.required

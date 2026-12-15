@@ -721,7 +721,7 @@ void test_composite_filter(Data& d) {
 }  // namespace
 
 // Conditional input requirements: EPO declares y optional and required when
-// differences = "regression". The descriptor and the JSON manifest export the
+// differences = "regression" or "design". The descriptor and the JSON manifest export the
 // rule, and the estimator and the pipelines enforce it from the parameters.
 void test_conditional_inputs(Data& d) {
     current_ = "conditional inputs";
@@ -733,12 +733,13 @@ void test_conditional_inputs(Data& d) {
     n4m_input_condition_v1_t cond{};
     cond.struct_size = sizeof(cond);
     CHECK(n4m_method_input_condition_v1(index, 0, &cond) == N4M_OK);
-    CHECK(cond.input == N4M_FIT_INPUT_Y && cond.n_values == 1);
+    CHECK(cond.input == N4M_FIT_INPUT_Y && cond.n_values == 2);
     n4m_param_info_v1_t pi{};
     pi.struct_size = sizeof(pi);
     CHECK(n4m_method_param_info_v1(index, cond.param, &pi) == N4M_OK);
     CHECK(std::strcmp(pi.name, "differences") == 0);
     CHECK(std::strcmp(pi.choices[cond.values[0]], "regression") == 0);
+    CHECK(std::strcmp(pi.choices[cond.values[1]], "design") == 0);
     CHECK(n4m_method_input_condition_v1(index, 1, &cond) == N4M_OK);
     CHECK(cond.input == N4M_FIT_INPUT_GROUPS && cond.n_values == 1);
     CHECK(std::strcmp(pi.choices[cond.values[0]], "groups") == 0);
@@ -755,7 +756,7 @@ void test_conditional_inputs(Data& d) {
     const auto epo = json.find("\"method_id\":\"preprocessing.orthogonalization.epo\"");
     CHECK(epo != std::string::npos);
     CHECK(json.find("\"required_when\":[{\"input\":\"y\",\"parameter\":\"differences\","
-                    "\"values\":[\"regression\"]},{\"input\":\"groups\",\"parameter\":\"differences\","
+                    "\"values\":[\"regression\",\"design\"]},{\"input\":\"groups\",\"parameter\":\"differences\","
                     "\"values\":[\"groups\"]}]",
                     epo) < json.find('\n', epo));
     CHECK(json.find("\"required_when\":[]") != std::string::npos);

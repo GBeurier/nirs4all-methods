@@ -661,6 +661,9 @@ preprocessing.feature_selection.flexible_svd:
     channel variance, using variances of the projected scores.
   quantitative: true
   parameters:
+    random_state: Seed for the deterministic uniform random test matrix. Different generators need not yield identical bases.
+    n_iter: Number of subspace power iterations for the randomized range finder.
+    algorithm: Auto uses shape-dependent dispatch. Full uses compact SVD. Randomized requires an integer rank and adds up to eight sketch columns.
     n_components: Integer projection rank or a fraction of projected calibration variance to retain.
     sign_orientation: Make the largest-magnitude entry of each left or right singular vector positive, using the first entry at a tie.
   validation: Right orientation matches the signed held-out scores of scikit-learn TruncatedSVD with ARPACK for the tested integer ranks with separated singular values.
@@ -721,7 +724,7 @@ preprocessing.orthogonalization.epo:
   parameters:
     n_components: Number of latent components extracted (k).
     scale: Apply the projection about the calibration column mean instead of the origin. There is no variance scaling.
-    differences: Choose nuisance regression on a measured external variable or group-mean differences from repeated measurements.
+    differences: Regression uses one measured variable. Groups uses repeated measurements. Design projects out the resolved row space of the joint least-squares coefficients of X on the external design supplied through y. The design is centered when scale is true.
 
 preprocessing.orthogonalization.osc:
   purpose: Remove spectral variation orthogonal to the calibration response before fitting a predictor.
@@ -818,6 +821,8 @@ preprocessing.resampling.kbins_discretizer:
     x\}$. Equality goes to the upper bin. Values outside the fitted range enter the nearest extreme bin.
   quantitative: true
   parameters:
+    return_centers: Expose fitted bin_centers and bin_offsets. For feature j and a valid ordinal c, the representative is bin_centers[bin_offsets[j] + c].
+    encode: Return bin indices or a dense indicator matrix in feature order. Each block contains the bins remaining after edge deduplication.
     strategy: Uniform widths, quantiles or Lloyd clustering from uniform midpoints. Kmeans rejects empty clusters and splits at adjacent centre midpoints.
     n_bins: Requested number of intervals per fitted feature.
 
@@ -1874,6 +1879,7 @@ preprocessing.wavelets.wavelet_features:
     Output width is $4(L+1)$.
   quantitative: true
   parameters:
+    n_coeffs_per_level: Append this many signed coefficients by decreasing magnitude to each band summary. Zero padding fills short bands.
     family: Filter family. The db2 filter is the four-tap Daubechies wavelet with two vanishing moments.
     entropy: Entropy is emitted for every band. Choose normalized-energy entropy or ten-bin histogram entropy.
     mode: Boundary extension. Reflect mirrors about the endpoint sample while symmetric repeats it.
@@ -1899,6 +1905,8 @@ preprocessing.wavelets.wavelet_pca:
     explained-variance fraction; transform projects centered coefficients onto those loadings.
   quantitative: true
   parameters:
+    whiten: Rescale scores by the inverse training sample standard deviation. Unresolved directions are refused.
+    per_level: Fit separate decompositions to approximation and detail bands in wavedec order. n_components is then a positive integer rank per band.
     n_components: Number of latent components extracted (k).
     family: Filter family. The db2 filter is the four-tap Daubechies wavelet with two vanishing moments.
     mode: Boundary extension. Reflect mirrors about the endpoint sample while symmetric repeats it.
@@ -1924,6 +1932,7 @@ preprocessing.wavelets.wavelet_svd:
     requested singular-value energy fraction and emits right-singular-vector scores.
   quantitative: true
   parameters:
+    per_level: Fit separate decompositions to approximation and detail bands in wavedec order. n_components is then a positive integer rank per band.
     n_components: Number of latent components extracted (k).
     family: Filter family. The db2 filter is the four-tap Daubechies wavelet with two vanishing moments.
     mode: Boundary extension. Reflect mirrors about the endpoint sample while symmetric repeats it.

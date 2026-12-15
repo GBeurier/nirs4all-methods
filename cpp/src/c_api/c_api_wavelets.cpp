@@ -611,6 +611,18 @@ N4M_API n4m_status_t n4m_transform_wavelet_svd_output_cols(
 // ---------------------------------------------------------------------------
 
 namespace n4m::estimator {
+void wavelet_svd_configure(n4m_pp_wavelet_svd_handle_t* h, std::int32_t per_level) {
+    n4m_pp_wavelet_svd_configure(h->state, per_level);
+}
+
+void wavelet_pca_configure(n4m_pp_wavelet_pca_handle_t* h, std::int32_t per_level, std::int32_t whiten) {
+    n4m_pp_wavelet_pca_configure(h->state, per_level, whiten);
+}
+
+void wavelet_features_configure(n4m_pp_wavelet_features_handle_t* h, std::int32_t n_coeffs_per_level) {
+    n4m_pp_wavelet_features_configure(h->state, n_coeffs_per_level);
+}
+
 
 n4m_status_t kernel_save(const n4m_pp_wavelet_pca_handle_t* h, n4m_state_writer_t* w) {
     return n4m_pp_wavelet_pca_state_save(h->state, w);

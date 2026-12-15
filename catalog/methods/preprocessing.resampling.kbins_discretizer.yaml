@@ -64,6 +64,15 @@ estimator:
       type: "enum"
       choices: "[uniform, quantile, kmeans]"
       default: "uniform"
+    - name: "encode"
+      elided: true
+      type: "enum"
+      default: "ordinal"
+      choices: "[ordinal, onehot]"
+    - name: "return_centers"
+      elided: true
+      type: "bool"
+      default: false
 fq_name: "n4m.transform.resampling.kbins_discretizer"
 leaf: "kbins_discretizer"
 legacy_ids:

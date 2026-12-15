@@ -75,6 +75,14 @@ estimator:
       type: "double"
       default: 5.0
       min: 0.0
+    - name: "per_level"
+      elided: true
+      type: "bool"
+      default: false
+    - name: "whiten"
+      elided: true
+      type: "bool"
+      default: false
 fq_name: "n4m.transform.wavelet.wavelet_pca"
 leaf: "wavelet_pca"
 legacy_ids:

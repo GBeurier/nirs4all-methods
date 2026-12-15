@@ -34,6 +34,9 @@
 struct n4m_pp_flex_svd_state_t {
     double  n_components_param;
     int      right_sign;
+    int      algorithm;
+    int64_t  n_iter;
+    uint64_t seed;
 
     int      fitted;
     int64_t  n_features_in;
@@ -70,11 +73,20 @@ n4m_pp_flex_svd_state_t* n4m_pp_flex_svd_state_new(double n_components_param) {
     }
     s->n_components_param = n_components_param;
     s->right_sign         = 0;
+    s->algorithm          = 0;
+    s->n_iter             = 2;
+    s->seed               = 0;
     s->fitted             = 0;
     s->n_features_in      = 0;
     s->n_components       = 0;
     s->components         = NULL;
     return s;
+}
+
+void n4m_pp_flex_svd_configure(n4m_pp_flex_svd_state_t* state, int algorithm, int64_t n_iter, uint64_t seed) {
+    state->algorithm = algorithm;
+    state->n_iter = n_iter;
+    state->seed = seed;
 }
 
 void n4m_pp_flex_svd_state_set_right_sign(n4m_pp_flex_svd_state_t* state, int right_sign) {
@@ -156,10 +168,14 @@ n4m_status_t n4m_pp_flex_svd_state_fit(n4m_pp_flex_svd_state_t* state,
     }
     const int64_t k_full = (rows < cols) ? rows : cols;
 
-    if (state->n_components_param >= 1.0) {
+    const int randomized = state->algorithm == 2;
+    if (randomized && (state->n_components_param < 1.0 ||
+                       state->n_components_param != floor(state->n_components_param)))
+        return N4M_ERR_INVALID_ARGUMENT;
+    if (state->algorithm != 1 && state->n_components_param >= 1.0) {
         const int64_t k_kept =
             flex_svd_select_k(state->n_components_param, k_full, NULL);
-        if (use_tall_gram_svd(rows, cols, k_full, k_kept) ||
+        if (randomized || use_tall_gram_svd(rows, cols, k_full, k_kept) ||
             use_truncated_svd(rows, cols, k_full, k_kept)) {
             double* U  =
                 (double*)malloc((size_t)rows * (size_t)k_kept * sizeof(double));
@@ -171,14 +187,14 @@ n4m_status_t n4m_pp_flex_svd_state_fit(n4m_pp_flex_svd_state_t* state,
                 return N4M_ERR_OUT_OF_MEMORY;
             }
             const n4m_status_t svd_st =
-                use_tall_gram_svd(rows, cols, k_full, k_kept)
+                !randomized && use_tall_gram_svd(rows, cols, k_full, k_kept)
                     ? n4m_svd_truncated_tall_gram(
                           X, rows, cols, k_kept, U, S, Vt)
-                    : (use_dual_wide_svd(rows, cols, k_full, k_kept)
+                    : (!randomized && use_dual_wide_svd(rows, cols, k_full, k_kept)
                            ? n4m_svd_truncated_dual_wide(
                                  X, rows, cols, k_kept, U, S, Vt)
-                           : n4m_svd_truncated_randomized(
-                                 X, rows, cols, k_kept, U, S, Vt));
+                           : n4m_svd_truncated_randomized_seeded(
+                                 X, rows, cols, k_kept, U, S, Vt, state->n_iter, state->seed));
             free(U);
             free(S);
             if (svd_st != N4M_OK) {

@@ -45,6 +45,9 @@ n4m_pp_kbins_disc_state_t* n4m_pp_kbins_disc_state_new(int32_t n_bins,
 
 void n4m_pp_kbins_disc_state_free(n4m_pp_kbins_disc_state_t* state);
 
+const double* n4m_pp_kbins_disc_edges(const n4m_pp_kbins_disc_state_t* state,
+                                      int64_t column, int32_t* length);
+
 int n4m_pp_kbins_disc_state_is_fitted(const n4m_pp_kbins_disc_state_t* state);
 
 /* Fit edges from the training matrix (rows x cols). The state stores

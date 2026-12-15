@@ -75,6 +75,10 @@ estimator:
       type: "double"
       default: 5.0
       min: 0.0
+    - name: "per_level"
+      elided: true
+      type: "bool"
+      default: false
 fq_name: "n4m.transform.wavelet.wavelet_svd"
 leaf: "wavelet_svd"
 legacy_ids:

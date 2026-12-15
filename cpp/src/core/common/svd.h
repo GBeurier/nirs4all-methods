@@ -117,6 +117,11 @@ n4m_status_t n4m_svd_truncated_randomized(const double* A, int64_t m,
                                           int64_t n, int64_t k,
                                           double* U, double* S, double* Vt);
 
+n4m_status_t n4m_svd_truncated_randomized_seeded(const double* A, int64_t m,
+                                          int64_t n, int64_t k,
+                                          double* U, double* S, double* Vt,
+                                          int64_t power_iter, uint64_t seed);
+
 /* Full symmetric eigendecomposition of a row-major n x n matrix.
  *
  * This is an internal helper, not part of the public C ABI. On success:

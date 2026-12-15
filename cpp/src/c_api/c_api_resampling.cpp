@@ -562,6 +562,11 @@ N4M_API n4m_status_t n4m_transform_range_discretizer_transform(
 
 namespace n4m::estimator {
 
+const double* kbins_edges(const n4m_pp_kbins_disc_handle_t* h, std::int64_t column,
+                          std::int32_t* length) {
+    return n4m_pp_kbins_disc_edges(h->state, column, length);
+}
+
 n4m_status_t kernel_save(const n4m_pp_kbins_disc_handle_t* h, n4m_state_writer_t* w) {
     return n4m_pp_kbins_disc_state_save(h->state, w);
 }

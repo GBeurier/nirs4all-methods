@@ -31,6 +31,12 @@ n4m_aug_scatter_sim_state_t* n4m_aug_scatter_sim_state_new(
     double a_low, double a_high, double b_low, double b_high);
 void n4m_aug_scatter_sim_state_free(n4m_aug_scatter_sim_state_t* state);
 
+n4m_status_t n4m_aug_scatter_sim_apply_reference(
+    const n4m_aug_scatter_sim_state_t* state,
+    n4m_rng_pcg64* rng,
+    const double* X, int64_t rows, int64_t cols,
+    const double* reference, double* out);
+
 n4m_status_t n4m_aug_scatter_sim_apply_impl(
     const n4m_aug_scatter_sim_state_t* state,
     n4m_rng_pcg64* rng,

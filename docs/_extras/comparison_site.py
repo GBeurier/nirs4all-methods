@@ -586,6 +586,28 @@ def _link_campaign_recipes(details, source):
     return assets
 
 
+def _campaign_issues(problems, register):
+    """Join only identities present in both the frozen campaign and current register."""
+    recorded = {entry["id"]: entry for entry in problems["register"]["entries"]}
+    current = set()
+    for entry in register:
+        before = recorded.get(entry["id"])
+        if before is None:
+            # Newly documented discrepancies cannot be attributed to an earlier run.
+            continue
+        if (before["method_id"], before.get("reference_id")) != (entry["method_id"], entry.get("reference_id")):
+            raise ValueError(f"The campaign and discrepancy register differ for {entry['id']}")
+        current.add(entry["id"])
+    issues = {}
+    for cell in problems["discrepancies"]:
+        for key in cell["register_ids"]:
+            if key not in recorded:
+                raise ValueError(f"The campaign references an unknown discrepancy {key}")
+            if key in current:
+                issues.setdefault(key, []).append(cell)
+    return issues
+
+
 def configure_comparison(app, docs):
     views = {}
     protocols = {}
@@ -726,20 +748,8 @@ def configure_comparison(app, docs):
     cohort = None
     if campaign.parent == docs / "benchmarks/mf1" or campaign.with_name("reference-problems.json.gz").is_file():
         cohort, problems = load_companions(campaign)
-        # The campaign records the register it attributed cells to. The current register may
-        # update descriptions and compatibility or drop entries, but not re-identify them.
-        recorded = {entry["id"]: entry for entry in problems["register"]["entries"]}
         register = json.loads((docs.parent / "parity/discrepancy_register.json").read_bytes())["entries"]
-        for entry in register:
-            before = recorded.get(entry["id"])
-            if not before or (before["method_id"], before.get("reference_id")) != (entry["method_id"], entry.get("reference_id")):
-                raise ValueError(f"The campaign and discrepancy register differ for {entry['id']}")
-        current = {entry["id"] for entry in register}
-        issues = {}
-        for cell in problems["discrepancies"]:
-            for entry in cell["register_ids"]:
-                if entry in current:
-                    issues.setdefault(entry, []).append(cell)
+        issues = _campaign_issues(problems, register)
         app.config.html_context["sdk_campaign"] = True
         problem_context = dict(
             issue_cells=issues, issue_count=len(problems["discrepancies"]),

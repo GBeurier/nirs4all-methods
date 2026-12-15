@@ -1988,6 +1988,7 @@ class ScatterSimMSC(NativeAugmenter):
         "b_low": "double",
         "b_high": "double",
         "seed": "int",
+        "reference": "double_array",
     }
 
     def __init__(
@@ -1998,12 +1999,14 @@ class ScatterSimMSC(NativeAugmenter):
         b_low=0.9,
         b_high=1.1,
         seed=None,
+        reference=(),
     ) -> None:
         self.a_low = a_low
         self.a_high = a_high
         self.b_low = b_low
         self.b_high = b_high
         self.seed = seed
+        self.reference = reference
 
 
 class BandMask(NativeAugmenter):
@@ -5748,11 +5751,19 @@ class FlexibleSVD(NativeTransformer):
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "double",
         "sign_orientation": "enum",
+        "algorithm": "enum",
+        "n_iter": "int",
+        "random_state": "int",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "sign_orientation": (
             "left",
             "right",
+        ),
+        "algorithm": (
+            "auto",
+            "full",
+            "randomized",
         ),
     }
 
@@ -5761,9 +5772,15 @@ class FlexibleSVD(NativeTransformer):
         *,
         n_components=5,
         sign_orientation="left",
+        algorithm="auto",
+        n_iter=2,
+        random_state=0,
     ) -> None:
         self.n_components = n_components
         self.sign_orientation = sign_orientation
+        self.algorithm = algorithm
+        self.n_iter = n_iter
+        self.random_state = random_state
 
 
 class SpectralEncoding(NativeTransformer):
@@ -5822,6 +5839,7 @@ class EPO(NativeTransformer):
         "differences": (
             "regression",
             "groups",
+            "design",
         ),
     }
 
@@ -5919,12 +5937,18 @@ class IntegerKBinsDiscretizer(NativeTransformer):
     _param_types: ClassVar[dict[str, str]] = {
         "n_bins": "int",
         "strategy": "enum",
+        "encode": "enum",
+        "return_centers": "bool",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "strategy": (
             "uniform",
             "quantile",
             "kmeans",
+        ),
+        "encode": (
+            "ordinal",
+            "onehot",
         ),
     }
 
@@ -5933,9 +5957,13 @@ class IntegerKBinsDiscretizer(NativeTransformer):
         *,
         n_bins=5,
         strategy="uniform",
+        encode="ordinal",
+        return_centers=False,
     ) -> None:
         self.n_bins = n_bins
         self.strategy = strategy
+        self.encode = encode
+        self.return_centers = return_centers
 
 
 class RangeDiscretizer(NativeTransformer):
@@ -6984,6 +7012,7 @@ class WaveletFeatures(NativeTransformer):
         "mode": "enum",
         "max_level": "int",
         "entropy": "enum",
+        "n_coeffs_per_level": "int",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "family": (
@@ -7012,11 +7041,13 @@ class WaveletFeatures(NativeTransformer):
         mode="periodization",
         max_level=3,
         entropy="energy",
+        n_coeffs_per_level=0,
     ) -> None:
         self.family = family
         self.mode = mode
         self.max_level = max_level
         self.entropy = entropy
+        self.n_coeffs_per_level = n_coeffs_per_level
 
 
 class WaveletPCA(NativeTransformer):
@@ -7028,6 +7059,8 @@ class WaveletPCA(NativeTransformer):
         "mode": "enum",
         "max_level": "int",
         "n_components": "double",
+        "per_level": "bool",
+        "whiten": "bool",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "family": (
@@ -7052,11 +7085,15 @@ class WaveletPCA(NativeTransformer):
         mode="periodization",
         max_level=2,
         n_components=5,
+        per_level=False,
+        whiten=False,
     ) -> None:
         self.family = family
         self.mode = mode
         self.max_level = max_level
         self.n_components = n_components
+        self.per_level = per_level
+        self.whiten = whiten
 
 
 class WaveletSVD(NativeTransformer):
@@ -7068,6 +7105,7 @@ class WaveletSVD(NativeTransformer):
         "mode": "enum",
         "max_level": "int",
         "n_components": "double",
+        "per_level": "bool",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "family": (
@@ -7092,11 +7130,13 @@ class WaveletSVD(NativeTransformer):
         mode="periodization",
         max_level=2,
         n_components=5,
+        per_level=False,
     ) -> None:
         self.family = family
         self.mode = mode
         self.max_level = max_level
         self.n_components = n_components
+        self.per_level = per_level
 
 
 class BiPLS(NativeSelector):
@@ -8752,6 +8792,12 @@ class RaggedSummary(NativeProcedure):
         "presence": "int_array",
         "time_coordinates": "double_array",
         "missing_policy": "enum",
+        "statistics": "int_array",
+        "include_length": "bool",
+        "include_duration": "bool",
+        "include_presence": "bool",
+        "min_observations": "int",
+        "channel_bounds": "double_array",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "missing_policy": (
@@ -8767,11 +8813,23 @@ class RaggedSummary(NativeProcedure):
         presence=(),
         time_coordinates=(),
         missing_policy="reject",
+        statistics=(),
+        include_length=True,
+        include_duration=True,
+        include_presence=True,
+        min_observations=1,
+        channel_bounds=(),
     ) -> None:
         self.offsets = offsets
         self.presence = presence
         self.time_coordinates = time_coordinates
         self.missing_policy = missing_policy
+        self.statistics = statistics
+        self.include_length = include_length
+        self.include_duration = include_duration
+        self.include_presence = include_presence
+        self.min_observations = min_observations
+        self.channel_bounds = channel_bounds
 
 
 class SignalTypeDetector(NativeProcedure):

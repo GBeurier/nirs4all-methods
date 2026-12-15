@@ -888,8 +888,8 @@ static uint64_t splitmix64_next(uint64_t x) {
     return x ^ (x >> 31);
 }
 
-static double deterministic_omega(int64_t row, int64_t col) {
-    uint64_t x = UINT64_C(0x6a09e667f3bcc909);
+static double deterministic_omega(int64_t row, int64_t col, uint64_t seed) {
+    uint64_t x = seed ^ UINT64_C(0x6a09e667f3bcc909);
     x ^= (uint64_t)(row + 1) * UINT64_C(0xbf58476d1ce4e5b9);
     x ^= (uint64_t)(col + 1) * UINT64_C(0x94d049bb133111eb);
     x = splitmix64_next(x);
@@ -955,6 +955,13 @@ static void orthonormalize_columns(double* A, int64_t rows, int64_t cols) {
 n4m_status_t n4m_svd_truncated_randomized(const double* A, int64_t m,
                                           int64_t n, int64_t k,
                                           double* U, double* S, double* Vt) {
+    return n4m_svd_truncated_randomized_seeded(A, m, n, k, U, S, Vt, 2, 0);
+}
+
+n4m_status_t n4m_svd_truncated_randomized_seeded(const double* A, int64_t m,
+                                          int64_t n, int64_t k,
+                                          double* U, double* S, double* Vt,
+                                          int64_t power_iter, uint64_t seed) {
     const int64_t k_full = (m < n) ? m : n;
     if (m < 1 || n < 1 || k < 1 || k > k_full) {
         return N4M_ERR_INVALID_ARGUMENT;
@@ -974,7 +981,6 @@ n4m_status_t n4m_svd_truncated_randomized(const double* A, int64_t m,
     int64_t l = k + 8;
     if (l > k_full) l = k_full;
     if (l < k) l = k;
-    const int power_iter = 2;
 
     double* Omega = (double*)malloc((size_t)n * (size_t)l * sizeof(double));
     double* Q = (double*)malloc((size_t)m * (size_t)l * sizeof(double));
@@ -993,7 +999,7 @@ n4m_status_t n4m_svd_truncated_randomized(const double* A, int64_t m,
     for (int64_t i = 0; i < n; ++i) {
         for (int64_t j = 0; j < l; ++j) {
             Omega[(size_t)i * (size_t)l + (size_t)j] =
-                deterministic_omega(i, j);
+                deterministic_omega(i, j, seed);
         }
     }
 
@@ -1011,7 +1017,7 @@ n4m_status_t n4m_svd_truncated_randomized(const double* A, int64_t m,
     }
     orthonormalize_columns(Q, m, l);
 
-    for (int iter = 0; iter < power_iter; ++iter) {
+    for (int64_t iter = 0; iter < power_iter; ++iter) {
         memset(Z, 0, (size_t)n * (size_t)l * sizeof(double));
         for (int64_t i = 0; i < m; ++i) {
             const double* row = As + (size_t)i * (size_t)n;

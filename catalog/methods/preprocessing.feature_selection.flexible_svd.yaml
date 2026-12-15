@@ -53,6 +53,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications:
+  - "Halko, N., Martinsson, P. and Tropp, J. (2011). Finding structure with randomness. https://doi.org/10.1137/090771806"
   - "Eckart, C. and Young, G. (1936). The approximation of one matrix by another of lower rank. Psychometrika 1, 211–218. https://doi.org/10.1007/BF02288367"
 notes: "The default orients each left singular vector so its largest-magnitude entry is positive. Both orientations satisfy the truncated SVD. The role option sign_orientation=right uses the first largest-magnitude entry of the right singular vector, as in scikit-learn TruncatedSVD."
 c_surface:
@@ -79,6 +80,27 @@ estimator:
       default: "left"
       choices: "[left, right]"
       elided: true
+    - name: "algorithm"
+      elided: true
+      type: "enum"
+      default: "auto"
+      choices: "[auto, full, randomized]"
+    - name: "n_iter"
+      elided: true
+      active_when:
+        parameter: "algorithm"
+        values: "[randomized]"
+      type: "int"
+      default: 2
+      min: 0
+    - name: "random_state"
+      elided: true
+      active_when:
+        parameter: "algorithm"
+        values: "[randomized]"
+      type: "int"
+      default: 0
+      min: 0
 fq_name: "n4m.decomposition.flexible_svd"
 leaf: "flexible_svd"
 legacy_ids:

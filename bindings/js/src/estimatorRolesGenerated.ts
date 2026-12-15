@@ -2042,6 +2042,8 @@ export interface ScatterSimMSCParams {
     b_high?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default []. */
+    reference?: number[];
 }
 
 /** Native `augmentation.scattering.scatter_sim_msc` (augmenter). */
@@ -2053,6 +2055,7 @@ export class ScatterSimMSC extends NativeProcedure implements Augmenter {
         b_low: "double",
         b_high: "double",
         seed: "int",
+        reference: "double_array",
     } as const;
 
     constructor(params: ScatterSimMSCParams = {}) {
@@ -6295,6 +6298,12 @@ export interface FlexibleSVDParams {
     n_components?: number;
     /** Default "left". */
     sign_orientation?: "left" | "right";
+    /** Default "auto". */
+    algorithm?: "auto" | "full" | "randomized";
+    /** Default 2. */
+    n_iter?: number;
+    /** Default 0. */
+    random_state?: number;
 }
 
 /** Native `preprocessing.feature_selection.flexible_svd` (transformer). */
@@ -6303,6 +6312,9 @@ export class FlexibleSVD extends NativeEstimator implements Transformer {
     readonly paramTypes = {
         n_components: "double",
         sign_orientation: "enum",
+        algorithm: "enum",
+        n_iter: "int",
+        random_state: "int",
     } as const;
 
     constructor(params: FlexibleSVDParams = {}) {
@@ -6368,7 +6380,7 @@ export interface EPOParams {
     /** Default 1. */
     n_components?: number;
     /** Default "regression". */
-    differences?: "regression" | "groups";
+    differences?: "regression" | "groups" | "design";
 }
 
 /** Native `preprocessing.orthogonalization.epo` (transformer). */
@@ -6481,6 +6493,10 @@ export interface IntegerKBinsDiscretizerParams {
     n_bins?: number;
     /** Default "uniform". */
     strategy?: "uniform" | "quantile" | "kmeans";
+    /** Default "ordinal". */
+    encode?: "ordinal" | "onehot";
+    /** Default false. */
+    return_centers?: boolean;
 }
 
 /** Native `preprocessing.resampling.kbins_discretizer` (transformer). */
@@ -6489,6 +6505,8 @@ export class IntegerKBinsDiscretizer extends NativeEstimator implements Transfor
     readonly paramTypes = {
         n_bins: "int",
         strategy: "enum",
+        encode: "enum",
+        return_centers: "bool",
     } as const;
 
     constructor(params: IntegerKBinsDiscretizerParams = {}) {
@@ -7703,6 +7721,8 @@ export interface WaveletFeaturesParams {
     max_level?: number;
     /** Default "energy". */
     entropy?: "energy" | "histogram";
+    /** Default 0. */
+    n_coeffs_per_level?: number;
 }
 
 /** Native `preprocessing.wavelets.wavelet_features` (transformer). */
@@ -7713,6 +7733,7 @@ export class WaveletFeatures extends NativeEstimator implements Transformer {
         mode: "enum",
         max_level: "int",
         entropy: "enum",
+        n_coeffs_per_level: "int",
     } as const;
 
     constructor(params: WaveletFeaturesParams = {}) {
@@ -7736,6 +7757,10 @@ export interface WaveletPCAParams {
     max_level?: number;
     /** Default 5. */
     n_components?: number;
+    /** Default false. */
+    per_level?: boolean;
+    /** Default false. */
+    whiten?: boolean;
 }
 
 /** Native `preprocessing.wavelets.wavelet_pca` (transformer). */
@@ -7746,6 +7771,8 @@ export class WaveletPCA extends NativeEstimator implements Transformer {
         mode: "enum",
         max_level: "int",
         n_components: "double",
+        per_level: "bool",
+        whiten: "bool",
     } as const;
 
     constructor(params: WaveletPCAParams = {}) {
@@ -7769,6 +7796,8 @@ export interface WaveletSVDParams {
     max_level?: number;
     /** Default 5. */
     n_components?: number;
+    /** Default false. */
+    per_level?: boolean;
 }
 
 /** Native `preprocessing.wavelets.wavelet_svd` (transformer). */
@@ -7779,6 +7808,7 @@ export class WaveletSVD extends NativeEstimator implements Transformer {
         mode: "enum",
         max_level: "int",
         n_components: "double",
+        per_level: "bool",
     } as const;
 
     constructor(params: WaveletSVDParams = {}) {
@@ -9597,6 +9627,18 @@ export interface RaggedSummaryParams {
     time_coordinates?: number[];
     /** Default "reject". */
     missing_policy?: "reject" | "zero_with_indicator";
+    /** Default []. */
+    statistics?: number[];
+    /** Default true. */
+    include_length?: boolean;
+    /** Default true. */
+    include_duration?: boolean;
+    /** Default true. */
+    include_presence?: boolean;
+    /** Default 1. */
+    min_observations?: number;
+    /** Default []. */
+    channel_bounds?: number[];
 }
 
 /** Native `utilities.ragged_summary` (generic). */
@@ -9607,6 +9649,12 @@ export class RaggedSummary extends NativeProcedure implements Procedure {
         presence: "int_array",
         time_coordinates: "double_array",
         missing_policy: "enum",
+        statistics: "int_array",
+        include_length: "bool",
+        include_duration: "bool",
+        include_presence: "bool",
+        min_observations: "int",
+        channel_bounds: "double_array",
     } as const;
 
     constructor(params: RaggedSummaryParams = {}) {

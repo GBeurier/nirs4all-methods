@@ -549,6 +549,7 @@ augmentation.scattering.scatter_sim_msc:
     $X'_i=a_i+b_iX_i$. This is the forward affine scatter model; it does not estimate or correct coefficients.
   quantitative: true
   parameters:
+    reference: Optional training reference r, one value per channel. Empty uses each spectrum. For global mean use GroupMeans on one training group and reuse its means row.
     seed: Seed that makes random draws reproducible.
     a_high: Upper bound on the additive scatter offset.
     b_high: Upper bound on the multiplicative scatter factor.

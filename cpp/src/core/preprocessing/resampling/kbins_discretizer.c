@@ -84,6 +84,13 @@ void n4m_pp_kbins_disc_state_free(n4m_pp_kbins_disc_state_t* state) {
     free(state);
 }
 
+const double* n4m_pp_kbins_disc_edges(const n4m_pp_kbins_disc_state_t* state,
+                                      int64_t column, int32_t* length) {
+    if (!state->fitted || column < 0 || column >= state->cols) return NULL;
+    *length = state->n_edges[column];
+    return state->edges[column];
+}
+
 int n4m_pp_kbins_disc_state_is_fitted(const n4m_pp_kbins_disc_state_t* state) {
     return (state != NULL && state->fitted) ? 1 : 0;
 }
@@ -321,6 +328,7 @@ n4m_status_t n4m_pp_kbins_disc_state_load(n4m_pp_kbins_disc_state_t* state,
         n4m_status_t st = n4m_state_peek_array_length(r, state->n_bins + 1, &n)
                               ? n4m_state_read_f64_array_new(r, n, &state->edges[j])
                               : N4M_ERR_CORRUPT_BUFFER;
+        if (st == N4M_OK && n < 1) st = N4M_ERR_CORRUPT_BUFFER;
         for (int64_t k = 1; st == N4M_OK && k < n; ++k) {
             if (!(state->edges[j][k] > state->edges[j][k - 1])) st = N4M_ERR_CORRUPT_BUFFER;
         }

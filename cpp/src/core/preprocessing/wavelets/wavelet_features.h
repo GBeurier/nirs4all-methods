@@ -34,6 +34,8 @@ extern "C" {
 
 typedef struct n4m_pp_wavelet_features_state_t n4m_pp_wavelet_features_state_t;
 
+void n4m_pp_wavelet_features_configure(n4m_pp_wavelet_features_state_t* state, int32_t n_coeffs_per_level);
+
 n4m_pp_wavelet_features_state_t* n4m_pp_wavelet_features_state_new(
     n4m_wavelet_family_t family,
     n4m_wavelet_mode_t   mode,

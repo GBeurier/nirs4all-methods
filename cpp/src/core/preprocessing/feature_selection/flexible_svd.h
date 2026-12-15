@@ -53,6 +53,7 @@ typedef struct n4m_pp_flex_svd_state_t n4m_pp_flex_svd_state_t;
  * and NaN are rejected with NULL. */
 n4m_pp_flex_svd_state_t* n4m_pp_flex_svd_state_new(double n_components_param);
 
+void n4m_pp_flex_svd_configure(n4m_pp_flex_svd_state_t* state, int algorithm, int64_t n_iter, uint64_t seed);
 void n4m_pp_flex_svd_state_set_right_sign(n4m_pp_flex_svd_state_t* state, int right_sign);
 
 /* Release a state allocated by n4m_pp_flex_svd_state_new. NULL-safe. */

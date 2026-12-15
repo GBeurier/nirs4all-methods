@@ -1215,7 +1215,10 @@
     "id": "preprocessing.feature_selection.flexible_svd",
     "family": "preprocessing",
     "page": "pp_flex_svd",
-    "name": "Flexible truncated singular-value decomposition"
+    "name": "Flexible truncated singular-value decomposition",
+    "seedParameters": [
+      "random_state"
+    ]
   },
   {
     "id": "preprocessing.feature_selection.spectral_encoding",

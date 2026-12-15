@@ -394,8 +394,10 @@ void flexible_pca_configure(n4m_pp_flex_pca_handle_t* h, bool whiten, bool full)
     n4m_pp_flex_pca_configure(h->state, whiten, full);
 }
 
-void flexible_svd_configure(n4m_pp_flex_svd_handle_t* h, bool right_sign) {
+void flexible_svd_configure(n4m_pp_flex_svd_handle_t* h, bool right_sign, int algorithm,
+                            std::int64_t n_iter, std::uint64_t seed) {
     n4m_pp_flex_svd_state_set_right_sign(h->state, right_sign);
+    n4m_pp_flex_svd_configure(h->state, algorithm, n_iter, seed);
 }
 
 n4m_status_t kernel_load(n4m_pp_flex_svd_handle_t* h, n4m_state_reader_t* r,
