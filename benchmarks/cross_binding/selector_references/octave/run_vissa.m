@@ -24,5 +24,5 @@ function run_vissa(infile, outfile)
   res = struct('RMSECV', V.RMSECV(:)', 'minRMSECV', V.minRMSECV, 'Variable_index', V.Variable_index', ...
                'selected', find(V.variable_index(:)')-1);
   rec = N4M_REC; N4M_REC = [];
-  fid = fopen(outfile, 'w'); fprintf(fid, '%s', jsonencode(struct('result', res, 'rounds', {rounds}, 'calls', {rec}, 'elapsed_ms', elapsed), 'PrettyPrint', false)); fclose(fid);
+  fid = fopen(outfile, 'w'); fprintf(fid, '%s', jsonencode(struct('result', res, 'rounds', {rounds}, 'calls', {rec}, 'elapsed_ms', elapsed, 'octave', version()), 'PrettyPrint', false)); fclose(fid);
 end

@@ -131,6 +131,7 @@ def test_vissa_instrumentation_matches_stock():
     except q.SkipCell as exc:
         pytest.skip(str(exc))
     assert stock["result"] == instrumented["result"]
+    assert instrumented["versions"]["octave"]
     assert stock["rounds"] == []
     assert instrumented["rounds"]
 
