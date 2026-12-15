@@ -70,7 +70,7 @@ One response and three equal or unequal-width blocks. Use scale=TRUE, scale.bloc
 Held-out predictions.
 
 Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget. Elementwise atol 1e-12 + rtol 1e-10.
-`benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`
+`bindings/python/tests/test_catalog_mb_pls_profiles.py:test_standardized_mb_pls_matches_mbanalysis_pls1`
 
 
 ### API and bindings
@@ -103,7 +103,7 @@ result <- n4m_mb_pls_standardized_simpls()
 
 - **Secondary** — multiblock::mbpls + predict.mbpls (R) · `known-divergence` · registered comparison: The stock prediction method preprocesses the supplied query block independently.
 
-- **Parity evidence** — Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- **Parity evidence** — Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget. Elementwise atol 1e-12 + rtol 1e-10. `bindings/python/tests/test_catalog_mb_pls_profiles.py:test_standardized_mb_pls_matches_mbanalysis_pls1`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 
