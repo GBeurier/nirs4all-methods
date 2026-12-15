@@ -3,7 +3,7 @@
 
 import numpy as np
 import pytest
-from n4m import roles
+from n4m import N4MError, roles
 
 from benchmarks.cross_binding.mb_pls_binding_routes import block_sizes, method_id
 from benchmarks.cross_binding.model_references.common import ATOL, RTOL, SkipCell
@@ -47,3 +47,13 @@ def test_standardized_mb_pls_matches_mbanalysis_pls1(case, n_blocks):
     np.testing.assert_allclose(
         actual, stock["outputs"]["predictions"], atol=ATOL, rtol=RTOL
     )
+
+
+def test_mb_pls_reports_one_based_index_of_constant_block():
+    train = np.arange(24.0).reshape(6, 4)
+    train[:, 2:] = 1.0
+    model = roles.method_class("models.multiblock.mb_pls")(
+        n_components=1, block_weighting="sum_squares"
+    )
+    with pytest.raises(N4MError, match="MB-PLS block 2 has undefined scaling"):
+        model.fit(train, train[:, 0], blocks=[2, 2])
