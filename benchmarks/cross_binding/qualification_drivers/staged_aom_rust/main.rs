@@ -1,11 +1,13 @@
 //! Qualification route for the public Rust DAG and Methods APIs.
+// Staged verbatim from the pinned Core source by the qualification collector.
+mod aom_campaign_recipe;
+use aom_campaign_recipe::parse_staged_selection_request;
 use std::collections::BTreeMap;
 
 use anyhow::{bail, Context as _, Result};
 use dag_ml_core::{
-    execute_staged_selection, parse_staged_selection_request, ControllerId, DagMlError, HandleKind,
-    HandleRef, StagedCandidate, StagedScore, StagedSelectionOutcome, StagedSelectionResult,
-    StagedSelectionTask,
+    execute_staged_selection, ControllerId, DagMlError, HandleKind, HandleRef, StagedCandidate,
+    StagedScore, StagedSelectionOutcome, StagedSelectionResult, StagedSelectionTask,
 };
 use n4m::{
     roles::{run_procedure, Estimator, FitInputs, Params},
@@ -280,6 +282,12 @@ fn main() -> Result<()> {
     let path = std::env::args_os()
         .nth(1)
         .context("expected a staged AOM fixture file")?;
+    if path == "--lower" {
+        let payload = std::io::read_to_string(std::io::stdin())?;
+        let request = parse_staged_selection_request(&payload)?;
+        println!("{}", serde_json::to_string(&request)?);
+        return Ok(());
+    }
     let fixtures: Vec<Fixture> = serde_json::from_slice(&std::fs::read(path)?)?;
     let routes = fixtures
         .into_iter()

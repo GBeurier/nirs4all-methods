@@ -303,14 +303,16 @@ def verify_receipt(root: Path, provenance: dict, name: str) -> dict | list:
     return read_json(path)
 
 
-def cpp_cases(root: Path) -> dict:
+def cpp_cases(root: Path, fixtures: list) -> dict:
     cases = []
     for path in sorted((root / "c-cases").glob("case-*/request.json")):
         directory = path.parent
+        executed = fixtures[int(directory.name.split("-")[-1])]
+        require(read_json(path) == executed["request"], "C++ request differs from Core lowering")
         cases.append(
             {
                 **read_json(directory / "aom_calibration.json"),
-                "request": read_json(path),
+                "request": executed["recipe"],
                 "holdout": read_json(directory / "aom_holdout.json"),
                 "outcome": read_json(directory / "outcome.json"),
                 "predictions": read_json(directory / "predictions.json"),
@@ -510,7 +512,17 @@ def qualify(
         )
         for label, name in paths.items()
     }
-    cpp = cpp_cases(root)
+    lowered = verify_receipt(root, provenance, "host-fixture.json")
+    original = verify_receipt(root, provenance, "fixture.json")
+    require(
+        len(lowered) == len(original)
+        and all(
+            {**public, "request": host["request"], "recipe": public["request"]} == host
+            for host, public in zip(lowered, original, strict=True)
+        ),
+        "Core host inputs differ from the original AOM fixtures",
+    )
+    cpp = cpp_cases(root, lowered)
     rust, rust_provenance = verify_rust(rust_root, provenance)
     rows = []
     reference_cases = []

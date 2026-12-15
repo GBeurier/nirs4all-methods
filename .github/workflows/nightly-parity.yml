@@ -11,8 +11,10 @@ on:
   workflow_dispatch: {}
 
 env:
-  # Keep the DAG-ML source aligned with the portable AOM Rust witness lock.
-  N4M_STACK_DAG_REVISION: 85f84c3b60a803334922a2b6e706ad4d271f4c60
+  # The historical fixtures and independent oracles are not runtime dependencies.
+  N4M_STACK_DAG_REVISION: ebf4e2cfced563ce2a26aa6bfe5f2cf5db843fe6
+  N4M_CORE_REVISION: b591124d0ea5deda6f1fc0ecf4d6293f803564da
+  N4M_ORACLE_REVISION: 85f84c3b60a803334922a2b6e706ad4d271f4c60
 
 jobs:
   full-registry-sweep:
@@ -191,7 +193,23 @@ jobs:
             https://github.com/GBeurier/dag-ml.git "$N4M_STACK_DAG_REVISION"
           git -C "$hosts/dag" checkout --detach FETCH_HEAD
           test "$(git -C "$hosts/dag" rev-parse HEAD)" = "$N4M_STACK_DAG_REVISION"
-          echo "N4M_STACK_DAG_CHECKOUT=$hosts/dag" >> "$GITHUB_ENV"
+          git init "$hosts/oracle"
+          git -C "$hosts/oracle" fetch --no-tags --depth=1 \
+            https://github.com/GBeurier/dag-ml.git "$N4M_ORACLE_REVISION"
+          git -C "$hosts/oracle" checkout --detach FETCH_HEAD
+          test "$(git -C "$hosts/oracle" rev-parse HEAD)" = "$N4M_ORACLE_REVISION"
+          echo "N4M_STACK_DAG_CHECKOUT=$hosts/oracle" >> "$GITHUB_ENV"
+          git init "$hosts/core-source"
+          git -C "$hosts/core-source" fetch --no-tags --depth=1 \
+            https://github.com/GBeurier/nirs4all-core.git "$N4M_CORE_REVISION"
+          git -C "$hosts/core-source" checkout --detach FETCH_HEAD
+          test "$(git -C "$hosts/core-source" rev-parse HEAD)" = "$N4M_CORE_REVISION"
+          # Change only the host imports of the frozen scenario generators.
+          sed -i 's/^from dag_ml import execute_staged_selection_json$/from benchmarks.cross_binding.core_aom import execute_staged_selection_json/' \
+            "$hosts/oracle/examples/qualify_staged_aom.py"
+          sed -i 's/from dag_ml.nested_stack import/from nested_stack import/' \
+            "$hosts/oracle/scripts/test_process_full_default_stack.py" \
+            "$hosts/oracle/scripts/test_process_nested_stack.py"
           git init "$hosts/sdk"
           git -C "$hosts/sdk" fetch --no-tags --depth=1 \
             https://github.com/GBeurier/nirs4all.git "$AOM_SDK_SHA"
@@ -205,26 +223,18 @@ jobs:
             "nirs4all@$AOM_CORE_NPM" yaml@2.9.0
 
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
-          # DAG-ML depends on the Methods crate being qualified by this run.
-          # Keep the pinned DAG checkout intact for the reference verifier.
-          mkdir -p "$hosts/dag-build" "$hosts/.cargo" /tmp/qualification-evidence
-          git -C "$hosts/dag" archive "$N4M_STACK_DAG_REVISION" | tar -xf - -C "$hosts/dag-build"
-          printf '[patch.crates-io]\nn4m = { path = "%s" }\n' \
-            "$PWD/bindings/rust/n4m" > "$hosts/.cargo/config.toml"
+          mkdir -p /tmp/qualification-evidence
+          # Only the standalone qualification driver links n4m. The DAG builds
+          # must have no Methods dependency, even in the Python lock.
           (
-            cd "$hosts/dag-build"
+            cd "$hosts/dag"
             export CARGO_TARGET_DIR="$hosts/dag/target"
-            cargo update --package n4m --precise 0.6.0
-            cargo update --manifest-path crates/dag-ml-py/Cargo.toml --package n4m --precise 0.6.0
-            cp Cargo.lock /tmp/qualification-evidence/dag-candidate-Cargo.lock
-            cp crates/dag-ml-py/Cargo.lock /tmp/qualification-evidence/dag-python-candidate-Cargo.lock
             "$aom_python" - <<'PY'
           from pathlib import Path
           import tomllib
           for lock in (Path("Cargo.lock"), Path("crates/dag-ml-py/Cargo.lock")):
-              with lock.open("rb") as stream:
-                  package, = [entry for entry in tomllib.load(stream)["package"] if entry["name"] == "n4m"]
-              assert package["version"] == "0.6.0" and "source" not in package, lock
+              packages = tomllib.loads(lock.read_text())["package"]
+              assert not any(p["name"] == "n4m" for p in packages), lock
           PY
             cargo build --locked -p dag-ml-cli -p dag-ml-capi
             cargo build --locked --release --target wasm32-unknown-unknown -p dag-ml-wasm
@@ -233,7 +243,7 @@ jobs:
             "$hosts/bindgen/bin/wasm-bindgen" --target nodejs --out-dir "$hosts/dag-node" \
               "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/dag_ml_wasm.wasm"
             printf '%s\n' '{"type":"commonjs"}' > "$hosts/dag-node/package.json"
-            cp bindings/js/n4m_controller.mjs "$hosts/dag-node/"
+            cp "$hosts/core-source/bindings/wasm/src/methods/n4m_controller.mjs" "$hosts/dag-node/"
             "$hosts/python/bin/maturin" build --locked --manifest-path crates/dag-ml-py/Cargo.toml \
               --interpreter "$aom_python" --compatibility linux --out "$hosts/wheels"
           )
@@ -273,6 +283,7 @@ jobs:
             --methods-source "$PWD" --methods-library "$N4M_LIB_PATH" \
             --methods-generated-include "$N4M_GENERATED_DIR" \
             --methods-sdk "$PWD/bindings/js/dist/index.js" \
+            --oracle-source "$hosts/oracle" --core-source "$hosts/core-source" \
             --dag-source "$hosts/dag" --dag-python "$hosts/dag-python" \
             --dag-cli "$hosts/dag/target/debug/dag-ml-cli" \
             --dag-c-library "$hosts/dag/target/debug/libdag_ml_capi.so" \
@@ -288,9 +299,9 @@ jobs:
           mkdir -p "$hosts/stack-r-library"
           ln -s "$R_LIBS_USER/n4m" "$R_LIBS_USER/jsonlite" "$hosts/stack-r-library/"
           export PATH="$hosts/python/bin:$PATH"
-          PYTHONPATH="$hosts/dag-python:$PWD/bindings/python/src" \
+          PYTHONPATH="$hosts/dag-python:$PWD/bindings/python/src:$hosts/core-source/bindings/python/src/nirs4all_core/methods" \
             "$hosts/python/bin/python" scripts/qualify_stack_hosts.py \
-            --dag "$hosts/dag" --cli "$hosts/dag/target/debug/dag-ml-cli" \
+            --dag "$hosts/oracle" --dag-build-source "$N4M_STACK_DAG_REVISION" --cli "$hosts/dag/target/debug/dag-ml-cli" \
             --dag-wasm "$hosts/dag-node" --methods-wasm "$PWD/bindings/js/dist" \
             --native "$N4M_LIB_PATH" --r-library "$hosts/stack-r-library" \
             --cpp-worker "$PWD/build/ci-linux-gcc12-release/cpp/cli/n4m_qualify_stack_role_fit" \
@@ -510,9 +521,9 @@ jobs:
           dag_checkout="$RUNNER_TEMP/n4m-dag-release"
           git init "$dag_checkout"
           git -C "$dag_checkout" fetch --no-tags --depth=1 \
-            https://github.com/GBeurier/dag-ml.git "$N4M_STACK_DAG_REVISION"
+            https://github.com/GBeurier/dag-ml.git "$N4M_ORACLE_REVISION"
           git -C "$dag_checkout" checkout --detach FETCH_HEAD
-          test "$(git -C "$dag_checkout" rev-parse HEAD)" = "$N4M_STACK_DAG_REVISION"
+          test "$(git -C "$dag_checkout" rev-parse HEAD)" = "$N4M_ORACLE_REVISION"
           shopt -s nullglob
           libraries=(/tmp/qualification-evidence/portable-stacks/artifacts/libn4m.so.*.*.*)
           test "${#libraries[@]}" -eq 1

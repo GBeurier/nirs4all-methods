@@ -81,3 +81,24 @@ def test_runtime_digest_uses_actual_bytes(tmp_path):
     path.write_bytes(b"changed")
     with pytest.raises(ValueError, match="Artifact digest differs"):
         verify_artifact(tmp_path, {"path": "artifact", "sha256": "a" * 64})
+
+
+def test_cpp_receipt_requires_the_request_emitted_by_core(tmp_path):
+    from benchmarks.cross_binding.qualify_portable_aom import cpp_cases
+
+    case = tmp_path / "c-cases" / "case-0"
+    case.mkdir(parents=True)
+    (case / "request.json").write_text('{"bank": []}')
+    with pytest.raises(ValueError, match="C\\+\\+ request differs"):
+        cpp_cases(tmp_path, [{"request": {"bank": [{"id": "candidate"}]}}])
+
+
+def test_core_dispatch_preserves_named_recipe_and_data(monkeypatch):
+    from benchmarks.cross_binding import core_aom
+
+    public = {"request": {"method_id": "aom_pop.aom_chain_screen_refit"}, "x": [[1.0]]}
+    monkeypatch.setattr(core_aom, "lower", lambda payload, environment: '{"bank": []}')
+    host, = core_aom.host_fixtures([public], {})
+    assert host["recipe"] == public["request"]
+    assert host["request"] == {"bank": []}
+    assert host["x"] == public["x"]

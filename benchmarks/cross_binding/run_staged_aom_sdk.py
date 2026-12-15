@@ -16,11 +16,11 @@ from time import perf_counter
 
 import dag_ml
 import numpy as np
-from dag_ml import execute_staged_selection_json
 from n4m import library_path
 from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data import SpectroDataset
 
+from benchmarks.cross_binding.core_aom import execute_staged_selection_json
 from benchmarks.cross_binding.pipeline_qualification import (
     SDK_ENGINE,
     collect,
@@ -259,6 +259,7 @@ def case_from_fixture(fixture, native, sdk):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dag-source", type=Path, required=True)
     parser.add_argument("--dag-examples", type=Path, required=True)
     parser.add_argument("--core-sdk", type=Path, required=True)
     parser.add_argument("--node", default="node")
@@ -284,7 +285,7 @@ def main():
     native.update(
         dag_version=version("dag-ml"),
         dag_git_commit=subprocess.check_output(
-            ["git", "-C", str(options.dag_examples), "rev-parse", "HEAD"], text=True
+            ["git", "-C", str(options.dag_source), "rev-parse", "HEAD"], text=True
         ).strip(),
         dag_binding_sha256=hashlib.sha256(extension.read_bytes()).hexdigest(),
     )

@@ -14,12 +14,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+from benchmarks.cross_binding.core_aom import host_fixtures
 from benchmarks.cross_binding.pipeline_qualification import write_json
 from benchmarks.cross_binding.qualify_portable_aom import qualify, sha256
 
 ARTIFACT = "named-portable-aom-v1.json"
 WITNESS = Path(__file__).with_name("qualification_drivers") / "staged_aom_rust"
 ROUTE_INPUTS = (
+    "host-fixture.json",
     "fixture.json",
     "reference.json",
     "sdk-fixture.json",
@@ -116,7 +118,7 @@ def observed_linkage(logfile, libraries):
     ]
 
 
-def collect_rust(args, environment, root, library, dag_revision):
+def build_rust(args, environment, root, library):
     source = root / "rust-witness"
     source.mkdir()
     template = (WITNESS / "Cargo.toml.in").read_text(encoding="utf-8")
@@ -131,13 +133,16 @@ def collect_rust(args, environment, root, library, dag_revision):
     )
     for name in ("main.rs", "Cargo.lock"):
         shutil.copyfile(WITNESS / name, source / name)
-    fixture = root / "fixture.json"
+    shutil.copyfile(
+        args.core_source
+        / "bindings/rust/nirs4all/src/methods/contracts/aom_campaign_recipe.rs",
+        source / "aom_campaign_recipe.rs",
+    )
     target = Path(environment.get("CARGO_TARGET_DIR", source / "target")).resolve()
     build_environment = environment | {
         "CARGO_TARGET_DIR": str(target),
         "N4M_RUNTIME_RPATH": str(library.parent),
     }
-    routes = {}
     for kind in ("linked", "dynamic"):
         run(
             [
@@ -155,11 +160,19 @@ def collect_rust(args, environment, root, library, dag_revision):
         )
         executable = root / f"rust-{kind}"
         shutil.copy2(target / "debug/qualify-staged-aom-rust", executable)
+
+
+def collect_rust(args, environment, root, library, dag_revision):
+    source = root / "rust-witness"
+    fixture = root / "fixture.json"
+    routes = {}
+    for kind in ("linked", "dynamic"):
+        executable = root / f"rust-{kind}"
         linkage = root / f"rust-{kind}-linkage.log"
         observed = root / f"rust-{kind}.json"
         run(
             [executable, fixture],
-            build_environment | {"LD_DEBUG": "libs"},
+            environment | {"LD_DEBUG": "libs"},
             linkage,
             observed,
         )
@@ -177,7 +190,12 @@ def collect_rust(args, environment, root, library, dag_revision):
             "fixture": artifact(fixture),
             "witness": {
                 name: artifact(source / name)
-                for name in ("main.rs", "Cargo.toml", "Cargo.lock")
+                for name in (
+                    "main.rs",
+                    "aom_campaign_recipe.rs",
+                    "Cargo.toml",
+                    "Cargo.lock",
+                )
             },
             "cargo": command_output([args.cargo, "--version"], environment),
             "rust": routes,
@@ -187,7 +205,7 @@ def collect_rust(args, environment, root, library, dag_revision):
 
 def compile_hosts(args, environment, root, library):
     cpp = root / "qualify_staged_aom_c"
-    examples = args.dag_source / "examples"
+    examples = args.oracle_source / "examples"
     headers = args.methods_source / "cpp/include"
     dag_include = args.dag_source / "crates/dag-ml-capi/include"
     dag_lib = args.dag_c_library.parent
@@ -232,8 +250,8 @@ def compile_hosts(args, environment, root, library):
 
 
 def collect_hosts(args, environment, root, library, wasm_entry):
-    fixture = root / "fixture.json"
-    examples = args.dag_source / "examples"
+    fixture = root / "host-fixture.json"
+    examples = args.oracle_source / "examples"
     cpp, mex = compile_hosts(args, environment, root, library)
     r = wrapper(
         root / "r-adapter",
@@ -349,7 +367,9 @@ def collect(args):
     runner_source = Path(__file__).resolve().parents[2]
     runner_revision = git(runner_source)
     if command_output(["git", "-C", runner_source, "status", "--porcelain"]):
-        raise ValueError("Commit the qualification runner changes before collecting release evidence.")
+        raise ValueError(
+            "Commit the qualification runner changes before collecting release evidence."
+        )
     dag_revision = git(args.dag_source)
     methods_revision = git(args.methods_source)
     sdk_revision = git(args.sdk_source)
@@ -376,7 +396,7 @@ def collect(args):
             },
         },
     )
-    examples = args.dag_source / "examples"
+    examples = args.oracle_source / "examples"
     environment = {
         key: value
         for key, value in os.environ.items()
@@ -449,6 +469,8 @@ def collect(args):
         raise ValueError(
             "The installed DAG Python extension differs from the selected runtime."
         )
+    build_rust(args, environment, root, library)
+    environment["N4M_AOM_HOST"] = str(root / "rust-dynamic")
     witness = [sys.executable, examples / "qualify_staged_aom.py", "--public-recipe"]
     run(
         [
@@ -467,12 +489,18 @@ def collect(args):
         environment,
         root / "sdk-fixture.log",
     )
+    write_json(
+        root / "host-fixture.json",
+        host_fixtures(json.loads((root / "fixture.json").read_bytes()), environment),
+    )
     host_linkage = collect_hosts(args, environment, root, library, args.methods_sdk)
     collect_rust(args, environment, root, library, dag_revision)
     sdk_arguments = [
         sys.executable,
         "-m",
         "benchmarks.cross_binding.run_staged_aom_sdk",
+        "--dag-source",
+        args.dag_source,
         "--dag-examples",
         examples,
         "--core-sdk",
@@ -496,10 +524,11 @@ def collect(args):
         root / "runtime-provenance.json",
         {
             "dag_native_code_revision": dag_revision,
-            "dag_qualification_source_revision": dag_revision,
+            "dag_qualification_source_revision": git(args.oracle_source),
+            "core_source_revision": git(args.core_source),
             "methods_sdk_runner_revision": runner_revision,
             "sdk_source_revision": sdk_revision,
-            "reference_source_revision": dag_revision,
+            "reference_source_revision": git(args.oracle_source),
             "reference_source_sha256": sha256(examples / "qualify_staged_aom.py"),
             "methods_shared": methods,
             "methods_wasm": {
@@ -541,6 +570,8 @@ def main():
         "methods-generated-include",
         "methods-sdk",
         "dag-source",
+        "oracle-source",
+        "core-source",
         "dag-python",
         "dag-cli",
         "dag-c-library",
