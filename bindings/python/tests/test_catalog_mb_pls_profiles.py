@@ -90,3 +90,14 @@ def test_mbanalysis_preset_and_default(case, n_blocks):
     outputs[PRESET] += 1
     assert verdict(PRESET) == "divergence"
     assert verdict(PRESET, NATIVE) == "divergence"
+
+
+@pytest.mark.parametrize("cls", [roles.MBPLS, roles.MBPLSStandardizedSIMPLS])
+def test_mbanalysis_preset_survives_reload(cls):
+    rng = np.random.default_rng(42)
+    x = rng.normal(size=(28, 9))
+    y = rng.normal(size=(28, 2))
+    model = cls(n_components=2, preset="mbanalysis_2_1_1").fit(x[:20], y[:20], blocks=[3, 6])
+    restored = cls.from_n4me(model.to_n4me())
+    assert restored.preset == "mbanalysis_2_1_1"
+    np.testing.assert_array_equal(restored.predict(x[20:]), model.predict(x[20:]))

@@ -4458,7 +4458,7 @@ export interface MBPLSParams {
     /** Default false. */
     standardize?: boolean;
     /** Default "none". */
-    preset?: "none" | "multiblock_0_8_10";
+    preset?: "none" | "multiblock_0_8_10" | "mbanalysis_2_1_1";
 }
 
 /** Native `models.multiblock.mb_pls` (regressor). Required fit inputs: blocks. */
@@ -4490,7 +4490,7 @@ export interface MBPLSStandardizedSIMPLSParams {
     /** Default 2. */
     n_components?: number;
     /** Default "none". */
-    preset?: "none" | "multiblock_0_8_10";
+    preset?: "none" | "multiblock_0_8_10" | "mbanalysis_2_1_1";
 }
 
 /** Native `models.multiblock.mb_pls_standardized_simpls` (regressor). Required fit inputs: blocks. */

@@ -4139,6 +4139,7 @@ class MBPLS(NativeRegressor):
         "preset": (
             "none",
             "multiblock_0_8_10",
+            "mbanalysis_2_1_1",
         ),
     }
 
@@ -4177,6 +4178,7 @@ class MBPLSStandardizedSIMPLS(NativeRegressor):
         "preset": (
             "none",
             "multiblock_0_8_10",
+            "mbanalysis_2_1_1",
         ),
     }
 
