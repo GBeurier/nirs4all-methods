@@ -13,9 +13,9 @@ N-PLS — supervised 3-way tensor partial least squares
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `4` | registry benchmark cell value |
-| `mode_j` | `int` | `8` | registry benchmark cell value |
-| `mode_k` | `int` | `6` | registry benchmark cell value |
+| `n_components` | `int` | `5` | registry benchmark cell value |
+| `mode_j` | `int` | `6` | registry benchmark cell value |
+| `mode_k` | `int` | `8` | registry benchmark cell value |
 
 ## Explanations
 
