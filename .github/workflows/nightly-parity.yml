@@ -351,7 +351,7 @@ jobs:
                       if row["status"] not in {"pass", "native_invariant", "expected_refusal"}]
           unreviewed = [row for row in failures if not native_numerical_limit(row)]
           for row in unreviewed:
-              identity = row.get("scenario", {}).get("id") or row["method"]
+              identity = row.get("scenario", {}).get("id") or row.get("method", "test suite")
               print(f"{identity}: {row['status']}")
           if not failures or unreviewed:
               raise SystemExit("Unreviewed failure in family evidence")
