@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
-## [1.10.0] - Unreleased
+## [1.10.0] - 2026-12-15
 
 CARS, IRIV, ST and Shaving refuse a constant response with InvalidArgument
 ("requires a response with nonzero variance") instead of terminating the
@@ -20,7 +20,7 @@ counts yield NaN for both distances. ABI 2.31.0 is unchanged.
 Reject rank-deficient EMSC designs at fit and reference import. Transform
 also refuses a multiplicative coefficient within binary64 epsilon of zero.
 
-## [1.9.0] - Unreleased
+## [1.9.0] - not released separately, included in 1.10.0
 
 Correct the middle diagonal of the AsLS second-difference penalty for
 three-channel spectra in both the first and the reweighted solves. The
@@ -80,7 +80,7 @@ in chronological order and exports the final calibration.
 Kernel orthogonal PLS adds independent predictive and orthogonal ranks
 and retains the dual prediction map with the training predictors.
 
-## [1.8.0] - Unreleased
+## [1.8.0] - not released separately, included in 1.10.0
 
 Methods 1.8.0 uses ABI 2.30.0. Package presets now own conventions that
 reproduce package defects, including documented failures. The paper profile
@@ -88,7 +88,7 @@ remains the default. See the [migration table](docs/abi/changes_log.md) for
 removed constructor keywords and the [preset contract](docs/abi/estimator_roles.md)
 for MCD schedules, recorded draws and changes to fitted-state validation.
 
-## [1.7.0] - 2026-12-12
+## [1.7.0] - not released separately, included in 1.10.0
 
 Methods 1.7.0 changes numerical results for the profiles below. The release
 uses ABI 2.29.0 with the additive EPO and conditional-input symbols, the
