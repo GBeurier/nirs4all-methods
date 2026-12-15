@@ -2,7 +2,7 @@
 
 Every native method in the library, grouped by the `n4m.<role>` namespace (ABI 2.0). Each row links to the method's documentation page and shows its fully-qualified name `n4m.<role>.<sub>...<leaf>`. Parameters, bibliographic sources, mathematical principles, binding signatures, and benchmark rows are on the linked pages. The [current method-science reference index](scientific-references.md) collects every rendered citation and source provenance.
 
-_Total catalogued native methods_: **274**. Additional Python reference
+_Total catalogued native methods_: **275**. Additional Python reference
 surfaces are documented where relevant.
 
 Python facade guides: [AOM calibration contracts](aom_calibration.md), [moment-based fitting and diagnostics](moments.md), [moment sweeps](sweep_run.md), [moment stacks](moment_stack.md), and the [direct Ridge facade](ridge.md).
@@ -161,6 +161,7 @@ models_classification_opls_da
 models_classification_pls_da
 models_ensembles_componentwise_boosting
 models_ensembles_moment_stack
+models_local_local_ridge
 models_neural_multibranch_regressor
 models_pls_dynamic_pls
 models_pls_kernel_rosipal_trejo
@@ -464,6 +465,7 @@ wvc_threshold_select
 | [`pcr`](pcr.md) | `n4m.estimators.regression.latent.pcr` | `n4m.estimators.regression.latent` | C, Py, ref |
 | [`pls`](pls.md) | `n4m.estimators.regression.latent.pls` | `n4m.estimators.regression.latent` | C, Py, ref |
 | [`pls_regression`](models_pls_pls_regression.md) | `n4m.estimators.regression.latent.pls_regression` | `n4m.estimators.regression.latent` | C, ref |
+| [`local_ridge`](models_local_local_ridge.md) | `n4m.estimators.regression.local.local_ridge` | `n4m.estimators.regression.local` | Py, ref |
 | [`lw_pls`](lw_pls.md) | `n4m.estimators.regression.local.lw_pls` | `n4m.estimators.regression.local` | C, ref |
 | [`exponential_pls`](models_specialized_exponential_pls.md) | `n4m.estimators.regression.online.exponential_pls` | `n4m.estimators.regression.online` | Py, ref |
 | [`recursive_pls`](recursive_pls.md) | `n4m.estimators.regression.online.recursive_pls` | `n4m.estimators.regression.online` | C, ref |

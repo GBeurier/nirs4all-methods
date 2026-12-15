@@ -2559,6 +2559,19 @@
    },
    "secondaries": []
   },
+  "models.local.local_ridge": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-local-ridge-gram",
+    "language": "Python",
+    "implementation": "numpy.argsort and numpy.linalg.solve on centered kernel submatrices",
+    "basis": "composed-primitives",
+    "draws": "deterministic",
+    "domain": "Centered linear training and cross kernels with positive ridge penalty and untied top-k similarity.",
+    "provenance": "Independent dual Gram solve in test_local_ridge.py. A second check against nirs4all-aom 0.10.4 documents same-lineage behavior only."
+   },
+   "secondaries": []
+  },
   "models.local.lw_pls": {
    "stochastic": false,
    "primary": {

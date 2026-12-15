@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **279**
+- Curated records: **280**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -20,14 +20,14 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b`
 - `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `9733b8c7588d74243e3b75424e3d3da4e027455b08780c105c7e70cab30928c4`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1`
-- `docs/_extras/method_articles/models.yaml` — SHA-256 `313757fd052cd834aa467082802164349343b95db3397632d7911327d1d519b6`
+- `docs/_extras/method_articles/models.yaml` — SHA-256 `cd4cec1f565ac8f0d8cf7132ff806dcabf700137e12aa422f280ef89ec224f25`
 - `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `57e1cd326ea735edcda3e09d6b1464478930cd9294cfb3429036776a042f51c1`
 - `docs/_extras/method_articles/selection.yaml` — SHA-256 `5490580162fc90ac18a7519239b99d6f6bf03fffb4d1875ce77ee3f166885948`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `84ce7cb17e85e1090f6eddb2342972277baa4d6fb75a7a7ec074fc422509b763`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `007b95d8b1b60ff9c6ab6ade3cac96b242b94f3c72f04e49af24e47d88499eec`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `d2c46e19082c1b857e72b923c50596d1b5090db00e9a4dafa79136e43e03e27e`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `1e271311be7e8ed91a9992895e17be8be95fc60ee32dd16c2d8557bd67a3ac7f`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `4922f0736718fe87a77deb951775fe914d986be47c6eee8a47b8f2749722bff2`
 
 ## References by documentation page
 
@@ -918,6 +918,12 @@ Model-based Boosting 2.0. Journal of Machine Learning Research 11(71), 2109–21
 No canonical paper defines this n4m moment-stack product route; its implementation is a documented linear stack over moment-compatible candidate predictions.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/ensemble.py; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/moment_facade.py
+
+### [`models_local_local_ridge`](models_local_local_ridge.md) — Local Ridge with kernel neighborhoods
+
+Beurier et al. (2026). [Operator-adaptive PLS and Ridge, supplements S7 and S11](https://arxiv.org/abs/2605.13587).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_superblock.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h
 
 ### [`models_neural_multibranch_regressor`](models_neural_multibranch_regressor.md) — Jointly trained multibranch neural regressor for intermediate fusion
 

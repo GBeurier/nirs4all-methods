@@ -100,6 +100,7 @@ n4m_status_t run_linear_ridge_grid(n4m_context_t* ctx, const Params& params, con
 n4m_status_t run_linear_stack_compress(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_linear_sum_assignment(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_local_density(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+n4m_status_t run_local_ridge(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_lw_pls(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_missing_aware_nipals(const MethodSpec& spec);
 n4m_status_t run_moments(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);

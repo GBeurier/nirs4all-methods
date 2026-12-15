@@ -4053,6 +4053,31 @@ class PLSGLM(NativeRegressor):
         self.tol = tol
 
 
+class LocalRidge(NativeProcedure):
+    """Native ``models.local.local_ridge`` (generic).
+
+    Required fit inputs: target_domain.
+    """
+
+    _method_id = "models.local.local_ridge"
+    _param_types: ClassVar[dict[str, str]] = {
+        "k": "int",
+        "alpha": "double",
+        "local_weight_beta": "double",
+    }
+
+    def __init__(
+        self,
+        *,
+        k=50,
+        alpha=1,
+        local_weight_beta=1,
+    ) -> None:
+        self.k = k
+        self.alpha = alpha
+        self.local_weight_beta = local_weight_beta
+
+
 class LWPLS(NativeRegressor):
     """Native ``models.local.lw_pls`` (regressor)."""
 
@@ -9262,6 +9287,7 @@ __all__ = [
     "LocalClip",
     "LocalDensity",
     "LocalMixup",
+    "LocalRidge",
     "LocalWarp",
     "LocalizedMSC",
     "LogTransform",

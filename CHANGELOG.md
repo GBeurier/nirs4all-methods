@@ -51,6 +51,9 @@ Sample filters add opt-in training diagnostics. The signal detector can
 return its reason. Single-chain CARS accepts explicit retention fractions
 and Monte Carlo UVE accepts a noise stability percentile.
 
+Local ridge predicts a separate query block from the most similar calibration
+rows and optionally blends those predictions with the global fit.
+
 New classifiers `models.classification.pls_da` and `models.classification.opls_da`
 fit categorical indicators and expose class scores and labels.
 

@@ -4380,6 +4380,36 @@ export class PLSGLM extends NativeEstimator implements Regressor {
 }
 NativeMethod.register("models.heads.pls_glm", PLSGLM);
 
+/** Parameters of LocalRidge; unset values take the native defaults. */
+export interface LocalRidgeParams {
+    /** Default 50. */
+    k?: number;
+    /** Default 1. */
+    alpha?: number;
+    /** Default 1. */
+    local_weight_beta?: number;
+}
+
+/** Native `models.local.local_ridge` (generic). Required inputs: y, target_domain. */
+export class LocalRidge extends NativeProcedure implements Procedure {
+    readonly methodId = "models.local.local_ridge";
+    readonly paramTypes = {
+        k: "int",
+        alpha: "double",
+        local_weight_beta: "double",
+    } as const;
+
+    constructor(params: LocalRidgeParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("models.local.local_ridge", LocalRidge);
+
 /** Parameters of LWPLS; unset values take the native defaults. */
 export interface LWPLSParams {
     /** Default 2. */

@@ -368,6 +368,26 @@ models.heads.pls_glm:
     tol: Tolerance on relative change in the GLM deviance between IRLS iterations.
     family: Selects the response distribution and its identity, log or logit link.
 
+models.local.local_ridge:
+  purpose: Blend query-local and global ridge predictions in one training-fitted representation.
+  when_to_use: >-
+    Evaluate a fixed local candidate on independent query spectra. The local variant can perform
+    worse than global ridge. Compare on validation rows before choosing the neighborhood size.
+  principle: >-
+    Center training and query columns by the training mean. Rank the training rows by decreasing
+    inner product with each query and solve ridge using only the top k rows. Keep the global
+    training origin throughout. Resolve ties by increasing training row index.
+  mathematics: >-
+    For centered training data and index set $I$, solve
+    $C_I=(X_I X_I^\top+\alpha I_k)^{-1}Y_I$. Let $f_I(z)=z X_I^\top C_I$.
+    Predict $\bar Y+\beta f_I(z)+(1-\beta) f_{all}(z)$. The zero-penalty case uses
+    the minimum-norm solution.
+  quantitative: true
+  parameters:
+    k: Number of most similar calibration rows, clipped at the training count.
+    alpha: Nonnegative ridge penalty shared by local and global fits.
+    local_weight_beta: Local fraction between zero for global ridge and one for the local model.
+
 models.local.lw_pls:
   purpose: Fit a calibration local to each query spectrum using similarity to the training spectra.
   when_to_use: |-

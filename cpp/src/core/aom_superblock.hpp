@@ -70,6 +70,10 @@ struct SuperblockOptions {
                                               const SuperblockOptions& options,
                                               MethodResult& out);
 
+[[nodiscard]] n4m_status_t local_ridge(Context& ctx, const n4m_matrix_view_t& X,
+    const n4m_matrix_view_t& Y, const n4m_matrix_view_t& target, std::int64_t neighbors,
+    double alpha, double beta, MethodResult& out);
+
 [[nodiscard]] n4m_status_t apply_aom_chain(Context& ctx, const std::vector<OperatorEntry>& chain,
     const std::vector<double>& input, std::size_t rows, std::size_t cols, std::vector<double>& out);
 

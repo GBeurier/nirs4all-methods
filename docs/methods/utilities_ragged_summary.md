@@ -8,7 +8,7 @@ _Namespace_: **`n4m.utilities`** · _Fully-qualified_: `n4m.utilities.ragged_sum
 
 **Python (verified public re-export):** `from n4m.roles import RaggedSummary`
 
-**Signature:** [`RaggedSummary(*, offsets = None, presence = (), time_coordinates = (), missing_policy = 'reject', statistics = (), include_length = True, include_duration = True, include_presence = True, min_observations = 1, channel_bounds = ())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8957)
+**Signature:** [`RaggedSummary(*, offsets = None, presence = (), time_coordinates = (), missing_policy = 'reject', statistics = (), include_length = True, include_duration = True, include_presence = True, min_observations = 1, channel_bounds = ())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L8982)
 
 ### Generated generic procedure bindings
 

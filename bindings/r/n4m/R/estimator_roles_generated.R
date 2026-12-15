@@ -116,6 +116,7 @@
   "models.ensembles.random_subspace_pls" = c("regressor"),
   "models.heads.pls_cox" = c("regressor"),
   "models.heads.pls_glm" = c("regressor"),
+  "models.local.local_ridge" = c("generic"),
   "models.local.lw_pls" = c("regressor"),
   "models.multiblock.mb_pls" = c("regressor"),
   "models.multiblock.mb_pls_standardized_simpls" = c("regressor"),
@@ -385,6 +386,7 @@
   "models.ensembles.random_subspace_pls" = "n4m_random_subspace_pls",
   "models.heads.pls_cox" = "n4m_pls_cox",
   "models.heads.pls_glm" = "n4m_pls_glm",
+  "models.local.local_ridge" = "n4m_local_ridge",
   "models.local.lw_pls" = "n4m_lw_pls",
   "models.multiblock.mb_pls" = "n4m_mb_pls",
   "models.multiblock.mb_pls_standardized_simpls" = "n4m_mb_pls_standardized_simpls",
@@ -1216,6 +1218,12 @@ n4m_pls_cox <- function(n_components = 2L, max_iter = 50L, tol = 1e-10) {
 #' @export
 n4m_pls_glm <- function(n_components = 2L, family = "gaussian", max_iter = 25L, tol = 1e-08) {
   .n4m_estimator("models.heads.pls_glm", c("regressor"), list(n_components = n_components, family = family, max_iter = max_iter, tol = tol))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_local_ridge <- function(k = 50L, alpha = 1.0, local_weight_beta = 1.0) {
+  .n4m_estimator("models.local.local_ridge", c("generic"), list(k = k, alpha = alpha, local_weight_beta = local_weight_beta))
 }
 
 #' @rdname n4m_estimator_role_constructors

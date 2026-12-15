@@ -1,0 +1,80 @@
+catalog_version: 1
+method_id: "models.local.local_ridge"
+family: "models.local"
+category: "models"
+subcategory: "local"
+since_abi: "2.31.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/aom_superblock.cpp"
+  - "cpp/src/core/estimator/procedures.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "nirs4all-aom"
+      version: "0.10.4"
+      function: "aom_nirs.ridge.local_ridge._local_predict and _global_predict"
+      doi_or_url: "https://pypi.org/project/nirs4all-aom/0.10.4/"
+    - library: "NumPy"
+      version: "2"
+      function: "linalg.solve on reduced Gram matrices"
+      doi_or_url: "https://numpy.org/doc/stable/reference/generated/numpy.linalg.solve.html"
+  tolerances: []
+  profiles:
+    - id: "local_linear_kernel_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "NumPy linalg.solve on reduced centered Gram matrices selected by independent sorting of cross-kernel similarities."
+      scenario: "Independent query rows, a strict linear feature representation and positive penalties."
+      output: "Query predictions on the original response scale."
+      metric: "Absolute tolerance 2e-10."
+      test: "bindings/python/tests/test_local_ridge.py:test_local_gram"
+bench:
+  bench_id: "models.local.local_ridge"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings:
+  python:
+    module: "n4m.roles"
+    class: "LocalRidge"
+    legacy_aliases: []
+  r:
+    function: "n4m_local_ridge"
+    legacy_aliases: []
+publications:
+  - "Beurier et al. (2026). Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy. Supplement S7 and S11. https://arxiv.org/abs/2605.13587"
+notes: "Fixed-candidate local or blended Ridge on a supplied training-fitted representation. The host selects branches, neighbor counts, penalties and blend coefficients by inner validation."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "local_ridge"
+  roles: "[generic]"
+  target_domain_alignment:
+    - alignment: "independent_rows"
+  inputs:
+    y: "required"
+    target_domain: "required"
+  params:
+    - name: "k"
+      type: "int"
+      default: 50
+      min: 1
+    - name: "alpha"
+      type: "double"
+      default: 1.0
+      min: 0.0
+    - name: "local_weight_beta"
+      type: "double"
+      default: 1.0
+      min: 0.0
+      max: 1.0
+fq_name: "n4m.estimators.regression.local.local_ridge"
+leaf: "local_ridge"
+legacy_ids:
+  - "models.local.local_ridge"
+namespace: "estimators.regression.local"

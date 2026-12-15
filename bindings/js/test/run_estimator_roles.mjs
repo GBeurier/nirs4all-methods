@@ -86,7 +86,7 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
     "models.pls.kopls",
     "models.pls.kernel_rosipal_trejo", "models.ensembles.componentwise_boosting",
     "selection.enpls_fs", "selection.swpa_pls"];
-const newProcedures = ["models.pls.dynamic_pls", "aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", "utilities.finite_column_quantiles", "utilities.ragged_summary",
+const newProcedures = ["models.local.local_ridge", "models.pls.dynamic_pls", "aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", "utilities.finite_column_quantiles", "utilities.ragged_summary",
     "diagnostics.spectral_reference_qc", "diagnostics.spectral_events_qc",
     "diagnostics.spectral_population_events_qc",
     "diagnostics.spectral_noise_proxy", "diagnostics.local_density", "diagnostics.pca_reference_qc",

@@ -114,6 +114,7 @@
 \alias{n4m_random_subspace_pls}
 \alias{n4m_pls_cox}
 \alias{n4m_pls_glm}
+\alias{n4m_local_ridge}
 \alias{n4m_lw_pls}
 \alias{n4m_mb_pls}
 \alias{n4m_mb_pls_standardized_simpls}
@@ -382,6 +383,7 @@ n4m_componentwise_boosting(constant_feature = "center", zero_scale = "exact", ce
 n4m_random_subspace_pls(n_components = 2L, n_estimators = 50L, features_per_subspace = 10L, seed = NULL)
 n4m_pls_cox(n_components = 2L, max_iter = 50L, tol = 1e-10)
 n4m_pls_glm(n_components = 2L, family = "gaussian", max_iter = 25L, tol = 1e-08)
+n4m_local_ridge(k = 50L, alpha = 1.0, local_weight_beta = 1.0)
 n4m_lw_pls(n_components = 2L, n_neighbors = NULL, mode = "weighted", lambda_in_similarity = 0.0)
 n4m_mb_pls(n_components = 2L, block_weighting = "sqrt_width", solver = "nipals", max_iter = 500L, tol = 1e-06, standardize = FALSE, preset = "none")
 n4m_mb_pls_standardized_simpls(n_components = 2L, preset = "none")
@@ -739,7 +741,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{interval_step}{Native parameter (int); defaults come from the n4m manifest.}
 \item{interval_width}{Native parameter (int); defaults come from the n4m manifest.}
 \item{is_percent}{Native parameter (bool); defaults come from the n4m manifest.}
-\item{k}{Native parameter (double); defaults come from the n4m manifest.}
+\item{k}{Native parameter (int); defaults come from the n4m manifest.}
 \item{k_factor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{k_neighbors}{Native parameter (int); defaults come from the n4m manifest.}
 \item{keep_groups}{Native parameter (int_array); defaults come from the n4m manifest.}
@@ -768,6 +770,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{leverage_threshold_multiplier}{Native parameter (double); defaults come from the n4m manifest.}
 \item{limit_type}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{local_model}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{local_weight_beta}{Native parameter (double); defaults come from the n4m manifest.}
 \item{lof_density_offset}{Native parameter (double); defaults come from the n4m manifest.}
 \item{lof_n_neighbors}{Native parameter (int); defaults come from the n4m manifest.}
 \item{lof_neighbourhood}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -1260,6 +1263,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_random_subspace_pls}: \code{models.ensembles.random_subspace_pls} (regressor)
 \item \code{n4m_pls_cox}: \code{models.heads.pls_cox} (regressor)
 \item \code{n4m_pls_glm}: \code{models.heads.pls_glm} (regressor)
+\item \code{n4m_local_ridge}: \code{models.local.local_ridge} (generic)
 \item \code{n4m_lw_pls}: \code{models.local.lw_pls} (regressor)
 \item \code{n4m_mb_pls}: \code{models.multiblock.mb_pls} (regressor)
 \item \code{n4m_mb_pls_standardized_simpls}: \code{models.multiblock.mb_pls_standardized_simpls} (regressor)

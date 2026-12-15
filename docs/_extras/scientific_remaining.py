@@ -57,6 +57,19 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "regression map. A query only needs its kernel row against training predictors.",
         _REPO + "cpp/src/core/kernel_pls.cpp; " + _REPO + "cpp/include/n4m/estimator.h",
     ),
+    "models_local_local_ridge": _entry(
+        "Local Ridge with kernel neighborhoods",
+        "Beurier et al. (2026). [Operator-adaptive PLS and Ridge, supplements S7 and S11]"
+        "(https://arxiv.org/abs/2605.13587).",
+        "Select the largest training cross-kernel entries for each query, solve ridge on the "
+        "corresponding training submatrix and optionally blend with global ridge.",
+        "Compare locality on training-only partitions. The published local ablation can perform "
+        "worse than global ridge. Keep an independent evaluation set.",
+        "Fix the training representation before querying. A similarity tie favors the earlier training row.",
+        "A fixed candidate returns predictions and the effective neighbor count. The caller owns "
+        "fold identities, branch training and selection across candidates.",
+        _REPO + "cpp/src/core/aom_superblock.cpp; " + _REPO + "cpp/include/n4m/estimator.h",
+    ),
     "models_pls_dynamic_pls": _entry(
         "Dynamic-inner partial least squares",
         "Dong and Qin (2015). Dynamic-Inner Partial Least Squares for Dynamic Data Modeling. "

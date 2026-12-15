@@ -1118,6 +1118,15 @@ const std::map<std::string, Direct>& generic_checks() {
              CHECK(std::abs(alphas[49] - expected * 1e6) <= expected * 1e-7);
              for (int64_t i = 1; i < cols; ++i) CHECK(alphas[i - 1] < alphas[i]);
          }},
+        {"models.local.local_ridge",
+         [](n4m_context_t*, const n4m_params_t*, const n4m_fit_inputs_v1_t& in,
+            const n4m_method_result_t* r) {
+             const double* pred = nullptr;
+             int64_t n = 0, q = 0;
+             CHECK(n4m_method_result_get_double_matrix(r, "predictions", &pred, &n, &q) == N4M_OK);
+             CHECK(n == in.X_target->rows && q == in.Y->cols);
+             for (int64_t i = 0; i < n * q; ++i) CHECK(std::isfinite(pred[i]));
+         }},
         {"models.pls.dynamic_pls",
          [](n4m_context_t*, const n4m_params_t*, const n4m_fit_inputs_v1_t& in,
             const n4m_method_result_t* r) {

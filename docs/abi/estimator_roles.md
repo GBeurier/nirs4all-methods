@@ -386,3 +386,15 @@ operator contributes one kernel. The fit normalizes nonnegative masses
 before tuning the shared penalty. The chain screen follows
 [Beurier et al., supplement S1.8](https://arxiv.org/abs/2605.13587).
 Use explicit fold identities for a seeded partition. The SVD is deterministic.
+
+### Local ridge
+
+`LocalRidge(k=50, alpha=1, local_weight_beta=1).run(X, y, X_target=z)`
+takes one candidate and an independent query block. It returns predictions
+and the effective neighbor count. Supply the same training-fitted feature
+map to both operands. Similarity is the centered linear cross-kernel.
+Calibration rows keep their original order for exact ties. A neighborhood
+that spans the training set gives global ridge. For each inner training
+partition fit all branch transforms and evaluate the grid of neighborhood
+sizes, penalties and blend coefficients on that fold's validation rows.
+See [Beurier et al., supplements S7 and S11](https://arxiv.org/abs/2605.13587).

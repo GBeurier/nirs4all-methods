@@ -11,6 +11,7 @@
 #include "core/augmentation/splines/spline_smoothing.h"
 #include "core/utilities/q_residuals.h"
 #include "core/dynamic_pls.hpp"
+#include "core/aom_superblock.hpp"
 #include "core/preprocessing/resampling/axis_unit_conversion.hpp"
 #include <algorithm>
 #include <cmath>
@@ -1352,6 +1353,16 @@ n4m_status_t run_linear_stack_compress(n4m_context_t* ctx, const Params& params,
     auto result = std::make_unique<n4m_method_result_s>();
     result->set_double_matrix("coefficients", std::move(coefficients), in.X->rows, q);
     result->set_double_matrix("intercept", std::move(intercept), 1, q);
+    return finish(std::move(result), out);
+}
+
+n4m_status_t run_local_ridge(n4m_context_t* ctx, const Params& params, const FitInputs& in,
+                              n4m_method_result_t** out) {
+    auto result = std::make_unique<n4m_method_result_s>();
+    const auto st = core::local_ridge(*ctx, *in.X, *in.Y, *in.X_target, params.get_int("k"),
+                                      params.get_double("alpha"), params.get_double("local_weight_beta"),
+                                      *result);
+    if (st != N4M_OK) return st;
     return finish(std::move(result), out);
 }
 

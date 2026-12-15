@@ -998,6 +998,69 @@ n4m_status_t fit_aom_superblock(Context& ctx, const std::vector<OperatorEntry>& 
     return N4M_OK;
 }
 
+n4m_status_t local_ridge(Context& ctx, const n4m_matrix_view_t& X, const n4m_matrix_view_t& Y,
+                          const n4m_matrix_view_t& target, std::int64_t neighbors, double alpha,
+                          double beta, MethodResult& out) {
+    if (X.rows != Y.rows || X.cols != target.cols) {
+        ctx.set_error("local ridge requires aligned training rows and a common feature width");
+        return N4M_ERR_SHAPE_MISMATCH;
+    }
+    Vec x, y, z;
+    auto st = dense(ctx, X, "X", x);
+    if (st == N4M_OK) st = dense(ctx, Y, "Y", y);
+    if (st == N4M_OK) st = dense(ctx, target, "X_target", z);
+    if (st != N4M_OK) return st;
+    const auto n = static_cast<std::size_t>(X.rows), p = static_cast<std::size_t>(X.cols);
+    const auto q = static_cast<std::size_t>(Y.cols), m = static_cast<std::size_t>(target.rows);
+    const auto k = static_cast<std::size_t>(std::min(neighbors, X.rows));
+    const auto mu = column_means(x, n, p), offset = column_means(y, n, q);
+    subtract_mean(x, n, mu);
+    subtract_mean(z, m, mu);
+    subtract_mean(y, n, offset);
+    // Keep the calibration origin for every neighborhood. A local re-centering
+    // would solve a different problem from taking a submatrix of the Gram.
+    const HeadSpec spec{SuperblockHead::kRidge, false, false, 0, alpha};
+    Head global;
+    if (beta < 1 || k == n) {
+        st = fit_head(ctx, spec, x, n, p, y, q, global);
+        if (st != N4M_OK) return st;
+    }
+    Vec result(m * q);
+    Index order = iota_index(n);
+    Vec similarities(n);
+    for (std::size_t i = 0; i < m; ++i) {
+        Head local;
+        if (beta > 0 && k < n) {
+            for (std::size_t r = 0; r < n; ++r)
+                similarities[r] = std::inner_product(x.data() + r * p, x.data() + (r + 1) * p,
+                                                       z.data() + i * p, 0.0);
+            std::partial_sort(order.begin(), order.begin() + static_cast<std::ptrdiff_t>(k),
+                              order.end(), [&](std::size_t a, std::size_t b) {
+                if (similarities[a] == similarities[b]) return a < b;
+                return similarities[a] > similarities[b];
+            });
+            const Index chosen(order.data(), order.data() + k);
+            Vec block = take_rows(x, p, chosen);
+            st = fit_head(ctx, spec, block, k, p, take_rows(y, q, chosen), q, local);
+            if (st != N4M_OK) return st;
+        }
+        for (std::size_t t = 0; t < q; ++t) {
+            double value = offset[t];
+            for (std::size_t j = 0; j < p; ++j) {
+                const auto a = j * q + t;
+                const double b = k == n || beta == 0 ? global.beta[a]
+                               : beta == 1 ? local.beta[a]
+                               : beta * local.beta[a] + (1 - beta) * global.beta[a];
+                value += z[i * p + j] * b;
+            }
+            result[i * q + t] = value;
+        }
+    }
+    out.set_double_matrix("predictions", std::move(result), target.rows, Y.cols);
+    out.set_scalar("effective_neighbors", static_cast<double>(k));
+    return N4M_OK;
+}
+
 n4m_status_t apply_aom_chain(Context& ctx, const std::vector<OperatorEntry>& chain, const Vec& A,
                          std::size_t rows, std::size_t cols, Vec& out) {
     out = A;

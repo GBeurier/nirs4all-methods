@@ -867,6 +867,12 @@
     "name": "PLS generalized linear regression"
   },
   {
+    "id": "models.local.local_ridge",
+    "family": "models",
+    "page": "models_local_local_ridge",
+    "name": "local ridge"
+  },
+  {
     "id": "models.local.lw_pls",
     "family": "models",
     "page": "lw_pls",
