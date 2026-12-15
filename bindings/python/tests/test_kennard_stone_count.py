@@ -10,7 +10,12 @@ from n4m import roles
 def test_kennard_stone_count_and_default_omission(rows, count):
     X = np.arange(rows, dtype=np.float64).reshape(-1, 1)
     default = roles.KennardStone()
-    assert default.get_params() == {"test_size": None, "n_train": None}
+    assert default.get_params() == {
+        "test_size": None,
+        "n_train": None,
+        "metric": "euclidean",
+        "pca_components": 0,
+    }
     implicit = next(default.split(X))
     explicit = next(roles.KennardStone(test_size=0.25).split(X))
     for a, b in zip(implicit, explicit, strict=True):
@@ -41,3 +46,20 @@ def test_generic_integer_parameter_accepts_integral_floats(scalar):
         np.testing.assert_array_equal(a, b)
     with pytest.raises(TypeError, match="n_train must be an integer"):
         next(roles.KennardStone(n_train=scalar(5.5)).split(X))
+
+
+@pytest.mark.parametrize("metric", ["euclidean", "manhattan", "cosine"])
+def test_metric_maximin(metric):
+    x = np.random.default_rng(59).normal(size=(16, 5))
+    delta = x[:, None] - x
+    normalized = x / np.linalg.norm(x, axis=1, keepdims=True)
+    distances = {
+        "euclidean": np.linalg.norm(delta, axis=2),
+        "manhattan": np.abs(delta).sum(axis=2),
+        "cosine": 1 - normalized @ normalized.T,
+    }[metric]
+    train, _ = next(roles.KennardStone(n_train=8, metric=metric).split(x))
+    assert distances[train[0], train[1]] == pytest.approx(distances.max())
+    for i in range(2, len(train)):
+        nearest = distances[:, train[:i]].min(axis=1)
+        assert nearest[train[i]] == pytest.approx(nearest.max())
