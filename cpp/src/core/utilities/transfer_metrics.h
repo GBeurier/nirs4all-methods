@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
 /*
- * Transfer metrics — computes a 9-element vector quantifying how well two
+ * Transfer metrics — computes diagnostics quantifying how well two
  * datasets (source / target) are aligned for transfer-learning workflows.
  *
  * The reference implementation is the canonical Python utility in
@@ -14,9 +14,9 @@
  *      Truncate to `r_use = min(n_components, p, n_src - 0, n_tgt - 0)`
  *      effective components, then align both source and target to that
  *      common rank.
- *   3. Compute the nine metrics over the resulting (Z_src, U_src, Z_tgt, U_tgt):
+ *   3. Compute the metrics over the resulting (Z_src, U_src, Z_tgt, U_tgt):
  *
- *        centroid_distance      Euclidean distance between PCA-space means
+ *        centroid_distance      Euclidean distance between pooled PCA means
  *        cka_similarity         Linear CKA on independently centered inputs
  *                               when rows are explicitly paired; NaN otherwise.
  *        covariance_similarity  n4m covariance similarity on separate PCA scores.
@@ -31,7 +31,7 @@
  *        trustworthiness        Neighbourhood preservation between Z_src and
  *                               Z_tgt for k = k_neighbors < n/2,
  *                               n = min(n_src, n_tgt)
- *        spread_distance        ||cov(Z_s) - cov(Z_t)||_F  +  mean min Euclidean
+ *        spread_distance        pooled PCA covariance difference + mean min Euclidean
  *                               distance between subsampled point clouds
  *                               (subsampling uses a deterministic Lehmer-style
  *                               permutation derived from `seed`)
@@ -77,12 +77,11 @@ typedef struct n4m_transfer_metrics_result_t {
     double evr_target;
 } n4m_transfer_metrics_result_t;
 
-/* Compute the 9-metric vector. All inputs row-major contiguous F64 (the
+/* Compute the transfer diagnostics. All inputs row-major contiguous F64 (the
  * c_api wrapper enforces this). `n_src` and `n_tgt` may differ; `p_src` and
- * `p_tgt` may differ — but Grassmann is only meaningful when they agree.
+ * `p_tgt` may differ — coordinate distances require matching axes.
  *
- * On feature-count mismatch the Grassmann field is set to NaN. All other
- * metrics are computed in the truncated PCA space and remain well-defined.
+ * On feature-count mismatch Grassmann, centroid and spread are NaN.
  */
 n4m_status_t n4m_transfer_metrics_compute_impl(
     const double* X_src, int64_t n_src, int64_t p_src,

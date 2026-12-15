@@ -63,6 +63,8 @@ N4M_API n4m_status_t n4m_domain_adaptation_epo_n_components(
  * 21. Phase 20 — Transfer metrics utility (n4m_transfer_*)
  * ============================================================================
  *
+ * Centroid and spread use one pooled PCA with a shared origin and axes.
+ * Both require aligned features and return NaN for unequal feature counts.
  * NaN denotes an inapplicable metric. The legacy struct's cka_similarity field
  * retains its historical covariance-similarity value for binary compatibility.
  * Use the v2 entry point for explicitly paired linear CKA.

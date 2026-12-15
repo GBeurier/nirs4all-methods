@@ -3120,9 +3120,11 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "compares the common-length prefix of the separately fitted PCA scores and "
         "requires `1 <= k_neighbors < min(n_source, n_target) / 2`.",
         "Comparing source and target representations around calibration transfer.",
-        "Unpaired and constant representations yield NaN for CKA. The SDK fits a "
-        "common PCA space for several distances, including centroid distance. "
-        "Native fits PCA separately. Spread subsampling depends on `seed`.",
+        "Unpaired and constant representations yield NaN for CKA. Centroid and spread use a "
+        "single PCA fitted on the stacked domains. A shared origin preserves mean shifts along "
+        "the retained axes. Align features first. Unequal widths yield NaN for both distances. "
+        "Spread subsampling depends on `seed`. Set `compute_trust=false` in the procedure to "
+        "omit trustworthiness.",
         "ABI 2.29 adds `n4m_domain_adaptation_transfer_metrics_compute_v2` and "
         "`n4m_transfer_metrics_v2_t`. The legacy layout retains its covariance value "
         "in the historical field. R exposes the paired flag through "

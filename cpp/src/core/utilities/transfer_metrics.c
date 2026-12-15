@@ -20,7 +20,8 @@
  *      rank.
  *      Scores: `Z = Xc · V[:, :r_use]`.
  *      Explained-variance ratio: sum(λ_kept) / sum(λ_all).
- *   4. Metrics — see transfer_metrics.h banner.
+ *   4. Fit one pooled PCA for centroid and spread. Independent origins
+ *      would remove the very offset these two distances measure.
  *
  * For Procrustes superposition we compute the SVD of `M = Z1c^T Z2c` via the
  * normal-equation route: diagonalise `M^T M` with Jacobi to get V and σ^2,
@@ -1166,10 +1167,6 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
             }
         }
 
-        /* Centroid distance. */
-        out->centroid_distance =
-            centroid_distance(Zs_aligned, pca_s.n, Zt_aligned, pca_t.n, r_use);
-
         /* Covariance matrices for covariance similarity and RV. */
         double* Cs = (double*)malloc((size_t)r_use * (size_t)r_use * sizeof(double));
         double* Ct = (double*)malloc((size_t)r_use * (size_t)r_use * sizeof(double));
@@ -1197,14 +1194,40 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
             out->trustworthiness =
                 trustworthiness(Zs_aligned, Zt_aligned, n_min, r_use, k_neighbors);
         }
-
-        /* Spread distance. */
-        out->spread_distance =
-            spread_distance(Zs_aligned, pca_s.n, Zt_aligned, pca_t.n, r_use, seed);
     }
 
     free(Zs_aligned); free(Zt_aligned); free(Us_aligned); free(Ut_aligned);
     pca_result_free(&pca_s);
     pca_result_free(&pca_t);
+    /* Coordinate distances need matching features. Keep the requested rank
+     * independent of the two within-domain ranks. Even two constant clouds
+     * can span a nonzero direction together. */
+    if (p_src != p_tgt) return N4M_OK;
+    const int64_t n = n_src + n_tgt;
+    double* pooled = (double*)malloc((size_t)n * (size_t)p_src * sizeof(double));
+    double* mean = (double*)malloc((size_t)p_src * sizeof(double));
+    if (pooled == NULL || mean == NULL) {
+        free(pooled); free(mean);
+        return N4M_ERR_OUT_OF_MEMORY;
+    }
+    memcpy(pooled, X_src, (size_t)n_src * (size_t)p_src * sizeof(double));
+    memcpy(pooled + n_src * p_src, X_tgt, (size_t)n_tgt * (size_t)p_src * sizeof(double));
+    column_mean(pooled, n, p_src, mean);
+    center_into(pooled, n, p_src, mean, pooled);
+    free(mean);
+    pca_result_t joint;
+    const int32_t components = n_min < n_components ? (int32_t)n_min : n_components;
+    st = pca_fit(pooled, n, p_src, components, &joint);
+    free(pooled);
+    if (st != N4M_OK) return st;
+    if (joint.r == 0) {
+        out->centroid_distance = 0.0;
+        out->spread_distance = 0.0;
+    } else {
+        const double* target = joint.Z + n_src * joint.r;
+        out->centroid_distance = centroid_distance(joint.Z, n_src, target, n_tgt, joint.r);
+        out->spread_distance = spread_distance(joint.Z, n_src, target, n_tgt, joint.r, seed);
+    }
+    pca_result_free(&joint);
     return N4M_OK;
 }

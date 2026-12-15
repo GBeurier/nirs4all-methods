@@ -5,7 +5,7 @@
 // create-input / compute / consume happy path on a small inline matrix;
 // one parity test loads transfer_metrics_v1.json, runs the C engine on
 // each case, and asserts within tolerance against the frozen NumPy
-// reference (parity/python_generator/src/n4m_parity_transfer_ref/).
+// reference. Centroid and spread use pooled full-SVD scores (see fixture provenance).
 //
 // Tolerance per the brief (Phase 20):
 //
@@ -285,6 +285,10 @@ void verify_transfer_metrics_parity() {
         N4M_TEST_REQUIRE(st == N4M_OK);
 
         const std::string tag = "transfer_metrics/" + c.name;
+        if (c.src_cols != c.tgt_cols) {
+            N4M_TEST_REQUIRE(std::isnan(out.centroid_distance));
+            N4M_TEST_REQUIRE(std::isnan(out.spread_distance));
+        }
         assert_metric(tag + "/centroid_distance",    out.centroid_distance,
                       c.centroid_distance,    abs_tol, rel_tol);
         assert_metric(tag + "/cka_similarity",       out.cka_similarity,
