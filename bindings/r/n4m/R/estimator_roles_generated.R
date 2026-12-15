@@ -105,6 +105,8 @@
   "model_selection.normalize_loss" = c("generic"),
   "model_selection.ranking" = c("generic"),
   "model_selection.relative_gain" = c("generic"),
+  "models.classification.opls_da" = c("classifier"),
+  "models.classification.pls_da" = c("classifier"),
   "models.classification.pls_lda" = c("classifier"),
   "models.classification.pls_logistic" = c("classifier"),
   "models.classification.pls_qda" = c("classifier"),
@@ -369,6 +371,8 @@
   "model_selection.normalize_loss" = "n4m_normalize_loss",
   "model_selection.ranking" = "n4m_ranking",
   "model_selection.relative_gain" = "n4m_relative_gain",
+  "models.classification.opls_da" = "n4m_opls_da",
+  "models.classification.pls_da" = "n4m_pls_da",
   "models.classification.pls_lda" = "n4m_pls_lda",
   "models.classification.pls_logistic" = "n4m_pls_logistic",
   "models.classification.pls_qda" = "n4m_pls_qda",
@@ -1140,6 +1144,18 @@ n4m_ranking <- function(method = "average_rank", higher_is_better = FALSE, tie_t
 #' @export
 n4m_relative_gain <- function() {
   .n4m_estimator("model_selection.relative_gain", c("generic"), list())
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_opls_da <- function(n_components = 2L, pls_components = 1L, scale_x = TRUE, scale_y = TRUE) {
+  .n4m_estimator("models.classification.opls_da", c("classifier"), list(n_components = n_components, pls_components = pls_components, scale_x = scale_x, scale_y = scale_y))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_pls_da <- function(n_components = 2L, scale_x = TRUE, scale_y = TRUE) {
+  .n4m_estimator("models.classification.pls_da", c("classifier"), list(n_components = n_components, scale_x = scale_x, scale_y = scale_y))
 }
 
 #' @rdname n4m_estimator_role_constructors

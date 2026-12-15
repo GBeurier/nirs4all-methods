@@ -91,6 +91,8 @@ CLASS_NAMES = {
     "preprocessing.scatter.local_snv": "LSNV",
     "preprocessing.scatter.robust_snv": "RNV",
     "preprocessing.scatter.snv": "SNV",
+    "models.classification.pls_da": "PLSDA",
+    "models.classification.opls_da": "OPLSDA",
     "models.classification.pls_lda": "PLSLDA",
     "models.classification.pls_qda": "PLSQDA",
     "models.classification.pls_logistic": "PLSLogistic",

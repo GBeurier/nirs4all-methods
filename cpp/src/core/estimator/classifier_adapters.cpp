@@ -17,6 +17,7 @@
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
 #include "core/extra_pls.hpp"
+#include "core/model.hpp"
 #include "core/pls_lda.hpp"
 #include "core/pls_logistic.hpp"
 
@@ -481,11 +482,79 @@ class PlsQdaClassifier final : public ClassifierAdapter {
     core::PlsQdaResult model_;
 };
 
-// Sparse PLS-DA: affine class scores from the kernel's coefficients.
-class SparsePlsDaClassifier final : public ClassifierAdapter {
+// The indicator and sparse heads both predict a score per class from
+// an N4MM model. Scores are unbounded and are not probabilities.
+class ClassScoreModel : public ClassifierAdapter {
   public:
-    SparsePlsDaClassifier() : ClassifierAdapter(false) {}
+    ClassScoreModel() : ClassifierAdapter(false) {}
 
+  protected:
+    n4m_status_t scores(n4m_context_t* ctx, const n4m_matrix_view_t& X,
+                        std::vector<double>& decision, std::vector<double>&) const override {
+        decision.assign(static_cast<std::size_t>(X.rows) * static_cast<std::size_t>(n_classes()), 0.0);
+        n4m_matrix_view_t out{};
+        n4m_matrix_view_init_rowmajor(&out, decision.data(), X.rows, n_classes(), N4M_DTYPE_F64);
+        return n4m_model_predict(ctx, model_.get(), &X, &out);
+    }
+
+    n4m_status_t save_head(n4m_state_writer_t* w) const override { return export_model(model_.get(), w); }
+    n4m_status_t load_head(n4m_context_t* ctx, const Params&, n4m_state_reader_t* r) override {
+        const n4m_status_t st = import_model(ctx, r, model_);
+        return st != N4M_OK ? st : check_model_shape(model_.get());
+    }
+
+    ModelPtr model_;
+};
+
+class IndicatorClassifier final : public ClassScoreModel {
+  public:
+    explicit IndicatorClassifier(bool orthogonal) : orthogonal_(orthogonal) {}
+
+  protected:
+    n4m_status_t fit_encoded(n4m_context_t* ctx, const Params& params, const FitInputs& in,
+                             const std::vector<std::int32_t>& labels) override {
+        const auto n = in.X->rows;
+        const auto c = n_classes();
+        std::vector<double> indicators(static_cast<std::size_t>(n * c), 0.0);
+        for (std::size_t i = 0; i < labels.size(); ++i)
+            indicators[i * static_cast<std::size_t>(c) + static_cast<std::size_t>(labels[i])] = 1.0;
+        n4m_matrix_view_t y{};
+        n4m_matrix_view_init_rowmajor(&y, indicators.data(), n, c, N4M_DTYPE_F64);
+        n4m_config_t* raw = nullptr;
+        auto st = n4m_config_create(&raw);
+        if (st != N4M_OK) return st;
+        ConfigPtr cfg(raw);
+        st = n4m_config_set_n_components(raw, to_i32(params.get_int("n_components")));
+        if (st == N4M_OK) st = n4m_config_set_scale_x(raw, params.get_bool("scale_x"));
+        if (st == N4M_OK) st = n4m_config_set_scale_y(raw, params.get_bool("scale_y"));
+        if (st == N4M_OK && orthogonal_) {
+            raw->opls_predictive = to_i32(params.get_int("pls_components"));
+            st = n4m_config_set_algorithm(raw, N4M_ALGO_OPLS);
+            if (st == N4M_OK) st = n4m_config_set_deflation(raw, N4M_DEFLATION_ORTHOGONAL);
+        }
+        if (st != N4M_OK) return st;
+        n4m_model_t* model = nullptr;
+        st = n4m_model_fit(ctx, raw, in.X, &y, &model);
+        if (st == N4M_OK) model_.reset(model);
+        return st;
+    }
+
+    n4m_status_t check_params(n4m_context_t* ctx, const Params& params) const override {
+        if (model_->algorithm != (orthogonal_ ? N4M_ALGO_OPLS : N4M_ALGO_PLS_REGRESSION) ||
+            !model_->center_x || !model_->center_y || model_->solver != N4M_SOLVER_NIPALS)
+            return N4M_ERR_CORRUPT_BUFFER;
+        auto st = check_int(ctx, params, "n_components", model_->n_components);
+        if (st == N4M_OK) st = check_int(ctx, params, "scale_x", model_->scale_x);
+        if (st == N4M_OK) st = check_int(ctx, params, "scale_y", model_->scale_y);
+        return st;
+    }
+
+  private:
+    bool orthogonal_;
+};
+
+// Sparse PLS-DA: affine class scores from the kernel's coefficients.
+class SparsePlsDaClassifier final : public ClassScoreModel {
   protected:
     n4m_status_t fit_encoded(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                              const std::vector<std::int32_t>& labels) override {
@@ -550,30 +619,20 @@ class SparsePlsDaClassifier final : public ClassifierAdapter {
         return st;
     }
 
-    n4m_status_t scores(n4m_context_t* ctx, const n4m_matrix_view_t& X,
-                        std::vector<double>& decision, std::vector<double>&) const override {
-        decision.assign(static_cast<std::size_t>(X.rows) * static_cast<std::size_t>(n_classes()), 0.0);
-        n4m_matrix_view_t out{};
-        n4m_matrix_view_init_rowmajor(&out, decision.data(), X.rows, n_classes(), N4M_DTYPE_F64);
-        return n4m_model_predict(ctx, model_.get(), &X, &out);
-    }
-
-    n4m_status_t save_head(n4m_state_writer_t* w) const override { return export_model(model_.get(), w); }
-    n4m_status_t load_head(n4m_context_t* ctx, const Params&, n4m_state_reader_t* r) override {
-        const n4m_status_t st = import_model(ctx, r, model_);
-        return st != N4M_OK ? st : check_model_shape(model_.get());
-    }
-
     // The affine class-score map keeps no latent dimension: n_components and
     // sparsity_lambda are provenance.
     n4m_status_t check_params(n4m_context_t*, const Params&) const override { return N4M_OK; }
 
-  private:
-    ModelPtr model_;
 };
 
 }  // namespace
 
+std::unique_ptr<Adapter> make_cls_pls_da(const MethodSpec&) {
+    return std::make_unique<IndicatorClassifier>(false);
+}
+std::unique_ptr<Adapter> make_cls_opls_da(const MethodSpec&) {
+    return std::make_unique<IndicatorClassifier>(true);
+}
 std::unique_ptr<Adapter> make_cls_pls_lda(const MethodSpec&) {
     return std::make_unique<PlsLdaClassifier>();
 }

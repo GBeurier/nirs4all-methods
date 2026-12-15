@@ -408,6 +408,10 @@ def test_cross_language_fixture_states_replay():
         "selection.interval_select",
         "selection.enpls_fs",
         "selection.swpa_pls",
+        # Indicator heads postdate the fixture. The native classifier sweep
+        # and test_indicator_heads.py check their replay and held-out scores.
+        "models.classification.pls_da",
+        "models.classification.opls_da",
         "models.pls.kernel_rosipal_trejo",
         "models.ensembles.componentwise_boosting",
     }

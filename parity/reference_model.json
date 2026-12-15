@@ -2365,6 +2365,34 @@
    },
    "secondaries": []
   },
+  "models.classification.opls_da": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-ropls-opls-da",
+    "language": "R",
+    "implementation": "ropls::opls and predict on the positive indicator",
+    "version": "1.34.0",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "One predictive and one orthogonal component on a binary indicator, with both blocks standardized.",
+    "provenance": "Live R reference, synthetic training and held-out rows in bindings/python/tests/test_indicator_heads.py. Complementary class scores are equivalent to a single binary indicator."
+   },
+   "secondaries": []
+  },
+  "models.classification.pls_da": {
+   "stochastic": false,
+   "primary": {
+    "id": "r-ropls-pls-da",
+    "language": "R",
+    "implementation": "ropls::opls and predict on the positive indicator",
+    "version": "1.34.0",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "One predictive and no orthogonal components on a binary indicator, with both blocks standardized.",
+    "provenance": "Live R reference, synthetic training and held-out rows in bindings/python/tests/test_indicator_heads.py. Complementary class scores are equivalent to a single binary indicator."
+   },
+   "secondaries": []
+  },
   "models.classification.pls_lda": {
    "stochastic": false,
    "primary": {

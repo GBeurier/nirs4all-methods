@@ -229,3 +229,15 @@ including both endpoints over the run grid. They are fractions before
 adaptive sampling. Monte Carlo UVE accepts `threshold_percentile` in
 [0,100] on absolute noise stability, with linear interpolation at
 (p/100)(n−1). For a fixed cutoff use `stability_threshold` alone.
+
+### Indicator discriminant heads
+
+`models.classification.pls_da` and `models.classification.opls_da` learn
+one indicator column per sorted label. The class attaining the largest
+response wins, with ties going to the first label. Use the decision
+function for the raw scores. Neither model declares calibrated probabilities.
+Both standardize X and the indicators by default. OPLS-DA uses the same
+total and predictive rank convention as OPLS. Each fitted state embeds
+an N4MM calibration and the sorted labels. Binary scores have a live
+reference against ropls 1.34.0 for one predictive component and zero
+or one orthogonal component.

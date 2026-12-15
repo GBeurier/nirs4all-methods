@@ -81,6 +81,7 @@ const newMethods = ["preprocessing.scaling.standard_scale", "models.pls.opls",
     "selection.interval_select",
     "preprocessing.scatter.vsn",
     // The Rosipal–Trejo role has its own native prediction and replay tests.
+    "models.classification.pls_da", "models.classification.opls_da",
     "models.pls.kernel_rosipal_trejo", "models.ensembles.componentwise_boosting",
     "selection.enpls_fs", "selection.swpa_pls"];
 const newProcedures = ["aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", "utilities.finite_column_quantiles", "utilities.ragged_summary",
@@ -148,6 +149,22 @@ const checkCase = (c, operation, run) => {
         operandErrors = undefined;
     }
 };
+
+for (const Cls of [n4m.PLSDA, n4m.OPLSDA]) {
+    const fitted = new Cls().fit(xTrain, fixture.labels_train);
+    try {
+        const labels = fitted.classes();
+        const scores = fitted.decisionFunction(xTest).data;
+        const predicted = fitted.predictLabels(xTest);
+        for (let i = 0; i < predicted.length; ++i) {
+            const row = scores.slice(i * labels.length, (i + 1) * labels.length);
+            assert.equal(predicted[i], labels[row.indexOf(Math.max(...row))]);
+        }
+        assert.equal(typeof fitted.predictProba, "undefined");
+    } finally {
+        fitted.dispose();
+    }
+}
 
 for (const c of fixture.cases) checkCase(c, c.n4me_base64 === null ? "fit" : "fit_and_replay", () => {
     const Cls = byMethod.get(c.method_id);

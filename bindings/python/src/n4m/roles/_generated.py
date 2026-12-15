@@ -3629,6 +3629,59 @@ class RelativeGain(NativeProcedure):
         pass
 
 
+class OPLSDA(NativeClassifier):
+    """Native ``models.classification.opls_da`` (classifier).
+
+    Required fit inputs: labels.
+    """
+
+    _method_id = "models.classification.opls_da"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_components": "int",
+        "pls_components": "int",
+        "scale_x": "bool",
+        "scale_y": "bool",
+    }
+
+    def __init__(
+        self,
+        *,
+        n_components=2,
+        pls_components=1,
+        scale_x=True,
+        scale_y=True,
+    ) -> None:
+        self.n_components = n_components
+        self.pls_components = pls_components
+        self.scale_x = scale_x
+        self.scale_y = scale_y
+
+
+class PLSDA(NativeClassifier):
+    """Native ``models.classification.pls_da`` (classifier).
+
+    Required fit inputs: labels.
+    """
+
+    _method_id = "models.classification.pls_da"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_components": "int",
+        "scale_x": "bool",
+        "scale_y": "bool",
+    }
+
+    def __init__(
+        self,
+        *,
+        n_components=2,
+        scale_x=True,
+        scale_y=True,
+    ) -> None:
+        self.n_components = n_components
+        self.scale_x = scale_x
+        self.scale_y = scale_y
+
+
 class PLSLDA(NativeClassifier):
     """Native ``models.classification.pls_lda`` (classifier).
 
@@ -8746,9 +8799,11 @@ __all__ = [
     "NPLS",
     "O2PLS",
     "OPLS",
+    "OPLSDA",
     "OSC",
     "PCR",
     "PDS",
+    "PLSDA",
     "PLSGLM",
     "PLSLDA",
     "PLSQDA",

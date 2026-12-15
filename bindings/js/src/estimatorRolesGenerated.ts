@@ -3907,6 +3907,87 @@ export class RelativeGain extends NativeProcedure implements Procedure {
 }
 NativeMethod.register("model_selection.relative_gain", RelativeGain);
 
+/** Parameters of OPLSDA; unset values take the native defaults. */
+export interface OPLSDAParams {
+    /** Default 2. */
+    n_components?: number;
+    /** Default 1. */
+    pls_components?: number;
+    /** Default true. */
+    scale_x?: boolean;
+    /** Default true. */
+    scale_y?: boolean;
+}
+
+/** Native `models.classification.opls_da` (classifier). Required fit inputs: labels. */
+export class OPLSDA extends NativeEstimator implements Classifier {
+    readonly methodId = "models.classification.opls_da";
+    readonly paramTypes = {
+        n_components: "int",
+        pls_components: "int",
+        scale_x: "bool",
+        scale_y: "bool",
+    } as const;
+    protected readonly labelTarget = true;
+
+    constructor(params: OPLSDAParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    decisionFunction(X: Matrix): Matrix {
+        return this.decisionMatrix(X);
+    }
+
+    predictLabels(X: Matrix): number[] {
+        return this.labelArray(X);
+    }
+
+    classes(): number[] {
+        return this.classArray();
+    }
+}
+NativeMethod.register("models.classification.opls_da", OPLSDA);
+
+/** Parameters of PLSDA; unset values take the native defaults. */
+export interface PLSDAParams {
+    /** Default 2. */
+    n_components?: number;
+    /** Default true. */
+    scale_x?: boolean;
+    /** Default true. */
+    scale_y?: boolean;
+}
+
+/** Native `models.classification.pls_da` (classifier). Required fit inputs: labels. */
+export class PLSDA extends NativeEstimator implements Classifier {
+    readonly methodId = "models.classification.pls_da";
+    readonly paramTypes = {
+        n_components: "int",
+        scale_x: "bool",
+        scale_y: "bool",
+    } as const;
+    protected readonly labelTarget = true;
+
+    constructor(params: PLSDAParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    decisionFunction(X: Matrix): Matrix {
+        return this.decisionMatrix(X);
+    }
+
+    predictLabels(X: Matrix): number[] {
+        return this.labelArray(X);
+    }
+
+    classes(): number[] {
+        return this.classArray();
+    }
+}
+NativeMethod.register("models.classification.pls_da", PLSDA);
+
 /** Parameters of PLSLDA; unset values take the native defaults. */
 export interface PLSLDAParams {
     /** Default 2. */

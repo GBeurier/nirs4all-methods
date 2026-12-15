@@ -1469,6 +1469,24 @@ const ParamSpec kParams_model_selection_ranking[] = {
 const AlignmentRule kAlign_model_selection_ranking[] = {
     {4, -1, UINT64_C(0)},
 };
+const std::int64_t kDefault_models_classification_opls_da_n_components[] = {2};
+const std::int64_t kDefault_models_classification_opls_da_pls_components[] = {1};
+const std::int64_t kDefault_models_classification_opls_da_scale_x[] = {1};
+const std::int64_t kDefault_models_classification_opls_da_scale_y[] = {1};
+const ParamSpec kParams_models_classification_opls_da[] = {
+    {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_classification_opls_da_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, true},
+    {"pls_components", N4M_METHOD_PARAM_INT, true, kDefault_models_classification_opls_da_pls_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"scale_x", N4M_METHOD_PARAM_BOOL, true, kDefault_models_classification_opls_da_scale_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
+    {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_models_classification_opls_da_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
+};
+const std::int64_t kDefault_models_classification_pls_da_n_components[] = {2};
+const std::int64_t kDefault_models_classification_pls_da_scale_x[] = {1};
+const std::int64_t kDefault_models_classification_pls_da_scale_y[] = {1};
+const ParamSpec kParams_models_classification_pls_da[] = {
+    {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_classification_pls_da_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, true},
+    {"scale_x", N4M_METHOD_PARAM_BOOL, true, kDefault_models_classification_pls_da_scale_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
+    {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_models_classification_pls_da_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
+};
 const std::int64_t kDefault_models_classification_pls_lda_n_components[] = {2};
 const std::int64_t kDefault_models_classification_pls_lda_solver[] = {0};
 const char* const kChoices_models_classification_pls_lda_solver[] = {"simpls", "pls2"};
@@ -3613,6 +3631,8 @@ const MethodSpec kMethods[] = {
     {"model_selection.normalize_loss", "n4m.component_analysis.normalize_loss", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_normalize_loss},
     {"model_selection.ranking", "n4m.ranking.rank", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_model_selection_ranking, 13, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_ranking, nullptr, 0, nullptr, nullptr, 0, -1, kAlign_model_selection_ranking, 1, nullptr},
     {"model_selection.relative_gain", "n4m.ranking.paired_relative_gain", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_NONE, N4M_INPUT_OPTIONAL, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_relative_gain},
+    {"models.classification.opls_da", "n4m.estimators.classification.opls_da", N4M_METHOD_ESTIMATOR, N4M_ROLE_CLASSIFIER, kParams_models_classification_opls_da, 4, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "classifier", &make_cls_opls_da, nullptr},
+    {"models.classification.pls_da", "n4m.estimators.classification.pls_da", N4M_METHOD_ESTIMATOR, N4M_ROLE_CLASSIFIER, kParams_models_classification_pls_da, 3, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "classifier", &make_cls_pls_da, nullptr},
     {"models.classification.pls_lda", "n4m.estimators.classification.pls_lda", N4M_METHOD_ESTIMATOR, N4M_ROLE_CLASSIFIER, kParams_models_classification_pls_lda, 3, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "classifier", &make_cls_pls_lda, nullptr, nullptr, 0, nullptr, kPresets_models_classification_pls_lda, 1, 2},
     {"models.classification.pls_logistic", "n4m.estimators.classification.pls_logistic", N4M_METHOD_ESTIMATOR, N4M_ROLE_CLASSIFIER, kParams_models_classification_pls_logistic, 2, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "classifier", &make_cls_pls_logistic, nullptr},
     {"models.classification.pls_qda", "n4m.estimators.classification.pls_qda", N4M_METHOD_ESTIMATOR, N4M_ROLE_CLASSIFIER, kParams_models_classification_pls_qda, 3, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "classifier", &make_cls_pls_qda, nullptr, nullptr, 0, nullptr, kPresets_models_classification_pls_qda, 1, 2},

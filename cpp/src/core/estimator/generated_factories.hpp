@@ -71,6 +71,8 @@ n4m_status_t run_aug_wavelength_shift(n4m_context_t* ctx, const Params& params, 
 n4m_status_t run_aug_wavelength_stretch(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_augmentation_dispatch(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_bh_adjust(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+std::unique_ptr<Adapter> make_cls_opls_da(const MethodSpec& spec);
+std::unique_ptr<Adapter> make_cls_pls_da(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_cls_pls_lda(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_cls_pls_logistic(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_cls_pls_qda(const MethodSpec& spec);

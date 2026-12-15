@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **274**
+- Curated records: **276**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -20,14 +20,14 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b`
 - `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `9733b8c7588d74243e3b75424e3d3da4e027455b08780c105c7e70cab30928c4`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1`
-- `docs/_extras/method_articles/models.yaml` — SHA-256 `3115d20270bebb4c3d3e974accc55dc0950cd784cbbcb25ebccc542eca901433`
+- `docs/_extras/method_articles/models.yaml` — SHA-256 `c4080454415ae6975e1439b92ef812c17b35d33bfc6d019841aab4581c62e8c3`
 - `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `27a7ecdf6c29a75d38beb12ad94fccf6f3dd49b9fc0b746568bb3e961e82fcca`
 - `docs/_extras/method_articles/selection.yaml` — SHA-256 `340502e415dc9f3f12ab51f90e3731766007f5a16ed87b0cd47153123c56934c`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `84ce7cb17e85e1090f6eddb2342972277baa4d6fb75a7a7ec074fc422509b763`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `007b95d8b1b60ff9c6ab6ade3cac96b242b94f3c72f04e49af24e47d88499eec`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `d2c46e19082c1b857e72b923c50596d1b5090db00e9a4dafa79136e43e03e27e`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `e5073adb41e34f18508698157b184484fb9267b4254abe07f9b9de5ec2926627`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `0b2ac1f6c0e427ba2745f4182f437f73ec9eb3bf8acc3cc23ac2f2099bcccb84`
 
 ## References by documentation page
 
@@ -888,6 +888,18 @@ Weng and Lin (2011), A Bayesian Approximation Method for Online Ranking, Journal
 DerSimonian and Laird (1986), Meta-analysis in clinical trials, Controlled Clinical Trials 7, 177-188, https://doi.org/10.1016/0197-2456(86)90046-2. The inverse-variance random-effects assumptions and heterogeneity quantities are described in the Cochrane Handbook, Chapter 10: https://www.cochrane.org/authors/handbooks-and-manuals/handbook/current/chapter-10.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ranking/ranking.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/ranking.h; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/tests/test_ranking.py; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_ranking.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/js/test/run_ranking.mjs; https://github.com/GBeurier/nirs4all-methods/blob/main/docs/RANKING.md
+
+### [`models_classification_opls_da`](models_classification_opls_da.md) — Orthogonal partial least squares discriminant analysis
+
+Bylesjö et al. (2006). OPLS discriminant analysis. [DOI](https://doi.org/10.1002/cem.1006).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/classifier_adapters.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h
+
+### [`models_classification_pls_da`](models_classification_pls_da.md) — Partial least squares discriminant analysis
+
+Barker, M. and Rayens, W. (2003). Partial least squares for discrimination. [DOI](https://doi.org/10.1002/cem.785).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/classifier_adapters.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h
 
 ### [`models_ensembles_componentwise_boosting`](models_ensembles_componentwise_boosting.md) — Componentwise L2 boosting
 

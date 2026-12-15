@@ -103,6 +103,8 @@
 \alias{n4m_normalize_loss}
 \alias{n4m_ranking}
 \alias{n4m_relative_gain}
+\alias{n4m_opls_da}
+\alias{n4m_pls_da}
 \alias{n4m_pls_lda}
 \alias{n4m_pls_logistic}
 \alias{n4m_pls_qda}
@@ -366,6 +368,8 @@ n4m_y_outlier(method = "iqr", threshold = 1.5, lower_percentile = 1.0, upper_per
 n4m_normalize_loss()
 n4m_ranking(method = "average_rank", higher_is_better = FALSE, tie_tolerance = 0.0, initial_mean = 25.0, k_factor = 32.0, elo_scale = 400.0, prior_sigma = 8.333333333333334, beta = 4.166666666666667, dynamics = 0.0, draw_margin = 0.740466587452148, regularization = 1.0, convergence_tolerance = 1e-08, max_iterations = 10000L)
 n4m_relative_gain()
+n4m_opls_da(n_components = 2L, pls_components = 1L, scale_x = TRUE, scale_y = TRUE)
+n4m_pls_da(n_components = 2L, scale_x = TRUE, scale_y = TRUE)
 n4m_pls_lda(n_components = 2L, solver = "simpls", preset = "none")
 n4m_pls_logistic(n_components = 2L, max_iter = 500L)
 n4m_pls_qda(n_components = 2L, solver = "simpls", preset = "none")
@@ -1198,6 +1202,8 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_normalize_loss}: \code{model_selection.normalize_loss} (generic)
 \item \code{n4m_ranking}: \code{model_selection.ranking} (generic)
 \item \code{n4m_relative_gain}: \code{model_selection.relative_gain} (generic)
+\item \code{n4m_opls_da}: \code{models.classification.opls_da} (classifier)
+\item \code{n4m_pls_da}: \code{models.classification.pls_da} (classifier)
 \item \code{n4m_pls_lda}: \code{models.classification.pls_lda} (classifier)
 \item \code{n4m_pls_logistic}: \code{models.classification.pls_logistic} (classifier)
 \item \code{n4m_pls_qda}: \code{models.classification.pls_qda} (classifier)

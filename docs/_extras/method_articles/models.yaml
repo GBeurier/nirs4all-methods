@@ -1,4 +1,37 @@
 # Scientific article records keyed by catalogue method ID.
+models.classification.pls_da:
+  purpose: >-
+    Classify spectra by PLS-DA on categorical training labels.
+  when_to_use: >-
+    Use with correlated predictors when a linear decision score is appropriate. Select the component count within the training partition.
+  principle: >-
+    Fit PLS-DA to one indicator column per sorted class and select the largest fitted response. Decisions are unbounded scores. Exact ties select the first class. Fit NIPALS regression to the training indicators. Unbalanced classes can change the fitted directions when indicator scaling is enabled.
+  mathematics: >-
+    With indicator $Y_{ij}=1$ for class $j$ and zero otherwise, fit the centered calibration
+    $Y = X B + E$ in model coordinates. Return the index maximizing the predicted indicator in original response units.
+  quantitative: true
+  parameters:
+    n_components: Total number of latent components fitted to the calibration rows.
+    scale_x: Divide training predictors by their sample standard deviations.
+    scale_y: Divide centered class indicators by their sample standard deviations.
+
+models.classification.opls_da:
+  purpose: >-
+    Classify spectra by OPLS-DA on categorical training labels.
+  when_to_use: >-
+    Use with correlated predictors when a linear decision score is appropriate. Select the component count within the training partition.
+  principle: >-
+    Fit OPLS-DA to one indicator column per sorted class and select the largest fitted response. Decisions are unbounded scores. Exact ties select the first class. Filter orthogonal variation inside each training partition before extracting predictive scores. With several responses the filter targets the leading cross-covariance direction.
+  mathematics: >-
+    With indicator $Y_{ij}=1$ for class $j$ and zero otherwise, fit the centered calibration
+    $Y = X B + E$ in model coordinates. Return the index maximizing the predicted indicator in original response units.
+  quantitative: true
+  parameters:
+    n_components: Total number of latent components fitted to the calibration rows.
+    pls_components: Predictive count within the total. The remaining components filter orthogonal variation.
+    scale_x: Divide training predictors by their sample standard deviations.
+    scale_y: Divide centered class indicators by their sample standard deviations.
+
 models.classification.pls_lda:
   purpose: >-
     Classify spectra by applying a pooled-covariance discriminant rule after supervised PLS compression.

@@ -83,7 +83,7 @@ Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four 
 from n4m.roles import MBPLSStandardizedSIMPLS
 ```
 
-Source signature: `MBPLSStandardizedSIMPLS(*, n_components = 2, preset = 'none')` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3970)).
+Source signature: `MBPLSStandardizedSIMPLS(*, n_components = 2, preset = 'none')` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4023)).
 
 **R (source-verified):** [`n4m_mb_pls_standardized_simpls(n_components = 2L, preset = "none")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 

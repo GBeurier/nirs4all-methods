@@ -31,6 +31,31 @@ def _entry(
 
 
 SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
+    "models_classification_pls_da": _entry(
+        "Partial least squares discriminant analysis",
+        "Barker, M. and Rayens, W. (2003). Partial least squares for discrimination. "
+        "[DOI](https://doi.org/10.1002/cem.785).",
+        "Fit regression on one indicator per class and predict the class with the highest response.",
+        "Supervised classification of collinear spectra. Select the rank using validation rows.",
+        "Scores can exceed the unit interval. Class imbalance affects the indicator variances.",
+        "The classifier learns its sorted class list and NIPALS calibration from the training fold. "
+        "The binary reference uses ropls 1.34.0 with one component and unit-variance scaling.",
+        _REPO + "cpp/src/core/estimator/classifier_adapters.cpp; "
+        + _REPO + "cpp/include/n4m/estimator.h",
+    ),
+    "models_classification_opls_da": _entry(
+        "Orthogonal partial least squares discriminant analysis",
+        "Bylesjö et al. (2006). OPLS discriminant analysis. "
+        "[DOI](https://doi.org/10.1002/cem.1006).",
+        "Filter variation orthogonal to the leading predictive direction before regressing class indicators.",
+        "Separate within-class variation from a predictive spectral direction in binary classification.",
+        "For multiple classes the filter is relative to the leading direction. Scores are unbounded. "
+        "The ropls reference covers one predictive and one orthogonal component on binary labels.",
+        "The fitted rotations project new spectra without new labels. The class with the largest "
+        "response wins, with ties resolved in ascending class order.",
+        _REPO + "cpp/src/core/estimator/classifier_adapters.cpp; "
+        + _REPO + "cpp/include/n4m/estimator.h",
+    ),
     "models_ensembles_componentwise_boosting": _entry(
         "Componentwise L2 boosting",
         "Bühlmann, P. & Yu, B. (2003). Boosting with the L2 loss: regression and "

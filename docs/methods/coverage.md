@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **269**
-- Curated scientific records: **274**
-- Resolved documentation pages: **269**
+- Catalog entries: **271**
+- Curated scientific records: **276**
+- Resolved documentation pages: **271**
 
 | Catalog id | Documentation page | Scientific record |
 |---|---|---|
@@ -117,6 +117,8 @@ This generated report records the documentation source used for each catalog ent
 | `model_selection.normalize_loss` | [model_selection_normalize_loss](model_selection_normalize_loss.md) | curated |
 | `model_selection.ranking` | [model_selection_ranking](model_selection_ranking.md) | curated |
 | `model_selection.relative_gain` | [model_selection_relative_gain](model_selection_relative_gain.md) | curated |
+| `models.classification.opls_da` | [models_classification_opls_da](models_classification_opls_da.md) | curated |
+| `models.classification.pls_da` | [models_classification_pls_da](models_classification_pls_da.md) | curated |
 | `models.classification.pls_lda` | [pls_lda](pls_lda.md) | curated |
 | `models.classification.pls_logistic` | [pls_logistic](pls_logistic.md) | curated |
 | `models.classification.pls_qda` | [pls_qda](pls_qda.md) | curated |

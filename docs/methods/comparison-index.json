@@ -789,6 +789,18 @@
     "name": "relative gain"
   },
   {
+    "id": "models.classification.opls_da",
+    "family": "models",
+    "page": "models_classification_opls_da",
+    "name": "opls da"
+  },
+  {
+    "id": "models.classification.pls_da",
+    "family": "models",
+    "page": "models_classification_pls_da",
+    "name": "pls da"
+  },
+  {
     "id": "models.classification.pls_lda",
     "family": "models",
     "page": "pls_lda",
