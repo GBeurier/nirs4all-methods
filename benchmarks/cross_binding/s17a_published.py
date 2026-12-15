@@ -32,7 +32,9 @@ from benchmarks.cross_binding.spectral_live_evidence import (
     transfer_cases,
 )
 
-CLI = common.REPO / "build/dev-release/bench/cpp/n4m_standalone_role_runner"
+CLI = Path(os.environ.get(
+    "N4M_STANDALONE_RUNNER", common.REPO / "build/dev-release/bench/cpp/n4m_standalone_role_runner"
+))
 PSNV_SHA = "fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc"
 PSNV_FILES = {
     "lsnv.m": "751dfdb7d2d29b0e758f68b2f4d447d03e6a31513595c5b0b7df2ef26aad41ff",

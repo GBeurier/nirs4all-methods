@@ -25,6 +25,8 @@ jobs:
       NUMEXPR_NUM_THREADS: "1"
       PYTHONHASHSEED: "0"
       N4M_R_ENV_NOWARN: "1"
+      N4M_RSCRIPT: Rscript
+      N4M_STANDALONE_RUNNER: ${{ github.workspace }}/build/ci-linux-gcc12-release/bench/cpp/n4m_standalone_role_runner
       PLS4ALL_LIB_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src/libn4m.so
       N4M_LIB_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src/libn4m.so
       N4M_LIBRARY_PATH: ${{ github.workspace }}/build/ci-linux-gcc12-release/cpp/src/libn4m.so
@@ -112,6 +114,7 @@ jobs:
         run: |
           cmake --preset ci-linux-gcc12-release -DN4M_BUILD_BENCH=ON -DN4M_BUILD_GIT_REVISION="$GITHUB_SHA"
           cmake --build --preset ci-linux-gcc12-release --parallel
+          cmake --build --preset ci-linux-gcc12-release --target n4m_standalone_role_runner --parallel
           cmake --build --preset ci-linux-gcc12-release --target n4m_qualify_stack_role_fit --parallel
       - name: Install locked references and Python binding
         env:

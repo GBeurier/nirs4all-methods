@@ -18,6 +18,8 @@ jobs:
       MKL_NUM_THREADS: "1"
       PYTHONHASHSEED: "0"
       N4M_R_ENV_NOWARN: "1"
+      N4M_RSCRIPT: Rscript
+      N4M_STANDALONE_RUNNER: ${{ github.workspace }}/build/ci-linux-gcc12-release/bench/cpp/n4m_standalone_role_runner
     steps:
       - uses: actions/checkout@v7.0.0
 
@@ -35,6 +37,7 @@ jobs:
         run: |
           cmake --preset ci-linux-gcc12-release -DN4M_BUILD_BENCH=ON
           cmake --build --preset ci-linux-gcc12-release --parallel
+          cmake --build --preset ci-linux-gcc12-release --target n4m_standalone_role_runner --parallel
 
       - name: Install Python binding and pinned reference dependencies
         run: |

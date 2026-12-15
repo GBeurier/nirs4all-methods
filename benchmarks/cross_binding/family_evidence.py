@@ -332,13 +332,19 @@ def declared_python_results(junit_path: Path | None = None) -> list[dict]:
 
     accepted = {"analytic_witness", "analytic_original", "independent_reference", "frozen_output", "self_regression"}
     declarations = []
+    baseline = set((REPO / "catalog/baseline_1_5_2_method_ids.txt").read_text().split())
     for path in sorted((REPO / "catalog/methods").glob("*.yaml")):
         method = yaml.safe_load(path.read_bytes())
         if method["method_id"] in OPTIONAL_BACKENDS:
             continue
         for profile in method.get("parity", {}).get("profiles", []):
             test = profile.get("test", "")
-            if test.startswith("bindings/python/tests/") and profile["kind"] in accepted:
+            required_benchmark = (
+                method["method_id"] not in baseline
+                and test.startswith("benchmarks/cross_binding/tests/")
+                and profile["kind"] != "self_regression"
+            )
+            if (test.startswith("bindings/python/tests/") or required_benchmark) and profile["kind"] in accepted:
                 fixtures = method["parity"].get("fixtures", [])
                 declarations.append((method["method_id"], profile, fixtures))
     if not declarations:

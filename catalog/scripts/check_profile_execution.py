@@ -17,7 +17,7 @@ def route(test: str, native_sources: dict[Path, set[str]]) -> tuple[str, str] | 
     """Resolve a profile to a CI-collected Python test or native suite and case."""
     path_str, _, name = test.partition(":")
     path = Path(path_str)
-    if path.parent == PYTHON_TESTS and name.startswith("test_"):
+    if path.parent in (PYTHON_TESTS, Path("benchmarks/cross_binding/tests")) and name.startswith("test_"):
         return "pytest", f"{path.stem}::{name}"
     if path not in native_sources:
         return None
