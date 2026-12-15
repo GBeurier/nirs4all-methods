@@ -18,7 +18,7 @@ from benchmarks.cross_binding.selector_references.recorded_r_selector import (
 RECORDED = Path(__file__).parents[1] / "selector_references/enpls_fs_531.json"
 
 
-def check_control(x, y, reference, actual, expected):
+def check_control(x, y, reference, native):
     digest = hashlib.sha256()
     for array in (x, y):
         digest.update(json.dumps(array.shape).encode())
@@ -33,13 +33,24 @@ def check_control(x, y, reference, actual, expected):
     recorded = json.loads(RECORDED.read_bytes())
     for name in ("draws", "components", "version", "pls_version"):
         np.testing.assert_array_equal(reference[name], recorded[name])
-    target, metrics = enpls_control(
-        x, y, reference["draws"][:10], reference["components"], actual, expected
+    stock = {key: np.asarray(reference[key]) for key in native}
+    for arm in (native, stock):
+        coefficients = arm["coefficients"]
+        np.testing.assert_allclose(
+            arm["importance"],
+            np.abs(coefficients.mean(axis=0)) / coefficients.std(axis=0, ddof=1),
+            atol=1e-12,
+            rtol=1e-10,
+        )
+    controls = enpls_control(
+        x, y, reference["draws"][:10], reference["components"], native, stock
     )
-    np.testing.assert_allclose(actual.ravel(), target, atol=1e-12, rtol=1e-10)
-    print("EnPLS kappa, backward, native, reference", metrics)
-    assert np.isfinite(metrics).all() and metrics[0] > 0
-    assert method_verdict.conditioning_state(*metrics) in {"pass", "faulty"}
+    for field in native:
+        target, metrics = controls[field]
+        np.testing.assert_allclose(native[field].ravel(), target, atol=1e-12, rtol=1e-10)
+        print("EnPLS", field, "kappa, backward, native, reference", metrics)
+        assert np.isfinite(metrics).all() and metrics[0] > 0
+        assert method_verdict.conditioning_state(*metrics) in {"pass", "faulty"}
 
 
 def test_enpls_fs_recorded_control():
@@ -88,18 +99,20 @@ def check_fit(rows, sampling, limit, folds, seed, tmp_path):
     np.testing.assert_array_equal(
         result["n_components_by_run"].ravel(), reference["components"]
     )
-    for field, actual, expected in (
-        ("coefficients", result["coefficients_by_run"], reference["coefficients"]),
-        ("importance", result["variable_importance"].ravel(), reference["importance"]),
-    ):
+    native = {
+        "coefficients": result["coefficients_by_run"],
+        "importance": result["variable_importance"].ravel(),
+    }
+    if seed == 531:
+        check_control(x, y, reference, native)
+    for field, actual in native.items():
+        expected = reference[field]
         error = np.abs(actual - expected)
         print(
             f"enpls {sampling}/{limit}/{folds} {field} {error.max():.17g} "
             f"{np.max(error / np.maximum(np.abs(expected), 1e-300)):.17g}"
         )
-        if field == "coefficients" and seed == 531:
-            check_control(x, y, reference, actual, np.asarray(expected))
-        else:
+        if seed != 531:
             np.testing.assert_allclose(actual, expected, atol=1e-12, rtol=1e-10)
     np.testing.assert_array_equal(
         fitted.transform(x), x[:, sorted(reference["order"][:4])]

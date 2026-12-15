@@ -75,34 +75,51 @@ def enpls(x, y, samples, ranks):
     return {"coefficients_by_run": np.asarray(coefficients, dtype=x.dtype).ravel()}
 
 
+def _enpls_outputs(x, y, samples, ranks):
+    """Keep the sign branch of abs(mean) fixed under complex steps."""
+    coefficients = enpls(x, y, samples, ranks)["coefficients_by_run"]
+    matrix = coefficients.reshape(len(samples), -1)
+    mean = matrix.mean(axis=0)
+    sd = np.sqrt(((matrix - mean) ** 2).sum(axis=0) / (len(samples) - 1))
+    importance = np.where(mean.real < 0, -mean, mean) / sd
+    return {"coefficients": coefficients, "importance": importance}
+
+
 def enpls_control(x, y, samples, ranks, native, stock):
-    """Differentiate the direct PLS1 map at fixed draws and selected ranks."""
+    """Differentiate the direct PLS1 and importance maps at fixed draws and ranks."""
     from benchmarks.campaign.rounding_controls import sensitivity
 
     with localcontext() as ctx:
-        controls = []
-        for digits in (50, 80):
-            ctx.prec = digits
-            exact = enpls(DECIMAL(x), DECIMAL(y), samples, ranks)["coefficients_by_run"]
-            controls.append(exact.astype(float))
-        np.testing.assert_array_equal(*controls)
-        errors = [
-            (DECIMAL(arm.ravel()) - exact).astype(float) for arm in (native, stock)
-        ]
-    target = controls[-1]
+        ctx.prec = 50
+        first = _enpls_outputs(DECIMAL(x), DECIMAL(y), samples, ranks)
+        ctx.prec = 80
+        exact = _enpls_outputs(DECIMAL(x), DECIMAL(y), samples, ranks)
+        targets = {key: value.astype(float) for key, value in exact.items()}
+        errors = {}
+        for key, target in targets.items():
+            np.testing.assert_array_equal(first[key].astype(float), target)
+            errors[key] = [
+                (DECIMAL(arm[key].ravel()) - exact[key]).astype(float)
+                for arm in (native, stock)
+            ]
+
     # Complex steps avoid subtracting two almost equal binary64 solutions.
     data = np.concatenate((x.ravel(), y))
-    jac = np.empty((target.size, data.size))
+    jac = {key: np.empty((value.size, data.size)) for key, value in targets.items()}
     for j in range(data.size):
         perturbed = data.astype(complex)
         perturbed[j] += 1e-20j
-        value = enpls(
+        values = _enpls_outputs(
             perturbed[: x.size].reshape(x.shape), perturbed[x.size :], samples, ranks
         )
-        jac[:, j] = value["coefficients_by_run"].imag / 1e-20
-    kappa, backward = sensitivity(jac, data, target, errors[0])
-    forward = [float(np.linalg.norm(e) / np.linalg.norm(target)) for e in errors]
-    return target, (kappa, backward, *forward)
+        for key, value in values.items():
+            jac[key][:, j] = value.imag / 1e-20
+    controls = {}
+    for key, target in targets.items():
+        kappa, backward = sensitivity(jac[key], data, target, errors[key][0])
+        forward = [float(np.linalg.norm(e) / np.linalg.norm(target)) for e in errors[key]]
+        controls[key] = target, (kappa, backward, *forward)
+    return controls
 
 
 def wvc(x, y, rank):
