@@ -146,8 +146,8 @@ def check_unified_filters(page, published, method_count):
     assert [label for label, _ in catalogue] == ["Family", "Status", "Reference"]
     # Only the sort order is a list box; every filter is a chip.
     expect(page.get_by_role("combobox")).to_have_count(1)
-    # The four verdicts describe measured methods. New articles stay unmeasured.
-    states = ["", "pass", "deviates", "warning", "fail"]
+    # Both kinds of flagged Pass and the equation-only state have their own filters.
+    states = ["", "pass", "deviates", "faulty", "original", "warning", "fail"]
     unmeasured = page.locator('#method-comparison article[data-verdict="insufficient-evidence"]')
     if unmeasured.count():
         states.append("insufficient-evidence")
@@ -160,14 +160,24 @@ def check_unified_filters(page, published, method_count):
     expect(page.locator("body")).not_to_contain_text("Time ratio")
     # Plain wording: no command-line, file-format or "scope" jargon on the cards.
     expect(page.locator("#method-comparison")).not_to_contain_text(re.compile(r"\bCLI\b|\bn4a\b|\bscopes?\b", re.I))
-    # The nirs4all SDK and n4m are never shown as a reference, and original methods show none.
+    # The nirs4all SDK and n4m are never shown as a reference.
     references = page.locator("#method-comparison .n4c-ident.is-ref").all_text_contents()
     assert references and not any(re.search(r"nirs4all|\bn4m\b", value) for value in references)
-    expect(page.locator('#method-comparison article[data-reference="original"] .n4c-ident.is-ref')).to_have_count(0)
     cards = page.locator("#method-comparison article[data-algo]")
-    # The "?" explains every status except a plain Pass.
-    expect(page.locator('#method-comparison article[data-verdict="pass"] button[data-verdict-dialog]')).to_have_count(0)
-    explained = page.locator('#method-comparison article:not([data-verdict="pass"])')
+    campaign = Path(os.environ.get("N4M_ANCHORED_CAMPAIGN") or DOCS / "benchmarks/mf1/anchored-campaign.json.gz")
+    with gzip.open(campaign.with_name("reference-problems.json.gz")) as stream:
+        owner = json.load(stream)
+    expected = {key: item["status"] for key, item in owner["methods"].items()}
+    assert cards.evaluate_all("rs => Object.fromEntries(rs.map(r => [r.dataset.algo, r.dataset.verdict]))") == expected
+    # An Original method can have secondary checks on individual components.
+    components = {ref["method"] for ref in owner["references"] if expected[ref["method"]] == "original"}
+    partial = page.locator('#method-comparison article[data-reference="original"]:has(.n4c-ident.is-ref)')
+    assert set(partial.evaluate_all("rs => rs.map(r => r.dataset.algo)")) == components
+    assert all(ref["role"] == "secondary" for ref in owner["references"] if ref["method"] in components)
+    # No external verdict needs explaining for an equation-only method.
+    plain = page.locator('#method-comparison article:is([data-verdict="pass"], [data-verdict="original"])')
+    expect(plain.locator("button[data-verdict-dialog]")).to_have_count(0)
+    explained = page.locator('#method-comparison article:not([data-verdict="pass"], [data-verdict="original"])')
     expect(explained.locator("button[data-verdict-dialog]")).to_have_count(explained.count())
     verdicts = page.get_by_role("group", name="Status", exact=True)
     warnings = page.locator('#method-comparison article[data-verdict="warning"]').count()
@@ -224,7 +234,7 @@ def check_unified_filters(page, published, method_count):
     matrix = filter_groups(page, "validation")
     assert matrix[:3] == catalogue
     assert matrix[3][0] == "Reference language"
-    assert {"r", "python", "matlab"} <= set(matrix[3][1])
+    assert {"r", "python", "matlab", "javascript"} <= set(matrix[3][1])
     expect(page.get_by_role("combobox")).to_have_count(1)
     table = page.get_by_role("table", name="Method validation matrix")
     for group in ("References", "Languages: same result as native C++", "Builds: same result as the standard build"):
@@ -236,17 +246,31 @@ def check_unified_filters(page, published, method_count):
     assert table.locator("tbody th.n4m-sticky").first.evaluate("cell => getComputedStyle(cell).position") == "sticky"
     # Each reference cell names the library and its difference; an original method has no reference cell.
     airpls = table.locator('tr[data-method="preprocessing.baselines.airpls"]')
-    expect(airpls.locator(".n4c-badge")).to_contain_text("Warning")
+    rows = table.locator("tr[data-method]")
+    assert rows.evaluate_all("rs => Object.fromEntries(rs.map(r => [r.dataset.method, r.dataset.verdict]))") == expected
+    checks = defaultdict(dict)
+    for ref in owner["references"]:
+        checks[ref["method"]][ref["reference_id"]] = ref["state"]
+    rendered = rows.evaluate_all("""rs => Object.fromEntries(rs.map(r => [r.dataset.method,
+        Object.fromEntries([...r.querySelectorAll("a[data-reference-id]")].map(a =>
+            [a.dataset.referenceId, [...a.classList].find(c => c.startsWith("is-")).slice(3)]))]))""")
+    assert rendered == {key: checks[key] for key in expected}
+    expect(table.locator('tr[data-reference="original"] a[data-reference-id]').first).to_have_attribute(
+        "aria-label", re.compile("^Component check only")
+    )
+    expect(airpls.locator(".n4c-badge")).to_contain_text("Pass · faulty reference")
+    expect(airpls.locator("a.n4m-mark.is-warning")).to_have_count(2)
     main = airpls.locator("td a.n4m-mark").first
     main.hover()
     expect(page.locator("#n4c-tip")).to_contain_text(re.compile(r"airPLS.*largest difference", re.S | re.I))
     original = table.locator('tr[data-reference="original"]').first
     expect(original.locator(".n4m-original")).to_have_text("Original method, no external reference")
     expect(original.locator("td.n4m-original ~ td a.n4m-mark")).to_have_count(9)
-    # Clicking a mark opens the run details of the method.
+    # Flagged references link to the explanation. Passing references link to run details.
+    expect(main).to_have_attribute("href", re.compile(r"divergence-register\.html#airpls-octave-"))
     with page.expect_navigation():
-        main.click()
-    expect(page).to_have_url(re.compile(r"method-results\.html\?method=preprocessing\.baselines\.airpls"))
+        table.locator('tr[data-method="models.pls.kopls"] a.n4m-mark').first.click()
+    expect(page).to_have_url(re.compile(r"method-results\.html\?method=models\.pls\.kopls"))
     page.go_back()
 
     table.get_by_role("button", name="Status", exact=True).click()

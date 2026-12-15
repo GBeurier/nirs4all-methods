@@ -80,7 +80,7 @@
       </span>
     </p>
     {% if sdk_campaign and method.original %}
-    <p class="n4c-original">Original (equation tests)</p>
+    <p class="n4c-original">Original (equation tests){% if ref %} · Component check only{% endif %}</p>
     {% endif %}
     {% if method.cli_only %}<small>Native library only · Kneen–Annegarn Pascal listing (corrected)</small>{% endif %}
     {% if ref %}

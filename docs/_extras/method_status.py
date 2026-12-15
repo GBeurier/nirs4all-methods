@@ -29,6 +29,7 @@ def _reference_label(reference):
         "full": display.get("full") or reference.get("implementation") or reference["id"],
         "language": display.get("language") or reference.get("language") or "",
         "icon": display.get("icon"),
+        "domain": reference.get("domain"),
     }
 
 
@@ -77,7 +78,9 @@ def apply_statuses(cards, problems):
                 filter(
                     None,
                     (
+                        "Component check only" if card["original"] else None,
                         check["full"],
+                        check["domain"] if card["original"] else None,
                         f"largest difference {check['display']} on {check['metric']}, over {check['comparisons']} "
                         f"comparison{'s' if check['comparisons'] != 1 else ''}"
                         if check["comparisons"]
