@@ -96,3 +96,9 @@ def test_profile_binding_and_archive_agree_with_the_cli(case):
             expected.shape
         )
         np.testing.assert_array_equal(received, expected)
+
+
+def test_norris_presets_own_their_formulations():
+    profiles = [c.params for c in PROFILES if c.method.endswith(".norris_williams")]
+    assert {p["preset"] for p in profiles} == {"prospectr", "chemotools"}
+    assert all("formulation" not in p for p in profiles)

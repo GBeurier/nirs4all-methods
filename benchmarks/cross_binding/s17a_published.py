@@ -389,8 +389,11 @@ def spectral_profiles() -> Iterator[Profile]:
                     partial(numpy_reference, call, case.x, params),
                 )
             elif leaf == "norris_williams":
+                # Both package presets fix the formulation. Preserve the paper
+                # profile's parameters without forwarding its incompatible stencil.
+                shared = {k: v for k, v in case.params.items() if k != "formulation"}
                 trimmed = {
-                    **case.params,
+                    **shared,
                     "preset": "prospectr",
                     "gap": 2 * case.params["gap"] - 1,
                 }
@@ -418,7 +421,7 @@ def spectral_profiles() -> Iterator[Profile]:
                 if case.params["segment"] == 1:
                     continue
                 params = {
-                    **case.params,
+                    **shared,
                     "preset": "chemotools",
                     "gap": 2 * case.params["gap"] + 1,
                 }
