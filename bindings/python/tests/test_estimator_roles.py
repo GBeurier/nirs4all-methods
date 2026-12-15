@@ -1617,6 +1617,13 @@ def test_manifest_lists_every_generated_class():
         assert roles.method_class(m["method_id"])._method_id == m["method_id"]
 
 
+def test_componentwise_boosting_centers_predictor_and_response():
+    x = np.array([[2.0], [3.0], [4.0]])
+    y = np.array([4.0, 6.0, 8.0])
+    model = roles.ComponentwiseBoosting(mstop=1, nu=0.5).fit(x, y)
+    np.testing.assert_allclose(model.predict(x).ravel(), [5.0, 6.0, 7.0], rtol=1e-14)
+
+
 def test_kernel_score_solver_and_centering():
     rng = np.random.default_rng(1)
     x = rng.normal(size=(30, 20))

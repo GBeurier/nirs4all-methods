@@ -28,11 +28,11 @@ n4m_status_t fit_componentwise_boosting(
             j * static_cast<std::size_t>(matrix.col_stride)];
     };
     std::vector<double> residual(rows);
-    long double sum_y = 0.0;
+    long double sum_y = 0.0L;
     for (std::size_t i = 0; i < rows; ++i) {
         residual[i] = at(y, i, 0);
         if (!std::isfinite(residual[i])) return N4M_ERR_INVALID_ARGUMENT;
-        sum_y += residual[i];
+        sum_y += static_cast<long double>(residual[i]);
     }
     intercept = offset.empty() ? static_cast<double>(sum_y / rows) : offset.front();
     for (double& value : residual) value -= intercept;
@@ -44,11 +44,11 @@ n4m_status_t fit_componentwise_boosting(
     std::size_t constant_columns = 0;
     constexpr double eps = std::numeric_limits<double>::epsilon();
     for (std::size_t j = 0; j < cols; ++j) {
-        long double sum = 0.0;
+        long double sum = 0.0L;
         for (std::size_t i = 0; i < rows; ++i) {
             const double value = at(X, i, j);
             if (!std::isfinite(value)) return N4M_ERR_INVALID_ARGUMENT;
-            sum += value;
+            sum += static_cast<long double>(value);
         }
         if (!center) continue;
         means[j] = static_cast<double>(sum / rows);
