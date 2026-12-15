@@ -130,6 +130,9 @@ TARGETS = {
 
 def explicit_params(cls) -> dict:
     params = {k: v for k, v in EXPLICIT_PARAMS.items() if k in cls._param_types}
+    if cls in (roles.CARS, roles.SPA, roles.VIPSPA, roles.VISSA):
+        # The default selection procedures determine their own subset size.
+        params.pop("top_k")
     if cls is roles.RandomFrog:
         params["initial_size"] = 6
     if cls is roles.RecursivePLS:
@@ -194,6 +197,18 @@ def procedure_case(cls, data: dict) -> dict:
     else:
         y = kw.pop("y", None)
         out = proc.run(X, y, **kw)
+        # These two procedure outputs have defined missing positions. JSON
+        # stores the mask separately so every host can compare it exactly.
+        if cls in (roles.PreflightNoiseProxy, roles.PreflightRepeatability):
+            if cls is roles.PreflightNoiseProxy:
+                name = "band_noise"
+                mask = np.asarray(out["band_counts"]).reshape(-1, 1) == 0
+            else:
+                name = "icc"
+                mask = np.asarray(out["status"]).reshape(-1, 1) == 2  # unbalanced groups
+            np.testing.assert_array_equal(np.isnan(out[name]), mask)
+            case["nan_masks"] = {name: mask.astype(int).tolist()}
+            out[name] = np.where(mask, 0.0, out[name])
         case["outputs"] = {
             k: (v.tolist() if isinstance(v, np.ndarray) else v) for k, v in out.items()
         }
@@ -203,6 +218,9 @@ def procedure_case(cls, data: dict) -> dict:
 def qualification_params(cls) -> dict:
     params = explicit_params(cls)
     required = {
+        roles.PreflightFactorAssociation: {"n_permutations": 17},
+        roles.PreflightNoiseProxy: {"window_length": 5, "polyorder": 2},
+        roles.AomStagedChainCampaign: {"stage_offsets": [0, 1, 2]},
         roles.ReflectanceFromReferences: {"white_reference": [1.0] * N_FEATURES},
         roles.SpliceCorrection: {"splices": [AXIS[4], AXIS[8]]},
         roles.FiniteColumnQuantiles: {"probabilities": [0.1, 0.5, 0.9]},
@@ -337,6 +355,8 @@ def main() -> None:
 
 
 def r_value(value) -> str:
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
     if isinstance(value, list):
         return r_vector(value)
     if isinstance(value, str):
@@ -441,6 +461,9 @@ def render_r(doc: dict) -> str:
             fields.append(f"    X = {r_matrix(case['X'])}")
         if "Y" in case:
             fields.append(f"    Y = {r_vector(case['Y'])}")
+        if "nan_masks" in case:
+            masks = ", ".join(f"`{k}` = {r_matrix(v)}" for k, v in case["nan_masks"].items())
+            fields.append(f"    nan_masks = list({masks})")
         if "outputs" in case:
             outputs = ", ".join(
                 f"`{k}` = {r_output(v)}" for k, v in case["outputs"].items()

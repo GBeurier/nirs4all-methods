@@ -966,12 +966,21 @@ fn replays_the_cross_language_fixture() {
                         continue;
                     }
                 };
-                close(
-                    &got,
-                    &floats(&expected[name]),
-                    1e-9,
-                    &format!("{method_id}.{name}"),
-                );
+                let mut want = floats(&expected[name]);
+                let mut got = got;
+                if let Some(mask) = case.get("nan_masks").and_then(|m| m.get(name)) {
+                    let mask = floats(mask);
+                    let actual: Vec<_> = got.iter().map(|x| f64::from(x.is_nan())).collect();
+                    close(&actual, &mask, 0.0, &format!("{name} NaN mask"));
+                    assert_eq!(want.len(), mask.len());
+                    got.retain(|v| !v.is_nan());
+                    want = want
+                        .into_iter()
+                        .zip(mask)
+                        .filter_map(|(v, m)| (m == 0.0).then_some(v))
+                        .collect();
+                }
+                close(&got, &want, 1e-9, &format!("{method_id}.{name}"));
             }
             runs += 1;
         }

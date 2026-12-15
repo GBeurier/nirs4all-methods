@@ -278,7 +278,12 @@ for (const c of fixture.procedures) checkCase(c, "run", () => {
         assert.deepEqual(Object.keys(out).sort(), Object.keys(c.outputs).sort(), c.method_id);
         for (const [name, expected] of Object.entries(c.outputs)) {
             const got = out[name];
-            if (typeof expected === "number") close([got], [expected], 1e-9, `${c.method_id}.${name}`);
+            if (c.nan_masks?.[name]) {
+                const mask = c.nan_masks[name].flat();
+                close(Array.from(got.data, v => Number(Number.isNaN(v))), mask, 0, `${name} NaN mask`);
+                const valid = (_, i) => !mask[i];
+                close(got.data.filter(valid), expected.flat().filter(valid), 1e-9, `${c.method_id}.${name}`);
+            } else if (typeof expected === "number") close([got], [expected], 1e-9, `${c.method_id}.${name}`);
             else if (typeof expected[0] === "string") assert.deepEqual(got, expected, `${c.method_id}.${name}`);
             else close(got.data ?? got, expected.flat(), 1e-9, `${c.method_id}.${name}`);
         }

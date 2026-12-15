@@ -148,6 +148,12 @@ function operands = compare_procedure(fixture, item)
         for i = 1:numel(names)
             a = actual.(names{i});
             e = item.outputs.(names{i});
+            if isfield(item, 'nan_masks') && isfield(item.nan_masks, names{i})
+                mask = item.nan_masks.(names{i});
+                operands{end + 1} = assert_close(double(isnan(a)), mask, [names{i} ' NaN mask'], 0);
+                a = a(~mask);
+                e = e(~mask);
+            end
             if iscellstr(e)
                 assert(isequal(a(:), e(:)), 'String-vector output differs');
             elseif isempty(e)

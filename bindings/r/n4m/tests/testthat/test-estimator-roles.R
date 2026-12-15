@@ -316,6 +316,12 @@ for (case in fx$procedures) {
         for (name in names(case$outputs)) {
           expected <- case$outputs[[name]]
           actual <- unname(out[[name]])
+          mask <- case$nan_masks[[name]]
+          if (!is.null(mask)) {
+            check_numeric(is.nan(actual) * 1, mask, 0, case$method_id, "run", paste(name, "NaN mask"))
+            actual <- actual[mask == 0]
+            expected <- expected[mask == 0]
+          }
           if (is.character(expected)) {
             testthat::expect_identical(actual, expected)
           } else if (length(expected) == 0L) {
