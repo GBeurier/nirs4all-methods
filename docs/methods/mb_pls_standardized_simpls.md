@@ -101,7 +101,7 @@ result <- n4m_mb_pls_standardized_simpls()
 
 - 📐 **Primary** — MBAnalysis::MBPLS (R, established-package): Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget.. The native and published calls use the same calibration matrix.
 
-- **Secondary** — multiblock::mbpls + predict.mbpls (R) · `known-divergence` · not run: The stock prediction method preprocesses the supplied query block independently.
+- **Secondary** — multiblock::mbpls + predict.mbpls (R) · `known-divergence` · registered comparison: The stock prediction method preprocesses the supplied query block independently.
 
 - **Parity evidence** — Four PLS1 cells pass, maximum absolute 2.22e-15 and relative 6.68e-14. All four PLS2 probes exceed budget. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

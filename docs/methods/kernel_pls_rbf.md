@@ -101,7 +101,7 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **Primary** — rchemo::dkplsr (R, established-package): nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpol for polynomial, ktanh for sigmoid. Match gamma, coef0 and degree where applicable. 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. The saturated seed-91 sigmoid k=2/k=3 cells exceed the strict budget (ratios 1.07 and 1.48) through cancellation of the separately formed intercept, which depends on the reference's floating-point evaluation order. Independent 50- and 80-digit PLS2 deflation confirms all Methods predictions within budget and two rchemo disagreements.. The native and published calls use the same calibration matrix.
 
-- **Secondary** — fastpls.PLS(method='kernelpls') (Python) · `equivalent-on-domain` · not run: RBF and polynomial kernels, scaling=none, native double-centered Gram SIMPLS, matching gamma, degree and offset.
+- **Secondary** — fastpls.PLS(method='kernelpls') (Python) · `equivalent-on-domain` · registered comparison: RBF and polynomial kernels, scaling=none, native double-centered Gram SIMPLS, matching gamma, degree and offset.
 
 - **Parity evidence** — 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

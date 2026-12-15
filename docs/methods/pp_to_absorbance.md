@@ -67,6 +67,12 @@ Fractional transmittance. Positive input with inactive floor or explicit epsilon
 
 Direct fit_transform with the documented input_unit and output_unit.
 
+- Secondary: Octave log10 10.3.0 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
+
+- Secondary: base::log10 4.3.3 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
+
+- Secondary: numpy log10 2.4.6 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
+
 Three seeded 5 × 8 arrays per direction.
 Complete held-out array.
 

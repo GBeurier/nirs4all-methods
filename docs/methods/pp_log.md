@@ -63,6 +63,12 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/preprocessin
 
 The primary reference uses numpy.log (fitted offset) (composed stock primitives).
 
+- Secondary: Octave log 10.3.0 (`equivalent-on-domain`). Positive intensities with zero offset and natural logarithms.
+
+- Secondary: base::log 4.3.3 (`equivalent-on-domain`). Positive intensities with zero offset and natural logarithms.
+
+- Secondary: ml-matrix Matrix.log 6.15.1 (`equivalent-on-domain`). Positive intensities with zero offset and natural logarithms.
+
 Calibration minimum −2 and floor 0.5 yield shift 2.5 before transforming held-out entries.
 The complete analytic invariant of the fixture.
 

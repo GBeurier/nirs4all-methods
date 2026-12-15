@@ -81,6 +81,8 @@ Common centered X and univariate y, centered calibration rank above the number o
 
 Direct O-PLS transform on common centered calibration. Raw-scale output after an internal autoscaling fit uses native qualification.
 
+- Secondary: ml-pls oplsNipals 4.4.1 (`equivalent-on-domain`). One supervised orthogonal direction on centered predictors and centered response.
+
 Three centered 32 × 8 designs, one and two orthogonal components and six held-out rows.
 Complete held-out array.
 

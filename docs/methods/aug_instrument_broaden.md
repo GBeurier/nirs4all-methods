@@ -68,8 +68,6 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 Primary reference: scipy.ndimage.gaussian_filter1d 1.17.1.
 Fixed FWHM on a regular unit or 1.5-unit grid. Sigma is FWHM / (spacing * 2 * sqrt(2*log(2))). Use reflect padding and four-sigma truncation.
 
-- Secondary: nirs4all.operators.augmentation.synthesis.InstrumentalBroadeningAugmenter 1.7.0 (`unqualified`).
-
 3 cases, maximum absolute 4.44e-16 and relative 1.87e-13.
 `benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_instrument_broaden`
 

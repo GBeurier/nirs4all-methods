@@ -98,8 +98,6 @@ result = n4m.cars_select(X, Y);
 
 - 📐 **Primary** — libPLS 1.95 carspls (GNU Octave, authors-code): libPLS 1.95 (H. D. Li) carspls, originalVersion 1, GNU Octave 10.3; rand/randn/randperm/randsample recorded. Native output compared with the recorded reference draws injected.
 
-- **Secondary** — enpls 6.1.1 enpls.fs (R) · `known-divergence` · not run: enpls.fs ranks variables from Monte Carlo ensemble importance and has no CARS removal path.
-
 - **Secondary** — carsAlgo 0.5.0 fit.CARSAlgorithm (R) · `equivalent-on-domain` with `preset=carsalgo_0_5`. R 4.3.3 and pls 2.8-5. Finite, single-response designs with successful, full-rank calibration and CV fits and recorded semantic sample results. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 8.88e-16, max rel 6.22e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
 
 - **Secondary** — auswahl 0.9.0 CARS (Python) · `equivalent-on-domain` with `preset=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 3.55e-15, max rel 6.9e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.

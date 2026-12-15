@@ -65,8 +65,6 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 Primary reference: chemotools.augmentation.ScatterShift 0.0.0+c7a53094c3.
 Order 3, gain one, all coefficients in one symmetric interval. Replay each row with coeff_min and coeff_max set to its recorded coefficients in increasing-power order.
 
-- Secondary: nirs4all.operators.augmentation.spectral.PolynomialBaselineDrift 1.7.0 (`unqualified`).
-
 2 cases, maximum absolute 2.22e-16 and relative 4.80e-16.
 `benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_scatter_shift`
 

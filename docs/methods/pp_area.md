@@ -70,6 +70,14 @@ Signed-sum and absolute-sum profiles with finite nonzero denominators above the 
 
 method=sum maps to type=sum; method=abs_sum maps to type=area. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.08167e-17 and relative 5.95377e-16.
 
+- Secondary: ml-spectra-processing xNormed 14.35.1 (`equivalent-on-domain`). Normalize each positive spectrum to unit sum.
+
+- Secondary: Octave sum 10.3.0 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
+
+- Secondary: base::rowSums 4.3.3 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
+
+- Secondary: numpy sum 2.4.6 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
+
 Three designs and both sum modes on the nondegenerate campaign query rows.
 Entire normalized spectra.
 

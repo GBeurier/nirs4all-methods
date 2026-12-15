@@ -70,15 +70,6 @@ SIMPLS with calibration centering and sample-standardization of predictors and r
 
 [Package source or manual](https://rdrr.io/cran/mdatools/man/pls.html)
 
-- Secondary: sklearn.cross_decomposition.PLSRegression 1.9.1 (`equivalent-on-domain`). One response. With several responses sklearn PLSRegression (NIPALS deflation) differs from the native SIMPLS by 3.2e-2.
-  Former primary. sklearn.cross_decomposition.PLSRegression(scale=True). Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).
-
-- Secondary: ikpls 6.3.0 (`equivalent-on-domain`). One response. With several responses ikpls (NIPALS) differs from the native SIMPLS by 3e-2.
-  ikpls.numpy.PLS(algorithm=1) with centred and standardised X and Y. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).
-
-- Secondary: mixOmics::pls 6.26.0 (`equivalent-on-domain`). One response. With several responses mixOmics regression mode (NIPALS) differs from the native SIMPLS by 3e-2.
-  mixOmics::pls(mode='regression', scale=TRUE) 6.26.0. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).
-
 SIMPLS with calibration centering and sample-standardization of predictors and responses.
 Held-out predictions.
 

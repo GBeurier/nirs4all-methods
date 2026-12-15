@@ -66,8 +66,6 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 Primary reference: chemotools.augmentation.ScatterShift 0.0.0+c7a53094c3.
 Order 1, gain one, symmetric polynomial coefficients with common scale s, at least two channels. Replay each row's offset and slope using equal lower and upper bounds. Convert the normalized slope by 2/(p-1).
 
-- Secondary: nirs4all.operators.augmentation.spectral.LinearBaselineDrift 1.7.0 (`unqualified`).
-
 2 cases, maximum absolute 4.44e-16 and relative 6.74e-15.
 `benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_scatter_shift`
 

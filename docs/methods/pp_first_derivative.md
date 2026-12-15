@@ -66,6 +66,8 @@ Both boundary orders on cubic and impulse spectra at three widths.
 
 Pass delta, axis=1 and matching edge_order. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.60902e-15 and relative 6.42248e-14.
 
+- Secondary: Octave gradient 10.3.0 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
+
 Both boundary orders on cubic and impulse spectra at three widths.
 Entire output matrix.
 

@@ -61,8 +61,6 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_
 
 No published implementation verified.
 
-- Secondary: nirs4all.operators.splitters.splitters.SPXYFold 1.7.0 (`unqualified`).
-
 
 ---
 

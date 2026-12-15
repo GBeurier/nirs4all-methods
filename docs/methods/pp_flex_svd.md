@@ -65,6 +65,14 @@ Integer component count below the smaller matrix dimension, separated singular v
 
 scikit-learn 1.9.1 TruncatedSVD with algorithm=arpack, tol=0 and random_state=20. All three direct signed held-out comparisons pass at atol 1e-12 and rtol 1e-10, with max absolute 1.20e-14 and max relative 8.82e-14.
 
+- Secondary: ml-matrix SingularValueDecomposition 6.15.1 (`equivalent-on-domain`). Uncentered leading two right singular directions, sign-aligned scores.
+
+- Secondary: Octave svd 10.3.0 (`equivalent-on-domain`). Two uncentered sign-aligned scores.
+
+- Secondary: base::svd 4.3.3 (`equivalent-on-domain`). Two uncentered sign-aligned scores.
+
+- Secondary: numpy linalg.svd 2.4.6 (`equivalent-on-domain`). Two uncentered sign-aligned scores.
+
 Right-vector orientation with ARPACK at tol=0 and random_state=20. Gaussian (18, 8), (8, 18) and (24, 12) calibration matrices retain 3, 2 and 4 separated components respectively.
 Complete held-out array.
 

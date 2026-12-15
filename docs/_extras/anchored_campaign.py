@@ -1235,7 +1235,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
     timings = {} if cohort else _load_sdk_timings(docs, campaign)
     operator_timings = {} if cohort else _load_operator_timings(docs, campaign)
     augmentation_timings = {} if cohort else _load_augmentation_sdk_timings(docs, campaign)
-    cli_timings = _load_cli_timings(docs, campaign)
+    cli_timings = {} if cohort else _load_cli_timings(docs, campaign)
     reviewed, reviewed_cli, reviewed_sdk, review_gaps = set(), {}, {}, {}
     if timing_reviews:
         reviewed, reviewed_cli, reviewed_sdk, review_gaps = verify_reviews(
@@ -1346,7 +1346,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             primary_id = (declared["primary"] or {}).get("id")
             headline = next((ref for ref in candidates if ref["reference_id"] == primary_id),
                             candidates[0] if candidates else None)
-            cli_pairs, sdk_pairs = [], []
+            cli_pairs, sdk_pairs = {}, []
             score_rows = []
             canonical = None
             if headline:

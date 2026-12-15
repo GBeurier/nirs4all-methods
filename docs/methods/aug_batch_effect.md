@@ -66,8 +66,6 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 
 No published implementation verified.
 
-- Secondary: nirs4all.operators.augmentation.synthesis.BatchEffectAugmenter 1.7.0 (`unqualified`).
-
 
 ---
 

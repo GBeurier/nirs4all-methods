@@ -65,8 +65,6 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_augme
 
 No published implementation verified.
 
-- Secondary: nirs4all.operators.augmentation.edge_artifacts.EdgeArtifactsAugmenter 1.7.0 (`unqualified`).
-
 
 ---
 

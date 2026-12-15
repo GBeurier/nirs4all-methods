@@ -75,8 +75,6 @@ result = n4m.stability_select(X, Y);
 
 - 📐 **Primary** — libPLS 1.95 mcuvepls (GNU Octave, established-package): libPLS 1.95 mcuvepls in GNU Octave 10.3.0, with recorded randperm draws. Absolute-RI top-k support is defined by the native estimator. Native output compared with the recorded reference draws injected.
 
-- **Secondary** — plsVarSel · stability (R) · `known-divergence` · measured in the campaign: The package cites Centner UVE and appends artificial unit-range noise, then thresholds real reliabilities by noise reliability.
-
 - **Parity evidence** — Signed ranking is exact and numeric fields use atol 1e-12 plus rtol 1e-10. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_stability_libpls_mcuvepls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::

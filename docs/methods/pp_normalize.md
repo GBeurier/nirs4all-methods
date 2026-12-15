@@ -66,6 +66,14 @@ Explicit non-default bounds selecting fitted range scaling, clip=False. Default 
 
 MinMaxScaler owns fit and held-out transform. The default fitted column-L2 mode uses a native witness.
 
+- Secondary: Octave norm 10.3.0 (`equivalent-on-domain`). Normalize each nonzero channel by its calibration Euclidean norm.
+
+- Secondary: base::norm 4.3.3 (`equivalent-on-domain`). Normalize each nonzero channel by its calibration Euclidean norm.
+
+- Secondary: ml-matrix Matrix.norm 6.15.1 (`equivalent-on-domain`). Normalize each nonzero channel by its calibration Euclidean norm.
+
+- Secondary: numpy linalg.norm 2.4.6 (`equivalent-on-domain`). Normalize each nonzero channel by its calibration Euclidean norm.
+
 Three ranges with a constant training column and held-out rows outside the fitted ranges.
 Complete held-out array.
 

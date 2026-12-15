@@ -96,7 +96,7 @@ result = n4m.ga_select(X, Y);
 
 - 📐 **Primary** — Leardi gapls.m (stock) (GNU Octave, authors-code): R. Leardi's SHA-256-pinned gapls.m and helpers from genpls.zip, byte-identical in GNU Octave 10.3.0. RNG initialization and graphics use path shims. Unmodified function output determines support, returned rank, frequencies and stepwise table. Native output compared with the recorded reference draws injected.
 
-- **Secondary** — plsVarSel 0.10.0 ga_pls (genalg 0.2.1) (R) · `known-divergence` · not run: Stock ga_pls returns the widest final chromosome. The plsvarsel preset replays its search and chooses the first terminal minimum fitness.
+- **Secondary** — plsVarSel 0.10.0 ga_pls (genalg 0.2.1) (R) · `known-divergence` · registered comparison: Stock ga_pls returns the widest final chromosome. The plsvarsel preset replays its search and chooses the first terminal minimum fitness.
 
 - **Parity evidence** — Four stock replays. Support, ordering and frequencies are exact; stepwise table maximum absolute difference 1.42e-14. `benchmarks/cross_binding/tests/test_qualify_selector_published.py:test_ga_leardi_gapls`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

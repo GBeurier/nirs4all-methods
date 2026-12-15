@@ -64,8 +64,6 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/bi
 
 No published implementation verified.
 
-- Secondary: nirs4all.operators.splitters.splitters.BinnedStratifiedGroupKFold 1.7.0 (`known-divergence`). The SDK delegates discretized row labels and group identities to scikit-learn StratifiedGroupKFold.
-
 
 ---
 

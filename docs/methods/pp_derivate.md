@@ -66,6 +66,10 @@ Unit spacing only. Orders one, two and four on three spectral widths.
 
 n=order; axis=1; delta=1. 9/9 portable CLI cells passed exactly. Nonunit physical spacing is checked analytically.
 
+- Secondary: Octave diff 10.3.0 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
+
+- Secondary: base::diff 4.3.3 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
+
 Unit spacing only. Orders one, two and four on three spectral widths.
 Entire output matrix.
 

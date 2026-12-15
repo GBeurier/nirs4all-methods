@@ -55,6 +55,10 @@ Centered X and Y, scale_y=FALSE. Map scale_x to scale and the native solver to s
 - Secondary: ikpls.numpy.PLS(algorithm=1) 6.3.0 (`equivalent`).
   ikpls 6.3.0, NIPALS solver, one or several responses, scale_X and scale_Y free. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).
 
+- Secondary: ml-pls PLS.train and PLS.predict 4.4.1 (`equivalent-on-domain`). Single-response standardized NIPALS with two components.
+
+- Secondary: fastpls.PLS(method='kernelpls', kernel='linear') 0.1.0 (`equivalent-on-domain`). Direct SIMPLS on unscaled predictors and centered response, one to three components.
+
 Centered X and Y, scale_y=FALSE. Map scale_x to scale and the native solver to simpls, oscorespls, kernelpls or widekernelpls (wide designs only). Tighten oscorespls to tol=eps^2 and maxit=100000.
 Held-out predictions.
 

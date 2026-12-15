@@ -58,6 +58,8 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/aom_superblo
 The primary reference uses numpy.argsort and numpy.linalg.solve on centered kernel submatrices (composed stock primitives).
 Centered linear training and cross kernels with positive ridge penalty and untied top-k similarity.
 
+- Secondary: scikit-learn KernelRidge on a selected centered Gram matrix 1.9.1 (`equivalent-on-domain`). Top-k linear kernel, positive penalty, training-only means.
+
 ## Catalog note
 
 Fixed-candidate local or blended Ridge on a supplied training-fitted representation. The host selects branches, neighbor counts, penalties and blend coefficients by inner validation.

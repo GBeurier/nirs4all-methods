@@ -97,7 +97,7 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **Primary** — N-way Toolbox 3.5 npls + npred (Octave, authors-code): Bro and Andersson, N-way Toolbox 3.5 (University of Copenhagen, GPL), run in GNU Octave 10.3.0; archive fetched from ucphchemometrics.com and pinned by SHA-256. The native and published calls use the same calibration matrix.
 
-- **Secondary** — TensorLy CP_PLSR (supervised) (Python) · `equivalent-on-domain` · not run: Centered three-way predictors and a single response, one to three components, using stock CP_PLSR defaults on the two recorded tensors.
+- **Secondary** — TensorLy CP_PLSR (supervised) (Python) · `equivalent-on-domain` · registered comparison: Centered three-way predictors and a single response, one to three components, using stock CP_PLSR defaults on the two recorded tensors.
 
 - **Parity evidence** — Per-element absolute 1e-12 plus relative 1e-10 of the reference. Largest measured difference 1.8e-15 absolute and 3.0e-14 relative; every cell is inside the budget. Several responses are not compared: the toolbox deflates only Y and extracts jointly, the native extracts with two successive SVDs. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

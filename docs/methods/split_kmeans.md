@@ -62,7 +62,11 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/km
 
 No published implementation verified. The qualified scikit-learn Lloyd profile covers clustering with matched initial centers. The complete representative-selection splitter has no published implementation verified.
 
-- Secondary: nirs4all.operators.splitters.splitters.KMeansSplitter 1.7.0 (`known-divergence`). The SDK marks each representative as used before choosing the next one and uses multiple KMeans initializations.
+- Secondary: ml-kmeans kmeans 7.0.1 (`equivalent-on-domain`). Partial control of Lloyd clustering from identical starting centers, followed by nearest observed representatives and the exact holdout complement.
+
+- Secondary: stats::kmeans 4.3.3 (`equivalent-on-domain`). Partial control of Lloyd clustering from identical starting centers, followed by nearest observed representatives and the exact holdout complement.
+
+- Secondary: sklearn.cluster.KMeans 1.9.1 (`equivalent-on-domain`). Partial control of Lloyd clustering from identical starting centers, followed by nearest observed representatives and the exact holdout complement.
 
 
 ---

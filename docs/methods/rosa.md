@@ -95,9 +95,9 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **Primary** — multiblock::rosa(canonical=TRUE) (R, authors-code): Nine cells pass, maximum absolute 1.98e-12 and relative 2.83e-11. Stock inputs with distinct response means diverge by up to 3.15 absolute and 0.452 relative.. The native and published calls use the same calibration matrix.
 
-- **Secondary** — multiblock::rosa(canonical=FALSE) (R) · `equivalent-on-domain` · not run: Common centered responses and native weight_rule=pls2.
+- **Secondary** — multiblock::rosa(canonical=FALSE) (R) · `equivalent-on-domain` · registered comparison: Common centered responses and native weight_rule=pls2.
 
-- **Secondary** — multiblock::rosa with distinct response offsets (R) · `known-divergence` · not run: The package cycles response means through each column during centering.
+- **Secondary** — multiblock::rosa with distinct response offsets (R) · `known-divergence` · registered comparison: The package cycles response means through each column during centering.
 
 - **Parity evidence** — Nine cells pass, maximum absolute 1.98e-12 and relative 2.83e-11. Stock inputs with distinct response means diverge by up to 3.15 absolute and 0.452 relative. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

@@ -62,8 +62,6 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/sp
 
 No published implementation verified.
 
-- Secondary: nirs4all.operators.splitters.splitters.SPXYGFold 1.7.0 (`unqualified`).
-
 
 ---
 

@@ -64,8 +64,6 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 
 No published implementation verified.
 
-- Secondary: nirs4all.operators.augmentation.spectral.LocalWavelengthWarp 1.7.0 (`known-divergence`). The SDK interpolates its displacement field with a cubic spline when more than three points are supplied.
-
 
 ---
 

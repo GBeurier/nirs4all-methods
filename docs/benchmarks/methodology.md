@@ -2,7 +2,7 @@
 
 The following budgets diagnose individual comparisons and build differences.
 The published method verdict uses the stricter elementwise rule in the
-[validation protocol](protocol.md#how-verdicts-are-assigned). The default
+[validation protocol](protocol.md). The default
 keeps arPLS, AsLS and IAsLS at Warning even when the high-precision control
 shows comparable accuracy for both solvers.
 

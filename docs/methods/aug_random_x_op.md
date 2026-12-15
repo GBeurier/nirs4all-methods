@@ -65,8 +65,6 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 Primary reference: imgaug.augmenters.AddElementwise 0.4.0.
 imgaug AddElementwise 0.4.0 with continuous Uniform on finite float32 images in NumPy 1.26.4. Replay captured binary32 operands with equal native bounds per cell, op_kind=add and arithmetic=float32.
 
-- Secondary: nirs4all.operators.augmentation.random.Random_X_Operation 1.7.0 (`unqualified`).
-
 Both profiles agree exactly at elementwise atol 1e-12 + rtol 1e-10 using direct role output.
 `benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_random_x_op`
 

@@ -113,8 +113,6 @@ Balanced one-way random-intercept profiles with positive between- and within-gro
 
 - Secondary: lme4::lmer 2.0.1 (`known-divergence`). lmer optimizes the profiled REML objective numerically with the selected bobyqa settings.
 
-- Secondary: VCA::anovaVCA and VCAinference 1.5.2 (`equivalent-on-domain`). Balanced interior one-way groups, where the ANOVA and REML estimators coincide analytically.
-
 Between- and within-group variance, ICC and 95% residual SD limits from VCAinference.
 
 0/3 strict passes and 3/3 equivalent-at-optimum warnings at the unchanged elementwise budget of atol 1e-12 + rtol 1e-10. Maximum absolute 3.12516e-5, relative 4.86364e-7, variance score infinity norm 1.64101e-4 and log-likelihood difference 4.63630e-13.

@@ -72,6 +72,10 @@ Centered and scaled spectra with k mapped to mad_scale. Three campaign widths, a
 
 Use preset=mioxpektron and call the published normalization independently per spectrum. 6/6 portable CLI cells passed exactly (maximum absolute and relative differences 0).
 
+- Secondary: Octave mad 10.3.0 (`equivalent-on-domain`). Median and 1.4826 times median absolute deviation per spectrum, finite data with nonzero scale.
+
+- Secondary: stats::mad 4.3.3 (`equivalent-on-domain`). Median and 1.4826 times median absolute deviation per spectrum, finite data with nonzero scale.
+
 Centered and scaled spectra with k mapped to mad_scale. Three campaign widths, a planted outlier, a constant spectrum and a nonconstant zero-MAD spectrum. The two measured factors are 1.4826 and 1.37.
 Complete normalized spectra including zero-MAD rows.
 

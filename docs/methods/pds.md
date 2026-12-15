@@ -106,7 +106,7 @@ The source signature has additional required inputs, so no example call is fabri
 
 - **Secondary** — specProc::pds (R) · `equivalent-on-domain` with `preset=specproc`. preset=specproc, centered unscaled local PLS. Two diagonal cases use blend 0.3; two asymmetric offset cases at half-width 1/2 use blend 0. 4/4 portable CLI cells pass. Maximum absolute 1.00570e-12 and relative 5.45435e-11.
 
-- **Secondary** — spectral_predict.calibration_transfer.estimate_pds/apply_pds (Python) · `equivalent-on-domain` · not run: local_model=least_squares, local through-origin pseudoinverse. Actual test map is diagonal with zero offset, at widths 4 and 9 and half-width 1.
+- **Secondary** — spectral_predict.calibration_transfer.estimate_pds/apply_pds (Python) · `equivalent-on-domain` · registered comparison: local_model=least_squares, local through-origin pseudoinverse. Actual test map is diagonal with zero offset, at widths 4 and 9 and half-width 1.
 
 - **Parity evidence** — 6/6 portable CLI cells passed. Maximum absolute 3.55271e-15 and relative 2.65742e-13. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 

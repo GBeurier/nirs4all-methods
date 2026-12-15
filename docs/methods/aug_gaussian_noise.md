@@ -64,11 +64,6 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 
 No published implementation verified for per-row standard-deviation-scaled Gaussian noise with this profile.
 
-- Secondary: nirs4all.operators.augmentation.spectral.GaussianAdditiveNoise 1.7.0 (`equivalent-on-domain`). Sample scope without smoothing and shared standard-normal draw record.
-
-atol 1e-12 + rtol 1e-10 (the reference-model equivalence budget).
-`benchmarks/cross_binding/tests/test_qualify_draws_published.py:test_gaussian_noise_replays_nirs4all`
-
 
 ---
 

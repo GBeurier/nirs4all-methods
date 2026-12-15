@@ -66,8 +66,6 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 Primary reference: skimage.filters.unsharp_mask 0.25.2.
 Float64 spectra processed row by row with fixed amount and preserve_range=True. Map native sigma to radius and set kernel_width to 2*round(4*sigma)+1 for the tested integer radii.
 
-- Secondary: nirs4all.operators.augmentation.spectral.UnsharpSpectralMask 1.7.0 (`unqualified`).
-
 3 cases, maximum absolute 8.88e-16 and relative 1.20e-14.
 `benchmarks/cross_binding/tests/test_published_spectral_augmentation.py:test_unsharp_mask`
 

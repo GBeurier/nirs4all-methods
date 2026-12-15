@@ -51,8 +51,6 @@ Current implementation: [cpp/src/core/emcuve_selection.cpp](https://github.com/G
 
 No published implementation verified for the Han et al. ensemble procedure.
 
-- Secondary: plsVarSel::mcuve_pls 0.10.0 (`known-divergence`). The package runs a single MCUVE stage with unit-range noise, per-subset LOO component selection, a strict max(abs(noise reliability)) cutoff and a top-component fallback.
-
 The aligned stage has equal support and max absolute 1.40e-12, max relative 1.06e-14 (atol 1e-12 + rtol 1e-10). Under the Han defaults the numeric outputs diverge.
 `benchmarks/cross_binding/tests/test_emcuve_stage.py:test_emcuve_loo_stage_matches_plsvarsel_on_aligned_policy`
 

@@ -65,6 +65,12 @@ Fractional transmittance. Finite absorbance and fractional output.
 
 Direct fit_transform with the documented input_unit and output_unit.
 
+- Secondary: Octave power 10.3.0 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
+
+- Secondary: base::^ 4.3.3 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
+
+- Secondary: numpy power 2.4.6 (`equivalent-on-domain`). Positive spectra on a uniform grid, row-wise operation.
+
 Three seeded 5 × 8 arrays per direction.
 Complete held-out array.
 

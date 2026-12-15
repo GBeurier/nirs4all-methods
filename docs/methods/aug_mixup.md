@@ -63,8 +63,6 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 Primary reference: Keras MixUp 3.13.2.
 Dense float64 features and numeric regression targets with per_batch=false. Replay the recorded partner permutation and the per-row beta weights.
 
-- Secondary: nirs4all.operators.augmentation.spectral.MixupAugmenter 1.7.0 (`known-divergence`). The SDK transform accepts X and returns mixed spectra without targets or parent records.
-
 Two cells, exact transformed features, targets, weights and partner indices.
 `benchmarks/cross_binding/tests/test_stochastic_augmentation_references.py:test_mixup_published_draws`
 

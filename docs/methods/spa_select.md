@@ -98,8 +98,6 @@ result = n4m.spa_select(X, Y);
 
 - 📐 **Primary** — octave::spa.m (stock) (GNU Octave, authors-code): Original gui_spa.zip SHA-256-pinned spa.m, projections_qr.m and validation.m in GNU Octave 10.3.0 with statistics 1.7.7. Plotting and progress shims only. Both returned support sets are measured. The 56 archived holdout and leave-one-out cases compare both supports exactly. The native and published calls use the same calibration matrix.
 
-- **Secondary** — plsVarSel 0.10.0 spa_pls (R) · `known-divergence` · measured in the campaign: The package correctly cites Li et al. 2010 and describes sub-window permutation analysis. Its spa_pls identifier shares the acronym used for successive projections but uses Monte Carlo sub-sampling and paired Wilcoxon tests.
-
 - **Secondary** — auswahl 0.9.0 SPA (Python) · `equivalent-on-domain` with `preset=auswahl_0_9`. auswahl 0.9.0 with NumPy 1.26.4 and scikit-learn 1.4.2, fixed PLS parameters and finite single-response designs with numerically resolved comparisons. 4/4 ordered supports exact. Compared numeric fields across all four designs: max abs 7.11e-15, max rel 3.51e-16, within atol 1e-12 + rtol 1e-10. Live comparison in benchmarks/cross_binding/tests/test_selector_package_profiles.py.
 
 - **Parity evidence** — Both support sets match exactly in all 56 cells. Projection and PRESS traces remain native diagnostics. `benchmarks/cross_binding/tests/test_selector_spa_published.py:test_spa_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.

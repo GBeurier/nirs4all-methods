@@ -66,8 +66,6 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/augmentation
 
 No published implementation verified.
 
-- Secondary: nirs4all.operators.augmentation.splines.Spline_X_Simplification 1.7.0 (`known-divergence`). The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible.
-
 
 ---
 

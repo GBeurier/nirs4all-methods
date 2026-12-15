@@ -61,8 +61,6 @@ https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/splitters/sy
 
 No published implementation verified.
 
-- Secondary: nirs4all.operators.splitters.splitters.SystematicCircularSplitter 1.7.0 (`known-divergence`). The SDK uses random.Random.randint with an inclusive upper bound and NumPy argsort without a stable sort requirement.
-
 
 ---
 
