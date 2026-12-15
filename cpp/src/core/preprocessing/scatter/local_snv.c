@@ -17,7 +17,7 @@ struct n4m_pp_lsnv_state_t {
 n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new(int32_t window,
                                            n4m_pp_lsnv_pad_mode_t pad_mode,
                                            double constant_value) {
-    return n4m_pp_lsnv_state_new_ex(window, pad_mode, constant_value, 0, 0, 0);
+    return n4m_pp_lsnv_state_new_ex(window, (int32_t)pad_mode, constant_value, 0, 0, 0);
 }
 
 n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new_ex(int32_t window, int32_t pad_mode,
@@ -35,7 +35,7 @@ n4m_pp_lsnv_state_t* n4m_pp_lsnv_state_new_ex(int32_t window, int32_t pad_mode,
         return NULL;
     }
     s->window         = window;
-    s->pad_mode       = pad_mode;
+    s->pad_mode       = (n4m_pp_lsnv_pad_mode_t)pad_mode;
     s->constant_value = constant_value;
     s->truncate       = truncate;
     s->ddof           = ddof;

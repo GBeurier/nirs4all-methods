@@ -215,7 +215,7 @@ n4m_status_t n4m_pp_wavelet_denoise_state_apply(
              * shrinkage leaves coefficients below no finite threshold. */
             if (n_detail == 0 && state->nan_on_empty &&
                 state->threshold_mode == N4M_PP_WD_THRESHOLD_SOFT) {
-                for (int64_t j = 0; j < cols; ++j) row_out[j] = NAN;
+                for (int64_t j = 0; j < cols; ++j) row_out[j] = (double)NAN;
                 continue;
             }
             sigma = median_inplace(mscratch, n_detail) / state->mad_divisor;

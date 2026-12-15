@@ -107,7 +107,9 @@ def test_only_package_presets_propagate_degenerate_rows() -> None:
     identity = roles.WaveletDenoise(preset="skimage", level=0)
     np.testing.assert_array_equal(identity.fit_transform(x), x)
     wavelet = roles.WaveletDenoise(preset="skimage", family="haar", level=2)
-    assert np.isnan(wavelet.fit_transform(x)[1]).all()
+    denoised = wavelet.fit_transform(x)
+    assert np.isfinite(denoised[0]).all()
+    assert np.isnan(denoised[1]).all()
     assert np.isfinite(roles.WaveletDenoise(family="haar", level=2).fit_transform(x)).all()
     local = roles.LSNV(preset="psnv", window=5).fit_transform(x)
     assert np.isnan(local[1]).all()
@@ -162,7 +164,7 @@ def test_local_snv_sample_divisor_with_padded_windows() -> None:
     population = roles.LSNV(window=5, ddof=0, pad_mode="edge").fit_transform(x)
     sample = roles.LSNV(window=5, ddof=1, pad_mode="edge").fit_transform(x)
     np.testing.assert_allclose(
-        population[:, 2:-2], sample[:, 2:-2] * np.sqrt(5 / 4), rtol=1e-12, atol=0
+        population, sample * np.sqrt(5 / 4), rtol=1e-12, atol=0
     )
 
 
