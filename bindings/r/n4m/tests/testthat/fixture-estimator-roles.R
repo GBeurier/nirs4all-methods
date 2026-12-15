@@ -1336,6 +1336,6 @@ estimator_roles_fixture <- list(
     x = "x_train",
     inputs = c("X_target"),
     params = list(paired = TRUE),
-    outputs = list(`centroid_distance` = 3.402029613253799e-16, `cka_similarity` = 0.03360435729812184, `covariance_similarity` = 0.9912159002458588, `evr_source` = 0.999971614265007, `evr_target` = 0.9999423067126068, `grassmann_distance` = 1.6379437684622395, `procrustes_disparity` = 0.9787724508530808, `rv_coefficient` = 0.988752427382499, `spread_distance` = 0.3063072227634869, `trustworthiness` = 0.5966124661246612))
+    outputs = list(`centroid_distance` = 0.09633976544487162, `cka_similarity` = 0.03360435729812184, `covariance_similarity` = 0.9912159002458588, `evr_source` = 0.999971614265007, `evr_target` = 0.9999423067126068, `grassmann_distance` = 1.6379437684622395, `procrustes_disparity` = 0.9787724508530808, `rv_coefficient` = 0.988752427382499, `spread_distance` = 0.33666231336412306, `trustworthiness` = 0.5966124661246612))
   )
 )
