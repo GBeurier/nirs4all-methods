@@ -141,6 +141,7 @@
 \alias{n4m_sparse_pls_da}
 \alias{n4m_sparse_simpls}
 \alias{n4m_ecr}
+\alias{n4m_exponential_pls}
 \alias{n4m_gpr_pls}
 \alias{n4m_missing_aware_nipals}
 \alias{n4m_recursive}
@@ -407,6 +408,7 @@ n4m_group_sparse_pls(n_components = 2L, keep_groups = c(0L), mode = "regression"
 n4m_sparse_pls_da(n_components = 2L, sparsity_lambda = 0.05, select = "simpls", classifier = "indicator")
 n4m_sparse_simpls(n_components = 2L, sparsity_lambda = 0.05)
 n4m_ecr(n_components = 2L, alpha = 0.5, preset = "none")
+n4m_exponential_pls(n_components = 2L, forgetting_factor = 1.0, scale_x = TRUE, scale_y = TRUE)
 n4m_gpr_pls(n_components = 2L, length_scale = 1.0, noise_level = 0.001)
 n4m_missing_aware_nipals(n_components = 2L, tol = 1e-26, max_iter = 10000L, on_exhaustion = "error", missing_response = "drop_rows", preset = "none")
 n4m_recursive(n_components = 2L, window_size = NULL, scale_x = TRUE, scale_y = TRUE)
@@ -685,6 +687,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{final_rank}{Native parameter (int); defaults come from the n4m manifest.}
 \item{fit_intercept}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{fit_samples_ratio}{Native parameter (double); defaults come from the n4m manifest.}
+\item{forgetting_factor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{formulation}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{free_water_fraction}{Native parameter (double); defaults come from the n4m manifest.}
 \item{full_path}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -1243,6 +1246,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_sparse_pls_da}: \code{models.sparse.sparse_pls_da} (classifier)
 \item \code{n4m_sparse_simpls}: \code{models.sparse.sparse_simpls} (regressor)
 \item \code{n4m_ecr}: \code{models.specialized.ecr} (regressor)
+\item \code{n4m_exponential_pls}: \code{models.specialized.exponential_pls} (transformer, regressor)
 \item \code{n4m_gpr_pls}: \code{models.specialized.gpr_pls} (regressor)
 \item \code{n4m_missing_aware_nipals}: \code{models.specialized.missing_aware_nipals} (regressor)
 \item \code{n4m_recursive}: \code{models.specialized.recursive} (transformer, regressor)

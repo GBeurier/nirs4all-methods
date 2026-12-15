@@ -3538,15 +3538,16 @@ n4m_status_t fit_pls_regression_orthogonal_scores(
 static n4m_status_t improved_kernel_components(
     Context& ctx, const Config& cfg, const std::vector<double>& x,
     const std::vector<double>& y, Model& model, double resolution,
-    std::vector<double>& scores, std::vector<double>& y_scores, std::size_t& resolved) {
+    std::vector<double>& scores, std::vector<double>& y_scores, std::size_t& resolved,
+    std::vector<double> xy = {}, std::vector<double> xx = {}) {
     const auto n = static_cast<std::size_t>(model.n_samples);
     const auto p = static_cast<std::size_t>(model.n_features);
     const auto q = static_cast<std::size_t>(model.n_targets);
     const auto a = static_cast<std::size_t>(model.n_components);
-    std::vector<double> xy, xx, ss, w, right, t(n), xt(p), c(q), rotations(p * a);
-    cross_covariance(x, y, n, p, q, xy);
     const bool gram = cfg.improved_kernel == 2;
-    if (gram) cross_covariance(x, x, n, p, p, xx);
+    std::vector<double> ss, w, right, t(!gram || cfg.store_scores ? n : 0), xt(p), c(q), rotations(p * a);
+    if (xy.empty()) cross_covariance(x, y, n, p, q, xy);
+    if (gram && xx.empty()) cross_covariance(x, x, n, p, p, xx);
     for (std::size_t h = 0; h < a; ++h) {
         column_squared_norms(xy, p, q, ss);
         if (!cross_covariance_resolved(ss, resolution)) {
@@ -3613,6 +3614,76 @@ static n4m_status_t improved_kernel_components(
     return N4M_OK;
 }
 
+// Recursive exponentially weighted covariance update. Multiplying the
+// previous centered sums by lambda discounts all earlier observations.
+// Incorporating the current row then takes a rank-one correction about
+// the previous means. No window truncation or repeated PLS fit is needed.
+static n4m_status_t exponential_components(Context& ctx, const Config& cfg,
+                                             const std::vector<double>& x,
+                                             const std::vector<double>& y, Model& model) {
+    const auto n = static_cast<std::size_t>(model.n_samples);
+    const auto p = static_cast<std::size_t>(model.n_features);
+    const auto q = static_cast<std::size_t>(model.n_targets);
+    const auto a = static_cast<std::size_t>(model.n_components);
+    const double lambda = cfg.forgetting_factor;
+    std::vector<double> xx(p * p), xy(p * q), yy(q), dx(p), dy(q);
+    model.x_mean.assign(p, 0.0);
+    model.y_mean.assign(q, 0.0);
+    double mass = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        const double previous = lambda * mass;
+        mass = previous + 1.0;
+        const double correction = previous / mass;
+        for (std::size_t j = 0; j < p; ++j) {
+            dx[j] = x[i * p + j] - model.x_mean[j];
+            model.x_mean[j] += dx[j] / mass;
+        }
+        for (std::size_t k = 0; k < q; ++k) {
+            dy[k] = y[i * q + k] - model.y_mean[k];
+            model.y_mean[k] += dy[k] / mass;
+            yy[k] = lambda * yy[k] + correction * dy[k] * dy[k];
+        }
+        for (std::size_t j = 0; j < p; ++j) {
+            for (std::size_t k = 0; k < p; ++k)
+                xx[j * p + k] = lambda * xx[j * p + k] + correction * dx[j] * dx[k];
+            for (std::size_t k = 0; k < q; ++k)
+                xy[j * q + k] = lambda * xy[j * q + k] + correction * dx[j] * dy[k];
+        }
+    }
+    model.x_scale.assign(p, 1.0);
+    model.y_scale.assign(q, 1.0);
+    double norm_x = 0.0, norm_y = 0.0;
+    for (std::size_t j = 0; j < p; ++j) {
+        const double ss = xx[j * p + j];
+        if (cfg.scale_x && ss > 0) model.x_scale[j] = std::sqrt(ss / mass);
+        norm_x += ss / model.x_scale[j] / model.x_scale[j];
+    }
+    for (std::size_t k = 0; k < q; ++k) {
+        if (cfg.scale_y && yy[k] > 0) model.y_scale[k] = std::sqrt(yy[k] / mass);
+        norm_y += yy[k] / model.y_scale[k] / model.y_scale[k];
+    }
+    if (!std::isfinite(norm_x) || !std::isfinite(norm_y)) return N4M_ERR_NUMERICAL_FAILURE;
+    for (std::size_t j = 0; j < p; ++j) {
+        for (std::size_t k = 0; k < p; ++k)
+            xx[j * p + k] /= model.x_scale[j] * model.x_scale[k];
+        for (std::size_t k = 0; k < q; ++k)
+            xy[j * q + k] /= model.x_scale[j] * model.y_scale[k];
+    }
+    const double resolution = static_cast<double>(n + a) * std::numeric_limits<double>::epsilon() *
+                              std::sqrt(norm_x) * std::sqrt(norm_y);
+    model.weights_w.assign(p * a, 0.0);
+    model.loadings_p.assign(p * a, 0.0);
+    model.y_loadings_q.assign(q * a, 0.0);
+    std::size_t resolved = a;
+    std::vector<double> scores, responses;
+    const auto st = improved_kernel_components(ctx, cfg, x, y, model, resolution, scores,
+                                                responses, resolved, std::move(xy), std::move(xx));
+    if (st != N4M_OK) return st;
+    model.component_resolution.assign(1, resolution);
+    model.unresolved_components = null_component_flags(a, resolved);
+    return compute_rotations_and_coefficients(ctx, model, p, q, a, resolved);
+}
+
 n4m_status_t fit_pls_regression_kernel(
     Context& ctx,
     const Config& cfg,
@@ -3657,6 +3728,12 @@ n4m_status_t fit_pls_regression_kernel(
     model->store_scores = cfg.store_scores;
     model->tol = cfg.tol;
     model->max_iter = cfg.max_iter;
+
+    if (cfg.forgetting_factor > 0.0) {
+        status = exponential_components(ctx, cfg, x_original, y_original, *model);
+        if (status == N4M_OK) out_model = std::move(model);
+        return status;
+    }
 
     std::vector<double> xk;
     std::vector<double> yk;

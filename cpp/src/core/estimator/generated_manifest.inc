@@ -1942,6 +1942,16 @@ const ParamSpec kParams_models_specialized_ecr[] = {
 };
 const PresetValue kPresetValues_models_specialized_ecr_0[] = {{3, INT64_C(1), 0.0, true}};
 const PresetSpec kPresets_models_specialized_ecr[] = {{"libpls_1_95", "libPLS 1.95 ecr (powermethod relative eigenvector change)", kPresetValues_models_specialized_ecr_0, 1}};
+const std::int64_t kDefault_models_specialized_exponential_pls_n_components[] = {2};
+const double kDefault_models_specialized_exponential_pls_forgetting_factor[] = {1.0};
+const std::int64_t kDefault_models_specialized_exponential_pls_scale_x[] = {1};
+const std::int64_t kDefault_models_specialized_exponential_pls_scale_y[] = {1};
+const ParamSpec kParams_models_specialized_exponential_pls[] = {
+    {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_specialized_exponential_pls_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, true},
+    {"forgetting_factor", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_specialized_exponential_pls_forgetting_factor, 1, 0.0, 1.0, nullptr, 0, false, false},
+    {"scale_x", N4M_METHOD_PARAM_BOOL, true, kDefault_models_specialized_exponential_pls_scale_x, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
+    {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_models_specialized_exponential_pls_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, true},
+};
 const std::int64_t kDefault_models_specialized_gpr_pls_n_components[] = {2};
 const double kDefault_models_specialized_gpr_pls_length_scale[] = {1.0};
 const double kDefault_models_specialized_gpr_pls_noise_level[] = {0.001};
@@ -3684,6 +3694,7 @@ const MethodSpec kMethods[] = {
     {"models.sparse.sparse_pls_da", "n4m.estimators.classification.sparse_pls_da", N4M_METHOD_ESTIMATOR, N4M_ROLE_CLASSIFIER, kParams_models_sparse_sparse_pls_da, 4, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "classifier", &make_cls_sparse_pls_da, nullptr},
     {"models.sparse.sparse_simpls", "n4m.estimators.regression.sparse.sparse_simpls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_sparse_sparse_simpls, 2, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_sparse_simpls, nullptr},
     {"models.specialized.ecr", "n4m.estimators.regression.latent.ecr", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_specialized_ecr, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_affine_ecr, nullptr, nullptr, 0, nullptr, kPresets_models_specialized_ecr, 1, 2},
+    {"models.specialized.exponential_pls", "n4m.estimators.regression.online.exponential_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_specialized_exponential_pls, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_exponential_pls, nullptr},
     {"models.specialized.gpr_pls", "n4m.estimators.regression.kernel.gpr_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_specialized_gpr_pls, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "gpr_pls", &make_gpr_pls, nullptr},
     {"models.specialized.missing_aware_nipals", "n4m.estimators.regression.latent.missing_aware_nipals", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_specialized_missing_aware_nipals, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "coef", &make_missing_aware_nipals, nullptr, nullptr, 0, nullptr, kPresets_models_specialized_missing_aware_nipals, 1, 5},
     {"models.specialized.recursive", "n4m.estimators.regression.online.recursive_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_specialized_recursive, 4, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_recursive_pls, nullptr},

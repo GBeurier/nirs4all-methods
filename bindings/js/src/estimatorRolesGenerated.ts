@@ -5273,6 +5273,43 @@ export class ECR extends NativeEstimator implements Regressor {
 }
 NativeMethod.register("models.specialized.ecr", ECR);
 
+/** Parameters of ExponentialPLS; unset values take the native defaults. */
+export interface ExponentialPLSParams {
+    /** Default 2. */
+    n_components?: number;
+    /** Default 1. */
+    forgetting_factor?: number;
+    /** Default true. */
+    scale_x?: boolean;
+    /** Default true. */
+    scale_y?: boolean;
+}
+
+/** Native `models.specialized.exponential_pls` (transformer, regressor). */
+export class ExponentialPLS extends NativeEstimator implements Regressor, Transformer {
+    readonly methodId = "models.specialized.exponential_pls";
+    readonly paramTypes = {
+        n_components: "int",
+        forgetting_factor: "double",
+        scale_x: "bool",
+        scale_y: "bool",
+    } as const;
+
+    constructor(params: ExponentialPLSParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    predict(X: Matrix): Matrix {
+        return this.predictMatrix(X);
+    }
+
+    transform(X: Matrix): Matrix {
+        return this.transformMatrix(X);
+    }
+}
+NativeMethod.register("models.specialized.exponential_pls", ExponentialPLS);
+
 /** Parameters of GPRPLS; unset values take the native defaults. */
 export interface GPRPLSParams {
     /** Default 2. */

@@ -120,6 +120,7 @@ class Config {
     std::int32_t robust_pls_legacy{0};
     // Estimator-role fit controls. Defaults preserve the direct C functions.
     std::int32_t improved_kernel{0};
+    double forgetting_factor{0.0};
     std::int32_t opls_predictive{1};
     double lw_localization{0.0};
     bool tukey_bisquare{false};

@@ -613,6 +613,17 @@ std::unique_ptr<Adapter> make_affine_di_pls(const MethodSpec&) {
         });
 }
 
+std::unique_ptr<Adapter> make_exponential_pls(const MethodSpec&) {
+    return std::make_unique<ModelFitAdapter>(
+        [](const Params& params, n4m_config_t* cfg) {
+            cfg->forgetting_factor = params.get_double("forgetting_factor");
+            if (!(cfg->forgetting_factor > 0.0)) return N4M_ERR_INVALID_ARGUMENT;
+            cfg->improved_kernel = 2;
+            return n4m_config_set_solver(cfg, N4M_SOLVER_KERNEL_ALGORITHM);
+        },
+        N4M_ALGO_PLS_REGRESSION);
+}
+
 std::unique_ptr<Adapter> make_recursive_pls(const MethodSpec&) {
     return std::make_unique<RecursivePlsAdapter>();
 }

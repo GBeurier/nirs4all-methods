@@ -31,6 +31,19 @@ def _entry(
 
 
 SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
+    "models_specialized_exponential_pls": _entry(
+        "Recursive exponentially weighted partial least squares",
+        "Dayal and MacGregor (1997). Recursive exponentially weighted PLS and its applications "
+        "to adaptive control and prediction. [DOI](https://doi.org/10.1016/S0959-1524(97)80001-7).",
+        "Discount the previous centered predictor and predictor-response cross-products before "
+        "adding the new row. Extract the final regression from those moments by improved kernel PLS.",
+        "Adapt a calibration to gradual process drift when observations arrive in chronological order.",
+        "Every fit begins a new stream. The final predictor retains no continuation state. A factor "
+        "near zero can leave too few informative rows for the requested rank.",
+        "Each update uses a rank-one correction to the discounted cross-products. The independent "
+        "weighted IKPLS comparison reconstructs every row weight explicitly.",
+        _REPO + "cpp/src/core/model.cpp; " + _REPO + "cpp/include/n4m/estimator.h",
+    ),
     "models_pls_dynamic_pls": _entry(
         "Dynamic-inner partial least squares",
         "Dong and Qin (2015). Dynamic-Inner Partial Least Squares for Dynamic Data Modeling. "

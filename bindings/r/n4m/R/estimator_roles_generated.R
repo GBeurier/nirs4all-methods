@@ -143,6 +143,7 @@
   "models.sparse.sparse_pls_da" = c("classifier"),
   "models.sparse.sparse_simpls" = c("regressor"),
   "models.specialized.ecr" = c("regressor"),
+  "models.specialized.exponential_pls" = c("transformer", "regressor"),
   "models.specialized.gpr_pls" = c("regressor"),
   "models.specialized.missing_aware_nipals" = c("regressor"),
   "models.specialized.recursive" = c("transformer", "regressor"),
@@ -410,6 +411,7 @@
   "models.sparse.sparse_pls_da" = "n4m_sparse_pls_da",
   "models.sparse.sparse_simpls" = "n4m_sparse_simpls",
   "models.specialized.ecr" = "n4m_ecr",
+  "models.specialized.exponential_pls" = "n4m_exponential_pls",
   "models.specialized.gpr_pls" = "n4m_gpr_pls",
   "models.specialized.missing_aware_nipals" = "n4m_missing_aware_nipals",
   "models.specialized.recursive" = "n4m_recursive",
@@ -1374,6 +1376,12 @@ n4m_sparse_simpls <- function(n_components = 2L, sparsity_lambda = 0.05) {
 #' @export
 n4m_ecr <- function(n_components = 2L, alpha = 0.5, preset = "none") {
   .n4m_estimator("models.specialized.ecr", c("regressor"), list(n_components = n_components, alpha = alpha, preset = preset))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_exponential_pls <- function(n_components = 2L, forgetting_factor = 1.0, scale_x = TRUE, scale_y = TRUE) {
+  .n4m_estimator("models.specialized.exponential_pls", c("transformer", "regressor"), list(n_components = n_components, forgetting_factor = forgetting_factor, scale_x = scale_x, scale_y = scale_y))
 }
 
 #' @rdname n4m_estimator_role_constructors

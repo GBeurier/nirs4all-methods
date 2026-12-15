@@ -8,7 +8,7 @@ _Namespace_: **`n4m.transform.scatter`** · _Fully-qualified_: `n4m.transform.sc
 
 **Python (verified public re-export):** `from n4m.transform.scatter import CorrelationWeightedSNV`
 
-**Signature:** [`CorrelationWeightedSNV(*, eps = 1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6103)
+**Signature:** [`CorrelationWeightedSNV(*, eps = 1e-12)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L6128)
 
 ### Parameters
 

@@ -81,6 +81,7 @@ n4m_status_t run_cluster_jaccard_matrix(n4m_context_t* ctx, const Params& params
 n4m_status_t run_correlation_test(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_dynamic_pls(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 n4m_status_t run_energy_distance(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
+std::unique_ptr<Adapter> make_exponential_pls(const MethodSpec& spec);
 n4m_status_t run_factor_association_exact(n4m_context_t* ctx, const Params& params, const FitInputs& inputs, n4m_method_result_t** out);
 std::unique_ptr<Adapter> make_filter_composite(const MethodSpec& spec);
 std::unique_ptr<Adapter> make_filter_high_leverage(const MethodSpec& spec);

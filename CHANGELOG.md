@@ -39,6 +39,9 @@ fit categorical indicators and expose class scores and labels.
 The dynamic-inner PLS procedure returns lag-aligned predictions and the
 fitted coefficient blocks for an independent chronological query sequence.
 
+Recursive exponentially weighted PLS updates centered cross-products
+in chronological order and exports the final calibration.
+
 ## [1.8.0] - Unreleased
 
 Methods 1.8.0 uses ABI 2.30.0. Package presets now own conventions that

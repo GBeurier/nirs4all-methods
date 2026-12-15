@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **277**
+- Curated records: **278**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -20,14 +20,14 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b`
 - `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `9733b8c7588d74243e3b75424e3d3da4e027455b08780c105c7e70cab30928c4`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1`
-- `docs/_extras/method_articles/models.yaml` — SHA-256 `9a4c92ad64eec8b63b4f5d7bd6b36bcfe304f2a61d1e162f79b5b5e1b95de40f`
+- `docs/_extras/method_articles/models.yaml` — SHA-256 `f826cb05c66784826606da69325097f164dbc803b42ab8482093d28b1ece6716`
 - `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `27a7ecdf6c29a75d38beb12ad94fccf6f3dd49b9fc0b746568bb3e961e82fcca`
 - `docs/_extras/method_articles/selection.yaml` — SHA-256 `340502e415dc9f3f12ab51f90e3731766007f5a16ed87b0cd47153123c56934c`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `84ce7cb17e85e1090f6eddb2342972277baa4d6fb75a7a7ec074fc422509b763`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `007b95d8b1b60ff9c6ab6ade3cac96b242b94f3c72f04e49af24e47d88499eec`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `d2c46e19082c1b857e72b923c50596d1b5090db00e9a4dafa79136e43e03e27e`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `2babd5e5daf96028d755a67037f36bf199c905aaf2ce6e41239165fbb684ae7c`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `a05bfb2853d3258b060186c5fa50cefc8803da202891fb9a6367160d8c64807f`
 
 ## References by documentation page
 
@@ -952,6 +952,12 @@ Reference implementations: R `pls::plsr`, Mevik & Wehrens (2007), *The pls Packa
 Hoerl, A. E. & Kennard, R. W. (1970). *Ridge Regression: Biased Estimation for Nonorthogonal Problems*. Technometrics 12(1), 55–67. https://doi.org/10.1080/00401706.1970.10488634.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/ridge.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/estimators/regression/regularized.py
+
+### [`models_specialized_exponential_pls`](models_specialized_exponential_pls.md) — Recursive exponentially weighted partial least squares
+
+Dayal and MacGregor (1997). Recursive exponentially weighted PLS and its applications to adaptive control and prediction. [DOI](https://doi.org/10.1016/S0959-1524(97)80001-7).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h
 
 ### [`n_pls`](n_pls.md) — N-way PLS (trilinear PLS, Bro 1996)
 

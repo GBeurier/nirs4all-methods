@@ -4830,6 +4830,31 @@ class ECR(NativeRegressor):
         self.preset = preset
 
 
+class ExponentialPLS(NativeRegressor, NativeTransformer):
+    """Native ``models.specialized.exponential_pls`` (transformer, regressor)."""
+
+    _method_id = "models.specialized.exponential_pls"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_components": "int",
+        "forgetting_factor": "double",
+        "scale_x": "bool",
+        "scale_y": "bool",
+    }
+
+    def __init__(
+        self,
+        *,
+        n_components=2,
+        forgetting_factor=1,
+        scale_x=True,
+        scale_y=True,
+    ) -> None:
+        self.n_components = n_components
+        self.forgetting_factor = forgetting_factor
+        self.scale_x = scale_x
+        self.scale_y = scale_y
+
+
 class GPRPLS(NativeRegressor):
     """Native ``models.specialized.gpr_pls`` (regressor)."""
 
@@ -8913,6 +8938,7 @@ __all__ = [
     "EdgeCurvature",
     "EnergyDistance",
     "EnplsFs",
+    "ExponentialPLS",
     "FCKStaticTransformer",
     "FactorAssociationExact",
     "FiniteColumnQuantiles",

@@ -1032,6 +1032,12 @@
     "name": "ECR \u2014 Elastic Component Regression"
   },
   {
+    "id": "models.specialized.exponential_pls",
+    "family": "models",
+    "page": "models_specialized_exponential_pls",
+    "name": "exponential pls"
+  },
+  {
     "id": "models.specialized.gpr_pls",
     "family": "models",
     "page": "gpr_pls",

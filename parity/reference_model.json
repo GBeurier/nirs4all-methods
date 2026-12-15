@@ -3233,6 +3233,20 @@
    },
    "secondaries": []
   },
+  "models.specialized.exponential_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-ikpls-geometric",
+    "language": "Python",
+    "implementation": "ikpls.numpy.PLS(algorithm=2, ddof=0) with geometric weights",
+    "version": "6.3.0",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Nondegenerate time-ordered predictors with one or more continuous targets.",
+    "provenance": "The reference receives f^(n-1-i) as explicit weights. The native fit updates the sufficient statistics in chronological order."
+   },
+   "secondaries": []
+  },
   "models.specialized.recursive": {
    "stochastic": false,
    "primary": null,

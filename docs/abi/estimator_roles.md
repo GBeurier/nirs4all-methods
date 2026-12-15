@@ -258,3 +258,16 @@ lagged responses in its calibration design. The stock comparison is
 restricted to a zero fitted autoregressive coefficient. The direct SVD
 control covers one response and multiple lags. This method has separate
 semantics from domain-invariant `models.transfer.di_pls`.
+
+### Exponential forgetting
+
+`models.specialized.exponential_pls` updates centered second moments
+in chronological order. With `forgetting_factor=f` in (0,1], a row
+of age k has weight f^k. The neutral default is one. Scaling uses the
+weighted population variance. The final IKPLS2 rotation and prediction
+map survive N4ME export. Each new fit starts with empty moments.
+Incremental continuation across fit calls is unavailable.
+
+The sliding-window method `models.specialized.recursive` retains its
+existing contract. See [Dayal and MacGregor](https://doi.org/10.1016/S0959-1524(97)80001-7)
+for exponential weighting.

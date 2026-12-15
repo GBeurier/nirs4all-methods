@@ -1370,6 +1370,25 @@ models.specialized.missing_aware_nipals:
     The generic MissingAwareNIPALS regressor exposes the observed-response and exhaustion
     controls. Prediction uses the fitted coefficients and training means. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
+models.specialized.exponential_pls:
+  purpose: Fit a calibration giving recent samples more influence than older samples.
+  when_to_use: >-
+    Supply a chronological training stream. Tune the decay in forward validation and avoid
+    fitting moments on future rows. The final model predicts on independent rows.
+  principle: >-
+    Recursively update the effective weight, means and centered sums of products.
+    At the end of the sequence solve for the PLS rotation using the predictor Gram matrix.
+  mathematics: >-
+    With old mass $m$ and decay $f$, let $b=fm$. The new mass is $b+1$. Add
+    $(x-\mu_x)/(b+1)$ to the old mean and similarly for y. Using deviations from the
+    old means, update $C_{xy}$ to $f C_{xy}+b(x-\mu_x)(y-\mu_y)^T/(b+1)$.
+  quantitative: true
+  parameters:
+    n_components: Number of latent regression directions.
+    forgetting_factor: Multiplier of older moments in (0,1]. One weights all rows equally.
+    scale_x: Divide centered predictors by weighted population standard deviations.
+    scale_y: Divide centered targets by weighted population standard deviations.
+
 models.specialized.recursive:
   purpose: Adapt a PLS calibration over time using a fixed window of recent labelled samples.
   when_to_use: >-

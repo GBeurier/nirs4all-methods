@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **272**
-- Curated scientific records: **277**
-- Resolved documentation pages: **272**
+- Catalog entries: **273**
+- Curated scientific records: **278**
+- Resolved documentation pages: **273**
 
 | Catalog id | Documentation page | Scientific record |
 |---|---|---|
@@ -156,6 +156,7 @@ This generated report records the documentation source used for each catalog ent
 | `models.sparse.sparse_pls_da` | [sparse_pls_da](sparse_pls_da.md) | curated |
 | `models.sparse.sparse_simpls` | [sparse_simpls](sparse_simpls.md) | curated |
 | `models.specialized.ecr` | [ecr](ecr.md) | curated |
+| `models.specialized.exponential_pls` | [models_specialized_exponential_pls](models_specialized_exponential_pls.md) | curated |
 | `models.specialized.gpr_pls` | [gpr_pls](gpr_pls.md) | curated |
 | `models.specialized.missing_aware_nipals` | [missing_aware_nipals](missing_aware_nipals.md) | curated |
 | `models.specialized.recursive` | [recursive_pls](recursive_pls.md) | curated |

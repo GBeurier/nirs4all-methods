@@ -124,6 +124,7 @@ CLASS_NAMES = {
     "models.specialized.gpr_pls": "GPRPLS",
     "models.local.lw_pls": "LWPLS",
     "models.pls.dynamic_pls": "DynamicPLS",
+    "models.specialized.exponential_pls": "ExponentialPLS",
     "models.specialized.recursive": "RecursivePLS",
     "models.specialized.missing_aware_nipals": "MissingAwareNIPALS",
     "models.multiblock.so_pls": "SOPLS",
