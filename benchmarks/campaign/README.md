@@ -157,3 +157,7 @@ To inspect a sealed local export in the documentation build, set
 `anchored-campaign.json.gz`. Keep all six companions in the same
 directory. The method panels show same-language SDK results when the
 campaign provides those receipts. The historical default stays separate.
+
+Use the browser cache belonging to the Playwright interpreter for the
+WASM SDK lane. If the stock interpreter uses an isolated XDG cache, set
+`PLAYWRIGHT_BROWSERS_PATH` explicitly in the SDK environment.

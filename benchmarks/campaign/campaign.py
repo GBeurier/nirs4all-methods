@@ -185,6 +185,17 @@ def check_catalog_documentation(frozen, current):
         raise ValueError("Frozen method specification changed")
 
 
+def check_frozen_owner(revision, head):
+    """Apply the same owner constraints to fresh builds and replayed measurements."""
+    changes = git("diff", "--name-only", revision, head, "--", ".", *CAMPAIGN_PATHS)
+    for path in changes.decode().splitlines():
+        if Path(path).parent != Path("catalog/methods") or not path.endswith(".yaml"):
+            raise ValueError(f"Frozen owner file changed: {path}")
+        check_catalog_documentation(
+            git("show", f"{revision}:{path}"), (ROOT / path).read_bytes()
+        )
+
+
 class Campaign:
     def __init__(self, args):
         self.args = args
@@ -195,21 +206,7 @@ class Campaign:
             .decode()
             .strip()
         )
-        changes = git(
-            "diff",
-            "--name-only",
-            self.revision,
-            self.head,
-            "--",
-            ".",
-            *CAMPAIGN_PATHS,
-        )
-        for path in changes.decode().splitlines():
-            if not Path(path).match("catalog/methods/*.yaml"):
-                raise ValueError(f"Frozen owner file changed: {path}")
-            check_catalog_documentation(
-                git("show", f"{self.revision}:{path}"), (ROOT / path).read_bytes()
-            )
+        check_frozen_owner(self.revision, self.head)
         check_reference_extension(
             git("show", f"{self.revision}:{MODEL_FILE}"),
             (ROOT / MODEL_FILE).read_bytes(),
@@ -724,17 +721,7 @@ class Campaign:
         self.replay_identity = previous
         self.replay_libraries = {}
 
-        changed = git(
-            "diff",
-            "--name-only",
-            previous["driver_revision"],
-            self.head,
-            "--",
-            ".",
-            *CAMPAIGN_PATHS,
-        )
-        if changed:
-            raise ValueError("Replay cannot cross owner or reference model changes")
+        check_frozen_owner(previous["driver_revision"], self.head)
         if previous["driver_revision"] != self.head and not self.args.lane:
             raise ValueError("Specify the lanes affected by the campaign driver change")
 
