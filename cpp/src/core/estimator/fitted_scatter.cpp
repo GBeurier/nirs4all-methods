@@ -69,9 +69,14 @@ std::unique_ptr<Adapter> make_tr_emsc(const MethodSpec&) {
         {[](n4m_pp_emsc_handle_t** h, const Params& p) {
              return n4m_transform_emsc_create(h, to_i32(p.get_int("degree")));
          },
-         [](n4m_context_t*, n4m_pp_emsc_handle_t* h, const FitInputs& in) {
+         [](n4m_context_t* ctx, n4m_pp_emsc_handle_t* h, const FitInputs& in) {
              std::vector<double> storage;
-             return n4m_transform_emsc_fit(h, contiguous_view(*in.X, storage));
+             const auto st = n4m_transform_emsc_fit(h, contiguous_view(*in.X, storage));
+             if (st == N4M_ERR_NUMERICAL_FAILURE) {
+                 set_error(ctx, "EMSC design is rank-deficient or numerically unresolved. "
+                                "Check the training reference and polynomial degree.");
+             }
+             return st;
          },
          n4m_transform_emsc_transform,
          n4m_transform_emsc_destroy,

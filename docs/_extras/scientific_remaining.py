@@ -863,7 +863,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "curvature while preserving the reference-shaped chemical contribution.",
         "The polynomial basis can absorb broad analyte variation, and this implementation "
         "does not accept constituent or interferent spectra or channel weights. Fit the reference "
-        "on training data only. A vanishing reference coefficient is refused. Methods releases "
+        "on training data only. Fit and reference import reject designs whose smallest singular "
+        "value is at most the largest times the channel count times binary64 epsilon. A dependent "
+        "reference leaves the divisor unidentified. Transform refuses a reference coefficient "
+        "of magnitude at most binary64 epsilon. Methods releases "
         "before 1.7.0 omitted the constant term and differ from this definition.",
         "`n4m.transform.scatter.EMSC` and the generic role use `n4m_transform_emsc_*`; the basis is "
         "factored once by Householder QR at fit time in `preprocessing/scatter/emsc.c`. Primary "

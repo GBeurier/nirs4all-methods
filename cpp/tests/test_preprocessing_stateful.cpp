@@ -198,6 +198,12 @@ void test_emsc_reference_roundtrip() {
                          imported, make_rowmajor_view(test, 2, 5),
                          make_rowmajor_view(restored, 2, 5)) == N4M_OK);
     for (int i = 0; i < 10; ++i) N4M_TEST_REQUIRE(original[i] == restored[i]);
+    double polynomial[5] = {0, 1, 4, 9, 16};
+    N4M_TEST_REQUIRE(n4m_transform_emsc_set_reference(imported, polynomial, 5) ==
+                     N4M_ERR_NUMERICAL_FAILURE);
+    double kept[5] = {};
+    N4M_TEST_REQUIRE(n4m_transform_emsc_get_reference(imported, kept, 5) == N4M_OK);
+    for (int i = 0; i < 5; ++i) N4M_TEST_REQUIRE(kept[i] == reference[i]);
     double invalid[5] = {1.0, 2.0, std::numeric_limits<double>::infinity(), 4.0, 5.0};
     N4M_TEST_REQUIRE(n4m_transform_emsc_set_reference(imported, invalid, 5) ==
                      N4M_ERR_INVALID_ARGUMENT);

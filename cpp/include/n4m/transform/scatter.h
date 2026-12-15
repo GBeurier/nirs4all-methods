@@ -128,9 +128,12 @@ N4M_API n4m_status_t n4m_transform_msc_set_reference(
  * and discards the row-specific coefficients, so inversion would require
  * re-storing them.
  *
- * `_create` requires `degree >= 1`.
+ * `_create` requires `degree >= 0`.
  * `_fit`    requires `X.rows >= 1` and `X.cols >= degree + 2` (basis
  *           dimensionality: reference, constant and `degree` powers).
+ * Fit and reference import return N4M_ERR_NUMERICAL_FAILURE for deficient
+ * rank (sigma_min <= X.cols * DBL_EPSILON * sigma_max). Transform returns
+ * the same status when the absolute reference coefficient is <= DBL_EPSILON.
  */
 typedef struct n4m_pp_emsc_handle_t n4m_pp_emsc_handle_t;
 N4M_API n4m_status_t n4m_transform_emsc_create(n4m_pp_emsc_handle_t** out,

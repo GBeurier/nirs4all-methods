@@ -12,6 +12,9 @@ Measure transfer centroid and spread distances in one pooled PCA frame.
 This preserves domain offsets along retained directions. Unequal feature
 counts yield NaN for both distances. ABI 2.31.0 is unchanged.
 
+Reject rank-deficient EMSC designs at fit and reference import. Transform
+also refuses a multiplicative coefficient within binary64 epsilon of zero.
+
 ## [1.9.0] - Unreleased
 
 Correct the middle diagonal of the AsLS second-difference penalty for

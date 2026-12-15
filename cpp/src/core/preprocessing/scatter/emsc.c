@@ -28,11 +28,13 @@
 
 #include "emsc.h"
 
+#include <float.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "core/common/linalg.h"
+#include "core/common/svd.h"
 
 struct n4m_pp_emsc_state_t {
     int32_t  degree;
@@ -99,6 +101,29 @@ n4m_status_t n4m_pp_emsc_state_set_reference(n4m_pp_emsc_state_t* state,
         if (!isfinite(reference[j])) return N4M_ERR_INVALID_ARGUMENT;
     }
     return n4m_pp_emsc_state_fit(state, reference, 1, cols);
+}
+
+/* R has the same singular values as the original p-by-m design. Test its
+ * small triangular block once, without disturbing the reflectors or forming
+ * normal equations. A dependent reference makes the divisor unidentifiable. */
+static n4m_status_t check_design_rank(const double* qr, int64_t p, int32_t m) {
+    const size_t width = (size_t)m;
+    const size_t square = width * width;
+    double* work = (double*)calloc(3 * square + width, sizeof(double));
+    if (work == NULL) return N4M_ERR_OUT_OF_MEMORY;
+    for (size_t i = 0; i < width; ++i) {
+        const size_t start = i * width + i;
+        memcpy(work + start, qr + start, (width - i) * sizeof(double));
+    }
+    double* u = work + square;
+    double* vt = u + square;
+    double* singular = vt + square;
+    n4m_status_t st = n4m_svd_compact(work, m, m, u, singular, vt);
+    if (st == N4M_OK && singular[m - 1] <= (double)p * DBL_EPSILON * singular[0]) {
+        st = N4M_ERR_NUMERICAL_FAILURE;
+    }
+    free(work);
+    return st;
 }
 
 n4m_status_t n4m_pp_emsc_state_fit(n4m_pp_emsc_state_t* state,
@@ -169,7 +194,8 @@ n4m_status_t n4m_pp_emsc_state_fit(n4m_pp_emsc_state_t* state,
 
     /* In-place Householder QR. */
     {
-        const n4m_status_t qst = n4m_householder_qr(basis, p, (int64_t)m, tau);
+        n4m_status_t qst = n4m_householder_qr(basis, p, (int64_t)m, tau);
+        if (qst == N4M_OK) qst = check_design_rank(basis, p, m);
         if (qst != N4M_OK) {
             free(basis);
             free(poly);
@@ -248,7 +274,7 @@ n4m_status_t n4m_pp_emsc_state_apply(const n4m_pp_emsc_state_t* state,
             free(c);
             return st;
         }
-        if (c[0] == 0.0) {
+        if (fabs(c[0]) <= DBL_EPSILON) {
             free(qt_x);
             free(c);
             return N4M_ERR_NUMERICAL_FAILURE;

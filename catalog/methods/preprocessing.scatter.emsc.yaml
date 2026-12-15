@@ -52,7 +52,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Martens, H. & Stark, E. (1991). Extended multiplicative signal correction and spectral interference subtraction: new preprocessing methods for near infrared spectroscopy. Journal of Pharmaceutical and Biomedical Analysis 9(8), 625-635. https://doi.org/10.1016/0731-7085(91)80188-F"
-notes: "EMSC basis [reference, 1, t, ..., t^degree] with the calibration mean as reference and t the channel index scaled to [-1, 1]; corrected = (x - additive terms) / reference coefficient. Primary reference: R EMSC::EMSC 0.9.4 (equivalent, degrees 1-5 on the three campaign scenarios, max abs 6.5e-11). Secondary: the SciPy gelsd composition (equivalent). Methods 1.7.0 added the constant term, which earlier releases omitted."
+notes: "EMSC basis [reference, 1, t, ..., t^degree] with the calibration mean as reference and t the channel index scaled to [-1, 1]; corrected = (x - additive terms) / reference coefficient. Primary reference: R EMSC::EMSC 0.9.4 (equivalent, degrees 1-5 on the three campaign scenarios, max abs 6.5e-11). Secondary: the SciPy gelsd composition (equivalent). Fit and reference import require full rank with tolerance n_features * binary64 epsilon * largest singular value. A dependent reference has no identifiable multiplier. Methods 1.7.0 added the constant term, which earlier releases omitted."
 c_surface:
   - "n4m_transform_emsc_create"
   - "n4m_transform_emsc_destroy"
