@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 
-fit_calibration_transfer <- function(source, target, half_width, ridge) {
+fit_calibration_transfer <- function(source, target, half_width, ridge, center = TRUE) {
   ridge_fit <- function(x, y) {
+    if (ridge == 0) return(base::qr.solve(x, y, tol = 1e-12))
     p <- ncol(x)
     design <- rbind(x, sqrt(ridge) * diag(p))
     response <- rbind(y, matrix(0, p, ncol(y)))
     base::qr.coef(base::qr(design, tol = 1e-12), response)
   }
   if (is.null(half_width)) {
-    source_mean <- colMeans(source)
-    target_mean <- colMeans(target)
+    source_mean <- if (center) colMeans(source) else numeric(ncol(source))
+    target_mean <- if (center) colMeans(target) else numeric(ncol(target))
     return(list(source_mean = source_mean, target_mean = target_mean,
                 coefficients = ridge_fit(sweep(source, 2L, source_mean, "-"),
                                          sweep(target, 2L, target_mean, "-"))))

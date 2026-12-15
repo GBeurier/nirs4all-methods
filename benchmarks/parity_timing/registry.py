@@ -5770,9 +5770,12 @@ class _PdsBaseReference(RAdapter):
              "fit route. DS centers all bands and restores the target means, "
              "while PDS uses a local band window through the origin.")
 
-    def __init__(self, window_half_width: int | None) -> None:
+    def __init__(self, window_half_width: int | None, *, through_origin: bool = False) -> None:
         super().__init__()
         self._w = window_half_width
+        self._through_origin = through_origin
+        if through_origin:
+            self.notes = "Estimator profile: through-origin ordinary least squares on full-rank inputs."
 
     def fit(self, X, Y, *, X_target, **_kwargs):
         self._X = np.asarray(X, dtype=np.float64)
@@ -5790,7 +5793,7 @@ source({json.dumps(driver.as_posix())})
 Xs <- as.matrix(read.csv('{x_path}', header=FALSE))
 Xt <- as.matrix(read.csv('{x_target_path}', header=FALSE))
 Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
-fitted <- fit_calibration_transfer(Xs, Xt, {width}, 1e-6)
+fitted <- fit_calibration_transfer(Xs, Xt, {width}, {"0, center = FALSE" if self._through_origin else "1e-6"})
 out <- predict_calibration_transfer(fitted, Xn)
 write.table(out, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
 """

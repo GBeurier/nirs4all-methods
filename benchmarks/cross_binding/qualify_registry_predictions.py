@@ -427,21 +427,21 @@ def transfer_and_specialized_cases():
         for short, target, half_width in (("ds", shifted, None), ("pds", paired, 2)):
 
             def standardize(x=x, query=query, target=target, half_width=half_width):
-                oracle = _PdsBaseReference(half_width)
+                oracle = _PdsBaseReference(half_width, through_origin=True)
                 oracle.fit(x, None, X_target=target)
                 return oracle.predict(query)
 
             params = {} if half_width is None else {"window_half_width": half_width}
             yield Case(
                 f"models.transfer.{short}",
-                f"paired_ridge_holdout_v1/{n}x{p}",
+                f"paired_ols_holdout_v1/{n}x{p}",
                 seed,
                 params,
                 x,
                 query,
                 None,
                 standardize,
-                "base R regularized QR",
+                "base R through-origin QR",
                 "r_base",
                 1e-8,
                 role="transform",
@@ -498,7 +498,7 @@ def transfer_and_specialized_cases():
             "models.specialized.ecr",
             f"elastic_component_holdout_v1/{n}x{p}",
             seed,
-            {"n_components": 2, "alpha": 0.6},
+            {"n_components": 2, "alpha": 0.6, "preset": "libpls_1_95"},
             x,
             query,
             y,
