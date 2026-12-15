@@ -632,8 +632,8 @@
     },
     {
       "name": "variable_select_vip",
-      "paper_only": true,
-      "has_python_reference": false,
+      "paper_only": false,
+      "has_python_reference": true,
       "has_r_reference": false,
       "extra_reference_roles": [],
       "rmse_rel_tol": 0.0,

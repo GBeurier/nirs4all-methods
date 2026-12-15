@@ -623,7 +623,19 @@
     "uve_select": {},
     "variable_select_coef": {},
     "variable_select_sr": {},
-    "variable_select_vip": {},
+    "variable_select_vip": {
+      "ref.python_auswahl": {
+        "comparison": "exact_mask",
+        "id": "python_auswahl",
+        "language": "python",
+        "library": "auswahl",
+        "notes": "Stock auswahl.VIP on centered, unscaled PLS1.",
+        "quality": "strict",
+        "role": "python",
+        "tolerance": 0.0,
+        "version": "0.9.0"
+      }
+    },
     "vip_spa_select": {},
     "vissa_select": {},
     "weighted_pls": {
@@ -659,6 +671,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "20e7dddc065d3e893ba4cb88eca1125ad748d1470cc79b99c7560116ea6bbf0d"
+    "sha256": "85f4d834d4d2be6015d7419a16d2bfecb802f9b0d8b716e37bb4ad6a62ea519a"
   }
 }

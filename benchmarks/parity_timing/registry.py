@@ -5251,6 +5251,30 @@ class _AuswahlReference(_MaskReferenceAdapter):
         super().fit(X, Y, **kwargs)
 
 
+class _AuswahlVipReference(_AuswahlReference):
+    """Use the package's own VIP top-k selection, including its tie convention."""
+
+    notes = "Stock auswahl.VIP on centered, unscaled PLS1."
+
+    def __init__(self, n_components: int, top_k: int):
+        super().__init__()
+        self._components = n_components
+        self._top_k = top_k
+
+    def _compute_indices(self, X, Y, **kwargs):
+        from auswahl import VIP
+        from sklearn.cross_decomposition import PLSRegression
+
+        if Y.size != X.shape[0]:
+            raise ValueError("auswahl.VIP requires one response per calibration row")
+        selector = VIP(
+            n_features_to_select=self._top_k,
+            n_cv_folds=3,
+            pls=PLSRegression(n_components=self._components, scale=False, tol=1e-12, max_iter=500),
+        ).fit(X, Y.ravel())
+        return selector.get_support(indices=True)
+
+
 class _DiPlsLibReference(ReferenceAdapter):
     """Python `diPLSlib.models.DIPLS` (B-Analytics) — canonical
     Domain-invariant PLS implementation by the original authors
@@ -6582,7 +6606,7 @@ METHODS: list[MethodSpec] = [
                 rank_method=0, top_k=kw["top_k"])),
         cell_params={"n_samples": 200, "n_features": 40,
                       "n_components": 4, "top_k": 10},
-        paper_only="Stock auswahl.VIP is qualified by the direct selector harness.",
+        python_reference=lambda **kw: _AuswahlVipReference(kw["n_components"], kw["top_k"]),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -7154,6 +7178,8 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "o2pls" and ref["role"] == "r":
             out[cid]["comparison"] = "diagnostic"
+        elif method.name == "variable_select_vip" and ref["library"] == "auswahl":
+            out[cid]["comparison"] = "exact_mask"
         elif method.name == "group_sparse_pls" and ref["role"] != "r":
             out[cid]["comparison"] = "diagnostic"
         elif method.name in {

@@ -206,3 +206,26 @@ def test_ga_pls_tied_frequencies_refuse_stepwise_selection():
             assert 0 < support.sum() < x.shape[1]
         finally:
             result.close()
+
+
+def test_auswahl_vip_is_specific_to_the_vip_operation():
+    pytest.importorskip("auswahl")
+    from benchmarks.cross_binding.registry_release_evidence import iter_reference_factories
+
+    def libraries(name):
+        method = get_method(name)
+        return {factory(**method.cell_params).library_name for _, factory in iter_reference_factories(method)}
+
+    assert libraries("variable_select_vip") == {"auswahl"}
+    for method in ("variable_select_coef", "variable_select_sr"):
+        assert "auswahl" not in libraries(method)
+    method = get_method("variable_select_vip")
+    assert truth_source_metadata_for(method)["ref.python_auswahl"]["comparison"] == "exact_mask"
+    reference = method.python_reference(**method.cell_params)
+    x = np.random.default_rng(1234567890).standard_normal((200, 40))
+    y = 2 * x[:, 2] - x[:, 5] + 0.5 * x[:, 8]
+    reference.fit(x, y)
+    mask = reference.predict(x).ravel()
+    assert mask.sum() == 10 and mask[[2, 5, 8]].all()
+    with pytest.raises(ValueError, match="one response"):
+        reference.fit(x, np.column_stack((y, y)))
