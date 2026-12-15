@@ -2,6 +2,8 @@
 
 #include <cstdio>
 
+int run_banded_solver_penalty_tests();
+
 int run_banded_solver_penalty_tests() {
     int failures = 0;
     for (int n = 3; n <= 7; ++n) {
