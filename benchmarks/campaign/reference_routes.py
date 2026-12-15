@@ -23,7 +23,6 @@ def reference_routes():
         TREJO,
         TREJO_REFERENCES,
     )
-    from ecosystem_stock import settings, splitter_settings
 
     from benchmarks.cross_binding import (
         qualify_draws_published as draws,
@@ -110,10 +109,6 @@ def reference_routes():
     routes["preprocessing.scatter.vsn", "python-nirapi-vsn"].add("vsn-mba")
     for identity, _ in METRIC_REFERENCES.values():
         routes["diagnostics.regression_metrics", identity].add("current-r-metrics")
-    for method in settings.keys() | splitter_settings.keys():
-        for entry in reference_model.declaration(method)["secondaries"]:
-            if entry.get("implementation_kind") == "internal-sdk":
-                routes[method, entry["id"]].add("current-stock")
     for method, identity, lane in ADDITIONAL_ROUTES:
         routes[method, identity].add(lane)
     from composed import SPECTRA
@@ -176,9 +171,6 @@ ADDITIONAL_ROUTES = (
         "archived-spectra",
     ),
     ("preprocessing.scatter.snv", "python-numpy-mean-numpy-std", "archived-spectra"),
-    ("selection.cars", "r-enpls-cars", "s16-r"),
-    ("selection.emcuve", "r-plsvarsel-mcuve-stage", "s16-r"),
-    ("selection.stability", "r-plsvarsel-stability", "s16-r"),
     (
         "preprocessing.baselines.rolling_ball",
         "pascal-kneen-annegarn-fitback",
@@ -347,7 +339,6 @@ ADDITIONAL_ROUTES = (
     ),
     ("selection.stability", "gnu-octave-libpls-1-95-mcuvepls", "selectors-published"),
     ("selection.swpa_pls", "r-plsvarsel-swpa-pls", "s16-r"),
-    ("selection.swpa_pls", "octave-libpls-swpa-plslda", "current-swpa-classification"),
     ("selection.uve", "r-plsvarsel-uve", "s16-r"),
     ("selection.vissa", "gnu-octave-deng-vissa-2014", "selectors-published"),
     (

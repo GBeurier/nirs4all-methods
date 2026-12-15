@@ -57,7 +57,7 @@ def artifact():
     }
 
 
-def test_scope_carries_primary_parity_secondary_measurement_and_clocks():
+def test_scope_excludes_subwindow_permutation_from_successive_projections():
     data = artifact()
     [(key, cells)] = lane.scopes(data).items()
     case = lane.case(key, cells, data)
@@ -66,14 +66,12 @@ def test_scope_carries_primary_parity_secondary_measurement_and_clocks():
     assert clocks == {
         "cli-cpp-dev-release": 0.5,
         "cli-reference": 35.0,
-        "cli-secondary-r-plsvarsel-spa": 10.0,
     }
     scope = project_scope(json.loads(json.dumps(case)), validate_outputs=True)
     rows = {(row["relation"], row["metric"]): row for row in scope["comparisons"]}
     assert rows["primary", "Selected column differences"]["status"] == "pass"
     assert rows["primary", "rmsecv_by_step absolute error"]["status"] == "pass"
-    secondary = rows["secondary", "Selected column differences"]
-    assert (secondary["status"], secondary["consistency"]) == ("fail", "consistent")
+    assert not any(relation == "secondary" for relation, _ in rows)
     assert all(
         row["timing_paired"]
         for row in scope["comparisons"]
@@ -82,7 +80,6 @@ def test_scope_carries_primary_parity_secondary_measurement_and_clocks():
     roles = {ref["id"]: ref["role"] for ref in scope["references"]}
     assert roles == {
         "octave-spa-gui": "primary",
-        "r-plsvarsel-spa": "secondary",
     }
 
 

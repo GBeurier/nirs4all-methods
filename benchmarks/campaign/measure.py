@@ -433,11 +433,6 @@ def published(args):
     )
     for scope in projected:
         scope["revision"] = args.revision
-        for run in scope["runs"]["cli"]:
-            if run.get("implementation") == (
-                "nirs4all.operators.augmentation.spectral.GaussianAdditiveNoise"
-            ):
-                run["version"] = run["versions"]["nirs4all"]
         for comparison in scope["comparisons"]:
             comparison["timing_paired"] = False
     if converter.returncode:

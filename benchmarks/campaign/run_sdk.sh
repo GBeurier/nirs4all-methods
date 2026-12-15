@@ -10,7 +10,7 @@ if (( $# == 1 )) && [[ $1 == --all ]]; then
     set -- \
         composed s17a-numpy126 s17a-mdatools016 s17a current-registry-models \
         current-r-metrics current-kernel-trejo current-diagnostics current-keras \
-        current-swpa-classification current-mixed current-stock partial-outputs \
+        current-mixed current-stock partial-outputs \
         compat-models-dipls compat-models-imgaug compat-models-onpls compat-models \
         s17b archived-spectra archived-folds archived-selection \
         archived-domain archived-diagnostics archived-prediction s16-r \

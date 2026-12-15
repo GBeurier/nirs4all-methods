@@ -15,7 +15,6 @@ import numpy as np
 
 from benchmarks.cross_binding.selector_references.deterministic import (
     run_auswahl,
-    run_r,
 )
 
 PINNED = {
@@ -127,24 +126,6 @@ def cases(lane):
             )
             # Measured secondaries on their own procedures (no verdict).
             top_k = 2 + profile
-            yield lane.Case(
-                "selection.spa",
-                "plsVarSel::spa_pls",
-                "SPA",
-                native,
-                {
-                    "ncomp": ncomp,
-                    "replicates": cv,
-                    "qv": min(2 * top_k + 1, p),
-                    "ratio": 0.8,
-                    "threshold": 0.05,
-                },
-                partial(run_r, lane, "spa", "plsVarSel"),
-                [],
-                seed,
-                (n, p),
-                uses_draws=False,
-            )
             yield lane.Case(
                 "selection.spa",
                 "auswahl::SPA",

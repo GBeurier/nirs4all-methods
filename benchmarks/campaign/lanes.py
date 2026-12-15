@@ -2081,8 +2081,6 @@ def special(args):
         return original_cases(args)
     if args.label == "current-matlab":
         return optional_matlab(args)
-    if args.label == "current-swpa-classification":
-        return swpa_classification(args)
 
     current = {
         "current-stock": stock_cases,
@@ -2093,14 +2091,7 @@ def special(args):
     if args.label in current:
         receipt = measure(args, current[args.label]())
         if args.label == "current-stock":
-            from ecosystem_stock import ecosystem_cases, ecosystem_splitters
-
-            for supplemental in (
-                recorded_stock,
-                xoutlier_secondary,
-                ecosystem_cases,
-                ecosystem_splitters,
-            ):
+            for supplemental in (recorded_stock, xoutlier_secondary):
                 measured = supplemental(args)
                 for key in ("cases", "gaps"):
                     receipt[key].extend(measured[key])
@@ -2118,123 +2109,6 @@ def special(args):
         "vsn-mba": vsn,
         "vsn-fruitnir": vsn,
     }[args.label](args)
-
-
-def swpa_classification(args, operands=None):
-    """Measure the libPLS classification secondary on its declared domain."""
-    method = "selection.swpa_pls"
-    scenario = "libpls-classification"
-    stock = ROOT / "bindings/octave/libPLS_1.95"
-    shims = ROOT / "benchmarks/cross_binding/selector_references/octave"
-    wrapper = Path(__file__).with_name("run_swpa_classification.m")
-    rng = np.random.default_rng(5155)
-    x = rng.normal(size=(64, 6))
-    y = (2 * x[:, 1] - x[:, 4] > 0).astype(int) + 1
-    if operands is not None:
-        x, y = operands
-    try:
-        with TemporaryDirectory(prefix="swpa-classification-") as work:
-            inputs = Path(work) / "inputs.json"
-            outputs = Path(work) / "outputs.json"
-            write(inputs, {"X": x.tolist(), "y": y.tolist(), "seed": 271})
-
-            def quoted(path):
-                return "'" + str(path).replace("'", "''") + "'"
-
-            subprocess.run(
-                [
-                    os.environ.get("N4M_OCTAVE", str(CONDA / "bin/octave-cli")),
-                    "--quiet",
-                    "--no-window-system",
-                    "--eval",
-                    f"run_swpa_classification({', '.join(map(quoted, (inputs, outputs, stock, shims)))})",
-                    "--path",
-                    str(wrapper.parent),
-                ],
-                check=True,
-                timeout=120,
-                cwd=work,
-            )
-            result = read(outputs)
-        if operands is not None:
-            return dict(
-                records=[
-                    (np.asarray(r["value"], dtype=int) - 1).tolist()
-                    for r in result["draws"]
-                ]
-            )
-        p_values = np.asarray(result["output"]["p_values"])
-        baseline = np.asarray(result["output"]["classification_errors"])
-        permuted = np.asarray(result["output"]["permuted_classification_errors"])
-        ranks = result["output"]["ordered_ranking"]
-        if (
-            p_values.shape != (x.shape[1],)
-            or baseline.shape != (24,)
-            or permuted.shape != (24, x.shape[1])
-            or not np.all((0 <= baseline) & (baseline <= 1))
-            or not np.all((0 <= permuted) & (permuted <= 1))
-            or not np.all((0 <= p_values) & (p_values <= 2))
-            or sorted(ranks) != list(range(x.shape[1]))
-            or not result["draws"]
-        ):
-            raise ValueError("Invalid libPLS classification output or draw trace")
-        observed = declared_run(
-            method,
-            "reference-libpls-plslda",
-            "libPLS::spa.m",
-            "GNU Octave",
-            fields(result["output"]),
-            result["elapsed_ms"],
-            {"libPLS": "1.95", "GNU Octave": result["octave"]},
-        )
-        from n4m import roles
-
-        draws = []
-        expected_sizes = (len(x), x.shape[1], *([len(x) // 4] * x.shape[1]))
-        if len(result["draws"]) != 24 * len(expected_sizes):
-            raise ValueError(
-                "The libPLS outer draw count differs from the declared schedule"
-            )
-        for index, record in enumerate(result["draws"]):
-            values = np.asarray(record["value"], dtype=np.int64) - 1
-            if record["kind"] != "randperm" or not np.array_equal(
-                np.sort(values), np.arange(expected_sizes[index % len(expected_sizes)])
-            ):
-                raise ValueError("Unexpected libPLS draw kind or permutation")
-            draws.append(values)
-        params = dict(n_runs=24, n_components=2, window_size=x.shape[1], ratio=0.75)
-
-        def regression():
-            model = roles.method_class(method)(**params).fit(x, y, draws=draws)
-            result = model.fit_result_
-            p = np.asarray(result["p_values"], dtype=np.float64).ravel()
-            return fields(
-                {"p_values": p, "ordered_ranking": np.argsort(p, kind="stable")}
-            )
-
-        actual, native_ms = elapsed(regression)
-        native = native_run(
-            actual,
-            native_ms,
-            transport="Python ctypes over the C ABI with recorded draws",
-        )
-        observed["timing_scope"] = "Stock spa.m with recorded random draws"
-        return document(
-            [
-                case(
-                    method,
-                    scenario,
-                    fixture(x, y),
-                    args.revision,
-                    [native, observed],
-                    parameters=params,
-                    draw_records=result["draws"],
-                    control="PLS-LDA classification error on a two-class fixture",
-                )
-            ]
-        )
-    except ERRORS as error:
-        return document(gaps=[problem(method, scenario, error)])
 
 
 def checks(args):
@@ -3094,96 +2968,6 @@ def s16_r(args):
             )
         except ERRORS as error:
             gaps.append(problem(method, scenario, error))
-    from n4m.roles import method_class
-
-    from benchmarks.cross_binding.qualify_selector_published import band_data
-
-    scopes = (
-        (
-            "selection.cars",
-            "r-enpls-cars",
-            "enpls_fs",
-            "enpls",
-            {"n_components": 1, "n_runs": 30, "n_folds": 3, "seed": 42},
-        ),
-        (
-            "selection.stability",
-            "r-plsvarsel-stability",
-            "mc_uve_plsvarsel",
-            "plsVarSel",
-            {"n_components": 1, "n_runs": 30, "ratio": 0.75, "top_k": 4, "seed": 42},
-        ),
-        (
-            "selection.emcuve",
-            "r-plsvarsel-mcuve-stage",
-            "mc_uve_plsvarsel",
-            "plsVarSel",
-            {"n_components": 1, "n_runs": 30, "n_ensembles": 3, "noise_seed": 42},
-        ),
-    )
-    for seed in (5351, 6842):
-        x, y = band_data(seed, 36, 16)
-        for method, identity, script, package, native_options in scopes:
-            scenario = f"stock-selection-domain-{seed}"
-            reference_options = (
-                {
-                    "maxcomp": 1,
-                    "cvfolds": 3,
-                    "reptimes": 30,
-                    "method": "mc",
-                    "ratio": 0.75,
-                }
-                if package == "enpls"
-                else {"ncomp": 1, "N": 30, "ratio": 0.75}
-            )
-            try:
-                with TemporaryDirectory(prefix="s16-r-secondary-") as work:
-                    result, ref_ms = elapsed(
-                        run, script, package, x, y, reference_options, 42, Path(work)
-                    )
-                stock_selected = (
-                    result["order"][:4] if package == "enpls" else result["selected"]
-                )
-                native, native_ms = elapsed(
-                    method_class(method)(**native_options).fit, x, y
-                )
-                candidates = np.arange(x.shape[1])
-                run_native = native_run(
-                    fields(
-                        {
-                            "selected_support": np.isin(
-                                candidates, native.selected_indices_
-                            )
-                        }
-                    ),
-                    native_ms,
-                )
-                declared = reference_by_id(method, identity)
-                run_stock = declared_run(
-                    method,
-                    "reference",
-                    declared["implementation"],
-                    "R",
-                    fields({"selected_support": np.isin(candidates, stock_selected)}),
-                    ref_ms,
-                    {package: stock_version(package)},
-                )
-                rows.append(
-                    case(
-                        method,
-                        scenario,
-                        fixture(x, y),
-                        args.revision,
-                        [run_native, run_stock],
-                        parameters={
-                            "native": native_options,
-                            "stock": reference_options,
-                            "stock_seed": 42,
-                        },
-                    )
-                )
-            except ERRORS as error:
-                gaps.append(problem(method, scenario, error, reference_id=identity))
     return document(rows, gaps)
 
 

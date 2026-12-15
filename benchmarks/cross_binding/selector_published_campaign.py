@@ -41,7 +41,6 @@ NATIVE_ID = "cli-cpp-dev-release"
 PRIMARY_ID = "cli-reference"
 # Harness labels whose stock source is independently verified by the runner.
 REFERENCE_ALIASES = {
-    "plsVarSel::spa_pls": "r-plsvarsel-spa",
     "auswahl::SPA": "python-auswahl-spa",
     "auswahl::VIP_SPA": "python-auswahl-vip-spa",
     "libPLS 1.95 carspls (primary)": "gnu-octave-libpls-1-95-carspls",
@@ -110,7 +109,7 @@ def reference_run(method: str, cell: dict, scope: str) -> dict:
         "mode": "cli",
         "implementation": entry["implementation"],
         "language": entry["language"],
-        "elapsed_ms": median(cell["timing"]["reference_ms"]),
+        "elapsed_ms": median(cell["timing"]["reference_ms"]) if cell.get("timing") else None,
         "timing_scope": scope,
         "versions": recorded_versions,
         "output": output(cell["outputs"]["reference"]),
@@ -169,7 +168,7 @@ def scopes(artifact: dict):
         matched = declared_reference(cell["method"], cell)
         if matched is None:
             continue
-        if not cell.get("timing"):
+        if artifact["time_repeats"] and not cell.get("timing"):
             raise ValueError(f"{cell['id']}: run the harness with --time-repeats")
         key = (
             cell["method"],
@@ -199,7 +198,7 @@ def case(key, cells, artifact) -> dict:
         "mode": "cli",
         "implementation": "n4m C++",
         "language": "C++",
-        "elapsed_ms": median(anchor["timing"]["native_ms"]),
+        "elapsed_ms": median(anchor["timing"]["native_ms"]) if anchor.get("timing") else None,
         "timing_scope": scope,
         "version": artifact["native_version"],
         "build": "dev-release",

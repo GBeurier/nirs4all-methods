@@ -25,6 +25,7 @@ def host(spec):
         "Python": "python",
         "Python · scikit-learn": "python",
         "MATLAB": "octave",
+        "JavaScript": "wasm",
     }.get(spec["language"])
 
 
@@ -245,7 +246,6 @@ def remeasure(args, rows, label):
     from unittest.mock import patch
 
     import current_references as current
-    import ecosystem_stock as ecosystem
     import lanes
     from capture_sdk import jobs, observe, serial
     from measure import case, elapsed
@@ -299,18 +299,7 @@ def remeasure(args, rows, label):
             relevant = [req for req in calls if "eval" in req]
             if row["scenario"].endswith("calibration"):
                 relevant = relevant[:1]
-        if args.label == "current-swpa-classification":
-            from measure import fields
-
-            ref = row["runs"]["cli"][1]
-            p = next(x for x in ref["output"] if x["name"] == "p_values")
-            ref["output"] = fields({"selected_support": np.ravel(p["values"]) < 0.05})
-            schema = [
-                {k: f[k] for k in ("name", "shape", "dtype")} for f in ref["output"]
-            ]
-            plans[key(row)] = serial(jobs(row, relevant, output_schema=schema))
-        else:
-            plans[key(row)] = serial(jobs(row, relevant))
+        plans[key(row)] = serial(jobs(row, relevant))
         if row["scenario"] == "vsn-nirapi-affine-secondary":
             req = next(
                 r for r in calls if r.get("eval", {}).get("X") == r["inputs"].get("X")
@@ -452,7 +441,7 @@ def remeasure(args, rows, label):
             stack.enter_context(
                 patch.object(vsn_reference, "nirapi_comparison", timed_comparison)
             )
-        for module in (lanes, current, ecosystem):
+        for module in (lanes, current):
             stack.enter_context(patch.object(module, "case", track))
             stack.enter_context(patch.object(module, "elapsed", timed))
         if label.startswith("extra-"):
@@ -487,12 +476,7 @@ def remeasure(args, rows, label):
                 args
             )
         else:
-            begin = time.perf_counter_ns()
             fresh = lanes.special(args)
-            if args.label == "current-swpa-classification" and fresh["cases"]:
-                clocks[fresh["cases"][0]["runs"]["cli"][1]["elapsed_ms"]] = (
-                    time.perf_counter_ns() - begin
-                )
     for row in fresh["cases"]:
         if key(row) not in rows:
             continue
@@ -589,12 +573,6 @@ def remeasure(args, rows, label):
                             lambda x, y, seed, params=row["parameters"]: run_plsvarsel(
                                 "st", x, y, params, seed
                             ),
-                        )
-                    if args.label == "current-swpa-classification":
-                        fold_records(
-                            job["request"],
-                            271,
-                            lambda x, y, seed: lanes.swpa_classification(args, (x, y)),
                         )
                     if args.label == "current-keras":
                         from benchmarks.cross_binding.stochastic_augmentation_references import (
@@ -1372,14 +1350,6 @@ def draws(args, rows, derived=False):
                         item.data_seed,
                         lambda a, b, c, query=query, item=item: (
                             lane.run_bagging_sklearn(a, b, query, item.params, c)
-                        ),
-                    )
-                elif item.method.endswith("gaussian_noise"):
-                    fold_records(
-                        req,
-                        item.data_seed,
-                        lambda a, b, c, item=item: lane.run_gaussian_noise(
-                            a, item.params, c
                         ),
                     )
             ms = stock.get("elapsed_ms")

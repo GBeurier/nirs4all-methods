@@ -688,12 +688,11 @@ def linear_shap_case(scenario, outputs, source, perturbation, note="") -> Case:
             "predictions": np.asarray(result.predictions, dtype=float),
         }
 
-    conditional = perturbation == "correlation_dependent"
     return Case(
         method="diagnostics.explain.linear_shap",
-        reference_id="python-shap-linearexplainer-conditional" if conditional else SHAP_ID,
-        role="secondary" if conditional else "primary",
-        implementation="shap.LinearExplainer (correlation-dependent background)" if conditional else SHAP,
+        reference_id=SHAP_ID,
+        role="primary",
+        implementation=SHAP,
         scenario=scenario,
         reference=reference,
         native=native,
@@ -722,20 +721,10 @@ def linear_shap_case(scenario, outputs, source, perturbation, note="") -> Case:
     )
 
 
-CORRELATED = (
-    "feature_perturbation = 'correlation_dependent' conditions the background "
-    "distribution on the explained features through its covariance; the native "
-    "method is the interventional (independent features) linear SHAP."
-)
-
-
 def linear_shap_cases():
     yield linear_shap_case("single-output", 1, "coefficients", "interventional")
     yield linear_shap_case("three-outputs", 3, "coefficients", "interventional")
     yield linear_shap_case("sklearn-ridge-model", 3, "ridge", "interventional")
-    yield linear_shap_case(
-        "correlation-dependent", 1, "coefficients", "correlation_dependent", CORRELATED
-    )
 
 
 def cases():

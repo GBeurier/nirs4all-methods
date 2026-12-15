@@ -20,10 +20,6 @@ fit <- switch(method,
                   int.limits = p$limits, int.niter = p$iterations, method = p$direction,
                   ncomp.selcrit = if (is.null(p$criterion)) "min" else p$criterion,
                   full = if (is.null(p$full)) TRUE else isTRUE(p$full), silent = TRUE)
-  },
-  spa = function() {
-    plsVarSel::spa_pls(y, x, ncomp = p$ncomp, N = p$replicates,
-                      ratio = p$ratio, Qv = p$qv, SPA.threshold = p$threshold)
   }
 )
 
@@ -51,11 +47,9 @@ fields <- switch(method,
                          r2 = r$glob.stat$R2[-1],
                          best_interval_index = r$int.selected - 1L,
                          best_rmse = r$int.stat$RMSE[2],
-                         best_start = min(r$var.selected) - 1L),
-  spa = list(selected = r$spa.selection - 1L)
+                         best_start = min(r$var.selected) - 1L)
 )
 versions <- setNames(list(as.character(packageVersion(package))), package)
-if (package == "plsVarSel") versions$pls <- as.character(packageVersion("pls"))
 versions$R <- as.character(getRversion())
 versions <- lapply(versions, jsonlite::unbox)
 details <- switch(method,

@@ -28,9 +28,6 @@ def test_discrepancy_register_covers_every_declared_divergence():
             assert primary is None or secondary["id"] != primary["id"], method
             if secondary["status"] == "known-divergence":
                 assert secondary.get("register_ids"), (method, secondary["id"])
-            # Only published references have register entries; SDK self-comparisons have none.
-            if secondary.get("implementation_kind") == "internal-sdk":
-                continue
             for entry_id in secondary.get("register_ids", ()):
                 entry = entries[entry_id]
                 assert entry["method_id"] == method, entry_id

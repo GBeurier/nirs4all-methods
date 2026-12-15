@@ -65,13 +65,6 @@ def draw_cases(args):
     cases = [
         projector.case(k, v, artifact) for k, v in projector.scopes(artifact).items()
     ]
-    for row in cases:
-        for run in row["runs"]["cli"]:
-            if (
-                run["implementation"]
-                == "nirs4all.operators.augmentation.spectral.GaussianAdditiveNoise"
-            ):
-                run["version"] = run["versions"]["nirs4all"]
     return document(cases)
 
 

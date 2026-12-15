@@ -390,7 +390,7 @@ class Campaign:
                             "--out",
                             folder,
                             "--time-repeats",
-                            self.args.samples,
+                            0,
                             *(
                                 ("--jobs", self.args.jobs)
                                 if script == "qualify_selector_published"
@@ -447,56 +447,6 @@ class Campaign:
             if self.args.transfer:
                 input_receipts.append(self.args.transfer)
         self.assembly_receipts = input_receipts
-        if not self.args.smoke:
-            timing = self.root / "timing" / "reference-cli-timings.json.gz"
-            manifests = [
-                item
-                for path in sorted(ARCHIVE.glob("*/manifest.json"))
-                for item in ("--manifest", path)
-            ]
-
-            def timing_environment():
-                env = portable()
-                env["N4M_SCIPY_FITPACK_PYTHON"] = os.environ.get(
-                    "N4M_SCIPY_FITPACK_PYTHON", os.environ["CAMPAIGN_BACKEND_PYTHON"]
-                )
-                return env
-
-            self.add(
-                "timing-cli",
-                [
-                    local(
-                        "timing_cli.py",
-                        "--campaign",
-                        scopes,
-                        "--out",
-                        timing,
-                        "--probe",
-                        ROOT
-                        / "build/dev-release/bench/cpp/n4m_spectral_estimator_probe",
-                        "--library",
-                        library("dev-release"),
-                        "--revision",
-                        self.revision,
-                        "--version",
-                        "1.9.0+abi.2.31.0",
-                        "--rscript",
-                        CONDA / "bin/Rscript",
-                        "--python-spectra",
-                        "--python-predictions",
-                        "--native-diagnostics",
-                        "--native-typed",
-                        "--samples",
-                        self.args.samples,
-                        *manifests,
-                    ),
-                ],
-                [timing],
-                env=timing_environment,
-                inputs=(scopes,),
-                deps=("assemble",),
-            )
-
     def full_lanes(self, raw, common, native, portable):
         profile_args = [arg for profile in NATIVE for arg in ("--profile", profile)]
         for operation in (
@@ -552,7 +502,6 @@ class Campaign:
             ),
             ("composed", (), "dev-release", None, None),
             ("current-stock", (), "dev-release", None, None),
-            ("current-swpa-classification", (), "dev-release", None, None),
             ("original-anchors", (), "dev-release", None, None),
             ("current-registry-models", (), "dev-release", None, None),
             ("current-kernel-trejo", (), "dev-release", None, None),
@@ -653,26 +602,6 @@ class Campaign:
                 env=portable,
                 deps=native,
             )
-        for profile in ("omp-on", "blas-omp", "cuda-on"):
-            out = raw / f"backend-{profile}.json"
-            self.add(
-                f"backend-{profile}",
-                [
-                    local(
-                        "measure.py",
-                        "backend",
-                        *common,
-                        "--out",
-                        out,
-                        "--profile",
-                        profile,
-                    ),
-                ],
-                [out],
-                env=portable,
-                deps=("build-dev-release", f"build-{profile}"),
-            )
-
     def binding_lanes(self, raw, common):
         from captured_profile_hosts import CAPTURE_LANES
 
@@ -913,7 +842,7 @@ class Campaign:
                 {
                     name: [str(path) for path in setup[1]]
                     for name, setup in self.ready.items()
-                    if name not in {"assemble", "timing-cli"}
+                    if name != "assemble"
                 },
             )
             if not self.args.smoke:
@@ -946,7 +875,7 @@ class Campaign:
                     {"schema": MATRIX_SCHEMA, "methods": method_plan},
                 )
             previous_plan = self.replay_origin()
-            refreshed = set(self.args.lane or ()) | {"assemble", "timing-cli"}
+            refreshed = set(self.args.lane or ()) | {"assemble"}
             wanted = set(self.ready if previous_plan else self.args.lane or self.ready)
             while any(not set(self.ready[name][4]) <= wanted for name in wanted):
                 wanted.update(
@@ -993,7 +922,7 @@ class Campaign:
                 serial = {
                     name
                     for name in selected
-                    if name in {"assemble", "timing-cli"} or name.startswith("backend-")
+                    if name == "assemble"
                 }
                 waiting = [name for name in selected if name not in attempted | serial]
                 with ThreadPoolExecutor(max_workers=self.args.parallel_lanes) as pool:

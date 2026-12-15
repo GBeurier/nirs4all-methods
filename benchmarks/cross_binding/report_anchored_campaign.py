@@ -1326,8 +1326,7 @@ def project_scope(case, *, validate_outputs=False, preserve_retired_controls=Fal
             if (
                 identifier in runs
                 or mode != observation["mode"]
-                or elapsed < 0
-                or not math.isfinite(elapsed)
+                or (elapsed is not None and (elapsed < 0 or not math.isfinite(elapsed)))
             ):
                 raise ValueError(f"{case['method']}/{case['scenario']}: invalid executed run {identifier}")
             run = {
@@ -1446,7 +1445,9 @@ def project_scope(case, *, validate_outputs=False, preserve_retired_controls=Fal
             "status": edge["status"],
             "reason": edge.get("reason"),
             # Clocks pair only at one declared boundary that no marker qualifies.
-            "timing_paired": edge.get("timing_paired", True)
+            "timing_paired": left.get("elapsed_ms") is not None
+            and right.get("elapsed_ms") is not None
+            and edge.get("timing_paired", True)
             and left["timing_scope"] == right["timing_scope"]
             and not any(
                 marker in left["timing_scope"] for marker in UNPAIRED_TIMING_BOUNDARIES

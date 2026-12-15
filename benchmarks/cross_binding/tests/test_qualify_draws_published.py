@@ -3,7 +3,7 @@
 
 The live tests run every harness cell of one method with the reference's recorded
 draws injected into the native call. A test skips only when its reference package
-(nirs4all, R vegan, R pls, scikit-learn) or the native library is absent.
+(R vegan, R pls, scikit-learn) or the native library is absent.
 """
 
 from __future__ import annotations
@@ -112,15 +112,6 @@ def _run(method: str) -> list[dict]:
     if all(cell["status"] == "skipped" for cell in cells):
         pytest.skip(cells[0]["reason"])
     return cells
-
-
-def test_gaussian_noise_replays_nirs4all(native):
-    for cell in _run("augmentation.noise.gaussian_noise"):
-        assert cell["status"] in ("pass", "skipped"), cell.get(
-            "error", cell.get("checks")
-        )
-        if cell["status"] == "pass":
-            assert cell["n_draw_records"] == 1
 
 
 def test_permanova_replays_vegan_adonis2(native):

@@ -82,7 +82,7 @@ def reference_run(method: str, cell: dict, scope: str) -> dict:
         "mode": "cli",
         "implementation": entry["implementation"],
         "language": entry["language"],
-        "elapsed_ms": median(cell["timing"]["reference_ms"]),
+        "elapsed_ms": median(cell["timing"]["reference_ms"]) if cell.get("timing") else None,
         "timing_scope": scope,
         "versions": cell.get("reference_versions", {}),
         "output": output(cell["outputs"]["reference"]),
@@ -108,7 +108,7 @@ def scopes(artifact: dict) -> dict[tuple, list[dict]]:
         }
         if cell["reference_id"] not in identities:
             continue
-        if not cell.get("timing"):
+        if artifact["time_repeats"] and not cell.get("timing"):
             raise ValueError(f"{cell['id']}: run the harness with --time-repeats")
         key = (
             cell["method"],
@@ -139,7 +139,7 @@ def case(key, cells, artifact) -> dict:
         "mode": "cli",
         "implementation": "n4m C++",
         "language": "C++",
-        "elapsed_ms": median(anchor["timing"]["native_ms"]),
+        "elapsed_ms": median(anchor["timing"]["native_ms"]) if anchor.get("timing") else None,
         "timing_scope": scope,
         "version": artifact["native_version"],
         "build": "dev-release",

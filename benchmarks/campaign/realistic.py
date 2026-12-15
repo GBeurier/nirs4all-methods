@@ -45,13 +45,13 @@ def selectors(args):
             x, y = spectrum(item.data_seed, *item.shape)
             with (
                 patch.object(lane, "band_data", spectrum),
-                patch.object(lane, "TIME_REPEATS", args.samples),
+                patch.object(lane, "TIME_REPEATS", 0),
             ):
                 cell = lane.run_case(item)
             if cell["status"] in ("error", "skipped"):
                 raise ValueError(cell.get("error", cell.get("reason")))
             artifact = {
-                "time_repeats": args.samples,
+                "time_repeats": 0,
                 "cells": [cell],
                 "source_revision": args.revision,
                 "native_version": n4m.version(),

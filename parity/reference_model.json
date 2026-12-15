@@ -238,20 +238,7 @@
     "domain": "Order 1, gain one, symmetric polynomial coefficients with common scale s, at least two channels. Replay each row's offset and slope using equal lower and upper bounds. Convert the normalized slope by 2/(p-1).",
     "provenance": "2 cases, maximum absolute 4.44e-16 and relative 6.74e-15."
    },
-   "secondaries": [
-    {
-     "id": "python-nirs4all-linearbaselinedrift",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.LinearBaselineDrift",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "retired_composed_references": [
     "numpy_reference.LinearDrift"
    ]
@@ -259,20 +246,7 @@
   "augmentation.drift.path_length": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-pathlengthaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.synthesis.PathLengthAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.drift.poly_drift": {
@@ -287,20 +261,7 @@
     "domain": "Order 3, gain one, all coefficients in one symmetric interval. Replay each row with coeff_min and coeff_max set to its recorded coefficients in increasing-power order.",
     "provenance": "2 cases, maximum absolute 2.22e-16 and relative 4.80e-16."
    },
-   "secondaries": [
-    {
-     "id": "python-nirs4all-polynomialbaselinedrift",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.PolynomialBaselineDrift",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "retired_composed_references": [
     "numpy_reference.PolyDrift"
    ]
@@ -308,157 +269,49 @@
   "augmentation.edge_artifacts.detector_rolloff": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-detectorrolloffaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.edge_artifacts.DetectorRollOffAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.edge_artifacts.edge_artifacts": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-edgeartifactsaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.edge_artifacts.EdgeArtifactsAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.edge_artifacts.edge_curvature": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-edgecurvatureaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.edge_artifacts.EdgeCurvatureAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.edge_artifacts.stray_light": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-straylightaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.edge_artifacts.StrayLightAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.edge_artifacts.truncated_peak": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-truncatedpeakaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.edge_artifacts.TruncatedPeakAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.environmental.moisture": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-moistureaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.environmental.MoistureAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.environmental.temperature": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-temperatureaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.environmental.TemperatureAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.mixup.local_mixup": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-localmixupaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.LocalMixupAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK skips the first nearest neighbour by position, can query a separately fitted pool and returns only mixed X.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-mixup-local-mixup"
-     ]
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.mixup.mixup": {
@@ -473,24 +326,7 @@
     "domain": "Dense float64 features and numeric regression targets with per_batch=false. Replay the recorded partner permutation and the per-row beta weights.",
     "provenance": "Two cells, exact transformed features, targets, weights and partner indices."
    },
-   "secondaries": [
-    {
-     "id": "python-nirs4all-mixupaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.MixupAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK transform accepts X and returns mixed spectra without targets or parent records.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-mixup-mixup"
-     ]
-    }
-   ],
+   "secondaries": [],
    "retired_composed_references": [
     "facebookresearch/mixup-cifar10 mixup_data",
     "numpy_reference.PCG64Mixup"
@@ -499,40 +335,13 @@
   "augmentation.noise.gaussian_noise": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-gaussianadditivenoise",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.GaussianAdditiveNoise",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "campaign",
-     "status": "equivalent-on-domain",
-     "draws": "injection-required",
-     "note": "The 1.7.0 runtime class is source-identical to the pinned 1.6.1 GaussianAdditiveNoise class tested by qualify_draws_published.py.",
-     "domain": "Sample scope without smoothing and shared standard-normal draw record.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified for per-row standard-deviation-scaled Gaussian noise with this profile."
   },
   "augmentation.noise.hetero_noise": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-heteroscedasticnoiseaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.synthesis.HeteroscedasticNoiseAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.noise.multiplicative_noise": {
@@ -554,20 +363,7 @@
   "augmentation.noise.spike_noise": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-spikenoise",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.SpikeNoise",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.random.random_x_op": {
@@ -582,20 +378,7 @@
     "domain": "imgaug AddElementwise 0.4.0 with continuous Uniform on finite float32 images in NumPy 1.26.4. Replay captured binary32 operands with equal native bounds per cell, op_kind=add and arithmetic=float32.",
     "provenance": "Direct native role output agrees exactly on both seeded cases at atol 1e-12 and rtol 1e-10. The common profile excludes saturation and qualifies addition."
    },
-   "secondaries": [
-    {
-     "id": "python-nirs4all-random-x-operation",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.random.Random_X_Operation",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "retired_composed_references": [
     "numpy_reference.RandomXOp"
    ]
@@ -603,77 +386,25 @@
   "augmentation.random.rotate_translate": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-rotate-translate",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.random.Rotate_Translate",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.scattering.batch_effect": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-batcheffectaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.synthesis.BatchEffectAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.scattering.dead_band": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-deadbandaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.synthesis.DeadBandAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.scattering.emsc_distort": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-emscdistortionaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.scattering.EMSCDistortionAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.scattering.instrument_broaden": {
@@ -688,20 +419,7 @@
     "domain": "Fixed FWHM on a regular unit or 1.5-unit grid. Sigma is FWHM / (spacing * 2 * sqrt(2*log(2))). Use reflect padding and four-sigma truncation.",
     "provenance": "3 cases, maximum absolute 4.44e-16 and relative 1.87e-13."
    },
-   "secondaries": [
-    {
-     "id": "python-nirs4all-instrumentalbroadeningaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.synthesis.InstrumentalBroadeningAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "retired_composed_references": [
     "scipy_reference.InstrumentBroaden"
    ]
@@ -709,20 +427,7 @@
   "augmentation.scattering.particle_size": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-particlesizeaugmenter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.scattering.ParticleSizeAugmenter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.scattering.scatter_sim_msc": {
@@ -737,20 +442,7 @@
     "domain": "Order 0, additive bounds symmetric about zero, gains symmetric about one. Replay using a_low=a_high and b_low=b_high set to each row's original draws.",
     "provenance": "2 cases, exact spectra."
    },
-   "secondaries": [
-    {
-     "id": "python-nirs4all-scattersimulationmsc",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.ScatterSimulationMSC",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "retired_composed_references": [
     "numpy_reference.ScatterSimMSC"
    ]
@@ -758,47 +450,13 @@
   "augmentation.spectral.band_mask": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-bandmasking",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.BandMasking",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-spectral-band-mask"
-     ]
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.spectral.band_perturb": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-bandperturbation",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.BandPerturbation",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-spectral-band-perturb"
-     ]
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.spectral.channel_dropout": {
@@ -813,20 +471,7 @@
     "domain": "Zero replacement on two-dimensional uint8 image values mapped losslessly to float64, p=1, drop_value=0, shared PCG64 seed. Native linear interpolation has no matching PixelDropout mode.",
     "provenance": "3 cases, exact spectra and masks."
    },
-   "secondaries": [
-    {
-     "id": "python-nirs4all-channeldropout",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.ChannelDropout",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "retired_composed_references": [
     "numpy_reference.ChannelDropout"
    ]
@@ -843,20 +488,7 @@
     "domain": "One float64 spectrum per invocation with a horizontal odd-width kernel, reflection without repeating endpoints, and Torch's recorded sigma. Native replay uses sigma_lo=sigma_hi for each row.",
     "provenance": "2 cases, maximum absolute 3.33e-16 and relative 7.27e-15."
    },
-   "secondaries": [
-    {
-     "id": "python-nirs4all-gaussiansmoothingjitter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.GaussianSmoothingJitter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "retired_composed_references": [
     "scipy_reference.GaussJitter"
    ]
@@ -864,47 +496,13 @@
   "augmentation.spectral.local_clip": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-localclipping",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.LocalClipping",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK shares the half-word cache across successive Generator.integers calls. An odd-sized block can shift the following block despite identical PCG64 seed and bounds.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-spectral-local-clip"
-     ]
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.spectral.magnitude_warp": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-smoothmagnitudewarp",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.SmoothMagnitudeWarp",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK uses cubic interpolation when more than three control points are supplied.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-spectral-magnitude-warp"
-     ]
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.spectral.unsharp_mask": {
@@ -919,20 +517,7 @@
     "domain": "Float64 spectra processed row by row with fixed amount and preserve_range=True. Map native sigma to radius and set kernel_width to 2*round(4*sigma)+1 for the tested integer radii.",
     "provenance": "3 cases, maximum absolute 8.88e-16 and relative 1.20e-14."
    },
-   "secondaries": [
-    {
-     "id": "python-nirs4all-unsharpspectralmask",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.UnsharpSpectralMask",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "retired_composed_references": [
     "scipy_reference.UnsharpMask"
    ]
@@ -940,24 +525,7 @@
   "augmentation.splines.spline_curve_simplification": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-spline-curve-simplification",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.splines.Spline_Curve_Simplification",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-splines-spline-curve-simplification"
-     ]
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.splines.spline_smoothing": {
@@ -976,123 +544,37 @@
   "augmentation.splines.spline_x_perturbations": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-spline-x-perturbations",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.splines.Spline_X_Perturbations",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.splines.spline_x_simplification": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-spline-x-simplification",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.splines.Spline_X_Simplification",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK calls SciPy splrep without a fallback and may raise when no cubic fit is possible.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-splines-spline-x-simplification"
-     ]
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.splines.spline_y_perturbations": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-spline-y-perturbations",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.splines.Spline_Y_Perturbations",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.wavelength.local_warp": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-localwavelengthwarp",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.LocalWavelengthWarp",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK interpolates its displacement field with a cubic spline when more than three points are supplied.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-augmentation-wavelength-local-warp"
-     ]
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.wavelength.wavelength_shift": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-wavelengthshift",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.WavelengthShift",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "augmentation.wavelength.wavelength_stretch": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-wavelengthstretch",
-     "language": "Python",
-     "implementation": "nirs4all.operators.augmentation.spectral.WavelengthStretch",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "diagnostics.adjusted_rand_index": {
@@ -1176,7 +658,7 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "Two ordinary populated partitions with consecutive cluster labels and no noise. Map native zero-based labels to R one-based labels. The package returns the Jaccard matrix only.",
-    "provenance": "3/3 role comparisons passed exactly on the complete 2\u00d73, 3\u00d72 and 3\u00d73 cluster matrices (maximum absolute and relative differences 0)."
+    "provenance": "3/3 role comparisons passed exactly on the complete 2×3, 3×2 and 3×3 cluster matrices (maximum absolute and relative differences 0)."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -1231,22 +713,7 @@
      "shap.LinearExplainer"
     ]
    },
-   "secondaries": [
-    {
-     "id": "python-shap-linearexplainer-conditional",
-     "language": "Python",
-     "implementation": "shap.LinearExplainer (correlation-dependent background)",
-     "version": "0.51.0",
-     "match": [],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "draws": "deterministic",
-     "divergence": "Conditional background expectations redistribute attribution between correlated predictors. The primary uses the interventional linear explanation.",
-     "register_ids": [
-      "linear-shap-conditional-background"
-     ]
-    }
-   ],
+   "secondaries": [],
    "retired_composed_references": [
     "Independent affine contributions from background column means"
    ]
@@ -1399,7 +866,7 @@
    "secondaries": [
     {
      "id": "python-sklearn-neighbors-localoutlierfactor",
-     "language": "Python \u00b7 scikit-learn",
+     "language": "Python · scikit-learn",
      "implementation": "sklearn.neighbors.LocalOutlierFactor",
      "match": [
       "sklearn.neighbors.LocalOutlierFactor with zero-reachability check"
@@ -1586,7 +1053,7 @@
     "basis": "composed-primitives",
     "provenance": "Composed stock primitives. scipy.signal.savgol_coeffs + numpy.linalg.norm.",
     "draws": "deterministic",
-    "domain": "Pooled noise and gain for the seven-point quadratic Savitzky\u2013Golay residual."
+    "domain": "Pooled noise and gain for the seven-point quadratic Savitzky–Golay residual."
    },
    "secondaries": []
   },
@@ -1618,7 +1085,7 @@
      "NumPy one-way ANOVA and pooled within-unit variance",
      "NumPy row SNV and group means",
      "SciPy ANOVA or contingency test and NumPy PCG64 permutations",
-     "SciPy Savitzky\u2013Golay residual kernel and masked NumPy RMS",
+     "SciPy Savitzky–Golay residual kernel and masked NumPy RMS",
      "SciPy cdist and NumPy local contrast",
      "SciPy cdist and NumPy tolerance predicate"
     ],
@@ -1742,7 +1209,7 @@
       "output": "r2_correlation"
      },
      "note": "caret matches the named extended output at the equivalence budget.",
-     "domain": "Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators. The R\u00b2 comparison uses squared correlation.",
+     "domain": "Finite, unweighted pairs with a defined denominator. Measured on one five-observation fixture with finite, nonconstant observations and defined denominators. The R² comparison uses squared correlation.",
      "register_ids": [
       "r2-caret-postresample"
      ]
@@ -1803,13 +1270,13 @@
     "basis": "established-package",
     "version": "0.1.1",
     "draws": "deterministic",
-    "domain": "Use unweighted finite pairs. Select residual R\u00b2 from model_metrics and decode the native binary exponent. Use constant_target=undefined for constant targets.",
+    "domain": "Use unweighted finite pairs. Select residual R² from model_metrics and decode the native binary exponent. Use constant_target=undefined for constant targets.",
     "provenance": "5 CLI fixtures passed (maximum absolute difference 1.332e-15, maximum relative difference 1.013e-15 for nonzero reference terms). [Package source or manual](https://github.com/cran/modelskill/blob/0.1.1/R/model_metrics.R)."
    },
    "secondaries": [],
    "retired_composed_references": [
     "base R RMSE, MAE and unmodified R^2",
-    "sklearn.metrics RMSE, MAE and unmodified R\u00b2"
+    "sklearn.metrics RMSE, MAE and unmodified R²"
    ]
   },
   "diagnostics.spectral_events_qc": {
@@ -2159,7 +1626,7 @@
     "basis": "established-package",
     "version": "1.9.4",
     "draws": "deterministic",
-    "domain": "Use one target column and both tails. Map zscore to gaussian, use the same IQR fold, and multiply the native MAD threshold by 1.4826 \u00d7 0.67449. For percentile use symmetric percentiles with a lower tail at most 20%.",
+    "domain": "Use one target column and both tails. Map zscore to gaussian, use the same IQR fold, and multiply the native MAD threshold by 1.4826 × 0.67449. For percentile use symmetric percentiles with a lower tail at most 20%.",
     "provenance": "8 CLI fixtures passed (maximum absolute difference 0, maximum relative difference 0 for nonzero reference terms). [Package source or manual](https://feature-engine.trainindata.com/en/latest/api_doc/outliers/OutlierTrimmer.html)."
    },
    "secondaries": [],
@@ -2375,7 +1842,8 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "One predictive and one orthogonal component on a binary indicator, with both blocks standardized.",
-    "provenance": "Live R reference, synthetic training and held-out rows in bindings/python/tests/test_indicator_heads.py. Complementary class scores are equivalent to a single binary indicator."
+    "provenance": "Live R reference, synthetic training and held-out rows in bindings/python/tests/test_indicator_heads.py. Complementary class scores are equivalent to a single binary indicator.",
+    "lane": "extended"
    },
    "secondaries": []
   },
@@ -2389,9 +1857,24 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "One predictive and no orthogonal components on a binary indicator, with both blocks standardized.",
-    "provenance": "Live R reference, synthetic training and held-out rows in bindings/python/tests/test_indicator_heads.py. Complementary class scores are equivalent to a single binary indicator."
+    "provenance": "Live R reference, synthetic training and held-out rows in bindings/python/tests/test_indicator_heads.py. Complementary class scores are equivalent to a single binary indicator.",
+    "lane": "extended"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-scikit-learn-pls-da",
+     "language": "Python",
+     "implementation": "scikit-learn PLSRegression on a binary indicator",
+     "package": "scikit-learn",
+     "version": "1.9.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Binary indicator with one predictive factor.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ]
   },
   "models.classification.pls_lda": {
    "stochastic": false,
@@ -2479,7 +1962,7 @@
      "note": "Partial-output check on a parameter setting that reduces the method to a plain published call; it gives no verdict on the method itself. 4 cells on latent-reflectance 40 x 120 and common.spectra 35 x 20, 2 and 3 components: maximum absolute 1.03e-12, maximum budget ratio 0.00603. R pls 2.8-5, R 4.3.3. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
     }
    ],
-   "no_reference": "No published implementation verified. Searched the Zhang\u2013Xu\u2013Massart paper and its supporting material, libPLS, mdatools and mboost. The latter is verified under the separate componentwise boosting method.",
+   "no_reference": "No published implementation verified. Searched the Zhang–Xu–Massart paper and its supporting material, libPLS, mdatools and mboost. The latter is verified under the separate componentwise boosting method.",
    "retired_composed_references": [
     "R mboost::glmboost (Gaussian, center=TRUE)",
     "R pls::simpls.fit on centered successive residuals",
@@ -2568,9 +2051,24 @@
     "basis": "composed-primitives",
     "draws": "deterministic",
     "domain": "Centered linear training and cross kernels with positive ridge penalty and untied top-k similarity.",
-    "provenance": "Independent dual Gram solve in test_local_ridge.py. A second check against nirs4all-aom 0.10.4 documents same-lineage behavior only."
+    "provenance": "Independent dual Gram solve in test_local_ridge.py.",
+    "lane": "extended"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-scikit-learn-local-ridge",
+     "language": "Python",
+     "implementation": "scikit-learn KernelRidge on a selected centered Gram matrix",
+     "package": "scikit-learn",
+     "version": "1.9.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Top-k linear kernel, positive penalty, training-only means.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ]
   },
   "models.local.lw_pls": {
    "stochastic": false,
@@ -2607,7 +2105,7 @@
     "draws": "deterministic",
     "version": "2.1.1",
     "domain": "Three blocks with scale=FALSE, scale.block=FALSE and scale.Y=FALSE. Use block_weighting=none for unequal widths.",
-    "provenance": "Eight stock cells pass (1\u20132 responses and 2\u20133 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget."
+    "provenance": "Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget."
    },
    "secondaries": [
     {
@@ -2808,7 +2306,7 @@
     "implementation": "R pls::cppls at default gamma",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "R pls::cppls (Indahl, Liland & N\u00e6s; pls maintainers)"
+    "provenance": "R pls::cppls (Indahl, Liland & Næs; pls maintainers)"
    },
    "secondaries": []
   },
@@ -2848,7 +2346,7 @@
        "polynomial"
       ]
      },
-     "note": "Stock fastPLS 0.1.0 with OpenBLAS. Twelve nonlinear held-out cells, two 27 \u00d7 8 calibration designs, one to three components and nine held-out rows. Maximum absolute error 4.67e-15."
+     "note": "Stock fastPLS 0.1.0 with OpenBLAS. Twelve nonlinear held-out cells, two 27 × 8 calibration designs, one to three components and nine held-out rows. Maximum absolute error 4.67e-15."
     }
    ],
    "retired_composed_references": [
@@ -2901,7 +2399,8 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "One centered predictor and response, one lag and a resolved exact finite impulse response with zero autoregressive coefficient.",
-    "provenance": "Live trendfitter comparison in test_dynamic_pls.py. The package also fits past responses. General input-only inner regression follows Dong and Qin (2015) Table 1 and has separate univariate SVD controls."
+    "provenance": "Live trendfitter comparison in test_dynamic_pls.py. The package also fits past responses. General input-only inner regression follows Dong and Qin (2015) Table 1 and has separate univariate SVD controls.",
+    "lane": "extended"
    },
    "secondaries": []
   },
@@ -2915,7 +2414,10 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "Double centered linear or RBF Gram matrices, resolved predictive and orthogonal directions.",
-    "provenance": "The stock kernel callback receives centered train and query rows. Add training response means back after predict."
+    "provenance": "The stock kernel callback receives centered train and query rows. Add training response means back after predict.",
+    "lane": "extended",
+    "package": "ml-pls",
+    "license": "MIT"
    },
    "secondaries": []
   },
@@ -3069,6 +2571,20 @@
      "draws": "deterministic",
      "note": "ikpls 6.3.0, NIPALS solver, one or several responses, scale_X and scale_Y free. Measured by benchmarks/cross_binding/model_references (atol 1e-12, rtol 1e-10).",
      "version": "6.3.0"
+    },
+    {
+     "id": "js-ml-pls-pls-regression",
+     "language": "JavaScript",
+     "implementation": "ml-pls PLS.train and PLS.predict",
+     "package": "ml-pls",
+     "version": "4.4.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Single-response standardized NIPALS with two components.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
     }
    ]
   },
@@ -3198,7 +2714,7 @@
    },
    "secondaries": [],
    "retired_composed_references": [
-    "NumPy Chun\u2013Keles sparse SIMPLS and class argmax",
+    "NumPy Chun–Keles sparse SIMPLS and class argmax",
     "spls::splsda",
     "spls::spls (select = 'pls2', fit = 'simpls')"
    ]
@@ -3211,7 +2727,7 @@
     "implementation": "R spls::spls with SIMPLS",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "R spls (Chun & Kele\u015f)"
+    "provenance": "R spls (Chun & Keleş)"
    },
    "secondaries": []
   },
@@ -3270,9 +2786,24 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "Nondegenerate time-ordered predictors with one or more continuous targets.",
-    "provenance": "The reference receives f^(n-1-i) as explicit weights. The native fit updates the sufficient statistics in chronological order."
+    "provenance": "The reference receives f^(n-1-i) as explicit weights. The native fit updates the sufficient statistics in chronological order.",
+    "lane": "extended"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "python-scikit-learn-exponential-pls",
+     "language": "Python",
+     "implementation": "scikit-learn PLSRegression",
+     "package": "scikit-learn",
+     "version": "1.9.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Unit forgetting factor and unscaled predictors.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ]
   },
   "models.specialized.recursive": {
    "stochastic": false,
@@ -3291,7 +2822,7 @@
      "note": "Partial-output check on a parameter setting that reduces the method to a plain published call; it gives no verdict on the method itself. 4 cells on latent-reflectance 40 x 120 and common.spectra 35 x 20, full and 25-row windows: maximum absolute 6.57e-14, maximum budget ratio 0.00133. benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference"
     }
    ],
-   "no_reference": "No published implementation verified. Searched scikit-learn PLSRegression, R pls::plsr and the literature on Qin\u2019s recursive PLS. Batch calls compare the fit on a presliced final window without exercising the ordered update schedule.",
+   "no_reference": "No published implementation verified. Searched scikit-learn PLSRegression, R pls::plsr and the literature on Qin’s recursive PLS. Batch calls compare the fit on a presliced final window without exercising the ordered update schedule.",
    "retired_composed_references": [
     "R pls::plsr (method=simpls)",
     "pls::plsr",
@@ -3540,7 +3071,7 @@
     "implementation": "authors' airPLS.m (Zhang, Chen and Liang)",
     "basis": "authors-code",
     "draws": "deterministic",
-    "provenance": "airPLS.m (zhimin zhang, 2011-03-30, github.com/zmzhang/airPLS) under GNU Octave 10.3.0: order 2, itermax = max_iter + 1, wep = edge_fraction, p = edge_weight, tol 0.001 fixed. At lambda 4000 the native recurrence uses (lambda D\u1d40D z) / w at positive weights. At lambda 4000, rounding the residual at a heavily weighted channel changes later weights. On 15 late rows native follows the 80-digit replay within 4.825e-09. Octave differs by 0.117 to 2.08 on 14 normal-tall rows and by 2.98e-12 on heavy-square row 5. The 15 late native results meet the conditioning budget against the high-precision control. With both edge parameters zero, native and the control refuse nine singular rows. Octave accepts four of those rows. The authors_m preset uses direct subtraction and accepts a solve on positive Cholesky pivots. It agrees on smooth spectra at lambda 10 and 100. At lambda 4000, subtraction and near-zero pivots are rounding-sensitive. Compare the stable paper solution against the precision control."
+    "provenance": "airPLS.m (zhimin zhang, 2011-03-30, github.com/zmzhang/airPLS) under GNU Octave 10.3.0: order 2, itermax = max_iter + 1, wep = edge_fraction, p = edge_weight, tol 0.001 fixed. At lambda 4000 the native recurrence uses (lambda DᵀD z) / w at positive weights. At lambda 4000, rounding the residual at a heavily weighted channel changes later weights. On 15 late rows native follows the 80-digit replay within 4.825e-09. Octave differs by 0.117 to 2.08 on 14 normal-tall rows and by 2.98e-12 on heavy-square row 5. The 15 late native results meet the conditioning budget against the high-precision control. With both edge parameters zero, native and the control refuse nine singular rows. Octave accepts four of those rows. The authors_m preset uses direct subtraction and accepts a solve on positive Cholesky pivots. It agrees on smooth spectra at lambda 10 and 100. At lambda 4000, subtraction and near-zero pivots are rounding-sensitive. Compare the stable paper solution against the precision control."
    },
    "secondaries": [
     {
@@ -3633,8 +3164,8 @@
     "version": "1.2.1",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Frozen Gaussian (8 \u00d7 48), Laplace (11 \u00d7 63), and uniform (15 \u00d7 96) fixtures, endpoint parabola enabled, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, penalties (0.15, 0.5, 0.5), 30 fixed updates (max_iter=29, tol=0).",
-    "provenance": "Laplace meets the strict elementwise budget. Gaussian passes the declared conditioning budget using the peak measured \u03ba\u2082 over the stock normal-equation solves, capped at a relative allowance of 1e-6. Uniform (\u03ba\u2082 6.12e13) differs by 1.32e-3 and fails: the capped tolerance is 2.72e-5. The 50- and 80-digit controls agree after rounding to binary64, and native banded QR meets the strict budget against that control on all three fixtures."
+    "domain": "Frozen Gaussian (8 × 48), Laplace (11 × 63), and uniform (15 × 96) fixtures, endpoint parabola enabled, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, penalties (0.15, 0.5, 0.5), 30 fixed updates (max_iter=29, tol=0).",
+    "provenance": "Laplace meets the strict elementwise budget. Gaussian passes the declared conditioning budget using the peak measured κ₂ over the stock normal-equation solves, capped at a relative allowance of 1e-6. Uniform (κ₂ 6.12e13) differs by 1.32e-3 and fails: the capped tolerance is 2.72e-5. The 50- and 80-digit controls agree after rounding to binary64, and native banded QR meets the strict budget against that control on all three fixtures."
    },
    "conditioning": {
     "system": "beads-reference-normal"
@@ -3665,6 +3196,59 @@
      "status": "equivalent",
      "draws": "deterministic",
      "note": "Measured by benchmarks/cross_binding/published_references (atol 1e-12, rtol 1e-10). pybaselines 1.2.1, poly_order = polyorder 0 to 3 on pls-normal-tall-v1, pls-reflectance-wide-v1 and pcr-heavy-square-v1: max abs difference 1.2e-14 (worst budget ratio 0.001)."
+    },
+    {
+     "id": "js-ml-matrix-detrend",
+     "language": "JavaScript",
+     "implementation": "ml-matrix QrDecomposition.solve",
+     "package": "ml-matrix",
+     "version": "6.15.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Linear trend on a uniform grid.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    },
+    {
+     "id": "octave-octave-detrend",
+     "language": "GNU Octave",
+     "implementation": "Octave detrend",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Linear trend on a uniform grid.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-stats-detrend",
+     "language": "R",
+     "implementation": "stats::lm.fit",
+     "package": "stats",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Linear trend on a uniform grid.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "python-numpy-detrend",
+     "language": "Python",
+     "implementation": "numpy polynomial.polynomial.polyfit",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Linear trend on a uniform grid.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
     }
    ]
   },
@@ -3845,7 +3429,34 @@
     "domain": "Unit spacing only. Orders one, two and four on three spectral widths.",
     "provenance": "n=order; axis=1; delta=1. 9/9 portable CLI cells passed exactly. Nonunit physical spacing is checked analytically."
    },
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "octave-octave-derivate",
+     "language": "GNU Octave",
+     "implementation": "Octave diff",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive spectra on a uniform grid, row-wise operation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-base-derivate",
+     "language": "R",
+     "implementation": "base::diff",
+     "package": "base",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive spectra on a uniform grid, row-wise operation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ],
    "retired_composed_references": [
     "numpy.diff",
     "Analytic finite differences at physical spacing"
@@ -3863,7 +3474,21 @@
     "domain": "Both boundary orders on cubic and impulse spectra at three widths.",
     "provenance": "Pass delta, axis=1 and matching edge_order. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.60902e-15 and relative 6.42248e-14."
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "octave-octave-first-derivative",
+     "language": "GNU Octave",
+     "implementation": "Octave gradient",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive spectra on a uniform grid, row-wise operation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ]
   },
   "preprocessing.derivatives.norris_williams": {
    "stochastic": false,
@@ -3907,7 +3532,36 @@
     "basis": "established-package",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "js-ml-savitzky-golay-savitzky-golay",
+     "language": "JavaScript",
+     "implementation": "ml-savitzky-golay savitzkyGolay",
+     "package": "ml-savitzky-golay",
+     "version": "5.0.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Quadratic smoothing, window seven, replicated edges.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    },
+    {
+     "id": "js-ml-savitzky-golay-generalized-savitzky-golay",
+     "language": "JavaScript",
+     "implementation": "ml-savitzky-golay-generalized sgg",
+     "package": "ml-savitzky-golay-generalized",
+     "version": "5.1.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Quadratic smoothing, window seven, polynomial edge fits.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    }
+   ]
   },
   "preprocessing.derivatives.second_derivative": {
    "stochastic": false,
@@ -3935,7 +3589,61 @@
     "basis": "established-package",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "js-ml-pca-flexible-pca",
+     "language": "JavaScript",
+     "implementation": "ml-pca PCA.predict",
+     "package": "ml-pca",
+     "version": "4.1.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Centered SVD, two sign-aligned components.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    },
+    {
+     "id": "octave-octave-flexible-pca",
+     "language": "GNU Octave",
+     "implementation": "Octave center and svd",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Two centered sign-aligned scores.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-stats-flexible-pca",
+     "language": "R",
+     "implementation": "stats::prcomp",
+     "package": "stats",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Two centered sign-aligned scores.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "python-numpy-flexible-pca",
+     "language": "Python",
+     "implementation": "numpy linalg.svd on centered columns",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Two centered sign-aligned scores.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ]
   },
   "preprocessing.feature_selection.flexible_svd": {
    "stochastic": false,
@@ -3949,7 +3657,61 @@
     "domain": "Integer component count below the smaller matrix dimension, separated singular values and a separated largest-magnitude loading in each retained right singular vector. Native sign_orientation=right. Fractional retention uses a native analytic witness.",
     "provenance": "scikit-learn 1.9.1 TruncatedSVD with algorithm=arpack, tol=0 and random_state=20. All three direct signed held-out comparisons pass at atol 1e-12 and rtol 1e-10, with max absolute 1.20e-14 and max relative 8.82e-14."
    },
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "js-ml-matrix-flexible-svd",
+     "language": "JavaScript",
+     "implementation": "ml-matrix SingularValueDecomposition",
+     "package": "ml-matrix",
+     "version": "6.15.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Uncentered leading two right singular directions, sign-aligned scores.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    },
+    {
+     "id": "octave-octave-flexible-svd",
+     "language": "GNU Octave",
+     "implementation": "Octave svd",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Two uncentered sign-aligned scores.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-base-flexible-svd",
+     "language": "R",
+     "implementation": "base::svd",
+     "package": "base",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Two uncentered sign-aligned scores.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "python-numpy-flexible-svd",
+     "language": "Python",
+     "implementation": "numpy linalg.svd",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Two uncentered sign-aligned scores.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ],
    "retired_composed_references": [
     "scipy.linalg.svd",
     "sklearn.decomposition.TruncatedSVD"
@@ -4006,7 +3768,22 @@
     "domain": "Common centered X and univariate y, centered calibration rank above the number of components, and scale=False in both implementations.",
     "provenance": "Direct O-PLS transform on common centered calibration. Raw-scale output after an internal autoscaling fit uses native qualification."
    },
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "js-ml-pls-osc",
+     "language": "JavaScript",
+     "implementation": "ml-pls oplsNipals",
+     "package": "ml-pls",
+     "version": "4.4.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "One supervised orthogonal direction on centered predictors and centered response.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    }
+   ],
    "retired_composed_references": [
     "pyopls.OPLS",
     "sklearn.cross_decomposition.PLSRegression + LinearRegression",
@@ -4022,7 +3799,7 @@
     "version": "7.2.0",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Positive distinct axes in nm, \u00b5m and cm\u207b\u00b9; intensities permuted with the ascending target axis. Density coverage is restricted to direct nm \u2194 \u00b5m unit conversion.",
+    "domain": "Positive distinct axes in nm, µm and cm⁻¹; intensities permuted with the ascending target axis. Density coverage is restricted to direct nm ↔ µm unit conversion.",
     "provenance": "Astropy converts quantities through its spectral equivalency; output columns are sorted with the converted axis."
    },
    "secondaries": [],
@@ -4099,7 +3876,6 @@
    },
    "secondaries": [],
    "retired_composed_references": [
-    "nirs4all.operators.transforms.Resampler",
     "scipy.interpolate.CubicSpline"
    ]
   },
@@ -4165,7 +3941,61 @@
     "basis": "established-package",
     "draws": "deterministic"
    },
-   "secondaries": []
+   "secondaries": [
+    {
+     "id": "js-ml-matrix-row-l2-normalize",
+     "language": "JavaScript",
+     "implementation": "ml-matrix Matrix.norm",
+     "package": "ml-matrix",
+     "version": "6.15.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Frobenius norm of one row at a time.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    },
+    {
+     "id": "octave-octave-row-l2-normalize",
+     "language": "GNU Octave",
+     "implementation": "Octave norm",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive spectra on a uniform grid, row-wise operation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-base-row-l2-normalize",
+     "language": "R",
+     "implementation": "base::norm",
+     "package": "base",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive spectra on a uniform grid, row-wise operation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "python-numpy-row-l2-normalize",
+     "language": "Python",
+     "implementation": "numpy linalg.norm",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive spectra on a uniform grid, row-wise operation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ]
   },
   "preprocessing.scaling.simple_scale": {
    "stochastic": false,
@@ -4201,7 +4031,61 @@
     "domain": "Signed-sum and absolute-sum profiles with finite nonzero denominators above the native area floor.",
     "provenance": "method=sum maps to type=sum; method=abs_sum maps to type=area. 6/6 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 2.08167e-17 and relative 5.95377e-16."
    },
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "js-ml-spectra-processing-area-normalization",
+     "language": "JavaScript",
+     "implementation": "ml-spectra-processing xNormed",
+     "package": "ml-spectra-processing",
+     "version": "14.35.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Normalize each positive spectrum to unit sum.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    },
+    {
+     "id": "octave-octave-area-normalization",
+     "language": "GNU Octave",
+     "implementation": "Octave sum",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive spectra on a uniform grid, row-wise operation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-base-area-normalization",
+     "language": "R",
+     "implementation": "base::rowSums",
+     "package": "base",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive spectra on a uniform grid, row-wise operation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "python-numpy-area-normalization",
+     "language": "Python",
+     "implementation": "numpy sum",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive spectra on a uniform grid, row-wise operation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ],
    "retired_composed_references": [
     "area_normalization_reference(X, *, method, axis)",
     "numpy.abs+numpy.sum",
@@ -4474,6 +4358,46 @@
       "snv-scipy-constant-row"
      ],
      "note": "Maximum absolute 8.88e-16 and relative 9.05e-15 on two varying widths. All seven constant-row channels agree as NaN."
+    },
+    {
+     "id": "js-ml-matrix-snv",
+     "language": "JavaScript",
+     "implementation": "ml-matrix Matrix.center and Matrix.scale",
+     "package": "ml-matrix",
+     "version": "6.15.1",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Sample standard deviation within each row.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": [],
+     "license": "MIT"
+    },
+    {
+     "id": "octave-octave-snv",
+     "language": "GNU Octave",
+     "implementation": "Octave zscore",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Row-wise sample standard deviation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-base-snv",
+     "language": "R",
+     "implementation": "base::scale",
+     "package": "base",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Row-wise sample standard deviation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
     }
    ]
   },
@@ -4573,7 +4497,47 @@
     "domain": "Fractional transmittance. Finite absorbance and fractional output.",
     "provenance": "Direct fit_transform with the documented input_unit and output_unit."
    },
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "octave-octave-from-absorbance",
+     "language": "GNU Octave",
+     "implementation": "Octave power",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive spectra on a uniform grid, row-wise operation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-base-from-absorbance",
+     "language": "R",
+     "implementation": "base::^",
+     "package": "base",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive spectra on a uniform grid, row-wise operation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "python-numpy-from-absorbance",
+     "language": "Python",
+     "implementation": "numpy power",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive spectra on a uniform grid, row-wise operation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ],
    "retired_composed_references": [
     "astropy.units dex to dimensionless"
    ]
@@ -4592,7 +4556,7 @@
    },
    "secondaries": [],
    "retired_composed_references": [
-    "Inverse Kubelka\u2013Munk equation (NumPy)"
+    "Inverse Kubelka–Munk equation (NumPy)"
    ]
   },
   "preprocessing.signal_conversion.kubelka_munk": {
@@ -4609,7 +4573,7 @@
    },
    "secondaries": [],
    "retired_composed_references": [
-    "Kubelka\u2013Munk equation (NumPy)"
+    "Kubelka–Munk equation (NumPy)"
    ]
   },
   "preprocessing.signal_conversion.percent_to_fraction": {
@@ -4633,7 +4597,7 @@
     "basis": "established-package",
     "draws": "deterministic",
     "domain": "Finite spectra and finite positive white-minus-dark spans. One across-track sample per scan line and one line per supplied reference. Both output units and out-of-range clipping are tested.",
-    "provenance": "preset=plantcv; use the unmodified calibrate function with line \u00d7 sample \u00d7 band data. The package averages reference lines and clips to [0,1]. Percent output is a unit conversion. Altair 5.5.0. 9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0)."
+    "provenance": "preset=plantcv; use the unmodified calibrate function with line × sample × band data. The package averages reference lines and clips to [0,1]. Percent output is a unit conversion. Altair 5.5.0. 9/9 portable CLI cells passed exactly (maximum absolute and relative differences 0)."
    },
    "secondaries": [],
    "retired_composed_references": [
@@ -4665,7 +4629,47 @@
     "domain": "Fractional transmittance. Positive input with inactive floor or explicit epsilon=0; active flooring uses native qualification.",
     "provenance": "Direct fit_transform with the documented input_unit and output_unit."
    },
-   "secondaries": [],
+   "secondaries": [
+    {
+     "id": "octave-octave-to-absorbance",
+     "language": "GNU Octave",
+     "implementation": "Octave log10",
+     "package": "Octave",
+     "version": "10.3.0",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive spectra on a uniform grid, row-wise operation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "r-base-to-absorbance",
+     "language": "R",
+     "implementation": "base::log10",
+     "package": "base",
+     "version": "4.3.3",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive spectra on a uniform grid, row-wise operation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    },
+    {
+     "id": "python-numpy-to-absorbance",
+     "language": "Python",
+     "implementation": "numpy log10",
+     "package": "numpy",
+     "version": "2.4.6",
+     "status": "equivalent-on-domain",
+     "draws": "deterministic",
+     "domain": "Positive spectra on a uniform grid, row-wise operation.",
+     "lane": "extended",
+     "evidence": "campaign",
+     "match": []
+    }
+   ],
    "retired_composed_references": [
     "astropy.units dimensionless to dex",
     "astropy.units dimensionless to dex (epsilon floor)"
@@ -4722,7 +4726,7 @@
     "version": "0.9.0",
     "basis": "established-package",
     "draws": "deterministic",
-    "domain": "Paired standards, odd window_size, no ridge, fit_intercept=True, full local rank. specProc win=(window_size\u22121)/2, ncomp=window_size, alpha=0.",
+    "domain": "Paired standards, odd window_size, no ridge, fit_intercept=True, full local rank. specProc win=(window_size−1)/2, ncomp=window_size, alpha=0.",
     "provenance": "R 4.3.3, direct package fit and S3 predict on held-out source rows."
    },
    "secondaries": [],
@@ -4877,7 +4881,7 @@
     "domain": "preset=mdatools, one response, explicit CV folds and interval bounds. Map the component cap, component_selection, max_steps and full_path to the package options.",
     "provenance": "Use preset=mdatools. 64 cases pass, including Wold and early-stop profiles, maximum absolute 5.87e-15 and relative 9.06e-14.",
     "match": [
-     "mdatools \u00b7 bipls"
+     "mdatools · bipls"
     ]
    },
    "secondaries": [],
@@ -4921,22 +4925,6 @@
    },
    "secondaries": [
     {
-     "id": "r-enpls-cars",
-     "language": "R",
-     "implementation": "enpls 6.1.1 enpls.fs",
-     "match": [
-      "enpls \u00b7 cars",
-      "enpls 6.1.1 enpls.fs"
-     ],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "divergence": "enpls.fs ranks variables from Monte Carlo ensemble importance and has no CARS removal path.",
-     "draws": "injection-required",
-     "register_ids": [
-      "cars-enpls-ensemble-importance"
-     ]
-    },
-    {
      "id": "r-carsalgo-fit",
      "language": "R",
      "implementation": "carsAlgo 0.5.0 fit.CARSAlgorithm",
@@ -4946,7 +4934,7 @@
      ],
      "evidence": "registry",
      "status": "equivalent-on-domain",
-     "divergence": "At iteration t, starting at zero, the budget is ceil((p / 4) \u00d7 exp(\u2212t / 2)); stop when it is below two or no run succeeds. Each iteration runs N calibrations of size min(n, max(10, floor(0.8 n))). Fit centered, unscaled kernel PLS with components capped by min(n_cal \u2212 1, active width, max_components). Sample distinct variables proportionally to absolute coefficients (uniform fallback for all-zero or nonfinite weights). Repeated fold labels are randomly permuted with at most floor(n/2) folds, reseeded per iteration and run. Skip unusable folds and pool squared errors over scored rows. The first minimum-RMSECV subset advances the path and the first global minimum is sorted for output.",
+     "divergence": "At iteration t, starting at zero, the budget is ceil((p / 4) × exp(−t / 2)); stop when it is below two or no run succeeds. Each iteration runs N calibrations of size min(n, max(10, floor(0.8 n))). Fit centered, unscaled kernel PLS with components capped by min(n_cal − 1, active width, max_components). Sample distinct variables proportionally to absolute coefficients (uniform fallback for all-zero or nonfinite weights). Repeated fold labels are randomly permuted with at most floor(n/2) folds, reseeded per iteration and run. Skip unusable folds and pool squared errors over scored rows. The first minimum-RMSECV subset advances the path and the first global minimum is sorted for output.",
      "draws": "injection-required",
      "register_ids": [
       "cars-carsalgo-path",
@@ -4969,7 +4957,7 @@
      ],
      "evidence": "registry",
      "status": "equivalent-on-domain",
-     "divergence": "Draw independent integer run seeds in [0, 1000000]. Each run samples floor(n \u00d7 fit_samples_ratio) distinct rows per step, assigns inactive wavelengths zero PLS coefficient weight, and truncates an exponentially decaying budget to an integer, floored at top_k. Draw a top_k weighted base without replacement, add the rest of the budget with replacement, and deduplicate. Stop the run when it reaches top_k. Select the first smallest CV MSE among final per-run supports. Feature importance is the fraction of these supports that contain each variable.",
+     "divergence": "Draw independent integer run seeds in [0, 1000000]. Each run samples floor(n × fit_samples_ratio) distinct rows per step, assigns inactive wavelengths zero PLS coefficient weight, and truncates an exponentially decaying budget to an integer, floored at top_k. Draw a top_k weighted base without replacement, add the rest of the budget with replacement, and deduplicate. Stop the run when it reaches top_k. Select the first smallest CV MSE among final per-run supports. Feature importance is the fraction of these supports that contain each variable.",
      "draws": "injection-required",
      "register_ids": [
       "auswahl-cars-procedure"
@@ -4991,23 +4979,7 @@
   "selection.emcuve": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "r-plsvarsel-mcuve-stage",
-     "language": "R",
-     "implementation": "plsVarSel::mcuve_pls",
-     "version": "0.10.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "shared-draws",
-     "divergence": "The package runs a single MCUVE stage with unit-range noise, per-subset LOO component selection, a strict max(abs(noise reliability)) cutoff and a top-component fallback.",
-     "note": "The controlled one-member LOO check aligns A=1, recorded rows and noise, noise_scale=1 and threshold_mode=max_abs, with no cutoff ties or fallback. Real score and cutoff differences are within tolerance and selected indices agree in that case.",
-     "register_ids": [
-      "emcuve-plsvarsel-stage-policy"
-     ]
-    }
-   ],
+   "secondaries": [],
    "selection_outputs": [
     "selected_set",
     "scores"
@@ -5051,7 +5023,7 @@
      "language": "R",
      "implementation": "plsVarSel 0.10.0 ga_pls (genalg 0.2.1)",
      "match": [
-      "plsVarSel \u00b7 ga",
+      "plsVarSel · ga",
       "plsVarSel 0.10.0 ga_pls (genalg 0.2.1)"
      ],
      "evidence": "registry",
@@ -5160,7 +5132,7 @@
      ],
      "evidence": "campaign",
      "status": "equivalent-on-domain",
-     "divergence": "Run the auswahl Gaussian chain over the p \u2212 window_size + 1 window starts. Fit on the sorted union, score each explored start by the sum of absolute PLS coefficients inside its window, use fixed-component mean fold MSE and draw a uniform only for a worse proposal. Persist the component cap as in RandomFrog. Greedily pick the first highest visit count, then suppress all starts whose windows overlap it. Return the union in input order.",
+     "divergence": "Run the auswahl Gaussian chain over the p − window_size + 1 window starts. Fit on the sorted union, score each explored start by the sum of absolute PLS coefficients inside its window, use fixed-component mean fold MSE and draw a uniform only for a worse proposal. Persist the component cap as in RandomFrog. Greedily pick the first highest visit count, then suppress all starts whose windows overlap it. Return the union in input order.",
      "draws": "injection-required",
      "register_ids": [
       "auswahl-intervalrandomfrog-procedure",
@@ -5243,7 +5215,7 @@
      ],
      "evidence": "registry",
      "status": "equivalent-on-domain",
-     "divergence": "Draw the initial support without replacement. Round the Gaussian subset size with ties to even and clip it to the original component count and feature count. An unchanged size counts a visit without fitting or drawing an acceptance uniform. Expansion draws from the complement and sorts the union. Rank by absolute PLS coefficient and persist the component cap reduced by each fit and scored support. Accept a candidate with no greater mean fold MSE or with probability acceptance_factor \u00d7 current MSE / proposed MSE. Return top_k by visit count in input-column order.",
+     "divergence": "Draw the initial support without replacement. Round the Gaussian subset size with ties to even and clip it to the original component count and feature count. An unchanged size counts a visit without fitting or drawing an acceptance uniform. Expansion draws from the complement and sorts the union. Rank by absolute PLS coefficient and persist the component cap reduced by each fit and scored support. Accept a candidate with no greater mean fold MSE or with probability acceptance_factor × current MSE / proposed MSE. Return top_k by visit count in input-column order.",
      "draws": "injection-required",
      "register_ids": [
       "auswahl-randomfrog-procedure",
@@ -5320,7 +5292,7 @@
     "implementation": "plsVarSel 0.10.0 shaving",
     "basis": "established-package",
     "draws": "injection-required",
-    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, S\u00e6b\u00f8) on pls 2.8-5, R 4.3.3: shaving, its random cross-validation segments (base::sample) recorded and injected"
+    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: shaving, its random cross-validation segments (base::sample) recorded and injected"
    },
    "secondaries": [],
    "selection_outputs": [
@@ -5363,22 +5335,6 @@
     "domain": "Unmodified two-output gui_spa spa.m routine. The tested regimes use leave-one-out with no scaling or an explicit held-out fold with autoscaling, with the authors' elimination stage."
    },
    "secondaries": [
-    {
-     "id": "r-plsvarsel-spa",
-     "language": "R",
-     "implementation": "plsVarSel 0.10.0 spa_pls",
-     "match": [
-      "plsVarSel \u00b7 spa",
-      "plsVarSel::spa_pls"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The package correctly cites Li et al. 2010 and describes sub-window permutation analysis. Its spa_pls identifier shares the acronym used for successive projections but uses Monte Carlo sub-sampling and paired Wilcoxon tests.",
-     "draws": "deterministic",
-     "register_ids": [
-      "spa-plsvarsel-swp-name"
-     ]
-    },
     {
      "id": "python-auswahl-spa",
      "language": "Python",
@@ -5430,7 +5386,7 @@
     "optimal_step"
    ],
    "retired_composed_references": [
-    "plsVarSel \u00b7 st",
+    "plsVarSel · st",
     "plsVarSel::stpls",
     "plsVarSel::st_pls",
     "pls::simpls.fit (_StThresholdPlsReference)"
@@ -5447,23 +5403,7 @@
     "provenance": "libPLS 1.95 mcuvepls in GNU Octave 10.3.0, with recorded randperm draws. Absolute-RI top-k support is defined by the native estimator",
     "domain": "Two numeric single-response designs with center or autoscaling pretreatment. Package RI, coefficient means and SDs, and signed SortedVariable ranking are compared."
    },
-   "secondaries": [
-    {
-     "id": "r-plsvarsel-stability",
-     "language": "R",
-     "implementation": "plsVarSel \u00b7 stability",
-     "match": [
-      "plsVarSel \u00b7 stability"
-     ],
-     "evidence": "campaign",
-     "status": "known-divergence",
-     "divergence": "The package cites Centner UVE and appends artificial unit-range noise, then thresholds real reliabilities by noise reliability.",
-     "draws": "injection-required",
-     "register_ids": [
-      "stability-plsvarsel-centner-uve"
-     ]
-    }
-   ],
+   "secondaries": [],
    "selection_outputs": [
     "ordered_ranking",
     "scores"
@@ -5485,22 +5425,7 @@
     "domain": "Regression only. Known divergence from the Li default. Stock replay uses preset=plsvarsel with permutation_rule=cumulative_prefixes.",
     "provenance": "Use preset=plsvarsel. CRAN plsVarSel 0.10.0 with pls 2.8-5. Record sample() in stock spa_pls and compare support in package order, p-values, component choices and error traces."
    },
-   "secondaries": [
-    {
-     "id": "octave-libpls-swpa-plslda",
-     "language": "GNU Octave",
-     "implementation": "libPLS::spa.m",
-     "version": "1.95",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "divergence": "The authors' libPLS implementation uses PLS-LDA classification error, while selection.swpa_pls fits numeric PLS1 regression.",
-     "register_ids": [
-      "swpa-libpls-classification"
-     ]
-    }
-   ],
+   "secondaries": [],
    "selection_outputs": [
     "selected_set",
     "scores"
@@ -5524,7 +5449,7 @@
     "optimal_step"
    ],
    "retired_composed_references": [
-    "plsVarSel \u00b7 t2",
+    "plsVarSel · t2",
     "pls::simpls.fit (_T2WeightPlsReference)"
    ]
   },
@@ -5564,7 +5489,7 @@
     "scores"
    ],
    "retired_composed_references": [
-    "plsVarSel \u00b7 variable_select",
+    "plsVarSel · variable_select",
     "plsVarSel 0.10.0 RC / SR / VIP",
     "pls::kernelpls.fit (_VipKernelRankReference)",
     "pls::simpls.fit (_PlsCoefRankReference)",
@@ -5617,7 +5542,7 @@
      ],
      "evidence": "registry",
      "status": "equivalent-on-domain",
-     "divergence": "Initialize each feature\u2019s mask with floor(n_submodels / 2) ones and independently permute each column. Score nonempty masks by mean fold PLS MSE and rank empty masks last. Take floor(ratio \u00d7 n_submodels) elite masks clamped to [2, n_submodels]. Truncate n_submodels times their feature frequencies. Retain the previous frequencies when elite mean MSE is NumPy-isclose to the previous mean (1e-8 + 1e-5 \u00d7 |current|), or when too few features remain. Stop at max_iter or convergence and return top_k by the retained frequencies.",
+     "divergence": "Initialize each feature’s mask with floor(n_submodels / 2) ones and independently permute each column. Score nonempty masks by mean fold PLS MSE and rank empty masks last. Take floor(ratio × n_submodels) elite masks clamped to [2, n_submodels]. Truncate n_submodels times their feature frequencies. Retain the previous frequencies when elite mean MSE is NumPy-isclose to the previous mean (1e-8 + 1e-5 × |current|), or when too few features remain. Stop at max_iter or convergence and return top_k by the retained frequencies.",
      "draws": "injection-required",
      "register_ids": [
       "auswahl-vissa-procedure",
@@ -5655,7 +5580,7 @@
     "scores"
    ],
    "retired_composed_references": [
-    "plsVarSel \u00b7 wvc",
+    "plsVarSel · wvc",
     "plsVarSel::WVC_pls",
     "pls::oscorespls.fit (_WvcScoresPlsReference)"
    ]
@@ -5668,7 +5593,7 @@
     "implementation": "plsVarSel 0.10.0 WVC_pls(threshold)",
     "basis": "established-package",
     "draws": "deterministic",
-    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, S\u00e6b\u00f8) on pls 2.8-5, R 4.3.3: WVC_pls with a threshold, applied to the weights before deflation"
+    "provenance": "R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: WVC_pls with a threshold, applied to the weights before deflation"
    },
    "secondaries": [],
    "selection_outputs": [
@@ -5679,24 +5604,7 @@
   "splitters.binned_strat_group_kfold": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-binnedstratifiedgroupkfold",
-     "language": "Python",
-     "implementation": "nirs4all.operators.splitters.splitters.BinnedStratifiedGroupKFold",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK delegates discretized row labels and group identities to scikit-learn StratifiedGroupKFold.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-splitters-binned-strat-group-kfold"
-     ]
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "splitters.kbins_stratified": {
@@ -5736,24 +5644,7 @@
   "splitters.kmeans": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-kmeanssplitter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.splitters.splitters.KMeansSplitter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK marks each representative as used before choosing the next one and uses multiple KMeans initializations.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-splitters-kmeans"
-     ]
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified. The qualified scikit-learn Lloyd profile covers clustering with matched initial centers. The complete representative-selection splitter has no published implementation verified."
   },
   "splitters.split_splitter": {
@@ -5771,22 +5662,6 @@
     "domain": "At least one varying column and no ambiguous distance ties, with test count ceil(n/r) for the corresponding integer r."
    },
    "secondaries": [
-    {
-     "id": "python-nirs4all-splitsplitter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.splitters.splitters.SPlitSplitter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK accepts only the reciprocal of an integer r and selects ceil(n/r) rows.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-splitters-split-splitter"
-     ]
-    },
     {
      "id": "r-twinning-integer-ratio-unmatched-size",
      "language": "R",
@@ -5813,73 +5688,29 @@
     "basis": "published-source",
     "draws": "deterministic",
     "domain": "At least three calibration rows, positive maxima in the X and Y distance matrices, and unique farthest-pair and maximin choices.",
-    "provenance": "Pinned IOS source under stock GNU Octave 10.3.0. Pass Ncal=n\u2212ceil(n\u00d7test_size). Convert returned indices from one- to zero-based."
+    "provenance": "Pinned IOS source under stock GNU Octave 10.3.0. Pass Ncal=n−ceil(n×test_size). Convert returned indices from one- to zero-based."
    },
    "secondaries": [],
    "retired_composed_references": [
-    "SciPy cdist with independent greedy maximin allocation",
-    "nirs4all.operators.splitters.splitters.SPXYSplitter"
+    "SciPy cdist with independent greedy maximin allocation"
    ]
   },
   "splitters.spxy_fold": {
    "stochastic": false,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-spxyfold",
-     "language": "Python",
-     "implementation": "nirs4all.operators.splitters.splitters.SPXYFold",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "deterministic",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "splitters.spxy_g_fold": {
    "stochastic": false,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-spxygfold",
-     "language": "Python",
-     "implementation": "nirs4all.operators.splitters.splitters.SPXYGFold",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "unqualified",
-     "draws": "deterministic",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "implementation_kind": "internal-sdk"
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "splitters.systematic_circular": {
    "stochastic": true,
    "primary": null,
-   "secondaries": [
-    {
-     "id": "python-nirs4all-systematiccircularsplitter",
-     "language": "Python",
-     "implementation": "nirs4all.operators.splitters.splitters.SystematicCircularSplitter",
-     "version": "1.7.0",
-     "match": [],
-     "evidence": "registry",
-     "status": "known-divergence",
-     "draws": "injection-required",
-     "note": "Legacy-removal gate. Source reviewed at nirs4all 9fd5f8e3db56fb59fb5b7fba4310c39e0d4395f2.",
-     "divergence": "The SDK uses random.Random.randint with an inclusive upper bound and NumPy argsort without a stable sort requirement.",
-     "implementation_kind": "internal-sdk",
-     "register_ids": [
-      "sdk-splitters-systematic-circular"
-     ]
-    }
-   ],
+   "secondaries": [],
    "no_reference": "No published implementation verified."
   },
   "utilities.finite_column_quantiles": {
@@ -5942,7 +5773,7 @@
    },
    "secondaries": [],
    "retired_composed_references": [
-    "NumPy SVD and Jackson\u2013Mudholkar normal quantile"
+    "NumPy SVD and Jackson–Mudholkar normal quantile"
    ]
   },
   "utilities.ragged_summary": {

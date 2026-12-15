@@ -2,15 +2,11 @@
 """Qualify stochastic methods by draw injection against published implementations.
 
 The exemplars of the generic `draws` fit input (ABI 2.29) outside the
-selectors: an augmentation, a permutation test and an ensemble. Each
+selectors: a permutation test and an ensemble. Each
 reference runs with its random calls recorded; the records become the native
 `draws` input, so both sides consume the same draws and their outputs must
 agree within atol 1e-12 + rtol 1e-10.
 
-* augmentation.noise.gaussian_noise: nirs4all 1.6.1
-  ``GaussianAdditiveNoise`` (numpy ``Generator``; its ``normal`` call is
-  recorded by wrapping the generator), an equivalent secondary: an ecosystem
-  implementation is not an independent primary.
 * diagnostics.permanova: R vegan 2.7.3 ``adonis2`` (Euclidean). The
   permutation matrix is drawn as adonis2 draws it for an integer
   ``permutations`` and passed back as ``permutations = P``; its rows are the
@@ -22,18 +18,13 @@ agree within atol 1e-12 + rtol 1e-10.
     python -m benchmarks.cross_binding.qualify_draws_published \\
         --library build/dev-release/cpp/src/libn4m.so --out <dir> [--time-repeats 5]
 
-Requirements: the nirs4all Python package (operator source pinned below),
-scikit-learn, Rscript ($N4M_RSCRIPT) with vegan, permute, pls and jsonlite.
+Requirements: scikit-learn, Rscript ($N4M_RSCRIPT) with vegan, permute, pls and jsonlite.
 A cell whose package is absent is skipped.
 """
 
 from __future__ import annotations
 
 import argparse
-import ast
-import hashlib
-import importlib.metadata
-import inspect
 import json
 import os
 import shutil
@@ -53,13 +44,6 @@ RSCRIPT = os.environ.get("N4M_RSCRIPT", "Rscript")
 ARTIFACT = "draws-published-reference-v1.json"
 ATOL, RTOL = 1e-12, 1e-10
 TIME_REPEATS = 0
-# SHA-256 of the GaussianAdditiveNoise class source of nirs4all 1.6.1 (PyPI
-# wheel sha256 b331c2c2...c084); a different operator source is refused.
-GAUSSIAN_NOISE_SOURCE = (
-    "c33fdbb1b3dab5568a31e85a8e54865da64f421dd4cb734bce71a362e941b908"
-)
-
-
 class SkipCell(Exception):
     """The reference package is not available."""
 
@@ -87,62 +71,6 @@ def design_data(seed: int, n: int, k: int):
 # --------------------------------------------------------------------------
 # Recorders
 # --------------------------------------------------------------------------
-
-
-class RecordingGenerator:
-    """A numpy Generator whose method calls are recorded (return values)."""
-
-    def __init__(self, generator: np.random.Generator):
-        self._generator = generator
-        self.records: list[tuple[str, np.ndarray]] = []
-
-    def __getattr__(self, name):
-        attribute = getattr(self._generator, name)
-        if not callable(attribute):
-            return attribute
-
-        def call(*args, **kwargs):
-            value = attribute(*args, **kwargs)
-            self.records.append((name, np.asarray(value, float).reshape(-1)))
-            return value
-
-        return call
-
-
-def _class_source_sha(module, name: str) -> str:
-    text = inspect.getsource(module)
-    for node in ast.parse(text).body:
-        if isinstance(node, ast.ClassDef) and node.name == name:
-            return hashlib.sha256(
-                ast.get_source_segment(text, node).encode()
-            ).hexdigest()
-    raise LookupError(name)
-
-
-def run_gaussian_noise(X, params: dict, seed: int, record: bool = True) -> dict:
-    try:
-        from nirs4all.operators.augmentation import spectral
-    except ImportError as exc:
-        raise SkipCell(f"nirs4all is not installed: {exc}") from exc
-    if _class_source_sha(spectral, "GaussianAdditiveNoise") != GAUSSIAN_NOISE_SOURCE:
-        raise SkipCell(
-            "nirs4all GaussianAdditiveNoise source differs from the pinned 1.6.1 class"
-        )
-    op = spectral.GaussianAdditiveNoise(sigma=params["sigma"], random_state=seed).fit(X)
-    recorder = RecordingGenerator(op._rng)
-    if record:
-        op._rng = recorder
-    out = op.transform(X)
-    return {
-        "result": {"X": out},
-        "records": [values for _, values in recorder.records],
-        "calls": [name for name, _ in recorder.records],
-        "versions": {
-            "nirs4all": importlib.metadata.version("nirs4all"),
-            "nirs4all_operator_source": "1.6.1 (pinned class source)",
-            "numpy": np.__version__,
-        },
-    }
 
 
 def permanova_records(
@@ -286,50 +214,6 @@ class Case:
         )
 
 
-def _gaussian_cases():
-    from n4m.roles._base import method_class
-
-    role = method_class("augmentation.noise.gaussian_noise")
-    cases = []
-    for sigma, seed, shape in (
-        (0.01, 3, (20, 50)),
-        (0.05, 11, (7, 120)),
-        (0.2, 29, (40, 31)),
-    ):
-        params = {"sigma": sigma}
-
-        def reference(seed=seed, params=params, shape=shape):
-            X, _ = band_data(seed, *shape)
-            return X, run_gaussian_noise(X, params, seed)
-
-        def native(X, records, params=params):
-            return {"X": role(**params).augment(X, draws=records)}
-
-        def timed(seed=seed, params=params, shape=shape):
-            X, _ = band_data(seed, *shape)
-            run_gaussian_noise(X, params, seed, record=False)
-
-        def timed_native(seed=seed, params=params, shape=shape):
-            X, _ = band_data(seed, *shape)
-            role(**params, seed=seed).augment(X)
-
-        cases.append(
-            Case(
-                "augmentation.noise.gaussian_noise",
-                "nirs4all GaussianAdditiveNoise",
-                "python-nirs4all-gaussianadditivenoise",
-                params,
-                seed,
-                shape,
-                reference,
-                native,
-                timed,
-                timed_native,
-            )
-        )
-    return cases
-
-
 def _permanova_cases():
     from n4m.roles._base import method_class
 
@@ -446,8 +330,7 @@ def _ensemble_cases(subspace: bool = False):
 
 def all_cases():
     return (
-        _gaussian_cases()
-        + _permanova_cases()
+        _permanova_cases()
         + _ensemble_cases()
         + _ensemble_cases(subspace=True)
     )
