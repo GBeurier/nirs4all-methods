@@ -735,7 +735,7 @@ def test_norris_williams_scipy(
         averaged = uniform_filter1d(expected, size=segment, axis=1, mode="nearest")
         expected = convolve1d(averaged, weights, axis=1, mode="nearest")
     model = roles.NorrisWilliams(
-        preset="nirs4all_0_9_1",
+        formulation="smooth_then_difference",
         segment=segment, gap=gap, derivative_order=derivative_order, delta=delta
     )
     check(

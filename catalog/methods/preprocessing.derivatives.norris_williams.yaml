@@ -93,10 +93,6 @@ estimator:
       reference: "prospectr 0.2.8 gapDer"
       fixed: "[formulation=separated_segments]"
       defaults: "[]"
-    - id: "nirs4all_0_9_1"
-      reference: "nirs4all 0.9.1 NorrisWilliams (norris_williams_v1 fixture)"
-      fixed: "[formulation=smooth_then_difference]"
-      defaults: "[]"
 fq_name: "n4m.transform.smoothing.norris_williams"
 leaf: "norris_williams"
 legacy_ids:

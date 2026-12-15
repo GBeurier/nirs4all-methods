@@ -289,7 +289,7 @@ WASM limits and the distinction between paired timings and absolute clocks.
   one-sided differences at the edges (Yang et al., 2019). It requires at
   least `2 * gap` channels. The `chemotools` and `prospectr` presets reproduce
   the former reference profiles bit for bit. The direct C transform and
-  `preset="nirs4all_0_9_1"` follow the nirs4all 0.9.1 fixture.
+  `formulation="smooth_then_difference"` replicate the edge samples.
   N4ME states must now declare the formulation. Older packets are refused
   to prevent a silent change of derivative on replay.
 

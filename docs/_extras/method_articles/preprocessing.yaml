@@ -558,7 +558,6 @@ preprocessing.derivatives.norris_williams:
     preset: >-
       `preset="chemotools"` sets `formulation=fused_gap_stencil` (chemotools c7a5309).
       `preset="prospectr"` sets `formulation=separated_segments` (prospectr 0.2.8).
-      `preset="nirs4all_0_9_1"` sets `formulation=smooth_then_difference` (nirs4all 0.9.1).
     delta: Spacing between adjacent spectral channels in axis units.
     derivative_order: First or second derivative.
     segment: Odd number of channels in the moving mean.

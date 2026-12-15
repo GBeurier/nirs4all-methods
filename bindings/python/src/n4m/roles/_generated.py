@@ -5783,7 +5783,6 @@ class NorrisWilliams(NativeTransformer):
             "none",
             "chemotools",
             "prospectr",
-            "nirs4all_0_9_1",
         ),
     }
 

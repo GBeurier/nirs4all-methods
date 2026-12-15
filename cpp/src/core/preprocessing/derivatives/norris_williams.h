@@ -3,7 +3,7 @@
  * Internal C engine for the NorrisWilliams operator. Public C ABI lives
  * in n4m.h (§10, Phase 4).
  *
- * Direct C API algorithm (nirs4all 0.9.1 NorrisWilliams):
+ * Direct C API algorithm (smooth_then_difference):
  *
  *   for _ in range(derivative_order):
  *       X = segment_smooth(X, segment)         # centred moving average

@@ -941,7 +941,7 @@ TRANSFORMER_PARAMS = {
 # cow.m refuses a segment longer than the spectrum (default interval_size 32).
 CLASS_PARAMS = {
     "CorrelationOptimizedWarping": {"interval_size": 5, "max_shift": 2},
-    "NorrisWilliams": {"preset": "nirs4all_0_9_1"},
+    "NorrisWilliams": {"formulation": "smooth_then_difference"},
 }
 
 

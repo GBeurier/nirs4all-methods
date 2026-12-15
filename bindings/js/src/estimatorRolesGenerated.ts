@@ -6287,7 +6287,7 @@ export interface NorrisWilliamsParams {
     /** Default "centered_gap". */
     formulation?: "smooth_then_difference" | "fused_gap_stencil" | "separated_segments" | "centered_gap";
     /** Default "none". */
-    preset?: "none" | "chemotools" | "prospectr" | "nirs4all_0_9_1";
+    preset?: "none" | "chemotools" | "prospectr";
 }
 
 /** Native `preprocessing.derivatives.norris_williams` (transformer). */

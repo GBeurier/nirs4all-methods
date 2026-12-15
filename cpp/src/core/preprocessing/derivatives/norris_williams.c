@@ -1,9 +1,7 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later */
 /*
- * NorrisWilliams formulations. The direct C API reproduces nirs4all 0.9.1
- * and uses edge replication (clamp to the
- * first / last sample) on both the smoothing and the gap-difference passes,
- * matching `np.pad(..., mode="edge")` used by the Python reference.
+ * The direct C API replicates the edge samples on both the smoothing
+ * and gap-difference passes.
  */
 
 #include "norris_williams.h"

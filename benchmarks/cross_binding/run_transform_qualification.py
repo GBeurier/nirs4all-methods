@@ -1833,7 +1833,7 @@ def spectral_profiles() -> list[TransformProfile]:
                 "scipy.ndimage.uniform_filter1d+scipy.ndimage.convolve1d",
                 params,
                 "n4m.roles.NorrisWilliams",
-                {**params, "preset": "nirs4all_0_9_1"},
+                {**params, "formulation": "smooth_then_difference"},
                 scipy_version,
                 f"segment-{segment}",
             )
