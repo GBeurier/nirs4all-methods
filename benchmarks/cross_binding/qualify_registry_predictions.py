@@ -427,7 +427,7 @@ def transfer_and_specialized_cases():
         for short, target, half_width in (("ds", shifted, None), ("pds", paired, 2)):
 
             def standardize(x=x, query=query, target=target, half_width=half_width):
-                oracle = _PdsBaseReference(half_width, through_origin=True)
+                oracle = _PdsBaseReference(half_width)
                 oracle.fit(x, None, X_target=target)
                 return oracle.predict(query)
 
@@ -441,7 +441,7 @@ def transfer_and_specialized_cases():
                 query,
                 None,
                 standardize,
-                "base R through-origin QR",
+                "base R through-origin SVD",
                 "r_base",
                 1e-8,
                 role="transform",

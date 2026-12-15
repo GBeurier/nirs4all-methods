@@ -21,6 +21,12 @@ IMPLEMENTATION = "registry_pls4all"
 REFERENCE = "ref_python_scikit_learn"
 
 
+def reference_backend(method: str) -> str:
+    if method in {"bagging_pls", "random_subspace_pls"}:
+        return "ref_python_scikit_learn_baggingregressor"
+    return REFERENCE
+
+
 def validate(rows: list[dict]) -> list[str]:
     """Fail missing, duplicate, unexpected, incomplete and divergent cells."""
     expected = {
@@ -28,7 +34,7 @@ def validate(rows: list[dict]) -> list[str]:
          get_method(method).cell_params["n_features"], backend, DEFAULT_SEED_BASE,
          1, "dev-release" if backend == IMPLEMENTATION else "blas-omp")
         for method in METHODS
-        for backend in (IMPLEMENTATION, REFERENCE)
+        for backend in (IMPLEMENTATION, reference_backend(method))
     }
     cells = Counter(
         (r["algorithm"], r["n"], r["p"], r["backend"], r["prediction_seed"],
@@ -54,14 +60,15 @@ def validate(rows: list[dict]) -> list[str]:
         except (KeyError, OSError, TypeError, ValueError) as exc:
             errors.append(f"{label}: {exc}")
             continue
-        if row["backend"] == REFERENCE:
+        expected_reference = reference_backend(row["algorithm"])
+        if row["backend"] == expected_reference:
             if row.get("versions", {}).get("reference_version") != "1.4.2":
                 errors.append(f"{label}: expected scikit-learn 1.4.2")
         else:
             error = row.get("reference_parity_rmse_rel")
             tolerance = row.get("reference_parity_tolerance")
             if (row.get("reference_parity_ok") is not True
-                    or row.get("reference_parity_ref") != REFERENCE
+                    or row.get("reference_parity_ref") != expected_reference
                     or error is None or not math.isfinite(error)
                     or tolerance is None or not math.isfinite(tolerance)):
                 errors.append(f"{label}: rmse_rel={error} tol={tolerance}; "
@@ -77,7 +84,7 @@ def main() -> int:
     if errors:
         print("\n".join(errors))
         return 1
-    print(f"PASS: {len(METHODS)} required comparisons against {REFERENCE}")
+    print(f"PASS: {len(METHODS)} required scikit-learn comparisons")
     return 0
 
 

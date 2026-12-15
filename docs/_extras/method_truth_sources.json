@@ -34,7 +34,7 @@
         "quality": "strict",
         "role": "python",
         "tolerance": 1e-10,
-        "version": "1.9.1"
+        "version": "1.4.2"
       }
     },
     "bipls_select": {},
@@ -71,7 +71,7 @@
         "id": "r_base",
         "language": "R",
         "library": "base",
-        "notes": "Base R QR solves the same fixed ridge penalty (1e-6) as this fit route. DS centers all bands and restores the target means, while PDS uses a local band window through the origin.",
+        "notes": "Through-origin ordinary least squares with minimum-norm coefficients.",
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-08,
@@ -269,7 +269,7 @@
         "id": "r_base",
         "language": "R",
         "library": "base",
-        "notes": "Base R QR solves the same fixed ridge penalty (1e-6) as this fit route. DS centers all bands and restores the target means, while PDS uses a local band window through the origin.",
+        "notes": "Through-origin ordinary least squares with minimum-norm coefficients.",
         "quality": "strict",
         "role": "r",
         "tolerance": 1e-08,
@@ -482,7 +482,7 @@
         "quality": "strict",
         "role": "python",
         "tolerance": 1e-10,
-        "version": "1.9.1"
+        "version": "1.4.2"
       }
     },
     "randomization_select": {},

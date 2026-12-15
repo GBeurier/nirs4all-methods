@@ -1913,10 +1913,10 @@ def _missing_aware_nipals_pls4all(ctx, cfg, X, Y, *, n_components, **_):
 
 
 def _sparse_pls_da_pls4all(ctx, cfg, X, Y, *, n_components,
-                            sparsity_lambda, n_classes, **kwargs):
+                            sparsity_lambda, n_classes, classifier="argmax", **kwargs):
     """pls4all sparse PLS-DA wrapper.
 
-    Default path (the only one the registry exercises): Chun & Keles
+    Default path: Chun & Keles
     2010 sparse SIMPLS on dummy-coded class labels with
     `scale_x = TRUE`, `scale_y = FALSE` (matches R `spls::splsda`'s
     pipeline), then argmax → one-hot predictions emitted by the C API.
@@ -1925,6 +1925,14 @@ def _sparse_pls_da_pls4all(ctx, cfg, X, Y, *, n_components,
     `simple_simpls + soft_threshold(weights)` recipe; that opt-in path
     is not exercised by the parity registry.
     """
+    if classifier == "lda":
+        from n4m.roles import SparsePLSDA
+
+        model = SparsePLSDA(n_components=n_components, sparsity_lambda=sparsity_lambda,
+                            classifier=classifier).fit(X, kwargs["y_labels"])
+        labels = np.asarray(model.predict(X), dtype=int).reshape(-1)
+        return _PredictionsOnlyResult(np.eye(n_classes)[labels])
+
     import pls4all
     cfg.algorithm = pls4all.Algorithm.SPARSE_PLS
     cfg.solver = pls4all.Solver.SIMPLS
@@ -4856,7 +4864,7 @@ class _BaggingPlsSklearnReference(ReferenceAdapter):
     """Stock BaggingRegressor with publicly exposed member draws."""
 
     library_name = "scikit-learn BaggingRegressor"
-    library_version = "1.9.1"
+    library_version = "1.4.2"  # env-py-registry-v1
     language = "python"
     notes = "Stock BaggingRegressor with unscaled PLS1 members and matched member draws."
 
@@ -5149,7 +5157,9 @@ class _OnPlsPythonReference(ReferenceAdapter):
     def fit(self, X, Y, **_kwargs):
         if self._estimator is None:
             self._estimator = self._load_estimator()
-        blocks = _split_into_blocks(np.asarray(X, dtype=np.float64), self._n_blocks)
+        # The native fit centers each block. Upstream expects centered inputs.
+        X = np.asarray(X, dtype=np.float64)
+        blocks = _split_into_blocks(X - X.mean(axis=0), self._n_blocks)
         # pred_comp: pairwise components, all = n_joint off-diagonal,
         # 0 on diagonal.
         pc = np.zeros((self._n_blocks, self._n_blocks), dtype=np.int32)
@@ -5762,20 +5772,15 @@ write.table(matrix(preds, ncol=1), file='{pred_path}',
 
 
 class _PdsBaseReference(RAdapter):
-    """Independent base-R augmented QR for the declared DS and PDS fit routes."""
+    """Independent base R least squares for the declared DS and PDS fit routes."""
 
     library_name = "base"
     library_version = "R 4.3.3"
-    notes = ("Base R QR solves the same fixed ridge penalty (1e-6) as this "
-             "fit route. DS centers all bands and restores the target means, "
-             "while PDS uses a local band window through the origin.")
+    notes = "Through-origin ordinary least squares with minimum-norm coefficients."
 
-    def __init__(self, window_half_width: int | None, *, through_origin: bool = False) -> None:
+    def __init__(self, window_half_width: int | None) -> None:
         super().__init__()
         self._w = window_half_width
-        self._through_origin = through_origin
-        if through_origin:
-            self.notes = "Estimator profile: through-origin ordinary least squares on full-rank inputs."
 
     def fit(self, X, Y, *, X_target, **_kwargs):
         self._X = np.asarray(X, dtype=np.float64)
@@ -5793,7 +5798,7 @@ source({json.dumps(driver.as_posix())})
 Xs <- as.matrix(read.csv('{x_path}', header=FALSE))
 Xt <- as.matrix(read.csv('{x_target_path}', header=FALSE))
 Xn <- as.matrix(read.csv('{x_predict_path}', header=FALSE))
-fitted <- fit_calibration_transfer(Xs, Xt, {width}, {"0, center = FALSE" if self._through_origin else "1e-6"})
+fitted <- fit_calibration_transfer(Xs, Xt, {width}, 0, center = FALSE)
 out <- predict_calibration_transfer(fitted, Xn)
 write.table(out, file='{pred_path}', sep=',', row.names=FALSE, col.names=FALSE)
 """
@@ -6326,8 +6331,7 @@ METHODS: list[MethodSpec] = [
             window_half_width=kw["window_half_width"]),
         needs_x_target=True,
         rmse_rel_tol=1e-8,
-        notes=("Base R augmented QR with the native benchmark's fixed 1e-6 ridge "
-               "penalty for each window of source bands and no intercept."),
+        notes="Base R least squares through the origin on each local window.",
     ),
     MethodSpec(
         name="ds",
@@ -6338,8 +6342,7 @@ METHODS: list[MethodSpec] = [
         r_reference=lambda **kw: _PdsBaseReference(window_half_width=None),
         needs_x_target=True,
         rmse_rel_tol=1e-8,
-        notes=("Base R augmented QR on all centered bands with the native "
-               "benchmark's fixed 1e-6 ridge penalty, then restore target means."),
+        notes="Base R minimum-norm least squares through the origin on all bands.",
     ),
     MethodSpec(
         name="mir_pls",
@@ -6369,13 +6372,13 @@ METHODS: list[MethodSpec] = [
         pls4all_fn=_sparse_pls_da_pls4all,
         cell_params={"n_samples": 200, "n_features": 50,
                       "n_components": 4, "sparsity_lambda": 0.05,
-                      "n_classes": 3},
+                      "n_classes": 3, "classifier": "lda"},
         r_reference=lambda **kw: SparsePlsDaRReference(
             n_components=kw["n_components"], sparsity_lambda=kw["sparsity_lambda"],
             n_classes=kw["n_classes"]),
         rmse_rel_tol=1e-10,
         needs_labels=True,
-        notes="Stock splsda uses LDA prediction; Native SparsePLSDA predicts by maximum decision score.",
+        notes="Stock splsda and native SparsePLSDA both use an LDA classification head.",
     ),
     MethodSpec(
         name="group_sparse_pls",

@@ -68,6 +68,10 @@ def adapted_params(method, n: int, p: int, n_components: int,
     if "n_predictive" in params:
         params["n_predictive"] = _cap_components(
             min(params["n_predictive"], n_components), n, p)
+    if method.name == "bipls_select":
+        # At the last elimination step the smallest retained model bounds k.
+        width = (p // params["n_intervals"]) * params["min_intervals"]
+        params["n_components"] = _cap_components(params["n_components"], n, width)
     if method.name == "recursive_pls":
         # A rolling window cannot be longer than the available training rows.
         # Apply the same effective window to every benchmark operand.
@@ -173,6 +177,13 @@ def benchmark_inputs(method, X: np.ndarray, y: np.ndarray, params: dict,
                                   n_groups - 1).astype(np.int32)
 
     extras = {}
+    if method.name in {"bagging_pls", "random_subspace_pls"}:
+        # A seed does not identify common draws across two different RNGs.
+        # Save sklearn's actual rows/columns in the receipt, as for the
+        # published profiles, and replay them through the native fit role.
+        reference = method.python_reference(**params)
+        reference.fit(X, Y)
+        extras["draws"] = np.asarray(reference.draws, dtype=np.int64)
     if method.needs_x_target:
         extras["X_target"] = X_target
     if method.needs_sample_weights:

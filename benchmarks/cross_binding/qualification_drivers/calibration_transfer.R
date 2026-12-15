@@ -2,7 +2,13 @@
 
 fit_calibration_transfer <- function(source, target, half_width, ridge, center = TRUE) {
   ridge_fit <- function(x, y) {
-    if (ridge == 0) return(base::qr.solve(x, y, tol = 1e-12))
+    if (ridge == 0) {
+      # Wide calibration matrices require the minimum-norm solution.
+      factors <- base::svd(x)
+      keep <- factors$d > max(dim(x)) * .Machine$double.eps * factors$d[1L]
+      return(factors$v[, keep, drop = FALSE] %*%
+             (crossprod(factors$u[, keep, drop = FALSE], y) / factors$d[keep]))
+    }
     p <- ncol(x)
     design <- rbind(x, sqrt(ridge) * diag(p))
     response <- rbind(y, matrix(0, p, ncol(y)))

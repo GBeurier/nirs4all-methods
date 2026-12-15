@@ -84,3 +84,46 @@ def test_group_sparse_pls_reference_uses_the_installed_sgpls_identity():
     assert control["role"] == "r"
     assert control["library"] == "sgPLS"
     assert control["version"] == R_PACKAGE_VERSIONS["sgpls"]
+
+
+@pytest.mark.parametrize("name", ["bagging_pls", "random_subspace_pls"])
+def test_registry_replays_member_draws(name):
+    from benchmarks.cross_binding.scripts.bench_registry_common import adapted_params, benchmark_inputs
+
+    method = get_method(name)
+    x = np.random.default_rng(411).normal(size=(50, 30))
+    params = adapted_params(method, *x.shape, 3, registry_cell=True)
+    y, extras = benchmark_inputs(method, x, x[:, 2], params, 411)
+    reference = method.python_reference(**params)
+    reference.fit(x, y)
+    np.testing.assert_array_equal(extras["draws"], reference.draws)
+
+
+def test_bipls_caps_requested_components_at_the_last_interval():
+    from benchmarks.cross_binding.scripts.bench_registry_common import adapted_params
+
+    method = get_method("bipls_select")
+    assert adapted_params(method, 96, 24, 4, registry_cell=True)["n_components"] == 3
+    assert adapted_params(method, 200, 40, 4, registry_cell=True)["n_components"] == 4
+
+
+def test_onpls_adapter_centers_each_calibration_block():
+    from benchmarks.parity_timing.registry import _OnPlsPythonReference
+
+    x = np.random.default_rng(997).normal(size=(28, 12)) + np.arange(12)
+
+    class CenteredEstimator:
+        def __init__(self, **options):
+            self.options = options
+
+        def fit(self, blocks):
+            for block in blocks:
+                np.testing.assert_allclose(block.mean(axis=0), 0, atol=1e-14)
+
+        def predict(self, blocks):
+            return blocks
+
+    control = _OnPlsPythonReference(3, 2, [1, 1, 1])
+    control._estimator = CenteredEstimator
+    control.fit(x, None)
+    np.testing.assert_array_equal(control.predict(x), (x - x.mean(axis=0))[:, :4])

@@ -111,7 +111,7 @@ jobs:
             --libn4m-build dev-release \
             --canonical-pls4all-only \
             --reference-backends registry --live-reference-only \
-            --only registry_pls4all ref_python_scikit_learn \
+            --only registry_pls4all ref_python_scikit_learn ref_python_scikit_learn_baggingregressor \
             --n-runs 1 --workers 1 --timeout 180 \
             --out-csv /tmp/ci_reference_gate.csv --force
           python -m benchmarks.cross_binding.check_reference_inventory /tmp/ci_reference_gate.csv
