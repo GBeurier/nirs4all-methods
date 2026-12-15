@@ -57,6 +57,21 @@ def generate(args):
         originals = list(diag.cases())
 
         def cases():
+            # With one other neighbour the reachability of each pair is
+            # its Euclidean distance. Distinct distances make the Prim
+            # order independent of the runtime's equal-key permutation.
+            from scipy.spatial.distance import pdist
+
+            x, _ = bands(40, 4)
+            if not np.all(np.diff(np.sort(pdist(x))) > 0):
+                raise ValueError("The HDBSCAN transfer fixture has tied distances")
+            yield (
+                diag.HDBSCAN,
+                "distinct-distances-reflectance",
+                {"X": x},
+                dict(min_cluster_size=4, min_samples=2, selection_method=0, allow_single_cluster=0),
+                None,
+            )
             for method, label, material, options, profile in originals:
                 if label == "balanced-6x4x3":
                     # Quarter-scale within-group variation around each standard.

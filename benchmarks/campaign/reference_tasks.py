@@ -524,6 +524,18 @@ def remeasure(args, rows, label):
                         if j["request"].get("roles") != ["transform"]
                     ]
                 for job in recorded or ():
+                    if (
+                        label == "extra-s17b"
+                        and row["scenario"] == "s17b-distinct-distances-reflectance"
+                    ):
+                        # Only this tie-free profile needs no optional draw
+                        # operand on an X-only chart. Preserve the CLI record.
+                        request = job["request"]
+                        if request["params"]["min_samples"] != 1:
+                            raise ValueError("Expected one other neighbour")
+                        inputs = dict(request["inputs"])
+                        del inputs["draws"]
+                        job["request"] = dict(request, inputs=inputs)
                     if args.label.startswith("vsn-"):
                         vsn_draws(row, job, args.label.split("-")[-1])
                     if (
@@ -936,6 +948,8 @@ def typed(args, rows, label):
                     job = {"request": req, "train_ids": train["sample_ids"]}
                     if operation == "folds":
                         req["roles"] = ["splitter"]
+                        if node.get("adapter") == "y":
+                            req["inputs"]["Y"] = mat(np.asarray(train["y"]).reshape(len(x), -1))
                         result = []
                         for fold in output:
                             if fold["sample_ids"] != train["sample_ids"]:
