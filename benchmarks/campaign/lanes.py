@@ -363,6 +363,8 @@ def spectral_case(root, scope, builds, baseline, selected):
                 if arm == "methods" or label.startswith(("n4m.", "pls4all.", "Methods"))
                 else "reference"
             )
+            if role == "reference" and reference_model.internal_implementation(label):
+                continue
             package_version = None
             if (
                 role == "reference"

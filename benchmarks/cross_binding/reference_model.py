@@ -97,6 +97,11 @@ def declared_secondary(method, run):
     )
 
 
+def internal_implementation(label):
+    """Identify SDK and Methods callables in historical operator recipes."""
+    return label.casefold().split(".", 1)[0] in {"nirs4all", "n4m", "pls4all"}
+
+
 def classify_reference(method, run):
     """Identify a reference from recorded execution metadata and explicit declarations."""
     if run["role"] not in {"reference", LEGACY_SECONDARY_ROLE}:

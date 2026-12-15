@@ -512,6 +512,23 @@ ORIGINAL_CONTROLS = {
 }
 
 
+def remove_archived_self_references(case):
+    """Keep the original binding checks when projecting a pre-cleanup receipt."""
+    runs = case["runs"]["cli"]
+    internal = {
+        run["id"]
+        for run in runs
+        if run["role"] == "reference"
+        and reference_model.internal_implementation(run["implementation"])
+    }
+    if internal:
+        case["runs"]["cli"] = [run for run in runs if run["id"] not in internal]
+        case["comparisons"] = [
+            edge for edge in case["comparisons"]
+            if edge["left"] not in internal and edge["right"] not in internal
+        ]
+
+
 def assemble(args):
     from reference_routes import missing_primary_lanes
 
@@ -696,6 +713,7 @@ def assemble(args):
                 }
             )
             continue
+        remove_archived_self_references(raw)
         if not raw["runs"]["cli"] and raw.get("gaps"):
             # A refused archive replay has no operand to score. Its actual
             # refusal remains in the per-lane gaps and the refusal inventory.

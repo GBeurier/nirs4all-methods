@@ -104,3 +104,19 @@ parity:
     for change in (current.replace("alpha: 1", "alpha: 2"), current.replace("equation", "other")):
         with pytest.raises(ValueError):
             check_catalog_documentation(old, change)
+
+
+def test_archived_sdk_operator_is_removed_without_losing_binding_evidence():
+    from measure import remove_archived_self_references
+
+    runs = [
+        dict(id="stock", role="reference", implementation="scipy.interpolate.interp1d"),
+        dict(id="self", role="reference", implementation="nirs4all.operators.transforms.Resampler"),
+        dict(id="cpp", role="native"),
+        dict(id="py", role="binding", implementation="n4m.Resampler"),
+    ]
+    edges = [dict(left="cpp", right=entry) for entry in ("stock", "py", "self")]
+    case = dict(runs=dict(cli=runs), comparisons=edges)
+    remove_archived_self_references(case)
+    assert case["comparisons"] == edges[:2]
+    assert [r["id"] for r in case["runs"]["cli"]] == ["stock", "cpp", "py"]
