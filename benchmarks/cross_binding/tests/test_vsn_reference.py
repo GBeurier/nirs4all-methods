@@ -249,3 +249,16 @@ def test_polynomial_correction_preserves_weighted_orthogonality():
     np.testing.assert_allclose(actual, expected, atol=4e-14, rtol=0)
     restored = roles.NativeEstimator.from_n4me(fitted.to_n4me())
     np.testing.assert_array_equal(restored.transform(x), actual)
+
+
+def test_matlab_vsn_removes_large_constant_before_weighting():
+    """A representable offset must not contaminate the weak spectral variation."""
+    j = np.arange(120, dtype=float)
+    x = np.stack([j, 2 * j + 1])
+    model = roles.VariableSortingNormalization(
+        preset="matlab", n_parameters=2, n_pairs=2, n_iterations=1, tolerance=0.001
+    ).fit(x, draws=[[1, 0], [1, 11]] * 2)
+    query = np.remainder(j**2, 13)[None, :]
+    np.testing.assert_allclose(
+        model.transform(query + 2**30), model.transform(query), rtol=0, atol=5e-15
+    )

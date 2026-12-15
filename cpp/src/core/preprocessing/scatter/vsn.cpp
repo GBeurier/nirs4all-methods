@@ -464,6 +464,14 @@ n4m_status_t transform_vsn(const VsnState& state, n4m_matrix_view_t X, n4m_matri
         }
         double scale = 1;
         if (state.correction == N4M_VSN_WEIGHTED_SNV) {
+            // A common offset cancels in a normalized weighted mean. Remove
+            // it before accumulating so a weak spectrum retains its contrast.
+            // Sampled-pair and scalar reductions have different weight sums.
+            if (state.normalization == Normalization::matrix_reduction && !state.scalar_weight()) {
+                const double origin = row.front();
+                for (double& x : row)
+                    x -= origin;
+            }
             double mean =
                 std::inner_product(row.begin(), row.end(), state.probabilities.begin(), 0.0);
             if (state.sampled_pair() || state.scalar_weight())
