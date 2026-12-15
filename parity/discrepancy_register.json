@@ -704,11 +704,7 @@
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "3/3 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.3376e-12 and relative 5.53063e-12.",
-   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.scatter.localized_msc --implementation 'PSNV pmsc' --output report.jsonl",
-   "assessment": {
-    "kind": "rounding",
-    "sentence": "Dividing by small local slopes amplifies rounding to 1.8e-12, and neither n4m nor PSNV has a demonstrated accuracy advantage."
-   }
+   "reproduction": "python -m benchmarks.cross_binding.s17a_published --method preprocessing.scatter.localized_msc --implementation 'PSNV pmsc' --output report.jsonl"
   },
   {
    "id": "area-normalization-mdatools-divisor",
@@ -3648,11 +3644,7 @@
    },
    "compatibility_status": "reproducible-on-domain",
    "magnitude": "See the raw and effective weights, calibration and held-out comparisons on the named fixtures in the replay CLI.",
-   "reproduction": "python -m benchmarks.cross_binding.vsn_reference",
-   "assessment": {
-    "kind": "rounding",
-    "sentence": "Rounding in the fitted wavelength regressions shifts corrected values by up to 1.1e-9, with neither implementation shown to be more accurate."
-   }
+   "reproduction": "python -m benchmarks.cross_binding.vsn_reference"
   },
   {
    "id": "vsn-matlab-inclusive-threshold",
@@ -7118,7 +7110,7 @@
    "announced": false,
    "announcement": "The Whittaker documentation describes the smoothing parameter without promising elementwise accuracy at large penalties.",
    "paper_rule": "Use p above the baseline and 1-p otherwise.",
-   "implemented_rule": "Both solvers use the same second-difference equations and relative weight stop. Large penalties amplify rounding in both double-precision factorizations.",
+   "implemented_rule": "The second-difference penalty dominates the asymmetric data weights and amplifies small perturbations in the band solve.",
    "native_compatibility": {
     "lam": 50000,
     "max_iter": 50,
@@ -7127,21 +7119,21 @@
    },
    "compatibility_status": "reproducible-on-domain",
    "compatibility_requirement": "Compare with the published conditioning budget. The absolute difference alone does not identify a package defect.",
-   "magnitude": "At lambda 50000 the maximum absolute difference is 4.2700243e-10. Against the independent solve the maxima are 9.2713881e-10 for Methods and 1.2528827e-09 for pybaselines.",
-   "reproduction": "python -m benchmarks.campaign.whittaker_precision",
+   "magnitude": "Maximum absolute difference 4.271e-10. The register gives relative forward errors and normwise backward errors for every scenario.",
+   "reproduction": "Run benchmarks/campaign/qualify_rounding.py on the paired raw measurements as described in benchmarks/campaign/README.md.",
    "reference_discrepancy": {
     "mechanism": {
-     "source": "pybaselines.whittaker._Whittaker.asls",
-     "statement": "Both solvers satisfy the reweighted normal equations to double precision. The smoothing term dominates the data weights."
+     "source": "Baseline.asls",
+     "statement": "The second-difference penalty dominates the asymmetric data weights and amplifies small perturbations in the band solve."
     },
     "probe_fixtures": [],
     "witness": {
      "kind": "high-precision-control",
      "digits": 80,
-     "comparison": "Independent band Cholesky at 50 and 80 digits agrees after binary64 rounding on every iteration for 36 rows. Reweighted normwise backward errors of both implementations are at most 6.139e-16. Final errors meet the conditioning budget.",
-     "max_abs_diff": 9.271388101694811e-10,
+     "comparison": "Independent 50- and 80-digit controls on 3 matched scenarios. The engine checks each excess against its own condition number and both forward errors.",
+     "max_abs_diff": 9.271050593895325e-10,
      "within_budget": true,
-     "evidence": "python -m benchmarks.campaign.whittaker_precision",
+     "evidence": "benchmarks/campaign/rounding_controls.py",
      "fixtures": [
       "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
       "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
@@ -7150,14 +7142,61 @@
     }
    },
    "assessment": {
-    "kind": "ill-conditioned",
-    "sentence": "The maximum difference is 4.28e-10 in an ill-conditioned penalized system; n4m and the reference are equally accurate (high-precision control).",
-    "fixtures": [
-     "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
-     "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
-     "decbec8af6ea1fe5fe8c5c3f7eaa4bdc1848fa4af5a31286aa0a916c81fa9c8d"
-    ],
-    "bound": 1e-09
+    "kind": "conditioning",
+    "sentence": "The AsLS smoothing penalty makes the baseline sensitive to small rounding differences, and neither solver is at fault.",
+    "controls": [
+     {
+      "scenario": "pls-normal-tall-v1",
+      "fixture_sha256": "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
+      "comparison_sha256": "770ae79af005dad8d2d48995bbd13169bd0fc52c8ba51ca48ec24b83b3da808e",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 9.271050593895325e-10,
+      "kappa": 28796842.937496677,
+      "backward": 9.14161877892869e-16,
+      "native_error": 1.6249740132751997e-10,
+      "reference_error": 1.7343982594811457e-10,
+      "solves": 122,
+      "system_kappa": 28796842.937496677
+     },
+     {
+      "scenario": "pls-reflectance-wide-v1",
+      "fixture_sha256": "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
+      "comparison_sha256": "6d28e564e60551dd253b2ac05a335725ec50520cbd373146f0a12d27d10ac433",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 5.013444485946206e-10,
+      "kappa": 423704714.88510424,
+      "backward": 1.3471102569481487e-16,
+      "native_error": 3.921125701752144e-09,
+      "reference_error": 4.1556367208227194e-09,
+      "solves": 29,
+      "system_kappa": 32629383.32899787
+     },
+     {
+      "scenario": "pcr-heavy-square-v1",
+      "fixture_sha256": "decbec8af6ea1fe5fe8c5c3f7eaa4bdc1848fa4af5a31286aa0a916c81fa9c8d",
+      "comparison_sha256": "6cbad62dbe2c8a96655336a43927042af9dc5c04c83ec96a15e1751a876b12d4",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 5.134310754328908e-10,
+      "kappa": 26259674.52911454,
+      "backward": 4.3728844582042065e-16,
+      "native_error": 5.635350302416117e-11,
+      "reference_error": 5.7942044728187734e-11,
+      "solves": 26,
+      "system_kappa": 26259674.52911454
+     }
+    ]
    }
   },
   {
@@ -7177,7 +7216,7 @@
    "announced": false,
    "announcement": "The Whittaker documentation describes the smoothing parameter without promising elementwise accuracy at large penalties.",
    "paper_rule": "Update weights by the logistic function of negative-residual mean and sample standard deviation.",
-   "implemented_rule": "Both solvers use the same second-difference equations and relative weight stop. Large penalties amplify rounding in both double-precision factorizations.",
+   "implemented_rule": "The penalty dominates the diagonal weights. Both solvers follow the same weight updates, including a row that reaches the iteration limit.",
    "native_compatibility": {
     "lam": 7000,
     "max_iter": 50,
@@ -7185,21 +7224,21 @@
    },
    "compatibility_status": "reproducible-on-domain",
    "compatibility_requirement": "Compare with the published conditioning budget. The absolute difference alone does not identify a package defect.",
-   "magnitude": "At lambda 7000 the maximum absolute difference is 5.9712235e-12. Against the independent solve the maxima are 6.2431171e-12 for Methods and 6.2190253e-12 for pybaselines.",
-   "reproduction": "python -m benchmarks.campaign.whittaker_precision",
+   "magnitude": "Maximum absolute difference 4.85e-12. The register gives relative forward errors and normwise backward errors for every scenario.",
+   "reproduction": "Run benchmarks/campaign/qualify_rounding.py on the paired raw measurements as described in benchmarks/campaign/README.md.",
    "reference_discrepancy": {
     "mechanism": {
-     "source": "pybaselines.whittaker._Whittaker.arpls",
-     "statement": "Both solvers satisfy the reweighted normal equations to double precision. The smoothing term dominates the data weights."
+     "source": "Baseline.arpls",
+     "statement": "The penalty dominates the diagonal weights. Both solvers follow the same weight updates, including a row that reaches the iteration limit."
     },
     "probe_fixtures": [],
     "witness": {
      "kind": "high-precision-control",
      "digits": 80,
-     "comparison": "Independent band Cholesky at 50 and 80 digits agrees after binary64 rounding on every iteration for 36 rows. Reweighted normwise backward errors of both implementations are at most 4.87e-16. Final errors meet the conditioning budget.",
-     "max_abs_diff": 6.243117134374643e-12,
+     "comparison": "Independent 50- and 80-digit controls on 3 matched scenarios. The engine checks each excess against its own condition number and both forward errors.",
+     "max_abs_diff": 4.216738069828807e-12,
      "within_budget": true,
-     "evidence": "python -m benchmarks.campaign.whittaker_precision",
+     "evidence": "benchmarks/campaign/rounding_controls.py",
      "fixtures": [
       "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
       "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
@@ -7208,14 +7247,61 @@
     }
    },
    "assessment": {
-    "kind": "ill-conditioned",
-    "sentence": "The maximum difference is 5.98e-12 in an ill-conditioned penalized system; n4m and the reference are equally accurate (high-precision control).",
-    "fixtures": [
-     "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
-     "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
-     "decbec8af6ea1fe5fe8c5c3f7eaa4bdc1848fa4af5a31286aa0a916c81fa9c8d"
-    ],
-    "bound": 7e-12
+    "kind": "conditioning",
+    "sentence": "The strong smoothing penalty amplifies rounding as arPLS updates the weights, and both solvers remain accurate for these spectra.",
+    "controls": [
+     {
+      "scenario": "pls-normal-tall-v1",
+      "fixture_sha256": "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
+      "comparison_sha256": "7285650ae11c509be225597b4af7001d335ce4ea96993264fa46b55b5d4a0f83",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.5201173653167643e-12,
+      "kappa": 143632.58010599783,
+      "backward": 6.406001967531676e-16,
+      "native_error": 2.4377783154247676e-13,
+      "reference_error": 3.597712095752676e-13,
+      "solves": 195,
+      "system_kappa": 143632.58010599783
+     },
+     {
+      "scenario": "pls-reflectance-wide-v1",
+      "fixture_sha256": "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
+      "comparison_sha256": "c01bb388681a889fb799c072c00ae541cd9f08f85d011d2cab936aa7feaf80e7",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.5596965993042167e-12,
+      "kappa": 15585671.959574591,
+      "backward": 1.371564107472763e-16,
+      "native_error": 6.336676122261468e-11,
+      "reference_error": 8.003534793538475e-11,
+      "solves": 37,
+      "system_kappa": 144428.8508733289
+     },
+     {
+      "scenario": "pcr-heavy-square-v1",
+      "fixture_sha256": "decbec8af6ea1fe5fe8c5c3f7eaa4bdc1848fa4af5a31286aa0a916c81fa9c8d",
+      "comparison_sha256": "661b7393c01601750586bd80ba26ea7424f184e569d96a318fddd2857960cd58",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 4.216738069828807e-12,
+      "kappa": 211560.94461520284,
+      "backward": 1.2673563188360385e-16,
+      "native_error": 1.083575545375218e-12,
+      "reference_error": 1.7164064923696292e-12,
+      "solves": 43,
+      "system_kappa": 142035.6304425151
+     }
+    ]
    }
   },
   {
@@ -7235,7 +7321,7 @@
    "announced": false,
    "announcement": "The Whittaker documentation describes the smoothing parameter without promising elementwise accuracy at large penalties.",
    "paper_rule": "Square the asymmetric weights and add the first-difference penalty on residuals to both sides of the system.",
-   "implemented_rule": "Both solvers use the same second-difference equations and relative weight stop. Large penalties amplify rounding in both double-precision factorizations.",
+   "implemented_rule": "The first-difference fidelity term and squared asymmetric weights leave the roughness penalty dominant. Both solvers reproduce the quadratic initialization and reweighting.",
    "native_compatibility": {
     "lam": 5000,
     "max_iter": 50,
@@ -7245,21 +7331,21 @@
    },
    "compatibility_status": "reproducible-on-domain",
    "compatibility_requirement": "Compare with the published conditioning budget. The absolute difference alone does not identify a package defect.",
-   "magnitude": "At lambda 5000 the maximum absolute difference is 4.7057278e-09. Against the independent solve the maxima are 3.2978573e-09 for Methods and 6.8067494e-09 for pybaselines.",
-   "reproduction": "python -m benchmarks.campaign.whittaker_precision",
+   "magnitude": "Maximum absolute difference 4.704e-09. The register gives relative forward errors and normwise backward errors for every scenario.",
+   "reproduction": "Run benchmarks/campaign/qualify_rounding.py on the paired raw measurements as described in benchmarks/campaign/README.md.",
    "reference_discrepancy": {
     "mechanism": {
-     "source": "pybaselines.whittaker._Whittaker.iasls",
-     "statement": "Both solvers satisfy the reweighted normal equations to double precision. The smoothing term dominates the data weights."
+     "source": "Baseline.iasls",
+     "statement": "The first-difference fidelity term and squared asymmetric weights leave the roughness penalty dominant. Both solvers reproduce the quadratic initialization and reweighting."
     },
     "probe_fixtures": [],
     "witness": {
      "kind": "high-precision-control",
      "digits": 80,
-     "comparison": "Independent band Cholesky at 50 and 80 digits agrees after binary64 rounding on every iteration for 36 rows. Reweighted normwise backward errors of both implementations are at most 2.436e-16. Final errors meet the conditioning budget.",
-     "max_abs_diff": 3.297857320561093e-09,
+     "comparison": "Independent 50- and 80-digit controls on 3 matched scenarios. The engine checks each excess against its own condition number and both forward errors.",
+     "max_abs_diff": 3.296195760782439e-09,
      "within_budget": true,
-     "evidence": "python -m benchmarks.campaign.whittaker_precision",
+     "evidence": "benchmarks/campaign/rounding_controls.py",
      "fixtures": [
       "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
       "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
@@ -7268,14 +7354,61 @@
     }
    },
    "assessment": {
-    "kind": "ill-conditioned",
-    "sentence": "The maximum difference is 4.71e-9 in an ill-conditioned penalized system; n4m and the reference are equally accurate (high-precision control).",
-    "fixtures": [
-     "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
-     "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
-     "decbec8af6ea1fe5fe8c5c3f7eaa4bdc1848fa4af5a31286aa0a916c81fa9c8d"
-    ],
-    "bound": 8e-09
+    "kind": "conditioning",
+    "sentence": "Squaring the small IAsLS weights makes the fitted baseline especially sensitive to rounding, and both solvers stay within the expected error.",
+    "controls": [
+     {
+      "scenario": "pls-normal-tall-v1",
+      "fixture_sha256": "3992d48fd42e190aaa5bc8732f824b48854026350baa8f6917e0d7391f32cb1e",
+      "comparison_sha256": "5ed85712fb07ec6ba045adc8824740ac1ecf7a68eac81a2bfc8c564a3511914e",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 3.296195760782439e-09,
+      "kappa": 199380469.04275984,
+      "backward": 1.9783883397701685e-16,
+      "native_error": 2.1349574027805217e-10,
+      "reference_error": 3.310376851346058e-10,
+      "solves": 208,
+      "system_kappa": 199380469.04275984
+     },
+     {
+      "scenario": "pls-reflectance-wide-v1",
+      "fixture_sha256": "a89bf0a05684c30776f669254f3711854c3578a34a31be52e8b010ac121eb1a1",
+      "comparison_sha256": "e6e409e65640901ae39978d680937dba6b629c18a605541a69dde8f44ad04208",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 2.3522664016270567e-09,
+      "kappa": 809549946.4158305,
+      "backward": 1.8164707679144921e-16,
+      "native_error": 1.2801193019801101e-08,
+      "reference_error": 1.310285516407301e-08,
+      "solves": 40,
+      "system_kappa": 104444586.85488555
+     },
+     {
+      "scenario": "pcr-heavy-square-v1",
+      "fixture_sha256": "decbec8af6ea1fe5fe8c5c3f7eaa4bdc1848fa4af5a31286aa0a916c81fa9c8d",
+      "comparison_sha256": "d3828e53822f3fdfceb8e9670e36b1b59eb8be03130564d5da343ef54e305838",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 2.0997883432016806e-09,
+      "kappa": 197315287.18641752,
+      "backward": 2.4062517904247675e-16,
+      "native_error": 2.3764520020409154e-10,
+      "reference_error": 5.211335006736471e-10,
+      "solves": 22,
+      "system_kappa": 197315287.18641752
+     }
+    ]
    }
   },
   {
@@ -7346,15 +7479,181 @@
    "announced": false,
    "announcement": "No separate warning is documented for this numerical difference.",
    "paper_rule": "Cox regression on fitted PLS components",
-   "implemented_rule": "Rounding in the iterative Cox fit changes the predicted log hazard by 2.3e-12, and neither implementation has a demonstrated accuracy advantage.",
+   "implemented_rule": "The likelihood-ratio stopping rule in survival::coxph accepts step four. Replaying that step reproduces the shift. The n4m step tolerance takes six Newton updates with the same Breslow risk sets.",
    "native_compatibility": null,
    "compatibility_status": "documentation-only",
    "compatibility_requirement": "Review the independent control and the complete paired outputs.",
-   "magnitude": "Rounding in the iterative Cox fit changes the predicted log hazard by 2.3e-12, and neither implementation has a demonstrated accuracy advantage.",
-   "reproduction": "Run the CLI and matching SDK with the registered campaign profile.",
+   "magnitude": "Maximum absolute difference 2.29e-12. The register gives relative forward errors and normwise backward errors for every scenario.",
+   "reproduction": "Run benchmarks/campaign/qualify_rounding.py on the paired raw measurements as described in benchmarks/campaign/README.md.",
    "assessment": {
-    "kind": "rounding",
-    "sentence": "Rounding in the iterative Cox fit changes the predicted log hazard by 2.3e-12, and neither implementation has a demonstrated accuracy advantage."
+    "kind": "conditioning",
+    "sentence": "With tied event times, the R fit stops two steps early and slightly shifts the predicted log hazard, while n4m reaches the high-precision result.",
+    "controls": [
+     {
+      "scenario": "compat-r-plsrcox-coxplsdr-70x16-continuous-k1",
+      "fixture_sha256": "88c23599e1cf202c8f2a08a8871ee9baa916d9c717242c31d2266bbe0e70646b",
+      "comparison_sha256": "b638aee55a1dbdaa94718a6732825ca806ae174e173555e6fdd3951f6c518d3d",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 7.274271262150067e-16,
+      "kappa": 26.026595567689693,
+      "backward": 4.039150556994421e-16,
+      "native_error": 5.174667641073499e-16,
+      "reference_error": 1.8252843113987092e-16,
+      "steps": [
+       5,
+       4
+      ],
+      "stock_stop_error": 2.744223796595837e-16
+     },
+     {
+      "scenario": "compat-r-plsrcox-coxplsdr-70x16-continuous-k2",
+      "fixture_sha256": "bcbb945af5d82b4a65d46cec12a78c267484cc2e8f4a486436bad206a6565e71",
+      "comparison_sha256": "9b5f6b792f043e7dab91f47812488676493510d23655f4da4de5c4389268787e",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 6.713256286627881e-16,
+      "kappa": 30.98322938072164,
+      "backward": 3.3993699022044926e-16,
+      "native_error": 4.357501573357075e-16,
+      "reference_error": 2.1285489219539946e-16,
+      "steps": [
+       5,
+       4
+      ],
+      "stock_stop_error": 4.655957251434415e-16
+     },
+     {
+      "scenario": "compat-r-plsrcox-coxplsdr-70x16-continuous-k3",
+      "fixture_sha256": "c5c3b7cb46e47cf926eb4f852edf5b145e7d33460d1460993bc23a7e49ff2185",
+      "comparison_sha256": "18ed310579497317c268e051fac7c430d2d7f1b696277c4b5e7b29fcf63167c3",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 5.77538537226456e-16,
+      "kappa": 34.31934752665163,
+      "backward": 3.7541764758056673e-16,
+      "native_error": 4.248701075148763e-16,
+      "reference_error": 9.923081905333421e-15,
+      "steps": [
+       5,
+       4
+      ],
+      "stock_stop_error": 5.675039245422152e-16
+     },
+     {
+      "scenario": "compat-r-plsrcox-coxplsdr-70x16-tied-k1",
+      "fixture_sha256": "53cecbec2f506c05bcdd930815b42248175686e0b9eaa4d028526420515adcf7",
+      "comparison_sha256": "a97b539fc1faa6a90b4439209ecd5975397e205e7894bd79e6a21d23aa49db98",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.0696853518366864e-15,
+      "kappa": 22.252746420527373,
+      "backward": 3.473349830690977e-16,
+      "native_error": 4.1713096768401133e-16,
+      "reference_error": 2.2730573241928922e-13,
+      "steps": [
+       6,
+       4
+      ],
+      "stock_stop_error": 1.227023987800425e-15
+     },
+     {
+      "scenario": "compat-r-plsrcox-coxplsdr-70x16-tied-k2",
+      "fixture_sha256": "952de8f75cfc1b27f2066a841de20f4935c509505cc31561cf2fe8a31014986d",
+      "comparison_sha256": "55c51020a643ef7cd30deb1ea3e48c19870b65a91cda507b4656443c8a974fe3",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.614961511610013e-15,
+      "kappa": 23.907937133680875,
+      "backward": 3.125965907432413e-16,
+      "native_error": 5.535699722358834e-16,
+      "reference_error": 5.4334256122606476e-14,
+      "steps": [
+       6,
+       4
+      ],
+      "stock_stop_error": 1.374899844907312e-15
+     },
+     {
+      "scenario": "compat-r-plsrcox-coxplsdr-70x16-tied-k3",
+      "fixture_sha256": "0398aceb6ae77da75b3e6ed7b032982ce1cd08e222adbf25c48394de6e398bef",
+      "comparison_sha256": "0f8c5d2a0295417bcdc66dac6ec35d284115c0fb74943b91af7370781ef234d3",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 2.5395462736325983e-15,
+      "kappa": 47.36885621216136,
+      "backward": 4.1825611630717356e-16,
+      "native_error": 8.209982999810094e-16,
+      "reference_error": 8.811621390615075e-13,
+      "steps": [
+       6,
+       4
+      ],
+      "stock_stop_error": 9.87197020797127e-16
+     },
+     {
+      "scenario": "compat-r-plsrcox-coxplsdr-sampled-bands-70x16-continuous-k1",
+      "fixture_sha256": "0af6b89ca8a7a84354f8dd188dad2e2946e2d1c1131bee5effbabf7f228198b6",
+      "comparison_sha256": "1507df10c67284990b4962d38abfcb20a10340104db5021ebe1083c853f4291c",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.03628029142931e-15,
+      "kappa": 25.47037805617815,
+      "backward": 6.409226015453133e-16,
+      "native_error": 7.827480334482626e-16,
+      "reference_error": 2.600077838547717e-16,
+      "steps": [
+       5,
+       4
+      ],
+      "stock_stop_error": 4.626279680987497e-16
+     }
+    ]
+   },
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "plsRcox::coxplsDR",
+     "statement": "The likelihood-ratio stopping rule in survival::coxph accepts step four. Replaying that step reproduces the shift. The n4m step tolerance takes six Newton updates with the same Breslow risk sets."
+    },
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Independent 50- and 80-digit controls on 7 matched scenarios. The engine checks each excess against its own condition number and both forward errors.",
+     "max_abs_diff": 2.5395462736325983e-15,
+     "within_budget": true,
+     "evidence": "benchmarks/campaign/rounding_controls.py",
+     "fixtures": [
+      "0398aceb6ae77da75b3e6ed7b032982ce1cd08e222adbf25c48394de6e398bef",
+      "0af6b89ca8a7a84354f8dd188dad2e2946e2d1c1131bee5effbabf7f228198b6",
+      "53cecbec2f506c05bcdd930815b42248175686e0b9eaa4d028526420515adcf7",
+      "88c23599e1cf202c8f2a08a8871ee9baa916d9c717242c31d2266bbe0e70646b",
+      "952de8f75cfc1b27f2066a841de20f4935c509505cc31561cf2fe8a31014986d",
+      "bcbb945af5d82b4a65d46cec12a78c267484cc2e8f4a486436bad206a6565e71",
+      "c5c3b7cb46e47cf926eb4f852edf5b145e7d33460d1460993bc23a7e49ff2185"
+     ]
+    }
    }
   },
   {
@@ -7402,15 +7701,243 @@
    "announced": false,
    "announcement": "No separate warning is documented for this numerical difference.",
    "paper_rule": "Sequential PLS block deflation",
-   "implemented_rule": "Rounding during successive block deflation changes ROSA predictions by 2e-12, and neither implementation is demonstrably more accurate.",
+   "implemented_rule": "The canonical scores are projected simultaneously against prior scores in multiblock::rosa.fit. Rounding accumulates through canonical correlation, deflation and coefficient recovery. Independent sequential projection picks blocks 1, 2, 3 and 1.",
    "native_compatibility": null,
    "compatibility_status": "documentation-only",
    "compatibility_requirement": "Review the independent control and the complete paired outputs.",
-   "magnitude": "Rounding during successive block deflation changes ROSA predictions by 2e-12, and neither implementation is demonstrably more accurate.",
-   "reproduction": "Run the CLI and matching SDK with the registered campaign profile.",
+   "magnitude": "Maximum absolute difference 1.983e-12. The register gives relative forward errors and normwise backward errors for every scenario.",
+   "reproduction": "Run benchmarks/campaign/qualify_rounding.py on the paired raw measurements as described in benchmarks/campaign/README.md.",
    "assessment": {
-    "kind": "rounding",
-    "sentence": "Rounding during successive block deflation changes ROSA predictions by 2e-12, and neither implementation is demonstrably more accurate."
+    "kind": "conditioning",
+    "sentence": "With three responses, the R package loses precision as it removes earlier components, and its fourth-component predictions exceed the expected rounding error.",
+    "controls": [
+     {
+      "scenario": "compat-r-multiblock-rosa-3x8-q1-k2",
+      "fixture_sha256": "7a0934b5e8aa6e3ab99177e2e7ad7d5c27d9577709a4fb0b79fc71bad6c0f6f8",
+      "comparison_sha256": "68af488dc42a2d4fd6ee2f517f7aa7047593e035ddb38e801aa439f3dcd6698a",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.5214800984430911e-15,
+      "kappa": 34.91762649266239,
+      "backward": 2.5652971812152607e-17,
+      "native_error": 4.389843931034217e-16,
+      "reference_error": 8.398349122077752e-16,
+      "blocks": [
+       8,
+       16
+      ]
+     },
+     {
+      "scenario": "compat-r-multiblock-rosa-3x8-q1-k3",
+      "fixture_sha256": "2916628b167078bf2c18a9f1b758b1198be68a4f5b7b4189287bbe5929313efa",
+      "comparison_sha256": "6a7ada6a774a64a536cf0b555ff863b1ed8ceaa447b9596018afe7df8c58be08",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 2.389120499348928e-15,
+      "kappa": 84.516582070992,
+      "backward": 2.218993892137446e-17,
+      "native_error": 5.939851205775303e-16,
+      "reference_error": 8.234470586749356e-16,
+      "blocks": [
+       8,
+       16,
+       0
+      ]
+     },
+     {
+      "scenario": "compat-r-multiblock-rosa-3x8-q1-k4",
+      "fixture_sha256": "943e39b1a1bda1e9de97c8a15f021c25ec67558da5b10c235b1a6146a0138b78",
+      "comparison_sha256": "988e8eaa54e968cc8932e18df4bb020ec8bc3c369d1202aa45b0b2183cfb13e8",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 2.2668409013458778e-15,
+      "kappa": 34.633250685640036,
+      "backward": 2.4623889486612222e-17,
+      "native_error": 6.423561844334306e-16,
+      "reference_error": 1.2043642781939346e-15,
+      "blocks": [
+       8,
+       16,
+       0,
+       8
+      ]
+     },
+     {
+      "scenario": "compat-r-multiblock-rosa-3x8-q2-k2",
+      "fixture_sha256": "6b33c84082e9817d1b9492026d4a9fb3d2537463e3fe09d6cf591d199462fa08",
+      "comparison_sha256": "a07d5974a6fa0da2afd808b2e1eb4193889cfd2766a8ae74d26f01c0846af0f5",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 3.8302964296550696e-15,
+      "kappa": 71.78533531654283,
+      "backward": 5.915978690911477e-17,
+      "native_error": 1.855500554223512e-15,
+      "reference_error": 1.2075890961294466e-15,
+      "blocks": [
+       0,
+       8
+      ]
+     },
+     {
+      "scenario": "compat-r-multiblock-rosa-3x8-q2-k3",
+      "fixture_sha256": "f62df580742dbfdd2c45efe8d99e1c8c245dff297746883b642208d56701df46",
+      "comparison_sha256": "e1b87b5def1ffeed103c5d87b6eea9936ac075a2f2352f91cee791dca0029bb7",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 4.976819081511497e-15,
+      "kappa": 54.672553349914395,
+      "backward": 5.1197736220558164e-17,
+      "native_error": 1.4323919505046434e-15,
+      "reference_error": 1.6089161201282945e-15,
+      "blocks": [
+       0,
+       8,
+       16
+      ]
+     },
+     {
+      "scenario": "compat-r-multiblock-rosa-3x8-q2-k4",
+      "fixture_sha256": "28d973e12d995341fb2e24bbca79547846f9985ecd4bc7efe6f03f3f8874b693",
+      "comparison_sha256": "e06a533053397a95f6b383a96b934bd0ca700d5cf33d43e3933754b40158e648",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 8.059099331660616e-15,
+      "kappa": 45.2457247410953,
+      "backward": 9.296588196231089e-17,
+      "native_error": 2.6763137052192947e-15,
+      "reference_error": 3.1012871787040546e-15,
+      "blocks": [
+       0,
+       8,
+       16,
+       8
+      ]
+     },
+     {
+      "scenario": "compat-r-multiblock-rosa-3x8-q3-k2",
+      "fixture_sha256": "241652e48ac4ce3383021cc462ed65852f905270d11a8bed63a449d7922042ad",
+      "comparison_sha256": "54a421f1416cb51e7211b10807859309b58dfd55e03651870b4fd23a37147d38",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.0018643345004779e-13,
+      "kappa": 62.8234695489835,
+      "backward": 1.1573745794215282e-15,
+      "native_error": 3.9663432517393874e-14,
+      "reference_error": 8.880013429493551e-14,
+      "blocks": [
+       0,
+       8
+      ]
+     },
+     {
+      "scenario": "compat-r-multiblock-rosa-3x8-q3-k3",
+      "fixture_sha256": "d1a4a7bd4aa6c8cae4b51bb280cd4afdbce5ad5fcaf3548a619e0a93bafd4e66",
+      "comparison_sha256": "b91561cf90127941f3a2a17f7c0d9f79c5c4ed3a859181167338cc9d861705fd",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.1042000213923356e-13,
+      "kappa": 35.30335921713717,
+      "backward": 1.3905109031988028e-15,
+      "native_error": 3.917341733121154e-14,
+      "reference_error": 8.002281434927595e-14,
+      "blocks": [
+       0,
+       8,
+       16
+      ]
+     },
+     {
+      "scenario": "compat-r-multiblock-rosa-3x8-q3-k4",
+      "fixture_sha256": "4c3791fb65a60f2c167558bae50852d12073f542ead63ec97800e86ac3c45d37",
+      "comparison_sha256": "db394746d1446c71bb6b3ff1fc479a6a72cba32365a909d712efd09cd48832dd",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 2.0048403531124405e-13,
+      "kappa": 160.2031247427592,
+      "backward": 1.2599674477111521e-15,
+      "native_error": 4.216322993284716e-14,
+      "reference_error": 5.764997878789922e-13,
+      "blocks": [
+       0,
+       8,
+       16,
+       0
+      ]
+     },
+     {
+      "scenario": "compat-r-multiblock-rosa-sampled-bands-3x8-q1-k2",
+      "fixture_sha256": "3dd8938653caf5260d09c6f12d4ecf877d55597b696f57c45b9def8bd45972fd",
+      "comparison_sha256": "f43627bd59fd71973bbe6e158e41e9048bfd1bb82b54abbff13a9e16646853cc",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 6.316215228208525e-15,
+      "kappa": 123.86573801210868,
+      "backward": 2.2733885807642545e-17,
+      "native_error": 1.7701117627183882e-15,
+      "reference_error": 2.0698174607882387e-15,
+      "blocks": [
+       8,
+       0
+      ]
+     }
+    ]
+   },
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "multiblock::rosa(canonical=TRUE)",
+     "statement": "The canonical scores are projected simultaneously against prior scores in multiblock::rosa.fit. Rounding accumulates through canonical correlation, deflation and coefficient recovery. Independent sequential projection picks blocks 1, 2, 3 and 1."
+    },
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Independent 50- and 80-digit controls on 10 matched scenarios. The engine checks each excess against its own condition number and both forward errors.",
+     "max_abs_diff": 2.0048403531124405e-13,
+     "within_budget": true,
+     "evidence": "benchmarks/campaign/rounding_controls.py",
+     "fixtures": [
+      "241652e48ac4ce3383021cc462ed65852f905270d11a8bed63a449d7922042ad",
+      "28d973e12d995341fb2e24bbca79547846f9985ecd4bc7efe6f03f3f8874b693",
+      "2916628b167078bf2c18a9f1b758b1198be68a4f5b7b4189287bbe5929313efa",
+      "3dd8938653caf5260d09c6f12d4ecf877d55597b696f57c45b9def8bd45972fd",
+      "4c3791fb65a60f2c167558bae50852d12073f542ead63ec97800e86ac3c45d37",
+      "6b33c84082e9817d1b9492026d4a9fb3d2537463e3fe09d6cf591d199462fa08",
+      "7a0934b5e8aa6e3ab99177e2e7ad7d5c27d9577709a4fb0b79fc71bad6c0f6f8",
+      "943e39b1a1bda1e9de97c8a15f021c25ec67558da5b10c235b1a6146a0138b78",
+      "d1a4a7bd4aa6c8cae4b51bb280cd4afdbce5ad5fcaf3548a619e0a93bafd4e66",
+      "f62df580742dbfdd2c45efe8d99e1c8c245dff297746883b642208d56701df46"
+     ]
+    }
    }
   },
   {
@@ -7430,16 +7957,774 @@
    "announced": false,
    "announcement": "No separate warning is documented for this numerical difference.",
    "paper_rule": "Wavelet decomposition followed by PCA",
-   "implemented_rule": "Rounding in the principal-component decomposition changes the wavelet scores by 1.1e-12, and neither implementation is demonstrably more accurate.",
+   "implemented_rule": "The second and third covariance eigenvalues are separated by 0.81% of the leading eigenvalue on the tall Haar design. Different SVD arithmetic changes the axes slightly after matching signs.",
    "native_compatibility": null,
    "compatibility_status": "documentation-only",
    "compatibility_requirement": "Review the independent control and the complete paired outputs.",
-   "magnitude": "Rounding in the principal-component decomposition changes the wavelet scores by 1.1e-12, and neither implementation is demonstrably more accurate.",
-   "reproduction": "Run the CLI and matching SDK with the registered campaign profile.",
+   "magnitude": "Maximum absolute difference 1.135e-12. The register gives relative forward errors and normwise backward errors for every scenario.",
+   "reproduction": "Run benchmarks/campaign/qualify_rounding.py on the paired raw measurements as described in benchmarks/campaign/README.md.",
    "assessment": {
-    "kind": "rounding",
-    "sentence": "Rounding in the principal-component decomposition changes the wavelet scores by 1.1e-12, and neither implementation is demonstrably more accurate."
+    "kind": "conditioning",
+    "sentence": "Two neighbouring components in the Haar analysis are close enough for rounding to shift their scores, and both implementations stay within the expected error.",
+    "controls": [
+     {
+      "scenario": "pls-normal-tall-v1-haar-periodization",
+      "fixture_sha256": "c327ca6261b2549f9dfc0b29d7958ce45810e705f86122765b722b58103c1b94",
+      "comparison_sha256": "fa1cf05d3608626c7c4ee02eb54bbc75ce9b788e1843cfbe731c0702d4f771ff",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 2.6638651222018528e-14,
+      "kappa": 610.1972678406061,
+      "backward": 3.909959182887749e-16,
+      "native_error": 1.1552743999617095e-14,
+      "reference_error": 4.4759401344484363e-13,
+      "gap": 0.0081041477075622
+     },
+     {
+      "scenario": "pls-reflectance-wide-v1-haar-periodization",
+      "fixture_sha256": "77efa6e918f9b2b91517edeafd979a5677416577c53552a7cc93de2a95acb40e",
+      "comparison_sha256": "209ed409da3085a3f07ad143c27e83cb63bc58ec82c5b23e1b5ba07d4e9d49d2",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 3.0782017280567065e-15,
+      "kappa": 30.385593042116227,
+      "backward": 5.198968902287632e-16,
+      "native_error": 1.8752413505430824e-15,
+      "reference_error": 3.2078923416913605e-15,
+      "gap": 6.355194515966392e-06
+     },
+     {
+      "scenario": "pcr-heavy-square-v1-haar-periodization",
+      "fixture_sha256": "5f9330142c6363048b628dcd885436efbd0a324ffd10a8b33bdad46a3e7ded37",
+      "comparison_sha256": "741e8e719da81dfdbbcc84af1199fc9b489b9d5691fcade71db293bce80a07aa",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 4.374059037673631e-14,
+      "kappa": 62.181774037545075,
+      "backward": 3.2058141585614173e-16,
+      "native_error": 1.4321054662691892e-14,
+      "reference_error": 8.329793973501096e-15,
+      "gap": 0.0397658127702386
+     },
+     {
+      "scenario": "pls-normal-tall-v1-db4-symmetric",
+      "fixture_sha256": "c327ca6261b2549f9dfc0b29d7958ce45810e705f86122765b722b58103c1b94",
+      "comparison_sha256": "39939b77c0bd120be9eed633463d2674b320ce03c049127980b8e914423d2161",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 5.3731869332486115e-14,
+      "kappa": 54.194401416171246,
+      "backward": 1.1107499758836965e-15,
+      "native_error": 9.791302585706936e-15,
+      "reference_error": 3.97014234501597e-15,
+      "gap": 0.07311033674488429
+     },
+     {
+      "scenario": "pls-reflectance-wide-v1-db4-symmetric",
+      "fixture_sha256": "77efa6e918f9b2b91517edeafd979a5677416577c53552a7cc93de2a95acb40e",
+      "comparison_sha256": "ba432b4875e8cfd679a957709846ec4f360740afb36280078344d662e6210cbf",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 7.538770665209687e-16,
+      "kappa": 5.2470281353674695,
+      "backward": 2.498338523054222e-16,
+      "native_error": 5.895801850186052e-16,
+      "reference_error": 2.8904680598072313e-15,
+      "gap": 3.1342742099853714e-05
+     },
+     {
+      "scenario": "pcr-heavy-square-v1-db4-symmetric",
+      "fixture_sha256": "5f9330142c6363048b628dcd885436efbd0a324ffd10a8b33bdad46a3e7ded37",
+      "comparison_sha256": "58e80512a0ba3cbd8b0cb8ddeb8dcb86abffb121f11c88cb4079ddb0b39ef4b2",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.1046580731739558e-14,
+      "kappa": 27.9596968330186,
+      "backward": 1.6732804570833014e-16,
+      "native_error": 2.711869526778178e-15,
+      "reference_error": 1.5588322711967183e-15,
+      "gap": 0.04010085383444675
+     }
+    ]
+   },
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "pywt.wavedec+sklearn.decomposition",
+     "statement": "The second and third covariance eigenvalues are separated by 0.81% of the leading eigenvalue on the tall Haar design. Different SVD arithmetic changes the axes slightly after matching signs."
+    },
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Independent 50- and 80-digit controls on 6 matched scenarios. The engine checks each excess against its own condition number and both forward errors.",
+     "max_abs_diff": 5.3731869332486115e-14,
+     "within_budget": true,
+     "evidence": "benchmarks/campaign/rounding_controls.py",
+     "fixtures": [
+      "5f9330142c6363048b628dcd885436efbd0a324ffd10a8b33bdad46a3e7ded37",
+      "77efa6e918f9b2b91517edeafd979a5677416577c53552a7cc93de2a95acb40e",
+      "c327ca6261b2549f9dfc0b29d7958ce45810e705f86122765b722b58103c1b94"
+     ]
+    }
    }
+  },
+  {
+   "id": "localized-msc-psnv-moving-products",
+   "method_id": "preprocessing.scatter.localized_msc",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "PSNV",
+    "version": "fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc",
+    "function": "PSNV pmsc",
+    "language": "GNU Octave"
+   },
+   "reference_id": "gnu-octave-psnv-pmsc",
+   "cited_paper": "https://doi.org/10.1002/cem.70113",
+   "aspect": "Cancellation in the local slope",
+   "nature": "reference-numerical-precision",
+   "announced": false,
+   "announcement": "No separate warning is documented for this numerical difference.",
+   "paper_rule": "Compute a local slope and intercept from the reference and the measured spectrum in each window.",
+   "implemented_rule": "The moving sums in pmsc.m subtract nearly equal uncentred products. The control explicitly centres each truncated window before taking the covariance and variance.",
+   "native_compatibility": null,
+   "compatibility_status": "documentation-only",
+   "magnitude": "Maximum absolute difference 1.837e-12. The register gives relative forward errors and normwise backward errors for every scenario.",
+   "reproduction": "Run benchmarks/campaign/qualify_rounding.py on the paired raw measurements as described in benchmarks/campaign/README.md.",
+   "assessment": {
+    "kind": "conditioning",
+    "sentence": "PSNV loses precision by subtracting nearly equal sums in narrow spectral windows, while n4m centres the values before fitting each slope.",
+    "controls": [
+     {
+      "scenario": "s17a-gaussian-fitted-reference-ce3b61544f",
+      "fixture_sha256": "18f0ff2a8e33cd1e7c5a1bc3b66f553018542806dbaf476e7b97f4ada4c25abb",
+      "comparison_sha256": "c8f404564f9a18fcbb08bf4bdee60464abb5a45f29a1e5728a42e6f0593c19f4",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 9.667567467088243e-16,
+      "kappa": 9.121154282345161,
+      "backward": 1.4978628225333083e-16,
+      "native_error": 3.1203620493920257e-16,
+      "reference_error": 9.658427085973666e-15
+     },
+     {
+      "scenario": "s17a-laplace-fitted-reference-ce3b61544f",
+      "fixture_sha256": "64758237eaf8357ef9b4cc3c7a268c7d2412b3a3386bb4b0624ad75d6fb0de4d",
+      "comparison_sha256": "3e129be3da929df5d49a7186bfe0f75430c010f673857ff87ea326ca1ab42565",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 8.870140390636159e-16,
+      "kappa": 346.53739356798303,
+      "backward": 1.575600216497917e-15,
+      "native_error": 1.5198484191250875e-14,
+      "reference_error": 6.271997805028013e-13
+     },
+     {
+      "scenario": "s17a-uniform-fitted-reference-ce3b61544f",
+      "fixture_sha256": "3f65416f02ac34e8361b52adfd87f6e9e046b4c71008e59208c5454f3408225e",
+      "comparison_sha256": "5251f9dccfc460d65a17cb79289b7e2574e0b6f593ecffb70564beed74948563",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 4.5541737339181346e-15,
+      "kappa": 3.75565994239323,
+      "backward": 8.040577024385302e-17,
+      "native_error": 1.2724362465767042e-16,
+      "reference_error": 1.2232176311696027e-14
+     },
+     {
+      "scenario": "s17a-reflectance-21-fitted-reference-ce3b61544f",
+      "fixture_sha256": "4589160f1f033e1623426e0306017b23fdde95892fdcd2b9b8b8a56a19cda302",
+      "comparison_sha256": "68cb862c49e252179d9ef49d5e1355e302c14214dfd8ecb34f8428cb0fa5caaa",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.0865436076339892e-15,
+      "kappa": 9.938472866150596,
+      "backward": 1.4354347478713195e-16,
+      "native_error": 3.488854452876983e-16,
+      "reference_error": 2.5181891246083843e-13
+     },
+     {
+      "scenario": "s17a-reflectance-42-fitted-reference-ce3b61544f",
+      "fixture_sha256": "ea9bd210857887aa9eb003f1fa9e51274ae63dc5ced8868838a89e9215cfbb31",
+      "comparison_sha256": "95b60ddbb793aeff24db708b4bcb583aac20dbc3bdf3c4b1440ea8f5a2485805",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.1429452950126711e-15,
+      "kappa": 9.724380875018062,
+      "backward": 1.7277923172620511e-16,
+      "native_error": 3.695656470406349e-16,
+      "reference_error": 3.67755467920472e-13
+     }
+    ]
+   },
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "PSNV pmsc",
+     "statement": "The moving sums in pmsc.m subtract nearly equal uncentred products. The control explicitly centres each truncated window before taking the covariance and variance."
+    },
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Independent 50- and 80-digit controls on 5 matched scenarios. The engine checks each excess against its own condition number and both forward errors.",
+     "max_abs_diff": 4.5541737339181346e-15,
+     "within_budget": true,
+     "evidence": "benchmarks/campaign/rounding_controls.py",
+     "fixtures": [
+      "18f0ff2a8e33cd1e7c5a1bc3b66f553018542806dbaf476e7b97f4ada4c25abb",
+      "3f65416f02ac34e8361b52adfd87f6e9e046b4c71008e59208c5454f3408225e",
+      "4589160f1f033e1623426e0306017b23fdde95892fdcd2b9b8b8a56a19cda302",
+      "64758237eaf8357ef9b4cc3c7a268c7d2412b3a3386bb4b0624ad75d6fb0de4d",
+      "ea9bd210857887aa9eb003f1fa9e51274ae63dc5ced8868838a89e9215cfbb31"
+     ]
+    }
+   },
+   "compatibility_requirement": "Review the paired controls at the same resolved parameters."
+  },
+  {
+   "id": "vsn-matlab-polynomial-precision",
+   "method_id": "preprocessing.scatter.vsn",
+   "implementation_kind": "third-party",
+   "implementation": {
+    "package": "MBA-GUI / FRUITNIR",
+    "version": "17e04f07a6a53e0600d41ae20a5c5f446b9e3aff",
+    "function": "vsn",
+    "language": "MATLAB"
+   },
+   "reference_id": "matlab-mba-gui-vsn-2b9a2dbf",
+   "cited_paper": "https://doi.org/10.1002/cem.3164",
+   "aspect": "Weighted polynomial correction",
+   "nature": "reference-numerical-precision",
+   "announced": false,
+   "announcement": "No separate warning is documented for this numerical difference.",
+   "paper_rule": "Fit and subtract the polynomial trend at fixed consensus weights before scaling the spectrum.",
+   "implemented_rule": "Both distributions form a pseudoinverse of the polynomial Gram matrix. This squares the design condition number. The same effective weights and polynomial orders give accurate results with a scaled weighted design.",
+   "native_compatibility": null,
+   "compatibility_status": "documentation-only",
+   "magnitude": "Maximum absolute difference 1.063e-09. The register gives relative forward errors and normwise backward errors for every scenario.",
+   "reproduction": "Run benchmarks/campaign/qualify_rounding.py on the paired raw measurements as described in benchmarks/campaign/README.md.",
+   "assessment": {
+    "kind": "conditioning",
+    "sentence": "The MATLAB reference loses precision when it fits curved baselines, while n4m now fits the weighted wavelengths directly and preserves the spectral contrast.",
+    "controls": [
+     {
+      "scenario": "vsn-mba-multiplicative-calibration",
+      "fixture_sha256": "c333feeb75c5fe514a5dfea90302948e540408ea1cc60153b1b8accfd0498294",
+      "comparison_sha256": "f3657a6c0f9509a75abb9af5e1e8a4b988d44fa67b432c12ba680fc39b251981",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 6.420963034451768e-16,
+      "kappa": 2.036013075433486,
+      "backward": 1.1028350523005724e-16,
+      "native_error": 1.3520784089129183e-16,
+      "reference_error": 1.3520784089129183e-16
+     },
+     {
+      "scenario": "vsn-mba-multiplicative-held_out",
+      "fixture_sha256": "06faccb8103715691056bf600c5191832afff03c770955ab55466767d0faf4ab",
+      "comparison_sha256": "ee9e55b4e27da0054ba144382968f5bacdabe2ee0d53ff5dbab5ae8faacf4a0e",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 5.372500132510725e-16,
+      "kappa": 2.3813192191663712,
+      "backward": 8.339652782433524e-17,
+      "native_error": 1.096260519412302e-16,
+      "reference_error": 1.096260519412302e-16
+     },
+     {
+      "scenario": "vsn-mba-affine-calibration",
+      "fixture_sha256": "da9b0341ae432f3b0f47fe7dcf6afa1a59a43d2279a21935872e2be076b9b87a",
+      "comparison_sha256": "4d4e8cf52db0065ff55d854d0e1abfbd3892fbbc0dfe943741d20799c0a02d2f",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.3808748172506758e-15,
+      "kappa": 16.329173848362952,
+      "backward": 4.214515321692957e-17,
+      "native_error": 1.0882155567435815e-16,
+      "reference_error": 3.58206886316346e-16
+     },
+     {
+      "scenario": "vsn-mba-affine-held_out",
+      "fixture_sha256": "731d849388d3c46a39430a0462b5a9718ebd57182499fa5c4987e90d5a3941a3",
+      "comparison_sha256": "d94a952351b14a713d5f1f81902e8357af4b7a3ec6542074b08160406cd92472",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 5.017571624488011e-16,
+      "kappa": 12.177049397627918,
+      "backward": 2.988942045084426e-17,
+      "native_error": 6.586225985447275e-17,
+      "reference_error": 2.1785858756979835e-16
+     },
+     {
+      "scenario": "vsn-mba-linear-calibration",
+      "fixture_sha256": "1bbaffbcdcf2c8c429527dc9bc15cfdece3be3fc6f32085e9847b29656c10d2f",
+      "comparison_sha256": "300e27af1ff03f9875d22d2e5e49a06e533d39d144d3ed3b48f547da9d6741cb",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.4602217695134406e-15,
+      "kappa": 9.540692903058186,
+      "backward": 3.9104433223369407e-16,
+      "native_error": 4.919185651108533e-16,
+      "reference_error": 1.2869921827567945e-14
+     },
+     {
+      "scenario": "vsn-mba-linear-held_out",
+      "fixture_sha256": "2ab5bd63122dcd01b4fdc8ffb43eeb75c929f15a9997769fec4ff2975a8cccd0",
+      "comparison_sha256": "42249b517bf51952f5c37bc087b007ac330ad41880fe2585ecc90ae2a9508edb",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.1164775621601956e-15,
+      "kappa": 7.591862717380641,
+      "backward": 3.902543531952738e-16,
+      "native_error": 4.591034334949584e-16,
+      "reference_error": 1.246823903556242e-14
+     },
+     {
+      "scenario": "vsn-mba-quadratic-calibration",
+      "fixture_sha256": "9d8637ae216586837ce670e67fd66443d9a4af8991fa60e443d3220532649125",
+      "comparison_sha256": "6e5d1dd1cb4c2ca32f2106cde352f8dd102d5c9cfaf4f841f5938f0202f6a544",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 5.123264312043453e-15,
+      "kappa": 12.484371329032586,
+      "backward": 7.174313305970142e-16,
+      "native_error": 8.247919791282942e-16,
+      "reference_error": 5.605158068898325e-13
+     },
+     {
+      "scenario": "vsn-mba-quadratic-held_out",
+      "fixture_sha256": "58f610833306504724f34931383ef96ed1ffcc96dd6ef728444a9653aa2aed4a",
+      "comparison_sha256": "a30b7b84467dbb4040c8c19f584ef4540818aa232ac267094deffe4cf246777b",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 3.826777538114189e-15,
+      "kappa": 13.301373656651002,
+      "backward": 6.415346990254857e-16,
+      "native_error": 7.117416194528003e-16,
+      "reference_error": 5.424431231088726e-13
+     },
+     {
+      "scenario": "vsn-mba-cubic-calibration",
+      "fixture_sha256": "f17cb340c81a2301b82ccd48b2dca9b9a21dafadbdd591e6eba6f6929525c1fe",
+      "comparison_sha256": "05be70f2f99ecc8c9f43cf43c34ccdaff416fcaa22fd2a3fa5f31da88212a1c2",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 7.293085931685409e-15,
+      "kappa": 21.02036175400388,
+      "backward": 1.8059346221408057e-15,
+      "native_error": 2.373341302930776e-15,
+      "reference_error": 7.516358172043195e-12
+     },
+     {
+      "scenario": "vsn-mba-cubic-held_out",
+      "fixture_sha256": "747d8978e75b705bdc3c1dc3d091b06e9042004be10310bcca23fc506e52ac2b",
+      "comparison_sha256": "5b25103bf9e4a77d3a793bef2841d37bbf6d547d5df2df301da7a732adb2c1cc",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 5.011912463119078e-15,
+      "kappa": 25.710006265499825,
+      "backward": 1.6544673776126581e-15,
+      "native_error": 2.096460198883328e-15,
+      "reference_error": 7.89137860508316e-12
+     },
+     {
+      "scenario": "vsn-mba-automatic-calibration",
+      "fixture_sha256": "a4857f5991adaca654c654fb6f3c2625fc5fba41127460a8efdd39b18210f262",
+      "comparison_sha256": "bb6bbafa49d5e044adce60320d87e85cb778111e9ee2ead71ca2cfb618ea4666",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 6.298936151915583e-15,
+      "kappa": 14.694719080924544,
+      "backward": 1.00853537446834e-15,
+      "native_error": 1.3564812315165337e-15,
+      "reference_error": 6.444967838523738e-13
+     },
+     {
+      "scenario": "vsn-mba-automatic-held_out",
+      "fixture_sha256": "631b7d6d9325e73fb51bb54be3a6951e23ae69246b6c763d8df9f9fa6a9c097e",
+      "comparison_sha256": "9baf435fed6cbca15ae315e74f4bfe7c1debf01308405e336a28df23d871ec44",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 6.253454792648325e-15,
+      "kappa": 11.030339484855835,
+      "backward": 9.757559545680835e-16,
+      "native_error": 1.4045350195530857e-15,
+      "reference_error": 6.310952677304381e-13
+     },
+     {
+      "scenario": "vsn-mba-cubic-wide-calibration",
+      "fixture_sha256": "fdf85fa30baa437f559946d80cb635d7d5609527ef86ed391a07eb0706ccb99f",
+      "comparison_sha256": "7f41ee5d92459e1e0739e507ab52baae014551c42e9b42e9c385fdb3e96e5396",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 4.559753896117561e-15,
+      "kappa": 11.207511972647476,
+      "backward": 7.660828966886415e-16,
+      "native_error": 9.63086530328544e-16,
+      "reference_error": 3.0398655257697236e-10
+     },
+     {
+      "scenario": "vsn-mba-cubic-wide-held_out",
+      "fixture_sha256": "a1197ed1854998f4fb0327240f93371821bea4f76cf61f8c4c4d9501da62e389",
+      "comparison_sha256": "0232676d395aa1fd208984f340d99d117702db12e63a5430fee754016adad490",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 3.534090438724479e-15,
+      "kappa": 11.94021625747059,
+      "backward": 5.817789098072445e-16,
+      "native_error": 7.354071028528352e-16,
+      "reference_error": 2.884429310703627e-10
+     },
+     {
+      "scenario": "vsn-fruitnir-multiplicative-calibration",
+      "fixture_sha256": "c333feeb75c5fe514a5dfea90302948e540408ea1cc60153b1b8accfd0498294",
+      "comparison_sha256": "f3657a6c0f9509a75abb9af5e1e8a4b988d44fa67b432c12ba680fc39b251981",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 6.420963034451768e-16,
+      "kappa": 2.036013075433486,
+      "backward": 1.1028350523005724e-16,
+      "native_error": 1.3520784089129183e-16,
+      "reference_error": 1.3520784089129183e-16
+     },
+     {
+      "scenario": "vsn-fruitnir-multiplicative-held_out",
+      "fixture_sha256": "06faccb8103715691056bf600c5191832afff03c770955ab55466767d0faf4ab",
+      "comparison_sha256": "ee9e55b4e27da0054ba144382968f5bacdabe2ee0d53ff5dbab5ae8faacf4a0e",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 5.372500132510725e-16,
+      "kappa": 2.3813192191663712,
+      "backward": 8.339652782433524e-17,
+      "native_error": 1.096260519412302e-16,
+      "reference_error": 1.096260519412302e-16
+     },
+     {
+      "scenario": "vsn-fruitnir-affine-calibration",
+      "fixture_sha256": "da9b0341ae432f3b0f47fe7dcf6afa1a59a43d2279a21935872e2be076b9b87a",
+      "comparison_sha256": "4d4e8cf52db0065ff55d854d0e1abfbd3892fbbc0dfe943741d20799c0a02d2f",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.3808748172506758e-15,
+      "kappa": 16.329173848362952,
+      "backward": 4.214515321692957e-17,
+      "native_error": 1.0882155567435815e-16,
+      "reference_error": 3.58206886316346e-16
+     },
+     {
+      "scenario": "vsn-fruitnir-affine-held_out",
+      "fixture_sha256": "731d849388d3c46a39430a0462b5a9718ebd57182499fa5c4987e90d5a3941a3",
+      "comparison_sha256": "d94a952351b14a713d5f1f81902e8357af4b7a3ec6542074b08160406cd92472",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 5.017571624488011e-16,
+      "kappa": 12.177049397627918,
+      "backward": 2.988942045084426e-17,
+      "native_error": 6.586225985447275e-17,
+      "reference_error": 2.1785858756979835e-16
+     },
+     {
+      "scenario": "vsn-fruitnir-linear-calibration",
+      "fixture_sha256": "1bbaffbcdcf2c8c429527dc9bc15cfdece3be3fc6f32085e9847b29656c10d2f",
+      "comparison_sha256": "300e27af1ff03f9875d22d2e5e49a06e533d39d144d3ed3b48f547da9d6741cb",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.4602217695134406e-15,
+      "kappa": 9.540692903058186,
+      "backward": 3.9104433223369407e-16,
+      "native_error": 4.919185651108533e-16,
+      "reference_error": 1.2869921827567945e-14
+     },
+     {
+      "scenario": "vsn-fruitnir-linear-held_out",
+      "fixture_sha256": "2ab5bd63122dcd01b4fdc8ffb43eeb75c929f15a9997769fec4ff2975a8cccd0",
+      "comparison_sha256": "42249b517bf51952f5c37bc087b007ac330ad41880fe2585ecc90ae2a9508edb",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 1.1164775621601956e-15,
+      "kappa": 7.591862717380641,
+      "backward": 3.902543531952738e-16,
+      "native_error": 4.591034334949584e-16,
+      "reference_error": 1.246823903556242e-14
+     },
+     {
+      "scenario": "vsn-fruitnir-quadratic-calibration",
+      "fixture_sha256": "9d8637ae216586837ce670e67fd66443d9a4af8991fa60e443d3220532649125",
+      "comparison_sha256": "6e5d1dd1cb4c2ca32f2106cde352f8dd102d5c9cfaf4f841f5938f0202f6a544",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 5.123264312043453e-15,
+      "kappa": 12.484371329032586,
+      "backward": 7.174313305970142e-16,
+      "native_error": 8.247919791282942e-16,
+      "reference_error": 5.605158068898325e-13
+     },
+     {
+      "scenario": "vsn-fruitnir-quadratic-held_out",
+      "fixture_sha256": "58f610833306504724f34931383ef96ed1ffcc96dd6ef728444a9653aa2aed4a",
+      "comparison_sha256": "a30b7b84467dbb4040c8c19f584ef4540818aa232ac267094deffe4cf246777b",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 3.826777538114189e-15,
+      "kappa": 13.301373656651002,
+      "backward": 6.415346990254857e-16,
+      "native_error": 7.117416194528003e-16,
+      "reference_error": 5.424431231088726e-13
+     },
+     {
+      "scenario": "vsn-fruitnir-cubic-calibration",
+      "fixture_sha256": "f17cb340c81a2301b82ccd48b2dca9b9a21dafadbdd591e6eba6f6929525c1fe",
+      "comparison_sha256": "05be70f2f99ecc8c9f43cf43c34ccdaff416fcaa22fd2a3fa5f31da88212a1c2",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 7.293085931685409e-15,
+      "kappa": 21.02036175400388,
+      "backward": 1.8059346221408057e-15,
+      "native_error": 2.373341302930776e-15,
+      "reference_error": 7.516358172043195e-12
+     },
+     {
+      "scenario": "vsn-fruitnir-cubic-held_out",
+      "fixture_sha256": "747d8978e75b705bdc3c1dc3d091b06e9042004be10310bcca23fc506e52ac2b",
+      "comparison_sha256": "5b25103bf9e4a77d3a793bef2841d37bbf6d547d5df2df301da7a732adb2c1cc",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 5.011912463119078e-15,
+      "kappa": 25.710006265499825,
+      "backward": 1.6544673776126581e-15,
+      "native_error": 2.096460198883328e-15,
+      "reference_error": 7.89137860508316e-12
+     },
+     {
+      "scenario": "vsn-fruitnir-automatic-calibration",
+      "fixture_sha256": "a4857f5991adaca654c654fb6f3c2625fc5fba41127460a8efdd39b18210f262",
+      "comparison_sha256": "bb6bbafa49d5e044adce60320d87e85cb778111e9ee2ead71ca2cfb618ea4666",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 6.298936151915583e-15,
+      "kappa": 14.694719080924544,
+      "backward": 1.00853537446834e-15,
+      "native_error": 1.3564812315165337e-15,
+      "reference_error": 6.444967838523738e-13
+     },
+     {
+      "scenario": "vsn-fruitnir-automatic-held_out",
+      "fixture_sha256": "631b7d6d9325e73fb51bb54be3a6951e23ae69246b6c763d8df9f9fa6a9c097e",
+      "comparison_sha256": "9baf435fed6cbca15ae315e74f4bfe7c1debf01308405e336a28df23d871ec44",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 6.253454792648325e-15,
+      "kappa": 11.030339484855835,
+      "backward": 9.757559545680835e-16,
+      "native_error": 1.4045350195530857e-15,
+      "reference_error": 6.310952677304381e-13
+     },
+     {
+      "scenario": "vsn-fruitnir-cubic-wide-calibration",
+      "fixture_sha256": "fdf85fa30baa437f559946d80cb635d7d5609527ef86ed391a07eb0706ccb99f",
+      "comparison_sha256": "7f41ee5d92459e1e0739e507ab52baae014551c42e9b42e9c385fdb3e96e5396",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 4.559753896117561e-15,
+      "kappa": 11.207511972647476,
+      "backward": 7.660828966886415e-16,
+      "native_error": 9.63086530328544e-16,
+      "reference_error": 3.0398655257697236e-10
+     },
+     {
+      "scenario": "vsn-fruitnir-cubic-wide-held_out",
+      "fixture_sha256": "a1197ed1854998f4fb0327240f93371821bea4f76cf61f8c4c4d9501da62e389",
+      "comparison_sha256": "0232676d395aa1fd208984f340d99d117702db12e63a5430fee754016adad490",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 3.534090438724479e-15,
+      "kappa": 11.94021625747059,
+      "backward": 5.817789098072445e-16,
+      "native_error": 7.354071028528352e-16,
+      "reference_error": 2.884429310703627e-10
+     },
+     {
+      "scenario": "vsn-mba-reflectance-calibration",
+      "fixture_sha256": "23a9570fb12738f904b4790dc6534b5f34c973c634dcba5bb964280abafbc708",
+      "comparison_sha256": "ac84ca994ac4a2f90d344cf6aed731776dd5e4ed21e4d954f16dddf3f80d49f0",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 6.0683226466976e-15,
+      "kappa": 38.42963643697567,
+      "backward": 5.112959520321283e-16,
+      "native_error": 5.865396971551653e-16,
+      "reference_error": 2.3100026050655973e-15
+     },
+     {
+      "scenario": "vsn-mba-reflectance-held_out",
+      "fixture_sha256": "1282ada84f78bf276372bda39ca22d74fb4d823cc6655c2d11c9d5d375d22906",
+      "comparison_sha256": "e1108e5120f879347360937328042932a0188138a05f48993db409ee45f3d34d",
+      "digits": [
+       50,
+       80
+      ],
+      "matched": true,
+      "max_abs": 5.211772618886092e-15,
+      "kappa": 12.777269860713966,
+      "backward": 5.596476479575557e-16,
+      "native_error": 6.304250703576217e-16,
+      "reference_error": 1.3047610581180766e-15
+     }
+    ]
+   },
+   "reference_discrepancy": {
+    "mechanism": {
+     "source": "vsn",
+     "statement": "Both distributions form a pseudoinverse of the polynomial Gram matrix. This squares the design condition number. The same effective weights and polynomial orders give accurate results with a scaled weighted design."
+    },
+    "probe_fixtures": [],
+    "witness": {
+     "kind": "high-precision-control",
+     "digits": 80,
+     "comparison": "Independent 50- and 80-digit controls on 30 matched scenarios. The engine checks each excess against its own condition number and both forward errors.",
+     "max_abs_diff": 7.293085931685409e-15,
+     "within_budget": true,
+     "evidence": "benchmarks/campaign/rounding_controls.py",
+     "fixtures": [
+      "06faccb8103715691056bf600c5191832afff03c770955ab55466767d0faf4ab",
+      "1282ada84f78bf276372bda39ca22d74fb4d823cc6655c2d11c9d5d375d22906",
+      "1bbaffbcdcf2c8c429527dc9bc15cfdece3be3fc6f32085e9847b29656c10d2f",
+      "23a9570fb12738f904b4790dc6534b5f34c973c634dcba5bb964280abafbc708",
+      "2ab5bd63122dcd01b4fdc8ffb43eeb75c929f15a9997769fec4ff2975a8cccd0",
+      "58f610833306504724f34931383ef96ed1ffcc96dd6ef728444a9653aa2aed4a",
+      "631b7d6d9325e73fb51bb54be3a6951e23ae69246b6c763d8df9f9fa6a9c097e",
+      "731d849388d3c46a39430a0462b5a9718ebd57182499fa5c4987e90d5a3941a3",
+      "747d8978e75b705bdc3c1dc3d091b06e9042004be10310bcca23fc506e52ac2b",
+      "9d8637ae216586837ce670e67fd66443d9a4af8991fa60e443d3220532649125",
+      "a1197ed1854998f4fb0327240f93371821bea4f76cf61f8c4c4d9501da62e389",
+      "a4857f5991adaca654c654fb6f3c2625fc5fba41127460a8efdd39b18210f262",
+      "c333feeb75c5fe514a5dfea90302948e540408ea1cc60153b1b8accfd0498294",
+      "da9b0341ae432f3b0f47fe7dcf6afa1a59a43d2279a21935872e2be076b9b87a",
+      "f17cb340c81a2301b82ccd48b2dca9b9a21dafadbdd591e6eba6f6929525c1fe",
+      "fdf85fa30baa437f559946d80cb635d7d5609527ef86ed391a07eb0706ccb99f"
+     ]
+    }
+   },
+   "compatibility_requirement": "Review the paired controls at the same resolved parameters."
   }
  ]
 }

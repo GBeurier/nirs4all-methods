@@ -1,11 +1,26 @@
 # Qualification methodology
 
 The following budgets diagnose individual comparisons and build differences.
-The published method verdict uses the stricter elementwise rule in the
-[validation protocol](protocol.md). The default
-keeps arPLS, AsLS and IAsLS at Warning even when the high-precision control
-shows comparable accuracy for both solvers.
+The [validation protocol](protocol.md) uses a separate elementwise test for
+the published verdict. A larger difference can pass the rounding review
+only with independent calculations at 50 and 80 decimal digits on the same
+inputs, outputs and iteration path. The register pairs each control with
+the measured outputs by digest. Missing or unmatched evidence leaves a
+rounding warning.
 
+With binary64 machine epsilon ε = 2⁻⁵², n4m must have normwise backward
+error at most 10ε and relative forward error at most 8κε and at most
+twice the reference error. Both forward errors use the same control.
+If the reference is less accurate and exceeds 8κε, the verdict identifies
+a faulty reference. Labels, dimensions and discrete decisions must still match.
+
+For the three Whittaker baselines we check the normalized residual of each
+linear solve. The condition estimate uses the largest final system condition
+number and allows for subtracting the fitted baseline from the spectrum.
+For the other controls we estimate local sensitivity from the Jacobian of
+the compared output with respect to the continuous inputs. The backward
+estimate allows perturbations of both the inputs and the rounded output.
+These estimates apply to the observed choices of blocks, weights and signs.
 
 ### What parity measures
 
@@ -30,9 +45,9 @@ Class labels, indices, memberships and other discrete results are compared exact
 
 ### Tolerance for large smoothing penalties
 
-#### Conditioning-aware tolerance
+#### Diagnostic tolerance for individual runs
 
-Large smoothing penalties can amplify floating-point rounding in [AsLS](../methods/pp_asls.md), [IAsLS](../methods/pp_iasls.md), [arPLS](../methods/pp_arpls.md) and [airPLS](../methods/pp_airpls.md). The weighted polynomial correction in [VSN](../methods/pp_vsn.md) can also amplify rounding. A declared primary comparison earns **Pass** if it meets the standard elementwise tolerance or its maximum absolute difference is within the scaled tolerance below. It earns **Fail** if it exceeds both applicable tolerances. Witnessed primary failures keep their raw cell verdict.
+Large smoothing penalties can amplify floating-point rounding in [AsLS](../methods/pp_asls.md), [IAsLS](../methods/pp_iasls.md), [arPLS](../methods/pp_arpls.md) and [airPLS](../methods/pp_airpls.md). The weighted polynomial correction in [VSN](../methods/pp_vsn.md) can also amplify rounding. The raw comparison tests the standard tolerance and the following scaled tolerance. This diagnostic alone cannot qualify a method.
 
 $$
 \mathrm{tol}_{\mathrm{cond}} = \min(4\kappa u,\,10^{-6})\max(\|y\|_\infty,\|\mathrm{ref}\|_\infty),
@@ -50,7 +65,7 @@ For BEADS the comparison uses the largest condition number across the reference 
 
 Singular systems and unavailable or unbounded estimates use the standard tolerance. The direct computation treats $\kappa>1/u$ as singular.
 
-When the scaled tolerance determines the result, the run details show it next to the measured difference. Bindings, build variants and reference equivalence use their standard tolerances.
+When the scaled tolerance determines the raw comparison, the run details show it next to the measured difference. Bindings, build variants and reference equivalence use their standard tolerances.
 
 ### Shared fixtures
 

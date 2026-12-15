@@ -136,9 +136,25 @@ the tested fixtures. A faulty reference needs an independent control.
 Original methods require their named equation tests. References for other
 methods remain in the register, which also records profile reassignments.
 
-`publish.py --conditioning-aware` applies the registered backward-error
-controls only on the verified systems. The default keeps those disagreements
-as warnings. Use separate output directories and publish the default.
+Rounding review is automatic for registered conditioning evidence.
+Run the following from the repository root with the archived CLI and SDK
+observations, a fresh VSN replay and the campaign Python environment
+(including mpmath, SciPy, PyWavelets and PyTorch).
+
+```sh
+python benchmarks/campaign/qualify_rounding.py CLI SDK REFRESH controls.json
+python benchmarks/campaign/publish.py CLI SDK_EXPORT OUT --refresh REFRESH
+(cd OUT && sha256sum --check SHA256SUMS)
+```
+
+Review the controls and record them in the matching discrepancy assessments
+before publication. Each proof binds the scenario and fixture to all CLI
+and SDK output digests and measured differences. The engine requires matched
+50- and 80-digit controls, backward error at most 10 machine epsilons,
+forward error at most 8 times the condition estimate times machine epsilon
+and at most twice the reference error. The raw comparison stays visible.
+A reference outside its forward bound and less accurate than a qualifying
+native result is flagged as faulty on an out-of-tolerance comparison.
 
 The `composed` lane uses independent stock operations selected by the
 reference model. The nine spectral profiles reuse the archived recipes.

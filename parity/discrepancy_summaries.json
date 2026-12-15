@@ -775,39 +775,52 @@
       "effect": "rounding"
     },
     "pybaselines-asls-penalty-rounding": {
-      "summary": "At a smoothing penalty of 50000, AsLS amplifies rounding in both solvers. Independent high-precision solves confirm the same reweighting rule.",
+      "summary": "The AsLS smoothing penalty makes the baseline sensitive to small rounding differences, and neither solver is at fault.",
       "effect": "rounding",
-      "difference": "max abs 4.27e-10 (corrected spectra)"
+      "difference": "max abs 4.271e-10 (corrected spectra)"
     },
     "pybaselines-arpls-penalty-rounding": {
-      "summary": "At a smoothing penalty of 7000, arPLS amplifies rounding in both solvers. Independent high-precision solves confirm the same reweighting rule.",
+      "summary": "The strong smoothing penalty amplifies rounding as arPLS updates the weights, and both solvers remain accurate for these spectra.",
       "effect": "rounding",
-      "difference": "max abs 5.971e-12 (corrected spectra)"
+      "difference": "max abs 4.85e-12 (corrected spectra)"
     },
     "pybaselines-iasls-penalty-rounding": {
-      "summary": "At a smoothing penalty of 5000, IAsLS amplifies rounding in both solvers. Independent high-precision solves confirm the same reweighting rule.",
+      "summary": "Squaring the small IAsLS weights makes the fitted baseline especially sensitive to rounding, and both solvers stay within the expected error.",
       "effect": "rounding",
-      "difference": "max abs 4.706e-09 (corrected spectra)"
+      "difference": "max abs 4.704e-09 (corrected spectra)"
     },
     "ml-pls-loading-prediction": {
       "summary": "The ml-pls prediction matrix uses loadings in place of the rotation from input columns to scores.",
       "effect": "continuous"
     },
     "r-plsrcox-coxplsdr-precision": {
-      "summary": "Rounding in the iterative Cox fit changes the predicted log hazard by 2.3e-12, and neither implementation has a demonstrated accuracy advantage.",
-      "effect": "continuous"
+      "summary": "With tied event times, the R fit stops two steps early and slightly shifts the predicted log hazard, while n4m reaches the high-precision result.",
+      "effect": "continuous",
+      "difference": "max abs 2.29e-12 (log hazard)"
     },
     "r-survival-coxph-breslow-pls-oscorespls-fit-precision": {
       "summary": "The iterative survival fit changes the predicted log hazard by 1.9e-12 through floating-point rounding, and neither implementation is demonstrably more accurate.",
       "effect": "continuous"
     },
     "r-multiblock-rosa-precision": {
-      "summary": "Rounding during successive block deflation changes ROSA predictions by 2e-12, and neither implementation is demonstrably more accurate.",
-      "effect": "continuous"
+      "summary": "With three responses, the R package loses precision as it removes earlier components, and its fourth-component predictions exceed the expected rounding error.",
+      "effect": "continuous",
+      "difference": "max abs 1.983e-12 (predictions)"
     },
     "python-stock-wavelet-pca-precision": {
-      "summary": "Rounding in the principal-component decomposition changes the wavelet scores by 1.1e-12, and neither implementation is demonstrably more accurate.",
-      "effect": "continuous"
+      "summary": "Two neighbouring components in the Haar analysis are close enough for rounding to shift their scores, and both implementations stay within the expected error.",
+      "effect": "rounding",
+      "difference": "max abs 1.135e-12 (component scores)"
+    },
+    "localized-msc-psnv-moving-products": {
+      "summary": "PSNV loses precision by subtracting nearly equal sums in narrow spectral windows, while n4m centres the values before fitting each slope.",
+      "effect": "continuous",
+      "difference": "max abs 1.837e-12 (corrected spectra)"
+    },
+    "vsn-matlab-polynomial-precision": {
+      "summary": "The MATLAB reference loses precision when it fits curved baselines, while n4m now fits the weighted wavelengths directly and preserves the spectral contrast.",
+      "effect": "continuous",
+      "difference": "max abs 1.063e-09 (corrected spectra)"
     }
   }
 }

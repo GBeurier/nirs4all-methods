@@ -1,7 +1,7 @@
 {#- Campaign matrix: one row per method, its references, languages and builds. -#}
 {% import "campaign_filters.html" as filters with context %}
 {% set state_marks = {'pass': '✓', 'deviates': '⚑', 'faulty': '⚑', 'original': '○', 'warning': '!', 'fail': '×', 'unmeasured': '·', 'insufficient-evidence': '–'} %}
-{% set state_names = {'pass': 'Same result within 1e-12', 'original': 'Paper-equation tests', 'faulty': 'Faulty reference, independently verified', 'deviates': 'Documented departure, reproduced by a preset', 'warning': 'A difference remains', 'fail': 'Unexplained difference', 'unmeasured': 'Not measured'} %}
+{% set state_names = {'pass': 'Agreement or independently verified rounding', 'original': 'Paper-equation tests', 'faulty': 'Faulty reference, independently verified', 'deviates': 'Documented departure, reproduced by a preset', 'warning': 'A difference remains', 'fail': 'Unexplained difference', 'unmeasured': 'Not measured'} %}
 {% set slots = anchored_catalog | map(attribute='reference_checks') | map('length') | max %}
 {% set sdk_columns = anchored_catalog[0].sdk_checks %}
 {% set build_columns = anchored_catalog[0].build_checks %}

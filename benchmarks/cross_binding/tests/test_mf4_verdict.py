@@ -50,28 +50,81 @@ def test_fault_requires_an_independent_witness():
     assert engine.reference_status([bad], [entry], {})["state"] == "fail"
 
 
-def test_conditioning_requires_explicit_choice_and_a_bounded_control():
+def conditioned_case():
+    row = dict(cell(1e-10), mode="cli", outputs=["a" * 64, "b" * 64])
+    proof = dict(
+        scenario="design",
+        fixture_sha256="f",
+        digits=[50, 80],
+        matched=True,
+        comparison_sha256=engine.comparison_digest([row]),
+        kappa=1e6,
+        backward=1e-16,
+        native_error=2e-10,
+        reference_error=1e-10,
+    )
     entry = dict(
-        id="proof", assessment=dict(kind="ill-conditioned", fixtures=["f"], bound=1e-9)
+        id="proof",
+        assessment=dict(kind="conditioning", sentence="Verified.", controls=[proof]),
+        reference_discrepancy=dict(
+            witness=dict(
+                kind="high-precision-control",
+                digits=80,
+                within_budget=True,
+                fixtures=["f"],
+            )
+        ),
     )
-    rows = [cell(1e-10)]
-    assert engine.reference_status(rows, [entry], {})["state"] == "warning"
+    return row, proof, entry
+
+
+def test_conditioning_needs_matched_controls_on_all_compared_outputs():
+    row, proof, entry = conditioned_case()
+    for change in (
+        dict(outputs=["c" * 64, "b" * 64]),
+        dict(scenario="other"),
+        dict(mode="sdk"),
+        dict(fixture_sha256="g"),
+        dict(metric="other"),
+        dict(delta=2e-10, validation=budget([2e-10], [0])),
+    ):
+        assert (
+            engine.reference_status([dict(row, **change)], [entry], {})["state"]
+            == "warning"
+        )
     assert (
-        engine.reference_status(rows, [entry], {}, conditioning_aware=True)["state"]
-        == "pass"
-    )
-    assert (
-        engine.reference_status([cell(2e-9)], [entry], {}, conditioning_aware=True)[
-            "state"
-        ]
+        engine.reference_status([row, cell(0, fixture="g")], [entry], {})["state"]
         == "warning"
     )
-    assert (
-        engine.reference_status(
-            [cell(1e-10, fixture="g")], [entry], {}, conditioning_aware=True
-        )["state"]
-        == "warning"
-    )
+    for change in (
+        dict(digits=[50]),
+        dict(matched=False),
+        dict(kappa=float("nan")),
+        dict(native_error=-1),
+    ):
+        entry["assessment"]["controls"] = [dict(proof, **change)]
+        assert engine.reference_status([row], [entry], {})["state"] == "warning"
+    entry.pop("reference_discrepancy")
+    entry["assessment"]["controls"] = [proof]
+    assert engine.reference_status([row], [entry], {})["state"] == "warning"
+
+
+def test_conditioning_limits_are_conjunctive_and_reference_fault_needs_excess_error():
+    row, proof, entry = conditioned_case()
+
+    def state(**changes):
+        entry["assessment"]["controls"] = [dict(proof, **changes)]
+        return engine.reference_status([row], [entry], {})["state"]
+
+    assert state() == "pass"
+    assert state(reference_error=3e-10) == "pass"
+    assert state(reference_error=1e-8) == "faulty"
+    assert state(reference_error=1e-8, backward=1e-14) == "warning"
+    assert state(native_error=1e-8, reference_error=1e-8) == "warning"
+    assert state(reference_error=9e-11) == "warning"
+    assert state(reference_error=0) == "warning"
+    row["status"] = "fail"
+    assert state() == "fail"
 
 
 def test_only_primary_decides_but_coverage_must_pass():

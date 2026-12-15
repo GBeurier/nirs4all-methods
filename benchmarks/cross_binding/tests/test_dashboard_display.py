@@ -174,14 +174,14 @@ def check_unified_filters(page, published, method_count):
     partial = page.locator('#method-comparison article[data-reference="original"]:has(.n4c-ident.is-ref)')
     assert set(partial.evaluate_all("rs => rs.map(r => r.dataset.algo)")) == components
     assert all(ref["role"] == "secondary" for ref in owner["references"] if ref["method"] in components)
-    # No external verdict needs explaining for an equation-only method.
-    plain = page.locator('#method-comparison article:is([data-verdict="pass"], [data-verdict="original"])')
-    expect(plain.locator("button[data-verdict-dialog]")).to_have_count(0)
-    explained = page.locator('#method-comparison article:not([data-verdict="pass"], [data-verdict="original"])')
-    expect(explained.locator("button[data-verdict-dialog]")).to_have_count(explained.count())
+    # A pass based on a rounding control links to its evidence, too.
+    explained = cards.locator("button[data-verdict-dialog]").evaluate_all(
+        """buttons => Object.fromEntries(buttons.map(b => [b.closest("article").dataset.algo,
+            document.getElementById(b.dataset.verdictDialog).querySelector("[id^=verdict-summary-]").textContent]))"""
+    )
+    assert explained == {key: item["note"] for key, item in owner["methods"].items() if item["note"]}
     verdicts = page.get_by_role("group", name="Status", exact=True)
-    warnings = page.locator('#method-comparison article[data-verdict="warning"]').count()
-    assert warnings
+    warnings = list(expected.values()).count("warning")
     warning = verdicts.get_by_role("button", name=f"Warning {warnings}")
     warning.focus()
     page.keyboard.press("Space")

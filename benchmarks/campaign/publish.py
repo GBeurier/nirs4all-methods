@@ -49,7 +49,7 @@ def original_profile(method, declaration, coverage):
     )
 
 
-def census(scopes, coverage, proofs=(), *, conditioning_aware=False):
+def census(scopes, coverage, proofs=()):
     presets = defaultdict(dict)
     for proof in proofs:
         presets[proof["method"], proof["reference_id"]][
@@ -183,16 +183,12 @@ def census(scopes, coverage, proofs=(), *, conditioning_aware=False):
 
         key = row["method"], row["reference_id"]
         cells = observations[key]
-        scored_rows = [
-            dict(e, scenario=s["scenario"], fixture_sha256=s["fixture_sha256"])
-            for s, e in cells
-        ]
+        scored_rows = [method_verdict.comparison_row(s, e) for s, e in cells]
         row.update(
             method_verdict.reference_status(
                 scored_rows,
                 [entries[i] for i in links[key]],
                 presets[key],
-                conditioning_aware=conditioning_aware,
             )
         )
         for (_, edge), result in zip(cells, scored_rows, strict=True):
@@ -256,7 +252,7 @@ def census(scopes, coverage, proofs=(), *, conditioning_aware=False):
         discrepancies=failures,
         register=register,
         preset_proofs=proofs,
-        conditioning_aware=conditioning_aware,
+        conditioning_aware=True,
     )
 
 
@@ -275,7 +271,7 @@ def remove_clocks(data):
             remove_clocks(item)
 
 
-def publish(cli, root, out, *, conditioning_aware=False):
+def publish(cli, root, out, *, refresh=None):
     out.mkdir(parents=True, exist_ok=True)
     file = cli / "anchored-campaign.json.gz"
     if not file.exists():
@@ -310,14 +306,17 @@ def publish(cli, root, out, *, conditioning_aware=False):
             sdk=sdk, revision=catalog["revision"], catalog=proof, scopes=measured
         )
         campaign["scopes"].extend(measured)
+    if refresh is not None:
+        from qualify_rounding import refresh_vsn
+
+        campaign["requalification"] = refresh_vsn(campaign["scopes"], refresh)
     summary = census(
         campaign["scopes"],
         coverage,
         read(root / "presets/proofs.json"),
-        conditioning_aware=conditioning_aware,
     )
     campaign["register_sha256"] = sha(ROOT / "parity/discrepancy_register.json")
-    campaign["conditioning_aware"] = conditioning_aware
+    campaign["conditioning_aware"] = True
     # Keep every detailed per-build matrix in the CLI scopes. Carry the
     # per-method acceptance evidence once, independently of fixture order.
     grouped = defaultdict(list)
@@ -409,9 +408,9 @@ if __name__ == "__main__":
     parser.add_argument("cli", type=Path)
     parser.add_argument("root", type=Path)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--conditioning-aware", action="store_true")
+    parser.add_argument(
+        "--refresh", type=Path, help="Paired requalification of the VSN primary"
+    )
     args = parser.parse_args()
-    if not publish(
-        args.cli, args.root, args.out, conditioning_aware=args.conditioning_aware
-    ):
+    if not publish(args.cli, args.root, args.out, refresh=args.refresh):
         raise SystemExit(2)

@@ -12,7 +12,7 @@
 <section class="n4c-hero" aria-labelledby="catalog-title">
   <div>
     <h1 id="catalog-title">Method catalog</h1>
-    {% if sdk_campaign %}<p class="n4c-lead">Methods 1.9.0 is compared with published implementations in the native library and in R, Python, Octave or JavaScript with WebAssembly. The primary reference determines the verdict. <b>Pass</b> requires agreement within 1e-12 absolute plus 1e-12 relative, or identical discrete outputs. An amber flag marks a reproduced package variant. A red flag marks a faulty reference where an independent control supports n4m. <b>Warning</b> means a larger numerical difference remains. <b>Original</b> identifies methods checked against equations without a primary reference. Open <b>?</b> for the evidence.</p>
+    {% if sdk_campaign %}<p class="n4c-lead">Methods 1.9.0 is compared with published implementations in the native library and in R, Python, Octave or JavaScript with WebAssembly. The primary reference determines the verdict. <b>Pass</b> requires agreement within 1e-12 absolute plus 1e-12 relative or independent high-precision evidence of stability and comparable accuracy. Discrete outputs must match exactly. An amber flag marks a reproduced package variant. A red flag marks a faulty reference where an independent control supports n4m. <b>Warning</b> means a larger numerical difference remains. <b>Original</b> identifies methods checked against equations without a primary reference. Open <b>?</b> for the evidence.</p>
     {% elif is_landing %}<p class="n4c-lead">Compare portable n4m C++ with the reference recorded in the archived campaign, in standalone CLI and n4a pipelines. The badges show current qualification verdicts. The <a href="{{ pathto('validation') }}">validation matrix</a> covers the current references, bindings and builds.</p>
     {% else %}<p class="n4c-lead">Portable C++ and the in-n4a SDK run are validated against each method's primary reference, which gives the verdict. Bindings and builds are validated against portable C++. Secondary references are measured without a verdict. The <a href="{{ pathto('validation') }}">validation matrix</a> and run details cover each binding and build.</p>{% endif %}
   </div>
@@ -52,7 +52,7 @@
       <div class="n4c-card-verdict">
         <span class="n4c-badge is-{{ method.status }}"><span aria-hidden="true">{{ badge[0] }}</span> {{ badge[1] }}</span>
         {% set note = method.status_note if method.status_label is defined else method.verdict_summary %}
-        {% if note and method.status != 'pass' %}
+        {% if note and (method.status != 'pass' or method.status_entries) %}
         <button type="button" class="n4c-verdict-help" data-verdict-dialog="verdict-{{ uid }}" aria-haspopup="dialog" aria-controls="verdict-{{ uid }}" aria-label="Explain the {{ badge[1] | lower }} for {{ method.name | e }}">?</button>
         <dialog class="n4c-verdict-dialog" id="verdict-{{ uid }}" aria-labelledby="verdict-title-{{ uid }}" aria-describedby="verdict-summary-{{ uid }}">
           <h2 id="verdict-title-{{ uid }}">{{ method.name | e }}</h2>

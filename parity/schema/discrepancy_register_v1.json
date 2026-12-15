@@ -83,9 +83,34 @@
         "assessment": {
           "type": "object", "additionalProperties": false, "required": ["kind", "sentence"],
           "properties": {
-            "kind": {"enum": ["faulty", "variant", "rounding", "ill-conditioned"]},
+            "kind": {"enum": ["faulty", "variant", "rounding", "conditioning"]},
             "sentence": {"$ref": "#/$defs/text"},
             "fixtures": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+            "controls": {
+              "type": "array", "minItems": 1,
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "required": ["scenario", "fixture_sha256", "comparison_sha256", "digits", "matched", "kappa", "backward", "native_error", "reference_error", "max_abs"],
+                "properties": {
+                  "scenario": {"$ref": "#/$defs/text"},
+                  "fixture_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                  "comparison_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                  "digits": {"const": [50, 80]},
+                  "matched": {"const": true},
+                  "kappa": {"type": "number", "exclusiveMinimum": 0},
+                  "backward": {"type": "number", "minimum": 0},
+                  "native_error": {"type": "number", "minimum": 0},
+                  "reference_error": {"type": "number", "minimum": 0},
+                  "max_abs": {"type": "number", "minimum": 0},
+                  "steps": {"type": "array", "items": {"type": "integer"}},
+                  "stock_stop_error": {"type": "number", "minimum": 0},
+                  "solves": {"type": "integer", "minimum": 1},
+                  "system_kappa": {"type": "number", "minimum": 1},
+                  "blocks": {"type": "array", "items": {"type": "integer"}},
+                  "gap": {"type": "number", "minimum": 0}
+                }
+              }
+            },
             "bound": {"type": "number", "minimum": 0},
             "contract_difference": {"enum": ["undefined-index", "support-size"]},
             "replay": {"type": "boolean"}

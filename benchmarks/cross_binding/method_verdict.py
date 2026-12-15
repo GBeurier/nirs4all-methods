@@ -21,6 +21,10 @@ in ``published_status``, after coverage passes.
 
 from __future__ import annotations
 
+import hashlib
+import json
+import math
+import sys
 from collections import defaultdict
 
 from benchmarks.cross_binding import reference_model
@@ -33,7 +37,10 @@ SCORED = {"pass", "warning", "fail"}
 
 
 def scored(row):
-    return row["status"] in SCORED and row.get("validation", {}).get("rule") != "measurement-only"
+    return (
+        row["status"] in SCORED
+        and row.get("validation", {}).get("rule") != "measurement-only"
+    )
 
 
 def primary_evidence(rows, *, realistic=(), probes=()):
@@ -73,16 +80,23 @@ def method_status(rows, *, has_primary, realistic=(), probes=(), complete=True):
     """
     evidence = primary_evidence(rows, realistic=realistic, probes=probes)
     others_failed = any(
-        row["status"] == "fail" for row in rows
-        if row["relation"] in reference_model.VERDICT_RELATIONS - {reference_model.PRIMARY}
+        row["status"] == "fail"
+        for row in rows
+        if row["relation"]
+        in reference_model.VERDICT_RELATIONS - {reference_model.PRIMARY}
     )
     if others_failed or evidence["unexplained_failures"]:
         return "fail", evidence
     if has_primary and (
-        evidence["scored_fixtures"] < MIN_FIXTURES or evidence["realistic_fixtures"] < MIN_REALISTIC
+        evidence["scored_fixtures"] < MIN_FIXTURES
+        or evidence["realistic_fixtures"] < MIN_REALISTIC
     ):
         return INSUFFICIENT, evidence
-    if any(row["status"] == "warning" for row in rows if row["relation"] in reference_model.VERDICT_RELATIONS):
+    if any(
+        row["status"] == "warning"
+        for row in rows
+        if row["relation"] in reference_model.VERDICT_RELATIONS
+    ):
         return "warning", evidence
     if evidence["documented_fixtures"]:
         return PASS_DOCUMENTED, evidence
@@ -109,10 +123,84 @@ def agrees(row):
 def difference(row):
     """Report maximum absolute error, or the fraction of different discrete values."""
     check = row["validation"]
-    return check.get("max_abs_diff", check.get("relative_error", row.get("delta"))) or 0.0
+    return (
+        check.get("max_abs_diff", check.get("relative_error", row.get("delta"))) or 0.0
+    )
 
 
-def reference_status(rows, entries, presets, *, conditioning_aware=False):
+# Relative errors in binary64, recomputed from registered controls.
+BACKWARD_LIMIT = 10 * sys.float_info.epsilon
+FORWARD_FACTOR = 8
+REFERENCE_FACTOR = 2
+
+
+def comparison_row(scope, edge):
+    runs = {r["id"]: r for r in scope["runs"]}
+    return dict(
+        edge,
+        scenario=scope["scenario"],
+        fixture_sha256=scope["fixture_sha256"],
+        outputs=[runs[edge[side]].get("output_sha256") for side in ("left", "right")],
+    )
+
+
+def comparison_digest(rows):
+    """Bind the proof to both output buffers and every scored CLI/SDK field."""
+    payload = sorted(
+        (r["mode"], r["metric"], r["outputs"], difference(r)) for r in rows
+    )
+    return hashlib.sha256(json.dumps(payload, allow_nan=False).encode()).hexdigest()
+
+
+def conditioning_states(rows, claim):
+    """Require a paired independent control on every fixture of this reference."""
+    witness = claim.get("reference_discrepancy", {}).get("witness", {})
+    if witness.get("kind") != "high-precision-control" or witness.get("digits", 0) < 80:
+        return {}
+    grouped = defaultdict(list)
+    for row in rows:
+        if not row.get("outputs") or not all(row["outputs"]):
+            return {}
+        grouped[row["scenario"], row["fixture_sha256"]].append(row)
+    states = {}
+    for proof in claim["assessment"].get("controls", ()):
+        key = proof["scenario"], proof["fixture_sha256"]
+        if (
+            key in states
+            or key not in grouped
+            or not reference_model.valid_witness(claim, key[1])
+            or proof.get("digits") != [50, 80]
+            or proof.get("matched") is not True
+            or proof.get("comparison_sha256") != comparison_digest(grouped[key])
+        ):
+            return {}
+        k, backward, native, stock = (
+            proof.get(name)
+            for name in ("kappa", "backward", "native_error", "reference_error")
+        )
+        if (
+            any(
+                v is None or not math.isfinite(v) or v < 0
+                for v in (k, backward, native, stock)
+            )
+            or k <= 0
+        ):
+            return {}
+        bound = FORWARD_FACTOR * k * sys.float_info.epsilon
+        if (
+            backward > BACKWARD_LIMIT
+            or native > bound
+            or native > REFERENCE_FACTOR * stock
+        ):
+            states[key] = "warning"
+        elif stock > bound and stock > native:
+            states[key] = "faulty"
+        else:
+            states[key] = "pass"
+    return states if states.keys() == grouped.keys() else {}
+
+
+def reference_status(rows, entries, presets):
     """Decide one reference independently and annotate the scored comparison cells.
 
     A preset must cover all compared fixtures, including those on which the default
@@ -136,6 +224,7 @@ def reference_status(rows, entries, presets, *, conditioning_aware=False):
     )
     if assessment.get("replay"):
         variant = variant and fixtures <= reproduced
+    controls = conditioning_states(rows, claim) if kind == "conditioning" else {}
     states = []
     for row in rows:
         check = row["validation"]
@@ -154,7 +243,11 @@ def reference_status(rows, entries, presets, *, conditioning_aware=False):
                 and row["metric"] == "ari"
                 and reason == "Different missing or non-finite output values"
             )
-            state = "deviates" if variant and expected and fixtures <= reproduced else "fail"
+            state = (
+                "deviates"
+                if variant and expected and fixtures <= reproduced
+                else "fail"
+            )
         elif variant:
             state = "deviates"
         elif agrees(row) and row["status"] != "fail":
@@ -177,26 +270,24 @@ def reference_status(rows, entries, presets, *, conditioning_aware=False):
             )
         ):
             state = "fail"
-        elif (
-            kind == "ill-conditioned"
-            and conditioning_aware
-            and row["fixture_sha256"] in assessment["fixtures"]
-            and difference(row) <= assessment["bound"]
-        ):
-            state = "pass"
+        elif kind == "conditioning":
+            state = controls.get((row["scenario"], row["fixture_sha256"]), "warning")
         else:
             state = "warning"
         row["display_status"] = state
         states.append(state)
     state = next(key for key in SEVERITY if key in states)
+    if kind == "conditioning" and "warning" in states and state != "fail":
+        state = "warning"
+    explain = state != "pass" or bool(controls)
     peak = max(rows, key=difference)
     return dict(
         state=state,
         comparisons=len(rows),
         largest=difference(peak),
         metric=peak["metric"],
-        note=assessment.get("sentence") if state != "pass" else None,
-        explained=[claim["id"]] if claim and state != "pass" else [],
+        note=assessment.get("sentence") if explain else None,
+        explained=[claim["id"]] if claim and explain else [],
     )
 
 

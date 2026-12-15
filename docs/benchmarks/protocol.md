@@ -14,7 +14,7 @@ implementations of each method, then compares the outputs number by number.
   recorded random draws, so both sides make the same choices.
 - **How it is compared.** Each comparison is made directly, and where possible
   a second time with n4m running in R, Python, Octave or JavaScript with WASM.
-  Results agree within 1e-12 absolute plus 1e-12 relative, or are identical for discrete outputs such as
+  The first check requires agreement within 1e-12 absolute plus 1e-12 relative, or exact equality for discrete outputs such as
   selected wavelengths or classes.
 - **Every language.** The same datasets run through every language that can
   call n4m and through each optional faster build, which must give the result
@@ -37,14 +37,15 @@ uses the same inputs and checks every output. For a reference value $b$, the
 allowed absolute difference is $10^{-12} + 10^{-12}|b|$. Labels, variable
 selections and sample partitions must match exactly.
 
-- **Pass** means the primary comparison agrees.
+- **Pass** means the primary comparison agrees or independent 50- and
+  80-digit controls show that n4m meets all three rounding criteria below.
 - **Pass · reference variant** means a package differs from the paper and
   n4m reproduces the package rule with the corresponding settings.
 - **Pass · faulty reference** means an independent high-precision calculation
   or a verified optimum supports n4m and shows where the reference is wrong.
 - **Warning** means a numerical difference remains above the threshold for
-  the correct algorithm. In an ill-conditioned baseline fit, two equally
-  accurate solvers can still produce such a difference.
+  the correct algorithm and the evidence does not establish a stable,
+  comparably accurate result.
 - **Fail** means the comparison fails without the required evidence or the
   implementation uses the wrong algorithm.
 - **Original** means there is no independent implementation of the complete

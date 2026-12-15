@@ -129,7 +129,7 @@ BUILDS = {
     "cuda-on": "CUDA build",
 }
 CHECK_LABELS = {
-    "pass": "agrees within 1e-12",
+    "pass": "agreement or independently verified rounding",
     "faulty": "independent control supports n4m",
     "deviates": "documented departure from the paper, reproduced exactly by an n4m preset",
     "warning": "a difference remains; see the method's note",
