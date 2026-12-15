@@ -14,6 +14,8 @@
 #include "snip.h"
 #include "core/common/padding.h"
 
+#include <float.h>
+#include <math.h>
 #include <stdlib.h>
 
 struct n4m_pp_snip_state_t {
@@ -160,7 +162,14 @@ n4m_status_t n4m_pp_snip_state_apply(const n4m_pp_snip_state_t* state,
                 for (int64_t j = lo - radius; j <= lo + radius; ++j)
                     sum += baseline[n4m_pad_resolve_index(j, padded_cols, N4M_PAD_REFLECT)];
                 for (int64_t i = lo; i < hi; ++i) {
-                    if (filters[i] >= baseline[i]) filters[i] = sum / (double)(2 * radius + 1);
+                    /* At an affine tie the unclipped branch must smooth. The
+                     * line fit and sliding sum can perturb the tie, and a
+                     * wrong branch changes the result by a full window mean.
+                     * Compare at the local amplitude, without an absolute floor. */
+                    const double scale = fmax(fabs(baseline[i]),
+                        fmax(fabs(baseline[i - w]), fabs(baseline[i + w])));
+                    if (baseline[i] - filters[i] <= 64.0 * DBL_EPSILON * scale)
+                        filters[i] = sum / (double)(2 * radius + 1);
                     sum -= baseline[n4m_pad_resolve_index(i - radius, padded_cols, N4M_PAD_REFLECT)];
                     sum += baseline[n4m_pad_resolve_index(i + radius + 1, padded_cols, N4M_PAD_REFLECT)];
                 }

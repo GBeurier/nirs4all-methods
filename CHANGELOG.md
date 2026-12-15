@@ -13,6 +13,9 @@ three-channel spectra in both the first and the reweighted solves. The
 middle coefficient is 4 when only one difference exists. Wider inputs
 retain their original stencil.
 
+With optional SNIP smoothing, resolve affine ties in favor of the moving
+mean. The default unsmoothed filter retains its strict comparison.
+
 ABI 2.31.0 adds Daubechies db2 and whole-sample reflection to the public
 wavelet enums. Existing values and the exported symbol set are unchanged.
 

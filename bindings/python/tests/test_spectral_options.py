@@ -136,7 +136,11 @@ def test_snip_sweep(decreasing, radius):
     # Exactly flat ends isolate clipping and smoothing from rounding on
     # extrapolated collinear triples where smoothing and clipping differ.
     x[:, :6] = x[:, -6:] = 0
-    opts = dict(max_half_window=6, decreasing=decreasing, smooth_half_window=radius)
+    opts = {
+        "max_half_window": 6,
+        "decreasing": decreasing,
+        "smooth_half_window": radius,
+    }
     native = roles.SNIP(**opts).fit_transform(x)
     expected = np.stack([row - pb.Baseline().snip(row, **opts)[0] for row in x])
     np.testing.assert_allclose(native, expected, rtol=0, atol=2e-14)
@@ -172,3 +176,40 @@ def test_unfloored_absorbance():
     for v in [0.0, -1.0]:
         with pytest.raises((ValueError, RuntimeError)):
             roles.ToAbsorbance(clip_negative=False).fit_transform(np.array([[v]]))
+
+
+def _exact_smoothed_snip(row):
+    """Solve the increasing six-window sweep with rational arithmetic."""
+    from fractions import Fraction
+
+    y = [Fraction(value) for value in row]
+
+    def extrapolate(a):
+        mean = sum(a[:6]) / 6
+        center = Fraction(5, 2)
+        slope = sum((j - center) * a[j] for j in range(6)) / Fraction(35, 2)
+        return [mean + (j - center) * slope for j in range(-6, 0)]
+
+    base = extrapolate(y) + y + extrapolate(y[::-1])[::-1]
+    for width in range(1, 7):
+        padded = base[:2][::-1] + base + base[-2:][::-1]
+        updated = base.copy()
+        for i in range(width, len(base) - width):
+            midpoint = (base[i - width] + base[i + width]) / 2
+            updated[i] = midpoint if midpoint < base[i] else sum(padded[i : i + 5]) / 5
+        base = updated
+    return np.array([float(a - b) for a, b in zip(y, base[6:-6], strict=True)])
+
+
+@pytest.mark.parametrize("sloping_ends", [True, False])
+def test_snip_affine_ties_use_moving_average(sloping_ends):
+    x = np.random.default_rng(42).normal(size=(3, 39))
+    if sloping_ends:
+        x[:, :6] = 0.5 * np.arange(6) - 1
+        x[:, -6:] = 1 - 0.125 * np.arange(6)
+    expected = np.stack([_exact_smoothed_snip(row) for row in x])
+    for scale in [1.0, 2.0**-40, 2.0**30]:
+        actual = roles.SNIP(max_half_window=6, smooth_half_window=2).fit_transform(
+            x * scale
+        )
+        np.testing.assert_allclose(actual / scale, expected, rtol=0, atol=2e-14)

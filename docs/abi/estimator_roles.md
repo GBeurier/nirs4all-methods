@@ -154,7 +154,7 @@ augmentation. Never share a batch draw across a train and validation boundary.
 | KBins, stratified and grouped stratified splits | `strategy=kmeans` starts Lloyd iteration at uniform midpoints, then uses adjacent center midpoints. Out-of-range values use the extreme bins. Empty clusters on nonconstant data are refused. |
 | Transfer metrics | `compute_trust=false` skips the neighbourhood calculation and omits the result key. It leaves `paired` and every other output unchanged. |
 | Detrend, EMSC | `bp` gives strictly increasing interior channel indices, with at least order + 1 channels per segment. EMSC degree zero regresses each row on the training reference and an intercept. |
-| SNIP | `decreasing` reverses the half-window sequence. Positive `smooth_half_window` replaces retained values with a reflected moving average. On extrapolated linear triples the mean equals the central value mathematically. Rounding can switch clipping and smoothing at these ties, with effects propagating inward. |
+| SNIP | `decreasing` reverses the half-window sequence. Positive `smooth_half_window` replaces retained values with a reflected moving average. On extrapolated linear triples the mean equals the central value mathematically. With smoothing enabled, differences within 64 binary64 machine epsilons times the largest absolute value of the triple take the smooth branch. A strict floating-point comparison in pybaselines can choose clipping at these ties. |
 | Absorbance | `clip_negative=false` requires strictly positive fractions and applies the decadic logarithm without flooring. This changes previous explicit false calls, including the positional API. |
 
 The perturbation controls are acquisition models. [Bjerrum et al.](https://arxiv.org/abs/1710.01927)
