@@ -43,6 +43,69 @@ OPERATOR_TIMING_FILES = (
 )
 
 
+def _check_verdicts(site, expected):
+    for page, tag, key in (
+        ("index.html", "article", "algo"),
+        ("matrix.html", "article", "algo"),
+        ("validation.html", "tr", "method"),
+    ):
+        rows = re.findall(
+            rf'<{tag} [^>]*data-{key}="([^"]+)"[^>]*data-verdict="([^"]+)"',
+            (site / page).read_text(encoding="utf-8"),
+        )
+        if not rows or len(rows) != len(expected) or dict(rows) != expected:
+            raise ValueError(f"{page} differs from the sealed method verdicts")
+
+
+def _check_sdk_campaign(site, report, data):
+    """Rebuild the five-host projection from the checked-in, digest-bound receipts."""
+    docs = Path(__file__).resolve().parents[1] / "docs"
+    sys.path[:0] = [str(docs / "_extras"), str(docs.parent / "catalog/scripts")]
+    from anchored_campaign import build_catalog
+    from comparison_data import build_catalog_comparison
+    from comparison_pipeline import configure_pipeline_preview
+    from method_status import apply_statuses, drop_timings, mode_breakdown
+    from sdk_campaign import SDK_NAMES, load_companions
+
+    source = docs / "benchmarks/mf1/anchored-campaign.json.gz"
+    if report.read_bytes() != source.read_bytes():
+        raise ValueError("The published campaign differs from the release checkout")
+    for path in source.parent.glob("reference-*.json.gz"):
+        if report.with_name(path.name).read_bytes() != path.read_bytes():
+            raise ValueError(f"The published receipt differs from {path.name}")
+    cohort, problems = load_companions(source)
+    verdicts = {key: value["status"] for key, value in problems["methods"].items()}
+    if not data["complete"] or not problems["complete"] or set(verdicts.values()) - {
+        "pass", "original", "deviates", "faulty"
+    }:
+        raise ValueError("Incomplete or unresolved reference campaign")
+    if cohort.keys() != verdicts.keys() or {s["method"] for s in data["scopes"]} != verdicts.keys():
+        raise ValueError("Campaign methods and verdicts differ")
+    for method, evidence in cohort.items():
+        hosts = evidence["hosts"]
+        fixtures = {h["fixture"] for h in hosts}
+        expected = Counter((fixture, sdk) for fixture in fixtures for sdk in SDK_NAMES.values())
+        observed = Counter((h["fixture"], h["sdk"]) for h in hosts)
+        if not fixtures or observed != expected or any(h["parity"] != "pass" for h in hosts):
+            raise ValueError(f"Incomplete host coverage for {method}")
+    _check_verdicts(site, verdicts)
+    catalog = build_catalog_comparison(docs)
+    configure_pipeline_preview({"catalog": catalog})
+    cards, details = build_catalog(
+        docs, catalog["methods"], {}, sdk_pending=True,
+        cohort=cohort, campaign=source, register=problems["register"]["entries"],
+    )
+    apply_statuses(cards, problems)
+    mode_breakdown(cards, details, problems)
+    drop_timings(details)
+    if details.keys() != verdicts.keys():
+        raise ValueError("The catalogue and verdicts cover different methods")
+    for method, expected in details.items():
+        published = report.with_name(f"{method}.json").read_bytes()
+        if json.loads(published) != json.loads(json.dumps(expected, allow_nan=False)):
+            raise ValueError(f"Incorrect published comparison details for {method}")
+
+
 def check(site: Path, expected_digest: str) -> None:
     static = site / "_static"
     report = static / "anchored-campaign" / "measurements.json.gz"
@@ -50,12 +113,22 @@ def check(site: Path, expected_digest: str) -> None:
     if hashlib.sha256(payload).hexdigest() != expected_digest:
         raise ValueError("The published measurements differ from the approved digest")
     data = json.loads(gzip.decompress(payload))
-    if data["schema"] != SCHEMA:
-        raise ValueError("The published measurement schema differs from the campaign")
     if data.get("validation_policy") != "nirs4all-methods.output-budgets.v1":
         raise ValueError(
             "The published campaign must attest the active numerical policy"
         )
+    if data["schema"] == "nirs4all-methods.anchored-campaign.v2":
+        _check_sdk_campaign(site, report, data)
+    elif data["schema"] == SCHEMA:
+        _check_legacy_campaign(site, report, data, expected_digest)
+    else:
+        raise ValueError("The published measurement schema differs from the campaign")
+    _check_archives(static)
+
+
+def _check_legacy_campaign(site, report, data, expected_digest):
+    static = site / "_static"
+    payload = report.read_bytes()
     rechecks = {}
     recheck_path = report.with_name(RECHECKS)
     has_rechecks = recheck_path.is_file()
@@ -416,6 +489,9 @@ def check(site: Path, expected_digest: str) -> None:
                 raise ValueError(f"Incorrect {mode} error budget summary for {method}")
     if actual != expected:
         raise ValueError("The published details differ from the approved comparisons")
+
+
+def _check_archives(static):
     for pattern in (
         "*.n4a",
         "*.n4a.gz",
