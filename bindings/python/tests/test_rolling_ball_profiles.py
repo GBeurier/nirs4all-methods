@@ -17,6 +17,10 @@ def test_kneen_uses_each_radius_in_all_passes_and_rounds_the_background():
         model.fit_transform(spectra), spectra - expected_background
     )
 
+    np.testing.assert_array_equal(
+        model.transform(spectra[::-1].copy()), (spectra - expected_background)[::-1]
+    )
+
     floating = RollingBall(
         radius_rule="per_channel", channel_half_widths=widths, round_background=False
     ).fit_transform(spectra)

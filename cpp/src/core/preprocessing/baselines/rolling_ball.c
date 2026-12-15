@@ -19,7 +19,7 @@ struct n4m_pp_rolling_ball_state_t {
     int32_t staggered_windows;
     int32_t round_background;
     int64_t n_widths;
-    int64_t widths[];
+    /* Explicit int64_t widths follow the aligned state in the same allocation. */
 };
 
 n4m_pp_rolling_ball_state_t* n4m_pp_rolling_ball_state_new(
@@ -56,7 +56,7 @@ n4m_pp_rolling_ball_state_t* n4m_pp_rolling_ball_state_new_per_channel(
     s->staggered_windows = 0;
     s->round_background = round_background;
     s->n_widths = n_widths;
-    if (n_widths > 0) memcpy(s->widths, widths, width_bytes);
+    if (n_widths > 0) memcpy(s + 1, widths, width_bytes);
     return s;
 }
 
@@ -303,7 +303,7 @@ n4m_status_t n4m_pp_rolling_ball_state_apply(
     for (int64_t i = 0; computed_widths && i < cols; ++i) {
         computed_widths[i] = kneen_half_width(i + 1);
     }
-    const int64_t* widths = state->n_widths > 0 ? state->widths : computed_widths;
+    const int64_t* widths = state->n_widths > 0 ? (const int64_t*)(state + 1) : computed_widths;
 
     for (int64_t r = 0; r < rows; ++r) {
         const double* y = X + (size_t)r * (size_t)cols;
