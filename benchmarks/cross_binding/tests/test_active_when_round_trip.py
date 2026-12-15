@@ -38,9 +38,9 @@ def _cases() -> list[tuple[str, dict]]:
         if not conditional:
             continue
         cls = roles.method_class(method["method_id"])
-        # Integers without a published default (a top-k, a seed) take 1.
+        # Required integers must respect the declared lower bound.
         required = {
-            p["name"]: 1
+            p["name"]: max(1, p.get("min") or 1)
             for p in method["params"]
             if p.get("default") is None and p["type"] == "int"
         }

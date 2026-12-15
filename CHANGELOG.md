@@ -19,6 +19,10 @@ trustworthiness, segmented detrending, SNIP window controls and intercept-only
 EMSC. Explicit `clip_negative=false` requests unfloored absorbance and rejects
 nonpositive fractions. See the [role options](docs/abi/estimator_roles.md).
 
+PLS regression adds improved kernel algorithms 1 and 2. Kernel PLS can
+standardize responses, LW-PLS accepts an explicit localization divisor
+and robust PLS adds Huber and Tukey residual weighting.
+
 ## [1.8.0] - Unreleased
 
 Methods 1.8.0 uses ABI 2.30.0. Package presets now own conventions that

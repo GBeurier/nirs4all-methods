@@ -3891,6 +3891,7 @@ class LWPLS(NativeRegressor):
         "n_components": "int",
         "n_neighbors": "int",
         "mode": "enum",
+        "lambda_in_similarity": "double",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "mode": (
@@ -3905,10 +3906,12 @@ class LWPLS(NativeRegressor):
         n_components=2,
         n_neighbors=None,
         mode="weighted",
+        lambda_in_similarity=0,
     ) -> None:
         self.n_components = n_components
         self.n_neighbors = n_neighbors
         self.mode = mode
+        self.lambda_in_similarity = lambda_in_similarity
 
 
 class MBPLS(NativeRegressor):
@@ -4186,6 +4189,7 @@ class KernelPLS(NativeRegressor):
         "degree": "int",
         "gram_centering": "enum",
         "solver": "enum",
+        "scale_y": "bool",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -4219,6 +4223,7 @@ class KernelPLS(NativeRegressor):
         degree=3,
         gram_centering="double",
         solver="simpls",
+        scale_y=False,
         preset="none",
     ) -> None:
         self.n_components = n_components
@@ -4228,6 +4233,7 @@ class KernelPLS(NativeRegressor):
         self.degree = degree
         self.gram_centering = gram_centering
         self.solver = solver
+        self.scale_y = scale_y
         self.preset = preset
 
 
@@ -4356,6 +4362,7 @@ class PLSRegression(NativeRegressor, NativeTransformer):
         "scale_x": "bool",
         "center_y": "bool",
         "scale_y": "bool",
+        "kernel_variant": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "solver": (
@@ -4368,6 +4375,11 @@ class PLSRegression(NativeRegressor, NativeTransformer):
             "power",
             "randomized_svd",
         ),
+        "kernel_variant": (
+            "standard",
+            "ikpls1",
+            "ikpls2",
+        ),
     }
 
     def __init__(
@@ -4379,6 +4391,7 @@ class PLSRegression(NativeRegressor, NativeTransformer):
         scale_x=True,
         center_y=True,
         scale_y=True,
+        kernel_variant="standard",
     ) -> None:
         self.n_components = n_components
         self.solver = solver
@@ -4386,6 +4399,7 @@ class PLSRegression(NativeRegressor, NativeTransformer):
         self.scale_x = scale_x
         self.center_y = center_y
         self.scale_y = scale_y
+        self.kernel_variant = kernel_variant
 
 
 class ContinuumRegression(NativeRegressor):
@@ -4491,6 +4505,15 @@ class RobustPLS(NativeRegressor):
         "scale_x": "bool",
         "center_y": "bool",
         "scale_y": "bool",
+        "weighting": "enum",
+        "tol": "double",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "weighting": (
+            "prm",
+            "huber",
+            "tukey",
+        ),
     }
 
     def __init__(
@@ -4503,6 +4526,8 @@ class RobustPLS(NativeRegressor):
         scale_x=False,
         center_y=True,
         scale_y=False,
+        weighting="prm",
+        tol=0,
     ) -> None:
         self.n_components = n_components
         self.huber_k = huber_k
@@ -4511,6 +4536,8 @@ class RobustPLS(NativeRegressor):
         self.scale_x = scale_x
         self.center_y = center_y
         self.scale_y = scale_y
+        self.weighting = weighting
+        self.tol = tol
 
 
 class WeightedPLS(NativeRegressor):

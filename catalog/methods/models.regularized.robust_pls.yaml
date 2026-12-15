@@ -44,6 +44,7 @@ bindings:
     class: "robust_pls"
     legacy_aliases: []
 publications:
+  - "Holland, P. and Welsch, R. (1977). Robust regression using iteratively reweighted least-squares. https://doi.org/10.1080/03610927708827533"
   - "Serneels, S., Croux, C., Filzmoser, P. & Van Espen, P. J. (2005). Partial robust M-regression. Chemometrics and Intelligent Laboratory Systems 79(1–2), 55–64. https://doi.org/10.1016/j.chemolab.2005.04.007"
 notes: "Partial robust M-regression (Serneels et al. 2005). The preprocessing defaults match chemometrics::prm(opt='median') with median centring and no scaling. When scale_* is set, each training column is divided by its MAD as defined by R mad(). The legacy option runs Huber IRLS over weighted PLS."
 c_surface:
@@ -80,6 +81,19 @@ estimator:
     - name: "scale_y"
       type: "bool"
       default: false
+    - name: "weighting"
+      elided: true
+      type: "enum"
+      default: "prm"
+      choices: "[prm, huber, tukey]"
+    - name: "tol"
+      elided: true
+      active_when:
+        parameter: "weighting"
+        values: "[huber, tukey]"
+      type: "double"
+      default: 0.0
+      min: 0
 fq_name: "n4m.estimators.regression.robust.robust_pls"
 leaf: "robust_pls"
 legacy_ids:

@@ -3510,6 +3510,87 @@ n4m_status_t fit_pls_regression_orthogonal_scores(
     return N4M_OK;
 }
 
+// Dayal and MacGregor (1997), algorithms 1 and 2. Maintain X'Y and
+// orthogonalize weights in predictor coordinates. Algorithm 2 obtains
+// X't and t't from X'X alone unless training scores were requested.
+static n4m_status_t improved_kernel_components(
+    Context& ctx, const Config& cfg, const std::vector<double>& x,
+    const std::vector<double>& y, Model& model, double resolution,
+    std::vector<double>& scores, std::vector<double>& y_scores, std::size_t& resolved) {
+    const auto n = static_cast<std::size_t>(model.n_samples);
+    const auto p = static_cast<std::size_t>(model.n_features);
+    const auto q = static_cast<std::size_t>(model.n_targets);
+    const auto a = static_cast<std::size_t>(model.n_components);
+    std::vector<double> xy, xx, ss, w, right, t(n), xt(p), c(q), rotations(p * a);
+    cross_covariance(x, y, n, p, q, xy);
+    const bool gram = cfg.improved_kernel == 2;
+    if (gram) cross_covariance(x, x, n, p, p, xx);
+    for (std::size_t h = 0; h < a; ++h) {
+        column_squared_norms(xy, p, q, ss);
+        if (!cross_covariance_resolved(ss, resolution)) {
+            resolved = h;
+            break;
+        }
+        const auto st = reference_dominant_pair(ctx, xy, p, q, cfg.max_iter, cfg.tol,
+                                                h, w, right);
+        if (st != N4M_OK) return st;
+        auto r = w;
+        for (std::size_t k = 0; k < h; ++k) {
+            double projection = 0.0;
+            for (std::size_t j = 0; j < p; ++j)
+                projection += model.loadings_p[j * a + k] * w[j];
+            for (std::size_t j = 0; j < p; ++j) r[j] -= rotations[j * a + k] * projection;
+        }
+        if (!gram || cfg.store_scores) {
+            for (std::size_t i = 0; i < n; ++i) {
+                t[i] = 0.0;
+                for (std::size_t j = 0; j < p; ++j) t[i] += x[i * p + j] * r[j];
+            }
+        }
+        std::fill(xt.begin(), xt.end(), 0.0);
+        if (gram) {
+            for (std::size_t j = 0; j < p; ++j)
+                for (std::size_t k = 0; k < p; ++k) xt[j] += xx[j * p + k] * r[k];
+        } else {
+            for (std::size_t i = 0; i < n; ++i)
+                for (std::size_t j = 0; j < p; ++j) xt[j] += x[i * p + j] * t[i];
+        }
+        const double tt = gram ? dot(r, xt) : squared_norm(t);
+        if (!(tt > 0.0)) {
+            ctx.set_error("IKPLS predictor score has no positive variance");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        for (std::size_t k = 0; k < q; ++k) {
+            c[k] = 0.0;
+            for (std::size_t j = 0; j < p; ++j) c[k] += xy[j * q + k] * r[j];
+            c[k] /= tt;
+            model.y_loadings_q[k * a + h] = c[k];
+        }
+        for (std::size_t j = 0; j < p; ++j) {
+            rotations[j * a + h] = r[j];
+            model.weights_w[j * a + h] = w[j];
+            model.loadings_p[j * a + h] = xt[j] / tt;
+            for (std::size_t k = 0; k < q; ++k) xy[j * q + k] -= xt[j] * c[k];
+        }
+        if (cfg.store_scores) {
+            const double cc = squared_norm(c);
+            if (!(cc > 0.0)) return N4M_ERR_NUMERICAL_FAILURE;
+            for (std::size_t i = 0; i < n; ++i) {
+                scores[i * a + h] = t[i];
+                double u = 0.0;
+                for (std::size_t k = 0; k < q; ++k) {
+                    double residual = y[i * q + k];
+                    for (std::size_t b = 0; b < h; ++b)
+                        residual -= scores[i * a + b] * model.y_loadings_q[k * a + b];
+                    u += residual * c[k];
+                }
+                y_scores[i * a + h] = u / cc;
+            }
+        }
+    }
+    return N4M_OK;
+}
+
 n4m_status_t fit_pls_regression_kernel(
     Context& ctx,
     const Config& cfg,
@@ -3574,7 +3655,12 @@ n4m_status_t fit_pls_regression_kernel(
     resize_fill(y_scores_u, n * a, 0.0);
 
     std::size_t resolved = a;
-    for (std::size_t comp = 0; comp < a; ++comp) {
+    if (cfg.improved_kernel) {
+        status = improved_kernel_components(ctx, cfg, xk, yk, *model, resolution, scores_t,
+                                            y_scores_u, resolved);
+        if (status != N4M_OK) return status;
+    }
+    for (std::size_t comp = 0; !cfg.improved_kernel && comp < a; ++comp) {
         // The first Y column with an entry above eps is the usual start
         // column; whether the component is resolved is decided from the
         // cross-covariance alone (columns below eps can carry a resolved one).
@@ -3821,7 +3907,7 @@ n4m_status_t fit_pls_regression_kernel(
         }
     }
 
-    unit_scaling.restore(*model, scores_t, y_scores_u, kUnitScoreUnits, resolution,
+    unit_scaling.restore(*model, scores_t, y_scores_u, cfg.improved_kernel ? kUnitWeightUnits : kUnitScoreUnits, resolution,
                          null_component_flags(a, resolved));
     status = compute_rotations_and_coefficients(ctx, *model, p, q, a, resolved);
     if (status != N4M_OK) {

@@ -164,3 +164,25 @@ and correlation width are explicit extensions. The splitter extensions use
 [Lloyd quantization](https://doi.org/10.1109/TIT.1982.1056489).
 See the [pybaselines SNIP definition](https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.snip.html)
 for the window conventions.
+
+### Optional PLS profiles
+
+- In `models.pls.pls_regression`, select `solver=kernel_algorithm` and
+  `kernel_variant=ikpls1` or `ikpls2` for the two improved algorithms of
+  Dayal and MacGregor (1997). Both deflate the predictor-response cross
+  product. Algorithm 1 forms scores explicitly. Algorithm 2 uses the
+  predictor Gram matrix and needs quadratic space in the feature count.
+  See the [IKPLS reference](https://ikpls.readthedocs.io/en/latest/source/numpy.html).
+- `models.pls.kernel(scale_y=true)` divides centered responses by sample
+  standard deviations and restores output units in the dual coefficients.
+  A constant response has divisor one.
+- `models.local.lw_pls(mode=weighted)` accepts `lambda_in_similarity`.
+  Positive values divide standardized distances in the exponential.
+  Zero derives the divisor from the neighbour count as before.
+- `models.regularized.robust_pls` defaults to PRM. With `weighting=huber`
+  or `tukey`, each iteration fits weighted PLS and computes row residual
+  norms. Divide each norm by 1.4826 times the upper median norm and
+  `huber_k` to obtain u. The weights are min(1,1/u) or max(0,1−u²)²
+  respectively. A vanishing median uses unit scale before the factor
+  1.4826. Positive `tol` stops when the maximum absolute weight change
+  is at most that value. See [Holland and Welsch (1977)](https://doi.org/10.1080/03610927708827533).

@@ -185,7 +185,8 @@ class KernelPlsRegressor final : public CoreRegressor {
         return core::fit_kernel_pls(ctx, cfg,
                                     static_cast<core::KernelType>(params.get_int("kernel")),
                                     params.get_double("gamma"), params.get_double("coef0"),
-                                    to_i32(params.get_int("degree")), *in.X, *in.Y, model_, fit);
+                                    to_i32(params.get_int("degree")), *in.X, *in.Y, model_, fit,
+                                    !rosipal_trejo_ && params.get_bool("scale_y"));
     }
     n4m_status_t predict_kernel(core::Context& ctx, const n4m_matrix_view_t& X,
                                 std::vector<double>& out) const override {
@@ -339,6 +340,7 @@ class LwPlsRegressor final : public CoreRegressor {
         cfg_ = core::Config{};
         cfg_.n_components = to_i32(params.get_int("n_components"));
         if (params.get_int("mode") == 1) cfg_.solver = N4M_SOLVER_SIMPLS;
+        cfg_.lw_localization = params.get_double("lambda_in_similarity");
         n_neighbors_ = to_i32(params.get_int("n_neighbors"));
     }
     core::Config cfg_;

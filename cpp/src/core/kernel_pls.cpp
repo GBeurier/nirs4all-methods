@@ -557,7 +557,7 @@ n4m_status_t fit_kernel_pls(Context& ctx,
                              const n4m_matrix_view_t& X,
                              const n4m_matrix_view_t& Y,
                              KernelPlsResult& out,
-                             KernelPlsFit fit) {
+                             KernelPlsFit fit, bool scale_response) {
     out = KernelPlsResult{};
     if (X.rows != Y.rows) {
         ctx.set_error("X and Y must share row count");
@@ -619,6 +619,27 @@ n4m_status_t fit_kernel_pls(Context& ctx,
         }
     }
 
+    // Scale within the training partition, then fold the inverse scaling
+    // into the dual coefficients so prediction needs no extra state.
+    std::vector<double> scales;
+    if (scale_response) {
+        if (n < 2) return N4M_ERR_INVALID_ARGUMENT;
+        scales.resize(q);
+        for (std::size_t j = 0; j < q; ++j) {
+            double ss = 0.0;
+            for (std::size_t i = 0; i < n; ++i) {
+                const double value = Y_buf[i * q + j];
+                ss += value * value;
+            }
+            scales[j] = ss > 0 ? std::sqrt(ss / static_cast<double>(n - 1)) : 1.0;
+            for (std::size_t i = 0; i < n; ++i) Y_buf[i * q + j] /= scales[j];
+        }
+    }
+    const auto restore_units = [&]() {
+        if (!scale_response) return;
+        for (std::size_t i = 0; i < out.alpha.size(); ++i) out.alpha[i] *= scales[i % q];
+    };
+
     // Build Gram K_train.
     std::vector<double> K;
     compute_gram(kernel, gamma, coef0, degree, X_buf, n, X_buf, n, p, false,
@@ -641,6 +662,7 @@ n4m_status_t fit_kernel_pls(Context& ctx,
         status = fit_model(ctx, pls, gram, target, fitted);
         if (status != N4M_OK) return status;
         out.alpha = std::move(fitted->coefficients);
+        restore_units();
         out.K_train_row_means = std::move(fitted->x_mean);
         return N4M_OK;
     }
@@ -678,6 +700,7 @@ n4m_status_t fit_kernel_pls(Context& ctx,
         : rosipal_trejo_coefficients(ctx, K, Y_buf, n, q, out, fit == KernelPlsFit::ResponseOnly);
     if (status != N4M_OK) return status;
 
+    restore_units();
     ctx.clear_error();
     return N4M_OK;
 }

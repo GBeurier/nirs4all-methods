@@ -413,6 +413,7 @@ std::unique_ptr<Adapter> make_pls_regression(const MethodSpec&) {
     return std::make_unique<ModelFitAdapter>([](const Params& p, n4m_config_t* cfg) {
         n4m_status_t st = n4m_config_set_algorithm(cfg, N4M_ALGO_PLS_REGRESSION);
         if (st != N4M_OK) return st;
+        cfg->improved_kernel = narrow(p.get_int("kernel_variant"));
         return n4m_config_set_solver(cfg, static_cast<n4m_solver_t>(p.get_int("solver")));
     });
 }
@@ -458,6 +459,12 @@ std::unique_ptr<Adapter> make_affine_robust_pls(const MethodSpec&) {
     return affine([](auto ctx, auto cfg, const Params& p, const FitInputs& in, auto out) {
         return n4m_estimators_robust_pls_fit(ctx, cfg, in.X, in.Y, p.get_double("huber_k"),
                                              narrow(p.get_int("max_irls_iter")), out);
+    }, [](const Params& p, n4m_config_t* cfg) {
+        const auto weighting = p.get_int("weighting");
+        cfg->robust_pls_legacy = weighting != 0;
+        cfg->tukey_bisquare = weighting == 2;
+        cfg->weight_tol = p.get_double("tol");
+        return N4M_OK;
     });
 }
 

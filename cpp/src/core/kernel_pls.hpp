@@ -59,7 +59,7 @@ struct KernelPlsResult {
     const n4m_matrix_view_t& X,
     const n4m_matrix_view_t& Y,
     KernelPlsResult& out,
-    KernelPlsFit fit = KernelPlsFit::GramSimpls);
+    KernelPlsFit fit = KernelPlsFit::GramSimpls, bool scale_response = false);
 
 [[nodiscard]] n4m_status_t predict_kernel_pls(
     Context& ctx,

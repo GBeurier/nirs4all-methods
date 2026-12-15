@@ -31,7 +31,7 @@ parity:
       publication_ref: "https://doi.org/10.1016/0003-2670(86)80028-9"
     - library: "ikpls"
       version: "6.3.0"
-      function: "numpy.PLS(algorithm=1)"
+      function: "numpy.PLS(algorithm=1 or 2)"
       doi_or_url: "https://doi.org/10.21105/joss.06533"
       publication_ref: "https://doi.org/10.1016/0003-2670(86)80028-9"
     - library: "scikit-learn"
@@ -56,6 +56,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications:
+  - "Dayal, B. and MacGregor, J. (1997). Improved PLS algorithms. Journal of Chemometrics 11, 73–85."
   - "Wold, S., Sjostrom, M., Eriksson, L. (2001). PLS-regression: a basic tool of chemometrics. Chemometrics and Intelligent Laboratory Systems 58(2), 109-130. https://doi.org/10.1016/S0169-7439(01)00155-1"
   - "Geladi, P., Kowalski, B. R. (1986). Partial least-squares regression: a tutorial. Analytica Chimica Acta 185, 1-17. https://doi.org/10.1016/0003-2670(86)80028-9"
   - "de Jong, S. (1993). SIMPLS: an alternative approach to partial least squares regression. Chemometrics and Intelligent Laboratory Systems 18(3), 251-263. https://doi.org/10.1016/0169-7439(93)85002-X"
@@ -98,6 +99,14 @@ estimator:
       type: "bool"
       default: true
       recorded: true
+    - name: "kernel_variant"
+      elided: true
+      active_when:
+        parameter: "solver"
+        values: "[kernel_algorithm]"
+      type: "enum"
+      default: "standard"
+      choices: "[standard, ikpls1, ikpls2]"
 fq_name: "n4m.estimators.regression.latent.pls_regression"
 leaf: "pls_regression"
 legacy_ids:

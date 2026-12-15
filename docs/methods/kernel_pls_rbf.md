@@ -20,6 +20,7 @@ Non-linear kernel PLS (RBF kernel)
 | `degree` | `int` | `3` | Degree of the polynomial kernel (ignored otherwise). |
 | `gram_centering` | `enum` | `double` | Choices: double, column |
 | `solver` | `enum` | `simpls` | Choices: simpls, pls2 |
+| `scale_y` | `bool` | `False` | Standardize y columns to unit variance before fitting. |
 | `kernel_type` | `int` | `1` | registry benchmark cell value |
 
 ### Presets

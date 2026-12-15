@@ -118,6 +118,11 @@ class Config {
     // fairct=4, IRLS up to 30 outer iterations on a univariate SIMPLS kernel,
     // intercept = median(y - X@b)).
     std::int32_t robust_pls_legacy{0};
+    // Estimator-role fit controls. Defaults preserve the direct C functions.
+    std::int32_t improved_kernel{0};
+    double lw_localization{0.0};
+    bool tukey_bisquare{false};
+    double weight_tol{0.0};
 
     // Switch `approximate_press` to the pre-0.97.4 Eastment-Krzanowski
     // leverage-inflated training-residual approximation

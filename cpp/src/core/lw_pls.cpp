@@ -175,7 +175,7 @@ void predict_lw_pls_weighted(const ::n4m::core::Config& cfg,
                              std::int32_t n_neighbors,
                              std::vector<double>& predictions) {
     const auto n_components = static_cast<std::size_t>(cfg.n_components);
-    const double lambda = std::max(
+    const double lambda = cfg.lw_localization > 0.0 ? cfg.lw_localization : std::max(
         1.0, 0.5 * static_cast<double>(n_neighbors));
 
     // Precompute pairwise Euclidean distance row blocks lazily (cheap given

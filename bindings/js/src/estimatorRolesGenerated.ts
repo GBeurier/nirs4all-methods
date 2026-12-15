@@ -4226,6 +4226,8 @@ export interface LWPLSParams {
     n_neighbors?: number;
     /** Default "weighted". */
     mode?: "weighted" | "knn";
+    /** Default 0. */
+    lambda_in_similarity?: number;
 }
 
 /** Native `models.local.lw_pls` (regressor). */
@@ -4235,6 +4237,7 @@ export class LWPLS extends NativeEstimator implements Regressor {
         n_components: "int",
         n_neighbors: "int",
         mode: "enum",
+        lambda_in_similarity: "double",
     } as const;
 
     constructor(params: LWPLSParams = {}) {
@@ -4550,6 +4553,8 @@ export interface KernelPLSParams {
     gram_centering?: "double" | "column";
     /** Default "simpls". */
     solver?: "simpls" | "pls2";
+    /** Default false. */
+    scale_y?: boolean;
     /** Default "none". */
     preset?: "none" | "rchemo";
 }
@@ -4565,6 +4570,7 @@ export class KernelPLS extends NativeEstimator implements Regressor {
         degree: "int",
         gram_centering: "enum",
         solver: "enum",
+        scale_y: "bool",
         preset: "enum",
     } as const;
 
@@ -4740,6 +4746,8 @@ export interface PLSRegressionParams {
     center_y?: boolean;
     /** Default true. */
     scale_y?: boolean;
+    /** Default "standard". */
+    kernel_variant?: "standard" | "ikpls1" | "ikpls2";
 }
 
 /** Native `models.pls.pls_regression` (transformer, regressor). */
@@ -4752,6 +4760,7 @@ export class PLSRegression extends NativeEstimator implements Regressor, Transfo
         scale_x: "bool",
         center_y: "bool",
         scale_y: "bool",
+        kernel_variant: "enum",
     } as const;
 
     constructor(params: PLSRegressionParams = {}) {
@@ -4890,6 +4899,10 @@ export interface RobustPLSParams {
     center_y?: boolean;
     /** Default false. */
     scale_y?: boolean;
+    /** Default "prm". */
+    weighting?: "prm" | "huber" | "tukey";
+    /** Default 0. */
+    tol?: number;
 }
 
 /** Native `models.regularized.robust_pls` (regressor). */
@@ -4903,6 +4916,8 @@ export class RobustPLS extends NativeEstimator implements Regressor {
         scale_x: "bool",
         center_y: "bool",
         scale_y: "bool",
+        weighting: "enum",
+        tol: "double",
     } as const;
 
     constructor(params: RobustPLSParams = {}) {

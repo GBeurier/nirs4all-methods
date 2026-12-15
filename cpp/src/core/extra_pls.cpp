@@ -2028,11 +2028,16 @@ n4m_status_t fit_robust_pls_huber_irls(Context& ctx,
         }
         if (mad < kEps) mad = 1.0;
         const double scale = 1.4826 * mad;
-        // Huber weights
+        double change = 0.0;
         for (std::size_t r = 0; r < n; ++r) {
             const double u = residual_norms[r] / (scale * huber_k);
-            weights[r] = (u <= 1.0) ? 1.0 : 1.0 / std::max(u, kEps);
+            const double next = cfg.tukey_bisquare
+                ? (u < 1.0 ? (1.0 - u * u) * (1.0 - u * u) : 0.0)
+                : (u <= 1.0 ? 1.0 : 1.0 / std::max(u, kEps));
+            change = std::max(change, std::abs(next - weights[r]));
+            weights[r] = next;
         }
+        if (cfg.weight_tol > 0.0 && change <= cfg.weight_tol) break;
     }
     return status;
 }

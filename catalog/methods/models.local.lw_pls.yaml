@@ -69,6 +69,14 @@ estimator:
       type: "enum"
       choices: "[weighted, knn]"
       default: "weighted"
+    - name: "lambda_in_similarity"
+      elided: true
+      active_when:
+        parameter: "mode"
+        values: "[weighted]"
+      type: "double"
+      default: 0.0
+      min: 0
 fq_name: "n4m.estimators.regression.local.lw_pls"
 leaf: "lw_pls"
 legacy_ids:

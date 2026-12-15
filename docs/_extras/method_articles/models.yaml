@@ -358,6 +358,7 @@ models.local.lw_pls:
     mode fits only the $k$ closest rows.
   quantitative: true
   parameters:
+    lambda_in_similarity: Positive localization divisor in exp(−distance / sample SD / lambda). Zero derives it from the neighbour count.
     n_components: Number of latent components extracted (k).
     n_neighbors: >-
       Number of retained rows in nearest-neighbour mode, or the locality control for distance weighting
@@ -716,6 +717,7 @@ models.pls.kernel:
     respectively. Here $c_0$ is the kernel offset and $d$ the polynomial degree.
   quantitative: true
   parameters:
+    scale_y: Divide each centered target by its training sample standard deviation and return predictions in original units.
     preset: "rchemo fits SVD PLS2 to the column-centered Gram matrix."
     gram_centering: Center the Gram matrix on both sides or only down each column.
     solver: Use SIMPLS or, with column centering, SVD PLS2.
@@ -915,6 +917,7 @@ models.pls.pls_regression:
     A disabled scale uses an identity matrix and a disabled centring operation uses a zero mean in this expression.
   quantitative: true
   parameters:
+    kernel_variant: Dayal and MacGregor improved kernel algorithms use score vectors (1) or predictor cross-products (2). The standard kernel solver remains the default.
     n_components: Number of latent components extracted (k).
     solver: >-
       Component extraction and deflation algorithm. SIMPLS deflates the cross-product, NIPALS and orthogonal
@@ -1030,7 +1033,7 @@ models.regularized.robust_pls:
   when_to_use: |-
     Calibration containing moderate response or leverage contamination where robust residual weighting is justified.
 
-    The default PRM-style path uses Fair weights and reinterprets huber_k as its tuning constant; Huber IRLS is available only in legacy mode.
+    The default PRM-style path uses Fair weights and reinterprets huber_k as its tuning constant; the residual IRLS profiles support Huber and Tukey weights.
   principle: >-
     The default single-response partial robust M-regression profile uses optional median centering and
     $1.4826\,\mathrm{MAD}$ scaling for predictors and response. The residual control sets the Fair weight rather than a hard
@@ -1040,13 +1043,15 @@ models.regularized.robust_pls:
     is $1/(1+|u|/c)^2$. Residual and leverage weights are combined when refitting PLS.
   quantitative: true
   parameters:
+    tol: Stop when the largest absolute weight change is at most this value. Zero runs the requested iteration count.
+    weighting: Partial robust M regression or weighted PLS with Huber or Tukey residual weights. For Tukey, set huber_k to the desired cutoff, commonly 4.685.
     n_components: Number of latent components extracted (k).
     huber_k: Fair residual weight tuning constant in the default single-response PRM profile.
     max_irls_iter: Maximum IRLS reweighting iterations.
-    center_x: Subtract each predictor column’s calibration median in the PRM profile. Legacy IRLS uses means.
-    scale_x: Divide each predictor by $1.4826$ times its median absolute deviation in the PRM profile. Legacy IRLS uses standard deviations.
-    center_y: Subtract the response’s calibration median in the PRM profile. Legacy IRLS uses means.
-    scale_y: Divide the response by $1.4826$ times its median absolute deviation in the PRM profile. Legacy IRLS uses standard deviations.
+    center_x: Subtract each predictor column’s calibration median in the PRM profile. Residual IRLS uses means.
+    scale_x: Divide each predictor by $1.4826$ times its median absolute deviation in the PRM profile. Residual IRLS uses standard deviations.
+    center_y: Subtract the response’s calibration median in the PRM profile. Residual IRLS uses means.
+    scale_y: Divide the response by $1.4826$ times its median absolute deviation in the PRM profile. Residual IRLS uses standard deviations.
   reference_notes: |-
     chemometrics::prm (returned coefficients) 1.4.4. PRM on raw predictors and one response with scale_x=scale_y=FALSE and median centering. Use fairct=huber_k=4, max_irls_iter=30 and usesvd=FALSE.
   validation: |-
