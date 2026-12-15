@@ -53,6 +53,9 @@ struct StepwiseIntervalOptions {
     bool backward;
     bool full_path;
     bool wold;
+    bool fixed_rank;
+    bool r2;
+    bool best_only;
 };
 
 [[nodiscard]] n4m_status_t select_stepwise_intervals(

@@ -32,11 +32,13 @@
 #include <string.h>
 
 #include "core/common/fck_kernel.h"
+#include "core/common/padding.h"
 
 #define N4M_FCK_STATIC_SIGMA 3.0
 
 struct n4m_pp_fck_static_state_t {
-    int32_t kernel_size;     /* K */
+    int32_t kernel_size;     /* maximum K */
+    n4m_pad_mode_t mode;
     int32_t n_kernels;       /* L = n_orders * n_scales */
     double* kernels;         /* reversed kernels, shape (L, K) row-major */
 };
@@ -45,15 +47,22 @@ n4m_pp_fck_static_state_t* n4m_pp_fck_static_state_new(
     int32_t kernel_size,
     const double* alphas, int32_t n_orders,
     const double* scales, int32_t n_scales) {
-    if (kernel_size <= 0 || n_orders <= 0 || n_scales <= 0 ||
-        alphas == NULL || scales == NULL) {
-        return NULL;
+    return n4m_pp_fck_static_bank(&kernel_size, 1, alphas, n_orders, scales, n_scales,
+                                  N4M_FCK_STATIC_SIGMA, N4M_PAD_NEAREST);
+}
+
+n4m_pp_fck_static_state_t* n4m_pp_fck_static_bank(
+    const int32_t* sizes, int32_t count, const double* alphas, int32_t n_orders,
+    const double* scales, int32_t n_scales, double sigma, int32_t mode) {
+    if (!sizes || !alphas || !scales || n_orders < 1 || n_scales < 1 || count < 1 ||
+        !(sigma > 0) || n_orders > INT32_MAX / n_scales / count) return NULL;
+    int32_t kernel_size = 0;
+    for (int32_t b = 0; b < count; ++b) {
+        if (sizes[b] < 3 || sizes[b] % 2 == 0) return NULL;
+        if (kernel_size < sizes[b]) kernel_size = sizes[b];
     }
-    const int64_t n_kernels64 = (int64_t)n_orders * (int64_t)n_scales;
-    if (n_kernels64 > (int64_t)INT32_MAX) {
-        return NULL;
-    }
-    const int32_t n_kernels = (int32_t)n_kernels64;
+    const int32_t n_kernels = n_orders * n_scales * count;
+    if ((size_t)n_kernels > SIZE_MAX / sizeof(double) / (size_t)kernel_size) return NULL;
 
     n4m_pp_fck_static_state_t* s =
         (n4m_pp_fck_static_state_t*)malloc(sizeof(*s));
@@ -61,6 +70,7 @@ n4m_pp_fck_static_state_t* n4m_pp_fck_static_state_new(
         return NULL;
     }
     s->kernel_size = kernel_size;
+    s->mode = (n4m_pad_mode_t)mode;
     s->n_kernels   = n_kernels;
     s->kernels     = (double*)malloc((size_t)n_kernels *
                                       (size_t)kernel_size * sizeof(double));
@@ -80,20 +90,18 @@ n4m_pp_fck_static_state_t* n4m_pp_fck_static_state_new(
 
     for (int32_t a = 0; a < n_orders; ++a) {
         for (int32_t v = 0; v < n_scales; ++v) {
-            const int32_t l = a * n_scales + v;
-            if (n4m_fck_kernel_1d(alphas[a], scales[v],
-                                   N4M_FCK_STATIC_SIGMA,
-                                   kernel_size, scratch) != 0) {
-                free(scratch);
-                free(s->kernels);
-                free(s);
-                return NULL;
-            }
-            double* dst = s->kernels + (size_t)l * (size_t)kernel_size;
-            /* Reverse so the apply loop is a cross-correlation that
-             * implements convolution against the original kernel. */
-            for (int32_t k = 0; k < kernel_size; ++k) {
-                dst[k] = scratch[kernel_size - 1 - k];
+            for (int32_t b = 0; b < count; ++b) {
+                const int32_t l = (a * n_scales + v) * count + b;
+                const int32_t width = sizes[b];
+                if (n4m_fck_kernel_1d(alphas[a], scales[v], sigma, width, scratch) != 0) {
+                    free(scratch); free(s->kernels); free(s);
+                    return NULL;
+                }
+                double* dst = s->kernels + (size_t)l * (size_t)kernel_size;
+                if (width < kernel_size) memset(dst, 0, (size_t)kernel_size * sizeof(double));
+                const int32_t start = (kernel_size - width) / 2;
+                for (int32_t k = 0; k < width; ++k)
+                    dst[start + k] = scratch[width - 1 - k];
             }
         }
     }
@@ -145,10 +153,9 @@ int n4m_pp_fck_static_state_apply(const n4m_pp_fck_static_state_t* state,
                 double acc = 0.0;
                 for (int32_t k = 0; k < K; ++k) {
                     const int64_t src_idx = j + (int64_t)k - (int64_t)lw;
-                    const int64_t resolved = src_idx < 0
-                        ? 0
-                        : (src_idx >= cols ? cols - 1 : src_idx);
-                    acc += h_rev[k] * row_in[resolved];
+                    const int64_t resolved = (src_idx >= 0 && src_idx < cols) ? src_idx
+                        : n4m_pad_resolve_index(src_idx, cols, state->mode);
+                    if (resolved >= 0) acc += h_rev[k] * row_in[resolved];
                 }
                 out_band[j] = acc;
             }

@@ -48,7 +48,8 @@ bindings:
     module: "n4m.compose.aom_superblock"
     class: "aom_ridge_mkl_superblock"
     legacy_aliases: []
-publications: []
+publications:
+  - "Cortes, Mohri and Rostamizadeh (2012). Algorithms for Learning Kernels Based on Centered Alignment. https://jmlr.org/papers/v13/cortes12a.html"
 notes: "Native AOM Ridge MKL-light superblock over strict-linear single-operator AOM views (core fit_aom_superblock). It learns non-negative train-only kernel-target-alignment weights over the top operator blocks inside every alpha-CV fold, refits the weights on all rows, fits Ridge on the equivalent weighted superblock, and folds the final coefficients back to original-input input_coefficients plus intercept (affine N4MM state). It excludes donor branch_global, row-reference-dependent preprocessing, nonlinear kernels and nonlinear AOM Ridge modes."
 c_surface: "none"
 estimator:
@@ -87,13 +88,56 @@ estimator:
     - name: "block_scaling"
       type: "enum"
       default: "none"
-      choices: "[rms, none]"
+      choices: "[rms, none, trace]"
     - name: "center_x"
       type: "bool"
       default: true
     - name: "center_y"
       type: "bool"
       default: true
+    - name: "selection_rule"
+      elided: true
+      type: "enum"
+      default: "min"
+      choices: "[min, one_se]"
+    - name: "weight_strategy"
+      elided: true
+      type: "enum"
+      default: "kta"
+      choices: "[kta, uniform, manual]"
+    - name: "weights"
+      elided: true
+      active_when:
+        parameter: "weight_strategy"
+        values: "[manual]"
+      type: "double_array"
+      default: []
+    - name: "identity_shrinkage"
+      elided: true
+      type: "double"
+      default: 0.0
+      min: 0
+      max: 1
+    - name: "zero_trace_policy"
+      elided: true
+      active_when:
+        parameter: "block_scaling"
+        values: "[trace]"
+      type: "enum"
+      default: "raise"
+      choices: "[raise, drop]"
+    - name: "zero_trace_threshold"
+      elided: true
+      active_when:
+        parameter: "block_scaling"
+        values: "[trace]"
+      type: "double"
+      default: 1.0e-12
+      min: 0
+    - name: "return_kernels"
+      elided: true
+      type: "bool"
+      default: false
 fq_name: "n4m.compose.aom_superblock.ridge_mkl_superblock"
 leaf: "ridge_mkl_superblock"
 legacy_ids:

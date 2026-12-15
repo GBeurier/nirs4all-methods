@@ -584,14 +584,14 @@ n4m_aom_pls_superblock <- function(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L,
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_aom_preprocessing <- function(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), gating_mode = "soft") {
-  .n4m_estimator("aom_pop.aom_preprocessing", c("transformer"), list(op_kinds = op_kinds, param_offsets = param_offsets, op_params = op_params, gating_mode = gating_mode))
+n4m_aom_preprocessing <- function(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), gating_mode = "soft", input_matrix = c(), fixed_shift = 0L) {
+  .n4m_estimator("aom_pop.aom_preprocessing", c("transformer"), list(op_kinds = op_kinds, param_offsets = param_offsets, op_params = op_params, gating_mode = gating_mode, input_matrix = input_matrix, fixed_shift = fixed_shift))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_aom_ridge_pls_superblock <- function(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), pls_components = c(2L), ridge_lambdas = c(0.0, 0.1, 1.0, 10.0), cv = 5L, block_scaling = "rms", center_x = TRUE) {
-  .n4m_estimator("aom_pop.aom_ridge_pls_superblock", c("regressor"), list(op_kinds = op_kinds, param_offsets = param_offsets, op_params = op_params, pls_components = pls_components, ridge_lambdas = ridge_lambdas, cv = cv, block_scaling = block_scaling, center_x = center_x))
+n4m_aom_ridge_pls_superblock <- function(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), pls_components = c(2L), ridge_lambdas = c(0.0, 0.1, 1.0, 10.0), cv = 5L, block_scaling = "rms", center_x = TRUE, ridge_space = "augmented", ridge_alpha_mode = "absolute", per_component_penalty = 0.0) {
+  .n4m_estimator("aom_pop.aom_ridge_pls_superblock", c("regressor"), list(op_kinds = op_kinds, param_offsets = param_offsets, op_params = op_params, pls_components = pls_components, ridge_lambdas = ridge_lambdas, cv = cv, block_scaling = block_scaling, center_x = center_x, ridge_space = ridge_space, ridge_alpha_mode = ridge_alpha_mode, per_component_penalty = per_component_penalty))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -656,14 +656,14 @@ n4m_ridge_global <- function(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L),
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_ridge_mkl_superblock <- function(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), alphas = c(0.0001, 0.01, 1.0, 100.0), cv = 5L, mkl_top_k = 6L, block_scaling = "none", center_x = TRUE, center_y = TRUE) {
-  .n4m_estimator("aom_pop.ridge_mkl_superblock", c("regressor"), list(op_kinds = op_kinds, param_offsets = param_offsets, op_params = op_params, alphas = alphas, cv = cv, mkl_top_k = mkl_top_k, block_scaling = block_scaling, center_x = center_x, center_y = center_y))
+n4m_ridge_mkl_superblock <- function(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), alphas = c(0.0001, 0.01, 1.0, 100.0), cv = 5L, mkl_top_k = 6L, block_scaling = "none", center_x = TRUE, center_y = TRUE, selection_rule = "min", weight_strategy = "kta", weights = c(), identity_shrinkage = 0.0, zero_trace_policy = "raise", zero_trace_threshold = 1e-12, return_kernels = FALSE) {
+  .n4m_estimator("aom_pop.ridge_mkl_superblock", c("regressor"), list(op_kinds = op_kinds, param_offsets = param_offsets, op_params = op_params, alphas = alphas, cv = cv, mkl_top_k = mkl_top_k, block_scaling = block_scaling, center_x = center_x, center_y = center_y, selection_rule = selection_rule, weight_strategy = weight_strategy, weights = weights, identity_shrinkage = identity_shrinkage, zero_trace_policy = zero_trace_policy, zero_trace_threshold = zero_trace_threshold, return_kernels = return_kernels))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_ridge_superblock <- function(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), alphas = c(0.0001, 0.01, 1.0, 100.0), cv = 5L, block_scaling = "rms", center_x = TRUE, center_y = TRUE) {
-  .n4m_estimator("aom_pop.ridge_superblock", c("regressor"), list(op_kinds = op_kinds, param_offsets = param_offsets, op_params = op_params, alphas = alphas, cv = cv, block_scaling = block_scaling, center_x = center_x, center_y = center_y))
+n4m_ridge_superblock <- function(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), alphas = c(0.0001, 0.01, 1.0, 100.0), cv = 5L, block_scaling = "rms", center_x = TRUE, center_y = TRUE, selection_rule = "min") {
+  .n4m_estimator("aom_pop.ridge_superblock", c("regressor"), list(op_kinds = op_kinds, param_offsets = param_offsets, op_params = op_params, alphas = alphas, cv = cv, block_scaling = block_scaling, center_x = center_x, center_y = center_y, selection_rule = selection_rule))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1226,8 +1226,8 @@ n4m_lw_pls <- function(n_components = 2L, n_neighbors = NULL, mode = "weighted",
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_mb_pls <- function(n_components = 2L, block_weighting = "sqrt_width", solver = "nipals", preset = "none") {
-  .n4m_estimator("models.multiblock.mb_pls", c("regressor"), list(n_components = n_components, block_weighting = block_weighting, solver = solver, preset = preset))
+n4m_mb_pls <- function(n_components = 2L, block_weighting = "sqrt_width", solver = "nipals", max_iter = 500L, tol = 1e-06, standardize = FALSE, preset = "none") {
+  .n4m_estimator("models.multiblock.mb_pls", c("regressor"), list(n_components = n_components, block_weighting = block_weighting, solver = solver, max_iter = max_iter, tol = tol, standardize = standardize, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1322,8 +1322,8 @@ n4m_pls_fit_simple <- function(n_components = 2L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_pls_regression <- function(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, kernel_variant = "standard") {
-  .n4m_estimator("models.pls.pls_regression", c("transformer", "regressor"), list(n_components = n_components, solver = solver, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, kernel_variant = kernel_variant))
+n4m_pls_regression <- function(n_components = 2L, solver = "nipals", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, kernel_variant = "standard", max_iter = 500L, tol = 1e-06, sparse_alpha = 0.0) {
+  .n4m_estimator("models.pls.pls_regression", c("transformer", "regressor"), list(n_components = n_components, solver = solver, center_x = center_x, scale_x = scale_x, center_y = center_y, scale_y = scale_y, kernel_variant = kernel_variant, max_iter = max_iter, tol = tol, sparse_alpha = sparse_alpha))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1796,8 +1796,8 @@ n4m_gaussian <- function(sigma = 1.0, order = 0L, mode = "reflect", cval = 0.0, 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_fck_static <- function(kernel_size = NULL, alphas = NULL, sigmas = NULL) {
-  .n4m_estimator("preprocessing.specialized.fck_static", c("transformer"), list(kernel_size = kernel_size, alphas = alphas, sigmas = sigmas))
+n4m_fck_static <- function(kernel_size = NULL, alphas = NULL, sigmas = NULL, additional_kernel_sizes = c(), mode = "nearest", sigma = 3.0) {
+  .n4m_estimator("preprocessing.specialized.fck_static", c("transformer"), list(kernel_size = kernel_size, alphas = alphas, sigmas = sigmas, additional_kernel_sizes = additional_kernel_sizes, mode = mode, sigma = sigma))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1862,8 +1862,8 @@ n4m_wavelet_svd <- function(family = "haar", mode = "periodization", max_level =
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_bipls <- function(n_components = 2L, n_intervals = 10L, min_intervals = 1L, cv = 3L, procedure = "nipals_segments", component_selection = "minimum", max_steps = 30L, full_path = FALSE, preset = "none") {
-  .n4m_estimator("selection.bipls", c("selector"), list(n_components = n_components, n_intervals = n_intervals, min_intervals = min_intervals, cv = cv, procedure = procedure, component_selection = component_selection, max_steps = max_steps, full_path = full_path, preset = preset))
+n4m_bipls <- function(n_components = 2L, n_intervals = 10L, min_intervals = 1L, cv = 3L, procedure = "nipals_segments", component_selection = "minimum", max_steps = 30L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none") {
+  .n4m_estimator("selection.bipls", c("selector"), list(n_components = n_components, n_intervals = n_intervals, min_intervals = min_intervals, cv = cv, procedure = procedure, component_selection = component_selection, max_steps = max_steps, full_path = full_path, scoring = scoring, combination_method = combination_method, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1904,8 +1904,8 @@ n4m_interval <- function(interval_size = 32L, step = 0L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_interval_select <- function(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, search = "single_window", component_selection = "minimum", max_steps = 1L, full_path = FALSE, preset = "none") {
-  .n4m_estimator("selection.interval_select", c("selector"), list(n_components = n_components, interval_width = interval_width, interval_step = interval_step, cv = cv, search = search, component_selection = component_selection, max_steps = max_steps, full_path = full_path, preset = preset))
+n4m_interval_select <- function(n_components = 2L, interval_width = 10L, interval_step = 1L, cv = 3L, search = "single_window", component_selection = "minimum", max_steps = 1L, full_path = FALSE, scoring = "rmse", combination_method = "union", preset = "none") {
+  .n4m_estimator("selection.interval_select", c("selector"), list(n_components = n_components, interval_width = interval_width, interval_step = interval_step, cv = cv, search = search, component_selection = component_selection, max_steps = max_steps, full_path = full_path, scoring = scoring, combination_method = combination_method, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors

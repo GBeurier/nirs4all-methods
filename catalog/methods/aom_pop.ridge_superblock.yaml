@@ -48,7 +48,8 @@ bindings:
     module: "n4m.compose.aom_superblock"
     class: "aom_ridge_superblock"
     legacy_aliases: []
-publications: []
+publications:
+  - "Hoerl and Kennard (1970). Ridge Regression. https://doi.org/10.1080/00401706.1970.10488634"
 notes: "Native AOM Ridge superblock over strict-linear single-operator AOM views (core fit_aom_superblock). It concatenates the operator outputs, centers the columns and optionally scales each block to unit RMS with train-fold statistics, selects the Ridge alpha by train-fold CV, and folds the final superblock coefficients back to original-input input_coefficients plus intercept, so the role state is an affine N4MM predictor. It excludes donor branch_global, MKL/kernel, row-reference-dependent preprocessing and nonlinear AOM Ridge modes."
 c_surface: "none"
 estimator:
@@ -90,6 +91,11 @@ estimator:
     - name: "center_y"
       type: "bool"
       default: true
+    - name: "selection_rule"
+      elided: true
+      type: "enum"
+      default: "min"
+      choices: "[min, one_se]"
 fq_name: "n4m.compose.aom_superblock.ridge_superblock"
 leaf: "ridge_superblock"
 legacy_ids:

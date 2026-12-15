@@ -249,7 +249,7 @@ fn manifest_is_typed_and_matches_json() {
             roles::InputCondition {
                 input: FitInput::Y,
                 parameter: "differences".into(),
-                values: vec![ParamValue::Enum("regression".into())],
+                values: vec![ParamValue::Enum("regression".into()), ParamValue::Enum("design".into())],
             },
             roles::InputCondition {
                 input: FitInput::Groups,

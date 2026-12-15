@@ -21,6 +21,8 @@ selection.bipls:
     previous value. Select the first minimum on the removal path.
   quantitative: true
   parameters:
+    combination_method: Retain the selected union or the most predictive individual member under the same inner validation plan.
+    scoring: Rank candidates by pooled RMSE or mean held-out R-squared across responses and folds. The component rule is applied within each candidate.
     preset: "mdatools removes intervals stepwise with SIMPLS validation."
     full_path: In `mdatools` mode, continue to the removal limit even when error rises. Otherwise stop before recording the first worse step.
     max_steps: Maximum number of `mdatools` removal steps, also bounded by `min_intervals`.
@@ -289,6 +291,8 @@ selection.interval_select:
     The full-spectrum model is scored as a diagnostic.
   quantitative: true
   parameters:
+    combination_method: Retain the selected union or the most predictive individual member under the same inner validation plan.
+    scoring: Rank candidates by pooled RMSE or mean held-out R-squared across responses and folds. The component rule is applied within each candidate.
     preset: "mdatools adds intervals stepwise with SIMPLS validation."
     full_path: In `mdatools` mode, continue to the addition limit even when error rises. Otherwise stop before recording the first worse step.
     max_steps: Maximum number of windows added in `mdatools` mode, bounded by the number of candidate windows.

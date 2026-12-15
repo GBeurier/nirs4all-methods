@@ -16,6 +16,9 @@ MB-PLS (Westerhuis 1998, multiblock::mbpls defaults)
 | `n_components` | `int` | `2` | Number of latent components extracted (k). |
 | `block_weighting` | `enum` | `sqrt_width` | Choices: sqrt_width, none, sum_squares, uniform_inertia |
 | `solver` | `enum` | `nipals` | Choices: nipals, simpls |
+| `max_iter` | `int` | `500` | Maximum iterations for iterative solvers. |
+| `tol` | `double` | `1e-06` | Convergence tolerance for iterative solvers (NIPALS / power-iteration). |
+| `standardize` | `bool` | `False` |  |
 | `preset` | `—` | `'none'` | current public binding signature |
 | `n_blocks` | `int` | `3` | registry benchmark cell value |
 | `standardized` | `bool` | `False` | registry benchmark cell value |
@@ -101,7 +104,7 @@ Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 
 from n4m.roles import MBPLS
 ```
 
-Source signature: `MBPLS(*, n_components = 2, block_weighting = 'sqrt_width', solver = 'nipals', preset = 'none')` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3982)).
+Source signature: `MBPLS(*, n_components = 2, block_weighting = 'sqrt_width', solver = 'nipals', max_iter = 500, tol = 1e-06, standardize = False, preset = 'none')` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4048)).
 
 **R (source-verified):** [`mb_pls(formula, data, ncomp = 2L, block_sizes, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_methods.R).
 

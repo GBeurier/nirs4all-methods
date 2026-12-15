@@ -16,9 +16,11 @@ biPLS backward interval elimination
 | `min_intervals` | `int` | `1` | Minimum number of intervals retained by biPLS backward elimination. |
 | `cv` | `int` | `3` |  |
 | `procedure` | `enum` | `nipals_segments` | Choices: nipals_segments, simpls_stepwise |
-| `component_selection` | `enum` | `minimum` | Choices: minimum, wold |
+| `component_selection` | `enum` | `minimum` | Choices: minimum, wold, fixed |
 | `max_steps` | `int` | `30` |  |
 | `full_path` | `bool` | `False` |  |
+| `scoring` | `enum` | `rmse` | Choices: rmse, r2 |
+| `combination_method` | `enum` | `union` | Choices: union, best |
 | `n_folds` | `int` | `3` | current public binding signature |
 
 ### Presets

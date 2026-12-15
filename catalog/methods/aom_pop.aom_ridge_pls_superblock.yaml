@@ -49,7 +49,8 @@ bindings:
     module: "n4m.compose.aom_superblock"
     class: "aom_ridge_pls_superblock"
     legacy_aliases: []
-publications: []
+publications:
+  - "Hoerl and Kennard (1970). Ridge Regression. https://doi.org/10.1080/00401706.1970.10488634"
 notes: "Native AOM Ridge-PLS superblock over strict-linear single-operator AOM views (core fit_aom_superblock). It concatenates the operator outputs with train-fold centering and optional block RMS scaling, selects the component count and Ridge-PLS lambda by train-fold CV, fits the native ridge-augmented SIMPLS, and folds the final superblock coefficients back to original-input input_coefficients plus intercept (affine N4MM state). It excludes row-reference-dependent preprocessing, nonlinear lifts, MKL/kernel modes and dataset/source routing."
 c_surface: "none"
 estimator:
@@ -92,6 +93,27 @@ estimator:
     - name: "center_x"
       type: "bool"
       default: true
+    - name: "ridge_space"
+      elided: true
+      type: "enum"
+      default: "augmented"
+      choices: "[augmented, scores]"
+    - name: "ridge_alpha_mode"
+      elided: true
+      active_when:
+        parameter: "ridge_space"
+        values: "[scores]"
+      type: "enum"
+      default: "absolute"
+      choices: "[absolute, relative_to_score_variance]"
+    - name: "per_component_penalty"
+      elided: true
+      active_when:
+        parameter: "ridge_space"
+        values: "[scores]"
+      type: "double"
+      default: 0.0
+      min: 0
 fq_name: "n4m.compose.aom_superblock.aom_ridge_pls_superblock"
 leaf: "aom_ridge_pls_superblock"
 legacy_ids:

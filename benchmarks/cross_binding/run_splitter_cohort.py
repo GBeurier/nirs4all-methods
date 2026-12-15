@@ -102,7 +102,7 @@ MULTIRESPONSE_METHODS = {"spxy", "spxy_fold", "spxy_g_fold"}
 # The R binding takes the native enum codes (catalog choice order).
 R_CODES = {
     "y_metric": {"x_only": 0, "euclidean": 1, "hamming": 2},
-    "strategy": {"uniform": 0, "quantile": 1},
+    "strategy": {"uniform": 0, "quantile": 1, "kmeans": 2},
     "aggregation": {"mean": 0, "median": 1},
 }
 REFERENCE_KINDS = {

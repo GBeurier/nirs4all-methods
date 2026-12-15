@@ -41,6 +41,10 @@ typedef struct n4m_pp_fck_static_state_t n4m_pp_fck_static_state_t;
 /* Build the bank from the Cartesian product of `alphas` and `scales`. Returns
  * NULL on allocation failure or on invalid parameters (caller is expected to
  * have already validated parameter ranges in the C ABI wrapper). */
+n4m_pp_fck_static_state_t* n4m_pp_fck_static_bank(
+    const int32_t* sizes, int32_t count, const double* alphas, int32_t n_orders,
+    const double* scales, int32_t n_scales, double sigma, int32_t mode);
+
 n4m_pp_fck_static_state_t* n4m_pp_fck_static_state_new(
     int32_t kernel_size,
     const double* alphas, int32_t n_orders,

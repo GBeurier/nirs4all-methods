@@ -56,6 +56,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications:
+  - "Witten, Tibshirani and Hastie (2009). A penalized matrix decomposition. https://doi.org/10.1093/biostatistics/kxp008"
   - "Dayal, B. and MacGregor, J. (1997). Improved PLS algorithms. Journal of Chemometrics 11, 73–85."
   - "Wold, S., Sjostrom, M., Eriksson, L. (2001). PLS-regression: a basic tool of chemometrics. Chemometrics and Intelligent Laboratory Systems 58(2), 109-130. https://doi.org/10.1016/S0169-7439(01)00155-1"
   - "Geladi, P., Kowalski, B. R. (1986). Partial least-squares regression: a tutorial. Analytica Chimica Acta 185, 1-17. https://doi.org/10.1016/0003-2670(86)80028-9"
@@ -107,6 +108,30 @@ estimator:
       type: "enum"
       default: "standard"
       choices: "[standard, ikpls1, ikpls2]"
+    - name: "max_iter"
+      elided: true
+      active_when:
+        parameter: "solver"
+        values: "[nipals]"
+      type: "int"
+      default: 500
+      min: 1
+    - name: "tol"
+      elided: true
+      active_when:
+        parameter: "solver"
+        values: "[nipals]"
+      type: "double"
+      default: 1.0e-6
+      min: 0
+    - name: "sparse_alpha"
+      elided: true
+      active_when:
+        parameter: "solver"
+        values: "[nipals]"
+      type: "double"
+      default: 0.0
+      min: 0
 fq_name: "n4m.estimators.regression.latent.pls_regression"
 leaf: "pls_regression"
 legacy_ids:

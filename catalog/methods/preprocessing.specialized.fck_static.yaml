@@ -63,6 +63,20 @@ estimator:
       type: "double_array"
     - name: "sigmas"
       type: "double_array"
+    - name: "additional_kernel_sizes"
+      elided: true
+      type: "int_array"
+      default: []
+    - name: "mode"
+      elided: true
+      type: "enum"
+      default: "nearest"
+      choices: "[nearest, reflect, mirror, constant, wrap]"
+    - name: "sigma"
+      elided: true
+      type: "double"
+      default: 3.0
+      min: 0
 fq_name: "n4m.transform.specialized.fck_static"
 leaf: "fck_static"
 legacy_ids:

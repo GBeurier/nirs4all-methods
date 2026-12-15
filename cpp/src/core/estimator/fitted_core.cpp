@@ -25,6 +25,8 @@
 #include "core/estimator/core_state.hpp"
 #include "core/estimator/generated_factories.hpp"
 #include "core/estimator/state_io.hpp"
+#include "core/common/padding.h"
+#include "core/preprocessing/specialized/fck_static.h"
 #include "core/preprocessing/scaling/normalize.h"
 #include "core/preprocessing/scaling/simple_scale.h"
 
@@ -240,50 +242,53 @@ std::unique_ptr<Adapter> make_tr_osc(const MethodSpec&) {
 // are orthonormal. Fit EPO on that compact difference matrix.
 static n4m_status_t fit_epo_design(n4m_pp_epo_handle_t* h, n4m_matrix_view_t x,
                                     n4m_matrix_view_t d, bool center) {
-    const auto n = x.rows, p = x.cols, q = d.cols, r = std::min(n, q);
-    if (n < 2 || d.rows != n || r == 0) return N4M_ERR_SHAPE_MISMATCH;
+    const auto n = static_cast<std::size_t>(x.rows);
+    const auto p = static_cast<std::size_t>(x.cols);
+    const auto q = static_cast<std::size_t>(d.cols);
+    const auto r = std::min(n, q);
+    if (n < 2 || d.rows != x.rows || r == 0) return N4M_ERR_SHAPE_MISMATCH;
     const auto* xp = static_cast<const double*>(x.data);
     const auto* dp = static_cast<const double*>(d.data);
     std::vector<double> design(dp, dp + n * q), mu(p, 0.0);
     if (center) {
-        for (std::int64_t j = 0; j < q; ++j) {
+        for (std::size_t j = 0; j < q; ++j) {
             double sum = 0.0;
-            for (std::int64_t i = 0; i < n; ++i) sum += dp[i * q + j];
-            for (std::int64_t i = 0; i < n; ++i) design[i * q + j] -= sum / static_cast<double>(n);
+            for (std::size_t i = 0; i < n; ++i) sum += dp[i * q + j];
+            for (std::size_t i = 0; i < n; ++i) design[i * q + j] -= sum / static_cast<double>(n);
         }
-        for (std::int64_t i = 0; i < n; ++i)
-            for (std::int64_t j = 0; j < p; ++j) mu[j] += xp[i * p + j];
+        for (std::size_t i = 0; i < n; ++i)
+            for (std::size_t j = 0; j < p; ++j) mu[j] += xp[i * p + j];
         for (double& value : mu) value /= static_cast<double>(n);
     }
-    const auto rank = [](const std::vector<double>& s, std::int64_t size) {
+    const auto rank = [](const std::vector<double>& s, std::size_t size) {
         const double cutoff = 16.0 * static_cast<double>(size)
             * std::numeric_limits<double>::epsilon() * s.front();
-        return static_cast<std::int64_t>(std::count_if(s.begin(), s.end(),
+        return static_cast<std::size_t>(std::count_if(s.begin(), s.end(),
             [cutoff](double v) { return v > cutoff; }));
     };
     std::vector<double> u(n * r), s(r), vt(r * q);
-    auto st = n4m_svd_compact(design.data(), n, q, u.data(), s.data(), vt.data());
+    auto st = n4m_svd_compact(design.data(), x.rows, d.cols, u.data(), s.data(), vt.data());
     if (st != N4M_OK) return st;
     const auto k = rank(s, std::max(n, q));
     if (!k) return N4M_ERR_NUMERICAL_FAILURE;
     std::vector<double> b(k * p, 0.0);
-    for (std::int64_t a = 0; a < k; ++a) {
-        for (std::int64_t i = 0; i < n; ++i)
-            for (std::int64_t j = 0; j < p; ++j)
+    for (std::size_t a = 0; a < k; ++a) {
+        for (std::size_t i = 0; i < n; ++i)
+            for (std::size_t j = 0; j < p; ++j)
                 b[a * p + j] += u[i * r + a] * (xp[i * p + j] - mu[j]);
-        for (std::int64_t j = 0; j < p; ++j) b[a * p + j] /= s[a];
+        for (std::size_t j = 0; j < p; ++j) b[a * p + j] /= s[a];
     }
     const auto l = std::min(k, p);
     u.resize(k * l);
     s.resize(l);
     vt.resize(l * p);
-    st = n4m_svd_compact(b.data(), k, p, u.data(), s.data(), vt.data());
+    st = n4m_svd_compact(b.data(), static_cast<std::int64_t>(k), x.cols, u.data(), s.data(), vt.data());
     if (st != N4M_OK) return st;
     const auto directions = rank(s, std::max(k, p));
     if (!directions) return N4M_ERR_NUMERICAL_FAILURE;
     n4m_matrix_view_t difference{};
-    n4m_matrix_view_init_rowmajor(&difference, vt.data(), directions, p, N4M_DTYPE_F64);
-    return n4m_domain_adaptation_epo_fit_differences(h, x, difference, to_i32(directions));
+    n4m_matrix_view_init_rowmajor(&difference, vt.data(), static_cast<std::int64_t>(directions), x.cols, N4M_DTYPE_F64);
+    return n4m_domain_adaptation_epo_fit_differences(h, x, difference, to_i32(static_cast<std::int64_t>(directions)));
 }
 
 std::unique_ptr<Adapter> make_tr_epo(const MethodSpec&) {
@@ -485,7 +490,7 @@ std::unique_ptr<Adapter> make_tr_kbins_discretizer(const MethodSpec&) {
                      return n4m_transform_kbins_discretizer_transform(h, X, codes);
                  });
              }
-             std::vector<std::int32_t> codes(X.rows * X.cols);
+             std::vector<std::int32_t> codes(static_cast<std::size_t>(X.rows * X.cols));
              n4m_matrix_view_t view{};
              n4m_matrix_view_init_rowmajor(&view, codes.data(), X.rows, X.cols, N4M_DTYPE_I32);
              const auto st = n4m_transform_kbins_discretizer_transform(h, X, view);
@@ -495,7 +500,7 @@ std::unique_ptr<Adapter> make_tr_kbins_discretizer(const MethodSpec&) {
              std::int64_t offset = 0;
              for (std::int64_t j = 0; j < X.cols; ++j) {
                  for (std::int64_t i = 0; i < X.rows; ++i)
-                     values[i * out.cols + offset + codes[i * X.cols + j]] = 1.0;
+                     values[i * out.cols + offset + codes[static_cast<std::size_t>(i * X.cols + j)]] = 1.0;
                  std::int32_t count = 0;
                  kbins_edges(h, j, &count);
                  offset += std::max(1, count - 1);
@@ -658,18 +663,32 @@ std::unique_ptr<Adapter> make_tr_simple_scale(const MethodSpec&) {
 // ---- specialized -----------------------------------------------------------
 
 std::unique_ptr<Adapter> make_tr_fck_static(const MethodSpec&) {
-    return with_traits(fitted(width_only<n4m_pp_fck_static_handle_t>(
-        {[](n4m_pp_fck_static_handle_t** h, const Params& p) {
-             const std::vector<double> alphas = p.get_doubles("alphas");
-             const std::vector<double> sigmas = p.get_doubles("sigmas");
-             return n4m_transform_fck_static_create(
-                 h, to_i32(p.get_int("kernel_size")), alphas.data(),
-                 to_i32(static_cast<std::int64_t>(alphas.size())), sigmas.data(),
-                 to_i32(static_cast<std::int64_t>(sigmas.size())));
+    using H = n4m_pp_fck_static_state_t;
+    return with_traits(fitted(width_only<H>(
+        {[](H** h, const Params& p) {
+             const auto orders = p.get_doubles("alphas");
+             const auto scales = p.get_doubles("sigmas");
+             const auto sigma = p.get_double("sigma");
+             std::vector<std::int32_t> sizes{to_i32(p.get_int("kernel_size"))};
+             for (auto k : p.get_ints("additional_kernel_sizes")) sizes.push_back(to_i32(k));
+             for (auto k : sizes) if (k < 3 || k % 2 == 0) return N4M_ERR_INVALID_ARGUMENT;
+             for (double scale : scales) if (!(scale > 0.0)) return N4M_ERR_INVALID_ARGUMENT;
+             if (orders.empty() || scales.empty() || !(sigma > 0.0)) return N4M_ERR_INVALID_ARGUMENT;
+             constexpr n4m_pad_mode_t modes[] = {N4M_PAD_NEAREST, N4M_PAD_REFLECT,
+                 N4M_PAD_MIRROR, N4M_PAD_CONSTANT, N4M_PAD_WRAP};
+             *h = n4m_pp_fck_static_bank(sizes.data(), to_i32(static_cast<std::int64_t>(sizes.size())), orders.data(),
+                 to_i32(static_cast<std::int64_t>(orders.size())), scales.data(), to_i32(static_cast<std::int64_t>(scales.size())), sigma,
+                 modes[p.get_int("mode")]);
+             return *h ? N4M_OK : N4M_ERR_OUT_OF_MEMORY;
          },
-         {}, n4m_transform_fck_static_transform, n4m_transform_fck_static_destroy,
-         [](const n4m_pp_fck_static_handle_t* h, std::int64_t in, std::int64_t* out) {
-             *out = kernel_output_cols(h, in);
+         {},
+         [](const H* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
+             return n4m_pp_fck_static_state_apply(h, static_cast<const double*>(x.data),
+                 x.rows, x.cols, static_cast<double*>(out.data)) == 0 ? N4M_OK : N4M_ERR_INVALID_ARGUMENT;
+         },
+         n4m_pp_fck_static_state_free,
+         [](const H* h, std::int64_t in, std::int64_t* out) {
+             *out = n4m_pp_fck_static_state_n_kernels(h) * in;
              return N4M_OK;
          },
          {}, {}})), kAffine);

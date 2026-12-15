@@ -22,6 +22,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/common/linalg.hpp"
 #include "core/aom_calibration.hpp"
 #include "core/aom_superblock.hpp"
 #include "core/estimator/generated_factories.hpp"
@@ -590,6 +591,7 @@ n4m_status_t fit_superblock(n4m_context_t* ctx, const Params& params, const FitI
 n4m_status_t fit_ridge_superblock(n4m_context_t* ctx, n4m_config_t*, const Params& params,
                                   const FitInputs& in, n4m_method_result_t** out) {
     core::SuperblockOptions o;
+    o.one_se = params.get_int("selection_rule") == 1;
     o.lambdas = params.get_doubles("alphas");
     o.center_y = params.get_bool("center_y");
     return fit_superblock(ctx, params, in, std::move(o), out);
@@ -602,6 +604,14 @@ n4m_status_t fit_ridge_mkl_superblock(n4m_context_t* ctx, n4m_config_t*, const P
     o.lambdas = params.get_doubles("alphas");
     o.center_y = params.get_bool("center_y");
     o.mkl_top_k = to_i32(params.get_int("mkl_top_k"));
+    o.one_se = params.get_int("selection_rule") == 1;
+    o.weight_strategy = to_i32(params.get_int("weight_strategy"));
+    o.weights = params.get_doubles("weights");
+    o.identity_shrinkage = params.get_double("identity_shrinkage");
+    o.trace_scaling = params.get_int("block_scaling") == 2;
+    o.drop_zero = params.get_int("zero_trace_policy") == 1;
+    o.trace_threshold = params.get_double("zero_trace_threshold");
+    o.return_kernels = params.get_bool("return_kernels");
     return fit_superblock(ctx, params, in, std::move(o), out);
 }
 
@@ -632,6 +642,9 @@ n4m_status_t fit_ridge_pls_superblock(n4m_context_t* ctx, n4m_config_t*, const P
                                       const FitInputs& in, n4m_method_result_t** out) {
     core::SuperblockOptions o;
     o.head = core::SuperblockHead::kRidgePls;
+    o.score_ridge = params.get_int("ridge_space") == 1;
+    o.relative_alpha = params.get_int("ridge_alpha_mode") == 1;
+    o.penalty_exponent = params.get_double("per_component_penalty");
     o.components = i32s(params.get_ints("pls_components"));
     o.lambdas = params.get_doubles("ridge_lambdas");
     return fit_superblock(ctx, params, in, std::move(o), out);
@@ -1157,11 +1170,13 @@ class AomPreprocessingAdapter final : public Adapter {
     std::int64_t n_outputs() const noexcept override { return 0; }
     std::int64_t transform_cols() const noexcept override { return width_; }
 
+    const n4m_method_result_t* fit_result() const noexcept override { return projection_.get(); }
+
     // Fit checks the operators on the training rows.
     n4m_status_t fit(n4m_context_t* ctx, const Params& params, const FitInputs& in) override {
         n4m_status_t st = build(ctx, params, in.X->cols);
         ResultPtr result;
-        if (st == N4M_OK) st = apply(ctx, *in.X, result);
+        if (st == N4M_OK && !projection_) st = apply(ctx, *in.X, result);
         if (st != N4M_OK) width_ = 0;
         return st;
     }
@@ -1169,6 +1184,24 @@ class AomPreprocessingAdapter final : public Adapter {
     n4m_status_t transform(n4m_context_t* ctx, const n4m_matrix_view_t& X,
                            n4m_matrix_view_t& out) const override {
         ResultPtr result;
+        if (projection_) {
+            if (out.dtype != N4M_DTYPE_F64) return N4M_ERR_DTYPE_MISMATCH;
+            if (out.rows != X.rows || out.cols != width_ || X.cols != width_)
+                return N4M_ERR_SHAPE_MISMATCH;
+            const auto p = static_cast<std::size_t>(width_);
+            const auto n = static_cast<std::size_t>(X.rows);
+            const auto& matrix = projection_->double_arrays.at("operator_matrix");
+            std::vector<double> storage, product(n * p);
+            const auto x = contiguous_view(X, storage);
+            n4m::linalg::gemm(n4m::linalg::Trans_No, n4m::linalg::Trans_No, n, p, p, 1.0,
+                static_cast<const double*>(x.data), p, matrix.data(), p, 0.0, product.data(), p);
+            auto* values = static_cast<double*>(out.data);
+            for (std::int64_t i = 0; i < out.rows; ++i)
+                for (std::int64_t j = 0; j < width_; ++j)
+                    values[i * out.row_stride + j * out.col_stride] =
+                        product[static_cast<std::size_t>(i * width_ + j)];
+            return N4M_OK;
+        }
         n4m_status_t st = apply(ctx, X, result);
         const double* values = nullptr;
         std::int64_t rows = 0, cols = 0;
@@ -1222,8 +1255,35 @@ class AomPreprocessingAdapter final : public Adapter {
     n4m_status_t build(n4m_context_t* ctx, const Params& params, std::int64_t width) {
         width_ = 0;
         gate_.reset();
+        projection_.reset();
         n4m_status_t st = operator_bank(ctx, params, bank_);
         if (st != N4M_OK) return st;
+        if (params.get_int("gating_mode") == 2) {
+            const auto p = static_cast<std::size_t>(width);
+            const auto matrix = params.get_doubles("input_matrix");
+            const auto shift = params.get_int("fixed_shift");
+            if (width <= 0 || p > std::vector<double>().max_size() / p ||
+                (!matrix.empty() && matrix.size() != p * p) || shift <= -width || shift >= width) {
+                set_error(ctx, "compose requires a square input_matrix and a shift smaller than the width");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            std::vector<double> input(p * p, 0.0), product;
+            for (std::size_t i = 0; i < p; ++i) {
+                for (std::int64_t j = 0; j < width; ++j) {
+                    const auto src = j - shift;
+                    if (src < 0 || src >= width) continue;
+                    const auto k = static_cast<std::size_t>(src);
+                    input[i * p + static_cast<std::size_t>(j)] =
+                        matrix.empty() ? static_cast<double>(i == k) : matrix[i * p + k];
+                }
+            }
+            st = core::apply_aom_chain(*ctx, bank_->entries(), input, p, p, product);
+            if (st != N4M_OK) return st;
+            projection_ = std::make_unique<n4m_method_result_s>();
+            projection_->set_double_matrix("operator_matrix", std::move(product), width, width);
+            width_ = width;
+            return N4M_OK;
+        }
         n4m_gating_strategy_t* gate = nullptr;
         st = n4m_gating_strategy_create(
             &gate, static_cast<n4m_gating_mode_t>(params.get_int("gating_mode")));
@@ -1243,6 +1303,7 @@ class AomPreprocessingAdapter final : public Adapter {
 
     BankPtr bank_;
     GatePtr gate_;
+    std::unique_ptr<n4m_method_result_s> projection_;
     std::int64_t width_ = 0;
 };
 

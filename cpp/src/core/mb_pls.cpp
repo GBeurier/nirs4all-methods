@@ -262,7 +262,7 @@ void resize_fill(std::vector<double>& values, std::size_t n, double fill) {
     pls_cfg.center_x = 1;
     pls_cfg.scale_x = 0;
     pls_cfg.center_y = 1;
-    pls_cfg.scale_y = 0;
+    pls_cfg.scale_y = cfg.mb_standardize_y ? 1 : 0;
     n4m_matrix_view_t Xt = rowmajor_f64_view(transformed, X.rows, X.cols);
     n4m_matrix_view_t Yt = rowmajor_f64_view(y_values, Y.rows, Y.cols);
     std::unique_ptr<::n4m::core::Model> model;

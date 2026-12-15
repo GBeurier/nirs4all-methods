@@ -1,6 +1,6 @@
 {#- Campaign matrix: one row per method, its references, languages and builds. -#}
 {% import "campaign_filters.html" as filters with context %}
-{% set state_marks = {'pass': '✓', 'deviates': '✓', 'warning': '!', 'fail': '×', 'unmeasured': '·'} %}
+{% set state_marks = {'pass': '✓', 'deviates': '✓', 'warning': '!', 'fail': '×', 'unmeasured': '·', 'insufficient-evidence': '–'} %}
 {% set state_names = {'pass': 'Same result within 1e-12', 'deviates': 'Documented departure, reproduced by a preset', 'warning': 'A difference remains', 'fail': 'Unexplained difference', 'unmeasured': 'Not measured'} %}
 {% set slots = anchored_catalog | map(attribute='reference_checks') | map('length') | max %}
 {% set sdk_columns = anchored_catalog[0].sdk_checks %}
@@ -14,7 +14,7 @@
   </div>
   <ul class="n4c-stats" aria-label="Campaign totals">
     <li><strong>{{ anchored_catalog | length }}</strong> methods</li>
-    {% for key in ('pass', 'deviates', 'warning', 'fail') %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}<li><strong>{{ count }}</strong> {{ filters.verdict_labels[key] | lower }}</li>{% endif %}{% endfor %}
+    {% for key in ('pass', 'deviates', 'warning', 'fail', 'insufficient-evidence') %}{% set count = statuses | select('equalto', key) | list | length %}{% if count %}<li><strong>{{ count }}</strong> {{ filters.verdict_labels[key] | lower }}</li>{% endif %}{% endfor %}
     {% if anchored_download %}<li><a href="{{ pathto('_static/anchored-campaign/measurements.json.gz', 1) }}" download>Download measurements (JSON, gzip)</a></li>{% endif %}
   </ul>
 </section>

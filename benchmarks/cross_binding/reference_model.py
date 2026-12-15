@@ -251,9 +251,13 @@ def _register_entries():
 
 @functools.cache
 def _discrepancy_attributions():
+    return discrepancy_index(_register_entries())
+
+
+def discrepancy_index(entries):
     """Failed cells keyed exactly, mapped to the register entries that explain them."""
     indexed = {}
-    for entry in _register_entries():
+    for entry in entries:
         if not entry.get("reference_discrepancy", {}).get("mechanism"):
             continue
         for claim in entry.get("affected_comparisons", ()):
@@ -275,7 +279,7 @@ def probe_fixtures(method):
     }
 
 
-def document_reference_discrepancies(scope):
+def document_reference_discrepancies(scope, *, attributions=None):
     """Annotate failed reference cells whose exact measurement a register entry explains.
 
     The cell keeps its failure and its deltas. ``reference_discrepancy_ids`` lists
@@ -300,7 +304,7 @@ def document_reference_discrepancies(scope):
             scope["method"], reference.get("reference_id"), row["mode"], scope.get("scenario"),
             scope.get("fixture_sha256"), row.get("metric"), rule, reason,
         )
-        entries = _discrepancy_attributions().get(key, ())
+        entries = (attributions if attributions is not None else _discrepancy_attributions()).get(key, ())
         fixture = scope.get("fixture_sha256")
         if witnessed := sorted(entry["id"] for entry in entries if valid_witness(entry, fixture)):
             row["reference_discrepancy_ids"] = witnessed
@@ -328,7 +332,7 @@ def digest_pairs(mode, runs):
     return pairs
 
 
-def qualify_scope_identities(scope, *, legacy=False, preserve_retired_controls=False):
+def qualify_scope_identities(scope, *, legacy=False, preserve_retired_controls=False, attributions=None):
     """Classify a scope against today’s declarations without rewriting the receipt."""
     # The historical NumPy witness identifies the correlation algorithm in
     # sealed campaigns produced before the VSN catalog split.
@@ -404,7 +408,7 @@ def qualify_scope_identities(scope, *, legacy=False, preserve_retired_controls=F
         scope["requalification_modes"] = sorted(pending_modes)
     else:
         scope.pop("requalification_modes", None)
-    return document_reference_discrepancies(scope)
+    return document_reference_discrepancies(scope, attributions=attributions)
 
 
 def upgrade_scope(scope):

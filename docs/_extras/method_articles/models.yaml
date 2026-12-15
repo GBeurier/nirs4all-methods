@@ -422,6 +422,9 @@ models.multiblock.mb_pls:
     and use the fitted centring and divisors when predicting.
   quantitative: true
   parameters:
+    standardize: Apply calibration sample standard deviations to X columns and responses before block weighting, restoring prediction units.
+    tol: Positive threshold on the squared distance between successive normalized weights.
+    max_iter: Maximum NIPALS iterations per latent component.
     preset: The multiblock_0_8_10 preset centers each query batch independently.
     n_components: Number of latent components extracted (k).
     block_weighting: Choose how width or calibration inertia determines the magnitude of each centred
@@ -993,6 +996,9 @@ models.pls.pls_regression:
     A disabled scale uses an identity matrix and a disabled centring operation uses a zero mean in this expression.
   quantitative: true
   parameters:
+    sparse_alpha: Absolute soft threshold on both sides of the residual cross-product. Zero selects unpenalized NIPALS. The alternating penalized iteration requires resolved weights.
+    tol: Positive threshold on the squared distance between successive normalized weights.
+    max_iter: Maximum NIPALS iterations per latent component.
     kernel_variant: Dayal and MacGregor improved kernel algorithms use score vectors (1) or predictor cross-products (2). The standard kernel solver remains the default.
     n_components: Number of latent components extracted (k).
     solver: >-

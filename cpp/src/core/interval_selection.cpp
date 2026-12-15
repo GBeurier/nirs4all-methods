@@ -17,6 +17,7 @@
 #include "core/common/matrix_view.hpp"
 #include "core/common/status.hpp"
 #include "core/segment_pls.hpp"
+#include "core/utilities/nirs_metrics.h"
 
 namespace {
 
@@ -260,11 +261,12 @@ struct IntervalScore {
     std::int32_t components{0};
     double rmse{std::numeric_limits<double>::infinity()};
     RegressionMetrics metrics;
+    double loss{std::numeric_limits<double>::infinity()};
 };
 
 n4m_status_t score_stepwise_interval(Context& ctx, Config cfg, const selpls::Matrix& x,
     const n4m_matrix_view_t& y, const ValidationPlan& plan,
-    const std::vector<std::int64_t>& columns, bool wold, IntervalScore& out) {
+    const std::vector<std::int64_t>& columns, const StepwiseIntervalOptions& options, IntervalScore& out) {
     auto model_x = selpls::select_columns(x, columns);
     auto view = rowmajor_f64_view(model_x.v, x.rows, model_x.cols);
     const auto shortest = std::min_element(
@@ -283,7 +285,8 @@ n4m_status_t score_stepwise_interval(Context& ctx, Config cfg, const selpls::Mat
     cfg.center_x = cfg.center_y = 1;
     cfg.scale_x = cfg.scale_y = 0;
     std::vector<double> prev_rmse(static_cast<std::size_t>(y.cols));
-    for (std::int32_t k = 1; k <= max_components; ++k) {
+    const auto first = options.fixed_rank ? static_cast<std::int32_t>(max_components) : 1;
+    for (std::int32_t k = first; k <= max_components; ++k) {
         cfg.n_components = k;
         CrossValidationResult fit;
         const auto status = cross_validate_regression(ctx, cfg, view, y, plan, fit);
@@ -298,13 +301,40 @@ n4m_status_t score_stepwise_interval(Context& ctx, Config cfg, const selpls::Mat
             }
             rmse[static_cast<std::size_t>(j)] = std::sqrt(sse / static_cast<double>(y.rows));
         }
-        if (k > 1) {
-            const double required = wold && max_components > 2 ? std::sqrt(0.95) : 1.0;
+        if (k > first) {
+            const double required = options.wold && max_components > 2 ? std::sqrt(0.95) : 1.0;
             for (std::size_t j = 0; j < rmse.size(); ++j)
                 if (rmse[j] > required * prev_rmse[j] ||
                     (max_components == 2 && rmse[j] == prev_rmse[j])) return N4M_OK;
         }
-        out = {k, rmse.front(), fit.metrics};
+        double loss = rmse.front();
+        if (options.r2) {
+            double total = 0.0;
+            std::vector<double> truth, pred;
+            for (const auto& fold : plan.folds) {
+                if (fold.test_indices.size() < 2) {
+                    ctx.set_error("interval R-squared needs at least two observations per fold");
+                    return N4M_ERR_INVALID_ARGUMENT;
+                }
+                for (std::int64_t j = 0; j < y.cols; ++j) {
+                    truth.clear();
+                    pred.clear();
+                    for (auto i : fold.test_indices) {
+                        truth.push_back(read_value(y, static_cast<std::size_t>(i), static_cast<std::size_t>(j)));
+                        pred.push_back(fit.predictions[static_cast<std::size_t>(i * y.cols + j)]);
+                    }
+                    const auto sums = n4m_regression_sums_impl(truth.data(), pred.data(),
+                        static_cast<std::int64_t>(truth.size()));
+                    total += n4m_metric_r2_from_sums(sums);
+                }
+            }
+            loss = -total / static_cast<double>(plan.folds.size()) / static_cast<double>(y.cols);
+            if (!std::isfinite(loss)) {
+                ctx.set_error("undefined validation R-squared for interval selection");
+                return N4M_ERR_NUMERICAL_FAILURE;
+            }
+        }
+        out = {k, rmse.front(), fit.metrics, loss};
         prev_rmse = std::move(rmse);
     }
     return N4M_OK;
@@ -347,7 +377,7 @@ n4m_status_t select_stepwise_intervals(
     std::vector<std::int64_t> all_columns(static_cast<std::size_t>(X.cols));
     std::iota(all_columns.begin(), all_columns.end(), std::int64_t{0});
     IntervalScore global;
-    auto status = score_stepwise_interval(ctx, cfg, x, Y, plan, all_columns, options.wold, global);
+    auto status = score_stepwise_interval(ctx, cfg, x, Y, plan, all_columns, options, global);
     if (status != N4M_OK) return status;
     std::vector<double> path{global.rmse}, first_rmse, first_metrics, active_counts{
         static_cast<double>(options.backward ? count : 0)};
@@ -355,7 +385,9 @@ n4m_status_t select_stepwise_intervals(
     const auto max_steps = std::min<std::int64_t>(
         options.max_steps, options.backward ? count - options.min_intervals : count);
     std::int64_t best_step = 0;
-    double previous = std::numeric_limits<double>::infinity();
+    std::vector<double> scores;
+    double best_loss = std::numeric_limits<double>::infinity();
+    double previous = best_loss;
     for (std::int64_t i = 0; i < max_steps; ++i) {
         IntervalScore winner;
         std::size_t change = 0;
@@ -368,20 +400,21 @@ n4m_status_t select_stepwise_intervals(
             }
             const auto columns = segment_pls::interval_columns(intervals, trial);
             IntervalScore fit;
-            status = score_stepwise_interval(ctx, cfg, x, Y, plan, columns, options.wold, fit);
+            status = score_stepwise_interval(ctx, cfg, x, Y, plan, columns, options, fit);
             if (status != N4M_OK) return status;
             if (i == 0) {
                 first_rmse.push_back(fit.rmse);
+                if (options.r2) scores.push_back(-fit.loss);
                 first_components.push_back(fit.components);
                 append_metrics_row(fit.metrics, first_metrics);
             }
-            if (fit.rmse < winner.rmse) {
+            if (fit.loss < winner.loss) {
                 winner = fit;
                 change = j;
             }
         }
-        if (!options.full_path && winner.rmse > previous) break;
-        previous = winner.rmse;
+        if (!options.full_path && winner.loss > previous) break;
+        previous = winner.loss;
         const auto id = candidates[change];
         if (options.backward) {
             active.erase(active.begin() + static_cast<std::ptrdiff_t>(change));
@@ -394,22 +427,46 @@ n4m_status_t select_stepwise_intervals(
         components.push_back(winner.components);
         active_counts.push_back(static_cast<double>(active.size()));
         // mdatools uses the full model as a diagnostic only, never as the winner.
-        if (best_step == 0 || winner.rmse < path[static_cast<std::size_t>(best_step)]) {
+        if (best_step == 0 || winner.loss < best_loss) {
+            best_loss = winner.loss;
             best_step = i + 1;
             best = active;
         }
     }
+    auto result = std::make_unique<n4m_method_result_s>();
+    if (options.best_only && best.size() > 1) {
+        result->set_int64_vector("candidate_interval_indices", best);
+        IntervalScore winner;
+        auto id = best.front();
+        for (auto candidate : best) {
+            const auto columns = segment_pls::interval_columns(intervals, {candidate});
+            IntervalScore fit;
+            status = score_stepwise_interval(ctx, cfg, x, Y, plan, columns, options, fit);
+            if (status != N4M_OK) return status;
+            if (fit.loss < winner.loss) {
+                winner = fit;
+                id = candidate;
+            }
+        }
+        best.assign(1, id);
+        best_loss = winner.loss;
+        result->set_scalar("best_rmse", winner.rmse);
+    } else {
+        result->set_scalar("best_rmse", path[static_cast<std::size_t>(best_step)]);
+    }
+    if (options.r2) {
+        result->set_scalar("best_r2", -best_loss);
+        result->set_double_matrix("first_step_r2", std::move(scores), 1, count);
+    }
     auto selected = segment_pls::interval_columns(intervals, best);
     std::sort(selected.begin(), selected.end());
     selected.erase(std::unique(selected.begin(), selected.end()), selected.end());
-    auto result = std::make_unique<n4m_method_result_s>();
     result->set_int64_vector("selected_indices", selected);
     result->set_int64_vector("selected_feature_indices", selected);
     result->set_int64_vector("selected_interval_indices", best);
     result->set_int64_vector("intervals", std::move(intervals));
     result->set_int64_vector(options.backward ? "removed_intervals" : "added_intervals", changes);
     const auto path_length = static_cast<std::int64_t>(path.size());
-    result->set_scalar("best_rmse", path[static_cast<std::size_t>(best_step)]);
     result->set_scalar("best_step", static_cast<double>(best_step));
     result->set_scalar("best_interval_index", static_cast<double>(best.front()));
     result->set_scalar("best_start", static_cast<double>(selected.front()));

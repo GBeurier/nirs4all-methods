@@ -146,8 +146,13 @@ def check_unified_filters(page, published, method_count):
     assert [label for label, _ in catalogue] == ["Family", "Status", "Reference"]
     # Only the sort order is a list box; every filter is a chip.
     expect(page.get_by_role("combobox")).to_have_count(1)
-    # Four statuses, from one written rule (docs/_extras/method_status.py).
-    assert dict(catalogue)["Status"] == ["", "pass", "deviates", "warning", "fail"]
+    # The four verdicts describe measured methods. New articles stay unmeasured.
+    states = ["", "pass", "deviates", "warning", "fail"]
+    unmeasured = page.locator('#method-comparison article[data-verdict="insufficient-evidence"]')
+    if unmeasured.count():
+        states.append("insufficient-evidence")
+        expect(unmeasured.first).to_contain_text("Insufficient evidence")
+    assert dict(catalogue)["Status"] == states
     expect(page.locator("body")).not_to_contain_text("witnessed discrepancy")
     # No timing is published anywhere: no ratio, clock, sort key or legend.
     expect(page.locator(".n4c-time, .n4c-hourglass, [data-speed-cli], [data-sdk-clock]")).to_have_count(0)

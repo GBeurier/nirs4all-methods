@@ -409,10 +409,20 @@ std::unique_ptr<Adapter> input_affine(InputAffineFit fit, const char* intercept_
     return std::make_unique<InputAffineAdapter>(fit, intercept_key);
 }
 
+static n4m_status_t configure_nipals(n4m_config_t* cfg, const Params& p) {
+    if (p.get_int("solver") != N4M_SOLVER_NIPALS) return N4M_OK;
+    const auto status = n4m_config_set_max_iter(cfg, narrow(p.get_int("max_iter")));
+    if (status != N4M_OK) return status;
+    return n4m_config_set_tol(cfg, p.get_double("tol"));
+}
+
 std::unique_ptr<Adapter> make_pls_regression(const MethodSpec&) {
     return std::make_unique<ModelFitAdapter>([](const Params& p, n4m_config_t* cfg) {
         n4m_status_t st = n4m_config_set_algorithm(cfg, N4M_ALGO_PLS_REGRESSION);
         if (st != N4M_OK) return st;
+        st = configure_nipals(cfg, p);
+        if (st != N4M_OK) return st;
+        cfg->sparse_alpha = p.get_double("sparse_alpha");
         cfg->improved_kernel = narrow(p.get_int("kernel_variant"));
         return n4m_config_set_solver(cfg, static_cast<n4m_solver_t>(p.get_int("solver")));
     });
@@ -574,7 +584,13 @@ std::unique_ptr<Adapter> make_affine_mb_pls(const MethodSpec& spec) {
             cfg->query_centering = p.get_int("query_scope") != 0;
             if (cfg->query_centering && !standardized && p.get_int("block_weighting") != 0)
                 return N4M_ERR_INVALID_ARGUMENT;
-            const n4m_status_t st = n4m_config_set_scale_x(cfg, standardized ? 1 : 0);
+            if (!standardized) {
+                const auto status = configure_nipals(cfg, p);
+                if (status != N4M_OK) return status;
+                cfg->mb_standardize_y = p.get_bool("standardize");
+                if (cfg->mb_standardize_y && cfg->query_centering) return N4M_ERR_INVALID_ARGUMENT;
+            }
+            const auto st = n4m_config_set_scale_x(cfg, standardized || cfg->mb_standardize_y ? 1 : 0);
             if (st != N4M_OK) return st;
             return n4m_config_set_solver(
                 cfg, standardized || p.get_int("solver") == 1 ? N4M_SOLVER_SIMPLS : N4M_SOLVER_NIPALS);

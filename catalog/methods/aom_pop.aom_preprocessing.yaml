@@ -42,7 +42,8 @@ bindings:
     module: "n4m.model_selection.aom_search"
     class: "aom_preprocess"
     legacy_aliases: []
-publications: []
+publications:
+  - "Eilers, P. (2003). A Perfect Smoother. https://doi.org/10.1021/ac034173t"
 notes: >-
   Original Methods fixed-bank linear preprocessing. Soft gating uniformly averages the
   transformed views. Hard gating applies the first operator in the ordered bank.
@@ -71,7 +72,21 @@ estimator:
     - name: "gating_mode"
       type: "enum"
       default: "soft"
-      choices: "[hard, soft]"
+      choices: "[hard, soft, compose]"
+    - name: "input_matrix"
+      elided: true
+      active_when:
+        parameter: "gating_mode"
+        values: "[compose]"
+      type: "double_array"
+      default: []
+    - name: "fixed_shift"
+      elided: true
+      active_when:
+        parameter: "gating_mode"
+        values: "[compose]"
+      type: "int"
+      default: 0
 fq_name: "n4m.model_selection.aom_search.aom_preprocessing"
 leaf: "aom_preprocessing"
 legacy_ids:

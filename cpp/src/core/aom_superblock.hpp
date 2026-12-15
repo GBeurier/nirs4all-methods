@@ -40,7 +40,18 @@ struct SuperblockOptions {
     bool center_y{true};                   // Ridge and PLS heads
     std::vector<double> lambdas;           // Ridge alphas or Ridge-PLS lambdas
     std::vector<std::int32_t> components;  // PLS / Ridge-PLS component counts
+    bool one_se{false};
+    bool score_ridge{false};
+    bool relative_alpha{false};
+    double penalty_exponent{0};
     std::int32_t mkl_top_k{6};
+    std::int32_t weight_strategy{0};
+    std::vector<double> weights;
+    double identity_shrinkage{0};
+    bool trace_scaling{false};
+    bool drop_zero{false};
+    double trace_threshold{1e-12};
+    bool return_kernels{false};
     std::int32_t active_top_m{20};
     double active_diversity_threshold{0.98};
     ActiveScore active_score{ActiveScore::kNorm};
@@ -56,6 +67,9 @@ struct SuperblockOptions {
                                               const std::vector<std::int32_t>& fold_ids,
                                               const SuperblockOptions& options,
                                               MethodResult& out);
+
+[[nodiscard]] n4m_status_t apply_aom_chain(Context& ctx, const std::vector<OperatorEntry>& chain,
+    const std::vector<double>& input, std::size_t rows, std::size_t cols, std::vector<double>& out);
 
 struct ChainRidgePlsOptions {
     std::vector<double> lambdas;

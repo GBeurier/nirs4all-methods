@@ -16,6 +16,12 @@ retain their original stencil.
 ABI 2.31.0 adds Daubechies db2 and whole-sample reflection to the public
 wavelet enums. Existing values and the exported symbol set are unchanged.
 
+Add centered filter banks with configurable edge extension, sparse NIPALS
+weights, multiblock standardization and fold-wise R² for interval selection.
+Linear AOM chains can expose their matrix. Ridge heads can use the one-standard-
+error rule, score penalties or weighted training kernels. The public catalog
+keeps new methods visible separately from the frozen campaign results.
+
 Training-only references, joint external designs, ordered ragged summaries,
 seeded SVD, dense bin indicators with fitted representatives and independent
 wavelet band projections are available through the generic roles.

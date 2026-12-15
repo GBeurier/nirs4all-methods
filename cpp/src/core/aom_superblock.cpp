@@ -20,7 +20,9 @@
 #include "core/common/pairwise_sum.h"
 #include "core/config.hpp"
 #include "core/extra_pls.hpp"
+#include "core/model.hpp"
 #include "core/ridge.hpp"
+#include <string>
 #include "core/sweep.hpp"
 
 namespace n4m::core {
@@ -433,6 +435,9 @@ struct HeadSpec {
     bool center_y;
     std::int32_t components;
     double lambda;
+    bool score_ridge{false};
+    bool relative_alpha{false};
+    double exponent{0};
 };
 
 n4m_status_t fit_head(Context& ctx, const HeadSpec& h, Vec& Z, std::size_t rows, std::size_t cols,
@@ -469,6 +474,44 @@ n4m_status_t fit_head(Context& ctx, const HeadSpec& h, Vec& Z, std::size_t rows,
     cfg.n_components = h.components;
     cfg.center_x = h.center_x ? 1 : 0;
     cfg.center_y = h.center_y ? 1 : 0;
+    if (h.score_ridge) {
+        cfg.store_scores = 1;
+        cfg.solver = N4M_SOLVER_NIPALS;
+        cfg.algorithm = N4M_ALGO_PLS_REGRESSION;
+        std::unique_ptr<Model> model;
+        const auto st = fit_model(ctx, cfg, Zv, view_of(Ym, rows, q), model);
+        if (st != N4M_OK) return st;
+        const auto k = static_cast<std::size_t>(h.components);
+        Vec energy(k);
+        for (std::size_t i = 0; i < rows; ++i)
+            for (std::size_t a = 0; a < k; ++a) {
+                const double t = model->scores_t[i * k + a];
+                energy[a] += t * t;
+            }
+        double penalty = h.lambda;
+        if (h.relative_alpha) {
+            Vec ordered(energy);
+            std::sort(ordered.begin(), ordered.end());
+            penalty *= 0.5 * ordered[k / 2] + 0.5 * ordered[(k - 1) / 2];
+        }
+        // Orthogonal scores make the ridge normal matrix diagonal.
+        out.beta.assign(cols * q, 0.0);
+        out.offset = model->y_mean;
+        for (std::size_t a = 0; a < k; ++a) {
+            if (!(energy[a] > 0.0)) continue;
+            const double lambda = penalty * std::pow(static_cast<double>(a + 1), h.exponent);
+            if (!std::isfinite(lambda)) return N4M_ERR_NUMERICAL_FAILURE;
+            const double factor = energy[a] / (energy[a] + lambda);
+            for (std::size_t j = 0; j < cols; ++j)
+                for (std::size_t t = 0; t < q; ++t)
+                    out.beta[j * q + t] += model->rotations_r[j * k + a] * factor
+                        * model->y_loadings_q[t * k + a];
+        }
+        for (std::size_t j = 0; j < cols; ++j)
+            for (std::size_t t = 0; t < q; ++t)
+                out.offset[t] -= model->x_mean[j] * out.beta[j * q + t];
+        return N4M_OK;
+    }
     WeightedPlsResult r;
     const n4m_status_t st = fit_ridge_pls(ctx, cfg, Zv, view_of(Ym, rows, q), h.lambda, r);
     if (st != N4M_OK) return st;
@@ -525,6 +568,7 @@ std::size_t argmin(const Vec& v) {
 struct Design {
     Index ops;  // operator index of each block
     Scaling scaling;
+    std::vector<Vec> kernels;  // explicitly requested calibration matrices
     Vec weights;  // MKL weights of every operator (empty otherwise)
     Vec scores;   // MKL alignment or active scores of every operator
 };
@@ -538,7 +582,7 @@ Vec weight_roots(const Vec& weights) {
 
 n4m_status_t train_design(Context& ctx, const std::vector<OperatorEntry>& operators, Vec& Xr,
                           std::size_t rows, std::size_t p, const Vec& Y, std::size_t q,
-                          const SuperblockOptions& o, Design& d, Vec& Z) {
+                          const SuperblockOptions& o, Design& d, Vec& Z, bool final_fit = false) {
     std::vector<Vec> outputs;
     const Index every = iota_index(operators.size());
     n4m_status_t st = operator_outputs(ctx, operators, every, Xr, rows, p, outputs);
@@ -549,6 +593,15 @@ n4m_status_t train_design(Context& ctx, const std::vector<OperatorEntry>& operat
     if (o.selection == BlockSelection::kMkl) {
         mkl_weights(outputs, rows, p, Y, q, o.mkl_top_k, o.center_x, o.center_y, d.weights,
                     d.scores);
+        if (o.weight_strategy == 1) d.weights.assign(outputs.size(), 1.0);
+        if (o.weight_strategy == 2) {
+            if (o.weights.size() != outputs.size() ||
+                std::any_of(o.weights.begin(), o.weights.end(), [](double w) { return !(w >= 0.0); })) {
+                ctx.set_error("manual weights require one nonnegative value per operator");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            d.weights = o.weights;
+        }
     } else if (o.selection == BlockSelection::kActive) {
         d.ops = active_screen(outputs, operators, rows, p, Y, q, o, d.scores);
         std::vector<Vec> kept;
@@ -557,7 +610,63 @@ n4m_status_t train_design(Context& ctx, const std::vector<OperatorEntry>& operat
     }
     Z = superblock(outputs, rows, p);
     d.scaling = center_scale(Z, rows, d.ops.size(), p, o.center_x, o.rms_scaling);
-    if (!d.weights.empty()) scale_blocks(Z, rows, p, weight_roots(d.weights));
+    if (o.selection == BlockSelection::kMkl) {
+        const auto count = d.ops.size();
+        if (o.trace_scaling) {
+            for (std::size_t b = 0; b < count; ++b) {
+                double trace = 0.0;
+                for (std::size_t i = 0; i < rows; ++i)
+                    for (std::size_t j = 0; j < p; ++j) {
+                        const double x = Z[(i * count + b) * p + j];
+                        trace += x * x;
+                    }
+                const double diagonal = trace / static_cast<double>(rows);
+                if (!std::isfinite(diagonal)) return N4M_ERR_NUMERICAL_FAILURE;
+                if (!(diagonal > o.trace_threshold)) {
+                    if (!o.drop_zero) {
+                        ctx.set_error("a kernel has insufficient training trace");
+                        return N4M_ERR_NUMERICAL_FAILURE;
+                    }
+                    d.weights[b] = 0.0;
+                    d.scaling.factors[b] = 0.0;
+                } else {
+                    d.scaling.factors[b] = 1.0 / std::sqrt(diagonal);
+                }
+            }
+            scale_blocks(Z, rows, p, d.scaling.factors);
+        }
+        if (o.trace_scaling || o.weight_strategy != 0) {
+            const double total = n4m_pairwise_sum(d.weights.data(), count);
+            if (!(total > 0) || !std::isfinite(total)) {
+                ctx.set_error("kernel mixture needs positive finite total weight");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            for (double& v : d.weights) v /= total;
+        }
+        if (o.identity_shrinkage > 0) {
+            std::size_t identity = count;
+            for (std::size_t b = 0; b < count; ++b) {
+                if (operators[b].kind != N4M_OP_IDENTITY) continue;
+                if (identity != count) return N4M_ERR_INVALID_ARGUMENT;
+                identity = b;
+            }
+            if (identity == count || d.scaling.factors[identity] == 0) {
+                ctx.set_error("identity shrinkage requires a retained identity operator");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            for (double& value : d.weights) value *= 1.0 - o.identity_shrinkage;
+            d.weights[identity] += o.identity_shrinkage;
+        }
+        if (final_fit && o.return_kernels) {
+            Vec block(rows * p);
+            for (std::size_t b = 0; b < count; ++b) {
+                for (std::size_t i = 0; i < rows; ++i)
+                    std::copy_n(&Z[(i * count + b) * p], p, &block[i * p]);
+                d.kernels.push_back(gram(block, rows, p));
+            }
+        }
+        scale_blocks(Z, rows, p, weight_roots(d.weights));
+    }
     return N4M_OK;
 }
 
@@ -587,7 +696,9 @@ std::vector<HeadSpec> candidates(const SuperblockOptions& o) {
                 continue;
             }
             // The reference fits Ridge-PLS on the superblock with centered X and Y.
-            for (double l : o.lambdas) out.push_back({o.head, true, true, c, l});
+            for (double l : o.lambdas)
+                out.push_back({o.head, true, true, c, l, o.score_ridge, o.relative_alpha,
+                               o.penalty_exponent});
         }
     }
     return out;
@@ -682,11 +793,30 @@ n4m_status_t fit_aom_superblock(Context& ctx, const std::vector<OperatorEntry>& 
         }
         row[score_cols - 1] = rmses[c];
     }
-    const std::size_t best = argmin(rmses);
+    std::size_t best = argmin(rmses);
+    if (options.one_se) {
+        Vec means(grid.size()), se(grid.size());
+        for (std::size_t c = 0; c < grid.size(); ++c) {
+            Vec losses;
+            for (const Fold& fold : folds)
+                losses.push_back(rmse(take_rows(Yd, q, fold.valid), take_rows(oof[c], q, fold.valid)));
+            means[c] = mean_of(losses);
+            double squares = 0;
+            for (double loss : losses) squares += (loss - means[c]) * (loss - means[c]);
+            const auto k = static_cast<double>(losses.size());
+            se[c] = std::sqrt(squares / (k * (k - 1)));
+        }
+        best = argmin(means);
+        const double cutoff = means[best] + se[best];
+        for (std::size_t c = 0; c < grid.size(); ++c)
+            if (means[c] <= cutoff && grid[c].lambda > grid[best].lambda) best = c;
+        out.set_double_matrix("mean_fold_rmse", means, static_cast<std::int64_t>(grid.size()), 1);
+        out.set_double_matrix("fold_standard_error", se, static_cast<std::int64_t>(grid.size()), 1);
+    }
 
     Design d;
     Vec Z;
-    st = train_design(ctx, operators, Xd, n, p, Yd, q, options, d, Z);
+    st = train_design(ctx, operators, Xd, n, p, Yd, q, options, d, Z, true);
     if (st != N4M_OK) return st;
     const std::size_t width = d.ops.size() * p;
     Head h;
@@ -758,6 +888,8 @@ n4m_status_t fit_aom_superblock(Context& ctx, const std::vector<OperatorEntry>& 
             if (d.weights[b] > 0.0) active.push_back(b);
         }
         out.set_int64_vector("selected_operator_indices", to_int64(active));
+        for (std::size_t b = 0; b < d.kernels.size(); ++b)
+            out.set_double_matrix("kernel_" + std::to_string(b), std::move(d.kernels[b]), n64, n64);
         out.set_double_matrix("mkl_weights", d.weights,
                               static_cast<std::int64_t>(d.weights.size()), 1);
         out.set_double_matrix("mkl_alignment_scores", d.scores,
@@ -770,9 +902,7 @@ n4m_status_t fit_aom_superblock(Context& ctx, const std::vector<OperatorEntry>& 
     return N4M_OK;
 }
 
-namespace {
-
-n4m_status_t apply_chain(Context& ctx, const std::vector<OperatorEntry>& chain, const Vec& A,
+n4m_status_t apply_aom_chain(Context& ctx, const std::vector<OperatorEntry>& chain, const Vec& A,
                          std::size_t rows, std::size_t cols, Vec& out) {
     out = A;
     for (const OperatorEntry& op : chain) {
@@ -784,8 +914,6 @@ n4m_status_t apply_chain(Context& ctx, const std::vector<OperatorEntry>& chain, 
     }
     return N4M_OK;
 }
-
-}  // namespace
 
 n4m_status_t fit_aom_chain_ridge_pls(Context& ctx,
                                      const std::vector<std::vector<OperatorEntry>>& chains,
@@ -831,9 +959,9 @@ n4m_status_t fit_aom_chain_ridge_pls(Context& ctx,
         for (const Fold& fold : folds) {
             const std::size_t ntr = fold.train.size(), nva = fold.valid.size();
             Vec Ztr, Zva;
-            st = apply_chain(ctx, chains[ci], take_rows(Xd, p, fold.train), ntr, p, Ztr);
+            st = apply_aom_chain(ctx, chains[ci], take_rows(Xd, p, fold.train), ntr, p, Ztr);
             if (st == N4M_OK) {
-                st = apply_chain(ctx, chains[ci], take_rows(Xd, p, fold.valid), nva, p, Zva);
+                st = apply_aom_chain(ctx, chains[ci], take_rows(Xd, p, fold.valid), nva, p, Zva);
             }
             if (st != N4M_OK) return st;
             const Vec Ytr = take_rows(Yd, q, fold.train);
@@ -869,13 +997,13 @@ n4m_status_t fit_aom_chain_ridge_pls(Context& ctx,
     }
 
     Vec Z, T;
-    st = apply_chain(ctx, chains[best_chain], Xd, n, p, Z);
+    st = apply_aom_chain(ctx, chains[best_chain], Xd, n, p, Z);
     Head h;
     if (st == N4M_OK) st = fit_head(ctx, grid[best_head], Z, n, p, Yd, q, h);
     if (st == N4M_OK) {
         Vec eye(p * p, 0.0);
         for (std::size_t i = 0; i < p; ++i) eye[i * p + i] = 1.0;
-        st = apply_chain(ctx, chains[best_chain], eye, p, p, T);
+        st = apply_aom_chain(ctx, chains[best_chain], eye, p, p, T);
     }
     if (st != N4M_OK) return st;
     Vec coef(p * q);

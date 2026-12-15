@@ -449,7 +449,11 @@ export interface AOMPreprocessingParams {
     /** Default [1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1]. */
     op_params?: number[];
     /** Default "soft". */
-    gating_mode?: "hard" | "soft";
+    gating_mode?: "hard" | "soft" | "compose";
+    /** Default []. */
+    input_matrix?: number[];
+    /** Default 0. */
+    fixed_shift?: number;
 }
 
 /** Native `aom_pop.aom_preprocessing` (transformer). */
@@ -460,6 +464,8 @@ export class AOMPreprocessing extends NativeEstimator implements Transformer {
         param_offsets: "int_array",
         op_params: "double_array",
         gating_mode: "enum",
+        input_matrix: "double_array",
+        fixed_shift: "int",
     } as const;
 
     constructor(params: AOMPreprocessingParams = {}) {
@@ -491,6 +497,12 @@ export interface AOMRidgePLSSuperblockParams {
     block_scaling?: "rms" | "none";
     /** Default true. */
     center_x?: boolean;
+    /** Default "augmented". */
+    ridge_space?: "augmented" | "scores";
+    /** Default "absolute". */
+    ridge_alpha_mode?: "absolute" | "relative_to_score_variance";
+    /** Default 0. */
+    per_component_penalty?: number;
 }
 
 /** Native `aom_pop.aom_ridge_pls_superblock` (regressor). */
@@ -505,6 +517,9 @@ export class AOMRidgePLSSuperblock extends NativeEstimator implements Regressor 
         cv: "int",
         block_scaling: "enum",
         center_x: "bool",
+        ridge_space: "enum",
+        ridge_alpha_mode: "enum",
+        per_component_penalty: "double",
     } as const;
 
     constructor(params: AOMRidgePLSSuperblockParams = {}) {
@@ -1040,11 +1055,25 @@ export interface AOMRidgeMKLSuperblockParams {
     /** Default 6. */
     mkl_top_k?: number;
     /** Default "none". */
-    block_scaling?: "rms" | "none";
+    block_scaling?: "rms" | "none" | "trace";
     /** Default true. */
     center_x?: boolean;
     /** Default true. */
     center_y?: boolean;
+    /** Default "min". */
+    selection_rule?: "min" | "one_se";
+    /** Default "kta". */
+    weight_strategy?: "kta" | "uniform" | "manual";
+    /** Default []. */
+    weights?: number[];
+    /** Default 0. */
+    identity_shrinkage?: number;
+    /** Default "raise". */
+    zero_trace_policy?: "raise" | "drop";
+    /** Default 1e-12. */
+    zero_trace_threshold?: number;
+    /** Default false. */
+    return_kernels?: boolean;
 }
 
 /** Native `aom_pop.ridge_mkl_superblock` (regressor). */
@@ -1060,6 +1089,13 @@ export class AOMRidgeMKLSuperblock extends NativeEstimator implements Regressor 
         block_scaling: "enum",
         center_x: "bool",
         center_y: "bool",
+        selection_rule: "enum",
+        weight_strategy: "enum",
+        weights: "double_array",
+        identity_shrinkage: "double",
+        zero_trace_policy: "enum",
+        zero_trace_threshold: "double",
+        return_kernels: "bool",
     } as const;
 
     constructor(params: AOMRidgeMKLSuperblockParams = {}) {
@@ -1091,6 +1127,8 @@ export interface AOMRidgeSuperblockParams {
     center_x?: boolean;
     /** Default true. */
     center_y?: boolean;
+    /** Default "min". */
+    selection_rule?: "min" | "one_se";
 }
 
 /** Native `aom_pop.ridge_superblock` (regressor). */
@@ -1105,6 +1143,7 @@ export class AOMRidgeSuperblock extends NativeEstimator implements Regressor {
         block_scaling: "enum",
         center_x: "bool",
         center_y: "bool",
+        selection_rule: "enum",
     } as const;
 
     constructor(params: AOMRidgeSuperblockParams = {}) {
@@ -4352,6 +4391,12 @@ export interface MBPLSParams {
     block_weighting?: "sqrt_width" | "none" | "sum_squares" | "uniform_inertia";
     /** Default "nipals". */
     solver?: "nipals" | "simpls";
+    /** Default 500. */
+    max_iter?: number;
+    /** Default 1e-06. */
+    tol?: number;
+    /** Default false. */
+    standardize?: boolean;
     /** Default "none". */
     preset?: "none" | "multiblock_0_8_10";
 }
@@ -4363,6 +4408,9 @@ export class MBPLS extends NativeEstimator implements Regressor {
         n_components: "int",
         block_weighting: "enum",
         solver: "enum",
+        max_iter: "int",
+        tol: "double",
+        standardize: "bool",
         preset: "enum",
     } as const;
 
@@ -4922,6 +4970,12 @@ export interface PLSRegressionParams {
     scale_y?: boolean;
     /** Default "standard". */
     kernel_variant?: "standard" | "ikpls1" | "ikpls2";
+    /** Default 500. */
+    max_iter?: number;
+    /** Default 1e-06. */
+    tol?: number;
+    /** Default 0. */
+    sparse_alpha?: number;
 }
 
 /** Native `models.pls.pls_regression` (transformer, regressor). */
@@ -4935,6 +4989,9 @@ export class PLSRegression extends NativeEstimator implements Regressor, Transfo
         center_y: "bool",
         scale_y: "bool",
         kernel_variant: "enum",
+        max_iter: "int",
+        tol: "double",
+        sparse_alpha: "double",
     } as const;
 
     constructor(params: PLSRegressionParams = {}) {
@@ -7485,6 +7542,12 @@ export interface FCKStaticTransformerParams {
     alphas?: number[];
     /** Required. */
     sigmas?: number[];
+    /** Default []. */
+    additional_kernel_sizes?: number[];
+    /** Default "nearest". */
+    mode?: "nearest" | "reflect" | "mirror" | "constant" | "wrap";
+    /** Default 3. */
+    sigma?: number;
 }
 
 /** Native `preprocessing.specialized.fck_static` (transformer). */
@@ -7494,6 +7557,9 @@ export class FCKStaticTransformer extends NativeEstimator implements Transformer
         kernel_size: "int",
         alphas: "double_array",
         sigmas: "double_array",
+        additional_kernel_sizes: "int_array",
+        mode: "enum",
+        sigma: "double",
     } as const;
 
     constructor(params: FCKStaticTransformerParams = {}) {
@@ -7835,11 +7901,15 @@ export interface BiPLSParams {
     /** Default "nipals_segments". */
     procedure?: "nipals_segments" | "simpls_stepwise";
     /** Default "minimum". */
-    component_selection?: "minimum" | "wold";
+    component_selection?: "minimum" | "wold" | "fixed";
     /** Default 30. */
     max_steps?: number;
     /** Default false. */
     full_path?: boolean;
+    /** Default "rmse". */
+    scoring?: "rmse" | "r2";
+    /** Default "union". */
+    combination_method?: "union" | "best";
     /** Default "none". */
     preset?: "none" | "mdatools";
 }
@@ -7856,6 +7926,8 @@ export class BiPLS extends NativeEstimator implements Selector {
         component_selection: "enum",
         max_steps: "int",
         full_path: "bool",
+        scoring: "enum",
+        combination_method: "enum",
         preset: "enum",
     } as const;
 
@@ -8201,11 +8273,15 @@ export interface IntervalSelectParams {
     /** Default "single_window". */
     search?: "single_window" | "forward_stepwise";
     /** Default "minimum". */
-    component_selection?: "minimum" | "wold";
+    component_selection?: "minimum" | "wold" | "fixed";
     /** Default 1. */
     max_steps?: number;
     /** Default false. */
     full_path?: boolean;
+    /** Default "rmse". */
+    scoring?: "rmse" | "r2";
+    /** Default "union". */
+    combination_method?: "union" | "best";
     /** Default "none". */
     preset?: "none" | "mdatools";
 }
@@ -8222,6 +8298,8 @@ export class IntervalSelect extends NativeEstimator implements Selector {
         component_selection: "enum",
         max_steps: "int",
         full_path: "bool",
+        scoring: "enum",
+        combination_method: "enum",
         preset: "enum",
     } as const;
 

@@ -464,7 +464,21 @@ def _historical_verdicts(scope):
     return scope
 
 
-def _load_campaign(path, *, browse_archive=False):
+def _same_reference_model(data, raw):
+    """Allow catalog additions only when the campaign's exact digest is reproducible."""
+    digest = data.get("reference_model_sha256")
+    if not digest:
+        return False
+    if hashlib.sha256(raw).hexdigest() == digest:
+        return True
+    model = json.loads(raw)
+    covered = {case["method"] for case in data["scopes"]}
+    model["methods"] = {k: v for k, v in model["methods"].items() if k in covered}
+    serialized = (json.dumps(model, indent=1) + "\n").encode()
+    return hashlib.sha256(serialized).hexdigest() == digest
+
+
+def _load_campaign(path, *, browse_archive=False, register=None):
     """Scopes in the reference model, and the modes published as pending."""
     if not path.is_file():
         return [], {}
@@ -481,13 +495,11 @@ def _load_campaign(path, *, browse_archive=False):
         return [_historical_verdicts(reference_model.upgrade_scope(scope)) for scope in data["scopes"]], {}
     if data["schema"] != VERSION:
         raise ValueError(f"Unsupported measurement schema in {path}")
-    preserve_controls = (
-        data.get("reference_model_sha256")
-        == hashlib.sha256(reference_model.PATH.read_bytes()).hexdigest()
-    )
+    attributions = reference_model.discrepancy_index(register) if register is not None else None
+    preserve_controls = _same_reference_model(data, reference_model.PATH.read_bytes())
     return [
         _historical_verdicts(reference_model.qualify_scope_identities(
-            scope, preserve_retired_controls=preserve_controls,
+            scope, preserve_retired_controls=preserve_controls, attributions=attributions,
         ))
         for scope in data["scopes"]
     ], data.get("pending_modes", {})
@@ -1214,7 +1226,7 @@ def _coverage_gaps(rows, cases, original, method, pending=()):
                 }
 
 
-def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_archive=False, cohort=None, campaign=None):
+def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_archive=False, cohort=None, campaign=None, register=None):
     from catalog_loader import load_methods
     from validation_panels import reference_results
 
@@ -1229,7 +1241,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             timing_reviews, campaign.read_bytes(), (docs / "benchmarks" / SDK_TIMINGS).read_bytes(),
         )
     groups = defaultdict(list)
-    scopes, pending = _load_campaign(campaign, browse_archive=browse_archive)
+    scopes, pending = _load_campaign(campaign, browse_archive=browse_archive, register=register)
     # The archived comparison site defaults to a pending SDK. An explicit
     # language-matched campaign supplies its own per-arm receipts.
     matched_sdk = any(case.get("sdk") and case.get("timings_ns") for case in scopes)
@@ -1255,6 +1267,9 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
         identifier = method["id"]
         declaration = declarations[identifier]
         cases = groups[identifier]
+        if cohort:
+            # Newly catalogued methods have no comparator or host observations.
+            observations = cohort[identifier] if cases else {"hosts": [], "comparators": []}
         cli_runs = [run for case in cases for run in case["runs"] if run["mode"] == "cli"]
         counts = Counter(
             _reference(run, identifier)
@@ -1325,14 +1340,14 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
         if cohort:
             # One declared identity per card, even for multiple primary profiles.
             # A secondary-only comparison is descriptive and never decides the verdict.
-            comparators = [ref for ref in cohort[identifier]["comparators"] if not self_reference(ref["reference_id"])]
+            comparators = [ref for ref in observations["comparators"] if not self_reference(ref["reference_id"])]
             candidates = [ref for ref in comparators if ref["cli_scored"] and ref["sdk_scored"]]
             primary_id = (declared["primary"] or {}).get("id")
             headline = next((ref for ref in candidates if ref["reference_id"] == primary_id),
                             candidates[0] if candidates else None)
             cli_pairs = _cli_timing_pairs(identifier, rows, cli_timings, cases=cases, include_secondary=True)
             sdk_pairs = [
-                pair for pair in sdk_clocks(cases, cohort[identifier]["comparators"])
+                pair for pair in sdk_clocks(cases, observations["comparators"])
                 if not self_reference(pair.get("reference_id"))
             ]
             score_rows = []
@@ -1463,9 +1478,9 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             "fixtures": len(cases),
             **({"headline": headline, "sdk_name": SDK_NAMES[headline["sdk"]] if headline else None,
                 "cli_only": [r["reference_id"] for r in comparators if r["sdk"] == "cli-only"],
-                "sdk_parity": Counter(cell["parity"] for cell in cohort[identifier]["hosts"]),
-                "sdk_hosts": len({cell["sdk"] for cell in cohort[identifier]["hosts"]}),
-                "sdk_matrix": _sdk_matrix(rows, cohort[identifier]["hosts"])} if cohort else {}),
+                "sdk_parity": Counter(cell["parity"] for cell in observations["hosts"]),
+                "sdk_hosts": len({cell["sdk"] for cell in observations["hosts"]}),
+                "sdk_matrix": _sdk_matrix(rows, observations["hosts"])} if cohort else {}),
             "timing_review": (
                 "matched" if cohort else "sampled" if matched_review or identifier.startswith("augmentation.") else "historical"
             ),
@@ -1571,8 +1586,8 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
         details[identifier] = {
             "method": card,
             **({
-                **cohort[identifier],
-                "hosts": [timed(host, "cli_ns", "n4a_ns") for host in cohort[identifier]["hosts"]],
+                **observations,
+                "hosts": [timed(host, "cli_ns", "n4a_ns") for host in observations["hosts"]],
                 "comparators": comparators,
                 "reference_pairs": pairs,
             } if cohort else {}),

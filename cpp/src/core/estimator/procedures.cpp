@@ -1194,7 +1194,8 @@ n4m_status_t run_ragged_summary(n4m_context_t* ctx, const Params& params, const 
                 if (row == start) lo = hi = value;
                 else { lo = std::min(lo, value); hi = std::max(hi, value); }
             }
-            if (!bounds.empty() && (lo < bounds[2 * col] || hi > bounds[2 * col + 1]))
+            const auto lower = static_cast<std::size_t>(2 * col);
+            if (!bounds.empty() && (lo < bounds[lower] || hi > bounds[lower + 1]))
                 return invalid("observation outside channel_bounds");
             // Welford updates in double on the channel prescaled by the exact
             // power of two 2^-e bounding max |x|: deltas stay below 2 in

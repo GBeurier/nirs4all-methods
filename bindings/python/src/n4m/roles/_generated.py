@@ -473,11 +473,14 @@ class AOMPreprocessing(NativeTransformer):
         "param_offsets": "int_array",
         "op_params": "double_array",
         "gating_mode": "enum",
+        "input_matrix": "double_array",
+        "fixed_shift": "int",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "gating_mode": (
             "hard",
             "soft",
+            "compose",
         ),
     }
 
@@ -488,11 +491,15 @@ class AOMPreprocessing(NativeTransformer):
         param_offsets=(0, 0, 1, 2, 4, 6, 9, 12, 15, 16),
         op_params=(1, 2, 5, 2, 7, 2, 7, 2, 1, 11, 2, 2, 5, 5, 1, 1),
         gating_mode="soft",
+        input_matrix=(),
+        fixed_shift=0,
     ) -> None:
         self.op_kinds = op_kinds
         self.param_offsets = param_offsets
         self.op_params = op_params
         self.gating_mode = gating_mode
+        self.input_matrix = input_matrix
+        self.fixed_shift = fixed_shift
 
 
 class AOMRidgePLSSuperblock(NativeRegressor):
@@ -508,11 +515,22 @@ class AOMRidgePLSSuperblock(NativeRegressor):
         "cv": "int",
         "block_scaling": "enum",
         "center_x": "bool",
+        "ridge_space": "enum",
+        "ridge_alpha_mode": "enum",
+        "per_component_penalty": "double",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "block_scaling": (
             "rms",
             "none",
+        ),
+        "ridge_space": (
+            "augmented",
+            "scores",
+        ),
+        "ridge_alpha_mode": (
+            "absolute",
+            "relative_to_score_variance",
         ),
     }
 
@@ -527,6 +545,9 @@ class AOMRidgePLSSuperblock(NativeRegressor):
         cv=5,
         block_scaling="rms",
         center_x=True,
+        ridge_space="augmented",
+        ridge_alpha_mode="absolute",
+        per_component_penalty=0,
     ) -> None:
         self.op_kinds = op_kinds
         self.param_offsets = param_offsets
@@ -536,6 +557,9 @@ class AOMRidgePLSSuperblock(NativeRegressor):
         self.cv = cv
         self.block_scaling = block_scaling
         self.center_x = center_x
+        self.ridge_space = ridge_space
+        self.ridge_alpha_mode = ridge_alpha_mode
+        self.per_component_penalty = per_component_penalty
 
 
 class AomStagedChainCampaign(NativeRegressor):
@@ -1063,11 +1087,32 @@ class AOMRidgeMKLSuperblock(NativeRegressor):
         "block_scaling": "enum",
         "center_x": "bool",
         "center_y": "bool",
+        "selection_rule": "enum",
+        "weight_strategy": "enum",
+        "weights": "double_array",
+        "identity_shrinkage": "double",
+        "zero_trace_policy": "enum",
+        "zero_trace_threshold": "double",
+        "return_kernels": "bool",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "block_scaling": (
             "rms",
             "none",
+            "trace",
+        ),
+        "selection_rule": (
+            "min",
+            "one_se",
+        ),
+        "weight_strategy": (
+            "kta",
+            "uniform",
+            "manual",
+        ),
+        "zero_trace_policy": (
+            "raise",
+            "drop",
         ),
     }
 
@@ -1083,6 +1128,13 @@ class AOMRidgeMKLSuperblock(NativeRegressor):
         block_scaling="none",
         center_x=True,
         center_y=True,
+        selection_rule="min",
+        weight_strategy="kta",
+        weights=(),
+        identity_shrinkage=0,
+        zero_trace_policy="raise",
+        zero_trace_threshold=1e-12,
+        return_kernels=False,
     ) -> None:
         self.op_kinds = op_kinds
         self.param_offsets = param_offsets
@@ -1093,6 +1145,13 @@ class AOMRidgeMKLSuperblock(NativeRegressor):
         self.block_scaling = block_scaling
         self.center_x = center_x
         self.center_y = center_y
+        self.selection_rule = selection_rule
+        self.weight_strategy = weight_strategy
+        self.weights = weights
+        self.identity_shrinkage = identity_shrinkage
+        self.zero_trace_policy = zero_trace_policy
+        self.zero_trace_threshold = zero_trace_threshold
+        self.return_kernels = return_kernels
 
 
 class AOMRidgeSuperblock(NativeRegressor):
@@ -1108,11 +1167,16 @@ class AOMRidgeSuperblock(NativeRegressor):
         "block_scaling": "enum",
         "center_x": "bool",
         "center_y": "bool",
+        "selection_rule": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "block_scaling": (
             "rms",
             "none",
+        ),
+        "selection_rule": (
+            "min",
+            "one_se",
         ),
     }
 
@@ -1127,6 +1191,7 @@ class AOMRidgeSuperblock(NativeRegressor):
         block_scaling="rms",
         center_x=True,
         center_y=True,
+        selection_rule="min",
     ) -> None:
         self.op_kinds = op_kinds
         self.param_offsets = param_offsets
@@ -1136,6 +1201,7 @@ class AOMRidgeSuperblock(NativeRegressor):
         self.block_scaling = block_scaling
         self.center_x = center_x
         self.center_y = center_y
+        self.selection_rule = selection_rule
 
 
 class AOMRobustHPO(NativeRegressor):
@@ -3990,6 +4056,9 @@ class MBPLS(NativeRegressor):
         "n_components": "int",
         "block_weighting": "enum",
         "solver": "enum",
+        "max_iter": "int",
+        "tol": "double",
+        "standardize": "bool",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -4015,11 +4084,17 @@ class MBPLS(NativeRegressor):
         n_components=2,
         block_weighting="sqrt_width",
         solver="nipals",
+        max_iter=500,
+        tol=1e-06,
+        standardize=False,
         preset="none",
     ) -> None:
         self.n_components = n_components
         self.block_weighting = block_weighting
         self.solver = solver
+        self.max_iter = max_iter
+        self.tol = tol
+        self.standardize = standardize
         self.preset = preset
 
 
@@ -4503,6 +4578,9 @@ class PLSRegression(NativeRegressor, NativeTransformer):
         "center_y": "bool",
         "scale_y": "bool",
         "kernel_variant": "enum",
+        "max_iter": "int",
+        "tol": "double",
+        "sparse_alpha": "double",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "solver": (
@@ -4532,6 +4610,9 @@ class PLSRegression(NativeRegressor, NativeTransformer):
         center_y=True,
         scale_y=True,
         kernel_variant="standard",
+        max_iter=500,
+        tol=1e-06,
+        sparse_alpha=0,
     ) -> None:
         self.n_components = n_components
         self.solver = solver
@@ -4540,6 +4621,9 @@ class PLSRegression(NativeRegressor, NativeTransformer):
         self.center_y = center_y
         self.scale_y = scale_y
         self.kernel_variant = kernel_variant
+        self.max_iter = max_iter
+        self.tol = tol
+        self.sparse_alpha = sparse_alpha
 
 
 class ContinuumRegression(NativeRegressor):
@@ -6796,6 +6880,18 @@ class FCKStaticTransformer(NativeTransformer):
         "kernel_size": "int",
         "alphas": "double_array",
         "sigmas": "double_array",
+        "additional_kernel_sizes": "int_array",
+        "mode": "enum",
+        "sigma": "double",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "mode": (
+            "nearest",
+            "reflect",
+            "mirror",
+            "constant",
+            "wrap",
+        ),
     }
 
     def __init__(
@@ -6804,10 +6900,16 @@ class FCKStaticTransformer(NativeTransformer):
         kernel_size=None,
         alphas=None,
         sigmas=None,
+        additional_kernel_sizes=(),
+        mode="nearest",
+        sigma=3,
     ) -> None:
         self.kernel_size = kernel_size
         self.alphas = alphas
         self.sigmas = sigmas
+        self.additional_kernel_sizes = additional_kernel_sizes
+        self.mode = mode
+        self.sigma = sigma
 
 
 class DirectStandardization(NativeTransformer):
@@ -7152,6 +7254,8 @@ class BiPLS(NativeSelector):
         "component_selection": "enum",
         "max_steps": "int",
         "full_path": "bool",
+        "scoring": "enum",
+        "combination_method": "enum",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -7162,6 +7266,15 @@ class BiPLS(NativeSelector):
         "component_selection": (
             "minimum",
             "wold",
+            "fixed",
+        ),
+        "scoring": (
+            "rmse",
+            "r2",
+        ),
+        "combination_method": (
+            "union",
+            "best",
         ),
         "preset": (
             "none",
@@ -7180,6 +7293,8 @@ class BiPLS(NativeSelector):
         component_selection="minimum",
         max_steps=30,
         full_path=False,
+        scoring="rmse",
+        combination_method="union",
         preset="none",
     ) -> None:
         self.n_components = n_components
@@ -7190,6 +7305,8 @@ class BiPLS(NativeSelector):
         self.component_selection = component_selection
         self.max_steps = max_steps
         self.full_path = full_path
+        self.scoring = scoring
+        self.combination_method = combination_method
         self.preset = preset
 
 
@@ -7505,6 +7622,8 @@ class IntervalSelect(NativeSelector):
         "component_selection": "enum",
         "max_steps": "int",
         "full_path": "bool",
+        "scoring": "enum",
+        "combination_method": "enum",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -7515,6 +7634,15 @@ class IntervalSelect(NativeSelector):
         "component_selection": (
             "minimum",
             "wold",
+            "fixed",
+        ),
+        "scoring": (
+            "rmse",
+            "r2",
+        ),
+        "combination_method": (
+            "union",
+            "best",
         ),
         "preset": (
             "none",
@@ -7533,6 +7661,8 @@ class IntervalSelect(NativeSelector):
         component_selection="minimum",
         max_steps=1,
         full_path=False,
+        scoring="rmse",
+        combination_method="union",
         preset="none",
     ) -> None:
         self.n_components = n_components
@@ -7543,6 +7673,8 @@ class IntervalSelect(NativeSelector):
         self.component_selection = component_selection
         self.max_steps = max_steps
         self.full_path = full_path
+        self.scoring = scoring
+        self.combination_method = combination_method
         self.preset = preset
 
 

@@ -33,6 +33,19 @@ def test_positional_contract_follows_the_r_binding_and_role_parameters():
     assert [len(POSITIONAL[m][1]) for m in POSITIONAL] == arity
     for method, (_, parameters) in POSITIONAL.items():
         role_params = roles.method_class(method)().get_params()
+        # Generic roles extend the fixed-arity positional profiles.
+        if method in {
+            "augmentation.noise.gaussian_noise", "augmentation.noise.multiplicative_noise",
+            "augmentation.noise.spike_noise", "augmentation.noise.hetero_noise",
+            "augmentation.drift.path_length", "augmentation.spectral.band_perturb",
+        }:
+            assert role_params.pop("variation_scope") == "sample"
+        if method == "augmentation.noise.gaussian_noise":
+            assert role_params.pop("smoothing_kernel_width") == 0
+        if method == "augmentation.noise.multiplicative_noise":
+            assert role_params.pop("per_wavelength") is False
+        if method == "augmentation.scattering.scatter_sim_msc":
+            assert role_params.pop("reference") == ()
         if method == "augmentation.random.random_x_op":
             # The dedicated positional ABI predates this generic role option.
             assert role_params.pop("arithmetic") == "float64"

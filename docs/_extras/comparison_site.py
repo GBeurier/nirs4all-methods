@@ -387,6 +387,8 @@ def _install_method_evidence(app, views, protocols, renderer, anchor_details=Non
         if anchor_details is not None:
             links = [
                 _raw_html(validation_panel(anchor_details[method["id"]]))
+                if anchor_details[method["id"]]["method"]["status"] != "insufficient-evidence"
+                else "This method has insufficient evidence in the published comparison campaign."
                 for _, _, method in by_page[docname]
             ]
             block = "\n\n".join(links) + "\n"
@@ -762,13 +764,16 @@ def configure_comparison(app, docs):
         if not cohort and campaign.is_file() and not os.environ.get("N4M_ANCHORED_CAMPAIGN"):
             timing_reviews = read_reviews(docs / "benchmarks" / CATEGORY_TIMINGS)
         cards, anchor_details = build_catalog(docs, methods.values(), timing_reviews, sdk_pending=True,
-                                              cohort=cohort, campaign=campaign)
+                                              cohort=cohort, campaign=campaign,
+                                              register=problems["register"]["entries"] if cohort else None)
         if cohort:
             problem_context["outside_pairs"] = {
                 method: [row for row in detail["reference_pairs"] if row.get("equivalence") == "outside"]
                 for method, detail in anchor_details.items() if detail["reference_pairs"]
             }
             for card in cards:
+                if card["id"] not in problems["methods"] and not anchor_details[card["id"]]["rows"]:
+                    continue
                 if card["status"] != problems["methods"][card["id"]]["status"]:
                     raise ValueError(f"Method verdict differs from campaign for {card['id']}")
             apply_statuses(cards, anchor_details, problems["discrepancies"], {entry["id"]: entry for entry in register})

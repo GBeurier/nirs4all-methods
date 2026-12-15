@@ -1703,6 +1703,9 @@ preprocessing.specialized.fck_static:
     weights by their L1 norm plus the small floor $\epsilon$ before convolution.
   quantitative: true
   parameters:
+    sigma: Positive standard deviation of the common Gaussian envelope in scaled index units.
+    mode: Boundary convention as in scipy.ndimage.convolve1d. Constant uses zero.
+    additional_kernel_sizes: Additional odd widths after kernel_size, evaluated for each order and coordinate scale. Supports share a center.
     alphas: Fractional orders evaluated by the spectral filter bank.
     sigmas: Factors scaling the filter coordinate in each convolution branch.
     kernel_size: Odd number of channels in the centred filter.

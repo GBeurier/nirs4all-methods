@@ -443,7 +443,8 @@ SelectionRule bipls_blocks() {
                     if (in_block != 0 && in_block != length) return false;
                     blocks += in_block != 0 ? 1 : 0;
                 }
-                return blocks >= p.get_int("min_intervals");
+                return p.get_int("combination_method") == 1 ? blocks == 1
+                                                           : blocks >= p.get_int("min_intervals");
             }};
 }
 
@@ -464,6 +465,7 @@ SelectionRule interval_window() {
                 const auto [lo, hi] = std::minmax_element(s.begin(), s.end());
                 if (p.get_int("search") == 1) {
                     if (count(s) < w || *hi >= n_features) return false;
+                    if (p.get_int("combination_method") == 1 && count(s) != w) return false;
                     std::vector<bool> present(static_cast<std::size_t>(n_features), false);
                     for (auto index : s) present[static_cast<std::size_t>(index)] = true;
                     std::vector<bool> covered(present.size(), false);
@@ -1052,7 +1054,8 @@ std::unique_ptr<Adapter> make_select_bipls(const MethodSpec&) {
             const core::StepwiseIntervalOptions options{
                 0, 0, i32(p.get_int("n_intervals")), i32(p.get_int("min_intervals")),
                 i32(p.get_int("max_steps")), true, p.get_bool("full_path"),
-                p.get_int("component_selection") == 1};
+                p.get_int("component_selection") == 1, p.get_int("component_selection") == 2,
+                p.get_int("scoring") == 1, p.get_int("combination_method") == 1};
             return core::select_stepwise_intervals(
                 *static_cast<core::Context*>(ctx), *static_cast<const core::Config*>(cfg),
                 *in.X, *in.Y, *static_cast<const core::ValidationPlan*>(plan), options, out);
@@ -1083,7 +1086,8 @@ std::unique_ptr<Adapter> make_select_interval(const MethodSpec&) {
             const core::StepwiseIntervalOptions options{
                 i32(p.get_int("interval_width")), i32(p.get_int("interval_step")), 0, 0,
                 i32(p.get_int("max_steps")), false, p.get_bool("full_path"),
-                p.get_int("component_selection") == 1};
+                p.get_int("component_selection") == 1, p.get_int("component_selection") == 2,
+                p.get_int("scoring") == 1, p.get_int("combination_method") == 1};
             return core::select_stepwise_intervals(
                 *static_cast<core::Context*>(ctx), *static_cast<const core::Config*>(cfg),
                 *in.X, *in.Y, *static_cast<const core::ValidationPlan*>(plan), options, out);

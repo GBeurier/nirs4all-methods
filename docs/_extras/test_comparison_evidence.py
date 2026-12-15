@@ -3460,3 +3460,19 @@ def test_campaign_issue_attribution_is_frozen():
         _campaign_issues(problems, [dict(old, reference_id="other")])
     with pytest.raises(ValueError, match="unknown discrepancy"):
         _campaign_issues(dict(problems, discrepancies=[{"register_ids": ["b"]}]), [old, new])
+
+
+def test_campaign_digest_survives_additions_only():
+    import json
+
+    from anchored_campaign import _same_reference_model
+
+    model = {"methods": {"a": {"primary": "x"}}}
+    original = (json.dumps(model, indent=1) + "\n").encode()
+    campaign = {"reference_model_sha256": hashlib.sha256(original).hexdigest(),
+                "scopes": [{"method": "a"}]}
+    assert _same_reference_model(campaign, original)
+    model["methods"]["b"] = {"primary": "y"}
+    assert _same_reference_model(campaign, json.dumps(model).encode())
+    model["methods"]["a"]["primary"] = "z"
+    assert not _same_reference_model(campaign, json.dumps(model).encode())

@@ -234,6 +234,7 @@ bool Params::elided(std::int32_t index) const noexcept {
     // A preset value differs from the default: the resolved value is written.
     if (!explicit_value(index) && preset_value(index) != nullptr) return false;
     const ParamValue& v = values_[static_cast<std::size_t>(index)];
+    if (p.type == N4M_METHOD_PARAM_DOUBLE_ARRAY) return !v.set || v.doubles.empty();
     if (p.type == N4M_METHOD_PARAM_DOUBLE)
         return !v.set || (v.doubles.size() == 1 && v.doubles[0] == p.default_double[0]);
     return !v.set ||

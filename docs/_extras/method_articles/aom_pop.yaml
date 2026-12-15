@@ -241,7 +241,9 @@ aom_pop.aom_preprocessing:
     $$
   quantitative: true
   parameters:
-    gating_mode: Use either the uniformly averaged bank or its first candidate.
+    fixed_shift: Signed channel shift before the ordered transforms. Positive values shift toward larger indices. Fill uncovered channels with zero.
+    input_matrix: Optional square right multiplier in row-major order. Empty denotes identity. It operates before the shift and listed transforms.
+    gating_mode: Use the uniformly averaged bank, its first candidate, or an ordered strict-linear composition. Compose publishes the fitted right multiplier as operator_matrix.
     param_offsets: Boundaries separating the controls for successive preprocessing operations.
     op_kinds: >-
       Linear preprocessing operations available to the calibration search or applied by the selected chain.
@@ -263,6 +265,9 @@ aom_pop.aom_ridge_pls_superblock:
     component count and ridge strength by cross-validation.
   quantitative: true
   parameters:
+    per_component_penalty: Score penalty exponent rho. Multiply the penalty on one-based component h by h raised to rho.
+    ridge_alpha_mode: For score ridge multiply the penalty by one or by the median training score sum of squares.
+    ridge_space: Use ridge-augmented SIMPLS or ridge regression on orthogonal NIPALS scores.
     center_x: Subtract the column mean of X before fitting.
     block_scaling: Use calibration RMS to balance the preprocessing views before fitting the joint latent
       model.
@@ -585,6 +590,13 @@ aom_pop.ridge_mkl_superblock:
     fit.
   quantitative: true
   parameters:
+    return_kernels: Publish each unweighted, scaled calibration Gram matrix as kernel_0, kernel_1 and so on. Requires quadratic storage per operator.
+    zero_trace_threshold: Minimum mean diagonal of a trace-normalized training kernel.
+    zero_trace_policy: Refuse or remove zero-trace kernels before simplex normalization when block_scaling is trace.
+    identity_shrinkage: Convex weight assigned to the identity kernel after computing the mixture. Requires one identity operator.
+    weights: One finite nonnegative mass per operator for manual weighting.
+    weight_strategy: Positive kernel-target alignment, equal mass, or normalized nonnegative supplied weights. Only alignment screens by mkl_top_k.
+    selection_rule: Minimum pooled OOF RMSE or largest penalty within one standard error of the minimum mean fold RMSE.
     center_x: Subtract the column mean of X before fitting.
     center_y: Subtract the column mean of y before fitting.
     mkl_top_k: Maximum number of aligned views retained, with six used by default.
@@ -611,6 +623,7 @@ aom_pop.ridge_superblock:
     a joint ridge model with a shared penalty.
   quantitative: true
   parameters:
+    selection_rule: Minimum pooled OOF RMSE or largest penalty within one standard error of the minimum mean fold RMSE.
     center_y: Subtract the column mean of y before fitting.
     block_scaling: Relative scaling of each spectral view before concatenation.
     param_offsets: Boundaries separating the controls for successive preprocessing operations.

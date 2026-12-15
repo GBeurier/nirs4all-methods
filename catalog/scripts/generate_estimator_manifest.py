@@ -146,10 +146,10 @@ def parse_param(method_id: str, raw: dict[str, Any]) -> dict[str, Any]:
     elided = flag(method_id, name, raw, "elided")
     if elided and not (
         ptype in ("int", "enum", "bool", "double") and default is not None and len(default) == 1
-        or ptype == "int_array" and default == []
+        or ptype in ("int_array", "double_array") and default == []
     ):
         raise ManifestError(
-            f"{method_id}.{name}: an elided param needs a scalar or empty integer array default"
+            f"{method_id}.{name}: an elided param needs a scalar or empty array default"
         )
     return {
         "name": name,

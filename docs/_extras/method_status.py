@@ -362,9 +362,13 @@ def apply_statuses(cards, details, discrepancies, register):
                 CHECK_LABELS[check["state"]],
             )))
         card["campaign_status"] = card["status"]
+        if not details[card["id"]]["rows"] and card["status"] in ("insufficient-evidence", "gap"):
+            status = "insufficient-evidence"
         card["status"] = status
-        card["status_label"] = LABELS[status]
+        card["status_label"] = "Insufficient evidence" if status == "insufficient-evidence" else LABELS[status]
         card["status_note"] = NOTES.get(card["id"]) if status != "pass" else None
+        if status == "insufficient-evidence":
+            card["status_note"] = "This method has no measurements in the published campaign."
         card["original"] = not declared
         card["sdk_checks"], card["build_checks"] = platform_checks(card)
         card["largest_value"] = max((mode["value"] for mode in card["largest"].values()), default=None)

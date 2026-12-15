@@ -342,3 +342,30 @@ the training sample standard deviation and refuses unresolved directions.
 `WaveletFeatures(n_coeffs_per_level=k)` appends k signed coefficients to
 each band's four statistics in descending absolute value, positive first
 on ties and zero padded for short bands.
+
+### Selection, sparsity and linear operators
+
+For stepwise interval selection, `scoring="r2"` averages validation R² over
+targets and folds. Each validation fold needs at least two observations.
+Supply explicit training-only fold identifiers. `combination_method="best"`
+rescans the chosen intervals individually. Refit the downstream estimator
+using only the retained columns. The default objective remains RMSE.
+
+With `solver="nipals"`, a positive `sparse_alpha` soft-thresholds the
+two cross-product weight updates before normalization. The penalty acts
+in the fitted scaling convention. See [Witten, Tibshirani and Hastie](https://doi.org/10.1093/biostatistics/kxp008).
+Multiblock PLS standardizes within the training partition when requested,
+before block weighting. Its iteration controls apply to NIPALS.
+
+`AOMPreprocessing(gating_mode="compose")` forms a right multiplier from a
+square row-major `input_matrix` (identity by default), a zero-filled column
+shift and the ordered linear operators. A positive shift moves values to the
+right. Inspect the fitted `operator_matrix` before applying it to rows of
+the same width. Arbitrary host callables cannot be encoded as operators.
+
+Ridge and multiple-kernel ridge accept `selection_rule="one_se"`, selecting
+the largest alpha within one standard error of the minimum mean fold RMSE.
+Manual kernel weights must be nonnegative. Trace scaling gives a unit mean
+diagonal on calibration rows. Requested `kernel_i` outputs contain training
+kernels. The score-space PLS head can scale ridge penalties relative to the
+median training score sum of squares. Each fold computes its own scale.

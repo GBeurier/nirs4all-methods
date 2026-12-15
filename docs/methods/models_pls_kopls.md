@@ -8,7 +8,7 @@ _Namespace_: **`n4m.estimators.regression.latent`** · _Fully-qualified_: `n4m.e
 
 **Python (verified public re-export):** `from n4m.roles import KOPLS`
 
-**Signature:** [`KOPLS(*, n_components = 1, n_orthogonal = 1, kernel = 'rbf', gamma = 0, coef0 = 1, degree = 3, scale_y = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4378)
+**Signature:** [`KOPLS(*, n_components = 1, n_orthogonal = 1, kernel = 'rbf', gamma = 0, coef0 = 1, degree = 3, scale_y = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4453)
 
 **R (source-verified):** [`n4m_kopls(n_components = 1L, n_orthogonal = 1L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, scale_y = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 

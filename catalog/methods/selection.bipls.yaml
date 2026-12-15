@@ -83,7 +83,7 @@ estimator:
         parameter: "procedure"
         values: "[simpls_stepwise]"
       type: "enum"
-      choices: "[minimum, wold]"
+      choices: "[minimum, wold, fixed]"
       default: "minimum"
       elided: true
     - name: "max_steps"
@@ -101,6 +101,22 @@ estimator:
       type: "bool"
       default: false
       elided: true
+    - name: "scoring"
+      elided: true
+      active_when:
+        parameter: "procedure"
+        values: "[simpls_stepwise]"
+      type: "enum"
+      default: "rmse"
+      choices: "[rmse, r2]"
+    - name: "combination_method"
+      elided: true
+      active_when:
+        parameter: "procedure"
+        values: "[simpls_stepwise]"
+      type: "enum"
+      default: "union"
+      choices: "[union, best]"
   presets:
     - id: "mdatools"
       reference: "mdatools 0.15.0 ipls backward"

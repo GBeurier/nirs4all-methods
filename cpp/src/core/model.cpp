@@ -85,6 +85,10 @@ public:
     UnitScaling(std::vector<double>& x, std::vector<double>& y) noexcept
         : ex_(scale_to_unit_magnitude(x)), ey_(scale_to_unit_magnitude(y)) {}
 
+    double covariance_threshold(double value) const noexcept {
+        return std::ldexp(value, -ex_ - ey_);
+    }
+
     // Also publishes the X-Y cross-covariance `resolution` of the unit-scaled
     // working matrices in the caller's units (X times Y) and the
     // per-component `unresolved` flags (1.0 or 0.0).
@@ -2284,6 +2288,52 @@ n4m_status_t simpls_leading_direction(Context& ctx,
                                              100, 1e-14, component, left);
 }
 
+// Two-sided L1-penalized rank-one updates on X'Y (Witten et al. 2009).
+// Deflation and fitted rotations remain those of regression PLS.
+static n4m_status_t sparse_pair(Context& ctx, const Config& cfg,
+                                 const std::vector<double>& x, const std::vector<double>& y,
+                                 std::size_t n, std::size_t p, std::size_t q, double threshold,
+                                 std::vector<double>& w, std::vector<double>& c) {
+    std::vector<double> covariance, previous(q);
+    cross_covariance(x, y, n, p, q, covariance);
+    const auto peak = std::max_element(covariance.begin(), covariance.end(),
+        [](double a, double b) { return std::abs(a) < std::abs(b); });
+    c[static_cast<std::size_t>(peak - covariance.begin()) % q] = 1.0;
+    const auto shrink = [threshold](std::vector<double>& v) {
+        for (auto& a : v) a = std::copysign(std::max(0.0, std::abs(a) - threshold), a);
+        const double norm = std::sqrt(squared_norm(v));
+        if (!(norm > 0.0)) return false;
+        for (auto& a : v) a /= norm;
+        return true;
+    };
+    for (std::int32_t iteration = 0; iteration < cfg.max_iter; ++iteration) {
+        previous = c;
+        matrix_vector_product(covariance, p, q, c, w);
+        if (!shrink(w)) {
+            ctx.set_error("sparse_alpha removes every predictor weight");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        n4m::linalg::gemv(n4m::linalg::Trans_Yes, p, q, 1.0, covariance.data(), w.data(), 0.0, c.data());
+        if (!shrink(c)) {
+            ctx.set_error("sparse_alpha removes every response weight");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        double change = 0.0;
+        for (std::size_t j = 0; j < q; ++j) {
+            const double delta = c[j] - previous[j];
+            change += delta * delta;
+        }
+        if (change < cfg.tol) {
+            matrix_vector_product(covariance, p, q, c, w);
+            if (shrink(w)) return N4M_OK;
+            ctx.set_error("sparse_alpha removes every predictor weight");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+    }
+    ctx.set_error("penalized covariance iteration did not converge");
+    return N4M_ERR_CONVERGENCE_FAILED;
+}
+
 n4m_status_t fit_pls_regression_nipals(
     Context& ctx,
     const Config& cfg,
@@ -2417,7 +2467,15 @@ n4m_status_t fit_pls_regression_nipals(
         resize_fill(x_score, n, 0.0);
         bool converged = false;
 
-        for (std::int32_t iter = 0; iter < cfg.max_iter; ++iter) {
+        const bool penalized = cfg.sparse_alpha > 0.0;
+        if (penalized) {
+            status = sparse_pair(ctx, cfg, xk, yk, n, p, q,
+                unit_scaling.covariance_threshold(cfg.sparse_alpha), x_weights, y_weights);
+            if (status != N4M_OK) return status;
+            matrix_vector_product(xk, n, p, x_weights, x_score);
+            converged = true;
+        }
+        for (std::int32_t iter = 0; !penalized && iter < cfg.max_iter; ++iter) {
             const double y_score_ss = squared_norm(y_score);
             if (!(y_score_ss > 0.0)) {
                 ctx.set_errorf("Y score vanished at component %llu", ull(comp));
@@ -2487,7 +2545,7 @@ n4m_status_t fit_pls_regression_nipals(
             x_weights_old = x_weights;
         }
 
-        if (q > 1U) {
+        if (!penalized && q > 1U) {
             // One target converges in one step; with several, the X weights
             // are kept when certified, else checked against the reference
             // dominant pair of X_k'Y_k (kIterateAcceptanceFactor) and

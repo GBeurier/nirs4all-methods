@@ -16,9 +16,11 @@ Interval/iPLS forward selection
 | `interval_step` | `int` | `1` |  |
 | `cv` | `int` | `3` |  |
 | `search` | `enum` | `single_window` | Choices: single_window, forward_stepwise |
-| `component_selection` | `enum` | `minimum` | Choices: minimum, wold |
+| `component_selection` | `enum` | `minimum` | Choices: minimum, wold, fixed |
 | `max_steps` | `int` | `1` |  |
 | `full_path` | `bool` | `False` |  |
+| `scoring` | `enum` | `rmse` | Choices: rmse, r2 |
+| `combination_method` | `enum` | `union` | Choices: union, best |
 
 ### Presets
 
