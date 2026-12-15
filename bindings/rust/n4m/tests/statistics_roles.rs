@@ -87,8 +87,13 @@ fn regression_scores_preserve_extreme_squared_moments() {
         assert_eq!(scores.r2_significand, -1.0);
         assert_eq!(scores.r2_exponent, 0);
         assert_eq!(scores.mae, scale / 2.0);
-        let metrics = run(&ctx, "diagnostics.regression_metrics", &[], &FitInputs::new(x).y(y))
-            .unwrap();
+        let metrics = run(
+            &ctx,
+            "diagnostics.regression_metrics",
+            &[],
+            &FitInputs::new(x).y(y),
+        )
+        .unwrap();
         assert_eq!(metrics.scalar("r2").unwrap(), -1.0);
     }
 }

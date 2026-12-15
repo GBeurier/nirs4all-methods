@@ -189,11 +189,12 @@ fn shared_fixture_pipelines_replay_and_refit() {
     let original = decode(&reg["states"]);
     assert_eq!(exported.len(), original.len());
     for (index, (current, previous)) in exported.iter().zip(&original).enumerate() {
-        n4me_compat::assert_reexport_equivalent(
+        n4me_compat::assert_reexport_equivalent_from(
             &ctx,
             previous,
             current,
             &format!("regression.state{index}"),
+            (2, 15, 0),
         );
     }
     assert_eq!(pipeline.feature_names().unwrap(), owned_names);
