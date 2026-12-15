@@ -59,6 +59,8 @@ estimator:
   kind: "procedure"
   adapter: "aug_poly_drift"
   roles: "[augmenter]"
+  inputs:
+    axis: "optional"
   params:
     - name: "coeff_min"
       type: "double_array"

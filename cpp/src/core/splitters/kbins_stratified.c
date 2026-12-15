@@ -152,10 +152,23 @@ static double percentile_linear_sorted(const double* sorted, int64_t n,
 }
 
 /* Compute bin assignment for each sample. Returns 0 on success. */
+#include "core/preprocessing/resampling/kbins_discretizer.h"
+
+n4m_status_t n4m_split_cluster_bins(const double* y, int64_t rows, int32_t bins, int32_t* out) {
+    if (bins < 2) return N4M_ERR_INVALID_ARGUMENT;
+    n4m_pp_kbins_disc_state_t* disc = n4m_pp_kbins_disc_state_new(bins, 2);
+    if (!disc) return N4M_ERR_OUT_OF_MEMORY;
+    n4m_status_t st = n4m_pp_kbins_disc_state_fit(disc, y, rows, 1);
+    if (st == N4M_OK) st = n4m_pp_kbins_disc_state_apply(disc, y, rows, 1, out);
+    n4m_pp_kbins_disc_state_free(disc);
+    return st;
+}
+
 static n4m_status_t assign_bins(const double* y, int64_t rows,
                                  int32_t n_bins, int32_t strategy,
                                  int32_t* bin_of_sample) {
     if (rows <= 0) return N4M_ERR_INVALID_ARGUMENT;
+    if (strategy == 2) return n4m_split_cluster_bins(y, rows, n_bins, bin_of_sample);
     if (strategy == N4M_SPLIT_KBINS_UNIFORM) {
         double ymin = y[0], ymax = y[0];
         for (int64_t i = 1; i < rows; ++i) {

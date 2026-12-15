@@ -37,6 +37,8 @@ typedef struct n4m_split_spxy_g_fold_state_t {
     int32_t n_splits;
     int32_t use_y;        /* 0 = X-only, 1 = SPXY euclidean Y, 2 = SPXY hamming Y */
     int32_t aggregation;  /* 0 = mean, 1 = median */
+    double test_size;
+    int32_t metric;
 } n4m_split_spxy_g_fold_state_t;
 
 n4m_split_spxy_g_fold_state_t* n4m_split_spxy_g_fold_state_new(int32_t n_splits,

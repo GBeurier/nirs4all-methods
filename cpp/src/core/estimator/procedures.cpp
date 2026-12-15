@@ -20,6 +20,13 @@
 #include <vector>
 
 #include "core/aom_calibration.hpp"
+#include "core/augmentation/spectral/band_perturb.h"
+#include "core/augmentation/noise/spike_noise.h"
+#include "core/augmentation/noise/hetero_noise.h"
+#include "core/augmentation/drift/path_length.h"
+#include "core/augmentation/drift/linear_drift.h"
+#include "core/augmentation/drift/poly_drift.h"
+#include "core/augmentation/scattering/batch_effect.h"
 #include "core/augmentation/mixup/local_mixup.h"
 #include "core/augmentation/mixup/mixup.h"
 #include "core/augmentation/noise/multiplicative_noise.h"
@@ -36,6 +43,13 @@
 #include "core/splitters/kbins_stratified.h"
 #include "core/splitters/split_splitter.h"
 #include "core/splitters/kennard_stone.h"
+#include "core/splitters/kmeans.h"
+#include "core/splitters/spxy.h"
+#include "core/splitters/spxy_g_fold.h"
+#include "core/splitters/spxy_fold.h"
+#include "core/splitters/binned_strat_group_kfold.h"
+#include "core/common/pca_helper.h"
+#include "core/utilities/transfer_metrics.h"
 
 namespace n4m::estimator {
 
@@ -189,12 +203,14 @@ constexpr DrawAugmenterEntry kDrawAugmenters[] = {
     {"augmentation.noise.gaussian_noise",
      [](const Params& p, n4m_draws* d, const double* X, std::int64_t rows, std::int64_t cols,
         double* out) {
-         return n4m_aug_gaussian_noise_run(d, p.get_double("sigma"), X, rows, cols, out);
+         return n4m_aug_gaussian_noise_run(d, p.get_double("sigma"),
+                   to_i32(p.get_int("variation_scope")), p.get_double("smoothing_kernel_width"), X, rows, cols, out);
      }},
     {"augmentation.noise.multiplicative_noise",
      [](const Params& p, n4m_draws* d, const double* X, std::int64_t rows, std::int64_t cols,
         double* out) {
-         return n4m_aug_multiplicative_noise_run(d, p.get_double("sigma_gain"), X, rows, cols,
+         return n4m_aug_multiplicative_noise_run(d, p.get_double("sigma_gain"),
+                   to_i32(p.get_int("variation_scope")), p.get_bool("per_wavelength"), X, rows, cols,
                                                  out);
      }},
 };
@@ -341,13 +357,70 @@ n4m_status_t run_splitter(n4m_context_t* ctx, const Params& params, const FitInp
         return N4M_ERR_INVALID_ARGUMENT;
     }
 
-    const std::int32_t n_folds = e.folds ? spec.n_splits : 1;
+    const auto rank = int_or_zero(params, "pca_components");
+    const auto metric = to_i32(int_or_zero(params, "metric"));
+    std::vector<double> scores;
+    if (rank > 0) {
+        if (rank > X.cols || rank >= X.rows) return N4M_ERR_INVALID_ARGUMENT;
+        scores.resize(static_cast<std::size_t>(X.rows * rank));
+        n4m_pca_fit_t fit{};
+        st = n4m_pca_fit(f64(X), X.rows, X.cols, rank, 1, &fit);
+        if (st == N4M_OK) st = n4m_pca_transform(&fit, f64(X), X.rows, scores.data());
+        n4m_pca_fit_free(&fit);
+        if (st != N4M_OK) return failed(ctx, params, st);
+        st = n4m_matrix_view_init_rowmajor(&X, scores.data(), X.rows, rank, N4M_DTYPE_F64);
+        if (st != N4M_OK) return st;
+    }
+
+    const bool holdout = e.kind == N4M_SPLITTER_SPXY_GROUP_FOLD && spec.test_size > 0;
+    const std::int32_t n_folds = e.folds && !holdout ? spec.n_splits : 1;
+    std::vector<std::int32_t> assignments;
+    if (e.kind == N4M_SPLITTER_SPXY_FOLD || e.kind == N4M_SPLITTER_SPXY_GROUP_FOLD) {
+        if (spec.y_metric && (!in.Y || Y.rows != X.rows)) return N4M_ERR_SHAPE_MISMATCH;
+        assignments.resize(static_cast<std::size_t>(X.rows));
+        if (e.kind == N4M_SPLITTER_SPXY_GROUP_FOLD) {
+            if (in.n_groups != X.rows) return N4M_ERR_SHAPE_MISMATCH;
+            const n4m_split_spxy_g_fold_state_t state{
+                holdout ? 2 : spec.n_splits, spec.y_metric, spec.aggregation, spec.test_size, metric};
+            st = n4m_split_spxy_g_fold_assign(&state, f64(X), X.rows, X.cols, f64(Y), Y.cols,
+                                               in.groups, assignments.data());
+        } else {
+            const n4m_split_spxy_fold_state_t state{spec.n_splits, spec.y_metric, metric};
+            st = n4m_split_spxy_fold_assign(&state, f64(X), X.rows, X.cols, f64(Y), Y.cols,
+                                            assignments.data());
+        }
+    } else if (e.kind == N4M_SPLITTER_BINNED_STRAT_GROUP_FOLD) {
+        if (Y.cols != 1 || in.n_groups != Y.rows) return N4M_ERR_SHAPE_MISMATCH;
+        if (spec.n_bins < 2) return N4M_ERR_INVALID_ARGUMENT;
+        assignments.resize(static_cast<std::size_t>(Y.rows));
+        const n4m_split_bsgk_state_t state{spec.n_splits, spec.n_bins, spec.strategy,
+                                          spec.shuffle, spec.seed};
+        st = n4m_split_bsgk_assign(&state, f64(Y), Y.rows, in.groups, assignments.data());
+    }
+    if (st != N4M_OK) return failed(ctx, params, st);
     std::vector<std::int64_t> train, test, train_offsets{0}, test_offsets{0};
     for (std::int32_t fold = 0; fold < n_folds; ++fold) {
         SplitGuard split;
         if (counted_ks) {
             st = n4m_split_ks_apply_count(static_cast<const double*>(X.data), X.rows, X.cols,
-                                          params.get_int("n_train"), &split.result);
+                                          params.get_int("n_train"), metric, &split.result);
+        } else if (!assignments.empty()) {
+            st = n4m_split_spxy_fold_extract(assignments.data(),
+                    static_cast<std::int64_t>(assignments.size()), fold, &split.result);
+        } else if (e.kind == N4M_SPLITTER_KMEANS) {
+            const n4m_split_kmeans_state_t state{spec.test_size, spec.seed, spec.max_iter, metric};
+            st = n4m_split_kmeans_apply(&state, f64(X), X.rows, X.cols, &split.result);
+        } else if (e.kind == N4M_SPLITTER_KENNARD_STONE) {
+            const n4m_split_ks_state_t state{spec.test_size, metric};
+            st = n4m_split_ks_apply(&state, f64(X), X.rows, X.cols, &split.result);
+        } else if (e.kind == N4M_SPLITTER_SPXY) {
+            if (Y.rows != X.rows) return N4M_ERR_SHAPE_MISMATCH;
+            const n4m_split_spxy_state_t state{spec.test_size, metric};
+            st = n4m_split_spxy_apply(&state, f64(X), X.rows, X.cols, f64(Y), Y.cols, &split.result);
+        } else if (e.kind == N4M_SPLITTER_KBINS_STRATIFIED && !in.draw_lengths) {
+            if (Y.cols != 1 || spec.n_bins < 2) return N4M_ERR_INVALID_ARGUMENT;
+            const n4m_split_kbins_state_t state{spec.test_size, spec.seed, spec.n_bins, spec.strategy};
+            st = n4m_split_kbins_apply(&state, f64(Y), Y.rows, &split.result);
         } else if (in.draw_lengths != nullptr) {
             auto draws = fit_draws(in, core::DrawSource(spec.seed));
             st = with_fit_draws(ctx, draws, [&](core::DrawSource& source) {
@@ -399,6 +472,8 @@ n4m_status_t run_augmentation_dispatch(n4m_context_t* ctx, const Params& params,
         return finish(std::move(result), out);
     }
     const AugmentationEntry& e = entry_for(kAugmentations, params);
+    if (in.axis && (in.n_axis != in.X->cols || nanometre_axis(ctx, in) != N4M_OK))
+        return N4M_ERR_INVALID_ARGUMENT;
     if (e.kind == N4M_AUG_SPLINE_SMOOTHING && params.get_int("knot_workspace")) {
         return augment(ctx, params, in, out, [](n4m_matrix_view_t x, n4m_matrix_view_t o) {
             return n4m_aug_spline_smooth_fit(f64(x), x.rows, x.cols, static_cast<double*>(o.data), 1);
@@ -425,6 +500,57 @@ n4m_status_t run_augmentation_dispatch(n4m_context_t* ctx, const Params& params,
         values.push_back(positional(params, name));
     }
     return augment(ctx, params, in, out, [&](n4m_matrix_view_t X, n4m_matrix_view_t o) {
+        if (!in.axis && (e.kind == N4M_AUG_BATCH_EFFECT ||
+                         int_or_zero(params, "variation_scope") == 0 ||
+                         e.kind == N4M_AUG_DEAD_BAND)) {
+            return n4m_augmentation_run(e.kind, values.data(),
+                static_cast<std::int32_t>(values.size()), seed_of(params), X, o);
+        }
+        n4m_rng_pcg64 rng{};
+        n4m_pcg64_engine_seed(&rng, seed_of(params));
+        auto* output = static_cast<double*>(o.data);
+        if (e.kind == N4M_AUG_BAND_PERTURB && params.get_int("variation_scope")) {
+            auto* state = n4m_aug_band_perturb_state_new(&rng, to_i32(params.get_int("n_bands")), to_i32(params.get_int("bw_lo")), to_i32(params.get_int("bw_hi")), values[3], values[4], values[5], values[6]);
+            if (!state) return N4M_ERR_INVALID_ARGUMENT;
+            const auto status = n4m_aug_band_perturb_state_apply(state, 1, f64(X), X.rows, X.cols, output);
+            n4m_aug_band_perturb_state_free(state);
+            return status;
+        }
+        if (e.kind == N4M_AUG_SPIKE_NOISE && params.get_int("variation_scope")) {
+            auto* state = n4m_aug_spike_noise_state_new(&rng, to_i32(params.get_int("n_spikes_min")), to_i32(params.get_int("n_spikes_max")), values[2], values[3]);
+            if (!state) return N4M_ERR_INVALID_ARGUMENT;
+            const auto status = n4m_aug_spike_noise_state_apply(state, 1, f64(X), X.rows, X.cols, output);
+            n4m_aug_spike_noise_state_free(state);
+            return status;
+        }
+        if (e.kind == N4M_AUG_HETERO_NOISE && params.get_int("variation_scope")) {
+            auto* state = n4m_aug_hetero_noise_state_new(&rng, values[0], values[1]);
+            if (!state) return N4M_ERR_INVALID_ARGUMENT;
+            const auto status = n4m_aug_hetero_noise_state_apply(state, 1, f64(X), X.rows, X.cols, output);
+            n4m_aug_hetero_noise_state_free(state);
+            return status;
+        }
+        if (e.kind == N4M_AUG_PATH_LENGTH && params.get_int("variation_scope")) {
+            auto* state = n4m_aug_path_length_state_new(&rng, values[0], values[1]);
+            if (!state) return N4M_ERR_INVALID_ARGUMENT;
+            const auto status = n4m_aug_path_length_state_apply(state, 1, f64(X), X.rows, X.cols, output);
+            n4m_aug_path_length_state_free(state);
+            return status;
+        }
+        if (e.kind == N4M_AUG_LINEAR_DRIFT && in.axis) {
+            auto* state = n4m_aug_linear_drift_state_new(&rng, values[0], values[1], values[2], values[3]);
+            if (!state) return N4M_ERR_INVALID_ARGUMENT;
+            const auto status = n4m_aug_linear_drift_state_apply(state, in.axis, f64(X), X.rows, X.cols, output);
+            n4m_aug_linear_drift_state_free(state);
+            return status;
+        }
+        if (e.kind == N4M_AUG_BATCH_EFFECT && in.axis) {
+            auto* state = n4m_aug_batch_effect_state_new(values[0], values[1], values[2], to_i32(params.get_int("variation_scope")));
+            if (!state) return N4M_ERR_INVALID_ARGUMENT;
+            const auto status = n4m_aug_batch_effect_apply_impl(state, &rng, f64(X), X.rows, X.cols, in.axis, output);
+            n4m_aug_batch_effect_state_free(state);
+            return status;
+        }
         return n4m_augmentation_run(e.kind, values.data(), static_cast<std::int32_t>(values.size()),
                                     seed_of(params), X, o);
     });
@@ -440,6 +566,18 @@ n4m_status_t run_aug_poly_drift(n4m_context_t* ctx, const Params& params, const 
     }
     const std::int32_t degree = to_i32(static_cast<std::int64_t>(lo.size()) - 1);
     return augment(ctx, params, in, out, [&](n4m_matrix_view_t X, n4m_matrix_view_t o) {
+        if (in.axis) {
+            if (in.n_axis != X.cols || nanometre_axis(ctx, in) != N4M_OK)
+                return N4M_ERR_INVALID_ARGUMENT;
+            n4m_rng_pcg64 rng{};
+            n4m_pcg64_engine_seed(&rng, seed_of(params));
+            auto* state = n4m_aug_poly_drift_state_new(&rng, degree, lo.data(), hi.data());
+            if (!state) return N4M_ERR_INVALID_ARGUMENT;
+            const auto status = n4m_aug_poly_drift_state_apply(
+                state, in.axis, f64(X), X.rows, X.cols, static_cast<double*>(o.data));
+            n4m_aug_poly_drift_state_free(state);
+            return status;
+        }
         return seeded_apply<n4m_aug_poly_drift_handle_t>(
             params,
             [&](n4m_aug_poly_drift_handle_t** h, n4m_rng_pcg64_state_t* rng) {
@@ -1170,10 +1308,12 @@ n4m_status_t run_transfer_metrics(n4m_context_t* ctx, const Params& params, cons
     n4m_status_t st = row_major_f64(ctx, *in.X, "X", source_rows, source);
     if (st == N4M_OK) st = row_major_f64(ctx, *in.X_target, "target_domain", target_rows, target);
     if (st != N4M_OK) return st;
-    n4m_transfer_metrics_v2_t m{};
-    st = n4m_domain_adaptation_transfer_metrics_compute_v2(
-        source, target, to_i32(params.get_int("n_components")),
-        to_i32(params.get_int("k_neighbors")), seed_of(params), params.get_bool("paired"), &m);
+    const bool trust = params.get_bool("compute_trust");
+    n4m_transfer_metrics_result_t m{};
+    st = n4m_transfer_metrics_compute_impl(
+        f64(source), source.rows, source.cols, f64(target), target.rows, target.cols,
+        to_i32(params.get_int("n_components")), to_i32(params.get_int("k_neighbors")),
+        seed_of(params), params.get_bool("paired"), trust, &m);
     if (st != N4M_OK) return failed(ctx, params, st);
     auto result = std::make_unique<n4m_method_result_s>();
     result->set_scalar("centroid_distance", m.centroid_distance);
@@ -1182,7 +1322,7 @@ n4m_status_t run_transfer_metrics(n4m_context_t* ctx, const Params& params, cons
     result->set_scalar("grassmann_distance", m.grassmann_distance);
     result->set_scalar("rv_coefficient", m.rv_coefficient);
     result->set_scalar("procrustes_disparity", m.procrustes_disparity);
-    result->set_scalar("trustworthiness", m.trustworthiness);
+    if (trust) result->set_scalar("trustworthiness", m.trustworthiness);
     result->set_scalar("spread_distance", m.spread_distance);
     result->set_scalar("evr_source", m.evr_source);
     result->set_scalar("evr_target", m.evr_target);

@@ -28,6 +28,7 @@ extern "C" {
 
 typedef struct n4m_split_ks_state_t {
     double test_size;
+    int32_t metric;
 } n4m_split_ks_state_t;
 
 n4m_split_ks_state_t* n4m_split_ks_state_new(double test_size);
@@ -42,7 +43,7 @@ n4m_status_t n4m_split_ks_apply(const n4m_split_ks_state_t* state,
 /* Internal exact-count entry point; shares the fractional selector and ordering.
  * Requires 2 <= n_train < rows and allocates buffers owned by the core. */
 n4m_status_t n4m_split_ks_apply_count(const double* X, int64_t rows, int64_t cols,
-                                    int64_t n_train, n4m_split_result_t* out);
+                                    int64_t n_train, int32_t metric, n4m_split_result_t* out);
 
 #ifdef __cplusplus
 }

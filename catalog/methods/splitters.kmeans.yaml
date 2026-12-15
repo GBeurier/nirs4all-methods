@@ -45,7 +45,8 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Jolliffe, I. T. and Cadima, J. (2016). Principal component analysis. https://doi.org/10.1098/rsta.2015.0202"
 notes: "No published implementation verified. The qualified scikit-learn Lloyd profile covers clustering with matched initial centers. The complete representative-selection splitter has no published implementation verified. The nirs4all 1.7.0 `KMeansSplitter` operator is a secondary (known-divergence). PCG64-seeded representative split. Qualification replays the initial centers and independently checks the Lloyd fit."
 c_surface:
   - "n4m_model_selection_kmeans_create"
@@ -70,6 +71,14 @@ estimator:
       type: "int"
       default: 100
       min: 1
+    - name: "metric"
+      type: "enum"
+      default: "euclidean"
+      choices: "[euclidean, manhattan, cosine]"
+    - name: "pca_components"
+      type: "int"
+      default: 0
+      min: 0
 fq_name: "n4m.model_selection.splitters.kmeans"
 leaf: "kmeans"
 legacy_ids:

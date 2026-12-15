@@ -111,6 +111,35 @@ n4m_status_t n4m_split_compute_train_test_count(int64_t n_samples,
  * pairs. Symmetric, with D[i, i] = 0. Loop ordering is upper-triangular
  * to halve the work; the diagonal is explicitly zeroed.
  * ------------------------------------------------------------------------ */
+double n4m_split_pair_distance(const double* x, const double* y, int64_t cols, int32_t metric) {
+    double sum = 0.0, xx = 0.0, yy = 0.0;
+    for (int64_t j = 0; j < cols; ++j) {
+        if (metric == 1) {
+            sum += fabs(x[j] - y[j]);
+        } else {
+            sum += x[j] * y[j];
+            xx += x[j] * x[j];
+            yy += y[j] * y[j];
+        }
+    }
+    if (metric == 1) return sum;
+    if (xx == 0.0 || yy == 0.0) return 1.0;
+    return fmax(0.0, 1.0 - sum / (sqrt(xx) * sqrt(yy)));
+}
+
+n4m_status_t n4m_split_dist(const double* X, int64_t rows, int64_t cols,
+                            int32_t metric, double* D) {
+    if (metric == 0) return n4m_split_euclidean_dist(X, rows, cols, D);
+    for (int64_t i = 0; i < rows; ++i) {
+        D[i * rows + i] = 0.0;
+        for (int64_t j = i + 1; j < rows; ++j) {
+            D[i * rows + j] = D[j * rows + i] =
+                n4m_split_pair_distance(X + i * cols, X + j * cols, cols, metric);
+        }
+    }
+    return N4M_OK;
+}
+
 n4m_status_t n4m_split_euclidean_dist(const double* X, int64_t rows,
                                        int64_t cols, double* D) {
     if (X == NULL || D == NULL) {

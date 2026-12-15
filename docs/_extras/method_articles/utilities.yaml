@@ -196,6 +196,7 @@ utilities.transfer_metrics:
     penalizes output neighbours that were distant in the reference representation.
   quantitative: true
   parameters:
+    compute_trust: Compute the neighbourhood rank statistic. False skips its neighbour bound and omits trustworthiness from the result.
     seed: Seed that makes random draws reproducible.
     paired: Indicate whether the two representations share observations in corresponding row order.
     n_components: Number of retained latent dimensions used for representation comparison.

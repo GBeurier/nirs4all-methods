@@ -14,6 +14,7 @@ n4m_split_spxy_state_t* n4m_split_spxy_state_new(double test_size) {
     n4m_split_spxy_state_t* s = (n4m_split_spxy_state_t*)malloc(sizeof(*s));
     if (s == NULL) return NULL;
     s->test_size = test_size;
+    s->metric = 0;
     return s;
 }
 
@@ -47,7 +48,7 @@ n4m_status_t n4m_split_spxy_apply(const n4m_split_spxy_state_t* state,
         free(DX); free(DY);
         return N4M_ERR_OUT_OF_MEMORY;
     }
-    st = n4m_split_euclidean_dist(X, rows, cols_x, DX);
+    st = n4m_split_dist(X, rows, cols_x, state->metric, DX);
     if (st != N4M_OK) { free(DX); free(DY); return st; }
     st = n4m_split_euclidean_dist(Y, rows, cols_y, DY);
     if (st != N4M_OK) { free(DX); free(DY); return st; }

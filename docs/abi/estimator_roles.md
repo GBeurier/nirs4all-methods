@@ -137,3 +137,30 @@ increasing wavelengths in the declared unit. The library does no conversion.
 
 [Estimator C header](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h) ·
 [Method index](../methods/index.md) · [Fitted-model wire serialization](../architecture/serialization.md)
+
+## Spectral options in Methods 1.9
+
+The generated roles expose these options. Positional augmentation calls
+continue to use channel indices for drift. Select the fit population before
+augmentation. Never share a batch draw across a train and validation boundary.
+
+| Operation | Convention |
+| --- | --- |
+| Band perturbation, spike, path length, heteroscedastic, additive Gaussian and multiplicative noise | With `variation_scope=batch` draw once and reuse the perturbation on each row. Signal-dependent scales still use each row's intensity or standard deviation. The default is `sample`. |
+| Gaussian noise | `smoothing_kernel_width` is the standard deviation of a Gaussian in channels. Convolve a unit normal field with reflection at the edges and truncate at four standard deviations. This reduces variance. Zero leaves the field independent. |
+| Multiplicative noise | `per_wavelength=true` draws a vector of gains. With batch scope, the same vector multiplies every spectrum. |
+| Linear drift, polynomial drift and batch effect | Supply a finite increasing `axis`. Linear slopes use distance from the mean in axis units. Polynomial powers use the interval scaled to [−1, 1]. Batch effects use the centered coordinate divided by the span with the existing 1e-10 guard. |
+| K-means, Kennard–Stone and SPXY splitters | `pca_components` selects centered full-SVD scores of the partition design. Zero skips projection. `metric` selects Euclidean, Manhattan or cosine distance (distance one for a zero vector). K-means uses this metric only to choose representatives. Group SPXY accepts a positive `test_size` to hold out a single fraction of whole groups after aggregation. |
+| KBins, stratified and grouped stratified splits | `strategy=kmeans` starts Lloyd iteration at uniform midpoints, then uses adjacent center midpoints. Out-of-range values use the extreme bins. Empty clusters on nonconstant data are refused. |
+| Transfer metrics | `compute_trust=false` skips the neighbourhood calculation and omits the result key. It leaves `paired` and every other output unchanged. |
+| Detrend, EMSC | `bp` gives strictly increasing interior channel indices, with at least order + 1 channels per segment. EMSC degree zero regresses each row on the training reference and an intercept. |
+| SNIP | `decreasing` reverses the half-window sequence. Positive `smooth_half_window` replaces retained values with a reflected moving average. On extrapolated linear triples the mean equals the central value mathematically. Rounding can switch clipping and smoothing at these ties, with effects propagating inward. |
+| Absorbance | `clip_negative=false` requires strictly positive fractions and applies the decadic logarithm without flooring. This changes previous explicit false calls, including the positional API. |
+
+The perturbation controls are acquisition models. [Bjerrum et al.](https://arxiv.org/abs/1710.01927)
+describe the spectral augmentation setting. The choices of shared draws
+and correlation width are explicit extensions. The splitter extensions use
+[principal component analysis](https://doi.org/10.1098/rsta.2015.0202) and
+[Lloyd quantization](https://doi.org/10.1109/TIT.1982.1056489).
+See the [pybaselines SNIP definition](https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.snip.html)
+for the window conventions.

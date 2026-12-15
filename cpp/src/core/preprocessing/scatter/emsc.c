@@ -47,7 +47,7 @@ struct n4m_pp_emsc_state_t {
 };
 
 n4m_pp_emsc_state_t* n4m_pp_emsc_state_new(int32_t degree) {
-    if (degree < 1) {
+    if (degree < 0) {
         return NULL;
     }
     n4m_pp_emsc_state_t* s = (n4m_pp_emsc_state_t*)malloc(sizeof(*s));

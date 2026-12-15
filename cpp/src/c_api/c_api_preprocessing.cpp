@@ -877,7 +877,7 @@ N4M_API n4m_status_t n4m_transform_emsc_create(n4m_pp_emsc_handle_t** out,
         return N4M_ERR_NULL_POINTER;
     }
     *out = nullptr;
-    if (degree < 1) {
+    if (degree < 0) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     try {

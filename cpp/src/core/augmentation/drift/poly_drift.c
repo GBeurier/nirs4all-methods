@@ -67,7 +67,7 @@ void n4m_aug_poly_drift_state_free(n4m_aug_poly_drift_state_t* state) {
 }
 
 n4m_status_t n4m_aug_poly_drift_state_apply(
-    n4m_aug_poly_drift_state_t* state,
+    n4m_aug_poly_drift_state_t* state, const double* axis,
     const double* X, int64_t rows, int64_t cols, double* out) {
     if (state == NULL || state->rng == NULL) return N4M_ERR_NULL_POINTER;
     if (X == NULL || out == NULL)             return N4M_ERR_NULL_POINTER;
@@ -82,6 +82,9 @@ n4m_status_t n4m_aug_poly_drift_state_apply(
     if (lambdas == NULL) return N4M_ERR_OUT_OF_MEMORY;
     if (cols == 1) {
         lambdas[0] = -1.0;
+    } else if (axis) {
+        for (int64_t j = 0; j < cols; ++j)
+            lambdas[j] = -1.0 + 2.0 * (axis[j] - axis[0]) / (axis[cols-1] - axis[0]);
     } else {
         const double step = 2.0 / (double)(cols - 1);
         for (int64_t j = 0; j < cols; ++j) {

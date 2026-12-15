@@ -15,6 +15,7 @@
  */
 
 #include "gaussian_noise.h"
+#include "core/preprocessing/smoothing/gaussian.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -42,18 +43,19 @@ n4m_status_t n4m_aug_gaussian_noise_state_apply(
     n4m_aug_gaussian_noise_state_t* state,
     const double* X, int64_t rows, int64_t cols, double* out) {
     if (state == NULL || state->draws.borrowed == NULL) return N4M_ERR_NULL_POINTER;
-    return n4m_aug_gaussian_noise_run(&state->draws, state->sigma, X, rows, cols, out);
+    return n4m_aug_gaussian_noise_run(&state->draws, state->sigma, 0, 0, X, rows, cols, out);
 }
 
 n4m_status_t n4m_aug_gaussian_noise_run(
-    n4m_draws* draws, double sigma,
+    n4m_draws* draws, double sigma, int batch, double width,
     const double* X, int64_t rows, int64_t cols, double* out) {
     if (draws == NULL)                        return N4M_ERR_NULL_POINTER;
     if (X == NULL || out == NULL)             return N4M_ERR_NULL_POINTER;
     if (rows < 0 || cols < 0)                 return N4M_ERR_INVALID_ARGUMENT;
     if (rows == 0 || cols == 0)               return N4M_OK;
 
-    const size_t n_total = (size_t)rows * (size_t)cols;
+    const int64_t patterns = batch ? 1 : rows;
+    const size_t n_total = (size_t)patterns * (size_t)cols;
 
     /* 1. Per-row std (biased estimator, two-pass form). */
     double* stds = (double*)malloc((size_t)rows * sizeof(double));
@@ -88,13 +90,27 @@ n4m_status_t n4m_aug_gaussian_noise_run(
         return st;
     }
 
+    if (width > 0) {
+        n4m_pp_gaussian_state_t* filter =
+            n4m_pp_gaussian_state_new(width, 0, N4M_PP_GAUSSIAN_REFLECT, 0, 4);
+        if (!filter) { free(noise); free(stds); return N4M_ERR_INVALID_ARGUMENT; }
+        double* smooth = (double*)malloc(n_total * sizeof(double));
+        const n4m_status_t status = smooth
+            ? n4m_pp_gaussian_state_apply(filter, noise, patterns, cols, smooth)
+            : N4M_ERR_OUT_OF_MEMORY;
+        n4m_pp_gaussian_state_free(filter);
+        free(noise);
+        if (status != N4M_OK) { free(smooth); free(stds); return status; }
+        noise = smooth;
+    }
+
     /* 3. out[i, j] = X[i, j] + noise[i, j] * stds[i] * sigma. */
     for (int64_t i = 0; i < rows; ++i) {
         const double scale = stds[(size_t)i] * sigma;
         const size_t off   = (size_t)i * (size_t)cols;
         for (int64_t j = 0; j < cols; ++j) {
             out[off + (size_t)j] =
-                X[off + (size_t)j] + noise[off + (size_t)j] * scale;
+                X[off + (size_t)j] + noise[(batch ? 0u : off) + (size_t)j] * scale;
         }
     }
 

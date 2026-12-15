@@ -41,7 +41,8 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Jolliffe, I. T. and Cadima, J. (2016). Principal component analysis. https://doi.org/10.1098/rsta.2015.0202"
 notes: >-
   Compute coordinatewise mean or median representatives for each group. Use Euclidean X-only
   distance or normalized joint distance between representatives, with Euclidean or Hamming Y
@@ -72,6 +73,18 @@ estimator:
       type: "enum"
       default: "mean"
       choices: "[mean, median]"
+    - name: "metric"
+      type: "enum"
+      default: "euclidean"
+      choices: "[euclidean, manhattan, cosine]"
+    - name: "pca_components"
+      type: "int"
+      default: 0
+      min: 0
+    - name: "test_size"
+      type: "double"
+      default: 0.0
+      min: 0
 fq_name: "n4m.model_selection.splitters.spxy_g_fold"
 leaf: "spxy_g_fold"
 legacy_ids:

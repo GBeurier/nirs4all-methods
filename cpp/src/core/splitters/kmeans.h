@@ -34,6 +34,7 @@ typedef struct n4m_split_kmeans_state_t {
     double   test_size;
     uint64_t seed;
     int32_t  max_iter;
+    int32_t metric;
 } n4m_split_kmeans_state_t;
 
 n4m_split_kmeans_state_t* n4m_split_kmeans_state_new(double test_size,

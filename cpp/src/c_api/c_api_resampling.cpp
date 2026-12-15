@@ -399,7 +399,7 @@ N4M_API n4m_status_t n4m_transform_kbins_discretizer_create(n4m_pp_kbins_disc_ha
     if (n_bins < 2) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
-    if (strategy != 0 && strategy != 1) {
+    if (strategy < 0 || strategy > 2) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
     try {

@@ -37,6 +37,7 @@ n4m_split_kmeans_state_t* n4m_split_kmeans_state_new(double test_size,
     s->test_size = test_size;
     s->seed      = seed;
     s->max_iter  = max_iter > 0 ? max_iter : 300;
+    s->metric = 0;
     return s;
 }
 
@@ -200,9 +201,11 @@ n4m_status_t n4m_split_kmeans_apply(const n4m_split_kmeans_state_t* state,
     }
     for (int64_t c = 0; c < k; ++c) {
         int64_t best_i = 0;
-        double  best_d = sq_dist(X, 0, cols, centroids + c * cols);
+        double  best_d = state->metric == 0 ? sq_dist(X, 0, cols, centroids + c * cols)
+                : n4m_split_pair_distance(X + 0 * cols, centroids + c * cols, cols, state->metric);
         for (int64_t i = 1; i < rows; ++i) {
-            const double d = sq_dist(X, i, cols, centroids + c * cols);
+            const double d = state->metric == 0 ? sq_dist(X, i, cols, centroids + c * cols)
+                : n4m_split_pair_distance(X + i * cols, centroids + c * cols, cols, state->metric);
             if (d < best_d) { best_d = d; best_i = i; }
         }
         picked[c] = best_i;

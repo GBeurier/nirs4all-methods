@@ -43,7 +43,7 @@ n4m_aug_poly_drift_state_t* n4m_aug_poly_drift_state_new(
 void n4m_aug_poly_drift_state_free(n4m_aug_poly_drift_state_t* state);
 
 n4m_status_t n4m_aug_poly_drift_state_apply(
-    n4m_aug_poly_drift_state_t* state,
+    n4m_aug_poly_drift_state_t* state, const double* axis,
     const double* X, int64_t rows, int64_t cols, double* out);
 
 #ifdef __cplusplus

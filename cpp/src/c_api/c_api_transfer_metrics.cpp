@@ -66,7 +66,7 @@ N4M_API n4m_status_t n4m_domain_adaptation_transfer_metrics_compute_v2(
         s = n4m_transfer_metrics_compute_impl(
             xs, rs, cs,
             xt, rt, ct,
-            n_components, k_neighbors, seed, paired,
+            n_components, k_neighbors, seed, paired, 1,
             &r);
         if (s != N4M_OK) {
             return s;

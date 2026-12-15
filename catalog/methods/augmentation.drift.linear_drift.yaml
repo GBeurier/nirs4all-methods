@@ -59,6 +59,8 @@ estimator:
   kind: "procedure"
   adapter: "augmentation_dispatch"
   roles: "[augmenter]"
+  inputs:
+    axis: "optional"
   params:
     - name: "offset_min"
       type: "double"

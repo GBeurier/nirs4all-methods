@@ -43,7 +43,7 @@ void n4m_aug_gaussian_noise_state_free(n4m_aug_gaussian_noise_state_t* state);
 
 /* The augmentation on one draw source: out = X + N * std_row * sigma. */
 n4m_status_t n4m_aug_gaussian_noise_run(
-    n4m_draws* draws, double sigma,
+    n4m_draws* draws, double sigma, int batch, double width,
     const double* X, int64_t rows, int64_t cols, double* out);
 
 n4m_status_t n4m_aug_gaussian_noise_state_apply(

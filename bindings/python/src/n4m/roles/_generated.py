@@ -1207,6 +1207,13 @@ class PathLength(NativeAugmenter):
         "path_length_std": "double",
         "min_path_length": "double",
         "seed": "int",
+        "variation_scope": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "variation_scope": (
+            "sample",
+            "batch",
+        ),
     }
 
     def __init__(
@@ -1215,10 +1222,12 @@ class PathLength(NativeAugmenter):
         path_length_std=0.05,
         min_path_length=0.1,
         seed=None,
+        variation_scope="sample",
     ) -> None:
         self.path_length_std = path_length_std
         self.min_path_length = min_path_length
         self.seed = seed
+        self.variation_scope = variation_scope
 
 
 class PolyDrift(NativeAugmenter):
@@ -1585,6 +1594,14 @@ class GaussianNoise(NativeAugmenter):
     _param_types: ClassVar[dict[str, str]] = {
         "sigma": "double",
         "seed": "int",
+        "variation_scope": "enum",
+        "smoothing_kernel_width": "double",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "variation_scope": (
+            "sample",
+            "batch",
+        ),
     }
 
     def __init__(
@@ -1592,9 +1609,13 @@ class GaussianNoise(NativeAugmenter):
         *,
         sigma=0.01,
         seed=None,
+        variation_scope="sample",
+        smoothing_kernel_width=0,
     ) -> None:
         self.sigma = sigma
         self.seed = seed
+        self.variation_scope = variation_scope
+        self.smoothing_kernel_width = smoothing_kernel_width
 
 
 class HeteroNoise(NativeAugmenter):
@@ -1605,6 +1626,13 @@ class HeteroNoise(NativeAugmenter):
         "noise_base": "double",
         "noise_signal_dep": "double",
         "seed": "int",
+        "variation_scope": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "variation_scope": (
+            "sample",
+            "batch",
+        ),
     }
 
     def __init__(
@@ -1613,10 +1641,12 @@ class HeteroNoise(NativeAugmenter):
         noise_base=0.001,
         noise_signal_dep=0.01,
         seed=None,
+        variation_scope="sample",
     ) -> None:
         self.noise_base = noise_base
         self.noise_signal_dep = noise_signal_dep
         self.seed = seed
+        self.variation_scope = variation_scope
 
 
 class MultiplicativeNoise(NativeAugmenter):
@@ -1626,6 +1656,14 @@ class MultiplicativeNoise(NativeAugmenter):
     _param_types: ClassVar[dict[str, str]] = {
         "sigma_gain": "double",
         "seed": "int",
+        "variation_scope": "enum",
+        "per_wavelength": "bool",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "variation_scope": (
+            "sample",
+            "batch",
+        ),
     }
 
     def __init__(
@@ -1633,9 +1671,13 @@ class MultiplicativeNoise(NativeAugmenter):
         *,
         sigma_gain=0.01,
         seed=None,
+        variation_scope="sample",
+        per_wavelength=False,
     ) -> None:
         self.sigma_gain = sigma_gain
         self.seed = seed
+        self.variation_scope = variation_scope
+        self.per_wavelength = per_wavelength
 
 
 class SpikeNoise(NativeAugmenter):
@@ -1648,6 +1690,13 @@ class SpikeNoise(NativeAugmenter):
         "amplitude_min": "double",
         "amplitude_max": "double",
         "seed": "int",
+        "variation_scope": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "variation_scope": (
+            "sample",
+            "batch",
+        ),
     }
 
     def __init__(
@@ -1658,12 +1707,14 @@ class SpikeNoise(NativeAugmenter):
         amplitude_min=-0.1,
         amplitude_max=0.1,
         seed=None,
+        variation_scope="sample",
     ) -> None:
         self.n_spikes_min = n_spikes_min
         self.n_spikes_max = n_spikes_max
         self.amplitude_min = amplitude_min
         self.amplitude_max = amplitude_max
         self.seed = seed
+        self.variation_scope = variation_scope
 
 
 class RandomXOp(NativeAugmenter):
@@ -2005,6 +2056,13 @@ class BandPerturb(NativeAugmenter):
         "offset_lo": "double",
         "offset_hi": "double",
         "seed": "int",
+        "variation_scope": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "variation_scope": (
+            "sample",
+            "batch",
+        ),
     }
 
     def __init__(
@@ -2018,6 +2076,7 @@ class BandPerturb(NativeAugmenter):
         offset_lo=-0.01,
         offset_hi=0.01,
         seed=None,
+        variation_scope="sample",
     ) -> None:
         self.n_bands = n_bands
         self.bw_lo = bw_lo
@@ -2027,6 +2086,7 @@ class BandPerturb(NativeAugmenter):
         self.offset_lo = offset_lo
         self.offset_hi = offset_hi
         self.seed = seed
+        self.variation_scope = variation_scope
 
 
 class ChannelDropout(NativeAugmenter):
@@ -5102,14 +5162,17 @@ class Detrend(NativeTransformer):
     _method_id = "preprocessing.baselines.detrend"
     _param_types: ClassVar[dict[str, str]] = {
         "polyorder": "int",
+        "bp": "int_array",
     }
 
     def __init__(
         self,
         *,
         polyorder=1,
+        bp=(),
     ) -> None:
         self.polyorder = polyorder
+        self.bp = bp
 
 
 class IAsLS(NativeTransformer):
@@ -5303,14 +5366,20 @@ class SNIP(NativeTransformer):
     _method_id = "preprocessing.baselines.snip"
     _param_types: ClassVar[dict[str, str]] = {
         "max_half_window": "int",
+        "decreasing": "bool",
+        "smooth_half_window": "int",
     }
 
     def __init__(
         self,
         *,
         max_half_window=20,
+        decreasing=False,
+        smooth_half_window=0,
     ) -> None:
         self.max_half_window = max_half_window
+        self.decreasing = decreasing
+        self.smooth_half_window = smooth_half_window
 
 
 class Derivate(NativeTransformer):
@@ -5654,6 +5723,7 @@ class IntegerKBinsDiscretizer(NativeTransformer):
         "strategy": (
             "uniform",
             "quantile",
+            "kmeans",
         ),
     }
 
@@ -8105,6 +8175,7 @@ class BinnedStratifiedGroupKFold(NativeSplitter):
         "strategy": (
             "uniform",
             "quantile",
+            "kmeans",
         ),
     }
 
@@ -8138,6 +8209,7 @@ class KBinsStratified(NativeSplitter):
         "strategy": (
             "uniform",
             "quantile",
+            "kmeans",
         ),
     }
 
@@ -8162,6 +8234,15 @@ class KennardStone(NativeSplitter):
     _param_types: ClassVar[dict[str, str]] = {
         "test_size": "double",
         "n_train": "int",
+        "metric": "enum",
+        "pca_components": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "metric": (
+            "euclidean",
+            "manhattan",
+            "cosine",
+        ),
     }
 
     def __init__(
@@ -8169,9 +8250,13 @@ class KennardStone(NativeSplitter):
         *,
         test_size=None,
         n_train=None,
+        metric="euclidean",
+        pca_components=0,
     ) -> None:
         self.test_size = test_size
         self.n_train = n_train
+        self.metric = metric
+        self.pca_components = pca_components
 
 
 class KMeans(NativeSplitter):
@@ -8182,6 +8267,15 @@ class KMeans(NativeSplitter):
         "test_size": "double",
         "seed": "int",
         "max_iter": "int",
+        "metric": "enum",
+        "pca_components": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "metric": (
+            "euclidean",
+            "manhattan",
+            "cosine",
+        ),
     }
 
     def __init__(
@@ -8190,10 +8284,14 @@ class KMeans(NativeSplitter):
         test_size=0.25,
         seed=None,
         max_iter=100,
+        metric="euclidean",
+        pca_components=0,
     ) -> None:
         self.test_size = test_size
         self.seed = seed
         self.max_iter = max_iter
+        self.metric = metric
+        self.pca_components = pca_components
 
 
 class SPlitSplitter(NativeSplitter):
@@ -8221,14 +8319,27 @@ class SPXY(NativeSplitter):
     _method_id = "splitters.spxy"
     _param_types: ClassVar[dict[str, str]] = {
         "test_size": "double",
+        "metric": "enum",
+        "pca_components": "int",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "metric": (
+            "euclidean",
+            "manhattan",
+            "cosine",
+        ),
     }
 
     def __init__(
         self,
         *,
         test_size=0.25,
+        metric="euclidean",
+        pca_components=0,
     ) -> None:
         self.test_size = test_size
+        self.metric = metric
+        self.pca_components = pca_components
 
 
 class SPXYFold(NativeSplitter):
@@ -8238,12 +8349,19 @@ class SPXYFold(NativeSplitter):
     _param_types: ClassVar[dict[str, str]] = {
         "n_splits": "int",
         "y_metric": "enum",
+        "metric": "enum",
+        "pca_components": "int",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "y_metric": (
             "x_only",
             "euclidean",
             "hamming",
+        ),
+        "metric": (
+            "euclidean",
+            "manhattan",
+            "cosine",
         ),
     }
 
@@ -8252,9 +8370,13 @@ class SPXYFold(NativeSplitter):
         *,
         n_splits=5,
         y_metric="euclidean",
+        metric="euclidean",
+        pca_components=0,
     ) -> None:
         self.n_splits = n_splits
         self.y_metric = y_metric
+        self.metric = metric
+        self.pca_components = pca_components
 
 
 class SPXYGroupFold(NativeSplitter):
@@ -8268,6 +8390,9 @@ class SPXYGroupFold(NativeSplitter):
         "n_splits": "int",
         "y_metric": "enum",
         "aggregation": "enum",
+        "metric": "enum",
+        "pca_components": "int",
+        "test_size": "double",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "y_metric": (
@@ -8279,6 +8404,11 @@ class SPXYGroupFold(NativeSplitter):
             "mean",
             "median",
         ),
+        "metric": (
+            "euclidean",
+            "manhattan",
+            "cosine",
+        ),
     }
 
     def __init__(
@@ -8287,10 +8417,16 @@ class SPXYGroupFold(NativeSplitter):
         n_splits=5,
         y_metric="euclidean",
         aggregation="mean",
+        metric="euclidean",
+        pca_components=0,
+        test_size=0,
     ) -> None:
         self.n_splits = n_splits
         self.y_metric = y_metric
         self.aggregation = aggregation
+        self.metric = metric
+        self.pca_components = pca_components
+        self.test_size = test_size
 
 
 class SystematicCircular(NativeSplitter):
@@ -8491,6 +8627,7 @@ class TransferMetrics(NativeProcedure):
         "k_neighbors": "int",
         "seed": "int",
         "paired": "bool",
+        "compute_trust": "bool",
     }
 
     def __init__(
@@ -8500,11 +8637,13 @@ class TransferMetrics(NativeProcedure):
         k_neighbors=10,
         seed=None,
         paired=False,
+        compute_trust=True,
     ) -> None:
         self.n_components = n_components
         self.k_neighbors = k_neighbors
         self.seed = seed
         self.paired = paired
+        self.compute_trust = compute_trust
 
 
 __all__ = [

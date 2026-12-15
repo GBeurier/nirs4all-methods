@@ -26,6 +26,8 @@
 #include "core/preprocessing/derivatives/norris_williams.h"
 #include "core/preprocessing/scatter/local_snv.h"
 #include "core/preprocessing/scatter/robust_snv.h"
+#include "core/preprocessing/baselines/snip.h"
+#include "core/preprocessing/baselines/detrend.h"
 #include "core/preprocessing/scatter/snv.h"
 #include "core/preprocessing/scaling/row_l2_normalize.hpp"
 #include "core/preprocessing/signal_conversion/reference_conversions.hpp"
@@ -293,11 +295,52 @@ std::unique_ptr<Adapter> make_tr_beads(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_tr_detrend(const MethodSpec&) {
-    return with_traits(stateless<n4m_pp_detrend_handle_t>(
-        {[](auto** h, const Params& p) {
-             return n4m_transform_detrend_create(h, i32(p.get_int("polyorder")));
+    struct Segments {
+        std::vector<std::int64_t> cuts;
+        std::int32_t order;
+        n4m_pp_detrend_state_t* kernel;
+        ~Segments() { n4m_pp_detrend_state_free(kernel); }
+    };
+    return with_traits(stateless<Segments>(
+        {[](Segments** h, const Params& p) {
+             const auto order = i32(p.get_int("polyorder"));
+             auto state = std::make_unique<Segments>();
+             state->cuts = p.get_ints("bp");
+             state->order = order;
+             state->kernel = n4m_pp_detrend_state_new(order);
+             if (!state->kernel) return N4M_ERR_OUT_OF_MEMORY;
+             *h = state.release();
+             return N4M_OK;
          },
-         n4m_transform_detrend_transform, n4m_transform_detrend_destroy, {}}), kAffineAligned);
+         [](const Segments* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
+             auto* src = static_cast<const double*>(x.data);
+             auto* dst = static_cast<double*>(out.data);
+             if (h->cuts.empty())
+                 return n4m_pp_detrend_state_apply(h->kernel, src, x.rows, x.cols, dst);
+             std::int64_t begin = 0;
+             for (std::size_t part = 0; part <= h->cuts.size(); ++part) {
+                 const auto end = part < h->cuts.size() ? h->cuts[part] : x.cols;
+                 for (std::int64_t i = 0; i < x.rows; ++i) {
+                     const auto offset = i * x.cols + begin;
+                     const auto st = n4m_pp_detrend_state_apply(h->kernel, src + offset, 1,
+                                                                end - begin, dst + offset);
+                     if (st != N4M_OK) return st;
+                 }
+                 begin = end;
+             }
+             return N4M_OK;
+         },
+         [](Segments* h) { delete h; },
+         [](const Segments* h, std::int64_t width, std::int64_t* out) {
+             std::int64_t start = 0;
+             for (const auto end : h->cuts) {
+                 if (end > width || end - start <= h->order) return N4M_ERR_INVALID_ARGUMENT;
+                 start = end;
+             }
+             if (width - start <= h->order) return N4M_ERR_INVALID_ARGUMENT;
+             *out = width;
+             return N4M_OK;
+         }}), kAffineAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_imodpoly(const MethodSpec&) {
@@ -368,11 +411,19 @@ std::unique_ptr<Adapter> make_tr_rolling_ball(const MethodSpec&) {
 }
 
 std::unique_ptr<Adapter> make_tr_snip(const MethodSpec&) {
-    return with_traits(stateless<n4m_pp_snip_handle_t>(
+    return with_traits(stateless<n4m_pp_snip_state_t>(
         {[](auto** h, const Params& p) {
-             return n4m_transform_snip_create(h, i32(p.get_int("max_half_window")));
+             const auto radius = i32(p.get_int("smooth_half_window"));
+             *h = n4m_pp_snip_state_new(i32(p.get_int("max_half_window")));
+             if (!*h) return N4M_ERR_OUT_OF_MEMORY;
+             n4m_pp_snip_options(*h, p.get_bool("decreasing"), radius);
+             return N4M_OK;
          },
-         n4m_transform_snip_transform, n4m_transform_snip_destroy, {}}), kAligned);
+         [](const n4m_pp_snip_state_t* h, n4m_matrix_view_t x, n4m_matrix_view_t out) {
+             return n4m_pp_snip_state_apply(h, static_cast<const double*>(x.data), x.rows,
+                                             x.cols, static_cast<double*>(out.data));
+         },
+         n4m_pp_snip_state_free, {}}), kAligned);
 }
 
 std::unique_ptr<Adapter> make_tr_iasls(const MethodSpec&) {

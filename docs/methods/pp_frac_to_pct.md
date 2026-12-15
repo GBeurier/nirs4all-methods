@@ -12,7 +12,7 @@ _No constructor parameters._
 
 ## API and bindings
 
-**C ABI (ABI 2):** [`n4m_transform_fraction_to_percent_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L44) · [`n4m_transform_fraction_to_percent_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L46) · [`n4m_transform_fraction_to_percent_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L48). Use the linked public header for the exact signature, configuration, and result handles.
+**C ABI (ABI 2):** [`n4m_transform_fraction_to_percent_create`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L45) · [`n4m_transform_fraction_to_percent_destroy`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L47) · [`n4m_transform_fraction_to_percent_transform`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/transform/signal_conversion.h#L49). Use the linked public header for the exact signature, configuration, and result handles.
 
 **Python (verified public re-export):**
 

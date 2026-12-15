@@ -1192,6 +1192,8 @@ export interface PathLengthParams {
     min_path_length?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default "sample". */
+    variation_scope?: "sample" | "batch";
 }
 
 /** Native `augmentation.drift.path_length` (augmenter). */
@@ -1201,6 +1203,7 @@ export class PathLength extends NativeProcedure implements Augmenter {
         path_length_std: "double",
         min_path_length: "double",
         seed: "int",
+        variation_scope: "enum",
     } as const;
 
     constructor(params: PathLengthParams = {}) {
@@ -1613,6 +1616,10 @@ export interface GaussianNoiseParams {
     sigma?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default "sample". */
+    variation_scope?: "sample" | "batch";
+    /** Default 0. */
+    smoothing_kernel_width?: number;
 }
 
 /** Native `augmentation.noise.gaussian_noise` (augmenter). */
@@ -1621,6 +1628,8 @@ export class GaussianNoise extends NativeProcedure implements Augmenter {
     readonly paramTypes = {
         sigma: "double",
         seed: "int",
+        variation_scope: "enum",
+        smoothing_kernel_width: "double",
     } as const;
 
     constructor(params: GaussianNoiseParams = {}) {
@@ -1642,6 +1651,8 @@ export interface HeteroNoiseParams {
     noise_signal_dep?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default "sample". */
+    variation_scope?: "sample" | "batch";
 }
 
 /** Native `augmentation.noise.hetero_noise` (augmenter). */
@@ -1651,6 +1662,7 @@ export class HeteroNoise extends NativeProcedure implements Augmenter {
         noise_base: "double",
         noise_signal_dep: "double",
         seed: "int",
+        variation_scope: "enum",
     } as const;
 
     constructor(params: HeteroNoiseParams = {}) {
@@ -1670,6 +1682,10 @@ export interface MultiplicativeNoiseParams {
     sigma_gain?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default "sample". */
+    variation_scope?: "sample" | "batch";
+    /** Default false. */
+    per_wavelength?: boolean;
 }
 
 /** Native `augmentation.noise.multiplicative_noise` (augmenter). */
@@ -1678,6 +1694,8 @@ export class MultiplicativeNoise extends NativeProcedure implements Augmenter {
     readonly paramTypes = {
         sigma_gain: "double",
         seed: "int",
+        variation_scope: "enum",
+        per_wavelength: "bool",
     } as const;
 
     constructor(params: MultiplicativeNoiseParams = {}) {
@@ -1703,6 +1721,8 @@ export interface SpikeNoiseParams {
     amplitude_max?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default "sample". */
+    variation_scope?: "sample" | "batch";
 }
 
 /** Native `augmentation.noise.spike_noise` (augmenter). */
@@ -1714,6 +1734,7 @@ export class SpikeNoise extends NativeProcedure implements Augmenter {
         amplitude_min: "double",
         amplitude_max: "double",
         seed: "int",
+        variation_scope: "enum",
     } as const;
 
     constructor(params: SpikeNoiseParams = {}) {
@@ -2102,6 +2123,8 @@ export interface BandPerturbParams {
     offset_hi?: number;
     /** Optional: unset by default. */
     seed?: number;
+    /** Default "sample". */
+    variation_scope?: "sample" | "batch";
 }
 
 /** Native `augmentation.spectral.band_perturb` (augmenter). */
@@ -2116,6 +2139,7 @@ export class BandPerturb extends NativeProcedure implements Augmenter {
         offset_lo: "double",
         offset_hi: "double",
         seed: "int",
+        variation_scope: "enum",
     } as const;
 
     constructor(params: BandPerturbParams = {}) {
@@ -5611,6 +5635,8 @@ NativeMethod.register("preprocessing.baselines.beads", BEADS);
 export interface DetrendParams {
     /** Default 1. */
     polyorder?: number;
+    /** Default []. */
+    bp?: number[];
 }
 
 /** Native `preprocessing.baselines.detrend` (transformer). */
@@ -5618,6 +5644,7 @@ export class Detrend extends NativeEstimator implements Transformer {
     readonly methodId = "preprocessing.baselines.detrend";
     readonly paramTypes = {
         polyorder: "int",
+        bp: "int_array",
     } as const;
 
     constructor(params: DetrendParams = {}) {
@@ -5824,6 +5851,10 @@ NativeMethod.register("preprocessing.baselines.saps", ScoreAugmentedProjectionSt
 export interface SNIPParams {
     /** Default 20. */
     max_half_window?: number;
+    /** Default false. */
+    decreasing?: boolean;
+    /** Default 0. */
+    smooth_half_window?: number;
 }
 
 /** Native `preprocessing.baselines.snip` (transformer). */
@@ -5831,6 +5862,8 @@ export class SNIP extends NativeEstimator implements Transformer {
     readonly methodId = "preprocessing.baselines.snip";
     readonly paramTypes = {
         max_half_window: "int",
+        decreasing: "bool",
+        smooth_half_window: "int",
     } as const;
 
     constructor(params: SNIPParams = {}) {
@@ -6218,7 +6251,7 @@ export interface IntegerKBinsDiscretizerParams {
     /** Default 5. */
     n_bins?: number;
     /** Default "uniform". */
-    strategy?: "uniform" | "quantile";
+    strategy?: "uniform" | "quantile" | "kmeans";
 }
 
 /** Native `preprocessing.resampling.kbins_discretizer` (transformer). */
@@ -8927,7 +8960,7 @@ export interface BinnedStratifiedGroupKFoldParams {
     /** Default 5. */
     n_bins?: number;
     /** Default "uniform". */
-    strategy?: "uniform" | "quantile";
+    strategy?: "uniform" | "quantile" | "kmeans";
     /** Default true. */
     shuffle?: boolean;
     /** Optional: unset by default. */
@@ -8965,7 +8998,7 @@ export interface KBinsStratifiedParams {
     /** Default 5. */
     n_bins?: number;
     /** Default "uniform". */
-    strategy?: "uniform" | "quantile";
+    strategy?: "uniform" | "quantile" | "kmeans";
 }
 
 /** Native `splitters.kbins_stratified` (splitter). Required inputs: y. */
@@ -8995,6 +9028,10 @@ export interface KennardStoneParams {
     test_size?: number;
     /** Optional: unset by default. */
     n_train?: number;
+    /** Default "euclidean". */
+    metric?: "euclidean" | "manhattan" | "cosine";
+    /** Default 0. */
+    pca_components?: number;
 }
 
 /** Native `splitters.kennard_stone` (splitter). */
@@ -9003,6 +9040,8 @@ export class KennardStone extends NativeProcedure implements Splitter {
     readonly paramTypes = {
         test_size: "double",
         n_train: "int",
+        metric: "enum",
+        pca_components: "int",
     } as const;
 
     constructor(params: KennardStoneParams = {}) {
@@ -9024,6 +9063,10 @@ export interface KMeansParams {
     seed?: number;
     /** Default 100. */
     max_iter?: number;
+    /** Default "euclidean". */
+    metric?: "euclidean" | "manhattan" | "cosine";
+    /** Default 0. */
+    pca_components?: number;
 }
 
 /** Native `splitters.kmeans` (splitter). */
@@ -9033,6 +9076,8 @@ export class KMeans extends NativeProcedure implements Splitter {
         test_size: "double",
         seed: "int",
         max_iter: "int",
+        metric: "enum",
+        pca_components: "int",
     } as const;
 
     constructor(params: KMeansParams = {}) {
@@ -9077,6 +9122,10 @@ NativeMethod.register("splitters.split_splitter", SPlitSplitter);
 export interface SPXYParams {
     /** Default 0.25. */
     test_size?: number;
+    /** Default "euclidean". */
+    metric?: "euclidean" | "manhattan" | "cosine";
+    /** Default 0. */
+    pca_components?: number;
 }
 
 /** Native `splitters.spxy` (splitter). Required inputs: y. */
@@ -9084,6 +9133,8 @@ export class SPXY extends NativeProcedure implements Splitter {
     readonly methodId = "splitters.spxy";
     readonly paramTypes = {
         test_size: "double",
+        metric: "enum",
+        pca_components: "int",
     } as const;
 
     constructor(params: SPXYParams = {}) {
@@ -9103,6 +9154,10 @@ export interface SPXYFoldParams {
     n_splits?: number;
     /** Default "euclidean". */
     y_metric?: "x_only" | "euclidean" | "hamming";
+    /** Default "euclidean". */
+    metric?: "euclidean" | "manhattan" | "cosine";
+    /** Default 0. */
+    pca_components?: number;
 }
 
 /** Native `splitters.spxy_fold` (splitter). Required inputs: y. */
@@ -9111,6 +9166,8 @@ export class SPXYFold extends NativeProcedure implements Splitter {
     readonly paramTypes = {
         n_splits: "int",
         y_metric: "enum",
+        metric: "enum",
+        pca_components: "int",
     } as const;
 
     constructor(params: SPXYFoldParams = {}) {
@@ -9132,6 +9189,12 @@ export interface SPXYGroupFoldParams {
     y_metric?: "x_only" | "euclidean" | "hamming";
     /** Default "mean". */
     aggregation?: "mean" | "median";
+    /** Default "euclidean". */
+    metric?: "euclidean" | "manhattan" | "cosine";
+    /** Default 0. */
+    pca_components?: number;
+    /** Default 0. */
+    test_size?: number;
 }
 
 /** Native `splitters.spxy_g_fold` (splitter). Required inputs: y, groups. */
@@ -9141,6 +9204,9 @@ export class SPXYGroupFold extends NativeProcedure implements Splitter {
         n_splits: "int",
         y_metric: "enum",
         aggregation: "enum",
+        metric: "enum",
+        pca_components: "int",
+        test_size: "double",
     } as const;
 
     constructor(params: SPXYGroupFoldParams = {}) {
@@ -9398,6 +9464,8 @@ export interface TransferMetricsParams {
     seed?: number;
     /** Default false. */
     paired?: boolean;
+    /** Default true. */
+    compute_trust?: boolean;
 }
 
 /** Native `utilities.transfer_metrics` (generic). Required inputs: target_domain. */
@@ -9408,6 +9476,7 @@ export class TransferMetrics extends NativeProcedure implements Procedure {
         k_neighbors: "int",
         seed: "int",
         paired: "bool",
+        compute_trust: "bool",
     } as const;
 
     constructor(params: TransferMetricsParams = {}) {

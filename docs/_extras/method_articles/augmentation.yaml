@@ -33,6 +33,7 @@ augmentation.drift.path_length:
     below by `min_path_length`, and return $X'_{ij}=L_iX_{ij}$.
   quantitative: true
   parameters:
+    variation_scope: Draw independently per spectrum or share one random realization across the batch.
     seed: Seed that makes random draws reproducible.
     min_path_length: Nonnegative lower bound on the factor. The default is 0.1 and zero is allowed.
     path_length_std: Standard deviation of the multiplicative path-length factor before flooring.
@@ -304,6 +305,8 @@ augmentation.noise.gaussian_noise:
     return $x'_j=x_j+\sigma s_x Z_j$, with independent $Z_j\sim N(0,1)$.
   quantitative: true
   parameters:
+    smoothing_kernel_width: Gaussian standard deviation in channels for reflected convolution of the noise before scaling. Zero disables smoothing.
+    variation_scope: Draw independently per spectrum or share one random realization across the batch.
     sigma: Noise standard deviation as a fraction of the spectrum's population standard deviation.
     seed: Seed that makes random draws reproducible.
   reference_notes: >-
@@ -322,6 +325,7 @@ augmentation.noise.hetero_noise:
     scale and $c$ the signal-dependent coefficient. The conditional variance is $(b+c|x|)^2$.
   quantitative: true
   parameters:
+    variation_scope: Draw independently per spectrum or share one random realization across the batch.
     noise_base: Standard deviation of the additive noise at zero intensity.
     seed: Seed that makes random draws reproducible.
     noise_signal_dep: Change in noise standard deviation per unit increase in absolute intensity.
@@ -339,6 +343,8 @@ augmentation.noise.multiplicative_noise:
     gain standard deviation.
   quantitative: true
   parameters:
+    per_wavelength: Draw one gain per wavelength instead of a scalar gain.
+    variation_scope: Draw independently per spectrum or share one random realization across the batch.
     sigma_gain: Standard deviation of the spectrum-wide gain around one.
     seed: Seed that makes random draws reproducible.
 
@@ -357,6 +363,7 @@ augmentation.noise.spike_noise:
     add multiple spike contributions at one channel.
   quantitative: true
   parameters:
+    variation_scope: Draw independently per spectrum or share one random realization across the batch.
     seed: Seed that makes random draws reproducible.
     n_spikes_min: Minimum number of spike events drawn for a row.
     n_spikes_max: Maximum number of spike events drawn for a row.
@@ -582,6 +589,7 @@ augmentation.spectral.band_perturb:
     and `offset_*` control extent and amplitude.
   quantitative: true
   parameters:
+    variation_scope: Draw independently per spectrum or share one random realization across the batch.
     seed: Seed that makes random draws reproducible.
     bw_lo: Minimum sampled perturbation width in channels.
     gain_hi: Upper edge of the range of multiplicative gains.

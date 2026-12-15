@@ -179,6 +179,13 @@ void verify_to_absorbance_parity() {
         std::vector<double> out(in.size(), 0.0);
         n4m_matrix_view_t Xv = make_rowmajor_view(in.data(),  fx.rows, fx.cols);
         n4m_matrix_view_t Yv = make_rowmajor_view(out.data(), fx.rows, fx.cols);
+        // The historical unclipped fixture contains negative fractions.
+        if (!clip_negative) {
+            N4M_TEST_REQUIRE(n4m_transform_to_absorbance_transform(h, Xv, Yv)
+                             == N4M_ERR_INVALID_ARGUMENT);
+            n4m_transform_to_absorbance_destroy(h);
+            continue;
+        }
         N4M_TEST_REQUIRE(n4m_transform_to_absorbance_transform(h, Xv, Yv) == N4M_OK);
         assert_close(out, c.expected_output, "to_absorbance/" + c.name);
         n4m_transform_to_absorbance_destroy(h);

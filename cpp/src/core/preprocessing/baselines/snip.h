@@ -28,6 +28,7 @@ extern "C" {
 typedef struct n4m_pp_snip_state_t n4m_pp_snip_state_t;
 
 n4m_pp_snip_state_t* n4m_pp_snip_state_new(int32_t max_half_window);
+void n4m_pp_snip_options(n4m_pp_snip_state_t* state, int decreasing, int32_t radius);
 void                  n4m_pp_snip_state_free(n4m_pp_snip_state_t* state);
 
 n4m_status_t n4m_pp_snip_state_apply(const n4m_pp_snip_state_t* state,

@@ -31,6 +31,8 @@ n4m_split_spxy_g_fold_state_t* n4m_split_spxy_g_fold_state_new(int32_t n_splits,
     s->n_splits    = n_splits;
     s->use_y       = use_y;
     s->aggregation = aggregation;
+    s->test_size = 0.0;
+    s->metric = 0;
     return s;
 }
 
@@ -201,6 +203,7 @@ n4m_status_t n4m_split_spxy_g_fold_assign(const n4m_split_spxy_g_fold_state_t* s
     /* Step 3: run SPXYFold-style assignment on the group representatives. */
     n4m_split_spxy_fold_state_t inner;
     inner.n_splits = s->n_splits;
+    inner.metric = s->metric;
     inner.use_y    = s->use_y;
     int32_t* group_folds = (int32_t*)malloc((size_t)n_groups * sizeof(int32_t));
     if (group_folds == NULL) {
@@ -208,9 +211,14 @@ n4m_status_t n4m_split_spxy_g_fold_assign(const n4m_split_spxy_g_fold_state_t* s
         free(group_sizes); free(X_rep); free(Y_rep);
         return N4M_ERR_OUT_OF_MEMORY;
     }
-    n4m_status_t st = n4m_split_spxy_fold_assign(&inner, X_rep, n_groups,
-                                                  cols_x, Y_rep, cols_y,
-                                                  group_folds);
+    n4m_status_t st;
+    if (s->test_size > 0) {
+        st = n4m_split_spxy_holdout(&inner, X_rep, n_groups, cols_x, Y_rep, cols_y,
+                                     s->test_size, group_folds);
+    } else {
+        st = n4m_split_spxy_fold_assign(&inner, X_rep, n_groups, cols_x, Y_rep, cols_y,
+                                        group_folds);
+    }
     if (st != N4M_OK) {
         free(sample_to_group); free(unique_groups);
         free(group_sizes); free(X_rep); free(Y_rep); free(group_folds);

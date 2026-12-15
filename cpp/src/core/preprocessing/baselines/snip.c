@@ -12,11 +12,14 @@
  */
 
 #include "snip.h"
+#include "core/common/padding.h"
 
 #include <stdlib.h>
 
 struct n4m_pp_snip_state_t {
     int32_t max_half_window;
+    int decreasing;
+    int32_t radius;
 };
 
 n4m_pp_snip_state_t* n4m_pp_snip_state_new(int32_t max_half_window) {
@@ -27,7 +30,14 @@ n4m_pp_snip_state_t* n4m_pp_snip_state_new(int32_t max_half_window) {
         (n4m_pp_snip_state_t*)malloc(sizeof(*s));
     if (s == NULL) return NULL;
     s->max_half_window = max_half_window;
+    s->decreasing = 0;
+    s->radius = 0;
     return s;
+}
+
+void n4m_pp_snip_options(n4m_pp_snip_state_t* state, int decreasing, int32_t radius) {
+    state->decreasing = decreasing;
+    state->radius = radius;
 }
 
 void n4m_pp_snip_state_free(n4m_pp_snip_state_t* state) {
@@ -137,14 +147,26 @@ n4m_status_t n4m_pp_snip_state_apply(const n4m_pp_snip_state_t* state,
         fit_line_and_predict_right(y, cols, maxw,
                                    baseline + (int64_t)maxw + cols);
 
-        for (int32_t w = 1; w <= maxw; ++w) {
+        for (int32_t step = 1; step <= maxw; ++step) {
+            const int32_t w = state->decreasing ? maxw - step + 1 : step;
             const int64_t lo = (int64_t)w;
             const int64_t hi = padded_cols - (int64_t)w;
             for (int64_t i = lo; i < hi; ++i) {
                 filters[i] = 0.5 * (baseline[i - w] + baseline[i + w]);
             }
+            const int64_t radius = state->radius;
+            if (radius) {
+                double sum = 0.0;
+                for (int64_t j = lo - radius; j <= lo + radius; ++j)
+                    sum += baseline[n4m_pad_resolve_index(j, padded_cols, N4M_PAD_REFLECT)];
+                for (int64_t i = lo; i < hi; ++i) {
+                    if (filters[i] >= baseline[i]) filters[i] = sum / (double)(2 * radius + 1);
+                    sum -= baseline[n4m_pad_resolve_index(i - radius, padded_cols, N4M_PAD_REFLECT)];
+                    sum += baseline[n4m_pad_resolve_index(i + radius + 1, padded_cols, N4M_PAD_REFLECT)];
+                }
+            }
             for (int64_t i = lo; i < hi; ++i) {
-                if (filters[i] < baseline[i]) baseline[i] = filters[i];
+                if (radius || filters[i] < baseline[i]) baseline[i] = filters[i];
             }
         }
 

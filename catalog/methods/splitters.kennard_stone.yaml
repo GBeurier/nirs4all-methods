@@ -45,7 +45,8 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Jolliffe, I. T. and Cadima, J. (2016). Principal component analysis. https://doi.org/10.1098/rsta.2015.0202"
 notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_model_selection_kennard_stone_create"
@@ -67,6 +68,14 @@ estimator:
       default: 0
       min: 0
       optional: true
+    - name: "metric"
+      type: "enum"
+      default: "euclidean"
+      choices: "[euclidean, manhattan, cosine]"
+    - name: "pca_components"
+      type: "int"
+      default: 0
+      min: 0
 fq_name: "n4m.model_selection.splitters.kennard_stone"
 leaf: "kennard_stone"
 legacy_ids:

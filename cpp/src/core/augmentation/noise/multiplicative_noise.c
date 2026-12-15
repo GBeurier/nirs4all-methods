@@ -39,28 +39,31 @@ n4m_status_t n4m_aug_multiplicative_noise_state_apply(
     if (state == NULL || state->rng == NULL) return N4M_ERR_NULL_POINTER;
     n4m_draws draws;
     n4m_draws_init_pcg64_borrowed(&draws, state->rng);
-    return n4m_aug_multiplicative_noise_run(&draws, state->sigma_gain, X, rows, cols, out);
+    return n4m_aug_multiplicative_noise_run(&draws, state->sigma_gain, 0, 0, X, rows, cols, out);
 }
 
 n4m_status_t n4m_aug_multiplicative_noise_run(
-    n4m_draws* draws, double sigma_gain,
+    n4m_draws* draws, double sigma_gain, int batch, int per_channel,
     const double* X, int64_t rows, int64_t cols, double* out) {
     if (draws == NULL || X == NULL || out == NULL)             return N4M_ERR_NULL_POINTER;
     if (rows < 0 || cols < 0)                 return N4M_ERR_INVALID_ARGUMENT;
     if (rows == 0 || cols == 0)               return N4M_OK;
 
-    double* eps = (double*)malloc((size_t)rows * sizeof(double));
+    const size_t stride = per_channel ? (size_t)cols : 1u;
+    const size_t count = stride * (batch ? 1u : (size_t)rows);
+    double* eps = (double*)malloc(count * sizeof(double));
     if (eps == NULL) return N4M_ERR_OUT_OF_MEMORY;
     const n4m_status_t status =
-        n4m_draws_normal(draws, "multiplicative_noise.normal", 0.0, 1.0, eps, (size_t)rows);
+        n4m_draws_normal(draws, "multiplicative_noise.normal", 0.0, 1.0, eps, count);
     if (status != N4M_OK) {
         free(eps);
         return status;
     }
     for (int64_t i = 0; i < rows; ++i) {
-        const double gain = 1.0 + sigma_gain * eps[(size_t)i];
+        const size_t start = batch ? 0u : (size_t)i * stride;
         const size_t off = (size_t)i * (size_t)cols;
         for (int64_t j = 0; j < cols; ++j) {
+            const double gain = 1.0 + sigma_gain * eps[start + (per_channel ? (size_t)j : 0u)];
             out[off + (size_t)j] = X[off + (size_t)j] * gain;
         }
     }

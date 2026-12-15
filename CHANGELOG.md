@@ -13,6 +13,12 @@ three-channel spectra in both the first and the reweighted solves. The
 middle coefficient is 4 when only one difference exists. Wider inputs
 retain their original stencil. ABI 2.30.0 is unchanged.
 
+The generic roles now accept shared perturbations, irregular drift axes,
+PCA and distance options, clustered target bins, grouped holdouts, optional
+trustworthiness, segmented detrending, SNIP window controls and intercept-only
+EMSC. Explicit `clip_negative=false` requests unfloored absorbance and rejects
+nonpositive fractions. See the [role options](docs/abi/estimator_roles.md).
+
 ## [1.8.0] - Unreleased
 
 Methods 1.8.0 uses ABI 2.30.0. Package presets now own conventions that

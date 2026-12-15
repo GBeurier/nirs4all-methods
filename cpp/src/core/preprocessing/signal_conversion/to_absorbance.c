@@ -11,12 +11,7 @@
  *     introduces a different rounding sequence than numpy's element-wise
  *     true-divide.
  *
- *   - The clamp is one-sided (`X = max(X, epsilon)`). nirs4all picks between
- *     `np.clip(X, epsilon, None)` and `np.maximum(X, epsilon)` based on the
- *     `clip_negative` flag, but both produce identical output for a
- *     one-sided lower bound. The flag is preserved in the state for ABI
- *     symmetry only.
- *
+ *   - Without clipping, require positive fractions and use the exact logarithm.
  *   - The hot loop computes `-log(x) / log(10)`. This keeps parity within the
  *     public tolerance while avoiding the slower scalar `log10` entry point on
  *     libm builds used by the benchmark.
@@ -120,7 +115,13 @@ n4m_status_t n4m_pp_to_absorbance_apply(
     const size_t total = (size_t)rows * (size_t)cols;
     const double eps   = state->epsilon;
 
-    if (eps == 0.0) {
+    if (!state->clip_negative) {
+        for (size_t i = 0; i < total; ++i) {
+            const double fraction = state->is_percent ? X[i] / 100.0 : X[i];
+            if (!(fraction > 0.0)) return N4M_ERR_INVALID_ARGUMENT;
+        }
+    }
+    if (eps == 0.0 || !state->clip_negative) {
         for (size_t i = 0; i < total; ++i) {
             const double fraction = state->is_percent ? X[i] / 100.0 : X[i];
             out[i] = -log10(fraction);

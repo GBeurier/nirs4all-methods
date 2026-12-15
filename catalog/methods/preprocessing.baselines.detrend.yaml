@@ -55,6 +55,10 @@ estimator:
       type: "int"
       default: 1
       min: 0
+    - name: "bp"
+      elided: true
+      type: "int_array"
+      default: []
 fq_name: "n4m.transform.baseline.detrend"
 leaf: "detrend"
 legacy_ids:

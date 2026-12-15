@@ -47,6 +47,8 @@ n4m_split_kbins_state_t* n4m_split_kbins_state_new(double test_size,
                                                     int32_t strategy);
 void n4m_split_kbins_state_free(n4m_split_kbins_state_t* state);
 
+n4m_status_t n4m_split_cluster_bins(const double* y, int64_t rows, int32_t bins, int32_t* out);
+
 /* Split a (rows x 1) y vector into train/test indices. X is not used by
  * the algorithm but the public ABI requires its dimensions; pass NULL for
  * X and only y / rows.

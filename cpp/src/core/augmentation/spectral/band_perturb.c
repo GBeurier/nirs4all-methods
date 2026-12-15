@@ -60,7 +60,7 @@ void n4m_aug_band_perturb_state_free(n4m_aug_band_perturb_state_t* state) {
 }
 
 n4m_status_t n4m_aug_band_perturb_state_apply(
-    n4m_aug_band_perturb_state_t* state,
+    n4m_aug_band_perturb_state_t* state, int batch,
     const double* X, int64_t rows, int64_t cols,
     double* out) {
     if (state == NULL || X == NULL || out == NULL) {
@@ -73,7 +73,7 @@ n4m_status_t n4m_aug_band_perturb_state_apply(
     if (rows == 0 || cols == 0 || state->n_bands == 0) return N4M_OK;
 
     const int32_t nb = state->n_bands;
-    const size_t total = (size_t)rows * (size_t)nb;
+    const size_t total = (batch ? 1u : (size_t)rows) * (size_t)nb;
     int64_t* centers = (int64_t*)malloc(total * sizeof(int64_t));
     int64_t* widths  = (int64_t*)malloc(total * sizeof(int64_t));
     double*  gains   = (double*)malloc(total * sizeof(double));
@@ -107,7 +107,7 @@ n4m_status_t n4m_aug_band_perturb_state_apply(
     for (int64_t i = 0; i < rows; ++i) {
         double* row = out + (size_t)i * (size_t)cols;
         for (int32_t b = 0; b < nb; ++b) {
-            const size_t idx = (size_t)i * (size_t)nb + (size_t)b;
+            const size_t idx = (batch ? 0u : (size_t)i) * (size_t)nb + (size_t)b;
             const int64_t center = centers[idx];
             const int64_t width  = widths[idx];
             int64_t start = center - width / 2;

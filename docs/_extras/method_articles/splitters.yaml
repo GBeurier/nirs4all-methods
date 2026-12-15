@@ -19,7 +19,7 @@ splitters.binned_strat_group_kfold:
     seed: Seed that makes random draws reproducible.
     shuffle: Randomize assignment order within concentration bins before allocating groups.
     n_bins: Number of target value intervals considered when balancing the split.
-    strategy: Defines how target ranges or quantiles are used to form concentration bins.
+    strategy: Uniform widths, quantiles or Lloyd clustering from uniform midpoints. Kmeans rejects empty clusters and splits at adjacent centre midpoints.
     n_splits: Number of validation folds to construct.
   references: >-
     No canonical paper defines this simplified grouped heuristic. It is inspired by binned stratification
@@ -46,7 +46,7 @@ splitters.kbins_stratified:
     be impossible.
   parameters:
     seed: Seed that makes random draws reproducible.
-    strategy: Defines how target ranges or quantiles are used to form concentration bins.
+    strategy: Uniform widths, quantiles or Lloyd clustering from uniform midpoints. Kmeans rejects empty clusters and splits at adjacent centre midpoints.
     n_bins: Number of target value intervals considered when balancing the split.
     test_size: Fraction of observations assigned to the held-out partition.
   reference_notes: >-
@@ -71,6 +71,8 @@ splitters.kennard_stone:
     the unselected spectrum $i$ maximizing $\min_{j\in S}d(x_i,x_j)$ until the training set reaches its
     requested size.
   parameters:
+    pca_components: Project the split design onto this many centered principal components before computing distances. Zero keeps all original columns.
+    metric: Use Euclidean distance, absolute differences summed over predictors or one minus cosine similarity.
     n_train: >-
       Explicit number of calibration rows. Supply this or an explicit test fraction. The default test
       fraction is 0.25.
@@ -93,6 +95,8 @@ splitters.kmeans:
     Use the nearest observed spectrum to each fitted centre for calibration, dropping duplicate selections,
     then hold out the complement.
   parameters:
+    pca_components: Project the split design onto this many centered principal components before computing distances. Zero keeps all original columns.
+    metric: Use Euclidean distance, absolute differences summed over predictors or one minus cosine similarity. This affects representative selection only.
     seed: Seed that makes random draws reproducible.
     max_iter: Maximum iterations for iterative solvers.
     test_size: Fraction of observations assigned to the held-out partition.
@@ -142,6 +146,8 @@ splitters.spxy:
     by its own maximum when positive and sum them. Select calibration observations by maximin distance
     in the combined matrix.
   parameters:
+    pca_components: Project the split design onto this many centered principal components before computing distances. Zero keeps all original columns.
+    metric: Use Euclidean distance, absolute differences summed over predictors or one minus cosine similarity.
     test_size: Fraction of observations assigned to the held-out partition.
 
 splitters.spxy_fold:
@@ -157,6 +163,8 @@ splitters.spxy_fold:
     Where both signals are used, add $D_X/\max D_X$ and $D_Y/\max D_Y$ over the pairwise distance matrices,
     with a zero contribution for a constant distance matrix.
   parameters:
+    pca_components: Project the split design onto this many centered principal components before computing distances. Zero keeps all original columns.
+    metric: Use Euclidean distance, absolute differences summed over predictors or one minus cosine similarity.
     y_metric: >-
       Determines whether response distances contribute to fold construction and how they are measured.
     n_splits: Number of validation folds to construct.
@@ -180,6 +188,9 @@ splitters.spxy_g_fold:
     For joint predictor–response distance, normalize each pairwise distance matrix by its own maximum
     before summing the X and Y contributions. Group membership constrains the allocation.
   parameters:
+    test_size: A positive fraction requests one holdout of that fraction of groups rounded up. Zero generates all folds.
+    pca_components: Project the split design onto this many centered principal components before computing distances. Zero keeps all original columns.
+    metric: Use Euclidean distance, absolute differences summed over predictors or one minus cosine similarity.
     y_metric: >-
       Determines whether response distances contribute to fold construction and how they are measured.
     aggregation: Coordinatewise mean or median for the group representatives used to compute distances.

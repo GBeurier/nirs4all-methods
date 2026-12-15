@@ -334,7 +334,7 @@ N4M_API n4m_status_t n4m_augmentation_band_perturb_apply(
         std::int64_t  r = 0, c = 0;
         const n4m_status_t s = require_same_shape(X, out, xp, yp, r, c);
         if (s != N4M_OK) return s;
-        return n4m_aug_band_perturb_state_apply(h->state, xp, r, c, yp);
+        return n4m_aug_band_perturb_state_apply(h->state, 0, xp, r, c, yp);
     } catch (...) {
         return N4M_ERR_INTERNAL;
     }

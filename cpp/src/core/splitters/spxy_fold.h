@@ -24,11 +24,17 @@ extern "C" {
 typedef struct n4m_split_spxy_fold_state_t {
     int32_t n_splits;
     int32_t use_y;   /* 0 = pure Kennard-Stone (X only), 1 = SPXY (X+Y), 2 = SPXY with hamming Y */
+    int32_t metric;
 } n4m_split_spxy_fold_state_t;
 
 n4m_split_spxy_fold_state_t* n4m_split_spxy_fold_state_new(int32_t n_splits,
                                                             int32_t use_y);
 void n4m_split_spxy_fold_state_free(n4m_split_spxy_fold_state_t* s);
+
+n4m_status_t n4m_split_spxy_holdout(const n4m_split_spxy_fold_state_t* s,
+                                    const double* X, int64_t rows, int64_t cols_x,
+                                    const double* Y, int64_t cols_y, double fraction,
+                                    int32_t* assignment);
 
 /* Compute the fold assignment vector (length rows) for the configured
  * n_splits / use_y on (X, Y). Output buffer must be provided by caller.

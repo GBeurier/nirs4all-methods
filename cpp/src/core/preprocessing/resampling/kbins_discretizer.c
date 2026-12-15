@@ -34,7 +34,7 @@
 
 struct n4m_pp_kbins_disc_state_t {
     int32_t  n_bins;
-    int32_t  strategy;   /* 0 uniform, 1 quantile */
+    int32_t  strategy;   /* 0 uniform, 1 quantile, 2 Lloyd */
     int      fitted;
     int64_t  cols;
     /* For each column j of the fit matrix, `edges[j]` is a length-`n_edges[j]`
@@ -49,7 +49,7 @@ n4m_pp_kbins_disc_state_t* n4m_pp_kbins_disc_state_new(int32_t n_bins,
     if (n_bins < 2) {
         return NULL;
     }
-    if (strategy != 0 && strategy != 1) {
+    if (strategy < 0 || strategy > 2) {
         return NULL;
     }
     n4m_pp_kbins_disc_state_t* s =
@@ -124,6 +124,41 @@ static int compare_double(const void* a, const void* b) {
     return 0;
 }
 
+/* One-dimensional Lloyd iteration from uniform bin midpoints. The sorted
+ * centres define the Voronoi boundaries. Reject empty clusters instead of
+ * fabricating a centre or silently switching strategies. */
+static n4m_status_t lloyd_edges(const double* x, int64_t n, int32_t k, double* edges) {
+    if (k > n) return N4M_ERR_INVALID_ARGUMENT;
+    double* centres = (double*)malloc((size_t)k * sizeof(double));
+    double* sums = (double*)malloc((size_t)k * sizeof(double));
+    int64_t* counts = (int64_t*)malloc((size_t)k * sizeof(int64_t));
+    n4m_status_t st = N4M_OK;
+    if (!centres || !sums || !counts) { st = N4M_ERR_OUT_OF_MEMORY; goto finish; }
+    for (int32_t j = 0; j < k; ++j) centres[j] = 0.5 * (edges[j] + edges[j + 1]);
+    for (int iter = 0; iter < 300; ++iter) {
+        memset(sums, 0, (size_t)k * sizeof(double));
+        memset(counts, 0, (size_t)k * sizeof(int64_t));
+        for (int64_t i = 0; i < n; ++i) {
+            int32_t j = 0;
+            while (j + 1 < k && x[i] > edges[j + 1]) ++j;
+            sums[j] += x[i];
+            ++counts[j];
+        }
+        int changed = 0;
+        for (int32_t j = 0; j < k; ++j) {
+            if (!counts[j]) { st = N4M_ERR_INVALID_ARGUMENT; goto finish; }
+            const double next = sums[j] / (double)counts[j];
+            if (centres[j] != next) changed = 1;
+            centres[j] = next;
+        }
+        for (int32_t j = 1; j < k; ++j) edges[j] = 0.5 * (centres[j-1] + centres[j]);
+        if (!changed) break;
+    }
+finish:
+    free(centres); free(sums); free(counts);
+    return st;
+}
+
 n4m_status_t n4m_pp_kbins_disc_state_fit(n4m_pp_kbins_disc_state_t* state,
                                           const double* X,
                                           int64_t rows, int64_t cols) {
@@ -156,7 +191,7 @@ n4m_status_t n4m_pp_kbins_disc_state_fit(n4m_pp_kbins_disc_state_t* state,
             free_edges(state);
             return N4M_ERR_OUT_OF_MEMORY;
         }
-        if (state->strategy == 0) {
+        if (state->strategy != 1) {
             /* Uniform: linspace(col_min, col_max, n_bins + 1). */
             double col_min = X[(size_t)j];
             double col_max = col_min;
@@ -174,6 +209,14 @@ n4m_status_t n4m_pp_kbins_disc_state_fit(n4m_pp_kbins_disc_state_t* state,
                     e[k] = col_min + step * (double)k;
                 }
                 e[n_init - 1] = col_max;
+                if (state->strategy == 2 && col_max != col_min) {
+                    for (int64_t i = 0; i < rows; ++i) col_buf[i] = X[i * cols + j];
+                    const n4m_status_t st = lloyd_edges(col_buf, rows, n_bins, e);
+                    if (st != N4M_OK) {
+                        free(e); free(col_buf); free_edges(state);
+                        return st;
+                    }
+                }
             }
         } else {
             /* Quantile: sort the column then linear-interp percentiles. */

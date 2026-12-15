@@ -51,7 +51,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Beer, A. (1852). Bestimmung der Absorption des rothen Lichts in farbigen Flüssigkeiten. Annalen der Physik 162(5), 78–88. https://doi.org/10.1002/andp.18521620505"
-notes: "Convert fractional transmittance or reflectance with −log10(T), dividing percentage inputs by 100 first. Positive epsilon floors the fraction. Set epsilon=0 for stock chemotools on fractional transmittance. clip_negative is a compatibility flag."
+notes: "Convert fractional transmittance or reflectance with −log10(T), dividing percentage inputs by 100 first. Positive epsilon floors the fraction. Set epsilon=0 for stock chemotools on fractional transmittance. With clip_negative=false reject nonpositive fractions and preserve every positive fraction."
 c_surface:
   - "n4m_transform_to_absorbance_create"
   - "n4m_transform_to_absorbance_destroy"

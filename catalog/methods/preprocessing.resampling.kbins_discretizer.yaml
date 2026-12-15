@@ -39,7 +39,8 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Lloyd, S. (1982). Least squares quantization in PCM. https://doi.org/10.1109/TIT.1982.1056489"
 notes: "Auto-discovered from source tree in M2. Refine in subsequent phases (fixtures, references, bindings, publications)."
 c_surface:
   - "n4m_transform_kbins_discretizer_create"
@@ -61,7 +62,7 @@ estimator:
       min: 2
     - name: "strategy"
       type: "enum"
-      choices: "[uniform, quantile]"
+      choices: "[uniform, quantile, kmeans]"
       default: "uniform"
 fq_name: "n4m.transform.resampling.kbins_discretizer"
 leaf: "kbins_discretizer"

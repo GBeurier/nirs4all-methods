@@ -41,7 +41,8 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Jolliffe, I. T. and Cadima, J. (2016). Principal component analysis. https://doi.org/10.1098/rsta.2015.0202"
 notes: >-
   Assign individual rows using Euclidean X-only distance or the normalized joint sum of X
   distance and Y distance. The Y distance can be Euclidean or Hamming, with a mismatch when any
@@ -67,6 +68,14 @@ estimator:
       type: "enum"
       default: "euclidean"
       choices: "[x_only, euclidean, hamming]"
+    - name: "metric"
+      type: "enum"
+      default: "euclidean"
+      choices: "[euclidean, manhattan, cosine]"
+    - name: "pca_components"
+      type: "int"
+      default: 0
+      min: 0
 fq_name: "n4m.model_selection.splitters.spxy_fold"
 leaf: "spxy_fold"
 legacy_ids:

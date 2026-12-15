@@ -23,6 +23,7 @@ extern "C" {
 
 typedef struct n4m_split_spxy_state_t {
     double test_size;
+    int32_t metric;
 } n4m_split_spxy_state_t;
 
 n4m_split_spxy_state_t* n4m_split_spxy_state_new(double test_size);

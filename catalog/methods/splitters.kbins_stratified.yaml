@@ -37,7 +37,8 @@ bench:
 feature_flags: []
 vendored_licenses: []
 bindings: {}
-publications: []
+publications:
+  - "Lloyd, S. (1982). Least squares quantization in PCM. https://doi.org/10.1109/TIT.1982.1056489"
 notes: "Bins a single response column, then uses a stratified shuffle split. Draw records follow scikit-learn: positions among tied classes, one permutation per occupied class and then train and test order permutations."
 c_surface:
   - "n4m_model_selection_kbins_stratified_create"
@@ -68,7 +69,7 @@ estimator:
     - name: "strategy"
       type: "enum"
       default: "uniform"
-      choices: "[uniform, quantile]"
+      choices: "[uniform, quantile, kmeans]"
 fq_name: "n4m.model_selection.splitters.kbins_stratified"
 leaf: "kbins_stratified"
 legacy_ids:

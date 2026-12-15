@@ -10,6 +10,7 @@ extern "C" {
 
 /* ---------- ToAbsorbance ----------------------------------------------- */
 typedef struct n4m_pp_to_absorbance_handle_t n4m_pp_to_absorbance_handle_t;
+/* With clip_negative=0 require positive fractions and ignore epsilon. */
 N4M_API n4m_status_t n4m_transform_to_absorbance_create(
     n4m_pp_to_absorbance_handle_t** out,
     int is_percent, double epsilon, int clip_negative);

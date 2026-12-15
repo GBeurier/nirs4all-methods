@@ -68,6 +68,10 @@ n4m_status_t n4m_split_compute_train_test_count(int64_t n_samples,
  *
  * Returns N4M_OK or N4M_ERR_NULL_POINTER / N4M_ERR_INVALID_ARGUMENT.
  * ------------------------------------------------------------------------- */
+double n4m_split_pair_distance(const double* x, const double* y, int64_t cols, int32_t metric);
+n4m_status_t n4m_split_dist(const double* X, int64_t rows, int64_t cols,
+                            int32_t metric, double* D);
+
 n4m_status_t n4m_split_euclidean_dist(const double* X, int64_t rows,
                                        int64_t cols, double* D);
 

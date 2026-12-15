@@ -287,7 +287,7 @@ n4m_ridge_mkl_superblock(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), par
 n4m_ridge_superblock(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), alphas = c(0.0001, 0.01, 1.0, 100.0), cv = 5L, block_scaling = "rms", center_x = TRUE, center_y = TRUE)
 n4m_robust_hpo(profile = "compact", cv = 5L, heads = "ridge_pls")
 n4m_linear_drift(offset_min = -0.05, offset_max = 0.05, slope_min = -0.01, slope_max = 0.01, seed = NULL)
-n4m_path_length(path_length_std = 0.05, min_path_length = 0.1, seed = NULL)
+n4m_path_length(path_length_std = 0.05, min_path_length = 0.1, seed = NULL, variation_scope = "sample")
 n4m_poly_drift(coeff_min = c(-0.01, -0.01, -0.01), coeff_max = c(0.01, 0.01, 0.01), seed = NULL)
 n4m_detector_rolloff(detector_model = "generic_nir", effect_strength = 1.0, noise_amplification = 0.02, include_baseline_distortion = TRUE, seed = NULL)
 n4m_edge_artifacts(detector_roll_off = TRUE, stray_light = TRUE, edge_curvature = TRUE, truncated_peaks = TRUE, overall_strength = 1.0, detector_model = "generic_nir", seed = NULL)
@@ -298,10 +298,10 @@ n4m_moisture(water_activity_delta = 0.0, use_aw_range = FALSE, aw_low = 0.0, aw_
 n4m_temperature(temperature_delta = 0.0, use_temp_range = FALSE, temp_low = -5.0, temp_high = 5.0, enable_shift = TRUE, enable_intensity = TRUE, enable_broadening = TRUE, region_specific = TRUE, seed = NULL)
 n4m_local_mixup(alpha = 0.2, k_neighbors = 5L, seed = NULL, return_lineage = FALSE)
 n4m_mixup(alpha = 0.2, seed = NULL, return_lineage = FALSE, per_batch = FALSE)
-n4m_gaussian_noise(sigma = 0.01, seed = NULL)
-n4m_hetero_noise(noise_base = 0.001, noise_signal_dep = 0.01, seed = NULL)
-n4m_multiplicative_noise(sigma_gain = 0.01, seed = NULL)
-n4m_spike_noise(n_spikes_min = 1L, n_spikes_max = 3L, amplitude_min = -0.1, amplitude_max = 0.1, seed = NULL)
+n4m_gaussian_noise(sigma = 0.01, seed = NULL, variation_scope = "sample", smoothing_kernel_width = 0.0)
+n4m_hetero_noise(noise_base = 0.001, noise_signal_dep = 0.01, seed = NULL, variation_scope = "sample")
+n4m_multiplicative_noise(sigma_gain = 0.01, seed = NULL, variation_scope = "sample", per_wavelength = FALSE)
+n4m_spike_noise(n_spikes_min = 1L, n_spikes_max = 3L, amplitude_min = -0.1, amplitude_max = 0.1, seed = NULL, variation_scope = "sample")
 n4m_random_x_op(op_kind = "multiply", operator_range_min = 0.97, operator_range_max = 1.03, seed = NULL, arithmetic = "float64")
 n4m_rotate_translate(p_range = 2.0, y_factor = 3.0, seed = NULL)
 n4m_batch_effect(offset_std = 0.0, slope_std = 0.0, gain_std = 0.0, variation_scope = "sample", seed = NULL)
@@ -311,7 +311,7 @@ n4m_instrument_broaden(fwhm = 5.0, use_fwhm_range = FALSE, fwhm_low = 3.0, fwhm_
 n4m_particle_size(mean_size_um = 50.0, size_variation_um = 15.0, use_size_range = FALSE, size_range_low_um = 5.0, size_range_high_um = 500.0, reference_size_um = 50.0, wavelength_exponent = 1.5, size_effect_strength = 0.1, include_path_length = TRUE, path_length_sensitivity = 0.5, seed = NULL)
 n4m_scatter_sim_msc(a_low = -0.05, a_high = 0.05, b_low = 0.9, b_high = 1.1, seed = NULL)
 n4m_band_mask(n_bands_lo = 1L, n_bands_hi = 3L, bw_lo = 5L, bw_hi = 15L, mode = "zero", seed = NULL)
-n4m_band_perturb(n_bands = 3L, bw_lo = 5L, bw_hi = 15L, gain_lo = 0.9, gain_hi = 1.1, offset_lo = -0.01, offset_hi = 0.01, seed = NULL)
+n4m_band_perturb(n_bands = 3L, bw_lo = 5L, bw_hi = 15L, gain_lo = 0.9, gain_hi = 1.1, offset_lo = -0.01, offset_hi = 0.01, seed = NULL, variation_scope = "sample")
 n4m_channel_dropout(dropout_prob = 0.05, mode = "zero", seed = NULL)
 n4m_gauss_jitter(sigma_lo = 0.5, sigma_hi = 1.5, kernel_width = 9L, seed = NULL)
 n4m_local_clip(n_regions = 1L, width_lo = 5L, width_hi = 15L, seed = NULL)
@@ -416,13 +416,13 @@ n4m_airpls(lam = 1000000.0, max_iter = 50L, tol = 0.001, edge_fraction = 0.1, ed
 n4m_arpls(lam = 100000.0, max_iter = 50L, tol = 0.001)
 n4m_asls(lam = 1000000.0, p = 0.01, max_iter = 50L, tol = 0.001)
 n4m_beads(lam_0 = 100.0, lam_1 = 0.5, lam_2 = 0.5, max_iter = 50L, tol = 0.001)
-n4m_detrend(polyorder = 1L)
+n4m_detrend(polyorder = 1L, bp = c())
 n4m_iasls(lam = 1000000.0, p = 0.01, lam_1 = 0.0001, polyorder = 2L, diff_order = 2L, max_iter = 50L, tol = 0.001)
 n4m_imodpoly(polyorder = 2L, max_iter = 250L, tol = 0.05, mask_initial_peaks = TRUE, deviation_points = "retained")
 n4m_modpoly(polyorder = 2L, max_iter = 250L, tol = 0.001, reference_spectrum = "original", stop_rule = "paper")
 n4m_rolling_ball(half_window = 20L, smooth_half_window = 0L, edge_mode = "truncate", radius_rule = "fixed", channel_half_widths = c(), round_background = FALSE, preset = "none")
 n4m_saps(n_components = 5L, score_weight = 1.0, fit_intercept = TRUE, ridge = 0.0)
-n4m_snip(max_half_window = 20L)
+n4m_snip(max_half_window = 20L, decreasing = FALSE, smooth_half_window = 0L)
 n4m_derivate(order = 1L, delta = 1.0)
 n4m_first_derivative(delta = 1.0, edge_order = 2L)
 n4m_norris_williams(segment = 5L, gap = 5L, derivative_order = 1L, delta = 1.0, formulation = "centered_gap", preset = "none")
@@ -510,12 +510,12 @@ n4m_wvc(top_k = NULL, n_components = 2L, normalize = TRUE)
 n4m_wvc_threshold(n_components = 2L, normalize = TRUE, threshold = 0.5)
 n4m_binned_strat_group_kfold(n_splits = 5L, n_bins = 5L, strategy = "uniform", shuffle = TRUE, seed = NULL)
 n4m_kbins_stratified(test_size = 0.25, seed = NULL, n_bins = 5L, strategy = "uniform")
-n4m_kennard_stone(test_size = NULL, n_train = NULL)
-n4m_kmeans(test_size = 0.25, seed = NULL, max_iter = 100L)
+n4m_kennard_stone(test_size = NULL, n_train = NULL, metric = "euclidean", pca_components = 0L)
+n4m_kmeans(test_size = 0.25, seed = NULL, max_iter = 100L, metric = "euclidean", pca_components = 0L)
 n4m_split_splitter(test_size = 0.25, seed = NULL)
-n4m_spxy(test_size = 0.25)
-n4m_spxy_fold(n_splits = 5L, y_metric = "euclidean")
-n4m_spxy_g_fold(n_splits = 5L, y_metric = "euclidean", aggregation = "mean")
+n4m_spxy(test_size = 0.25, metric = "euclidean", pca_components = 0L)
+n4m_spxy_fold(n_splits = 5L, y_metric = "euclidean", metric = "euclidean", pca_components = 0L)
+n4m_spxy_g_fold(n_splits = 5L, y_metric = "euclidean", aggregation = "mean", metric = "euclidean", pca_components = 0L, test_size = 0.0)
 n4m_systematic_circular(test_size = 0.25, seed = NULL)
 n4m_finite_column_quantiles(probabilities = NULL)
 n4m_hotelling_t2(n_components = 5L, alpha = 0.05)
@@ -524,7 +524,7 @@ n4m_q_residuals(n_components = 5L, alpha = 0.05, preset = "none")
 n4m_ragged_summary(offsets = NULL, presence = c(), time_coordinates = c(), missing_policy = "reject")
 n4m_signal_type_detector(confidence_threshold = 0.7)
 n4m_sweep(cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(1L, 2L, 3L, 4L, 5L), heads = "ridge", score_only = FALSE, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
-n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired = FALSE)
+n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired = FALSE, compute_trust = TRUE)
 }
 \arguments{
 \item{a_high}{Native parameter (double); defaults come from the n4m manifest.}
@@ -569,6 +569,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{block_weighting}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{bound_water_shift}{Native parameter (double); defaults come from the n4m manifest.}
 \item{bounds_error}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{bp}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{branch_kinds}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{branch_shapes}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{branches}{Native parameter (int_array); defaults come from the n4m manifest.}
@@ -598,6 +599,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{comp_type}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{component_selection}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{components}{Native parameter (int_array); defaults come from the n4m manifest.}
+\item{compute_trust}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{confidence_threshold}{Native parameter (double); defaults come from the n4m manifest.}
 \item{consensus_threshold}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{constant_feature}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -623,6 +625,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{cval}{Native parameter (double); defaults come from the n4m manifest.}
 \item{dark_reference}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{ddof}{Native parameter (int); defaults come from the n4m manifest.}
+\item{decreasing}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{deflation}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{degree}{Native parameter (int); defaults come from the n4m manifest.}
 \item{delta}{Native parameter (double); defaults come from the n4m manifest.}
@@ -784,6 +787,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{meta_intercept}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{meta_weights}{Native parameter (double_array); defaults come from the n4m manifest.}
 \item{method}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{metric}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{min_cluster_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{min_features}{Native parameter (int); defaults come from the n4m manifest.}
 \item{min_intervals}{Native parameter (int); defaults come from the n4m manifest.}
@@ -885,8 +889,10 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{param_offsets}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{path_length_sensitivity}{Native parameter (double); defaults come from the n4m manifest.}
 \item{path_length_std}{Native parameter (double); defaults come from the n4m manifest.}
+\item{pca_components}{Native parameter (int); defaults come from the n4m manifest.}
 \item{peak_probability}{Native parameter (double); defaults come from the n4m manifest.}
 \item{per_batch}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{per_wavelength}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{permutation_rule}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{perturbation_density}{Native parameter (double); defaults come from the n4m manifest.}
 \item{perturbation_intensity}{Native parameter (double); defaults come from the n4m manifest.}
@@ -980,6 +986,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{slope_std}{Native parameter (double); defaults come from the n4m manifest.}
 \item{small_support_fallback}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{smooth_half_window}{Native parameter (int); defaults come from the n4m manifest.}
+\item{smoothing_kernel_width}{Native parameter (double); defaults come from the n4m manifest.}
 \item{snv}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{solver}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{source_unit}{Native parameter (enum); defaults come from the n4m manifest.}

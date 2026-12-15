@@ -36,7 +36,7 @@ void n4m_aug_hetero_noise_state_free(n4m_aug_hetero_noise_state_t* state) {
 }
 
 n4m_status_t n4m_aug_hetero_noise_state_apply(
-    n4m_aug_hetero_noise_state_t* state,
+    n4m_aug_hetero_noise_state_t* state, int batch,
     const double* X, int64_t rows, int64_t cols, double* out) {
     if (state == NULL || state->rng == NULL) return N4M_ERR_NULL_POINTER;
     if (X == NULL || out == NULL)             return N4M_ERR_NULL_POINTER;
@@ -44,16 +44,17 @@ n4m_status_t n4m_aug_hetero_noise_state_apply(
     if (rows == 0 || cols == 0)               return N4M_OK;
 
     const size_t n_total = (size_t)rows * (size_t)cols;
-    double* noise = (double*)malloc(n_total * sizeof(double));
+    const size_t count = batch ? (size_t)cols : n_total;
+    double* noise = (double*)malloc(count * sizeof(double));
     if (noise == NULL) return N4M_ERR_OUT_OF_MEMORY;
-    n4m_pcg64_engine_standard_normal_fill(state->rng, noise, n_total);
+    n4m_pcg64_engine_standard_normal_fill(state->rng, noise, count);
 
     const double base = state->noise_base;
     const double dep  = state->noise_signal_dep;
     for (size_t k = 0; k < n_total; ++k) {
         const double xv    = X[k];
         const double sigma = base + dep * fabs(xv);
-        out[k] = xv + noise[k] * sigma;
+        out[k] = xv + noise[batch ? k % (size_t)cols : k] * sigma;
     }
 
     free(noise);

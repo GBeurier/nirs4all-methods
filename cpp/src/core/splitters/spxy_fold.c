@@ -33,6 +33,7 @@ n4m_split_spxy_fold_state_t* n4m_split_spxy_fold_state_new(int32_t n_splits,
     if (s == NULL) return NULL;
     s->n_splits = n_splits;
     s->use_y    = use_y;
+    s->metric = 0;
     return s;
 }
 
@@ -70,7 +71,7 @@ static n4m_status_t compute_distance_and_centroid(
     const double* Y, int64_t cols_y,
     double* D, double* centroid_distances) {
 
-    n4m_status_t st = n4m_split_euclidean_dist(X, rows, cols_x, D);
+    n4m_status_t st = n4m_split_dist(X, rows, cols_x, s->metric, D);
     if (st != N4M_OK) return st;
     n4m_split_normalise_distance_matrix(D, rows);
 
@@ -110,6 +111,26 @@ static n4m_status_t compute_distance_and_centroid(
         centroid_distances[i] = s_row / (double)rows;
     }
     return N4M_OK;
+}
+
+n4m_status_t n4m_split_spxy_holdout(const n4m_split_spxy_fold_state_t* s,
+                                    const double* X, int64_t rows, int64_t cols_x,
+                                    const double* Y, int64_t cols_y, double fraction,
+                                    int32_t* assignment) {
+    int64_t train = 0, test = 0;
+    n4m_status_t st = n4m_split_compute_train_test_count(rows, fraction, &train, &test);
+    if (st != N4M_OK || train < 2) return N4M_ERR_INVALID_ARGUMENT;
+    double* D = (double*)malloc((size_t)rows * (size_t)rows * sizeof(double));
+    double* means = (double*)malloc((size_t)rows * sizeof(double));
+    int64_t* indices = (int64_t*)malloc((size_t)rows * sizeof(int64_t));
+    if (!D || !means || !indices) st = N4M_ERR_OUT_OF_MEMORY;
+    if (st == N4M_OK) st = compute_distance_and_centroid(s, X, rows, cols_x, Y, cols_y, D, means);
+    if (st == N4M_OK) st = n4m_split_max_min_selection(D, rows, train, indices, indices + train);
+    if (st == N4M_OK) {
+        for (int64_t i = 0; i < rows; ++i) assignment[indices[i]] = i < train ? 1 : 0;
+    }
+    free(D); free(means); free(indices);
+    return st;
 }
 
 n4m_status_t n4m_split_spxy_fold_assign(const n4m_split_spxy_fold_state_t* s,

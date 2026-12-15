@@ -268,6 +268,7 @@ preprocessing.baselines.detrend:
     curved backgrounds.
   quantitative: true
   parameters:
+    bp: Interior zero-based breakpoints in strictly increasing order. Fit a separate polynomial on each interval.
     polyorder: Highest degree of the polynomial used to describe the spectral background.
 
 preprocessing.baselines.iasls:
@@ -490,6 +491,8 @@ preprocessing.baselines.snip:
     log-log-square transform of the data is a pre-step the caller applies.
   quantitative: true
   parameters:
+    smooth_half_window: Replace unclipped channels by the reflected moving mean of this radius. Zero keeps their original value.
+    decreasing: Sweep the half-window down to one instead of increasing it.
     max_half_window: Maximum distance in channels to either neighbour used to clip a potential peak.
 
 preprocessing.derivatives.derivate:
@@ -813,7 +816,7 @@ preprocessing.resampling.kbins_discretizer:
     x\}$. Equality goes to the upper bin. Values outside the fitted range enter the nearest extreme bin.
   quantitative: true
   parameters:
-    strategy: Place edges at equal intervals or at empirical quantiles.
+    strategy: Uniform widths, quantiles or Lloyd clustering from uniform midpoints. Kmeans rejects empty clusters and splits at adjacent centre midpoints.
     n_bins: Requested number of intervals per fitted feature.
 
 preprocessing.resampling.range_discretizer:
@@ -1088,7 +1091,7 @@ preprocessing.scatter.emsc:
     by the fitted coefficient on $r$. The default degree is two.
   quantitative: true
   parameters:
-    degree: Highest power of the normalized channel coordinate in the additive background fit.
+    degree: Highest power in the additive background. Zero fits only the intercept and the training reference.
   reference_notes: Methods releases before 1.7.0 omitted the constant term and differ from this definition.
 
 preprocessing.scatter.local_centering:
@@ -1646,14 +1649,14 @@ preprocessing.signal_conversion.to_absorbance:
     A positive floor maps zero or negative signals to a finite absorbance. With `epsilon=0`, zero gives positive infinity and negative input gives NaN. Reflectance absorbance is an empirical pseudo-absorbance.
   principle: Use the decadic logarithm of the fractional optical signal, with optional flooring.
   mathematics: >-
-    First divide percentages by 100 to obtain the fraction $v$. With $\epsilon>0$, return
+    First divide percentages by 100 to obtain the fraction $v$. Without clipping require $v>0$ and use the direct logarithm. With clipping and $\epsilon>0$, return
     $A=-\log_{10}(\max(v,\epsilon))$. With $\epsilon=0$, return $-\log_{10}(v)$ directly.
     Values above unit fraction can produce negative absorbance.
   quantitative: true
   parameters:
     is_percent: Divide the input by 100 before conversion.
     epsilon: Positive lower bound in fractional units. Zero selects the unfloored transform.
-    clip_negative: Retained for compatibility. It has no effect, including on negative absorbance above unit reflectance.
+    clip_negative: False rejects nonpositive fractions and disables the floor. Above-unit fractions still produce negative absorbance.
 preprocessing.smoothing.gaussian:
   purpose: Smooth noise or estimate derivatives with a Gaussian window along the wavelength grid.
   when_to_use: |-

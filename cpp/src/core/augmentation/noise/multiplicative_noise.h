@@ -39,7 +39,7 @@ void n4m_aug_multiplicative_noise_state_free(
 
 /* One standard normal per spectrum, in row order. */
 n4m_status_t n4m_aug_multiplicative_noise_run(
-    n4m_draws* draws, double sigma_gain,
+    n4m_draws* draws, double sigma_gain, int batch, int per_channel,
     const double* X, int64_t rows, int64_t cols, double* out);
 
 n4m_status_t n4m_aug_multiplicative_noise_state_apply(

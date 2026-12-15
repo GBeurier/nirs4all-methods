@@ -1059,7 +1059,7 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
     int32_t n_components,
     int32_t k_neighbors,
     uint64_t seed,
-    int paired,
+    int paired, int compute_trust,
     n4m_transfer_metrics_result_t* out) {
 
     if (X_src == NULL || X_tgt == NULL || out == NULL) {
@@ -1069,7 +1069,7 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
         return N4M_ERR_INVALID_ARGUMENT;
     }
     const int64_t n_min = (n_src < n_tgt) ? n_src : n_tgt;
-    if (n_components < 1 || k_neighbors < 1 || 2 * (int64_t)k_neighbors >= n_min ||
+    if (n_components < 1 || (compute_trust && (k_neighbors < 1 || 2 * (int64_t)k_neighbors >= n_min)) ||
         (paired != 0 && paired != 1) || (paired && n_src != n_tgt)) {
         return N4M_ERR_INVALID_ARGUMENT;
     }
@@ -1193,8 +1193,10 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
             procrustes_disparity(Zs_aligned, pca_s.n, Zt_aligned, pca_t.n, r_use);
 
         /* Trustworthiness. */
-        out->trustworthiness =
-            trustworthiness(Zs_aligned, Zt_aligned, n_min, r_use, k_neighbors);
+        if (compute_trust) {
+            out->trustworthiness =
+                trustworthiness(Zs_aligned, Zt_aligned, n_min, r_use, k_neighbors);
+        }
 
         /* Spread distance. */
         out->spread_distance =

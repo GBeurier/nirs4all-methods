@@ -90,7 +90,7 @@ n4m_status_t n4m_transfer_metrics_compute_impl(
     int32_t n_components,
     int32_t k_neighbors,
     uint64_t seed,
-    int paired,
+    int paired, int compute_trust,
     n4m_transfer_metrics_result_t* out);
 
 #ifdef __cplusplus

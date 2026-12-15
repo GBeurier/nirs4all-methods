@@ -94,6 +94,9 @@ estimator:
     - name: "paired"
       type: "bool"
       default: false
+    - name: "compute_trust"
+      type: "bool"
+      default: true
 fq_name: "n4m.domain_adaptation.metrics.transfer_metrics"
 leaf: "transfer_metrics"
 legacy_ids:

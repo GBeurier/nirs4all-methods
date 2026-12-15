@@ -50,6 +50,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications:
+  - "Jolliffe, I. T. and Cadima, J. (2016). Principal component analysis. https://doi.org/10.1098/rsta.2015.0202"
   - "Galvão, R. K. H., Araujo, M. C. U., José, G. E., Pontes, M. J. C., Silva, E. C. and Saldanha, T. C. B. (2005). A method for calibration and validation subset partitioning. Talanta 67(4), 736–740. https://doi.org/10.1016/j.talanta.2005.03.025"
 notes: "SPXY joint Euclidean X–Y maximin splitting. IOS spxy.m is the pinned stock reference on its declared nondegenerate domain."
 c_surface:
@@ -68,6 +69,14 @@ estimator:
       default: 0.25
       min: 0.0
       max: 1.0
+    - name: "metric"
+      type: "enum"
+      default: "euclidean"
+      choices: "[euclidean, manhattan, cosine]"
+    - name: "pca_components"
+      type: "int"
+      default: 0
+      min: 0
 fq_name: "n4m.model_selection.splitters.spxy"
 leaf: "spxy"
 legacy_ids:

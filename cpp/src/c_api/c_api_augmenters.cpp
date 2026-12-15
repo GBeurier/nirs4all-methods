@@ -379,7 +379,7 @@ N4M_API n4m_status_t n4m_augmentation_spike_noise_apply(
     const n4m_status_t s = validate_apply_views(X, out, X_ptr, out_ptr, rows, cols);
     if (s != N4M_OK) return s;
     try {
-        return n4m_aug_spike_noise_state_apply(h->state, X_ptr, rows, cols, out_ptr);
+        return n4m_aug_spike_noise_state_apply(h->state, 0, X_ptr, rows, cols, out_ptr);
     } catch (...) {
         return N4M_ERR_INTERNAL;
     }
@@ -434,7 +434,7 @@ N4M_API n4m_status_t n4m_augmentation_hetero_noise_apply(
     const n4m_status_t s = validate_apply_views(X, out, X_ptr, out_ptr, rows, cols);
     if (s != N4M_OK) return s;
     try {
-        return n4m_aug_hetero_noise_state_apply(h->state, X_ptr, rows, cols, out_ptr);
+        return n4m_aug_hetero_noise_state_apply(h->state, 0, X_ptr, rows, cols, out_ptr);
     } catch (...) {
         return N4M_ERR_INTERNAL;
     }
@@ -489,7 +489,7 @@ N4M_API n4m_status_t n4m_augmentation_linear_drift_apply(
     const n4m_status_t s = validate_apply_views(X, out, X_ptr, out_ptr, rows, cols);
     if (s != N4M_OK) return s;
     try {
-        return n4m_aug_linear_drift_state_apply(h->state, X_ptr, rows, cols, out_ptr);
+        return n4m_aug_linear_drift_state_apply(h->state, nullptr, X_ptr, rows, cols, out_ptr);
     } catch (...) {
         return N4M_ERR_INTERNAL;
     }
@@ -548,7 +548,7 @@ N4M_API n4m_status_t n4m_augmentation_poly_drift_apply(
     const n4m_status_t s = validate_apply_views(X, out, X_ptr, out_ptr, rows, cols);
     if (s != N4M_OK) return s;
     try {
-        return n4m_aug_poly_drift_state_apply(h->state, X_ptr, rows, cols, out_ptr);
+        return n4m_aug_poly_drift_state_apply(h->state, nullptr, X_ptr, rows, cols, out_ptr);
     } catch (...) {
         return N4M_ERR_INTERNAL;
     }
@@ -602,7 +602,7 @@ N4M_API n4m_status_t n4m_augmentation_path_length_apply(
     const n4m_status_t s = validate_apply_views(X, out, X_ptr, out_ptr, rows, cols);
     if (s != N4M_OK) return s;
     try {
-        return n4m_aug_path_length_state_apply(h->state, X_ptr, rows, cols, out_ptr);
+        return n4m_aug_path_length_state_apply(h->state, 0, X_ptr, rows, cols, out_ptr);
     } catch (...) {
         return N4M_ERR_INTERNAL;
     }

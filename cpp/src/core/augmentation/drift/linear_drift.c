@@ -45,7 +45,7 @@ void n4m_aug_linear_drift_state_free(n4m_aug_linear_drift_state_t* state) {
 }
 
 n4m_status_t n4m_aug_linear_drift_state_apply(
-    n4m_aug_linear_drift_state_t* state,
+    n4m_aug_linear_drift_state_t* state, const double* axis,
     const double* X, int64_t rows, int64_t cols, double* out) {
     if (state == NULL || state->rng == NULL) return N4M_ERR_NULL_POINTER;
     if (X == NULL || out == NULL)             return N4M_ERR_NULL_POINTER;
@@ -76,13 +76,18 @@ n4m_status_t n4m_aug_linear_drift_state_apply(
     }
 
     /* lambdas_centered = j - (n_features - 1)/2 */
-    const double mean_j = (double)(cols - 1) * 0.5;
+    double mean_j = (double)(cols - 1) * 0.5;
+    if (axis) {
+        mean_j = 0.0;
+        for (int64_t j = 0; j < cols; ++j) mean_j += axis[j];
+        mean_j /= (double)cols;
+    }
     for (int64_t i = 0; i < rows; ++i) {
         const double a  = offsets[(size_t)i];
         const double b  = slopes[(size_t)i];
         const size_t off = (size_t)i * (size_t)cols;
         for (int64_t j = 0; j < cols; ++j) {
-            const double lc = (double)j - mean_j;
+            const double lc = (axis ? axis[j] : (double)j) - mean_j;
             out[off + (size_t)j] = X[off + (size_t)j] + a + b * lc;
         }
     }

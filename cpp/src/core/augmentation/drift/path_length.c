@@ -38,21 +38,22 @@ void n4m_aug_path_length_state_free(n4m_aug_path_length_state_t* state) {
 }
 
 n4m_status_t n4m_aug_path_length_state_apply(
-    n4m_aug_path_length_state_t* state,
+    n4m_aug_path_length_state_t* state, int batch,
     const double* X, int64_t rows, int64_t cols, double* out) {
     if (state == NULL || state->rng == NULL) return N4M_ERR_NULL_POINTER;
     if (X == NULL || out == NULL)             return N4M_ERR_NULL_POINTER;
     if (rows < 0 || cols < 0)                 return N4M_ERR_INVALID_ARGUMENT;
     if (rows == 0 || cols == 0)               return N4M_OK;
 
-    double* normals = (double*)malloc((size_t)rows * sizeof(double));
+    const size_t count = batch ? 1u : (size_t)rows;
+    double* normals = (double*)malloc(count * sizeof(double));
     if (normals == NULL) return N4M_ERR_OUT_OF_MEMORY;
-    n4m_pcg64_engine_standard_normal_fill(state->rng, normals, (size_t)rows);
+    n4m_pcg64_engine_standard_normal_fill(state->rng, normals, count);
 
     const double std_ = state->path_length_std;
     const double min_ = state->min_path_length;
     for (int64_t i = 0; i < rows; ++i) {
-        double L = 1.0 + std_ * normals[(size_t)i];
+        double L = 1.0 + std_ * normals[batch ? 0u : (size_t)i];
         if (L < min_) L = min_;
         const size_t off = (size_t)i * (size_t)cols;
         for (int64_t j = 0; j < cols; ++j) {

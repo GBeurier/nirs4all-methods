@@ -67,6 +67,10 @@ estimator:
       default: 0
       optional: true
       min: 0
+    - name: "variation_scope"
+      type: "enum"
+      default: "sample"
+      choices: "[sample, batch]"
 fq_name: "n4m.augmentation.noise.spike_noise"
 leaf: "spike_noise"
 legacy_ids:

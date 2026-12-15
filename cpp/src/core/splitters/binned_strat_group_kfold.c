@@ -52,6 +52,7 @@ static int compare_response(const void* a, const void* b) {
 static n4m_status_t bin_y_into(int32_t n_bins, int32_t strategy,
                              const double* y, int64_t rows,
                              int32_t* bin_of_sample) {
+    if (strategy == 2) return n4m_split_cluster_bins(y, rows, n_bins, bin_of_sample);
     if (strategy == N4M_SPLIT_KBINS_UNIFORM) {
         double ymin = y[0], ymax = y[0];
         for (int64_t i = 1; i < rows; ++i) {
