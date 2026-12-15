@@ -238,3 +238,16 @@ def test_n_pls_registry_components_match_receipt():
     actual = adapted_params(method, 200, 48, 5, registry_cell=True)
     assert actual == method.cell_params
     assert adapted_params(method, 200, 48, 4, registry_cell=False)["n_components"] == 4
+
+
+@pytest.mark.parametrize(("seed", "expected"), [
+    (7, "56c83711ae448106478fbc6c17092ce6b1d6f6e2b9de3b9609abfc6652794497"),
+    (11, "9584d4e20c79f94c5ef20966d361ce2f157e93b1016841fc9169eba900963983"),
+])
+def test_spectral_registry_inputs_replay_across_cpu_dispatch(seed, expected):
+    from hashlib import sha256
+
+    from benchmarks.cross_binding.qualify_registry_selectors import spectral_data
+
+    x, _ = spectral_data(seed)
+    assert sha256(x.astype("<f8").tobytes()).hexdigest() == expected

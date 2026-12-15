@@ -6,6 +6,7 @@ import argparse
 import json
 import subprocess
 from dataclasses import dataclass
+from decimal import Decimal, localcontext
 from pathlib import Path
 
 import numpy as np
@@ -95,7 +96,12 @@ def spectral_data(
     axis = np.linspace(0.0, 1.0, features)
 
     def band(centre: float, width: float) -> np.ndarray:
-        return np.exp(-0.5 * ((axis - centre) / width) ** 2)
+        # SIMD exp differs by one ulp between the producer and replay hosts.
+        # Round each scalar once so input verification can stay byte-exact.
+        with localcontext() as ctx:
+            ctx.prec = 50
+            return np.array([float(Decimal.from_float(-0.5 * z * z).exp())
+                             for z in (axis - centre) / width])
 
     conc = rng.uniform(0.0, 1.0, size=(rows, 3))
     interferent = rng.normal(size=rows) * 2.0
