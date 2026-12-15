@@ -1,7 +1,6 @@
 # `wvc_threshold_select` — WVC-threshold selection
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (plsVarSel 0.10.0 WVC_pls(threshold))
 
 ## Description
 
@@ -77,9 +76,7 @@ result = n4m.wvc_threshold_select(X, Y);
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — plsVarSel 0.10.0 WVC_pls(threshold) (R, established-package): R plsVarSel 0.10.0 (Liland, Mehmood, Sæbø) on pls 2.8-5, R 4.3.3: WVC_pls with a threshold, applied to the weights before deflation. The native and published calls use the same calibration matrix.
-
-- **Parity evidence** — Selected variables equal; every compared trace within absolute tolerance 1e-12 plus relative tolerance 1e-10. `benchmarks/cross_binding/tests/test_selector_plsvarsel_published.py:test_plsvarsel_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- 📐 **`ref.r_plsvarsel`** (R · r) — `plsVarSel` 0.10.0 · exact selected-variable set (Jaccard = 1) — R plsVarSel::WVC_pls with threshold, union of nonzero weight rows.
 
 :::
 

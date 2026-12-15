@@ -102,6 +102,8 @@ result = n4m.spa_select(X, Y);
 
 - **Parity evidence** — Both support sets match exactly in all 56 cells. Projection and PRESS traces remain native diagnostics. `benchmarks/cross_binding/tests/test_selector_spa_published.py:test_spa_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
+- 📐 **`ref.matlab_gui_spa`** (matlab · gui_spa) — `gui_spa` sha256:fd33d143035dad5f0a93334b79ea18501321617ee5600fa230f1d0b7e1bdb173 · exact selected-variable set (Jaccard = 1) — Stock spa.m with leave-one-out validation and final elimination.
+
 - 📐 **`ref.r_plsvarsel`** (R · plsvarsel) — `plsVarSel` 0.10.0 · diagnostic comparison — R `plsVarSel::spa_pls` — sub-window permutation analysis, a different method under the SPA acronym (known divergence).
 
 :::

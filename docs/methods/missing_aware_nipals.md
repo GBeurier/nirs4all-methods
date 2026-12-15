@@ -98,7 +98,7 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **Primary** — mixOmics::pls(mode='regression', scale=FALSE) (R, established-package): Use preset=mixomics for stock stopping. Tight replay used mixOmics 6.26.0 with tol=1e-26, max.iter=10000 and stock predict. Sixteen cases passed with one to three responses and components; native and package both reached the convergence cap on the second component of one stress design.. The native and published calls use the same calibration matrix.
 
-- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-08) — NIPALS that skips missing X cells. The legacy drop_rows policy removes rows with incomplete responses. On complete inputs the fit is centred, unscaled PLS, so R pls::plsr is the reference here. The missing-value scenarios use mixOmics::pls 6.26.0 in unscaled regression mode.
+- 📐 **`ref.r_pls`** (R · r) — `pls` 2.8.5 · strict (rmse_rel ≤ 1e-08) — NIPALS that skips missing X cells (mixOmics pls, regression mode, unscaled); rows with a missing response are not used as targets. On complete inputs it is centred, unscaled PLS, so R pls::plsr is the reference here; the missing-value scenarios use mixOmics::pls 6.26.0.
 
 :::
 

@@ -7,7 +7,7 @@ _Group_: **Calibration transfer** · _Registry tolerance_: `1e-08`
 
 DS — Direct Standardization (§13)
 
-> **Registry note** — Base R augmented QR on all centered bands with the native benchmark's fixed 1e-6 ridge penalty, then restore target means.
+> **Registry note** — Base R minimum-norm least squares through the origin on all bands.
 
 ### Parameters
 

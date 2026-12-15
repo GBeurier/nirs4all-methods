@@ -7,7 +7,7 @@ _Group_: **Calibration transfer** · _Registry tolerance_: `1e-08`
 
 PDS — Piecewise Direct Standardization (§13)
 
-> **Registry note** — Base R augmented QR with the native benchmark's fixed 1e-6 ridge penalty for each window of source bands and no intercept.
+> **Registry note** — Base R least squares through the origin on each local window.
 
 ### Parameters
 

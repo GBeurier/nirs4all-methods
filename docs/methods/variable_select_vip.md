@@ -1,7 +1,7 @@
 # `variable_select_vip` — VIP (Variable Importance in Projection)
 
 _Group_: **Variable selector** · _Registry tolerance_: `0.0`
- · _Parity reference_: **published reference, recorded draws** (auswahl.VIP)
+ · [Qualification](#qualification)
 
 ## Description
 
@@ -82,9 +82,7 @@ Source signature: `VariableSelect(top_k: int, *, n_components: int = 2, rank_met
 :::{card}
 :class-card: external-refs
 
-- 📐 **Primary** — auswahl.VIP (Python, established-package): 50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores.. The native and published calls use the same calibration matrix.
-
-- **Parity evidence** — 50 cases pass with exact selected sets, maximum absolute 1.39e-13 and relative 1.66e-12 on VIP scores. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_selector_deterministic_published.py:test_deterministic_published_primary`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- Qualification is declared in the method's qualification section.
 
 :::
 

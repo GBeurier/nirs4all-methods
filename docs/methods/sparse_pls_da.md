@@ -16,6 +16,7 @@ Sparse PLS-DA (§7)
 | `n_components` | `int` | `4` | registry benchmark cell value |
 | `sparsity_lambda` | `float` | `0.05` | registry benchmark cell value |
 | `n_classes` | `int` | `3` | registry benchmark cell value |
+| `classifier` | `str` | `lda` | registry benchmark cell value |
 
 ## Explanations
 
