@@ -200,3 +200,20 @@ class TestAugmentation(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_transform_support_preserves_feature_ids_and_cardinality():
+    from project_sdk import support_reference
+
+    stock = dict(values=[4.0, 1.0, 0.0, 5.0])
+    columns = np.array([0, 1, 4, 5])
+    assert support_reference(stock, columns)["values"] == columns.tolist()
+    assert stock["values"] == [4, 1, 0, 5]
+    for wrong in ([0, 1, 3, 5], [0, 1, 4]):
+        assert support_reference(stock, np.array(wrong))["values"] != wrong
+    for invalid in ([0, 1, 1], [1, 0], [1.5], [[1]]):
+        with np.testing.assert_raises(ValueError):
+            support_reference(stock, np.array(invalid))
+    for invalid in ([1, 1], [1.5]):
+        with np.testing.assert_raises(ValueError):
+            support_reference(dict(values=invalid), columns)

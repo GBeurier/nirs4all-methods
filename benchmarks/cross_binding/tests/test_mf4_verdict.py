@@ -27,7 +27,8 @@ def test_elementwise_absolute_plus_relative():
 def test_reproduction_must_cover_every_fixture():
     a, b = cell(1, 0, "fail"), cell(3, 3, fixture="g")
     entry = dict(
-        id="profile", assessment=dict(kind="variant", sentence="Package convention.", replay=True)
+        id="profile",
+        assessment=dict(kind="variant", sentence="Package convention.", replay=True),
     )
     proofs = {("design", "f"): dict(agrees=True)}
     assert engine.reference_status([a, b], [entry], proofs)["state"] == "fail"
@@ -40,7 +41,9 @@ def test_fault_requires_an_independent_witness():
     entry = dict(id="defect", assessment=dict(kind="faulty", fixtures=["f"]))
     assert engine.reference_status([bad], [entry], {})["state"] == "fail"
     entry["reference_discrepancy"] = dict(
-        witness=dict(kind="high-precision-control", digits=80, within_budget=True, fixtures=["f"])
+        witness=dict(
+            kind="high-precision-control", digits=80, within_budget=True, fixtures=["f"]
+        )
     )
     assert engine.reference_status([bad], [entry], {})["state"] == "faulty"
     bad["fixture_sha256"] = "elsewhere"
@@ -48,18 +51,25 @@ def test_fault_requires_an_independent_witness():
 
 
 def test_conditioning_requires_explicit_choice_and_a_bounded_control():
-    entry = dict(id="proof", assessment=dict(kind="ill-conditioned", fixtures=["f"], bound=1e-9))
+    entry = dict(
+        id="proof", assessment=dict(kind="ill-conditioned", fixtures=["f"], bound=1e-9)
+    )
     rows = [cell(1e-10)]
     assert engine.reference_status(rows, [entry], {})["state"] == "warning"
-    assert engine.reference_status(rows, [entry], {}, conditioning_aware=True)["state"] == "pass"
     assert (
-        engine.reference_status([cell(2e-9)], [entry], {}, conditioning_aware=True)["state"]
+        engine.reference_status(rows, [entry], {}, conditioning_aware=True)["state"]
+        == "pass"
+    )
+    assert (
+        engine.reference_status([cell(2e-9)], [entry], {}, conditioning_aware=True)[
+            "state"
+        ]
         == "warning"
     )
     assert (
-        engine.reference_status([cell(1e-10, fixture="g")], [entry], {}, conditioning_aware=True)[
-            "state"
-        ]
+        engine.reference_status(
+            [cell(1e-10, fixture="g")], [entry], {}, conditioning_aware=True
+        )["state"]
         == "warning"
     )
 
@@ -87,7 +97,9 @@ def test_reassigned_reference_is_measured_on_destination():
             declared = methods[target["method"]]
             assert target["method"] != entry["method_id"]
             assert target["reference_id"] in {
-                ref["id"] for ref in [declared["primary"], *declared["secondaries"]] if ref
+                ref["id"]
+                for ref in [declared["primary"], *declared["secondaries"]]
+                if ref
             }
 
 
@@ -105,5 +117,29 @@ def test_secondary_uses_the_same_relative_scale_as_the_primary():
 
 def test_a_matching_number_does_not_override_a_failed_contract():
     bad = cell(0, status="fail")
-    entry = dict(id="profile", assessment=dict(kind="variant", sentence="Changed convention."))
+    entry = dict(
+        id="profile", assessment=dict(kind="variant", sentence="Changed convention.")
+    )
     assert engine.reference_status([bad], [entry], {})["state"] == "fail"
+
+
+def test_only_declared_contract_difference_can_be_replayed():
+    row = cell(0, status="fail")
+    row.update(
+        metric="ari",
+        validation={
+            "rule": "output-contract",
+            "reason": "Different missing or non-finite output values",
+        },
+    )
+    entry = dict(
+        id="ari",
+        assessment=dict(
+            kind="variant", replay=True, contract_difference="undefined-index"
+        ),
+    )
+    proofs = {("design", "f"): dict(agrees=True)}
+    assert engine.reference_status([row], [entry], {})["state"] == "fail"
+    assert engine.reference_status([row], [entry], proofs)["state"] == "deviates"
+    row["validation"]["reason"] = "Different sample identities"
+    assert engine.reference_status([row], [entry], proofs)["state"] == "fail"

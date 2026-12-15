@@ -161,3 +161,8 @@ campaign provides those receipts. The historical default stays separate.
 Use the browser cache belonging to the Playwright interpreter for the
 WASM SDK lane. If the stock interpreter uses an isolated XDG cache, set
 `PLAYWRIGHT_BROWSERS_PATH` explicitly in the SDK environment.
+
+Selector SDK transforms expose feature IDs in source column order. Compare
+these IDs exactly with the selected stock columns in the same order, retaining
+cardinality and rejecting duplicates. A transform cannot attest the order
+of a ranking by score. The CLI comparison keeps the native ranked fields.

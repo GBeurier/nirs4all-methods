@@ -1799,6 +1799,7 @@
    "assessment": {
     "kind": "variant",
     "sentence": "For identical trivial partitions the adjusted index is undefined but scikit-learn reports 1, which the n4m perfect-match option reproduces exactly.",
+    "contract_difference": "undefined-index",
     "replay": true
    }
   },
@@ -3240,6 +3241,7 @@
    "assessment": {
     "kind": "variant",
     "sentence": "Choosing a fixed number of wavelengths by PLS validation changes up to 22 memberships from the original SPA procedure, and the n4m auswahl preset reproduces every support exactly.",
+    "contract_difference": "support-size",
     "replay": true
    }
   },

@@ -41,7 +41,7 @@ def prepare(pairs, out):
     write(out / "references.json", records)
 
 
-def prove_spa(cli):
+def prove_spa(cli, pairs):
     """Use the package's own fixed length and CV fold count on every SPA design."""
     from benchmarks.cross_binding.selector_references import spa
     from measure import project_scope
@@ -70,6 +70,16 @@ def prove_spa(cli):
                 agrees=all(map(agrees, edges)),
             )
 
+    # The SDK reflectance design shares the published configuration but has
+    # different operands. Use its captured request, never the synthetic seed.
+    from sdk_runner import matrix
+
+    tasks = {r["key"]: r for r in load(pairs / "reflectance-selectors.tasks")}
+    reflectance = {
+        r["scenario"].removeprefix("reflectance-"): r
+        for r in load(pairs / "reflectance-selectors.references")
+        if r["reference_id"] == "python-auswahl-spa"
+    }
     cases = {item.id: item for item in spa.cases(lane) if not item.deterministic}
     for row in read(cli / "raw/selectors-deterministic.json")["cases"]:
         if row["method"] != "selection.spa":
@@ -82,25 +92,38 @@ def prove_spa(cli):
             )
             x, y = lane.band_data(item.data_seed, *item.shape)
             opts = item.reference_params
-            fitted = method_class(item.method)(
-                preset="auswahl_0_9",
-                n_components=opts["ncomp"],
-                cv=opts["cv"],
-                top_k=opts["top_k"],
-                scale=False,
-            ).fit(x, y.reshape(-1, 1))
-            delta = np.setxor1d(
-                fitted.selected_indices_, ref["output"][0]["values"]
-            ).size
-            yield dict(
-                method=item.method,
-                scenario=row["scenario"],
-                fixture_sha256=row["fixture_sha256"],
-                reference_id=ref["reference_id"],
-                profile="auswahl_0_9",
-                delta=int(delta),
-                agrees=not delta,
-            )
+            designs = [(row, ref, x, y)]
+            if captured := reflectance.pop(row["scenario"], None):
+                (step,) = captured["steps"]
+                request = tasks[step["key"]]["request"]["inputs"]
+                designs.append(
+                    (captured, captured, matrix(request["X"]), matrix(request["Y"]))
+                )
+            for design, stock, x, y in designs:
+                fitted = method_class(item.method)(
+                    preset="auswahl_0_9",
+                    n_components=opts["ncomp"],
+                    cv=opts["cv"],
+                    top_k=opts["top_k"],
+                    scale=False,
+                ).fit(x, y.reshape(-1, 1))
+                delta = int(
+                    not np.array_equal(
+                        np.sort(fitted.selected_indices_),
+                        np.sort(stock["output"][0]["values"]),
+                    )
+                )
+                yield dict(
+                    method=item.method,
+                    scenario=design["scenario"],
+                    fixture_sha256=design["fixture_sha256"],
+                    reference_id=ref["reference_id"],
+                    profile="auswahl_0_9",
+                    delta=int(delta),
+                    agrees=not delta,
+                )
+    if reflectance:
+        raise ValueError("Missing auswahl configuration for captured SPA design")
 
 
 def evaluate(cli, out, owner):
@@ -141,7 +164,7 @@ def evaluate(cli, out, owner):
                 agrees=all(e.get("agrees_1e12", e["within_budget"]) for e in scores),
             )
         )
-    results.extend(prove_spa(cli))
+    results.extend(prove_spa(cli, out.parent / "pairs"))
     write(out / "proofs.json", results)
 
 

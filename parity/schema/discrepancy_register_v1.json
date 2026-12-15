@@ -87,6 +87,7 @@
             "sentence": {"$ref": "#/$defs/text"},
             "fixtures": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
             "bound": {"type": "number", "minimum": 0},
+            "contract_difference": {"enum": ["undefined-index", "support-size"]},
             "replay": {"type": "boolean"}
           }
         },

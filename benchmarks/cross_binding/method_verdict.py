@@ -141,7 +141,20 @@ def reference_status(rows, entries, presets, *, conditioning_aware=False):
         check = row["validation"]
         documented = set(row.get("reference_discrepancy_ids", ()))
         if check["rule"] == "output-contract":
-            state = "fail"
+            # A package may define a previously undefined statistic or choose a
+            # fixed support size. No other contract error is waived by a preset.
+            reason = check.get("reason", "")
+            convention = assessment.get("contract_difference")
+            expected = (
+                convention == "support-size"
+                and row["metric"] == "selected"
+                and reason.startswith("Different output shapes:")
+            ) or (
+                convention == "undefined-index"
+                and row["metric"] == "ari"
+                and reason == "Different missing or non-finite output values"
+            )
+            state = "deviates" if variant and expected and fixtures <= reproduced else "fail"
         elif variant:
             state = "deviates"
         elif agrees(row) and row["status"] != "fail":

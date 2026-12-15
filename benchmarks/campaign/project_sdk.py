@@ -14,6 +14,24 @@ from measure import case, fields, observation, project_scope
 from reference_tasks import digest
 
 
+def support_reference(field, columns):
+    """Match the stock support to transformed feature IDs, without claiming a ranking."""
+    indices = np.asarray(field["values"])
+    if any(
+        v.ndim != 1
+        or v.dtype.kind not in "iuf"
+        or not np.isfinite(v).all()
+        or not np.equal(v, np.trunc(v)).all()
+        for v in (indices, columns)
+    ):
+        raise ValueError("Expected integer feature IDs")
+    if np.any(columns[1:] <= columns[:-1]):
+        raise ValueError("SDK feature IDs must follow source column order")
+    if np.unique(indices).size != indices.size:
+        raise ValueError("Duplicate reference feature IDs")
+    return dict(field, values=np.sort(indices).tolist())
+
+
 def join(record, observations, revision, operands=None):
     sdk = record["sdk"]
     projected = defaultdict(list)
@@ -93,21 +111,6 @@ def join(record, observations, revision, operands=None):
     observed = {
         k: np.concatenate(v) if len(v) > 1 else v[0] for k, v in projected.items()
     }
-    if "selected_indices" in observed and record["method"] in {
-        "selection.randomization",
-        "selection.st",
-        "filters.correlation",
-    }:
-        observed["selected_indices"] = np.sort(observed["selected_indices"])
-    if "selected" in observed:
-        from benchmarks.cross_binding import reference_model
-
-        declaration = reference_model.declaration(record["method"])
-        if (
-            "ordered_ranking" not in declaration.get("selection_outputs", ())
-            or declaration.get("ranking_field") is not None
-        ):
-            observed["selected"] = np.sort(observed["selected"])
     if (
         record["method"] == "preprocessing.feature_selection.spectral_encoding"
         and "transform" in observed
@@ -118,6 +121,20 @@ def join(record, observations, revision, operands=None):
     reference = record["output"]
     if isinstance(reference, dict) and "fields" in reference:
         reference = [dict(f, name=k) for k, f in reference["fields"].items()]
+    support = {
+        f["name"]
+        for step in record["steps"]
+        for f in step["fields"]
+        if f["source"] == "selected_indices"
+        and f["name"] in ("selected", "selected_indices")
+    }
+    if support and isinstance(reference, list):
+        reference = [
+            support_reference(f, observed[f["name"]])
+            if f["name"] in support and f["name"] in observed
+            else f
+            for f in reference
+        ]
     if record["method"] == "splitters.kennard_stone" and "test_membership" in observed:
         observed["test_membership"] = np.flatnonzero(observed["test_membership"])
     if "membership" in observed and record["method"] == "filters.x_outlier":
