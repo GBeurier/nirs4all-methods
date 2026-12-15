@@ -135,7 +135,7 @@ std::vector<double> pls_val_rmse(const Matrix& X, const Matrix& Y, std::int64_t 
     std::vector<Matrix> pred(static_cast<std::size_t>(lv + 1), Matrix(n, q));
     std::vector<char> in_test(static_cast<std::size_t>(n));
     for (const auto& test : segments) {
-        std::fill(in_test.begin(), in_test.end(), 0);
+        std::fill(in_test.begin(), in_test.end(), char{0});
         for (std::int64_t r : test) in_test[static_cast<std::size_t>(r)] = 1;
         std::vector<std::int64_t> cal;
         for (std::int64_t r = 0; r < n; ++r) {

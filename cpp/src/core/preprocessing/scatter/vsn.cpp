@@ -210,7 +210,7 @@ n4m_status_t estimate_weights(Context& ctx,
                 ctx.set_errorf("VSN pair %d has no valid consensus (order %d)", i, setting.q);
                 return N4M_ERR_NUMERICAL_FAILURE;
             }
-            std::fill(best.begin(), best.end(), 1);
+            std::fill(best.begin(), best.end(), static_cast<unsigned char>(1));
         }
         for (std::size_t j = 0; j < width; ++j)
             counts[j] += best[j];

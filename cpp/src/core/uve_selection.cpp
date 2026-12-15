@@ -322,7 +322,6 @@ namespace {
         if (draws.external()) {
             const auto status = draws.permutation(ctx, "uve.monte_carlo.calibration", Mx, recorded);
             if (status != N4M_OK) return status;
-            std::copy(recorded.begin(), recorded.end(), perm.begin());
         } else {
             n4m_rng_mt_r_sample(&rng, static_cast<int>(Mx), perm.data());
         }
@@ -330,7 +329,7 @@ namespace {
         std::vector<double> Zcal(k_rows * total, 0.0);
         std::vector<double> ycal(k_rows, 0.0);
         for (std::size_t r = 0; r < k_rows; ++r) {
-            const auto src = static_cast<std::size_t>(perm[r]);
+            const auto src = static_cast<std::size_t>(draws.external() ? recorded[r] : perm[r]);
             for (std::size_t c = 0; c < total; ++c) Zcal[idx(r, total, c)] = Z[idx(src, total, c)];
             ycal[r] = y[src];
         }

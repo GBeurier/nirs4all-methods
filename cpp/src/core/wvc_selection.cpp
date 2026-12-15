@@ -484,8 +484,8 @@ n4m_status_t select_by_wvc_threshold(Context& ctx,
                 any = any || w[col] != 0.0;
             }
             if (!any || !project(w, q)) {
-                ctx.set_errorf("WVC threshold %g zeroes every weight of component %zu",
-                               threshold, comp + 1U);
+                ctx.set_errorf("WVC threshold %g zeroes every weight of component %d",
+                               threshold, static_cast<int>(comp + 1U));
                 return N4M_ERR_NUMERICAL_FAILURE;
             }
             for (std::size_t col = 0; col < cols; ++col) {

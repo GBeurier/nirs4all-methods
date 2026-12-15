@@ -127,14 +127,15 @@ n4m_status_t select_by_ipw(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_
                 total += z0[static_cast<std::size_t>(j)];
             }
             double kept = 0.0;
+            double mx = 0.0;
             for (std::int64_t j = 0; j < p; ++j) {
                 auto& zj = z0[static_cast<std::size_t>(j)];
                 zj /= total;
+                if (j == 0 || zj > mx) mx = zj;
                 z[static_cast<std::size_t>(j)] = zj < params.threshold ? 0.0 : zj;
                 kept += z[static_cast<std::size_t>(j)];
             }
             if (kept == 0.0) {
-                const double mx = *std::max_element(z0.begin(), z0.end());
                 for (std::int64_t j = 0; j < p; ++j) {
                     const double v = z0[static_cast<std::size_t>(j)];
                     z[static_cast<std::size_t>(j)] = v < mx ? 0.0 : v;

@@ -4,6 +4,7 @@
 import numpy as np
 import pytest
 from n4m import roles
+from n4m._errors import N4MError
 
 
 def test_st_select_unshrunk_orthogonal_single_component():
@@ -51,3 +52,34 @@ def test_wvc_response_offset_cannot_drive_residual_components(selector, options)
     np.testing.assert_array_equal(expected.selected_indices_, shifted.selected_indices_)
     for field in ("weights_w", "loadings_p", "y_loadings_q", "wvc_scores"):
         np.testing.assert_array_equal(expected.fit_result_[field], shifted.fit_result_[field])
+
+
+def test_wvc_threshold_names_the_rejected_component():
+    x = np.random.default_rng(42).normal(size=(30, 6))
+    with pytest.raises(N4MError, match="threshold 10 zeroes every weight of component 1"):
+        roles.WVCThreshold(n_components=1, threshold=10.0).fit(x, x[:, 0] + x[:, 1])
+
+
+def test_ipw_keeps_the_strongest_feature_when_threshold_excludes_all():
+    x = np.random.default_rng(42).normal(size=(30, 6))
+    fit = roles.IPW(n_iterations=1, threshold=0.99, n_components=1).fit(x, x[:, 0])
+    assert fit.fit_result_["early_stop"] == 1
+    np.testing.assert_array_equal(fit.selected_indices_, [0])
+
+
+def test_mcuve_recorded_row_permutations_follow_sample_order():
+    rng = np.random.default_rng(42)
+    x = rng.normal(size=(30, 6))
+    y = x[:, 0] + x[:, 1]
+    noise = rng.random(x.shape)
+    rows = [rng.permutation(len(x)) for _ in range(5)]
+
+    def scores(order, permutations):
+        draws = [noise[order].ravel(order="F"), *permutations]
+        model = roles.UVE(n_components=2, resampling="monte_carlo", n_runs=5)
+        return model.fit(x[order], y[order], draws=draws).fit_result_["real_stability_scores"]
+
+    reverse = np.arange(len(x))[::-1]
+    np.testing.assert_array_equal(
+        scores(np.arange(len(x)), rows), scores(reverse, [reverse[row] for row in rows])
+    )
