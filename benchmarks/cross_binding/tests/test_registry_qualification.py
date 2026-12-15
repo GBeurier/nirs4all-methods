@@ -86,3 +86,23 @@ def test_publication_requires_stricter_comparison_than_profile(tmp_path):
     pair = {"reference": {"directions": reference}, "native": {"directions": observed}}
     check = q.compare(tmp_path, row, pair)["directions"]
     assert check["within_equivalence_budget"] and not check["passed"]
+
+
+def test_standard_grid_requires_independent_standalone_outputs(tmp_path):
+    row, _ = sample(tmp_path, "variable_select_coef", {"top_k": 2})
+    row["method"] = "continuum_regression"
+    row["scenario"]["id"] = "continuum_regression/registry/30x8/1234567890"
+    values = {"directions": q.store_array(tmp_path, np.array([1.0]))}
+    pair = {"reference": values, "native": values}
+    with pytest.raises(ValueError, match="standalone identity"):
+        q.paired_checks(tmp_path, row, pair)
+    pair["standalone"] = {
+        "roles": ["fit_result"],
+        "runner_sha256": "1" * 64,
+        "request_sha256": "2" * 64,
+        "outputs": {"directions": q.store_array(tmp_path, np.array([1.0 + 1e-11]))},
+    }
+    checks = q.paired_checks(tmp_path, row, pair)
+    assert (
+        checks["directions"]["passed"] and not checks["standalone.directions"]["passed"]
+    )

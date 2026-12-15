@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -124,7 +125,7 @@ def invariant(row, values):
     return {"finite_predictions": values.size}
 
 
-def compare(root, row, receipt):
+def compare(root, row, receipt, *, standalone=False):
     from benchmarks.cross_binding.model_references.prm_control import control
 
     m = row["method"]
@@ -139,8 +140,10 @@ def compare(root, row, receipt):
         )
         if a.shape != b.shape or not np.isfinite(a).all() or not np.isfinite(b).all():
             raise ValueError(f"Invalid primary arrays for {key}")
-        if key in {"calibration", "predictions"} and not np.array_equal(
-            b, default.ravel()
+        if (
+            not standalone
+            and key in {"calibration", "predictions"}
+            and not np.array_equal(b, default.ravel())
         ):
             raise ValueError("Predictions differ from the registry output")
         if m == "randomization_select" and not np.array_equal(
@@ -178,6 +181,101 @@ def scope(row):
     )
 
 
+def standard(row):
+    return "/registry/" in row["scenario"].get("id", "")
+
+
+def measure_standard(row, x, y, p, default, revision):
+    """Refit the standard paired arm in the standalone C ABI runner."""
+    from n4m import version
+    from n4m._ffi import lib
+
+    from benchmarks.cross_binding import standalone_originals_capture as capture
+    from benchmarks.cross_binding.run_standalone_originals import mat, run_role_request
+
+    m, method = row["method"], row["catalog_id"]
+    # The low-level registry functions have no generic estimator handle.
+    if m in {"n_pls", "robust_pls", "randomization_select"}:
+        result = measure(m, x, y, p, default)
+        request = {
+            "op": "fit",
+            "method_id": method,
+            "params": {
+                k: v for k, v in p.items() if k not in {"n_samples", "n_features"}
+            },
+            "inputs": {"X": mat(x), "Y": mat(y)},
+        }
+    else:
+        # Capture resolved manifest parameters, partitions and the actual
+        # draw stream, before the binding disposes of the fitted handle.
+        capture.ESTIMATORS.clear()
+        restore = capture.install(lib, {method})
+        try:
+            result = measure(m, x, y, p, default)
+            (request,) = capture.ESTIMATORS.values()
+        finally:
+            restore()
+            capture.ESTIMATORS.clear()
+    roles = []
+    fields = result["native"].keys()
+    if "selected" in fields:
+        roles.append("selected_indices")
+    if fields & {"calibration", "predictions"}:
+        roles.append("predict")
+        request["eval"] = {"X": mat(x)}
+    if fields - {"selected", "predictions", "calibration"}:
+        roles.append("fit_result")
+    request.update(id=row["scenario"]["id"], roles=roles)
+    binary = Path(os.environ["N4M_STANDALONE_RUNNER"])
+    runner = dict(
+        executable=str(binary),
+        library=str(Path(lib._name).resolve()),
+        revision=revision,
+        version=version(),
+    )
+    out = run_role_request(runner, request)
+    outputs = {}
+    declaration = reference_model.declaration(method)
+    for key in fields:
+        if key == "selected":
+            value = out["selected_indices"]
+            if "ordered_ranking" not in declaration.get(
+                "selection_outputs", ()
+            ) or declaration.get("ranking_field"):
+                value = sorted(value)
+        elif key in {"calibration", "predictions"}:
+            value = out["predict"]["data"]
+        else:
+            value = out["fit_result"][key]["value"]
+            if isinstance(value, dict):
+                value = value["data"]
+        outputs[key] = value
+    return (
+        result,
+        outputs,
+        {
+            "runner_sha256": digest(binary.read_bytes()),
+            "request_sha256": digest(json.dumps(request, sort_keys=True).encode()),
+            "roles": roles,
+        },
+    )
+
+
+def paired_checks(root, row, receipt):
+    checks = compare(root, row, receipt)
+    if standard(row):
+        direct = receipt.get("standalone", {})
+        if not direct.get("roles") or any(
+            len(direct.get(k, "")) != 64 for k in ("runner_sha256", "request_sha256")
+        ):
+            raise ValueError("Incomplete standalone identity")
+        values = compare(
+            root, row, dict(receipt, native=direct["outputs"]), standalone=True
+        )
+        checks.update({"standalone." + k: v for k, v in values.items()})
+    return checks
+
+
 def qualify(root, row, passed):
     from n4m._ffi import lib
 
@@ -196,7 +294,16 @@ def qualify(root, row, passed):
         row.update(status="native_invariant", source_kind="analytic_original")
     else:
         primary = reference_model.declaration(row["catalog_id"])["primary"]
-        result = measure(m, x, y, p, default)
+        if standard(row):
+            result, outputs, direct = measure_standard(
+                row, x, y, p, default, receipt["native_revision"]
+            )
+            direct["outputs"] = {
+                k: store_array(root, np.asarray(v).ravel()) for k, v in outputs.items()
+            }
+            receipt["standalone"] = direct
+        else:
+            result = measure(m, x, y, p, default)
         draws = result.pop("draws")
         if draws:
             receipt.update(
@@ -216,7 +323,7 @@ def qualify(root, row, passed):
                 key: store_array(root, np.asarray(value).ravel())
                 for key, value in result[side].items()
             }
-        checks = compare(root, row, receipt)
+        checks = paired_checks(root, row, receipt)
         receipt["checks"] = checks
         row.update(
             status="pass"
@@ -268,7 +375,7 @@ def verify(root, row, values, revision, portable_digest):
         not r.get("draw_count") or len(r.get("draw_sha256", "")) != 64
     ):
         raise ValueError("Missing recorded draws")
-    checks = compare(root, row, r)
+    checks = paired_checks(root, row, r)
     if (
         row["status"] != "pass"
         or r.get("checks") != checks

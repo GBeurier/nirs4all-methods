@@ -99,7 +99,7 @@ from benchmarks.cross_binding.registry_prediction_evidence import (
 from benchmarks.cross_binding.registry_prediction_evidence import (
     verify as verify_registry_predictions,
 )
-from benchmarks.cross_binding.registry_qualification import ORIGINAL
+from benchmarks.cross_binding.registry_qualification import ORIGINAL, ROUTES
 from benchmarks.cross_binding.registry_release_evidence import (
     binary_digest,
     check_cell,
@@ -717,6 +717,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
                     check_errors.append(f"{filename}: unexpected registry receipt profile")
             direct = []
             originals = []
+            standalone = []
             failed = []
             portable_digest = next(iter(portable_digests)) if len(portable_digests) == 1 else None
             for row in rows:
@@ -735,6 +736,8 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
                     if measured:
                         direct.append(scenario)
                         if row["status"] == "pass" and filename == REGISTRY_ARTIFACT:
+                            if registry_method in ROUTES:
+                                standalone.append(scenario)
                             qualified.add(method)
                     elif registry_method in ORIGINAL:
                         originals.append(scenario)
@@ -751,6 +754,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
                 "sha256": hashlib.sha256(raw).hexdigest(),
                 "direct_reference_scenario_ids": sorted(set(direct)),
                 "original_scenario_ids": sorted(set(originals)),
+                "standalone_scenario_ids": sorted(set(standalone)),
                 "failed_scenario_ids": sorted(set(failed)),
             }
             if filename == SYNTHETIC_ARTIFACT:

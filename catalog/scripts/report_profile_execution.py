@@ -164,6 +164,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             continue
         direct = set(check.get("direct_reference_scenario_ids", []))
         originals = set(check.get("original_scenario_ids", []))
+        standalone = direct.intersection(check.get("standalone_scenario_ids", []))
         failed = set(check.get("failed_scenario_ids", []))
         if name == REGISTRY:
             registry_checked = check.get("status") == "checked"
@@ -207,8 +208,9 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                             scenario_id in direct or reference_comparison(name, row, matched_profile)
                         ),
                         "direct_native_reference": (
-                            (name in {"predict-evidence-v1.json", "compute-variants-evidence-v1.json"}
-                             or scenario_id in direct) and direct_native_reference(row, revision)
+                            (name == REGISTRY and scenario_id in standalone and scenario_id not in failed)
+                            or ((name in {"predict-evidence-v1.json", "compute-variants-evidence-v1.json"}
+                                 or scenario_id in direct) and direct_native_reference(row, revision))
                         ),
                         "required": name not in {REGISTRY, SYNTHETIC}
                         or status
