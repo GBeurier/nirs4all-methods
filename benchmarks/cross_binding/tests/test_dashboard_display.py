@@ -181,6 +181,13 @@ def check_unified_filters(page, published, method_count):
             document.getElementById(b.dataset.verdictDialog).querySelector("[id^=verdict-summary-]").textContent]))"""
     )
     flagged = {ref["method"] for ref in owner["references"] if ref["state"] in {"faulty", "deviates", "warning"}}
+    # The mode boxes stay minimal: a Δ or "No agreeing reference", the count and at most a flag icon.
+    expect(page.locator("#method-comparison .n4c-mode .n4c-flag")).to_have_count(0)
+    airpls_modes = page.locator('#method-comparison article[data-algo="preprocessing.baselines.airpls"] .n4c-mode')
+    for box in airpls_modes.all():
+        expect(box).to_contain_text("No agreeing reference")
+        expect(box.locator("[data-flagged]")).to_have_count(1)
+        expect(box).not_to_contain_text("deviates")
     assert set(explained) == {key for key, item in owner["methods"].items() if item["note"]} | flagged
     for key, item in owner["methods"].items():
         if item["note"]:

@@ -117,8 +117,8 @@
         {% set largest = (method.largest or {}).get(key) %}
         {% if largest and largest.flags is defined %}{% if largest.agreement_display %}<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Largest difference with the agreeing references</span> <b>{{ largest.agreement_display }}</b></span>
         {% else %}<span class="n4c-delta is-none">No agreeing reference</span>{% endif %}
-        {% for flag in largest.flags[:2] %}<small class="n4c-flag is-{{ flag.state }}"><span aria-hidden="true">⚑</span> {{ flag.name | e }} {{ 'differs' if flag.state == 'warning' else 'deviates' }} by {{ flag.display }}{% if flag.after_preset %}; {{ flag.after_preset }} with the preset{% endif %}{% if loop.first and not largest.agreement_display %}, see ?{% endif %}</small>{% endfor %}
-        <small class="n4c-mode-metric">{{ largest.comparisons }} comparison{{ 's' if largest.comparisons != 1 }}</small>
+        {#- The flagged deviations are explained behind the card's "?"; the box only marks them. -#}
+        <small class="n4c-mode-metric">{{ largest.comparisons }} comparison{{ 's' if largest.comparisons != 1 }}{% if largest.flags %} <span class="n4c-flag-mark is-{{ largest.flags[0].state }}" data-flagged title="A flagged reference: see ?">⚑<span class="n4c-sr"> A flagged reference, explained behind the card’s help button</span></span>{% endif %}</small>
         {% elif largest %}<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Largest difference</span> <b>{{ largest.display }}</b></span>
         <small class="n4c-mode-metric">largest of {{ largest.comparisons }} comparison{{ 's' if largest.comparisons != 1 }}</small>
         {% else %}<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>{{ (score.relative_display or score.delta_display or '—') | e }}</b></span>
