@@ -1,0 +1,95 @@
+catalog_version: 1
+method_id: "models.pls.dynamic_pls"
+family: "models.pls"
+category: "models"
+subcategory: "pls"
+since_abi: "2.30.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/model.cpp"
+  - "cpp/src/core/estimator/procedures.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "trendfitter"
+      version: "0.0.6"
+      function: "models.DiPLS, one lag with vanishing autoregressive coefficient"
+      doi_or_url: "https://pypi.org/project/trendfitter/0.0.6/"
+    - library: "NumPy"
+      version: "2"
+      function: "linalg.svd and linalg.lstsq on lagged cross-products"
+      doi_or_url: "https://numpy.org/doc/stable/reference/routines.linalg.html"
+  tolerances: []
+  profiles:
+    - id: "dynamic_inner_stock_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "Python trendfitter 0.0.6, centered inputs and a zero fitted lagged-output coefficient."
+      scenario: "One component, one lag and one predictor with an exact two-tap response."
+      output: "Held-out responses without boundary padding."
+      metric: "Absolute tolerance 1e-12 and relative tolerance 1e-10."
+      test: "bindings/python/tests/test_dynamic_pls.py:test_trendfitter_no_autoregression"
+    - id: "dynamic_inner_v1"
+      operation: "fit_predict"
+      kind: "analytic_witness"
+      reference: "Dong and Qin (2015), Table 1. Independent SVD solution for one response."
+      scenario: "Independent chronological training and query sequences with delayed responses."
+      output: "Held-out predictions and query row positions."
+      metric: "Absolute tolerance 1e-12 and relative tolerance 1e-10."
+      test: "bindings/python/tests/test_dynamic_pls.py:test_dynamic_pls"
+bench:
+  bench_id: "models.pls.dynamic_pls"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings:
+  python:
+    module: "n4m.roles"
+    class: "DynamicPLS"
+    legacy_aliases: []
+  r:
+    function: "n4m_dynamic_pls"
+    legacy_aliases: []
+publications:
+  - "Dong and Qin (2015). Dynamic-Inner Partial Least Squares for Dynamic Data Modeling. https://skoge.folk.ntnu.no/prost/proceedings/adchem2015/media/papers/0234.pdf"
+  - "Dong and Qin (2018). Regression on dynamic PLS structures for supervised learning of dynamic data. https://doi.org/10.1016/j.jprocont.2018.04.006"
+notes: "Input-only lagged inner regression. Returns predictions and row_indices for the target sequence starting at lags, plus coefficients and intercept. Rows before lags have no complete history."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "dynamic_pls"
+  roles: "[generic]"
+  target_domain_alignment:
+    - alignment: "independent_rows"
+  inputs:
+    y: "required"
+    target_domain: "required"
+  params:
+    - name: "n_components"
+      type: "int"
+      default: 2
+      min: 1
+    - name: "lags"
+      type: "int"
+      default: 1
+      min: 0
+    - name: "scale"
+      type: "bool"
+      default: true
+    - name: "tol"
+      type: "double"
+      default: 1.0e-12
+      min: 0.0
+    - name: "max_iter"
+      type: "int"
+      default: 1000
+      min: 1
+fq_name: "n4m.estimators.regression.latent.dynamic_pls"
+leaf: "dynamic_pls"
+legacy_ids:
+  - "models.pls.dynamic_pls"
+namespace: "estimators.regression.latent"

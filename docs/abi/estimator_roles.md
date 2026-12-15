@@ -241,3 +241,20 @@ total and predictive rank convention as OPLS. Each fitted state embeds
 an N4MM calibration and the sorted labels. Binary scores have a live
 reference against ropls 1.34.0 for one predictive component and zero
 or one orthogonal component.
+
+### Dynamic-inner PLS
+
+`models.pls.dynamic_pls` is a procedure. Pass training X and y and
+a separate ordered `target_domain` (Python `X_target`). Keep one
+chronological series per block. For s lags the result pairs each
+prediction with a zero-based `row_indices` entry s through n−1 of the
+query block. The coefficient rows are ordered by lag, current first,
+then by predictor. Prepend known history explicitly if appropriate.
+Never fill missing history with a later prediction.
+
+The method implements [Dong and Qin, Table 1](https://skoge.folk.ntnu.no/prost/proceedings/adchem2015/media/papers/0234.pdf).
+The inner design uses predictor scores alone. Trendfitter 0.0.6 adds
+lagged responses in its calibration design. The stock comparison is
+restricted to a zero fitted autoregressive coefficient. The direct SVD
+control covers one response and multiple lags. This method has separate
+semantics from domain-invariant `models.transfer.di_pls`.

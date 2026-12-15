@@ -930,6 +930,12 @@
     "name": "Canonical Powered PLS (CPPLS)"
   },
   {
+    "id": "models.pls.dynamic_pls",
+    "family": "models",
+    "page": "models_pls_dynamic_pls",
+    "name": "dynamic pls"
+  },
+  {
     "id": "models.pls.kernel",
     "family": "models",
     "page": "kernel_pls_rbf",

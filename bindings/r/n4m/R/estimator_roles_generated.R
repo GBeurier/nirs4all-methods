@@ -126,6 +126,7 @@
   "models.multiblock.so_pls" = c("regressor"),
   "models.neural.multibranch_regressor" = c("transformer", "regressor"),
   "models.pls.cppls" = c("regressor"),
+  "models.pls.dynamic_pls" = c("generic"),
   "models.pls.kernel" = c("regressor"),
   "models.pls.kernel_rosipal_trejo" = c("regressor"),
   "models.pls.opls" = c("transformer", "regressor"),
@@ -392,6 +393,7 @@
   "models.multiblock.so_pls" = "n4m_so_pls",
   "models.neural.multibranch_regressor" = "n4m_multibranch_regressor",
   "models.pls.cppls" = "n4m_cppls",
+  "models.pls.dynamic_pls" = "n4m_dynamic_pls",
   "models.pls.kernel" = "n4m_kernel",
   "models.pls.kernel_rosipal_trejo" = "n4m_kernel_rosipal_trejo",
   "models.pls.opls" = "n4m_opls",
@@ -1270,6 +1272,12 @@ n4m_multibranch_regressor <- function(branch_kinds = c(), branch_shapes = c(), f
 #' @export
 n4m_cppls <- function(n_components = 2L, gamma = 0.5) {
   .n4m_estimator("models.pls.cppls", c("regressor"), list(n_components = n_components, gamma = gamma))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_dynamic_pls <- function(n_components = 2L, lags = 1L, scale = TRUE, tol = 1e-12, max_iter = 1000L) {
+  .n4m_estimator("models.pls.dynamic_pls", c("generic"), list(n_components = n_components, lags = lags, scale = scale, tol = tol, max_iter = max_iter))
 }
 
 #' @rdname n4m_estimator_role_constructors

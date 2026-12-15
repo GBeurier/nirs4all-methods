@@ -36,6 +36,9 @@ and Monte Carlo UVE accepts a noise stability percentile.
 New classifiers `models.classification.pls_da` and `models.classification.opls_da`
 fit categorical indicators and expose class scores and labels.
 
+The dynamic-inner PLS procedure returns lag-aligned predictions and the
+fitted coefficient blocks for an independent chronological query sequence.
+
 ## [1.8.0] - Unreleased
 
 Methods 1.8.0 uses ABI 2.30.0. Package presets now own conventions that

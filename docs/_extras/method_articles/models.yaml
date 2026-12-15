@@ -818,6 +818,26 @@ models.pls.kernel_rosipal_trejo:
     Both package comparisons passed the strict budget on six held-out cells. The rchemo checks
     used `tol=1e-13` and `maxit=500` and the maximum absolute difference was 1.44e-13. See the
     <a href="../divergence-register.html#kernel-pls-bigplsr-response-deflation">deflation convention</a>.
+models.pls.dynamic_pls:
+  purpose: Model a time-ordered response using current and lagged latent spectral scores.
+  when_to_use: >-
+    Supply a chronological calibration sequence and a separate chronological query sequence.
+    Each must belong to a single run with uniform sampling intervals. Align labels to the current observation.
+  principle: >-
+    Estimate a predictor direction shared by all lags and a lag direction by alternating normalized
+    covariance updates. Fit a least-squares inner model and remove the explained score contributions.
+  mathematics: >-
+    For score $t=Xw$ and response direction $q$, let $T_s$ contain the current score and its
+    previous $s$ values. Solve $\alpha=T_s^+Y_s q$, deflate the response by
+    $T_s\alpha q^\top$ and remove the projection onto $t$ from X.
+  quantitative: true
+  parameters:
+    n_components: Number of dynamic factors fitted sequentially.
+    lags: Number of preceding observations in addition to the current one.
+    scale: Divide centered predictors and responses by training sample standard deviations.
+    tol: Maximum absolute change of response scores and normalized lag weights at convergence.
+    max_iter: Outer iteration limit per factor. Nonconverged fits are refused.
+
 models.pls.opls:
   purpose: >-
     Separate response-predictive and response-orthogonal variation in a supervised spectral calibration.

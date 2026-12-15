@@ -2742,6 +2742,23 @@
       "links": [
         {
           "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h"
+        },
+        {
+          "kind": "url",
+          "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp"
+        },
+        {
+          "kind": "url",
+          "value": "https://skoge.folk.ntnu.no/prost/proceedings/adchem2015/media/papers/0234.pdf"
+        }
+      ],
+      "page": "models_pls_dynamic_pls"
+    },
+    {
+      "links": [
+        {
+          "kind": "url",
           "value": "https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/kernel_pls.cpp"
         },
         {
@@ -5508,13 +5525,13 @@
     "catalog/methods/selection.wvc_threshold.yaml": "88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b",
     "docs/_extras/method_articles/diagnostics.yaml": "9733b8c7588d74243e3b75424e3d3da4e027455b08780c105c7e70cab30928c4",
     "docs/_extras/method_articles/model_selection.yaml": "4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1",
-    "docs/_extras/method_articles/models.yaml": "c4080454415ae6975e1439b92ef812c17b35d33bfc6d019841aab4581c62e8c3",
+    "docs/_extras/method_articles/models.yaml": "9a4c92ad64eec8b63b4f5d7bd6b36bcfe304f2a61d1e162f79b5b5e1b95de40f",
     "docs/_extras/method_articles/preprocessing.yaml": "27a7ecdf6c29a75d38beb12ad94fccf6f3dd49b9fc0b746568bb3e961e82fcca",
     "docs/_extras/method_articles/selection.yaml": "340502e415dc9f3f12ab51f90e3731766007f5a16ed87b0cd47153123c56934c",
     "docs/_extras/methods_bibliography.py": "84ce7cb17e85e1090f6eddb2342972277baa4d6fb75a7a7ec074fc422509b763",
     "docs/_extras/scientific_aom.py": "1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf",
     "docs/_extras/scientific_augmentation_filter_split.py": "007b95d8b1b60ff9c6ab6ade3cac96b242b94f3c72f04e49af24e47d88499eec",
     "docs/_extras/scientific_legacy.py": "d2c46e19082c1b857e72b923c50596d1b5090db00e9a4dafa79136e43e03e27e",
-    "docs/_extras/scientific_remaining.py": "0b2ac1f6c0e427ba2745f4182f437f73ec9eb3bf8acc3cc23ac2f2099bcccb84"
+    "docs/_extras/scientific_remaining.py": "2babd5e5daf96028d755a67037f36bf199c905aaf2ce6e41239165fbb684ae7c"
   }
 }

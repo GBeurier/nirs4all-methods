@@ -2878,6 +2878,20 @@
     }
    ]
   },
+  "models.pls.dynamic_pls": {
+   "stochastic": false,
+   "primary": {
+    "id": "python-trendfitter-dipls",
+    "language": "Python",
+    "implementation": "trendfitter.models.DiPLS",
+    "version": "0.0.6",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "One centered predictor and response, one lag and a resolved exact finite impulse response with zero autoregressive coefficient.",
+    "provenance": "Live trendfitter comparison in test_dynamic_pls.py. The package also fits past responses. General input-only inner regression follows Dong and Qin (2015) Table 1 and has separate univariate SVD controls."
+   },
+   "secondaries": []
+  },
   "models.pls.opls": {
    "stochastic": false,
    "primary": {

@@ -4239,6 +4239,37 @@ class CPPLS(NativeRegressor):
         self.gamma = gamma
 
 
+class DynamicPLS(NativeProcedure):
+    """Native ``models.pls.dynamic_pls`` (generic).
+
+    Required fit inputs: target_domain.
+    """
+
+    _method_id = "models.pls.dynamic_pls"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_components": "int",
+        "lags": "int",
+        "scale": "bool",
+        "tol": "double",
+        "max_iter": "int",
+    }
+
+    def __init__(
+        self,
+        *,
+        n_components=2,
+        lags=1,
+        scale=True,
+        tol=1e-12,
+        max_iter=1000,
+    ) -> None:
+        self.n_components = n_components
+        self.lags = lags
+        self.scale = scale
+        self.tol = tol
+        self.max_iter = max_iter
+
+
 class KernelPLS(NativeRegressor):
     """Native ``models.pls.kernel`` (regressor)."""
 
@@ -8875,6 +8906,7 @@ __all__ = [
     "DetectorRolloff",
     "Detrend",
     "DirectStandardization",
+    "DynamicPLS",
     "DynamicTimeWarpingAlignment",
     "EMSCDistort",
     "EdgeArtifacts",

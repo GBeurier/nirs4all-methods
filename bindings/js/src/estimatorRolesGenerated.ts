@@ -4627,6 +4627,42 @@ export class CPPLS extends NativeEstimator implements Regressor {
 }
 NativeMethod.register("models.pls.cppls", CPPLS);
 
+/** Parameters of DynamicPLS; unset values take the native defaults. */
+export interface DynamicPLSParams {
+    /** Default 2. */
+    n_components?: number;
+    /** Default 1. */
+    lags?: number;
+    /** Default true. */
+    scale?: boolean;
+    /** Default 1e-12. */
+    tol?: number;
+    /** Default 1000. */
+    max_iter?: number;
+}
+
+/** Native `models.pls.dynamic_pls` (generic). Required inputs: y, target_domain. */
+export class DynamicPLS extends NativeProcedure implements Procedure {
+    readonly methodId = "models.pls.dynamic_pls";
+    readonly paramTypes = {
+        n_components: "int",
+        lags: "int",
+        scale: "bool",
+        tol: "double",
+        max_iter: "int",
+    } as const;
+
+    constructor(params: DynamicPLSParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("models.pls.dynamic_pls", DynamicPLS);
+
 /** Parameters of KernelPLS; unset values take the native defaults. */
 export interface KernelPLSParams {
     /** Default 2. */

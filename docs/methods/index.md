@@ -2,7 +2,7 @@
 
 Every native method in the library, grouped by the `n4m.<role>` namespace (ABI 2.0). Each row links to the method's documentation page and shows its fully-qualified name `n4m.<role>.<sub>...<leaf>`. Parameters, bibliographic sources, mathematical principles, binding signatures, and benchmark rows are on the linked pages. The [current method-science reference index](scientific-references.md) collects every rendered citation and source provenance.
 
-_Total catalogued native methods_: **271**. Additional Python reference
+_Total catalogued native methods_: **272**. Additional Python reference
 surfaces are documented where relevant.
 
 Python facade guides: [AOM calibration contracts](aom_calibration.md), [moment-based fitting and diagnostics](moments.md), [moment sweeps](sweep_run.md), [moment stacks](moment_stack.md), and the [direct Ridge facade](ridge.md).
@@ -162,6 +162,7 @@ models_classification_pls_da
 models_ensembles_componentwise_boosting
 models_ensembles_moment_stack
 models_neural_multibranch_regressor
+models_pls_dynamic_pls
 models_pls_kernel_rosipal_trejo
 models_pls_pls_regression
 models_regularized_ridge
@@ -453,6 +454,7 @@ wvc_threshold_select
 | [`kernel_pls_rosipal_trejo`](models_pls_kernel_rosipal_trejo.md) | `n4m.estimators.regression.kernel.kernel_pls_rosipal_trejo` | `n4m.estimators.regression.kernel` | ref |
 | [`continuum_regression`](continuum_regression.md) | `n4m.estimators.regression.latent.continuum_regression` | `n4m.estimators.regression.latent` | C, Py, ref |
 | [`cppls`](cppls.md) | `n4m.estimators.regression.latent.cppls` | `n4m.estimators.regression.latent` | C, Py |
+| [`dynamic_pls`](models_pls_dynamic_pls.md) | `n4m.estimators.regression.latent.dynamic_pls` | `n4m.estimators.regression.latent` | Py, ref |
 | [`ecr`](ecr.md) | `n4m.estimators.regression.latent.ecr` | `n4m.estimators.regression.latent` | C, Py, ref |
 | [`missing_aware_nipals`](missing_aware_nipals.md) | `n4m.estimators.regression.latent.missing_aware_nipals` | `n4m.estimators.regression.latent` | C, ref |
 | [`opls`](opls.md) | `n4m.estimators.regression.latent.opls` | `n4m.estimators.regression.latent` | C, ref |

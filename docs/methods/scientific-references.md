@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **276**
+- Curated records: **277**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -20,14 +20,14 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b`
 - `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `9733b8c7588d74243e3b75424e3d3da4e027455b08780c105c7e70cab30928c4`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1`
-- `docs/_extras/method_articles/models.yaml` — SHA-256 `c4080454415ae6975e1439b92ef812c17b35d33bfc6d019841aab4581c62e8c3`
+- `docs/_extras/method_articles/models.yaml` — SHA-256 `9a4c92ad64eec8b63b4f5d7bd6b36bcfe304f2a61d1e162f79b5b5e1b95de40f`
 - `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `27a7ecdf6c29a75d38beb12ad94fccf6f3dd49b9fc0b746568bb3e961e82fcca`
 - `docs/_extras/method_articles/selection.yaml` — SHA-256 `340502e415dc9f3f12ab51f90e3731766007f5a16ed87b0cd47153123c56934c`
 - `docs/_extras/methods_bibliography.py` — SHA-256 `84ce7cb17e85e1090f6eddb2342972277baa4d6fb75a7a7ec074fc422509b763`
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `007b95d8b1b60ff9c6ab6ade3cac96b242b94f3c72f04e49af24e47d88499eec`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `d2c46e19082c1b857e72b923c50596d1b5090db00e9a4dafa79136e43e03e27e`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `0b2ac1f6c0e427ba2745f4182f437f73ec9eb3bf8acc3cc23ac2f2099bcccb84`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `2babd5e5daf96028d755a67037f36bf199c905aaf2ce6e41239165fbb684ae7c`
 
 ## References by documentation page
 
@@ -924,6 +924,12 @@ No canonical paper defines this n4m moment-stack product route; its implementati
 Implementation-specific compact architecture; no single canonical paper is asserted. Its components follow standard references: LeCun, Bottou, Bengio & Haffner (1998), *Gradient-based learning applied to document recognition*, Proceedings of the IEEE 86, 2278-2324, https://doi.org/10.1109/5.726791 (convolution and backpropagation); Kingma & Ba (2015), *Adam: a method for stochastic optimization*, https://arxiv.org/abs/1412.6980; Loshchilov & Hutter (2019), *Decoupled weight decay regularization*, https://arxiv.org/abs/1711.05101. No deep-learning framework parity is claimed.
 
 **Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/neural/multibranch_network.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/estimator/neural_adapters.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/catalog/methods/models.neural.multibranch_regressor.yaml; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_multibranch_regressor.cpp
+
+### [`models_pls_dynamic_pls`](models_pls_dynamic_pls.md) — Dynamic-inner partial least squares
+
+Dong and Qin (2015). Dynamic-Inner Partial Least Squares for Dynamic Data Modeling. [Table 1](https://skoge.folk.ntnu.no/prost/proceedings/adchem2015/media/papers/0234.pdf).
+
+**Provenance:** https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/model.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h
 
 ### [`models_pls_kernel_rosipal_trejo`](models_pls_kernel_rosipal_trejo.md) — Rosipal–Trejo kernel PLS
 

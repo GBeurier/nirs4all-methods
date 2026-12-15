@@ -31,6 +31,19 @@ def _entry(
 
 
 SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
+    "models_pls_dynamic_pls": _entry(
+        "Dynamic-inner partial least squares",
+        "Dong and Qin (2015). Dynamic-Inner Partial Least Squares for Dynamic Data Modeling. "
+        "[Table 1](https://skoge.folk.ntnu.no/prost/proceedings/adchem2015/media/papers/0234.pdf).",
+        "Learn one predictor direction and lag weights jointly, then regress each response score "
+        "on the current and preceding predictor scores. Deflate the aligned response rows only.",
+        "Use for equally spaced time series with delayed effects. Preserve chronological order.",
+        "One independent sequence per input block. The first lags query observations supply history "
+        "and have no prediction. No past responses are used as predictors.",
+        "The compact SVD solves the inner regression. The procedure returns coefficients in "
+        "current-to-past order, an intercept, held-out predictions and zero-based row indices.",
+        _REPO + "cpp/src/core/model.cpp; " + _REPO + "cpp/include/n4m/estimator.h",
+    ),
     "models_classification_pls_da": _entry(
         "Partial least squares discriminant analysis",
         "Barker, M. and Rayens, W. (2003). Partial least squares for discrimination. "

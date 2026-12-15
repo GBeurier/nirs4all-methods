@@ -2,6 +2,7 @@
 
 #include "core/common/column_stats.hpp"
 #include "core/model.hpp"
+#include "core/dynamic_pls.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -6353,6 +6354,161 @@ bool canonical_regression_routing(n4m_algorithm_t algorithm,
         default:
             return false;
     }
+}
+
+// Dong and Qin, Dynamic-Inner Partial Least Squares (2015), Table 1.
+// Each block is a separate ordered series. Never pad a prediction using
+// future observations or carry a score across the train / query boundary.
+n4m_status_t dynamic_pls(Context& ctx, const n4m_matrix_view_t& X,
+                         const n4m_matrix_view_t& Y, const n4m_matrix_view_t& query,
+                         std::int64_t rank, std::int64_t lags, bool scale,
+                         double tol, std::int64_t limit, MethodResult& out) {
+    if (X.rows != Y.rows || X.cols != query.cols || lags < 0 ||
+        lags >= query.rows || lags >= X.rows || X.rows - lags <= lags ||
+        rank < 1 || rank >= X.rows || rank > X.cols || !(tol > 0.0)) {
+        ctx.set_error("dynamic PLS needs aligned rows, n > 2*lags, query rows > lags, "
+                      "positive tolerance and rank <= min(n-1,p)");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    const auto n = static_cast<std::size_t>(X.rows);
+    const auto p = static_cast<std::size_t>(X.cols);
+    const auto q = static_cast<std::size_t>(Y.cols);
+    const auto s = static_cast<std::size_t>(lags);
+    const auto m = n - s, d = s + 1;
+    const auto count = static_cast<std::size_t>(query.rows - lags);
+    using Vec = std::vector<double>;
+    Vec raw, x, y, z, mx, my, sx, sy;
+    auto st = copy_matrix_checked(ctx, X, "X", raw);
+    if (st != N4M_OK) return st;
+    center_scale_in_place(raw, n, p, true, scale, mx, sx, x);
+    st = copy_matrix_checked(ctx, Y, "Y", raw);
+    if (st != N4M_OK) return st;
+    center_scale_in_place(raw, n, q, true, scale, my, sy, y);
+    st = copy_matrix_checked(ctx, query, "target_domain", z);
+    if (st != N4M_OK) return st;
+    const auto normalize = [](Vec& v) {
+        const double norm = std::sqrt(squared_norm(v));
+        if (!(norm > 0.0) || !std::isfinite(norm)) return false;
+        for (auto& value : v) value /= norm;
+        return true;
+    };
+    Vec coefficients(d * p * q), rotations, loadings;
+    for (std::int64_t h = 0; h < rank; ++h) {
+        Vec beta(d), next(d), u(m), w(p), c(q), t(n);
+        beta[0] = 1.0;
+        // Initialize from the highest-energy response column, including
+        // after a previous component exhausted a univariate direction.
+        double best = 0.0;
+        for (std::size_t j = 0; j < q; ++j) {
+            double ss = 0.0;
+            for (std::size_t i = s; i < n; ++i) ss += y[i*q+j] * y[i*q+j];
+            if (ss > best) {
+                best = ss;
+                for (std::size_t i = 0; i < m; ++i) u[i] = y[(i+s)*q+j];
+            }
+        }
+        bool converged = false;
+        for (std::int64_t iteration = 0; iteration < limit; ++iteration) {
+            std::fill(w.begin(), w.end(), 0.0);
+            for (std::size_t i = 0; i < m; ++i)
+                for (std::size_t lag = 0; lag < d; ++lag)
+                    for (std::size_t j = 0; j < p; ++j)
+                        w[j] += beta[lag] * u[i] * x[(i+s-lag)*p+j];
+            if (!normalize(w)) {
+                ctx.set_error("dynamic PLS has no resolved predictor direction");
+                return N4M_ERR_NUMERICAL_FAILURE;
+            }
+            matrix_vector_product(x, n, p, w, t);
+            std::fill(c.begin(), c.end(), 0.0);
+            for (std::size_t i = 0; i < m; ++i) {
+                double predicted = 0.0;
+                for (std::size_t lag = 0; lag < d; ++lag)
+                    predicted += beta[lag] * t[i+s-lag];
+                for (std::size_t j = 0; j < q; ++j) c[j] += predicted * y[(i+s)*q+j];
+            }
+            if (!normalize(c)) return N4M_ERR_NUMERICAL_FAILURE;
+            double change = 0.0;
+            std::fill(next.begin(), next.end(), 0.0);
+            for (std::size_t i = 0; i < m; ++i) {
+                double score = 0.0;
+                for (std::size_t j = 0; j < q; ++j) score += y[(i+s)*q+j] * c[j];
+                change = std::max(change, std::abs(u[i] - score));
+                u[i] = score;
+                for (std::size_t lag = 0; lag < d; ++lag) next[lag] += t[i+s-lag] * score;
+            }
+            if (!normalize(next)) return N4M_ERR_NUMERICAL_FAILURE;
+            for (std::size_t lag = 0; lag < d; ++lag)
+                change = std::max(change, std::abs(beta[lag] - next[lag]));
+            beta.swap(next);
+            if (change <= tol) {
+                converged = true;
+                break;
+            }
+        }
+        if (!converged) {
+            ctx.set_error("dynamic PLS outer iteration did not converge");
+            return N4M_ERR_CONVERGENCE_FAILED;
+        }
+
+        // Least squares on the lagged score matrix via its compact SVD.
+        Vec lagged(m*d), left(m*d), singular(d), vt(d*d), alpha(d);
+        for (std::size_t i = 0; i < m; ++i)
+            for (std::size_t lag = 0; lag < d; ++lag) lagged[i*d+lag] = t[i+s-lag];
+        st = n4m_svd_compact(lagged.data(), X.rows-lags, lags+1, left.data(),
+                             singular.data(), vt.data());
+        if (st != N4M_OK) return st;
+        const double cutoff = 16.0 * std::numeric_limits<double>::epsilon() *
+                              static_cast<double>(m) * singular.front();
+        for (std::size_t k = 0; k < d; ++k) {
+            if (!(singular[k] > cutoff)) break;
+            double projection = 0.0;
+            for (std::size_t i = 0; i < m; ++i) projection += left[i*d+k] * u[i];
+            for (std::size_t lag = 0; lag < d; ++lag)
+                alpha[lag] += vt[k*d+lag] * (projection / singular[k]);
+        }
+        Vec rotation = w, loading(p);
+        for (std::size_t k = 0; k < rotations.size(); k += p) {
+            double value = 0.0;
+            for (std::size_t j = 0; j < p; ++j) value += loadings[k+j] * w[j];
+            for (std::size_t j = 0; j < p; ++j) rotation[j] -= rotations[k+j] * value;
+        }
+        const double tt = squared_norm(t);
+        if (!(tt > 0)) return N4M_ERR_NUMERICAL_FAILURE;
+        for (std::size_t j = 0; j < p; ++j) {
+            for (std::size_t i = 0; i < n; ++i) loading[j] += t[i] * x[i*p+j];
+            loading[j] /= tt;
+            for (std::size_t i = 0; i < n; ++i) x[i*p+j] -= t[i] * loading[j];
+            for (std::size_t lag = 0; lag < d; ++lag)
+                for (std::size_t k = 0; k < q; ++k)
+                    coefficients[(lag*p+j)*q+k] += rotation[j] * alpha[lag] * c[k] * sy[k] / sx[j];
+        }
+        rotations.insert(rotations.end(), rotation.begin(), rotation.end());
+        loadings.insert(loadings.end(), loading.begin(), loading.end());
+        for (std::size_t i = s; i < n; ++i) {
+            double fitted = 0.0;
+            for (std::size_t lag = 0; lag < d; ++lag) fitted += alpha[lag] * t[i-lag];
+            for (std::size_t j = 0; j < q; ++j) y[i*q+j] -= fitted * c[j];
+        }
+    }
+    Vec intercept = my, predictions(count*q);
+    std::vector<std::int64_t> rows(count);
+    for (std::size_t j = 0; j < d*p; ++j)
+        for (std::size_t k = 0; k < q; ++k) intercept[k] -= mx[j%p] * coefficients[j*q+k];
+    for (std::size_t i = 0; i < count; ++i) {
+        rows[i] = static_cast<std::int64_t>(i+s);
+        for (std::size_t k = 0; k < q; ++k) {
+            double value = intercept[k];
+            for (std::size_t lag = 0; lag < d; ++lag)
+                for (std::size_t j = 0; j < p; ++j)
+                    value += z[(i+s-lag)*p+j] * coefficients[(lag*p+j)*q+k];
+            predictions[i*q+k] = value;
+        }
+    }
+    out.set_double_matrix("coefficients", std::move(coefficients), (lags+1)*X.cols, Y.cols);
+    out.set_double_matrix("intercept", std::move(intercept), 1, Y.cols);
+    out.set_double_matrix("predictions", std::move(predictions), query.rows-lags, Y.cols);
+    out.set_int64_vector("row_indices", std::move(rows));
+    return N4M_OK;
 }
 
 n4m_status_t fit_model(Context& ctx,

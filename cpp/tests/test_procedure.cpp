@@ -1118,6 +1118,26 @@ const std::map<std::string, Direct>& generic_checks() {
              CHECK(std::abs(alphas[49] - expected * 1e6) <= expected * 1e-7);
              for (int64_t i = 1; i < cols; ++i) CHECK(alphas[i - 1] < alphas[i]);
          }},
+        {"models.pls.dynamic_pls",
+         [](n4m_context_t*, const n4m_params_t*, const n4m_fit_inputs_v1_t& in,
+            const n4m_method_result_t* r) {
+             const double *pred = nullptr, *coef = nullptr, *offset = nullptr;
+             int64_t n = 0, q = 0, a = 0, b = 0;
+             CHECK(n4m_method_result_get_double_matrix(r, "predictions", &pred, &n, &q) == N4M_OK);
+             CHECK(n == in.X_target->rows - 1 && q == in.Y->cols);
+             CHECK(n4m_method_result_get_double_matrix(r, "coefficients", &coef, &a, &b) == N4M_OK);
+             CHECK(a == 2 * in.X->cols && b == q);
+             CHECK(n4m_method_result_get_double_matrix(r, "intercept", &offset, &a, &b) == N4M_OK);
+             const auto* z = static_cast<const double*>(in.X_target->data);
+             for (int64_t i = 0; i < n; ++i) {
+                 double value = offset[0];
+                 for (int64_t lag = 0; lag <= 1; ++lag)
+                     for (int64_t j = 0; j < in.X->cols; ++j)
+                         value += z[(i + 1 - lag) * in.X_target->row_stride + j * in.X_target->col_stride]
+                                  * coef[(lag * in.X->cols + j) * q];
+                 CHECK(std::abs(value - pred[i * q]) < 1e-12);
+             }
+         }},
         {"utilities.transfer_metrics",
          [](n4m_context_t*, const n4m_params_t* p, const n4m_fit_inputs_v1_t& in,
             const n4m_method_result_t* r) {

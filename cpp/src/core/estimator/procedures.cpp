@@ -10,6 +10,7 @@
 
 #include "core/augmentation/splines/spline_smoothing.h"
 #include "core/utilities/q_residuals.h"
+#include "core/dynamic_pls.hpp"
 #include "core/preprocessing/resampling/axis_unit_conversion.hpp"
 #include <algorithm>
 #include <cmath>
@@ -1312,6 +1313,17 @@ n4m_status_t run_linear_stack_compress(n4m_context_t* ctx, const Params& params,
     auto result = std::make_unique<n4m_method_result_s>();
     result->set_double_matrix("coefficients", std::move(coefficients), in.X->rows, q);
     result->set_double_matrix("intercept", std::move(intercept), 1, q);
+    return finish(std::move(result), out);
+}
+
+n4m_status_t run_dynamic_pls(n4m_context_t* ctx, const Params& params, const FitInputs& in,
+                             n4m_method_result_t** out) {
+    auto result = std::make_unique<n4m_method_result_s>();
+    const auto st = core::dynamic_pls(*ctx, *in.X, *in.Y, *in.X_target,
+                                      params.get_int("n_components"), params.get_int("lags"),
+                                      params.get_bool("scale"), params.get_double("tol"),
+                                      params.get_int("max_iter"), *result);
+    if (st != N4M_OK) return st;
     return finish(std::move(result), out);
 }
 
