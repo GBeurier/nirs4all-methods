@@ -15,15 +15,16 @@ from benchmarks.cross_binding.qualify_registry_selectors import (
     EDGE,
     INTERVAL_SELECTOR_METHOD,
     PLS_PIN,
+    PLS_VAR_SEL_PIN,
     PROFILE,
     Case,
     cases,
     native_symbols,
+    reference_model,
     source_hashes,
 )
 from benchmarks.cross_binding.registry_release_evidence import binary_digest
 from benchmarks.cross_binding.replay_evidence import read_output, replay
-from benchmarks.parity_timing.registry import get_method
 
 
 def replay_case(
@@ -53,8 +54,7 @@ def replay_case(
 
     operands = row["operands"]
     native, reference = operands["native_c_abi"], operands["reference"]
-    spec = get_method(case.registry_method)
-    model = spec.r_reference(**case.reference_parameters)
+    model = reference_model(case)
     if (
         set(operands) != {"native_c_abi", "reference"}
         or native["language"] != "C++"
@@ -69,7 +69,8 @@ def replay_case(
         or reference["kind"] != "external"
         or reference["status"] != "measured"
         or reference["implementation"] != type(model).__name__
-        or reference["library"] != "pls"
+        or reference["library"] != ("plsVarSel" if case.extra_reference else "pls")
+        or (case.extra_reference and reference["versions"].get("plsVarSel") != PLS_VAR_SEL_PIN)
         or reference["versions"]["pls"] != PLS_PIN
         or not reference["versions"].get("R")
     ):

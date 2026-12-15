@@ -21,6 +21,7 @@ from benchmarks.parity_timing import registry
 ARTIFACT = "registry-selector-evidence-v1.json"
 PROFILE = "direct-c-abi-registry-selection-v1"
 PLS_PIN = "2.8-5"
+PLS_VAR_SEL_PIN = "0.10.0"
 INTERVAL_SELECTOR_METHOD = "selection.interval_select"
 SYMBOLS = ["n4m_estimator_fit", "n4m_estimator_selected_indices"]
 INTERVAL_SYMBOLS = [
@@ -183,6 +184,27 @@ def source_hashes() -> dict:
     }
 
 
+# These masks are independent profile controls, not blanket claims of
+# published-method equivalence in the timing registry.
+def reference_model(case: Case):
+    factories = {
+        None: {
+            "interval_select": registry._FixedWindowPlsReference,
+            "variable_select_coef": registry._PlsCoefRankReference,
+            "variable_select_sr": registry._SelectivityRatioPlsReference,
+            "variable_select_vip": registry._VipKernelRankReference,
+            "wvc_select": registry._WvcScoresPlsReference,
+        },
+        "plsvarsel": {
+            "variable_select_coef": registry._PlsRcRankReference,
+            "variable_select_sr": registry._PlsSrRankReference,
+            "variable_select_vip": registry._PlsVipRankReference,
+        },
+    }
+    factory = factories[case.extra_reference][case.registry_method]
+    return factory(**case.reference_parameters)
+
+
 def run_case(
     case: Case,
     out: Path,
@@ -193,17 +215,7 @@ def run_case(
     portable_sha: str,
     ref_versions: dict,
 ) -> dict:
-    spec = registry.get_method(case.registry_method)
-    factory = (
-        dict(spec.extra_references)[case.extra_reference]
-        if case.extra_reference
-        else spec.r_reference
-    )
-    model = factory(**case.reference_parameters)
-    if model is None:
-        raise RuntimeError(
-            f"{case.extra_reference} is not installed in the R environment"
-        )
+    model = reference_model(case)
     scenario = {
         "id": case.id,
         "seed": case.seed,
@@ -229,7 +241,7 @@ def run_case(
         "implementation": type(model).__name__,
         "library": "plsVarSel" if case.extra_reference else "pls",
         "versions": (
-            {**ref_versions, "plsVarSel": registry.R_PACKAGE_VERSIONS.get("plsVarSel")}
+            {**ref_versions, "plsVarSel": registry.R_PACKAGE_VERSIONS.get("plsvarsel")}
             if case.extra_reference
             else ref_versions
         ),
@@ -315,6 +327,8 @@ def main() -> int:
         parser.error("The loaded build must identify the checkout revision")
     if registry.R_PACKAGE_VERSIONS.get("pls") != PLS_PIN:
         parser.error(f"The R reference environment requires pls {PLS_PIN}")
+    if registry.R_PACKAGE_VERSIONS.get("plsvarsel") != PLS_VAR_SEL_PIN:
+        parser.error(f"The R reference environment requires plsVarSel {PLS_VAR_SEL_PIN}")
     r_version = subprocess.check_output(
         [registry.RSCRIPT, "--vanilla", "-e", "cat(as.character(getRversion()))"],
         text=True,
