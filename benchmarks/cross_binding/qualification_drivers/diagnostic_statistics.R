@@ -81,7 +81,8 @@ large <- 2 ^ scores$scaled_forecast_exponent
 scaled <- regression_scores(c(0, 2 ^ scores$scaled_y_exponent), c(large, large))
 stopifnot(max_error <= 1e-14,
           all(scaled[c("r2_significand", "r2_exponent")] == scores$scaled_r2),
-          is.nan(regression_scores(c(1, 1), c(2, 2))[["r2_significand"]]))
+          regression_scores(c(1, 1), c(2, 2))[["r2_significand"]] == 0,
+          regression_scores(c(1, 1), c(1, 1))[["r2_significand"]] == 1)
 cat(sprintf("N4M_DIAGNOSTIC_DELTA diagnostics.regression_scores %.17g\n", max_error))
 cat("N4M_DIAGNOSTIC_PASS diagnostics.regression_scores\n")
 

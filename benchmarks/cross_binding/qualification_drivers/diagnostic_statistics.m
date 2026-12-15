@@ -73,7 +73,9 @@ scaled = n4m.regression_scores([0, 2 ^ scores.scaled_y_exponent], [large, large]
 assert(max_error <= 1e-14);
 assert(isequal([scaled.r2_significand; scaled.r2_exponent], scores.scaled_r2(:)));
 constant = n4m.regression_scores([1, 1], [2, 2]);
-assert(isnan(constant.r2_significand));
+assert(constant.r2_significand == 0);
+perfect = n4m.regression_scores([1, 1], [1, 1]);
+assert(perfect.r2_significand == 1);
 fprintf('N4M_DIAGNOSTIC_DELTA diagnostics.regression_scores %.17g\n', max_error);
 fprintf('N4M_DIAGNOSTIC_PASS diagnostics.regression_scores\n');
 
