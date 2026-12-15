@@ -1120,14 +1120,15 @@ void run_utility(const std::string& method, Matrix& train, Matrix& targets, Matr
                  std::size_t parameter_count) {
     const auto started = std::chrono::steady_clock::now();
     if (method == "utilities.transfer_metrics") {
-        if (parameter_count != 3) throw Unsupported("Expected transfer metric parameters");
+        if (parameter_count != 4) throw Unsupported("Expected transfer metric parameters");
         const auto components = read_named<int32_t>("n_components");
         const auto neighbors = read_named<int32_t>("k_neighbors");
         const auto seed = read_named<uint64_t>("seed");
-        n4m_transfer_metrics_t metrics{};
-        check(operator_clock.call(n4m_domain_adaptation_transfer_metrics_compute, train.view(), target_domain.view(),
-                                                             components, neighbors, seed, &metrics),
-              "n4m_domain_adaptation_transfer_metrics_compute");
+        const auto paired = read_named<int32_t>("paired");
+        n4m_transfer_metrics_v2_t metrics{};
+        check(operator_clock.call(n4m_domain_adaptation_transfer_metrics_compute_v2, train.view(), target_domain.view(),
+                                  components, neighbors, seed, paired, &metrics),
+              "n4m_domain_adaptation_transfer_metrics_compute_v2");
         write_result({1, 7, {metrics.grassmann_distance, metrics.evr_source, metrics.evr_target,
                              metrics.cka_similarity, metrics.rv_coefficient, metrics.trustworthiness,
                              metrics.procrustes_disparity}}, started);

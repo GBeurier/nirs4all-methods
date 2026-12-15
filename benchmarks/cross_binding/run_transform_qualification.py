@@ -100,6 +100,8 @@ from scipy.interpolate import interp1d, make_interp_spline
 from scipy.linalg import lstsq
 from scipy.ndimage import convolve1d, gaussian_filter1d, grey_opening, uniform_filter1d
 from scipy.signal import correlate, detrend, savgol_filter
+
+from benchmarks.cross_binding.wrapped_reference import icoshift_reference
 from scipy.stats import entropy, median_abs_deviation
 from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.cross_decomposition import PLSRegression
@@ -716,21 +718,6 @@ def align_reference(X, *, reference, max_shift, interval_size=None, axis, tie_br
             )
         )
     return np.hstack(bands)
-
-
-def icoshift_reference(X, *, reference, max_shift, interval_size, axis):
-    """icoshift 3.0 interval step: zero-padded raw cross-product, first maximum, previous-point filling."""
-    width = X.shape[axis]
-    reference = np.asarray(reference)
-    out = np.empty_like(X, dtype=np.float64)
-    for start in range(0, width, interval_size):
-        stop = min(start + interval_size, width)
-        target, size = reference[start:stop], stop - start
-        for i, row in enumerate(X[:, start:stop]):
-            full = correlate(row, target, mode="full", method="direct")
-            shift = int(np.argmax(full[size - 1 - max_shift : size + max_shift])) - max_shift
-            out[i, start:stop] = row[np.clip(np.arange(size) + shift, 0, size - 1)]
-    return out
 
 
 def gate_reference(X, *, gating_mode, axis):

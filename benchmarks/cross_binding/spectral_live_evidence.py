@@ -35,13 +35,13 @@ from benchmarks.cross_binding.reference_identity_worker import (
 )
 from benchmarks.cross_binding.replay_evidence import replay
 from benchmarks.cross_binding.validation_limits import BEADS_INPUT_SHA256
-from benchmarks.cross_binding.wrapped_reference import epo_projection
+from benchmarks.cross_binding.wrapped_reference import epo_projection, icoshift_reference
 
 SPLINE_SMOOTHING = "augmentation.splines.spline_smoothing"
 SPLINE_REFERENCE_PACKAGES = {"numpy": "1.26.4", "scipy": "1.11.4"}
 FITTED_LOG_REFERENCE = "numpy.log (fitted offset)"
 LOCAL_CENTERING_REFERENCE = "numpy.mean of paired calibration differences"
-EXTERNAL_PARAMETER_REFERENCE = "sklearn.linear_model.LinearRegression"
+EXTERNAL_PARAMETER_REFERENCE = "NumPy SVD projector of the sklearn LinearRegression direction"
 POSITIONAL_CROP_REFERENCE = "numpy.ndarray.__getitem__"
 SPECTRAL_QUALITY_REFERENCE = "NumPy nanvar, nanmin, nanmax and boolean reductions"
 SPECTRAL_QUALITY_OPTIONS = {"max_nan_ratio", "max_zero_ratio", "min_variance", "min_value", "max_value"}
@@ -237,12 +237,16 @@ def baseline_cases(x, profile: str):
         "baseline::baseline.rollingBall",
         ("baseline",),
         partial(baseline_rolling_ball, x, **rolling_ball_params),
-        rolling_ball_params,
+        {**rolling_ball_params, "preset": "liland_2010"},
         atol=1e-12,
         language="R",
     )
     # pybaselines airPLS has no edge weights: compare on the paper-rule option of the native.
-    native_extras = {"airpls": {"edge_fraction": 0.0, "edge_weight": 0.0}}
+    native_extras = {
+        "airpls": {"edge_fraction": 0.0, "edge_weight": 0.0},
+        "modpoly": {"reference_spectrum": "previous", "stop_rule": "baseline_change"},
+        "imodpoly": {"mask_initial_peaks": False, "deviation_points": "all", "tol": 1e-3},
+    }
     for method, (params, extras) in settings.items():
         ref_params = {
             "poly_order" if k == "polyorder" else k: v for k, v in params.items()
@@ -441,7 +445,7 @@ def fitted_preprocessing_cases(x):
             "preprocessing.orthogonalization.epo",
             f"regression-projection-centered-{centered}",
             shifted,
-            "NumPy SVD projector of the sklearn LinearRegression direction",
+            EXTERNAL_PARAMETER_REFERENCE,
             ("numpy", "scikit-learn"),
             epo_regression_projection,
             {"scale": centered},
@@ -449,17 +453,13 @@ def fitted_preprocessing_cases(x):
             target=condition,
         )
 
-        def epo(centered=centered):
-            coefficients, center = fit_external_parameter(shifted, condition, centered)
-            return eval_shifted - np.outer(eval_condition - center, coefficients)
-
         yield Case(
             "preprocessing.orthogonalization.epo",
             f"external-parameter-centered-{centered}",
             shifted,
             EXTERNAL_PARAMETER_REFERENCE,
-            ("scikit-learn",),
-            epo,
+            ("numpy", "scikit-learn"),
+            epo_regression_projection,
             {"scale": centered},
             evaluation=eval_shifted,
             target=condition,
@@ -1624,7 +1624,7 @@ def derivative_cases(x):
             "scipy.ndimage.uniform_filter1d + scipy.ndimage.convolve1d",
             ("numpy", "scipy"),
             lambda params=params: segment_gap(**params),
-            params,
+            {**params, "formulation": "smooth_then_difference"},
         )
 
     for window, degree, order, delta, mode in (
@@ -2178,7 +2178,9 @@ def scatter_cases(x, rng):
             np.arange(1, 5), (0.2 / wavelengths[-1]) ** np.arange(1, degree + 1)
         )
         query = coefficients * center + drift_weights @ drift.T + 0.05 * evaluation
-        design = np.column_stack((center, drift))
+        # Martens and Stark include the offset in addition to the reference.
+        basis = np.polynomial.polynomial.polyvander(np.linspace(-1, 1, center.size), degree)
+        design = np.column_stack((center, basis))
         yield case(
             "emsc",
             f"degree-{degree}",
@@ -2342,17 +2344,18 @@ def alignment_cases(x):
             reference, evaluation, width
         ),
     )
+    # icoshift requires every interval, including the tail, to exceed the lag.
+    # The original one-channel tails are exercised as mandatory refusals.
+    interval = 8 if width % 7 in (1, 2) else 7
     yield case(
         "icoshift_align",
         "segment-shifts",
         reference,
         evaluation,
-        {"interval_size": 7, "max_shift": 2},
+        {"interval_size": interval, "max_shift": 2},
         "scipy.signal.correlate",
         ("numpy", "scipy"),
-        lambda reference=reference, evaluation=evaluation: correlation(
-            reference, evaluation, 7
-        ),
+        partial(icoshift_reference, evaluation, reference=reference, max_shift=2, interval_size=interval, axis=1),
     )
 
     for width in (5, 6):

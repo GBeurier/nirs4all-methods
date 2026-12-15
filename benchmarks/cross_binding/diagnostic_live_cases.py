@@ -926,7 +926,8 @@ def cases(make_case):
         distances, _ = model.kneighbors()
         if np.any(distances):
             raise ValueError("The zero-reachability fixture has nonzero neighbor distances")
-        return np.full((1, len(identical)), 4.0)
+        # The sklearn preset defines finite densities with its 1e-10 offset.
+        return np.r_[np.zeros(len(identical)), -model.negative_outlier_factor_, model.n_neighbors_][None, :]
 
     yield case(
         "local_density",
@@ -1396,17 +1397,21 @@ def cases(make_case):
             sums = np.where(observed, values, 0).sum(axis=0)
             return np.divide(sums, counts, out=np.zeros_like(sums), where=counts != 0)
 
-        x_mean = observed_means(train)
-        y_mean = observed_means(target)
+        # Complete-response PLS1. Each row's latent score solves a scalar
+        # least-squares problem using only the observed predictors.
+        keep = np.isfinite(target).all(axis=1)
+        x_mean = observed_means(train[keep])
+        y_mean = target[keep].mean(axis=0)
         centered_x = np.where(np.isfinite(train), train - x_mean, 0)
-        centered_y = np.where(np.isfinite(target), target - y_mean, 0)
-        direction = centered_x.T @ centered_y
-        scores = centered_x @ direction
-        denominator = (scores * scores).sum()
+        centered_y = target[keep] - y_mean
+        direction = centered_x[keep].T @ centered_y
+        scores = np.array([
+            np.linalg.lstsq(direction[valid], row[valid], rcond=None)[0][0]
+            for row, valid in zip(centered_x[keep], np.isfinite(train[keep]), strict=True)
+        ])
+        projected = scores @ centered_x[keep] @ direction
         coefficients = (
-            direction * (scores.T @ centered_y)[0, 0] / denominator
-            if denominator
-            else np.zeros_like(direction)
+            direction * (scores @ centered_y) / projected if projected[0] else np.zeros_like(direction)
         )
         calibration = centered_x @ coefficients + y_mean
         heldout = (
@@ -1420,7 +1425,7 @@ def cases(make_case):
         (613, 24, 5, "partially-missing"),
         (681, 13, 19, "wide-with-unobserved-column"),
         (705, 9, 7, "all-calibration-features-absent"),
-        (749, 15, 4, "all-calibration-targets-absent"),
+        (749, 15, 4, "two-observed-calibration-targets"),
     ):
         rng = np.random.default_rng(seed)
         train = rng.normal(size=(rows, columns)) * np.linspace(0.5, 2, columns) + 2.0
@@ -1434,13 +1439,13 @@ def cases(make_case):
             train[:, -1] = np.nan
         if variant == "all-calibration-features-absent":
             train[:] = np.nan
-        if variant == "all-calibration-targets-absent":
-            y[:] = np.nan
+        if variant == "two-observed-calibration-targets":
+            y[2:] = np.nan  # minimum admissible calibration, absent targets tested separately
         yield make_case(
             MISSING_NIPALS,
             variant,
             train,
-            "NumPy observed calibration means, zero fallback, independent rank-one PLS least squares",
+            "NumPy complete-response rank-one PLS with observed-entry score regression",
             ("numpy",),
             lambda train=train, y=y, query=query: missing_aware(train, y, query),
             {"n_components": 1},

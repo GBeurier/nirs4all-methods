@@ -61,7 +61,7 @@ DIAGNOSTIC_SYMBOLS = {
     "diagnostics.regression_metrics": "n4m_metrics_regression_metrics_* (eight NIRS regression metrics)",
     "utilities.ragged_summary": "n4m_procedure_run (ragged_summary)",
     "utilities.sweep": "n4m_model_selection_sweep_run",
-    "utilities.transfer_metrics": "n4m_domain_adaptation_transfer_metrics_compute",
+    "utilities.transfer_metrics": "n4m_domain_adaptation_transfer_metrics_compute_v2",
     "utilities.moments": "n4m_lowlevel_moments_compute + n4m_lowlevel_moments_subset_compute",
     "utilities.hotelling_t2": "n4m_outlier_detection_hotelling_t2",
     "utilities.q_residuals": "n4m_outlier_detection_q_residuals",

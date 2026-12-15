@@ -332,6 +332,7 @@ jobs:
 
       - name: Record family and live spectral receipts
         run: |
+          "$N4M_SPECTRAL_PYTHON" -m benchmarks.cross_binding.check_spectral_refusals
           python catalog/scripts/render_profile_crosswalk.py --output /tmp/qualification-crosswalk.json
           status=0
           python -m benchmarks.cross_binding.family_evidence \
@@ -356,6 +357,17 @@ jobs:
               raise SystemExit("Unreviewed failure in family evidence")
           PY
           fi
+
+      - name: Check out the pinned upstream OnPLS reference
+        run: |
+          # stock_latent verifies the source file digests before loading it.
+          revision=4ba52aa183eeadecd83edc4f56deb24a3d24d61e
+          source_dir="$RUNNER_TEMP/onpls"
+          git init "$source_dir"
+          git -C "$source_dir" fetch --no-tags --depth=1 https://github.com/tomlof/OnPLS.git "$revision"
+          git -C "$source_dir" checkout --detach "$revision"
+          test "$(git -C "$source_dir" rev-parse HEAD)" = "$revision"
+          echo "N4M_ONPLS_SOURCE=$source_dir" >> "$GITHUB_ENV"
 
       - name: Record scoped live native comparisons
         env:

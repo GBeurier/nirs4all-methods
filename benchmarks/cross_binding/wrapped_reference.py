@@ -36,6 +36,23 @@ KINDS = {"linear", "nearest", "cubic", "quadratic", "slinear", "zero"}
 OPTIONS = {"target_wavelengths", "method", "bounds_error", "axis_unit"}
 
 
+def icoshift_reference(X, *, reference, max_shift, interval_size, axis):
+    """icoshift 3.0 interval step: zero-padded raw cross-product, first maximum, previous-point filling."""
+    from scipy.signal import correlate
+
+    width = X.shape[axis]
+    reference = np.asarray(reference)
+    out = np.empty_like(X, dtype=np.float64)
+    for start in range(0, width, interval_size):
+        stop = min(start + interval_size, width)
+        target, size = reference[start:stop], stop - start
+        for i, row in enumerate(X[:, start:stop]):
+            full = correlate(row, target, mode="full", method="direct")
+            shift = int(np.argmax(full[size - 1 - max_shift : size + max_shift])) - max_shift
+            out[i, start:stop] = row[np.clip(np.arange(size) + shift, 0, size - 1)]
+    return out
+
+
 def epo_projection(x, calibration, differences, n_components=1, *, scale=True):
     """Apply Roger et al. (2003) EPO using the calibration difference matrix D."""
     # The right singular vectors of uncentred D are the eigenvectors of D.T @ D.
