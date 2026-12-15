@@ -741,8 +741,10 @@
             return `<div class="n4c-mode${empty}">`
                 + `<span class="n4c-mode-label">${modeIcon}${label}</span>`
                 + (!card.reference_display ? '<span class="n4c-mode-none">No published reference</span>'
-                    : largest?.flags ? `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Largest difference with the agreeing references</span> <b>${escape(largest.agreement_display ?? "—")}</b></span>`
-                        + `<small class="n4c-mode-metric">${largest.comparisons} comparison${largest.comparisons === 1 ? "" : "s"}${largest.agreement_display ? "" : " · no agreeing reference in this mode"}</small>`
+                    : largest?.flags ? (largest.agreement_display
+                            ? `<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Largest difference with the agreeing references</span> <b>${escape(largest.agreement_display)}</b></span>`
+                            : '<span class="n4c-delta is-none">No agreeing reference</span>')
+                        + `<small class="n4c-mode-metric">${largest.comparisons} comparison${largest.comparisons === 1 ? "" : "s"}</small>`
                         // A flagged reference's deviation is the package's own, never an n4m error.
                         + largest.flags.map(flag => `<small class="n4c-flag is-${escape(flag.state)}"><span aria-hidden="true">⚑</span> `
                             + `${escape(flag.name)} ${flag.state === "warning" ? "differs" : "deviates"} by ${escape(flag.display)}`

@@ -115,9 +115,10 @@
       <{{ mode_tag }} class="n4c-mode{% if score.delta_display is none %} is-empty{% endif %}"{% if score_link %} href="{{ details | e }}&amp;mode={{ key }}" data-catalog-score aria-haspopup="dialog" aria-label="{{ label }} run comparisons for {{ method.name | e }}" data-tip aria-describedby="tip-{{ key }}-{{ uid }}"{% endif %}>
         <span class="n4c-mode-label">{{ mode_icon(key) }}{{ label }}</span>
         {% set largest = (method.largest or {}).get(key) %}
-        {% if largest and largest.flags is defined %}<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Largest difference with the agreeing references</span> <b>{{ largest.agreement_display or '—' }}</b></span>
-        <small class="n4c-mode-metric">{{ largest.comparisons }} comparison{{ 's' if largest.comparisons != 1 }}{% if not largest.agreement_display %} · no agreeing reference in this mode{% endif %}</small>
-        {% for flag in largest.flags[:2] %}<small class="n4c-flag is-{{ flag.state }}"><span aria-hidden="true">⚑</span> {{ flag.name | e }} {{ 'differs' if flag.state == 'warning' else 'deviates' }} by {{ flag.display }}{% if flag.after_preset %}; {{ flag.after_preset }} with the preset{% endif %}</small>{% endfor %}
+        {% if largest and largest.flags is defined %}{% if largest.agreement_display %}<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Largest difference with the agreeing references</span> <b>{{ largest.agreement_display }}</b></span>
+        {% else %}<span class="n4c-delta is-none">No agreeing reference</span>{% endif %}
+        {% for flag in largest.flags[:2] %}<small class="n4c-flag is-{{ flag.state }}"><span aria-hidden="true">⚑</span> {{ flag.name | e }} {{ 'differs' if flag.state == 'warning' else 'deviates' }} by {{ flag.display }}{% if flag.after_preset %}; {{ flag.after_preset }} with the preset{% endif %}{% if loop.first and not largest.agreement_display %}, see ?{% endif %}</small>{% endfor %}
+        <small class="n4c-mode-metric">{{ largest.comparisons }} comparison{{ 's' if largest.comparisons != 1 }}</small>
         {% elif largest %}<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Largest difference</span> <b>{{ largest.display }}</b></span>
         <small class="n4c-mode-metric">largest of {{ largest.comparisons }} comparison{{ 's' if largest.comparisons != 1 }}</small>
         {% else %}<span class="n4c-delta"><span aria-hidden="true">Δ</span><span class="n4c-sr">Mean delta</span> <b>{{ (score.relative_display or score.delta_display or '—') | e }}</b></span>

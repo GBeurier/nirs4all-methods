@@ -507,3 +507,8 @@ a.n4m-mark:focus-visible { outline: 2px solid #0c4a5a; outline-offset: 1px; }
 .n4c-filter-rows .n4mc-cat.is-faulty { --n4mc-accent: #ad2336; }
 .rp-card .n4c-card-head { flex-wrap: wrap; row-gap: 6px; }
 .rp-card .n4c-card-head .n4c-card-title { flex: 1 1 100%; order: -1; }
+/* Card titles keep a full-width row; the status badge and "?" share the next one. */
+.n4c-card .n4c-card-head { flex-wrap: wrap; row-gap: 6px; }
+.n4c-card .n4c-card-head .n4c-card-title { flex: 1 1 100%; order: -1; }
+.n4c-card .n4c-card-verdict { display: flex; align-items: center; gap: 6px; }
+.n4c-delta.is-none { color: var(--c-muted); font: 650 12.5px/1.3 var(--c-sans); }
