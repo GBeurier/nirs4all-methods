@@ -210,6 +210,10 @@ jobs:
           sed -i 's/from dag_ml.nested_stack import/from nested_stack import/' \
             "$hosts/oracle/scripts/test_process_full_default_stack.py" \
             "$hosts/oracle/scripts/test_process_nested_stack.py"
+          # Match MomentStack's continuum head and the selected PLS role step.
+          sed -i -e '/models.regularized.continuum_regression/s/"tau": 0.5/"alpha": 0.5/' \
+            -e 's/legacy\.base_models_\[1\]\.get_diagnostics()/legacy.base_models_[1].steps[0][1]/g' \
+            "$hosts/oracle/scripts/test_process_full_moment_stack.py"
           git init "$hosts/sdk"
           git -C "$hosts/sdk" fetch --no-tags --depth=1 \
             https://github.com/GBeurier/nirs4all.git "$AOM_SDK_SHA"
