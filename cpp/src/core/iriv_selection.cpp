@@ -103,6 +103,15 @@ n4m_status_t select_by_iriv(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
             ctx.set_error("IRIV takes one response with one value per row of X");
             return N4M_ERR_SHAPE_MISMATCH;
         }
+        // A constant response leaves PLS with no direction to rank variables.
+        {
+            bool constant = true;
+            for (Index i = 1; i < Y.rows && constant; ++i) constant = Y.at(i, 0) == Y.at(0, 0);
+            if (constant) {
+                ctx.set_error("IRIV requires a response with nonzero variance");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+        }
         if (params.max_components < 1 || params.n_folds < 2 || params.n_folds > m) {
             ctx.set_error("IRIV needs max_components >= 1 and n_folds in [2, n]");
             return N4M_ERR_INVALID_ARGUMENT;

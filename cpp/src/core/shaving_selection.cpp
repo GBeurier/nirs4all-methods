@@ -104,6 +104,15 @@ n4m_status_t select_by_shaving(Context& ctx, const n4m_matrix_view_t& Xv,
             ctx.set_error("shaving needs one numeric response with as many rows as X");
             return N4M_ERR_SHAPE_MISMATCH;
         }
+        // A constant response leaves PLS with no direction to rank variables.
+        {
+            bool constant = true;
+            for (decltype(Y.rows) i = 1; i < Y.rows && constant; ++i) constant = Y.at(i, 0) == Y.at(0, 0);
+            if (constant) {
+                ctx.set_error("Shaving requires a response with nonzero variance");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+        }
         if (params.filter == kShavingSMC) {
             ctx.set_error("shaving filter sMC is not implemented; use SR, VIP, LW or RC");
             return N4M_ERR_UNSUPPORTED;

@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [1.10.0] - Unreleased
 
+CARS, IRIV, ST and Shaving refuse a constant response with InvalidArgument
+("requires a response with nonzero variance") instead of terminating the
+process. CARS also scores a run without a nonzero PLS coefficient as
+unavailable. Outputs for non-constant responses are unchanged.
+
 Measure transfer centroid and spread distances in one pooled PCA frame.
 This preserves domain offsets along retained directions. Unequal feature
 counts yield NaN for both distances. ABI 2.31.0 is unchanged.

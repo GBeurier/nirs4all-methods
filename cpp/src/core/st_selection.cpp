@@ -198,6 +198,15 @@ n4m_status_t select_by_st(Context& ctx, const n4m_matrix_view_t& Xv, const n4m_m
             ctx.set_error("X and Y must have the same number of rows");
             return N4M_ERR_SHAPE_MISMATCH;
         }
+        // A constant response leaves PLS with no direction to rank variables.
+        {
+            bool constant = true;
+            for (Index i = 1; i < Y.rows && constant; ++i) constant = Y.at(i, 0) == Y.at(0, 0);
+            if (constant) {
+                ctx.set_error("ST requires a response with nonzero variance");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+        }
         if (params.shrink.empty()) {
             ctx.set_error("shrink must hold at least one value");
             return N4M_ERR_INVALID_ARGUMENT;

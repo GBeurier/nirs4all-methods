@@ -54,6 +54,12 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
         const auto n_rows = static_cast<std::size_t>(m);
         std::vector<double> y(n_rows);
         for (Index i = 0; i < m; ++i) y[static_cast<std::size_t>(i)] = Y.at(i, 0);
+        // A constant response gives zero PLS coefficients, so CARS has no
+        // variable to weight (libPLS randsample fails on all-zero weights).
+        if (std::all_of(y.begin(), y.end(), [&](double v) { return v == y.front(); })) {
+            ctx.set_error("CARS requires a response with nonzero variance");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
         const Index A = std::min({m, p, static_cast<Index>(params.n_components)});
         const bool endpoints = params.final_ratio != 0.0 || params.initial_ratio != 1.0;
         const double end = params.final_ratio > 0.0 ? params.final_ratio : 2.0 / static_cast<double>(p);
@@ -117,6 +123,11 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
             for (Index j = 0; j < p; ++j) {
                 if (W[it][static_cast<std::size_t>(j)] != 0.0) cols.push_back(j);
             }
+            if (cols.empty()) {
+                rmsecv[it] = std::numeric_limits<double>::infinity();
+                lv[it] = 0.0;
+                continue;
+            }
             std::vector<Index> perm;
             if (params.order == 1) {
                 st = draws.permutation(ctx, "plscv row order (randperm(m))", n_rows, perm);
@@ -131,6 +142,10 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
         st = draws.finish(ctx);
         if (st != N4M_OK) return st;
         const Index best = selpls::which_min(rmsecv);
+        if (!std::isfinite(rmsecv[static_cast<std::size_t>(best)])) {
+            ctx.set_error("CARS found no run with a nonzero PLS coefficient");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
         std::vector<std::int64_t> selected;
         for (Index j = 0; j < p; ++j) {
             if (W[static_cast<std::size_t>(best)][static_cast<std::size_t>(j)] != 0.0) selected.push_back(j);

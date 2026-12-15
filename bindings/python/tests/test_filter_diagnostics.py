@@ -123,3 +123,17 @@ def test_mcuve_noise_percentile(percentile):
         result["raw_selected_indices"],
         np.flatnonzero(result["real_stability_scores"] > threshold),
     )
+
+
+def test_cars_rejects_constant_response():
+    x = np.random.default_rng(7).normal(size=(24, 8))
+    with pytest.raises(Exception, match="nonzero variance"):
+        roles.CARS(n_components=2, n_runs=4, n_folds=3, seed=0, fit_samples_ratio=0.8,
+                   n_variables_ratio_end=0.1).fit(x, np.zeros(24))
+
+
+@pytest.mark.parametrize("name", ["IRIV", "ST", "Shaving"])
+def test_pls_selectors_reject_constant_response(name):
+    x = np.random.default_rng(7).normal(size=(30, 10))
+    with pytest.raises(Exception, match="nonzero variance"):
+        getattr(roles, name)().fit(x, np.zeros(30))
