@@ -45,6 +45,8 @@ REFERENCE_PINS = {
     "r_base": {"R": EXTENDED_R_PINS["base"]},
     "diplslib": {"diPLSlib": "2.5.0", **REFERENCE_VERSIONS},
     "spls": {"spls": EXTENDED_R_PINS["spls"]},
+    "mixOmics": {"mixOmics": R_PINS["mixomics"], "R": EXTENDED_R_PINS["base"]},
+    "sgPLS": {"sgPLS": R_PINS["sgpls"], "R": EXTENDED_R_PINS["base"]},
     "libpls": {
         "libPLS": "1.95",
         "Octave": "10.3.0",
@@ -90,7 +92,7 @@ def replay_case(
         saved = read_output(directory, scenario["inputs"][name])
         # Permit the final rounding step of platform libm for generated inputs.
         if saved.shape != values.shape or not np.allclose(
-            saved, values, rtol=2e-15, atol=2e-15
+            saved, values, rtol=2e-15, atol=2e-15, equal_nan=True
         ):
             raise ValueError(f"{name} differs from the declared generator")
     operands = row["operands"]
@@ -122,8 +124,9 @@ def replay_case(
         width = case.target_domain.shape[1]
     elif case.role in {"predict_proba", "decision_function"}:
         width = len(np.unique(case.labels))
-    elif case.method == "models.multiblock.o2pls":
-        width = case.target.shape[1]
+    elif case.role == "predict" and case.target is not None and case.method != "models.heads.pls_cox":
+        # Cox takes (duration, event) per row but returns a single risk score.
+        width = case.target.shape[1] if case.target.ndim == 2 else 1
     if any(
         array.shape != (len(case.evaluate), width) or not np.isfinite(array).all()
         for array in (actual, expected)

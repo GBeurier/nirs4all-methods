@@ -125,11 +125,12 @@ def replay_case(
     else:
         shape = (len(case.inputs["X_eval"]), 1)
         reference_info = {
-            "library": "scikit-learn SimpleImputer + R pls::plsr",
-            "language": "Python/R",
+            "library": "R mixOmics::pls",
+            "language": "R",
             "versions": MISSING_VERSIONS,
-            "imputation": "training column means",
-            "solver": "centered, unscaled SIMPLS",
+            "missing_x": "NIPALS skips missing cells",
+            "missing_y": "rows with a missing response are dropped",
+            "solver": "regression mode, unscaled, tol=1e-14, max.iter=1000",
         }
 
     if (
@@ -153,13 +154,19 @@ def replay_case(
     if any(array.shape != shape or not np.isfinite(array).all() for array in (a, b)):
         raise ValueError("invalid model output shape or values")
     edge = comparison(case, "pass")
-    observed = replay(directory, row, edge)
+    # OnPLS records an elementwise budget and reports relative RMSE separately.
+    if case.method == ONPLS:
+        observed = replay(directory, row, {**edge, "metric": "elementwise_allclose"})
+        relative_error = reference_parity(a, b, case.tolerance).rmse_rel
+    else:
+        observed = replay(directory, row, edge)
+        relative_error = observed["value"]
     if (
         row["status"] != "pass"
         or row["comparisons"] != [edge]
         or observed["status"] != "pass"
         or not math.isclose(
-            observed["value"], row["rmse_rel"], rel_tol=1e-10, abs_tol=1e-15
+            relative_error, row["rmse_rel"], rel_tol=1e-10, abs_tol=1e-15
         )
         or float(np.max(np.abs(a - b))) != row["max_abs"]
     ):
