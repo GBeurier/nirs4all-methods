@@ -437,6 +437,16 @@ jobs:
             --rust-dynamic /tmp/n4m-rust-dynamic/debug/examples/qualify_predict \
             --out /tmp/qualification-evidence
 
+      - name: Install the authors' successive projections reference
+        run: |
+          archive="$RUNNER_TEMP/gui_spa.zip"
+          refs="$RUNNER_TEMP/selector-references"
+          curl -fsSL --retry 3 https://www.ele.ita.br/~kawakami/spa/gui_spa.zip -o "$archive"
+          printf '%s  %s\n' 23d40b7936022824dbdbe40ff07375d263fce3a3334049196a84d5092d16a6e8 "$archive" | sha256sum --check
+          mkdir -p "$refs/gui_spa"
+          unzip -q "$archive" spa.m projections_qr.m validation.m -d "$refs/gui_spa"
+          echo "N4M_SELECTOR_REFERENCES=$refs" >> "$GITHUB_ENV"
+
       - name: Execute the complete live registry inventory
         run: |
           python -m pytest -q benchmarks/cross_binding/tests/test_registry_reference_adapters.py::test_wide_di_pls_covariance_null_space

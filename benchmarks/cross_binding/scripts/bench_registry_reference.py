@@ -403,7 +403,7 @@ def main():
     )
     if reference.language == "R" and R_PACKAGE_VERSIONS.get("base"):
         versions["language"] = f"R {R_PACKAGE_VERSIONS['base']}"
-    elif reference.language == "matlab" and reference.library_name == "libPLS":
+    elif reference.language == "matlab" and reference.library_name in {"libPLS", "gui_spa"}:
         executable, env = _resolve_octave()
         if executable is not None:
             runtime = subprocess.check_output(

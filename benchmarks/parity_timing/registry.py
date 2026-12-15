@@ -3945,6 +3945,30 @@ class _StabilityMcuveReference(_PlsVarSelRReference):
         )
 
 
+class _GuiSpaReference(_MaskReferenceAdapter):
+    """The authors' successive projections algorithm, not sub-window permutation."""
+
+    library_name = "gui_spa"
+    language = "matlab"
+    notes = "Stock spa.m with leave-one-out validation and final elimination."
+
+    def __init__(self, m_max: int) -> None:
+        super().__init__()
+        from benchmarks.cross_binding.selector_references.spa import PINNED
+
+        self._m_max = int(m_max)
+        self.library_source_sha256 = PINNED["gui_spa/spa.m"]
+        self.library_version = f"sha256:{self.library_source_sha256}"
+
+    def _compute_indices(self, X, Y, **kwargs):
+        from benchmarks.cross_binding import qualify_selector_published as lane
+        from benchmarks.cross_binding.selector_references.spa import run_spa
+
+        params = {"validation": [0] * len(X), "m_min": 1, "m_max": self._m_max, "autoscaling": 0}
+        output = run_spa(lane, X, Y.ravel(), params, 0)
+        return np.asarray(output["result"]["selected"], dtype=np.int64)
+
+
 class _SpaPlsReference(_PlsVarSelRReference):
     notes = ("R `plsVarSel::spa_pls` — sub-window permutation analysis, a different method "
              "under the SPA acronym (known divergence).")
@@ -6667,13 +6691,11 @@ METHODS: list[MethodSpec] = [
                       "n_components": 4, "m_max": 10},
         python_reference=None,
         r_reference=None,
-        paper_only=(
-            "Qualified out of band against the authors' spa.m (gui_spa, Octave): "
-            "benchmarks/cross_binding/qualify_selector_published.py --deterministic."
+        extra_references=(
+            ("gui_spa", lambda **kw: _GuiSpaReference(kw["m_max"])),
+            ("plsvarsel", lambda **kw: _SpaPlsReference(n_components=kw["n_components"])
+             if _R_HAS.get("plsVarSel", False) else None),
         ),
-        extra_references=(("plsvarsel", (lambda **kw: _SpaPlsReference(
-            n_components=kw["n_components"])
-            if _R_HAS.get("plsVarSel", False) else None)),),
         prediction_key="mask",
         rmse_rel_tol=0.0,
     ),
@@ -7140,7 +7162,7 @@ def truth_source_metadata_for(method: MethodSpec) -> dict[str, dict]:
             "vip_spa_select", "iriv_select", "spa_select", "t2_select",
             "variable_select_coef", "variable_select_vip",
         }:
-            out[cid]["comparison"] = "exact_mask" if ref["role"] == "r" else "diagnostic"
+            out[cid]["comparison"] = "exact_mask" if ref["role"] in {"r", "gui_spa"} else "diagnostic"
         elif method.name in {"pls_lda", "pls_qda", "pls_logistic"} and ref["role"] == "sklearn":
             out[cid]["comparison"] = "diagnostic"
         elif method.name == "approximate_press" and ref["role"] == "pls_loo":

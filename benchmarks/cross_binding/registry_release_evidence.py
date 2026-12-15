@@ -122,6 +122,8 @@ def _inputs(root: Path, row: dict, case: Case | None) -> None:
 def _version_key(version: object, language: str) -> str | None:
     if not isinstance(version, str):
         return None
+    if language == "matlab" and re.fullmatch(r"sha256:[0-9a-f]{64}", version):
+        return version
     if language == "r":
         version = version.removeprefix("R ").replace("-", ".")
         return version if re.fullmatch(r"\d+(?:\.\d+)+(?:\+\d+(?:\.\d+)+)*", version) else None
@@ -158,6 +160,13 @@ def _reference_operand(operand: dict, name: str, declared: dict) -> None:
             expected = REFERENCE_VERSIONS["numpy"]
         if generic == "in-tree":
             generic = package
+    if library == "gui_spa":
+        from benchmarks.cross_binding.selector_references.spa import PINNED
+
+        source = PINNED["gui_spa/spa.m"]
+        if (language != "matlab" or expected != f"sha256:{source}" or generic != expected
+                or versions.get("reference_source_sha256") != source):
+            raise ValueError("has an unexpected SPA source digest")
     expected_key = _version_key(expected, language)
     # Any explicitly reported package fields must agree with the lock.
     actual = [generic] if not legacy or "reference_version" in versions else []

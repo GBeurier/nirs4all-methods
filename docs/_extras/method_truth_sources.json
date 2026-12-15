@@ -560,6 +560,17 @@
       }
     },
     "spa_select": {
+      "ref.matlab_gui_spa": {
+        "comparison": "exact_mask",
+        "id": "matlab_gui_spa",
+        "language": "matlab",
+        "library": "gui_spa",
+        "notes": "Stock spa.m with leave-one-out validation and final elimination.",
+        "quality": "strict",
+        "role": "gui_spa",
+        "tolerance": 0.0,
+        "version": "sha256:fd33d143035dad5f0a93334b79ea18501321617ee5600fa230f1d0b7e1bdb173"
+      },
       "ref.r_plsvarsel": {
         "comparison": "diagnostic",
         "id": "r_plsvarsel",
@@ -648,6 +659,6 @@
     "exporter": "docs/_extras/refresh_method_truth_sources.py",
     "lockfile": "benchmarks/parity_timing/truth_sources.lock.json",
     "registry": "benchmarks/parity_timing/registry.py",
-    "sha256": "a295cf9514ea78c1fdf878066ac61f31377dd1b7ca8cbd729668ce33c14e4cbe"
+    "sha256": "20e7dddc065d3e893ba4cb88eca1125ad748d1470cc79b99c7560116ea6bbf0d"
   }
 }
