@@ -99,6 +99,7 @@ from benchmarks.cross_binding.registry_prediction_evidence import (
 from benchmarks.cross_binding.registry_prediction_evidence import (
     verify as verify_registry_predictions,
 )
+from benchmarks.cross_binding.registry_qualification import ORIGINAL
 from benchmarks.cross_binding.registry_release_evidence import (
     binary_digest,
     check_cell,
@@ -715,6 +716,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
                 if data.get("profile") != "registry-fit-output-diagnostic":
                     check_errors.append(f"{filename}: unexpected registry receipt profile")
             direct = []
+            originals = []
             failed = []
             portable_digest = next(iter(portable_digests)) if len(portable_digests) == 1 else None
             for row in rows:
@@ -728,11 +730,16 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
                         raise ValueError("unrecognized catalog attribution for this registered method")
                     case = cases[(registry_method, scenario)] if filename == SYNTHETIC_ARTIFACT else None
                     references = reference_metadata.get(registry_method, {})
-                    if check_cell(directory, row, references, revision, portable_digest, category, case):
+                    measured = check_cell(directory, row, references, revision, portable_digest, category, case)
+                    check_reference_inventory(directory, row, references)
+                    if measured:
                         direct.append(scenario)
                         if row["status"] == "pass" and filename == REGISTRY_ARTIFACT:
                             qualified.add(method)
-                    check_reference_inventory(directory, row, references)
+                    elif registry_method in ORIGINAL:
+                        originals.append(scenario)
+                        if filename == REGISTRY_ARTIFACT:
+                            qualified.add(method)
                     if row["status"] == "divergence" and category not in {"original", "nonreplayable_reference"}:
                         raise ValueError("required comparison fell outside the registered tolerance")
                 except (KeyError, OSError, TypeError, ValueError) as exc:
@@ -743,6 +750,7 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
                 "status": "incomplete" if check_errors else "checked",
                 "sha256": hashlib.sha256(raw).hexdigest(),
                 "direct_reference_scenario_ids": sorted(set(direct)),
+                "original_scenario_ids": sorted(set(originals)),
                 "failed_scenario_ids": sorted(set(failed)),
             }
             if filename == SYNTHETIC_ARTIFACT:

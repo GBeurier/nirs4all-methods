@@ -163,6 +163,7 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
             artifacts[name]["status"] = "unverified"
             continue
         direct = set(check.get("direct_reference_scenario_ids", []))
+        originals = set(check.get("original_scenario_ids", []))
         failed = set(check.get("failed_scenario_ids", []))
         if name == REGISTRY:
             registry_checked = check.get("status") == "checked"
@@ -227,6 +228,8 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                         if "registry-evidence" in name
                         else None,
                         "test": row.get("test"),
+                        "original_test": (row["qualification"]["test"]
+                                          if scenario_id in originals and scenario_id not in failed else None),
                         "recorded_status": row["status"],
                         "reviewed_limit": (reviewed_limits.get(scenario_id)
                                            if name in {SPECTRAL, "family-evidence-v1.json"} and scenario_id in direct

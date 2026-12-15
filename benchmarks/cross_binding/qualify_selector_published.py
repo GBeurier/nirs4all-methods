@@ -823,8 +823,8 @@ def numeric_check(ref, nat) -> dict:
     }
 
 
-def run_case(case: Case) -> dict:
-    X, y = band_data(case.data_seed, *case.shape)
+def run_case(case: Case, *, inputs: tuple[np.ndarray, np.ndarray] | None = None) -> dict:
+    X, y = band_data(case.data_seed, *case.shape) if inputs is None else inputs
     cell = {
         "id": case.id,
         "method": case.method,

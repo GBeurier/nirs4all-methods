@@ -7,7 +7,7 @@ import numpy as np
 
 
 def run_iriv(lane, X, y, params, seed):
-    out = lane.run_octave("run_iriv", "iriv", X, y, params, seed, timeout=90)
+    out = lane.run_octave("run_iriv", "iriv", X, y, params, seed, timeout=600)
     out["result"] = {
         key: np.atleast_1d(np.asarray(value, float)).tolist()
         for key, value in out["result"].items()

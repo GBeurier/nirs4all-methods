@@ -13,7 +13,7 @@ import numpy as np
 from benchmarks.cross_binding.method_verdict import conditioning_state
 
 
-def _solve(data, components):
+def _solve(data, components, *, calibration=False):
     def norm(a):
         return np.sqrt((a * a).sum(axis=-1))
 
@@ -55,17 +55,25 @@ def _solve(data, components):
         if abs(current - previous) / abs(current) <= 0.01:
             break
         previous = current
-    return np.asarray(rotation).T @ gamma, step
+    coefficients = np.asarray(rotation).T @ gamma
+    if calibration:
+        fitted = data[:, :-1] @ coefficients
+        return fitted + np.median(data[:, -1] - fitted), step
+    return coefficients, step
 
 
-def control(x, y, components, native, reference):
-    """Apply the owner conditioning rule to all PRM coefficients together."""
+def control(x, y, components, native, reference, *, calibration=False):
+    """Apply the owner conditioning rule to the full coefficient or calibration vector."""
     data = np.column_stack((x, y))
     with localcontext() as ctx:
         answers = []
         for precision in (50, 80):
             ctx.prec = precision
-            result, count = _solve(np.vectorize(Decimal.from_float)(data), components)
+            result, count = _solve(
+                np.vectorize(Decimal.from_float)(data),
+                components,
+                calibration=calibration,
+            )
             answers.append(result.astype(float))
     if not np.array_equal(*answers):
         raise ValueError("Unresolved PRM precision")
@@ -74,7 +82,7 @@ def control(x, y, components, native, reference):
     jacobian = np.empty((truth.size, data.size))
     for i in range(data.size):
         perturbed.flat[i] += 1e-25j
-        result, steps = _solve(perturbed, components)
+        result, steps = _solve(perturbed, components, calibration=calibration)
         if steps != count:
             raise ValueError("PRM stopping step changed during differentiation")
         jacobian[:, i] = result.imag / 1e-25
@@ -85,10 +93,10 @@ def control(x, y, components, native, reference):
     backward = norm(np.linalg.lstsq(jacobian, error, rcond=None)[0]) / norm(data)
     forward = norm(error) / norm(truth)
     stock = norm(reference - truth) / norm(truth)
-    return dict(
-        kappa=kappa,
-        backward=backward,
-        native_error=forward,
-        reference_error=stock,
-        state=conditioning_state(kappa, backward, forward, stock),
-    )
+    return {
+        "kappa": kappa,
+        "backward": backward,
+        "native_error": forward,
+        "reference_error": stock,
+        "state": conditioning_state(kappa, backward, forward, stock),
+    }

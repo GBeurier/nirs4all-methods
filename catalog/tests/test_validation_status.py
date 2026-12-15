@@ -114,3 +114,15 @@ def test_native_reference_requires_a_direct_edge_to_the_independent_implementati
     row["operands"]["native_c_abi"]["status"] = "measured"
     row["operands"]["spectral_reference"]["library"] = "n4m"
     assert not direct_native_reference(row, revision)
+
+
+def test_original_is_scoped_to_the_verified_registry_routes():
+    declaration = {"evidence": {"registry_ids": ["scars_select"], "profiles": []}}
+    cell = dict(status="native_invariant", source_kind="analytic_original",
+                registry_id="scars_select", original_test="test_scars",
+                matched_profile_id=None, direct_reference=False, variants=[])
+    verdict = method_validation(declaration, [cell], accepted=True)
+    assert (verdict["category"], verdict["status"]) == ("original", "validated")
+    declaration["evidence"]["registry_ids"] = ["variable_select_coef", "variable_select_vip"]
+    cell["registry_id"] = "variable_select_coef"
+    assert method_validation(declaration, [cell], accepted=True)["status"] == "pending"

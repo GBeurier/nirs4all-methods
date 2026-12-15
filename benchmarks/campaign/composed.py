@@ -73,7 +73,7 @@ def association(y):
     )
 
 
-def permutation(x, y, seed):
+def permutation(x, y, seed, *, n_components=1, n_permutations=19, alpha=0.1):
     """Supply the public seeded permutation stream to SciPy's Monte Carlo test."""
 
     def permutations(size):
@@ -93,11 +93,11 @@ def permutation(x, y, seed):
 
     # monte_carlo_test assumes one null distribution. Give each wavelength
     # its own coefficient distribution over the same ordered response draws.
-    orders = np.vstack([np.arange(len(x)), permutations((19, len(x)))])
+    orders = np.vstack([np.arange(len(x)), permutations((n_permutations, len(x)))])
     scores = np.stack(
         [
             abs(
-                PLSRegression(n_components=1, scale=False)
+                PLSRegression(n_components=n_components, scale=False)
                 .fit(x, y[index])
                 .coef_.ravel()
             )
@@ -110,11 +110,11 @@ def permutation(x, y, seed):
             return column[1:].reshape(size)
 
         return stats.monte_carlo_test(
-            column[:1], replay, np.mean, alternative="greater", n_resamples=19
+            column[:1], replay, np.mean, alternative="greater", n_resamples=n_permutations
         ).pvalue
 
     p = np.array([test(column) for column in scores.T])
-    return dict(selected_indices=np.flatnonzero(p <= 0.1))
+    return dict(selected_indices=np.flatnonzero(p <= alpha))
 
 
 def calibration(x, y, folds, alphas):

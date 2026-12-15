@@ -128,6 +128,16 @@ def method_validation(declaration: dict, cells: list[dict], accepted: bool) -> d
     references = [row for row in cells if row["direct_reference"]]
     had_archived_reference = any(row.get("archived_reference") for row in cells)
     assertion_only = any(row.get("reference_assertion") for row in cells)
+    # A route-specific equation test does not qualify sibling operations
+    # such as VIP on the shared variable-selection catalogue entry.
+    originals = {
+        row["registry_id"] for row in cells
+        if row.get("original_test") and row["status"] == "native_invariant"
+        and row["source_kind"] == "analytic_original"
+    }
+    original = bool(originals) and originals == set(evidence.get("registry_ids", ()))
+    if category is None and original:
+        category = "original"
     if category is None and (references or had_archived_reference or assertion_only):
         category = "reproducible_reference"
 
@@ -159,7 +169,7 @@ def method_validation(declaration: dict, cells: list[dict], accepted: bool) -> d
     if classification.get("profile_id"):
         required.add(classification["profile_id"])
     if category == "original":
-        supported = any(
+        supported = original or any(
             row["matched_profile_id"] is not None
             and row["status"] in {"pass", "native_invariant"}
             and row["source_kind"]

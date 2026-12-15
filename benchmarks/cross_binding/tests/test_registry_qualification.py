@@ -1,0 +1,78 @@
+"""Registry routes must retain the actual default and both paired arms."""
+
+import numpy as np
+import pytest
+
+from benchmarks.cross_binding import registry_qualification as q
+
+
+def sample(tmp_path, method, params):
+    rng = np.random.default_rng(108)
+    x = rng.normal(size=(30, 8))
+    y = x[:, 2] - x[:, 6] + 0.1 * rng.normal(size=len(x))
+    if method == "randomization_select":
+        from benchmarks.campaign.composed import permutation
+
+        indices = permutation(x, y, 11, n_components=2, n_permutations=50, alpha=0.05)[
+            "selected_indices"
+        ]
+    else:
+        indices = [1, 2]
+    values = np.isin(np.arange(8), indices).astype(float)
+    inputs = {key: q.store_array(tmp_path, a) for key, a in {"X": x, "Y": y}.items()}
+    row = {
+        "method": method,
+        "status": "native_invariant_required",
+        "operation": "mask",
+        "catalog_id": "selection.randomization"
+        if method == "randomization_select"
+        else "selection.variable_select",
+        "scenario": {"parameters": params, "inputs": inputs, "features": 8, "rows": 30},
+        "operands": {q.NATIVE: {"output": q.store_array(tmp_path, values)}},
+    }
+    return q.qualify(tmp_path, row, q.ORIGINAL), values
+
+
+def replay(root, row, values):
+    proof = row["qualification"]
+    return q.verify(
+        root, row, values, proof["native_revision"], proof["native_library_sha256"]
+    )
+
+
+def test_primary_must_match_native_on_the_registered_draws(tmp_path):
+    row, values = sample(
+        tmp_path,
+        "randomization_select",
+        {
+            "n_components": 2,
+            "n_permutations": 50,
+            "alpha": 0.05,
+            "randomization_seed": 11,
+        },
+    )
+    assert replay(tmp_path, row, values)
+    receipt = row["qualification"]
+    receipt["reference"]["selected"] = q.store_array(tmp_path, np.arange(8))
+    with pytest.raises(ValueError, match="primary arrays|Primary comparison"):
+        replay(tmp_path, row, values)
+    del receipt["native"]["selected"]
+    with pytest.raises(ValueError, match="Incomplete primary"):
+        replay(tmp_path, row, values)
+
+
+def test_original_is_not_a_reference_and_requires_equations_and_invariants(tmp_path):
+    row, values = sample(tmp_path, "variable_select_coef", {"top_k": 2})
+    assert not replay(tmp_path, row, values)
+    with pytest.raises(ValueError, match="support size"):
+        replay(tmp_path, row, np.ones_like(values))
+    del row["qualification"]["test"]
+    with pytest.raises(ValueError, match="equation test"):
+        replay(tmp_path, row, values)
+
+
+def test_registry_route_inventory():
+    assert len(q.ROUTES) == 29
+    assert len(q.ORIGINAL) == 6
+    assert "variable_select_vip" not in q.ROUTES
+    assert not q.RECORDED.intersection(q.ORIGINAL)

@@ -8,7 +8,7 @@ from collections import Counter
 from pathlib import Path
 
 import numpy as np
-from benchmarks.cross_binding import cox_separation
+from benchmarks.cross_binding import cox_separation, registry_qualification
 
 from benchmarks.cross_binding.orchestrator import (
     DEFAULT_SEED_BASE,
@@ -357,6 +357,9 @@ def check_cell(
     values = read_output(root, native["output"])
     if not values.size or not np.isfinite(values).all():
         raise ValueError("native registry output is empty or nonfinite")
+
+    if method.name in registry_qualification.ROUTES:
+        return registry_qualification.verify(root, row, values, revision, portable_digest)
 
     status = row["status"]
     if category in {"original", "nonreplayable_reference"} and status in ORACLE_GAPS:

@@ -9,16 +9,17 @@ function run_gapls(infile, outfile)
     builtin('rand', 'state', d.seed);
     N4M_REC = {}; N4M_DEPTH = 0;
     t0 = tic;
-    report = evalc('[b, fin, sel] = gapls([d.X, d.y(:)], d.params.n_evaluations);');
+    evalc('[b, fin, sel] = gapls([d.X, d.y(:)], d.params.n_evaluations);');
     elapsed(end+1) = 1000 * toc(t0);
   end
   if timed, elapsed = elapsed(2:end); end  % the first call parses the sources
   rec = N4M_REC; N4M_REC = [];
-  % The stock function prints its chosen support after the final CV summary.
-  summary = regexp(report, 'Maximum C[.]V[^\n]*\n([ \d\n]+)$', 'tokens', 'once');
-  if isempty(summary), error('Missing support in stock gapls report'); end
+  % Use exactly the final choice in gapls.m. Octave inserts column
+  % headers into the printed support when the chosen set is wide.
+  [~, k] = max(fin(2,:));
+  selected = b(1:fin(1,k));
   res = struct('b', b(:)', 'fin', fin, 'sel', sel(:)', ...
-               'selected', sscanf(summary{1}, '%d')');
+               'selected', selected);
   fid = fopen(outfile, 'w');
   fprintf(fid, '%s', jsonencode(struct('result', res, 'calls', {rec}, 'elapsed_ms', elapsed, 'octave', version()), ...
                                 'PrettyPrint', false));

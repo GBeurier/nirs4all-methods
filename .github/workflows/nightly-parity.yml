@@ -19,7 +19,7 @@ env:
 jobs:
   full-registry-sweep:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 210
     env:
       OPENBLAS_NUM_THREADS: "1"
       OMP_NUM_THREADS: "1"
@@ -88,6 +88,7 @@ jobs:
           {
             echo "N4M_R_ENV=$REFERENCE_PREFIX"
             echo "OCTAVE_HOME=$REFERENCE_PREFIX"
+            echo "N4M_OCTAVE=$REFERENCE_PREFIX/bin/octave-cli"
             echo "OCTAVE_EXECUTABLE=$REFERENCE_PREFIX/bin/octave-cli"
           } >> "$GITHUB_ENV"
 
@@ -130,6 +131,7 @@ jobs:
           "$RUNNER_TEMP/n4m-spectral-python/bin/python" -m pip install -r parity/environments/spectral-live-python.lock
           "$RUNNER_TEMP/n4m-spectral-python/bin/python" -m pip install --no-deps -e bindings/python
           {
+            echo "N4M_AUSWAHL_PYTHON=$(command -v python)"
             echo "N4M_SCIPY_FITPACK_PYTHON=$(command -v python)"
             echo "N4M_SPECTRAL_PYTHON=$RUNNER_TEMP/n4m-spectral-python/bin/python"
             echo "N4M_HDBSCAN_REFERENCE_DIR=$RUNNER_TEMP/n4m-hdbscan-reference"
@@ -437,7 +439,7 @@ jobs:
             --rust-dynamic /tmp/n4m-rust-dynamic/debug/examples/qualify_predict \
             --out /tmp/qualification-evidence
 
-      - name: Install the authors' successive projections reference
+      - name: Install the authors' selector references
         run: |
           archive="$RUNNER_TEMP/gui_spa.zip"
           refs="$RUNNER_TEMP/selector-references"
@@ -445,6 +447,23 @@ jobs:
           printf '%s  %s\n' 23d40b7936022824dbdbe40ff07375d263fce3a3334049196a84d5092d16a6e8 "$archive" | sha256sum --check
           mkdir -p "$refs/gui_spa"
           unzip -q "$archive" spa.m projections_qr.m validation.m -d "$refs/gui_spa"
+          sudo apt-get install -y libarchive-tools
+          mkdir -p "$refs"/{genpls,vissa_S,itoolbox}
+          curl -fsSL --retry 3 https://sid.erda.dk/share_redirect/adxjtgK76l -o "$refs/leardi.zip"
+          curl -fsSL --retry 3 https://downloads.sourceforge.net/project/multivariate-analysis/VISSA/VISSA.rar -o "$refs/VISSA.rar"
+          curl -fsSL --retry 3 https://codeload.github.com/ucph-chemometrics/iToolbox/zip/6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba -o "$refs/itoolbox.zip"
+          (
+            cd "$refs"
+            sha256sum --check <<'SUMS'
+          089298d40db50718c1c77c59d0c8ba0390c65eba3d919ece26fd18c6bf0e9e77  leardi.zip
+          4a985b0e539fd9cab27c5119ecb98ade70672558f4eaba478cb4debbaf371052  VISSA.rar
+          6260f2985eee624b03d39be9c97dbf17f62125194afb9c13c3b9c0317c08177b  itoolbox.zip
+          SUMS
+            unzip -p leardi.zip genpls.zip > genpls.zip
+            unzip -q genpls.zip -d genpls
+            bsdtar -xf VISSA.rar -C vissa_S --strip-components 1 'VISSA/*.m'
+            unzip -qj itoolbox.zip '*/iToolbox/*.m' -d itoolbox
+          )
           echo "N4M_SELECTOR_REFERENCES=$refs" >> "$GITHUB_ENV"
 
       - name: Execute the complete live registry inventory
@@ -481,6 +500,8 @@ jobs:
           python -m benchmarks.cross_binding.synthetic_registry_campaign \
             --out /tmp/qualification-evidence --crosswalk /tmp/qualification-crosswalk.json \
             --runs 3 --workers 2
+      - name: Run registry primaries and Original equation tests on both grids
+        run: python -m benchmarks.cross_binding.registry_qualification --out /tmp/qualification-evidence --workers 4
       - name: Exercise dedicated APIs with optional analysis backends enabled
         env:
           CC: /usr/bin/gcc-12
@@ -541,6 +562,8 @@ jobs:
     needs: full-registry-sweep
     runs-on: ubuntu-24.04
     env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
       N4M_R_ENV_NOWARN: "1"
     steps:
       - uses: actions/checkout@v7.0.0

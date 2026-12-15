@@ -277,3 +277,24 @@ def test_scars_stability_and_fold_error_with_recorded_draws():
     draws[-1][0] = rejected
     with pytest.raises(N4MError, match="outside the sampled set"):
         method.fit(x, y, draws=draws)
+
+
+@pytest.mark.parametrize("rank", ["coefficient", "selectivity_ratio"])
+def test_variable_select_one_component(rank):
+    rng = np.random.default_rng(108)
+    x = rng.normal(size=(30, 8))
+    y = x[:, 2] - x[:, 6] + 0.1 * rng.normal(size=len(x))
+    centered = x - x.mean(axis=0)
+    target = y - y.mean()
+    w = centered.T @ target
+    t = centered @ w
+    if rank == "coefficient":
+        scores = abs(w * (t @ target) / (t @ t))
+    else:
+        fitted = np.outer(t, (t @ centered) / (t @ t))
+        scores = (fitted**2).sum(axis=0) / ((centered - fitted)**2).sum(axis=0)
+    model = roles.VariableSelect(rank_method=rank, n_components=1, top_k=3).fit(x, y)
+    np.testing.assert_allclose(model.fit_result_["scores"].ravel(), scores, rtol=0, atol=1e-12)
+    selected = np.sort(np.argsort(-scores)[:3])
+    np.testing.assert_array_equal(np.sort(model.selected_indices_), selected)
+    np.testing.assert_array_equal(model.transform(x), x[:, selected])
