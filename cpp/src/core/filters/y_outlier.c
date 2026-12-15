@@ -226,8 +226,8 @@ n4m_status_t n4m_filter_y_outlier_fit_span(
         return N4M_ERR_NULL_POINTER;
     }
 
-    state->center = NAN;
-    state->scale = NAN;
+    state->center = (double)NAN;
+    state->scale = (double)NAN;
     double lo = -HUGE_VAL;
     double hi =  HUGE_VAL;
 

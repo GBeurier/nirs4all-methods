@@ -58,6 +58,15 @@ def test_bounds(method):
     assert r["scale"] == pytest.approx(expected[method])
 
 
+def test_missing_responses_leave_location_and_scale_undefined():
+    x = np.arange(4.0)[:, None]
+    y = np.full(4, np.nan)
+    model = roles.YOutlierFilter(diagnostics=True).fit(x, y)
+    assert np.isnan(model.fit_result_["center"])
+    assert np.isnan(model.fit_result_["scale"])
+    assert not model.get_mask(x, y).any()
+
+
 def test_quality_breakdown():
     x = np.array([[0, 1, 2], [1, 1, 1], [1, np.nan, 2], [1, 2, np.inf], [-1, 3, 7]])
     m = roles.SpectralQualityFilter(
