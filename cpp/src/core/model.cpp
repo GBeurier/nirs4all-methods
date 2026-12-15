@@ -797,11 +797,14 @@ void householder_tridiag(std::vector<double>& A,
     if (p <= 1U) return N4M_OK;
     // Pad subd to length p (treat the last subdiagonal as 0).
     subd.resize(p, 0.0);
-    constexpr std::size_t kMaxIter = 30U;  // per-eigenvalue cap (NR)
+    // Clustered eigenvalues (notably the null space of a wide DI-PLS
+    // covariance difference) can need more than 30 sweeps before the
+    // first split. Share the same sweep budget across the tridiagonal.
+    const std::size_t max_iter = 30U * p;
+    std::size_t iter = 0;
     const double safe_tol = std::max(tol, 1e-15);
 
     for (std::size_t l = 0; l < p; ++l) {
-        std::size_t iter = 0;
         std::size_t m = 0;
         while (true) {
             // Find m >= l with subd[m] negligible relative to the
@@ -813,7 +816,7 @@ void householder_tridiag(std::vector<double>& A,
                 }
             }
             if (m == l) break;
-            if (iter++ >= kMaxIter) {
+            if (iter++ >= max_iter) {
                 ctx.set_errorf("%s symmetric QR failed to converge", label);
                 return N4M_ERR_CONVERGENCE_FAILED;
             }

@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [1.10.0] - 2026-12-15
 
+Wide DI-PLS fits can now converge when the covariance difference has a large
+null space. The symmetric eigensolver shares its iteration budget across
+eigenvalues without changing its convergence criterion.
+
 CARS, IRIV, ST and Shaving refuse a constant response with InvalidArgument
 ("requires a response with nonzero variance") instead of terminating the
 process. CARS also scores a run without a nonzero PLS coefficient as

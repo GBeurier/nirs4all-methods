@@ -145,3 +145,36 @@ def test_singular_wvc_registry_cell():
         )
     assert refusal.value.status_name == "numerical failure"
     assert refusal.value.last_error == "WVC threshold 0.5 zeroes every weight of component 3"
+
+
+@pytest.mark.parametrize("distribution", ["normal", "student_t", "latent_reflectance"])
+def test_wide_di_pls_covariance_null_space(distribution):
+    """Check all three seeds of the rank-deficient 32 by 96 DI-PLS sweep."""
+    import pls4all
+
+    from benchmarks.cross_binding.qualification_scenarios import generate
+    from benchmarks.cross_binding.scripts.bench_registry_common import adapted_params, benchmark_inputs
+    from benchmarks.cross_binding.synthetic_registry_campaign import DEFAULT_SEED, Case
+    from benchmarks.parity_timing._comparator import reference_parity
+    from benchmarks.parity_timing.registry import get_method
+
+    method = get_method("di_pls")
+    for seed in range(DEFAULT_SEED, DEFAULT_SEED + 3):
+        case = Case("wide", distribution).scenario(seed)
+        arrays = generate(case)
+        x = arrays["x_train"]
+        params = adapted_params(method, *x.shape, case.components, registry_cell=True)
+        y, extras = benchmark_inputs(method, x, arrays["y_train"][:, 0], params, seed)
+        oracle = method.python_reference(**params)
+        oracle.fit(x, y, **extras)
+        with pls4all.Context() as ctx, pls4all.Config() as cfg:
+            cfg.center_x = cfg.center_y = True
+            cfg.scale_x = cfg.scale_y = False
+            result = method.pls4all_fn(ctx, cfg, x, y, **params, **extras)
+            try:
+                actual = result.matrix(method.prediction_key).copy()
+            finally:
+                result.close()
+        expected = oracle.predict(x)
+        assert actual.shape == expected.shape
+        assert reference_parity(actual, expected, method.rmse_rel_tol).ok
