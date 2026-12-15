@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [1.10.0] - 2026-12-15
 
+Partial robust M-regression now deflates weighted residuals explicitly to
+retain small PLS1 directions on collinear spectra. MB-PLS adds the
+`mbanalysis_2_1_1` preset for both scaling profiles.
+
 Wide DI-PLS fits can now converge when the covariance difference has a large
 null space. The symmetric eigensolver shares its iteration budget across
 eigenvalues without changing its convergence criterion.

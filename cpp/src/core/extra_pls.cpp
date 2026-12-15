@@ -1651,107 +1651,68 @@ inline double r_median(std::vector<double> values) {
     return 0.5 * (*lower_it + upper);
 }
 
-// Univariate SIMPLS exactly mirroring chemometrics::prm's `Unisimpls`
-// inner routine (Serneels et al. 2005). Operates on a single-y working
-// matrix (`y_w` length n) already centered+weighted by the caller.
-//
-// Returns:
-//   * `coef`  = regression coefficient vector for the final component
-//     (length p), i.e. coef = R[:, :a] @ R[:, :a].T @ X.T @ y_w.
-//   * `U`     = score matrix (n × a, row-major) used downstream to
-//     compute the leverage weights and residuals.
-//
-// Variable names follow the R source for ease of cross-checking.
-void unisimpls_univariate(const std::vector<double>& X,
-                          const std::vector<double>& y_w,
-                          std::size_t n, std::size_t p, std::size_t a,
-                          std::vector<double>& coef,
-                          std::vector<double>& U) {
+// PRM has one response, so SIMPLS and PLS1 span the same ordered score
+// directions. Deflate the weighted residuals explicitly: projecting X'y
+// repeatedly loses the small directions on collinear spectra. The caller
+// rebuilds both working arrays from the calibration data after each step.
+void prm_pls1(std::vector<double>& x,
+              std::vector<double>& y,
+              std::size_t n, std::size_t p, std::size_t a,
+              std::vector<double>& coef,
+              std::vector<double>& scores,
+              std::vector<double>& gamma) {
     coef.assign(p, 0.0);
-    U.assign(n * a, 0.0);
-    if (a == 0 || p == 0 || n == 0) return;
-    // s := X^T y  (length p)
-    std::vector<double> s(p, 0.0);
-    for (std::size_t f = 0; f < p; ++f) {
-        double v = 0.0;
-        for (std::size_t r = 0; r < n; ++r) v += X[r * p + f] * y_w[r];
-        s[f] = v;
-    }
-    // Persistent X^T y for the B[:, j] cumulative formula. (`s` is
-    // deflated inside the loop; the closed form needs the original.)
-    const std::vector<double> XtY = s;
-    std::vector<double> V(p * a, 0.0);
-    std::vector<double> R(p * a, 0.0);
-    std::vector<double> tmp_u(n, 0.0);
-    std::vector<double> tmp_p(p, 0.0);
+    scores.assign(n * a, 0.0);
+    gamma.assign(a, 0.0);
+    std::vector<double> rotation(p * a), loading(p * a), w(p);
     for (std::size_t j = 0; j < a; ++j) {
-        // r := s
-        std::vector<double> r_vec = s;
-        // u := X r
-        std::fill(tmp_u.begin(), tmp_u.end(), 0.0);
+        std::fill(w.begin(), w.end(), 0.0);
+        for (std::size_t i = 0; i < n; ++i)
+            for (std::size_t f = 0; f < p; ++f)
+                w[f] += x[i * p + f] * y[i];
+        double norm2 = 0.0;
         for (std::size_t i = 0; i < n; ++i) {
-            double v = 0.0;
-            for (std::size_t f = 0; f < p; ++f) v += X[i * p + f] * r_vec[f];
-            tmp_u[i] = v;
+            double t = 0.0;
+            for (std::size_t f = 0; f < p; ++f) t += x[i * p + f] * w[f];
+            scores[i * a + j] = t;
+            norm2 += t * t;
         }
-        // u := u - U[:, :j] (U[:, :j]^T u)
+        const double norm = std::sqrt(norm2);
+        if (!(norm > 0.0)) break;
+        // Express the new score in the original weighted predictor basis:
+        // r_j = (w_j - R_previous P_previous' w_j) / ||X_residual w_j||.
+        double* r = rotation.data() + j * p;
+        std::copy(w.begin(), w.end(), r);
         for (std::size_t k = 0; k < j; ++k) {
-            double proj = 0.0;
-            for (std::size_t i = 0; i < n; ++i) proj += U[i * a + k] * tmp_u[i];
-            for (std::size_t i = 0; i < n; ++i) tmp_u[i] -= U[i * a + k] * proj;
+            double projection = 0.0;
+            for (std::size_t f = 0; f < p; ++f)
+                projection += loading[k * p + f] * w[f];
+            for (std::size_t f = 0; f < p; ++f)
+                r[f] -= rotation[k * p + f] * projection;
         }
-        double normu = 0.0;
-        for (double v : tmp_u) normu += v * v;
-        normu = std::sqrt(normu);
-        if (!(normu > 0.0)) break;
-        for (double& v : tmp_u) v /= normu;
-        for (double& v : r_vec) v /= normu;
-        // p_load := X^T u
-        std::fill(tmp_p.begin(), tmp_p.end(), 0.0);
-        for (std::size_t f = 0; f < p; ++f) {
-            double v = 0.0;
-            for (std::size_t i = 0; i < n; ++i) v += X[i * p + f] * tmp_u[i];
-            tmp_p[f] = v;
-        }
-        // v := p - V[:, :j] (V[:, :j]^T p)
-        std::vector<double> v_vec = tmp_p;
-        for (std::size_t k = 0; k < j; ++k) {
-            double proj = 0.0;
-            for (std::size_t f = 0; f < p; ++f) proj += V[f * a + k] * tmp_p[f];
-            for (std::size_t f = 0; f < p; ++f) v_vec[f] -= V[f * a + k] * proj;
-        }
-        double vnorm = 0.0;
-        for (double v : v_vec) vnorm += v * v;
-        vnorm = std::sqrt(vnorm);
-        if (!(vnorm > 0.0)) break;
-        for (double& v : v_vec) v /= vnorm;
-        // s := s - v (v^T s)
-        double vts = 0.0;
-        for (std::size_t f = 0; f < p; ++f) vts += v_vec[f] * s[f];
-        for (std::size_t f = 0; f < p; ++f) s[f] -= v_vec[f] * vts;
-        for (std::size_t i = 0; i < n; ++i) U[i * a + j] = tmp_u[i];
-        for (std::size_t f = 0; f < p; ++f) {
-            R[f * a + j] = r_vec[f];
-            V[f * a + j] = v_vec[f];
-        }
-        // B[:, j] = R[:, :j+1] R[:, :j+1]^T X^T y
-        std::vector<double> rty(j + 1, 0.0);
-        for (std::size_t k = 0; k <= j; ++k) {
-            double v = 0.0;
-            for (std::size_t f = 0; f < p; ++f) v += R[f * a + k] * XtY[f];
-            rty[k] = v;
+        for (std::size_t i = 0; i < n; ++i) {
+            double& t = scores[i * a + j];
+            t /= norm;
+            gamma[j] += t * y[i];
+            for (std::size_t f = 0; f < p; ++f)
+                loading[j * p + f] += x[i * p + f] * t;
         }
         for (std::size_t f = 0; f < p; ++f) {
-            double v = 0.0;
-            for (std::size_t k = 0; k <= j; ++k) v += R[f * a + k] * rty[k];
-            coef[f] = v;
+            r[f] /= norm;
+            coef[f] += r[f] * gamma[j];
+        }
+        for (std::size_t i = 0; i < n; ++i) {
+            const double t = scores[i * a + j];
+            y[i] -= t * gamma[j];
+            for (std::size_t f = 0; f < p; ++f)
+                x[i * p + f] -= t * loading[j * p + f];
         }
     }
 }
 
 // Partial Robust M-regression (Serneels et al. 2005, Chemom. Intell. Lab.
 // Syst. 79:55-64) matching R `chemometrics::prm(..., opt='median',
-// usesvd=FALSE)` bit-for-bit, including the R broadcast quirk in
+// usesvd=FALSE)`, including the R broadcast quirk in
 // `dt <- T - mt` (mt is recycled element-wise in column-major order
 // rather than per-column). Univariate y only.
 n4m_status_t fit_partial_robust_m(Context& ctx,
@@ -1875,13 +1836,7 @@ n4m_status_t fit_partial_robust_m(Context& ctx,
     std::int32_t loops = 1;
     while (diff > 0.01 && loops < cap_iter) {
         const double ngammaold = ngamma;
-        unisimpls_univariate(Xw, yw, n, p, a, coef, U);
-        // gamma := U^T yw
-        for (std::size_t k = 0; k < a; ++k) {
-            double s = 0.0;
-            for (std::size_t r = 0; r < n; ++r) s += U[r * a + k] * yw[r];
-            gamma[k] = s;
-        }
+        prm_pls1(Xw, yw, n, p, a, coef, U, gamma);
         // T := U / sqw[:, None]  (row-wise scaling)
         for (std::size_t r = 0; r < n; ++r) {
             const double inv_sqw = sqw[r] > 0.0 ? (1.0 / sqw[r]) : 0.0;
