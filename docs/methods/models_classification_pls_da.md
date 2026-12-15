@@ -8,7 +8,7 @@ _Namespace_: **`n4m.estimators.classification`** · _Fully-qualified_: `n4m.esti
 
 **Python (verified public re-export):** `from n4m.roles import PLSDA`
 
-**Signature:** [`PLSDA(*, n_components = 2, scale_x = True, scale_y = True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3729)
+**Signature:** [`PLSDA(*, n_components = 2, scale_x = True, scale_y = True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3768)
 
 **R (source-verified):** [`n4m_pls_da(n_components = 2L, scale_x = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 

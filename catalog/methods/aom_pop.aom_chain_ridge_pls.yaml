@@ -57,7 +57,8 @@ bindings:
     module: "n4m.model_selection.aom_search"
     class: "aom_chain_ridge_pls"
     legacy_aliases: []
-publications: []
+publications:
+  - "Beurier et al. (2026). Reframing preprocessing selection as model-internal calibration in near-infrared spectroscopy. Supplement S1.8. https://arxiv.org/abs/2605.13587"
 notes: "Native L2-augmented-design Ridge-PLS on strict/raw-base chains (core fit_aom_chain_ridge_pls), distinct from donor Ridge-on-PLS-scores SingleChainPLSRidge; not a parity port. It applies each strict-linear AOM chain sequentially (default: the compact native chain bank), selects one chain plus PLS component count and Ridge-PLS lambda by train-fold CV, fits the native ridge-augmented SIMPLS, and folds the final coefficients back to original-input input_coefficients plus intercept (affine N4MM state). It excludes SNV, MSC, EMSC, OSC, row-reference-dependent preprocessing, nonlinear lifts, kernels and dataset/source routing."
 c_surface: "none"
 estimator:
@@ -103,6 +104,67 @@ estimator:
     - name: "center_y"
       type: "bool"
       default: true
+    - name: "policy"
+      elided: true
+      type: "enum"
+      default: "grid"
+      choices: "[grid, single, hard, soft]"
+    - name: "screen_rank"
+      elided: true
+      active_when:
+        parameter: "policy"
+        values: "[single, hard, soft]"
+      type: "int"
+      default: 0
+      min: 0
+    - name: "screen_top_k"
+      elided: true
+      active_when:
+        parameter: "policy"
+        values: "[hard, soft]"
+      type: "int"
+      default: 0
+      min: 0
+    - name: "component_shrinkage_gamma"
+      elided: true
+      active_when:
+        parameter: "policy"
+        values: "[single, hard, soft]"
+      type: "double"
+      default: 0.0
+      min: 0
+    - name: "early_stop_patience"
+      elided: true
+      active_when:
+        parameter: "policy"
+        values: "[hard]"
+      type: "int"
+      default: 0
+      min: 0
+    - name: "max_mixture_size"
+      elided: true
+      active_when:
+        parameter: "policy"
+        values: "[soft]"
+      type: "int"
+      default: 0
+      min: 0
+    - name: "rho"
+      elided: true
+      active_when:
+        parameter: "policy"
+        values: "[soft]"
+      type: "double"
+      default: 0.0
+      min: 0
+    - name: "cd_iters"
+      elided: true
+      active_when:
+        parameter: "policy"
+        values: "[soft]"
+      type: "int"
+      default: 200
+      min: 1
 fq_name: "n4m.model_selection.aom_search.aom_chain_ridge_pls"
 leaf: "aom_chain_ridge_pls"
 legacy_ids:

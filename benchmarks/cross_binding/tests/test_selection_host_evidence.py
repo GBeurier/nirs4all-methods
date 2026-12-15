@@ -232,7 +232,7 @@ def test_the_role_manifest_and_the_binding_come_from_the_library_under_qualifica
     assert role["roles"] == ["selector"] and role["inputs"]["y"] == "required" and role["inputs"]["fold_ids"] == "optional"
     assert {param["name"] for param in role["params"]} == {
         "n_components", "interval_width", "interval_step", "cv", "search", "preset",
-        "component_selection", "max_steps", "full_path",
+        "component_selection", "max_steps", "full_path", "scoring", "combination_method",
     }
     assert manifest["selection.interval"]["roles"] == ["transformer"]
     from n4m.roles._base import manifest as binding_manifest

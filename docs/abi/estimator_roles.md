@@ -369,3 +369,20 @@ Manual kernel weights must be nonnegative. Trace scaling gives a unit mean
 diagonal on calibration rows. Requested `kernel_i` outputs contain training
 kernels. The score-space PLS head can scale ridge penalties relative to the
 median training score sum of squares. Each fold computes its own scale.
+
+### Adaptive linear chains
+
+`AOMChainRidgePLS` keeps the exhaustive grid by default. For one centered
+response, `policy="single"` screens once per training partition and fits
+ridge on the leading chain's PLS scores. The `hard` and `soft` policies
+screen a shortlist and combine kernel responses at each component. Their
+fitted `mixture_path` columns follow `screened_chain_ids`. All three return
+input-space coefficients, an intercept and pooled validation predictions.
+The selected candidate's validation predictions are internal selection
+evidence. Use an outer test partition for an independent evaluation.
+
+For `AOMRidgeMKLSuperblock(weight_strategy="sparse_nnls")`, each active
+operator contributes one kernel. The fit normalizes nonnegative masses
+before tuning the shared penalty. The chain screen follows
+[Beurier et al., supplement S1.8](https://arxiv.org/abs/2605.13587).
+Use explicit fold identities for a seeded partition. The SVD is deterministic.

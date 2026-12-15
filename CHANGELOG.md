@@ -18,6 +18,8 @@ wavelet enums. Existing values and the exported symbol set are unchanged.
 
 Add centered filter banks with configurable edge extension, sparse NIPALS
 weights, multiblock standardization and fold-wise R² for interval selection.
+Adaptive chain policies screen inside each training fold and support score
+shrinkage, sparse mixtures and nonnegative kernel selection.
 Linear AOM chains can expose their matrix. Ridge heads can use the one-standard-
 error rule, score penalties or weighted training kernels. The public catalog
 keeps new methods visible separately from the frozen campaign results.

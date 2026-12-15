@@ -8,7 +8,7 @@ _Namespace_: **`n4m.estimators.regression.online`** · _Fully-qualified_: `n4m.e
 
 **Python (verified public re-export):** `from n4m.roles import ExponentialPLS`
 
-**Signature:** [`ExponentialPLS(*, n_components = 2, forgetting_factor = 1, scale_x = True, scale_y = True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L4961)
+**Signature:** [`ExponentialPLS(*, n_components = 2, forgetting_factor = 1, scale_x = True, scale_y = True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L5000)
 
 **R (source-verified):** [`n4m_exponential_pls(n_components = 2L, forgetting_factor = 1.0, scale_x = TRUE, scale_y = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R).
 

@@ -18,6 +18,7 @@
 
 #include "core/aom_operators.hpp"
 #include "core/common/pairwise_sum.h"
+#include "core/common/svd.h"
 #include "core/config.hpp"
 #include "core/extra_pls.hpp"
 #include "core/model.hpp"
@@ -580,6 +581,93 @@ Vec weight_roots(const Vec& weights) {
     return roots;
 }
 
+double inner_product_of(const Vec& a, const Vec& b) {
+    return std::inner_product(a.begin(), a.end(), b.begin(), 0.0);
+}
+
+Vec kernel_response(const Vec& z, const Vec& y, std::size_t p) {
+    const auto n = y.size();
+    Vec w(p), result(n);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < p; ++j) w[j] += z[i * p + j] * y[i];
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < p; ++j) result[i] += z[i * p + j] * w[j];
+    return result;
+}
+
+// Greedy residual alignment followed by projected NNLS on [K_b y].
+// Apply each kernel through its feature block, without quadratic row storage.
+n4m_status_t sparse_kernel_weights(Context& ctx, const Vec& design, const Vec& y,
+                                   std::size_t p, const SuperblockOptions& o, Vec& weights) {
+    const std::size_t n = y.size(), count = weights.size();
+    std::vector<Vec> blocks(count, Vec(n * p));
+    for (std::size_t b = 0; b < count; ++b)
+        for (std::size_t i = 0; i < n; ++i)
+            std::copy_n(design.data() + (i * count + b) * p, p, blocks[b].data() + i * p);
+    weights.assign(count, 0.0);
+    std::vector<bool> used(count, false);
+    std::vector<Vec> responses;
+    Vec residual(y);
+    Index active;
+    while (active.size() < static_cast<std::size_t>(o.max_chains)) {
+        double best = 0.0;
+        std::size_t chosen = count;
+        for (std::size_t b = 0; b < count; ++b) {
+            if (used[b]) continue;
+            const Vec u = kernel_response(blocks[b], residual, p);
+            const double norm = frobenius(u);
+            if (!(norm > 0)) continue;
+            const double score = inner_product_of(u, residual) / norm;
+            if (score > best) {
+                best = score;
+                chosen = b;
+            }
+        }
+        if (chosen == count) break;
+        used[chosen] = true;
+        active.push_back(chosen);
+        responses.push_back(kernel_response(blocks[chosen], y, p));
+        const auto m = active.size();
+        Vec g(m * m), rhs(m), eigenvalues(m), vectors(m * m), next(m);
+        for (std::size_t i = 0; i < m; ++i) {
+            rhs[i] = inner_product_of(responses[i], y);
+            for (std::size_t j = 0; j < m; ++j)
+                g[i * m + j] = inner_product_of(responses[i], responses[j]);
+        }
+        const auto st = n4m_symmetric_eigh(g.data(), static_cast<std::int64_t>(m),
+                                            eigenvalues.data(), vectors.data());
+        if (st != N4M_OK) return st;
+        const double lip = *std::max_element(eigenvalues.begin(), eigenvalues.end());
+        if (!(lip > 0)) return N4M_ERR_NUMERICAL_FAILURE;
+        for (std::int32_t iter = 0; iter < o.nnls_iters; ++iter) {
+            double change = 0.0;
+            for (std::size_t i = 0; i < m; ++i) {
+                double grad = -rhs[i];
+                for (std::size_t j = 0; j < m; ++j) grad += g[i * m + j] * weights[active[j]];
+                next[i] = std::max(0.0, weights[active[i]] - grad / lip);
+                change = std::max(change, std::abs(next[i] - weights[active[i]]));
+            }
+            for (std::size_t i = 0; i < m; ++i) weights[active[i]] = next[i];
+            if (change < 1e-10) break;
+        }
+        residual = y;
+        for (std::size_t i = m; i-- > 0;) {
+            const double mass = weights[active[i]];
+            if (mass == 0.0) {
+                active.erase(active.begin() + static_cast<std::ptrdiff_t>(i));
+                responses.erase(responses.begin() + static_cast<std::ptrdiff_t>(i));
+            } else {
+                for (std::size_t j = 0; j < n; ++j) residual[j] -= mass * responses[i][j];
+            }
+        }
+    }
+    if (active.empty()) {
+        ctx.set_error("sparse_nnls found no active kernel");
+        return N4M_ERR_NUMERICAL_FAILURE;
+    }
+    return N4M_OK;
+}
+
 n4m_status_t train_design(Context& ctx, const std::vector<OperatorEntry>& operators, Vec& Xr,
                           std::size_t rows, std::size_t p, const Vec& Y, std::size_t q,
                           const SuperblockOptions& o, Design& d, Vec& Z, bool final_fit = false) {
@@ -634,6 +722,14 @@ n4m_status_t train_design(Context& ctx, const std::vector<OperatorEntry>& operat
                 }
             }
             scale_blocks(Z, rows, p, d.scaling.factors);
+        }
+        if (o.weight_strategy == 3) {
+            if (q != 1) {
+                ctx.set_error("sparse_nnls requires one response");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            st = sparse_kernel_weights(ctx, Z, centered(Y, rows, q, o.center_y), p, o, d.weights);
+            if (st != N4M_OK) return st;
         }
         if (o.trace_scaling || o.weight_strategy != 0) {
             const double total = n4m_pairwise_sum(d.weights.data(), count);
@@ -915,6 +1011,250 @@ n4m_status_t apply_aom_chain(Context& ctx, const std::vector<OperatorEntry>& cha
     return N4M_OK;
 }
 
+namespace {
+
+using Policy = ChainRidgePlsOptions::Policy;
+using Chains = std::vector<std::vector<OperatorEntry>>;
+
+struct Screen {
+    Vec scores;
+    Index ids;
+    std::vector<Vec> blocks;
+};
+
+// Supplement S1.8: only the energy uses the truncated factorization. The
+// transformed cross-covariance is exact even when the response is orthogonal
+// to the retained singular subspace.
+n4m_status_t screen_chains(Context& ctx, const Chains& chains, const Vec& x,
+                           const Vec& y, std::size_t p, const ChainRidgePlsOptions& o,
+                           Screen& screen) {
+    const auto n = y.size(), k = std::min(n, p);
+    const auto r = o.screen_rank ? std::min(k, static_cast<std::size_t>(o.screen_rank)) : k;
+    const auto rows = r < k ? r : n;
+    Vec summary((rows + 1) * p, 0.0);
+    if (r < k) {
+        Vec copy(x), u(n * k), s(k), vt(k * p);
+        auto st = n4m_svd_compact(copy.data(), static_cast<std::int64_t>(n),
+                                  static_cast<std::int64_t>(p), u.data(), s.data(), vt.data());
+        if (st != N4M_OK) return st;
+        for (std::size_t i = 0; i < r * p; ++i) summary[i] = s[i / p] * vt[i];
+    } else {
+        std::copy(x.begin(), x.end(), summary.begin());
+    }
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < p; ++j) summary[rows * p + j] += y[i] * x[i * p + j];
+    const double yy = inner_product_of(y, y);
+    screen.ids = iota_index(chains.size());
+    for (const auto& chain : chains) {
+        Vec z;
+        const auto st = apply_aom_chain(ctx, chain, summary, rows + 1, p, z);
+        if (st != N4M_OK) return st;
+        double energy = 0, cov = 0;
+        for (std::size_t j = 0; j < rows * p; ++j) energy += z[j] * z[j];
+        for (std::size_t j = rows * p; j < z.size(); ++j) cov += z[j] * z[j];
+        screen.scores.push_back(cov / (energy * yy + 1e-12));
+    }
+    std::stable_sort(screen.ids.begin(), screen.ids.end(), [&](std::size_t a, std::size_t b) {
+        return screen.scores[a] > screen.scores[b];
+    });
+    if (o.policy == Policy::single) screen.ids.resize(1);
+    else if (o.screen_top_k)
+        screen.ids.resize(std::min(screen.ids.size(), static_cast<std::size_t>(o.screen_top_k)));
+    for (auto id : screen.ids) {
+        screen.blocks.emplace_back();
+        const auto st = apply_aom_chain(ctx, chains[id], x, n, p, screen.blocks.back());
+        if (st != N4M_OK) return st;
+    }
+    return N4M_OK;
+}
+
+void add_scaled(Vec& a, const Vec& b, double multiplier) {
+    for (std::size_t i = 0; i < a.size(); ++i) a[i] += multiplier * b[i];
+}
+
+Vec mixture(const std::vector<Vec>& u, const Vec& residual, const ChainRidgePlsOptions& o) {
+    Vec a(u.size()), energy(u.size());
+    for (std::size_t b = 0; b < u.size(); ++b) energy[b] = inner_product_of(u[b], u[b]);
+    if (o.policy == Policy::hard) {
+        double best = 0.0;
+        for (std::size_t b = 0; b < u.size(); ++b) {
+            if (energy[b] <= 1e-24) continue;
+            const double cov = inner_product_of(u[b], residual);
+            const double score = cov * cov / energy[b];
+            if (score > best) {
+                best = score;
+                std::fill(a.begin(), a.end(), 0.0);
+                a[b] = 1.0;
+            }
+        }
+        return a;
+    }
+    Vec error(residual);
+    for (std::int32_t iter = 0; iter < o.cd_iters; ++iter) {
+        double change = 0;
+        for (std::size_t b = 0; b < u.size(); ++b) {
+            if (energy[b] <= 1e-24) continue;
+            const double prev = a[b];
+            a[b] = std::max(0.0, prev + (inner_product_of(u[b], error) - o.rho) / energy[b]);
+            add_scaled(error, u[b], prev - a[b]);
+            change = std::max(change, std::abs(prev - a[b]));
+        }
+        if (change < 1e-10) break;
+    }
+    if (o.mixture_size > 0) {
+        auto order = iota_index(a.size());
+        std::stable_sort(order.begin(), order.end(), [&](std::size_t i, std::size_t j) {
+            return a[i] * std::sqrt(energy[i]) > a[j] * std::sqrt(energy[j]);
+        });
+        for (auto j = static_cast<std::size_t>(o.mixture_size); j < order.size(); ++j)
+            a[order[j]] = 0.0;
+    }
+    return a;
+}
+
+// Accumulate each score in the transformed feature bases as well as row
+// space. Applying the same projections in both spaces gives an affine map
+// on new spectra, independent of the query batch.
+n4m_status_t adaptive_head(Context& ctx, const Chains& chains, const Screen& screen,
+                            const Vec& y, const Vec& mean, double y_mean,
+                            const ChainRidgePlsOptions& o, const HeadSpec& spec, Head& head,
+                            Vec& path) {
+    const auto n = y.size(), p = mean.size(), m = screen.ids.size();
+    Vec beta(m * p);
+    if (o.policy == Policy::single) {
+        Head fitted;
+        Vec x(screen.blocks.front());
+        const auto st = fit_head(ctx, spec, x, n, p, y, 1, fitted);
+        if (st != N4M_OK) return st;
+        beta = std::move(fitted.beta);
+        y_mean += fitted.offset[0];
+    } else {
+        Vec residual(y);
+        std::vector<Vec> scores, directions;
+        double best_loss = std::numeric_limits<double>::infinity();
+        std::int32_t stale = 0;
+        for (std::int32_t h = 1; h <= spec.components; ++h) {
+            std::vector<Vec> u;
+            for (const auto& block : screen.blocks) {
+                auto v = kernel_response(block, residual, p);
+                for (const auto& t : scores) add_scaled(v, t, -inner_product_of(t, v));
+                u.push_back(std::move(v));
+            }
+            const auto a = mixture(u, residual, o);
+            Vec direction(m * p), t(n);
+            for (std::size_t b = 0; b < m; ++b) {
+                if (a[b] == 0) continue;
+                const auto& z = screen.blocks[b];
+                for (std::size_t i = 0; i < n; ++i)
+                    for (std::size_t j = 0; j < p; ++j)
+                        direction[b * p + j] += a[b] * z[i * p + j] * residual[i];
+                for (std::size_t i = 0; i < n; ++i)
+                    for (std::size_t j = 0; j < p; ++j)
+                        t[i] += z[i * p + j] * direction[b * p + j];
+            }
+            for (std::size_t j = 0; j < scores.size(); ++j) {
+                const double coeff = inner_product_of(t, scores[j]);
+                add_scaled(t, scores[j], -coeff);
+                add_scaled(direction, directions[j], -coeff);
+            }
+            const double norm = frobenius(t);
+            if (!(norm > 1e-12)) break;
+            path.insert(path.end(), a.begin(), a.end());
+            for (double& value : t) value /= norm;
+            for (double& value : direction) value /= norm;
+            const double loading = inner_product_of(t, residual);
+            add_scaled(beta, direction, loading / (1 + spec.lambda * std::pow(h, o.gamma)));
+            add_scaled(residual, t, -loading);
+            scores.push_back(std::move(t));
+            directions.push_back(std::move(direction));
+            const double loss = inner_product_of(residual, residual) / static_cast<double>(n);
+            if (loss < best_loss - 1e-12) {
+                stale = 0;
+                best_loss = loss;
+            } else if (o.patience && ++stale >= o.patience) break;
+        }
+        if (scores.empty()) {
+            ctx.set_error("adaptive chain policy found no nonzero direction");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+    }
+    head.beta.assign(p, 0.0);
+    for (std::size_t b = 0; b < m; ++b) {
+        if (std::all_of(beta.data() + b * p, beta.data() + (b + 1) * p,
+                        [](double x) { return x == 0; })) continue;
+        // Bound scratch to a panel of identity rows when pulling back coefficients.
+        for (std::size_t start = 0; start < p; start += 32) {
+            const auto rows = std::min<std::size_t>(32, p - start);
+            Vec eye(rows * p), transformed;
+            for (std::size_t i = 0; i < rows; ++i) eye[i * p + start + i] = 1.0;
+            auto st = apply_aom_chain(ctx, chains[screen.ids[b]], eye, rows, p, transformed);
+            if (st != N4M_OK) return st;
+            for (std::size_t i = 0; i < rows; ++i)
+                for (std::size_t j = 0; j < p; ++j)
+                    head.beta[start + i] += transformed[i * p + j] * beta[b * p + j];
+        }
+    }
+    head.offset = {y_mean - inner_product_of(mean, head.beta)};
+    return N4M_OK;
+}
+
+n4m_status_t adaptive_fit(Context& ctx, const Chains& chains, const Vec& x,
+                          const Vec& y, std::size_t p, const std::vector<Fold>& folds,
+                          const ChainRidgePlsOptions& o, MethodResult& out) {
+    std::vector<HeadSpec> grid;
+    for (auto k : o.components)
+        for (auto lambda : o.lambdas)
+            grid.push_back({SuperblockHead::kRidgePls, true, true, k, lambda, true, false, o.gamma});
+    const auto n = y.size();
+    std::vector<Vec> oof(grid.size(), Vec(n));
+    for (const Fold& fold : folds) {
+        const auto rows = fold.train.size();
+        const Vec train = take_rows(x, p, fold.train), response = take_rows(y, 1, fold.train);
+        const Vec valid = take_rows(x, p, fold.valid), mu = column_means(train, rows, p);
+        const Vec yc = centered(response, rows, 1, true);
+        Screen screen;
+        auto st = screen_chains(ctx, chains, centered(train, rows, p, true), yc, p, o, screen);
+        if (st != N4M_OK) return st;
+        for (std::size_t c = 0; c < grid.size(); ++c) {
+            Head head;
+            Vec path;
+            st = adaptive_head(ctx, chains, screen, yc, mu, mean_of(response), o, grid[c], head, path);
+            if (st != N4M_OK) return st;
+            predict_rows(valid, p, head, 1, fold.valid, oof[c]);
+        }
+    }
+    Vec errors;
+    for (const auto& fitted : oof) errors.push_back(rmse(y, fitted));
+    const auto best = static_cast<std::size_t>(std::min_element(errors.begin(), errors.end()) - errors.begin());
+    const Vec yc = centered(y, n, 1, true);
+    Screen screen;
+    Head head;
+    Vec path;
+    auto st = screen_chains(ctx, chains, centered(x, n, p, true), yc, p, o, screen);
+    if (st == N4M_OK)
+        st = adaptive_head(ctx, chains, screen, yc, column_means(x, n, p), mean_of(y),
+                           o, grid[best], head, path);
+    if (st != N4M_OK) return st;
+    const auto n64 = static_cast<std::int64_t>(n);
+    out.set_double_matrix("input_coefficients", head.beta, static_cast<std::int64_t>(p), 1);
+    out.set_double_matrix("intercept", head.offset, 1, 1);
+    out.set_double_matrix("predictions", predict_input(x, n, p, head.beta, head.offset, 1), n64, 1);
+    out.set_double_matrix("oof_predictions", std::move(oof[best]), n64, 1);
+    out.set_double_matrix("screen_scores", std::move(screen.scores), static_cast<std::int64_t>(chains.size()), 1);
+    out.set_int64_vector("screened_chain_ids", to_int64(screen.ids));
+    if (!path.empty()) {
+        const auto k = static_cast<std::int64_t>(path.size() / screen.ids.size());
+        out.set_double_matrix("mixture_path", std::move(path), k, static_cast<std::int64_t>(screen.ids.size()));
+    }
+    out.set_scalar("selected_n_components", grid[best].components);
+    out.set_scalar("selected_ridge_lambda", grid[best].lambda);
+    out.set_scalar("selected_cv_rmse", errors[best]);
+    out.set_double_matrix("candidate_rmse", std::move(errors), static_cast<std::int64_t>(grid.size()), 1);
+    return N4M_OK;
+}
+
+}  // namespace
+
 n4m_status_t fit_aom_chain_ridge_pls(Context& ctx,
                                      const std::vector<std::vector<OperatorEntry>>& chains,
                                      const n4m_matrix_view_t& X, const n4m_matrix_view_t& Y,
@@ -941,6 +1281,16 @@ n4m_status_t fit_aom_chain_ridge_pls(Context& ctx,
                            "ridge_lambdas must be finite and non-negative");
     }
     if (st != N4M_OK) return st;
+
+    if (options.policy != Policy::grid) {
+        if (q != 1 || !options.center_x || !options.center_y) {
+            ctx.set_error("adaptive policies require a single response and centering");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        st = adaptive_fit(ctx, chains, Xd, Yd, p, folds, options, out);
+        if (st == N4M_OK) out.set_int_vector("fold_ids", fold_ids);
+        return st;
+    }
 
     std::vector<HeadSpec> grid;
     for (std::int32_t c : options.components) {

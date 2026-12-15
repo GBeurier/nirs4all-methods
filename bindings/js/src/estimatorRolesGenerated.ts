@@ -94,6 +94,22 @@ export interface AOMChainRidgePLSParams {
     center_x?: boolean;
     /** Default true. */
     center_y?: boolean;
+    /** Default "grid". */
+    policy?: "grid" | "single" | "hard" | "soft";
+    /** Default 0. */
+    screen_rank?: number;
+    /** Default 0. */
+    screen_top_k?: number;
+    /** Default 0. */
+    component_shrinkage_gamma?: number;
+    /** Default 0. */
+    early_stop_patience?: number;
+    /** Default 0. */
+    max_mixture_size?: number;
+    /** Default 0. */
+    rho?: number;
+    /** Default 200. */
+    cd_iters?: number;
 }
 
 /** Native `aom_pop.aom_chain_ridge_pls` (regressor). */
@@ -109,6 +125,14 @@ export class AOMChainRidgePLS extends NativeEstimator implements Regressor {
         cv: "int",
         center_x: "bool",
         center_y: "bool",
+        policy: "enum",
+        screen_rank: "int",
+        screen_top_k: "int",
+        component_shrinkage_gamma: "double",
+        early_stop_patience: "int",
+        max_mixture_size: "int",
+        rho: "double",
+        cd_iters: "int",
     } as const;
 
     constructor(params: AOMChainRidgePLSParams = {}) {
@@ -1063,7 +1087,7 @@ export interface AOMRidgeMKLSuperblockParams {
     /** Default "min". */
     selection_rule?: "min" | "one_se";
     /** Default "kta". */
-    weight_strategy?: "kta" | "uniform" | "manual";
+    weight_strategy?: "kta" | "uniform" | "manual" | "sparse_nnls";
     /** Default []. */
     weights?: number[];
     /** Default 0. */
@@ -1074,6 +1098,10 @@ export interface AOMRidgeMKLSuperblockParams {
     zero_trace_threshold?: number;
     /** Default false. */
     return_kernels?: boolean;
+    /** Default 200. */
+    nnls_iters?: number;
+    /** Default 4. */
+    max_chains?: number;
 }
 
 /** Native `aom_pop.ridge_mkl_superblock` (regressor). */
@@ -1096,6 +1124,8 @@ export class AOMRidgeMKLSuperblock extends NativeEstimator implements Regressor 
         zero_trace_policy: "enum",
         zero_trace_threshold: "double",
         return_kernels: "bool",
+        nnls_iters: "int",
+        max_chains: "int",
     } as const;
 
     constructor(params: AOMRidgeMKLSuperblockParams = {}) {

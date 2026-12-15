@@ -41,8 +41,23 @@ aom_pop.aom_chain_ridge_pls:
   mathematics: >-
     Compare each triple of chain, component count and ridge penalty on the same folds. Use the pooled
     held-out prediction error across the folds to choose one triple and then refit it.
+    For adaptive policies compute the screening numerator $\lVert y^\top X A_b\rVert^2$ exactly.
+    Divide by $\lVert y\rVert^2\lVert S_r V_r^\top A_b\rVert_F^2+10^{-12}$ for each right multiplier
+    $A_b$ using the centered training SVD. Single-chain regression fits ridge on PLS scores.
+    Hard and soft policies orthogonalize each kernel response $Z_b Z_b^\top e$ to prior scores
+    for the current residual $e$. Choose the largest squared correlation or solve positive lasso on
+    these columns, then normalize the chosen score and update the residual by projection.
+    Component $h$ receives penalty $\lambda h^\gamma$. The screen and all projections are fold-local.
   quantitative: true
   parameters:
+    cd_iters: Maximum coordinate sweeps per positive lasso mixture.
+    rho: Nonnegative lasso penalty in half squared error units for each soft mixture.
+    max_mixture_size: Maximum nonzero coefficients by contribution to each score. Zero imposes no cap.
+    early_stop_patience: Stop after this many consecutive training residual losses without improvement. Zero disables patience.
+    component_shrinkage_gamma: Multiply the score ridge penalty for component h by h raised to this power.
+    screen_top_k: Maximum screened chains per training partition. Zero retains all.
+    screen_rank: Truncated training SVD rank for chain energy in the covariance screen. Zero uses full energy. The numerator always uses the exact cross-product.
+    policy: Full chain CV, highest covariance chain with score ridge, greedy per-score choice, or positive sparse per-score mixture. Adaptive policies require one target and centered inputs.
     ridge_lambdas: Candidate strengths of ridge shrinkage in the latent calibration.
     center_x: Subtract the column mean of X before fitting.
     center_y: Subtract the column mean of y before fitting.
@@ -582,6 +597,9 @@ aom_pop.ridge_mkl_superblock:
     K_b\rVert_F\lVert Y_cY_c^\top\rVert_F)$. The top-$k$ blocks receive simplex weights $w_b=\max(A_b,0)/\sum_b\max(A_b,0)$;
     multiplying each retained block by $\sqrt{w_b}$ before Ridge yields the final weighted superblock.
     If every retained alignment is nonpositive, the implementation uses uniform weights $1/k$ instead.
+    The sparse option selects by alignment of each kernel response with the residual. Projected
+    gradient minimizes $\lVert y-\sum_b w_b K_b y\rVert^2$ over nonnegative weights of the active set.
+    Normalize the fitted weights to unit sum before comparing ridge penalties across folds.
   mathematics: >-
     For each centred block $Z_b$ and centred response $Y_c$, compare $K_b=Z_bZ_b^\top$ with $Y_cY_c^\top$
     using their Frobenius inner product divided by their Frobenius norms. Retain up to six views by default.
@@ -590,12 +608,14 @@ aom_pop.ridge_mkl_superblock:
     fit.
   quantitative: true
   parameters:
+    max_chains: Maximum active operators in greedy sparse kernel selection.
+    nnls_iters: Projected gradient steps for nonnegative least squares on training kernel responses.
     return_kernels: Publish each unweighted, scaled calibration Gram matrix as kernel_0, kernel_1 and so on. Requires quadratic storage per operator.
     zero_trace_threshold: Minimum mean diagonal of a trace-normalized training kernel.
     zero_trace_policy: Refuse or remove zero-trace kernels before simplex normalization when block_scaling is trace.
     identity_shrinkage: Convex weight assigned to the identity kernel after computing the mixture. Requires one identity operator.
     weights: One finite nonnegative mass per operator for manual weighting.
-    weight_strategy: Positive kernel-target alignment, equal mass, or normalized nonnegative supplied weights. Only alignment screens by mkl_top_k.
+    weight_strategy: Positive alignment, uniform mass, manual weights or greedy sparse_nnls on kernel responses followed by unit-sum normalization. Only alignment screens by mkl_top_k.
     selection_rule: Minimum pooled OOF RMSE or largest penalty within one standard error of the minimum mean fold RMSE.
     center_x: Subtract the column mean of X before fitting.
     center_y: Subtract the column mean of y before fitting.

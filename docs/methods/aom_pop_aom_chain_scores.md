@@ -8,7 +8,7 @@ _Namespace_: **`n4m.model_selection.aom_search`** · _Fully-qualified_: `n4m.mod
 
 **Python (verified public re-export):** `from n4m.roles import AomChainScores`
 
-**Signature:** [`AomChainScores(*, chain_offsets = None, op_kinds = None, param_offsets = None, chain_params = (), cv = 5, ridge_lambdas = (0.01, 0.1, 1, 10), pls_components = (), heads = 'ridge', center_x = True, scale_x = True, center_y = True, scale_y = True, moment_policy = 'auto', pls_score_mode = 'cv')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L117)
+**Signature:** [`AomChainScores(*, chain_offsets = None, op_kinds = None, param_offsets = None, chain_params = (), cv = 5, ridge_lambdas = (0.01, 0.1, 1, 10), pls_components = (), heads = 'ridge', center_x = True, scale_x = True, center_y = True, scale_y = True, moment_policy = 'auto', pls_score_mode = 'cv')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L149)
 
 **R:** no current source-verified entry point was found for this catalog method.
 

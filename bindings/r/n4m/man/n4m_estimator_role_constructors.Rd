@@ -270,7 +270,7 @@
 \title{Constructors of the generic native estimator roles}
 \usage{
 n4m_aom_chain_fixed_fit(op_kinds = NULL, param_offsets = NULL, chain_params = c(), head = "ridge", param = 0.1, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto")
-n4m_aom_chain_ridge_pls(chain_offsets = c(0L, 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 11L, 13L, 15L), op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L, 7L, 9L, 7L, 10L, 8L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L, 17L, 20L, 21L, 24L, 26L, 27L), chain_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0, 1.0, 7.0, 2.0, 1.0, 1.0, 5.0, 5.0, 1.0, 5.0, 2.0, 1.0), pls_components = c(2L), ridge_lambdas = c(0.0, 0.1, 1.0, 10.0), cv = 5L, center_x = TRUE, center_y = TRUE)
+n4m_aom_chain_ridge_pls(chain_offsets = c(0L, 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 11L, 13L, 15L), op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L, 7L, 9L, 7L, 10L, 8L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L, 17L, 20L, 21L, 24L, 26L, 27L), chain_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0, 1.0, 7.0, 2.0, 1.0, 1.0, 5.0, 5.0, 1.0, 5.0, 2.0, 1.0), pls_components = c(2L), ridge_lambdas = c(0.0, 0.1, 1.0, 10.0), cv = 5L, center_x = TRUE, center_y = TRUE, policy = "grid", screen_rank = 0L, screen_top_k = 0L, component_shrinkage_gamma = 0.0, early_stop_patience = 0L, max_mixture_size = 0L, rho = 0.0, cd_iters = 200L)
 n4m_aom_chain_scores(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto", pls_score_mode = "cv")
 n4m_aom_chain_screen_refit(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto", pls_score_mode = "cv", top_k = 50L, refit_top_k = 0L, refit_per_head_top_k = 0L, final_rank = 0L, chain_chunk_size = 4096L, split_head_scoring = TRUE, refit_execution = "auto", refit_auto_max_extra_fraction = 1.0, refit_moment_policy = "inherit", final_moment_policy = "inherit", cuda_pls_parallel_folds = FALSE, cuda_pls_many_batched = FALSE, cuda_pls_min_device_features = 1024L)
 n4m_aom_chain_sweep(chain_offsets = NULL, op_kinds = NULL, param_offsets = NULL, chain_params = c(), cv = 5L, ridge_lambdas = c(0.01, 0.1, 1.0, 10.0), pls_components = c(), heads = "ridge", center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto")
@@ -288,7 +288,7 @@ n4m_pop_pls(max_components = 3L, op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 1
 n4m_ridge_active_superblock(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), alphas = c(0.0001, 0.01, 1.0, 100.0), cv = 5L, active_top_m = 20L, active_diversity_threshold = 0.98, active_score_method = "norm", active_max_per_family = 0L, keep_identity = TRUE, block_scaling = "rms", center_x = TRUE, center_y = TRUE)
 n4m_ridge_blender(profile = "compact", cv = 5L, ridge_lambdas = c(0.0001, 0.01, 1.0, 100.0), regularizer = 0.01, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE)
 n4m_ridge_global(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), cv = 5L, ridge_lambdas = c(0.0001, 0.01, 1.0, 100.0), center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, moment_policy = "auto")
-n4m_ridge_mkl_superblock(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), alphas = c(0.0001, 0.01, 1.0, 100.0), cv = 5L, mkl_top_k = 6L, block_scaling = "none", center_x = TRUE, center_y = TRUE, selection_rule = "min", weight_strategy = "kta", weights = c(), identity_shrinkage = 0.0, zero_trace_policy = "raise", zero_trace_threshold = 1e-12, return_kernels = FALSE)
+n4m_ridge_mkl_superblock(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), alphas = c(0.0001, 0.01, 1.0, 100.0), cv = 5L, mkl_top_k = 6L, block_scaling = "none", center_x = TRUE, center_y = TRUE, selection_rule = "min", weight_strategy = "kta", weights = c(), identity_shrinkage = 0.0, zero_trace_policy = "raise", zero_trace_threshold = 1e-12, return_kernels = FALSE, nnls_iters = 200L, max_chains = 4L)
 n4m_ridge_superblock(op_kinds = c(0L, 7L, 7L, 8L, 8L, 9L, 9L, 10L, 15L), param_offsets = c(0L, 0L, 1L, 2L, 4L, 6L, 9L, 12L, 15L, 16L), op_params = c(1.0, 2.0, 5.0, 2.0, 7.0, 2.0, 7.0, 2.0, 1.0, 11.0, 2.0, 2.0, 5.0, 5.0, 1.0, 1.0), alphas = c(0.0001, 0.01, 1.0, 100.0), cv = 5L, block_scaling = "rms", center_x = TRUE, center_y = TRUE, selection_rule = "min")
 n4m_robust_hpo(profile = "compact", cv = 5L, heads = "ridge_pls")
 n4m_linear_drift(offset_min = -0.05, offset_max = 0.05, slope_min = -0.01, slope_max = 0.01, seed = NULL)
@@ -590,6 +590,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{c1}{Native parameter (double); defaults come from the n4m manifest.}
 \item{c2}{Native parameter (double); defaults come from the n4m manifest.}
 \item{categorical}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{cd_iters}{Native parameter (int); defaults come from the n4m manifest.}
 \item{center}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{center_x}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{center_y}{Native parameter (bool); defaults come from the n4m manifest.}
@@ -612,6 +613,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{combination_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{comp_type}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{component_selection}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{component_shrinkage_gamma}{Native parameter (double); defaults come from the n4m manifest.}
 \item{components}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{compute_trust}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{confidence_threshold}{Native parameter (double); defaults come from the n4m manifest.}
@@ -657,6 +659,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{draw_margin}{Native parameter (double); defaults come from the n4m manifest.}
 \item{dropout_prob}{Native parameter (double); defaults come from the n4m manifest.}
 \item{dynamics}{Native parameter (double); defaults come from the n4m manifest.}
+\item{early_stop_patience}{Native parameter (int); defaults come from the n4m manifest.}
 \item{edge_curvature}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{edge_enhancement}{Native parameter (double); defaults come from the n4m manifest.}
 \item{edge_focus}{Native parameter (double); defaults come from the n4m manifest.}
@@ -775,6 +778,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{mad_divisor}{Native parameter (double); defaults come from the n4m manifest.}
 \item{mask_initial_peaks}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{max_arrangements}{Native parameter (int); defaults come from the n4m manifest.}
+\item{max_chains}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_components}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_depth}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_half_window}{Native parameter (int); defaults come from the n4m manifest.}
@@ -782,6 +786,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{max_iter}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_iterations}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_level}{Native parameter (int); defaults come from the n4m manifest.}
+\item{max_mixture_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_nan_ratio}{Native parameter (double); defaults come from the n4m manifest.}
 \item{max_samples}{Native parameter (int); defaults come from the n4m manifest.}
 \item{max_shift}{Native parameter (double); defaults come from the n4m manifest.}
@@ -884,6 +889,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{n_y_orthogonal}{Native parameter (int); defaults come from the n4m manifest.}
 \item{nan_policy}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{neighbourhood}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{nnls_iters}{Native parameter (int); defaults come from the n4m manifest.}
 \item{noise_amplification}{Native parameter (double); defaults come from the n4m manifest.}
 \item{noise_base}{Native parameter (double); defaults come from the n4m manifest.}
 \item{noise_estimator}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -935,6 +941,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{perturbation_range_min}{Native parameter (double); defaults come from the n4m manifest.}
 \item{pls_components}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{pls_score_mode}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{policy}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{polynomial_correction}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{polynomial_order}{Native parameter (int); defaults come from the n4m manifest.}
 \item{polynomial_strength}{Native parameter (double); defaults come from the n4m manifest.}
@@ -982,6 +989,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{return_centers}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{return_kernels}{Native parameter (bool); defaults come from the n4m manifest.}
 \item{return_lineage}{Native parameter (bool); defaults come from the n4m manifest.}
+\item{rho}{Native parameter (double); defaults come from the n4m manifest.}
 \item{ridge}{Native parameter (double); defaults come from the n4m manifest.}
 \item{ridge_alpha_mode}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{ridge_lambda}{Native parameter (double); defaults come from the n4m manifest.}
@@ -1000,6 +1008,8 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{score_scale}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{score_weight}{Native parameter (double); defaults come from the n4m manifest.}
 \item{scoring}{Native parameter (enum); defaults come from the n4m manifest.}
+\item{screen_rank}{Native parameter (int); defaults come from the n4m manifest.}
+\item{screen_top_k}{Native parameter (int); defaults come from the n4m manifest.}
 \item{search}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{seed}{Native parameter (int); defaults come from the n4m manifest.}
 \item{segment}{Native parameter (int); defaults come from the n4m manifest.}
