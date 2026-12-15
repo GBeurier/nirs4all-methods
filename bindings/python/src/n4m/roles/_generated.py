@@ -4372,6 +4372,47 @@ class KernelRosipalTrejo(NativeRegressor):
         self.deflation = deflation
 
 
+class KOPLS(NativeRegressor):
+    """Native ``models.pls.kopls`` (regressor)."""
+
+    _method_id = "models.pls.kopls"
+    _param_types: ClassVar[dict[str, str]] = {
+        "n_components": "int",
+        "n_orthogonal": "int",
+        "kernel": "enum",
+        "gamma": "double",
+        "coef0": "double",
+        "degree": "int",
+        "scale_y": "bool",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "kernel": (
+            "linear",
+            "rbf",
+            "polynomial",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        n_components=1,
+        n_orthogonal=1,
+        kernel="rbf",
+        gamma=0,
+        coef0=1,
+        degree=3,
+        scale_y=False,
+    ) -> None:
+        self.n_components = n_components
+        self.n_orthogonal = n_orthogonal
+        self.kernel = kernel
+        self.gamma = gamma
+        self.coef0 = coef0
+        self.degree = degree
+        self.scale_y = scale_y
+
+
 class OPLS(NativeRegressor, NativeTransformer):
     """Native ``models.pls.opls`` (transformer, regressor)."""
 
@@ -8847,6 +8888,7 @@ __all__ = [
     "IPW",
     "IRF",
     "IRIV",
+    "KOPLS",
     "LSNV",
     "LWPLS",
     "MBPLS",

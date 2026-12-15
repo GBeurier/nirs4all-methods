@@ -2892,6 +2892,20 @@
    },
    "secondaries": []
   },
+  "models.pls.kopls": {
+   "stochastic": false,
+   "primary": {
+    "id": "js-ml-pls-kopls",
+    "language": "JavaScript",
+    "implementation": "ml-pls KOPLS",
+    "version": "4.4.1",
+    "basis": "established-package",
+    "draws": "deterministic",
+    "domain": "Double centered linear or RBF Gram matrices, resolved predictive and orthogonal directions.",
+    "provenance": "The stock kernel callback receives centered train and query rows. Add training response means back after predict."
+   },
+   "secondaries": []
+  },
   "models.pls.opls": {
    "stochastic": false,
    "primary": {

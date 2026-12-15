@@ -1,0 +1,89 @@
+catalog_version: 1
+method_id: "models.pls.kopls"
+family: "models.pls"
+category: "models"
+subcategory: "pls"
+since_abi: "2.30.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/kernel_pls.cpp"
+  - "cpp/src/core/estimator/model_adapters.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu: []
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "ml-pls"
+      version: "4.4.1"
+      function: "KOPLS.train and predict on the centered kernel"
+      doi_or_url: "https://www.npmjs.com/package/ml-pls/v/4.4.1"
+  tolerances: []
+  profiles:
+    - id: "kopls_predict_v1"
+      operation: "fit_predict"
+      kind: "independent_reference"
+      reference: "JavaScript ml-pls 4.4.1, KOPLS, centered kernel and responses."
+      scenario: "Linear and Gaussian kernels on synthetic held-out rows."
+      output: "Continuous predictions."
+      metric: "Absolute tolerance 1e-12 and relative tolerance 1e-10."
+      test: "bindings/python/tests/test_kopls.py:test_ml_pls"
+bench:
+  bench_id: "models.pls.kopls"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings:
+  python:
+    module: "n4m.roles"
+    class: "KOPLS"
+    legacy_aliases: []
+  r:
+    function: "n4m_kopls"
+    legacy_aliases: []
+publications:
+  - "Rantalainen et al. (2007). Kernel-based orthogonal projections to latent structures. https://doi.org/10.1002/cem.1071"
+  - "Bylesjö et al. (2008). K-OPLS package. https://doi.org/10.1186/1471-2105-9-106"
+notes: "K-OPLS on a centered Gram matrix. Retains training rows for kernel evaluation. Predictive component count cannot exceed resolved response rank."
+c_surface: "none"
+estimator:
+  kind: "estimator"
+  adapter: "kernel_pls"
+  roles: "[regressor]"
+  state: "kernel_pls"
+  inputs:
+    y: "required"
+  params:
+    - name: "n_components"
+      type: "int"
+      default: 1
+      min: 1
+    - name: "n_orthogonal"
+      type: "int"
+      default: 1
+      min: 0
+    - name: "kernel"
+      type: "enum"
+      choices: "[linear, rbf, polynomial]"
+      default: "rbf"
+    - name: "gamma"
+      type: "double"
+      default: 0.0
+      min: 0.0
+      recorded: true
+    - name: "coef0"
+      type: "double"
+      default: 1.0
+    - name: "degree"
+      type: "int"
+      default: 3
+      min: 1
+    - name: "scale_y"
+      type: "bool"
+      default: false
+fq_name: "n4m.estimators.regression.latent.kopls"
+leaf: "kopls"
+legacy_ids:
+  - "models.pls.kopls"
+namespace: "estimators.regression.latent"

@@ -413,6 +413,7 @@ def test_cross_language_fixture_states_replay():
         "models.classification.pls_da",
         "models.classification.opls_da",
         "models.specialized.exponential_pls",
+        "models.pls.kopls",
         "models.pls.kernel_rosipal_trejo",
         "models.ensembles.componentwise_boosting",
     }

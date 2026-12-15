@@ -127,6 +127,7 @@
 \alias{n4m_dynamic_pls}
 \alias{n4m_kernel}
 \alias{n4m_kernel_rosipal_trejo}
+\alias{n4m_kopls}
 \alias{n4m_opls}
 \alias{n4m_pcr}
 \alias{n4m_pls_fit_simple}
@@ -394,6 +395,7 @@ n4m_cppls(n_components = 2L, gamma = 0.5)
 n4m_dynamic_pls(n_components = 2L, lags = 1L, scale = TRUE, tol = 1e-12, max_iter = 1000L)
 n4m_kernel(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, gram_centering = "double", solver = "simpls", scale_y = FALSE, preset = "none")
 n4m_kernel_rosipal_trejo(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, deflation = "bilateral")
+n4m_kopls(n_components = 1L, n_orthogonal = 1L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, scale_y = FALSE)
 n4m_opls(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = TRUE, pls_components = 1L)
 n4m_pcr(n_components = 2L, center_x = TRUE, scale_x = TRUE, center_y = TRUE, scale_y = FALSE)
 n4m_pls_fit_simple(n_components = 2L)
@@ -845,6 +847,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{n_loops}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_monte_carlo}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_neighbors}{Native parameter (int); defaults come from the n4m manifest.}
+\item{n_orthogonal}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_pairs}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_parameters}{Native parameter (int); defaults come from the n4m manifest.}
 \item{n_permutations}{Native parameter (int); defaults come from the n4m manifest.}
@@ -1232,6 +1235,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_dynamic_pls}: \code{models.pls.dynamic_pls} (generic)
 \item \code{n4m_kernel}: \code{models.pls.kernel} (regressor)
 \item \code{n4m_kernel_rosipal_trejo}: \code{models.pls.kernel_rosipal_trejo} (regressor)
+\item \code{n4m_kopls}: \code{models.pls.kopls} (regressor)
 \item \code{n4m_opls}: \code{models.pls.opls} (transformer, regressor)
 \item \code{n4m_pcr}: \code{models.pls.pcr} (transformer, regressor)
 \item \code{n4m_pls_fit_simple}: \code{models.pls.pls_fit_simple} (transformer, regressor)

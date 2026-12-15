@@ -165,7 +165,11 @@ class KernelPlsRegressor final : public CoreRegressor {
         core::Config cfg;
         cfg.n_components = to_i32(params.get_int("n_components"));
         core::KernelPlsFit fit = core::KernelPlsFit::GramSimpls;
-        if (rosipal_trejo_) {
+        std::int32_t orthogonal = 0;
+        if (param_index(params.spec(), "n_orthogonal") >= 0) {
+            orthogonal = to_i32(params.get_int("n_orthogonal"));
+            fit = core::KernelPlsFit::Orthogonal;
+        } else if (rosipal_trejo_) {
             fit = params.get_int("deflation") == 0 ? core::KernelPlsFit::Bilateral
                                                      : core::KernelPlsFit::ResponseOnly;
         } else {
@@ -186,7 +190,7 @@ class KernelPlsRegressor final : public CoreRegressor {
                                     static_cast<core::KernelType>(params.get_int("kernel")),
                                     params.get_double("gamma"), params.get_double("coef0"),
                                     to_i32(params.get_int("degree")), *in.X, *in.Y, model_, fit,
-                                    !rosipal_trejo_ && params.get_bool("scale_y"));
+                                    !rosipal_trejo_ && params.get_bool("scale_y"), orthogonal);
     }
     n4m_status_t predict_kernel(core::Context& ctx, const n4m_matrix_view_t& X,
                                 std::vector<double>& out) const override {

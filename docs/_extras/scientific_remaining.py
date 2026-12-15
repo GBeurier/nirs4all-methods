@@ -44,6 +44,19 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "weighted IKPLS comparison reconstructs every row weight explicitly.",
         _REPO + "cpp/src/core/model.cpp; " + _REPO + "cpp/include/n4m/estimator.h",
     ),
+    "models_pls_kopls": _entry(
+        "Kernel orthogonal projections to latent structures",
+        "Rantalainen et al. (2007). Kernel-based orthogonal projections to latent structures. "
+        "[DOI](https://doi.org/10.1002/cem.1071).",
+        "Extract predictive scores from the response covariance in the centered kernel and "
+        "project orthogonal scores out before the final least-squares regression.",
+        "Separate predictive and orthogonal variation when predictors have nonlinear structure.",
+        "The training Gram matrix needs quadratic space. Fitted models retain the training predictors. "
+        "Unresolved directions cause a numerical refusal.",
+        "The native implementation tracks each score as a dual vector and saves the combined "
+        "regression map. A query only needs its kernel row against training predictors.",
+        _REPO + "cpp/src/core/kernel_pls.cpp; " + _REPO + "cpp/include/n4m/estimator.h",
+    ),
     "models_pls_dynamic_pls": _entry(
         "Dynamic-inner partial least squares",
         "Dong and Qin (2015). Dynamic-Inner Partial Least Squares for Dynamic Data Modeling. "

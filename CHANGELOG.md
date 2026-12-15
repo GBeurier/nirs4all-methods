@@ -42,6 +42,9 @@ fitted coefficient blocks for an independent chronological query sequence.
 Recursive exponentially weighted PLS updates centered cross-products
 in chronological order and exports the final calibration.
 
+Kernel orthogonal PLS adds independent predictive and orthogonal ranks
+and retains the dual prediction map with the training predictors.
+
 ## [1.8.0] - Unreleased
 
 Methods 1.8.0 uses ABI 2.30.0. Package presets now own conventions that

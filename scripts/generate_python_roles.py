@@ -123,6 +123,7 @@ CLASS_NAMES = {
     "models.pls.kernel": "KernelPLS",
     "models.specialized.gpr_pls": "GPRPLS",
     "models.local.lw_pls": "LWPLS",
+    "models.pls.kopls": "KOPLS",
     "models.pls.dynamic_pls": "DynamicPLS",
     "models.specialized.exponential_pls": "ExponentialPLS",
     "models.specialized.recursive": "RecursivePLS",

@@ -24,7 +24,7 @@ enum class KernelType : std::int32_t {
     SIGMOID    = 3,
 };
 
-enum class KernelPlsFit { GramSimpls, Bilateral, ResponseOnly, ColumnCenteredPls2, ColumnCenteredSimpls };
+enum class KernelPlsFit { GramSimpls, Orthogonal, Bilateral, ResponseOnly, ColumnCenteredPls2, ColumnCenteredSimpls };
 
 struct KernelPlsResult {
     std::int64_t n_train{0};
@@ -59,7 +59,8 @@ struct KernelPlsResult {
     const n4m_matrix_view_t& X,
     const n4m_matrix_view_t& Y,
     KernelPlsResult& out,
-    KernelPlsFit fit = KernelPlsFit::GramSimpls, bool scale_response = false);
+    KernelPlsFit fit = KernelPlsFit::GramSimpls, bool scale_response = false,
+    std::int32_t orthogonal = 0);
 
 [[nodiscard]] n4m_status_t predict_kernel_pls(
     Context& ctx,

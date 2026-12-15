@@ -4750,6 +4750,48 @@ export class KernelRosipalTrejo extends NativeEstimator implements Regressor {
 }
 NativeMethod.register("models.pls.kernel_rosipal_trejo", KernelRosipalTrejo);
 
+/** Parameters of KOPLS; unset values take the native defaults. */
+export interface KOPLSParams {
+    /** Default 1. */
+    n_components?: number;
+    /** Default 1. */
+    n_orthogonal?: number;
+    /** Default "rbf". */
+    kernel?: "linear" | "rbf" | "polynomial";
+    /** Default 0. */
+    gamma?: number;
+    /** Default 1. */
+    coef0?: number;
+    /** Default 3. */
+    degree?: number;
+    /** Default false. */
+    scale_y?: boolean;
+}
+
+/** Native `models.pls.kopls` (regressor). */
+export class KOPLS extends NativeEstimator implements Regressor {
+    readonly methodId = "models.pls.kopls";
+    readonly paramTypes = {
+        n_components: "int",
+        n_orthogonal: "int",
+        kernel: "enum",
+        gamma: "double",
+        coef0: "double",
+        degree: "int",
+        scale_y: "bool",
+    } as const;
+
+    constructor(params: KOPLSParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    predict(X: Matrix): Matrix {
+        return this.predictMatrix(X);
+    }
+}
+NativeMethod.register("models.pls.kopls", KOPLS);
+
 /** Parameters of OPLS; unset values take the native defaults. */
 export interface OPLSParams {
     /** Default 2. */

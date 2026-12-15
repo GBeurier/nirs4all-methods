@@ -1755,6 +1755,23 @@ const ParamSpec kParams_models_pls_kernel_rosipal_trejo[] = {
     {"degree", N4M_METHOD_PARAM_INT, true, kDefault_models_pls_kernel_rosipal_trejo_degree, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
     {"deflation", N4M_METHOD_PARAM_ENUM, true, kDefault_models_pls_kernel_rosipal_trejo_deflation, nullptr, 1, kNaN, kNaN, kChoices_models_pls_kernel_rosipal_trejo_deflation, 2, false, false, true},
 };
+const std::int64_t kDefault_models_pls_kopls_n_components[] = {1};
+const std::int64_t kDefault_models_pls_kopls_n_orthogonal[] = {1};
+const std::int64_t kDefault_models_pls_kopls_kernel[] = {1};
+const char* const kChoices_models_pls_kopls_kernel[] = {"linear", "rbf", "polynomial"};
+const double kDefault_models_pls_kopls_gamma[] = {0.0};
+const double kDefault_models_pls_kopls_coef0[] = {1.0};
+const std::int64_t kDefault_models_pls_kopls_degree[] = {3};
+const std::int64_t kDefault_models_pls_kopls_scale_y[] = {0};
+const ParamSpec kParams_models_pls_kopls[] = {
+    {"n_components", N4M_METHOD_PARAM_INT, true, kDefault_models_pls_kopls_n_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"n_orthogonal", N4M_METHOD_PARAM_INT, true, kDefault_models_pls_kopls_n_orthogonal, nullptr, 1, 0.0, kNaN, nullptr, 0, false, false},
+    {"kernel", N4M_METHOD_PARAM_ENUM, true, kDefault_models_pls_kopls_kernel, nullptr, 1, kNaN, kNaN, kChoices_models_pls_kopls_kernel, 3, false, false},
+    {"gamma", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_pls_kopls_gamma, 1, 0.0, kNaN, nullptr, 0, false, true},
+    {"coef0", N4M_METHOD_PARAM_DOUBLE, true, nullptr, kDefault_models_pls_kopls_coef0, 1, kNaN, kNaN, nullptr, 0, false, false},
+    {"degree", N4M_METHOD_PARAM_INT, true, kDefault_models_pls_kopls_degree, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
+    {"scale_y", N4M_METHOD_PARAM_BOOL, true, kDefault_models_pls_kopls_scale_y, nullptr, 1, kNaN, kNaN, nullptr, 0, false, false},
+};
 const std::int64_t kDefault_models_pls_opls_n_components[] = {2};
 const std::int64_t kDefault_models_pls_opls_center_x[] = {1};
 const std::int64_t kDefault_models_pls_opls_scale_x[] = {1};
@@ -3680,6 +3697,7 @@ const MethodSpec kMethods[] = {
     {"models.pls.dynamic_pls", "n4m.estimators.regression.latent.dynamic_pls", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_models_pls_dynamic_pls, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_dynamic_pls, nullptr, 0, nullptr, nullptr, 0, -1, kAlign_models_pls_dynamic_pls, 1, nullptr},
     {"models.pls.kernel", "n4m.estimators.regression.kernel.kernel_pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_pls_kernel, 9, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "kernel_pls", &make_kernel_pls, nullptr, nullptr, 0, nullptr, kPresets_models_pls_kernel, 1, 8},
     {"models.pls.kernel_rosipal_trejo", "n4m.estimators.regression.kernel.kernel_pls_rosipal_trejo", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_pls_kernel_rosipal_trejo, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "kernel_pls", &make_kernel_pls_rosipal_trejo, nullptr},
+    {"models.pls.kopls", "n4m.estimators.regression.latent.kopls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR, kParams_models_pls_kopls, 7, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "kernel_pls", &make_kernel_pls, nullptr},
     {"models.pls.opls", "n4m.estimators.regression.latent.opls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_opls, 6, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_opls, nullptr},
     {"models.pls.pcr", "n4m.estimators.regression.latent.pcr", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_pcr, 5, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pcr, nullptr},
     {"models.pls.pls_fit_simple", "n4m.estimators.regression.latent.pls", N4M_METHOD_ESTIMATOR, N4M_ROLE_REGRESSOR | N4M_ROLE_TRANSFORMER, kParams_models_pls_pls_fit_simple, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "n4mm", &make_pls_fit_simple, nullptr},

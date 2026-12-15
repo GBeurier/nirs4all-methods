@@ -33,7 +33,9 @@ for (k in 0:1) {
   writeLines(sprintf("%.17g", as.numeric(predict(m, z))), paste0("out",k))
 }
 """
-    result = subprocess.run([rscript, "--vanilla", "-e", code], cwd=tmp_path)
+    result = subprocess.run(
+        [rscript, "--vanilla", "-e", code], cwd=tmp_path, check=False
+    )
     if result.returncode == 42:
         pytest.skip("ropls unavailable")
     result.check_returncode()

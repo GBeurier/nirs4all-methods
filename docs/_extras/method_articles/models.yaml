@@ -838,6 +838,28 @@ models.pls.dynamic_pls:
     tol: Maximum absolute change of response scores and normalized lag weights at convergence.
     max_iter: Outer iteration limit per factor. Nonconverged fits are refused.
 
+models.pls.kopls:
+  purpose: Model a nonlinear response while filtering orthogonal score variation.
+  when_to_use: >-
+    Select the kernel and both ranks on training folds. Keep the training predictors private when exporting the model.
+  principle: >-
+    Compute predictive directions in the reproducing kernel space. At each orthogonal step
+    remove the normalized score of the residual kernel most strongly associated with the predictive scores.
+  mathematics: >-
+    For centered Gram matrix $K$ take leading singular vectors $C$ and values $S$ of $Y^T K Y$.
+    Form $U=YC$ and $T=KU S^{-1/2}$. Extract the leading direction of
+    $T^T(K-TT^T)T$, normalize the corresponding residual score and deflate the kernel and scores.
+    The final regression uses $T^+ U C^T$.
+  quantitative: true
+  parameters:
+    n_components: Predictive count up to the resolved response rank.
+    n_orthogonal: Number of orthogonal score projections.
+    kernel: Linear, radial basis or polynomial kernel.
+    gamma: Positive kernel multiplier. Zero requests the reciprocal of the predictor count.
+    coef0: Additive constant in the polynomial kernel.
+    degree: Positive integer exponent of the polynomial kernel.
+    scale_y: Standardize responses using training sample standard deviations.
+
 models.pls.opls:
   purpose: >-
     Separate response-predictive and response-orthogonal variation in a supervised spectral calibration.

@@ -271,3 +271,18 @@ Incremental continuation across fit calls is unavailable.
 The sliding-window method `models.specialized.recursive` retains its
 existing contract. See [Dayal and MacGregor](https://doi.org/10.1016/S0959-1524(97)80001-7)
 for exponential weighting.
+
+### Kernel orthogonal projections
+
+`models.pls.kopls` takes `n_components` predictive and `n_orthogonal`
+orthogonal components. Use a linear, Gaussian RBF or polynomial kernel.
+The predictive rank must not exceed the resolved rank of the target
+cross-product in the kernel space. No silent rank truncation is performed.
+The model retains training predictors. Export therefore requires the
+existing explicit training-row permission.
+
+[Kernel OPLS](https://doi.org/10.1002/cem.1071) deflates a kernel in
+sample space. The native implementation carries the dual coefficients
+of each deflated score. Its prediction needs one centered training
+kernel row per query. The live comparison uses ml-pls 4.4.1 with the
+same train-centered kernel matrices, including held-out rows.

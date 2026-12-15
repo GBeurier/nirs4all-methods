@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/common/linalg.h"
+#include "core/common/svd.h"
 #include "core/common/linalg.hpp"
 #include "core/common/matrix_view.hpp"
 #include "core/model.hpp"
@@ -546,6 +547,120 @@ double squared_norm(const std::vector<double>& v) {
     return N4M_OK;
 }
 
+// Rantalainen et al. (2007), kernel OPLS. Keep dual coefficients for
+// each score so the same projection can be applied to a query Gram row.
+// No query-query Gram matrix or training deflation history is exported.
+n4m_status_t orthogonal_kernel_coefficients(Context& ctx, const std::vector<double>& kernel,
+                                            const std::vector<double>& y, std::size_t n,
+                                            std::size_t q, std::size_t a, std::size_t orth,
+                                            std::vector<double>& alpha) {
+    if (a > q || a >= n || orth >= n - a) {
+        ctx.set_error("K-OPLS needs predictive rank <= target count and total rank < rows");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    using Vec = std::vector<double>;
+    // Multiply by a dense block with optional transpose of the left operand.
+    const auto product = [](const Vec& l, const Vec& r, std::size_t m, std::size_t k,
+                            std::size_t cols, bool transpose = false) {
+        Vec result(m * cols);
+        n4m::linalg::gemm(transpose ? n4m::linalg::Trans_Yes : n4m::linalg::Trans_No,
+                          n4m::linalg::Trans_No, m, cols, k, 1.0, l.data(), transpose ? m : k,
+                          r.data(), cols, 0.0, result.data(), cols);
+        return result;
+    };
+    const auto left_vectors = [](Vec m, std::size_t width, Vec& u, Vec& sigma) {
+        Vec vt(width * width);
+        u.resize(width * width);
+        sigma.resize(width);
+        const auto size = static_cast<std::int64_t>(width);
+        return n4m_svd_compact(m.data(), size, size, u.data(), sigma.data(), vt.data());
+    };
+    const double eps = 16.0 * std::numeric_limits<double>::epsilon() * static_cast<double>(n);
+    Vec c, sigma;
+    auto st = left_vectors(product(y, product(kernel, y, n, n, q), q, n, q, true), q, c, sigma);
+    if (st != N4M_OK) return st;
+    if (!(sigma[a - 1] > eps * sigma[0])) {
+        ctx.set_error("K-OPLS response rank is unresolved");
+        return N4M_ERR_NUMERICAL_FAILURE;
+    }
+    Vec loadings(q * a);
+    for (std::size_t j = 0; j < q; ++j)
+        std::copy_n(c.begin() + static_cast<std::ptrdiff_t>(j * q), a,
+                    loadings.begin() + static_cast<std::ptrdiff_t>(j * a));
+    const auto u = product(y, loadings, n, q, a);
+    Vec dual = u;
+    for (std::size_t j = 0; j < dual.size(); ++j) dual[j] /= std::sqrt(sigma[j % a]);
+    Vec t = product(kernel, dual, n, n, a);
+    std::vector<Vec> directions, scores;
+    for (std::size_t h = 0; h < orth; ++h) {
+        // T is orthogonal to earlier removed scores. Thus T'K_h T
+        // equals T'K T without forming a new n by n matrix.
+        const auto kt = product(kernel, t, n, n, a);
+        auto residual = product(t, kt, a, n, a, true);
+        const auto tt = product(t, t, a, n, a, true);
+        const auto explained = product(tt, tt, a, a, a);
+        double magnitude = 0.0;
+        for (std::size_t j = 0; j < residual.size(); ++j) {
+            magnitude = std::max(magnitude, std::abs(residual[j]));
+            residual[j] -= explained[j];
+        }
+        Vec vectors, values;
+        st = left_vectors(std::move(residual), a, vectors, values);
+        if (st != N4M_OK) return st;
+        if (!(values[0] > eps * magnitude)) {
+            ctx.set_error("K-OPLS orthogonal direction is unresolved");
+            return N4M_ERR_NUMERICAL_FAILURE;
+        }
+        Vec direction(a);
+        for (std::size_t k = 0; k < a; ++k) direction[k] = vectors[k * a];
+        auto b = product(t, direction, n, a, 1);
+        auto o = product(kt, direction, n, a, 1);
+        for (std::size_t k = 0; k < h; ++k) {
+            const double dot = std::inner_product(o.begin(), o.end(), scores[k].begin(), 0.0);
+            for (std::size_t i = 0; i < n; ++i) {
+                o[i] -= dot * scores[k][i];
+                b[i] -= dot * directions[k][i];
+            }
+        }
+        const auto projection = product(tt, direction, a, a, 1);
+        for (std::size_t i = 0; i < n; ++i) {
+            for (std::size_t j = 0; j < a; ++j) {
+                b[i] -= dual[i * a + j] * projection[j];
+                o[i] -= t[i * a + j] * projection[j];
+            }
+        }
+        const double norm = std::sqrt(std::inner_product(o.begin(), o.end(), o.begin(), 0.0));
+        if (!(norm > 0.0)) return N4M_ERR_NUMERICAL_FAILURE;
+        for (std::size_t i = 0; i < n; ++i) {
+            o[i] /= norm;
+            b[i] /= norm;
+        }
+        const auto weights = product(o, t, 1, n, a, true);
+        for (std::size_t i = 0; i < n; ++i) {
+            for (std::size_t j = 0; j < a; ++j) {
+                t[i * a + j] -= o[i] * weights[j];
+                dual[i * a + j] -= b[i] * weights[j];
+            }
+        }
+        directions.emplace_back(std::move(b));
+        scores.emplace_back(std::move(o));
+    }
+    // Final T-to-U regression. Solve T B = U by SVD, then fold C'
+    // and the dual rotations into the usual centered kernel predictor.
+    Vec left(n * a), sv(a), vt(a * a);
+    st = n4m_svd_compact(t.data(), static_cast<std::int64_t>(n), static_cast<std::int64_t>(a),
+                         left.data(), sv.data(), vt.data());
+    if (st != N4M_OK) return st;
+    if (!(sv.back() > eps * sv[0])) return N4M_ERR_NUMERICAL_FAILURE;
+    auto scaled = product(left, u, a, n, a, true);
+    for (std::size_t i = 0; i < scaled.size(); ++i) scaled[i] /= sv[i / a];
+    const auto regression = product(vt, scaled, a, a, a, true);
+    const auto fitted = product(dual, regression, n, a, a);
+    n4m::linalg::gemm(n4m::linalg::Trans_No, n4m::linalg::Trans_Yes, n, q, a, 1.0,
+                      fitted.data(), a, loadings.data(), a, 0.0, alpha.data(), q);
+    return N4M_OK;
+}
+
 }  // namespace
 
 n4m_status_t fit_kernel_pls(Context& ctx,
@@ -557,7 +672,7 @@ n4m_status_t fit_kernel_pls(Context& ctx,
                              const n4m_matrix_view_t& X,
                              const n4m_matrix_view_t& Y,
                              KernelPlsResult& out,
-                             KernelPlsFit fit, bool scale_response) {
+                             KernelPlsFit fit, bool scale_response, std::int32_t orthogonal) {
     out = KernelPlsResult{};
     if (X.rows != Y.rows) {
         ctx.set_error("X and Y must share row count");
@@ -695,9 +810,14 @@ n4m_status_t fit_kernel_pls(Context& ctx,
     //   y_hat = K_test_c @ alpha + y_mean.
     out.alpha.assign(n * q, 0.0);
     const std::size_t a_req = static_cast<std::size_t>(cfg.n_components);
-    status = fit == KernelPlsFit::GramSimpls
-        ? simpls_kc_coefficients(ctx, K, Y_buf, n, q, a_req, out.alpha)
-        : rosipal_trejo_coefficients(ctx, K, Y_buf, n, q, out, fit == KernelPlsFit::ResponseOnly);
+    if (fit == KernelPlsFit::Orthogonal) {
+        status = orthogonal_kernel_coefficients(ctx, K, Y_buf, n, q, a_req,
+                                                static_cast<std::size_t>(orthogonal), out.alpha);
+    } else if (fit == KernelPlsFit::GramSimpls) {
+        status = simpls_kc_coefficients(ctx, K, Y_buf, n, q, a_req, out.alpha);
+    } else {
+        status = rosipal_trejo_coefficients(ctx, K, Y_buf, n, q, out, fit == KernelPlsFit::ResponseOnly);
+    }
     if (status != N4M_OK) return status;
 
     restore_units();

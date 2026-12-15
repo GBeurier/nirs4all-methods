@@ -948,6 +948,12 @@
     "name": "kernel rosipal trejo"
   },
   {
+    "id": "models.pls.kopls",
+    "family": "models",
+    "page": "models_pls_kopls",
+    "name": "kopls"
+  },
+  {
     "id": "models.pls.opls",
     "family": "models",
     "page": "opls",

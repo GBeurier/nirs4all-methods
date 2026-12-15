@@ -129,6 +129,7 @@
   "models.pls.dynamic_pls" = c("generic"),
   "models.pls.kernel" = c("regressor"),
   "models.pls.kernel_rosipal_trejo" = c("regressor"),
+  "models.pls.kopls" = c("regressor"),
   "models.pls.opls" = c("transformer", "regressor"),
   "models.pls.pcr" = c("transformer", "regressor"),
   "models.pls.pls_fit_simple" = c("transformer", "regressor"),
@@ -397,6 +398,7 @@
   "models.pls.dynamic_pls" = "n4m_dynamic_pls",
   "models.pls.kernel" = "n4m_kernel",
   "models.pls.kernel_rosipal_trejo" = "n4m_kernel_rosipal_trejo",
+  "models.pls.kopls" = "n4m_kopls",
   "models.pls.opls" = "n4m_opls",
   "models.pls.pcr" = "n4m_pcr",
   "models.pls.pls_fit_simple" = "n4m_pls_fit_simple",
@@ -1292,6 +1294,12 @@ n4m_kernel <- function(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1
 #' @export
 n4m_kernel_rosipal_trejo <- function(n_components = 2L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, deflation = "bilateral") {
   .n4m_estimator("models.pls.kernel_rosipal_trejo", c("regressor"), list(n_components = n_components, kernel = kernel, gamma = gamma, coef0 = coef0, degree = degree, deflation = deflation))
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_kopls <- function(n_components = 1L, n_orthogonal = 1L, kernel = "rbf", gamma = 0.0, coef0 = 1.0, degree = 3L, scale_y = FALSE) {
+  .n4m_estimator("models.pls.kopls", c("regressor"), list(n_components = n_components, n_orthogonal = n_orthogonal, kernel = kernel, gamma = gamma, coef0 = coef0, degree = degree, scale_y = scale_y))
 }
 
 #' @rdname n4m_estimator_role_constructors
