@@ -220,8 +220,10 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "must sum to the number of columns. The component count depends on calibration rank. A "
         "match with this profile does not establish equivalence to other MB-PLS weighting or "
         "deflation rules.\n\n"
-        "The stock MBAnalysis comparison covers a single response with common block and column scaling. "
-        "Two-response profiles use different latent deflation rules.",
+        "The default fits SIMPLS. With several responses, MBAnalysis 2.1.1 uses NIPALS-style "
+        "deflation, which can change predictions from the second component onward. "
+        "The `mbanalysis_2_1_1` preset reproduces this reference variant with the same "
+        "calibration scaling. The held-out check measures both fits.",
         "implementation": "The generic `models.multiblock.mb_pls_standardized_simpls` role "
         "(Python `n4m.roles.MBPLSStandardizedSIMPLS`, parameter `n_components`, default 2) uses "
         "`n4m_estimators_mb_pls_fit` with predictor standardization and the SIMPLS solver; the "

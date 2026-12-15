@@ -57,3 +57,36 @@ def test_mb_pls_reports_one_based_index_of_constant_block():
     )
     with pytest.raises(N4MError, match="MB-PLS block 2 has undefined scaling"):
         model.fit(train, train[:, 0], blocks=[2, 2])
+
+
+@pytest.mark.parametrize("case,n_blocks", list(scenarios()), ids=lambda s: getattr(s, "id", None))
+def test_mbanalysis_preset_and_default(case, n_blocks):
+    from benchmarks.cross_binding.qualify_mb_pls_r import (
+        NATIVE, PRESET, get_method, profile_comparison,
+    )
+
+    data = paired_data(case)
+    x, y, z = (data[key] for key in ("x_train", "y_train", "x_eval"))
+    widths = block_sizes(x.shape[1], n_blocks)
+    method = get_method(case.method)
+    stock = method.r_reference(n_components=case.components, n_blocks=n_blocks)
+    stock.fit(x, y)
+    cls = roles.method_class(method_id(case))
+
+    def predict(**options):
+        return cls(n_components=case.components, **options).fit(x, y, blocks=widths).predict(z)
+
+    outputs = {"R": stock.predict(z), NATIVE: predict(), PRESET: predict(preset=PRESET)}
+    assert method.rmse_rel_tol == 1e-10
+
+    def verdict(left, right="R"):
+        return profile_comparison(case, widths, left, right, outputs, 1e-10, "R")["status"]
+
+    assert verdict(PRESET) == "pass"
+    variant = (case.method == "mb_pls" and n_blocks > 1) or (
+        case.targets > 1 and case.components > 1
+    )
+    assert verdict(NATIVE) == ("reference_variant" if variant else "pass")
+    outputs[PRESET] += 1
+    assert verdict(PRESET) == "divergence"
+    assert verdict(PRESET, NATIVE) == "divergence"

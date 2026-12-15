@@ -592,8 +592,8 @@ std::unique_ptr<Adapter> make_affine_mb_pls(const MethodSpec& spec) {
             }
             const auto st = n4m_config_set_scale_x(cfg, standardized || cfg->mb_standardize_y ? 1 : 0);
             if (st != N4M_OK) return st;
-            return n4m_config_set_solver(
-                cfg, standardized || p.get_int("solver") == 1 ? N4M_SOLVER_SIMPLS : N4M_SOLVER_NIPALS);
+            const bool simpls = standardized ? p.get_int("deflation") == 0 : p.get_int("solver") == 1;
+            return n4m_config_set_solver(cfg, simpls ? N4M_SOLVER_SIMPLS : N4M_SOLVER_NIPALS);
         });
 }
 

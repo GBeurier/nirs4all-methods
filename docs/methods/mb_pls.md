@@ -30,6 +30,7 @@ MB-PLS (Westerhuis 1998, multiblock::mbpls defaults)
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
 | `multiblock_0_8_10` | multiblock 0.8.10 predict.mbpls with independent query centering and square root block widths | `query_scope=query` | — |
+| `mbanalysis_2_1_1` | MBAnalysis 2.1.1 MBPLS with centered predictors without block weighting | `block_weighting=none` | — |
 
 ## Explanations
 
@@ -51,7 +52,7 @@ Journal of Statistical Software 86(1), 1–17. [DOI](https://doi.org/10.18637/js
 
 ### Mathematical principle
 
-Centre each predictor block and the responses on calibration rows. Scale the blocks according to the chosen weighting and fit PLS to their concatenation. Apply the same calibration transformation to queries.
+Centre each predictor block and the responses on calibration rows. Scale the blocks according to the chosen weighting and fit PLS to their concatenation. Apply the same calibration transformation to queries. With scaling disabled, MBAnalysis 2.1.1 gives each block a divisor of one. This reference variant changes predictions when widths differ. The `mbanalysis_2_1_1` preset fixes `block_weighting=none`. The held-out check measures both fits.
 
 For centred block $X_b$ with width $p_b$, let $S_b=\|X_b\|_F^2$. Divide it by $d_b$, with $d_b=\sqrt{p_b}$ by default, $1$ for no block weighting, $S_b$ for sum-of-squares weighting or $\sqrt{S_b B/n}$ for uniform inertia with $B$ blocks and $n$ calibration rows. Fit the selected PLS solver to $[X_1/d_1,\ldots,X_B/d_B]$ and use the fitted centring and divisors when predicting.
 

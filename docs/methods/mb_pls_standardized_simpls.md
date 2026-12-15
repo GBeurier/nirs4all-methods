@@ -25,6 +25,7 @@ MB-PLS with standardized SIMPLS
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
 | `multiblock_0_8_10` | multiblock 0.8.10 predict.mbpls with independent query centering and scaling | `query_scope=query_standardized` | — |
+| `mbanalysis_2_1_1` | MBAnalysis 2.1.1 MBPLS with standardized predictors, square root block widths and NIPALS deflation | `deflation=nipals` | — |
 
 ## Explanations
 
@@ -46,7 +47,7 @@ Joint calibration with blocks of different widths and units, such as spectral ra
 
 Preserve the block partition and calibration fit scope; the block sizes must sum to the number of columns. The component count depends on calibration rank. A match with this profile does not establish equivalence to other MB-PLS weighting or deflation rules.
 
-The stock MBAnalysis comparison covers a single response with common block and column scaling. Two-response profiles use different latent deflation rules.
+The default fits SIMPLS. With several responses, MBAnalysis 2.1.1 uses NIPALS-style deflation, which can change predictions from the second component onward. The `mbanalysis_2_1_1` preset reproduces this reference variant with the same calibration scaling. The held-out check measures both fits.
 
 ### Implementation
 

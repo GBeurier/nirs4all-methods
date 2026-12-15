@@ -107,6 +107,10 @@ estimator:
       reference: "multiblock 0.8.10 predict.mbpls with independent query centering and square root block widths"
       fixed: "[query_scope=query]"
       defaults: "[]"
+    - id: "mbanalysis_2_1_1"
+      reference: "MBAnalysis 2.1.1 MBPLS with centered predictors without block weighting"
+      fixed: "[block_weighting=none]"
+      defaults: "[]"
 fq_name: "n4m.estimators.multiblock.mb_pls"
 leaf: "mb_pls"
 legacy_ids:

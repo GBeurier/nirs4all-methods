@@ -434,7 +434,9 @@ models.multiblock.mb_pls:
   principle: >-
     Centre each predictor block and the responses on calibration rows. Scale the blocks according to the
     chosen weighting and fit PLS to their concatenation. Apply the same calibration transformation to
-    queries.
+    queries. With scaling disabled, MBAnalysis 2.1.1 gives each block a divisor of one.
+    This reference variant changes predictions when widths differ. The `mbanalysis_2_1_1`
+    preset fixes `block_weighting=none`. The held-out check measures both fits.
   mathematics: >-
     For centred block $X_b$ with width $p_b$, let $S_b=\|X_b\|_F^2$. Divide it by $d_b$, with $d_b=\sqrt{p_b}$
     by default, $1$ for no block weighting, $S_b$ for sum-of-squares weighting or $\sqrt{S_b B/n}$ for
@@ -445,7 +447,7 @@ models.multiblock.mb_pls:
     standardize: Apply calibration sample standard deviations to X columns and responses before block weighting, restoring prediction units.
     tol: Positive threshold on the squared distance between successive normalized weights.
     max_iter: Maximum NIPALS iterations per latent component.
-    preset: The multiblock_0_8_10 preset centers each query batch independently.
+    preset: mbanalysis_2_1_1 disables block weighting. multiblock_0_8_10 centers each query batch independently.
     n_components: Number of latent components extracted (k).
     block_weighting: Choose how width or calibration inertia determines the magnitude of each centred
       feature block.
@@ -492,7 +494,7 @@ models.multiblock.mb_pls_standardized_simpls:
     and fit SIMPLS to the centred response.
   quantitative: true
   parameters:
-    preset: The multiblock_0_8_10 preset centers and scales each query batch using its own sample statistics.
+    preset: mbanalysis_2_1_1 uses NIPALS deflation. multiblock_0_8_10 centers and scales each query batch using its own sample statistics.
     n_components: Number of latent components extracted (k).
   reference_notes: |-
     MBAnalysis::MBPLS 2.1.1. One response and three equal or unequal-width blocks. Use scale=TRUE, scale.block=TRUE and scale.Y=FALSE.

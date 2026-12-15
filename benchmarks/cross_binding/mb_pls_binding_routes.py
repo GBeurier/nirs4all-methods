@@ -28,7 +28,7 @@ def block_sizes(width: int, n_blocks: int) -> list[int]:
     return [size] * (n_blocks - 1) + [size + remainder]
 
 
-def python_binding_run(scenario, inputs: dict, params: dict, repeats: int):
+def python_binding_run(scenario, inputs: dict, params: dict, repeats: int, *, preset="none"):
     from n4m import roles, version
     from n4m._ffi import lib
 
@@ -37,7 +37,7 @@ def python_binding_run(scenario, inputs: dict, params: dict, repeats: int):
     samples = []
     for _ in range(repeats + 1):
         start = perf_counter_ns()
-        model = cls(n_components=scenario.components)
+        model = cls(n_components=scenario.components, preset=preset)
         fitted = model.fit(inputs["x_train"], inputs["y_train"], blocks=blocks)
         output = fitted.predict(inputs["x_eval"])
         samples.append((perf_counter_ns() - start) / 1e6)

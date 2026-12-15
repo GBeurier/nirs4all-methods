@@ -684,10 +684,10 @@
       "effect": "edge"
     },
     "mbpls-mbanalysis-block-width": {
-      "summary": "MBAnalysis deliberately centres blocks without dividing by the square root of their width when block scaling is off."
+      "summary": "With scaling off, MBAnalysis gives every block a divisor of one, which the mbanalysis_2_1_1 preset reproduces even for unequal widths."
     },
     "mbpls-standardized-mbanalysis-deflation": {
-      "summary": "MBAnalysis uses NIPALS-style multiblock deflation instead of standardized SIMPLS; results differ with several responses.",
+      "summary": "With several responses, MBAnalysis deflates the standardized blocks by the NIPALS score, which the mbanalysis_2_1_1 preset reproduces.",
       "effect": "continuous",
       "difference": "max abs 0.060"
     },

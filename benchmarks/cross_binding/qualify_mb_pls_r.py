@@ -43,6 +43,7 @@ CATALOG_IDS = {
     "mb_pls": "models.multiblock.mb_pls",
     "mb_pls_standardized_simpls": "models.multiblock.mb_pls_standardized_simpls",
 }
+PRESET = "mbanalysis_2_1_1"
 NATIVE = "native_c_abi"
 BINDING = "registry_pls4all"
 FIT_SYMBOL = "n4m_estimators_mb_pls_fit"
@@ -150,6 +151,21 @@ def comparison(left: str, right: str, outputs: dict, tolerance: float | None) ->
     }
 
 
+def profile_comparison(scenario, widths, left, right, outputs, tolerance, reference):
+    """Keep the original limit on both arms and identify only known procedure differences."""
+    edge = comparison(left, right, outputs, tolerance)
+    if right != reference or left == PRESET or edge["status"] != "divergence":
+        return edge
+    if scenario.method == "mb_pls" and len(set(widths)) > 1:
+        reason = "mbpls-mbanalysis-block-width"
+    elif (scenario.method == "mb_pls_standardized_simpls"
+          and scenario.targets > 1 and scenario.components > 1):
+        reason = "mbpls-standardized-mbanalysis-deflation"
+    else:
+        return edge
+    return {**edge, "status": "reference_variant", "register_id": reason}
+
+
 def qualify(
     method, scenario: Scenario, n_blocks: int, out: Path, measurement_source: str,
     binaries: dict[str, Path], repeats: int,
@@ -178,6 +194,13 @@ def qualify(
             "library_revision": lib.n4m_get_git_revision().decode(),
             "timing": timing(start, measurement_source, "Fit and held-out prediction in a loaded Methods binding"),
         })
+    from benchmarks.cross_binding.mb_pls_binding_routes import python_binding_run
+
+    prediction, metadata = python_binding_run(scenario, x, params, repeats, preset=PRESET)
+    runs[PRESET] = (prediction, {
+        **metadata, "kind": "binding", "preset": PRESET, "library": f"n4m · {PRESET}",
+        "timing": metadata["timing"] if measurement_source == "local" else None,
+    })
     reference_notes = {}
     diagnostics = []
     canonical = None
@@ -218,8 +241,10 @@ def qualify(
     for key, operand in operands.items():
         if operand["kind"] == "external":
             continue
-        comparisons.append(comparison(key, canonical, outputs, method.rmse_rel_tol))
-        if key != NATIVE:
+        comparisons.append(profile_comparison(
+            scenario, widths, key, canonical, outputs, method.rmse_rel_tol, canonical,
+        ))
+        if key not in (NATIVE, PRESET):
             comparisons.append(comparison(key, NATIVE, outputs, method.rmse_rel_tol))
     for backend in diagnostics:
         comparisons.append(comparison(NATIVE, backend, outputs, None))
@@ -232,7 +257,7 @@ def qualify(
                          "parameters": params, "block_widths": widths, "distribution": scenario.distribution,
                          "fit_scope": "disjoint calibration and prediction rows",
                          "inputs": {name: store_array(out, value) for name, value in x.items()}},
-            "status": ("pass" if all(edge["status"] in {"pass", "related_comparison"}
+            "status": ("pass" if all(edge["status"] in {"pass", "related_comparison", "reference_variant"}
                                      for edge in comparisons) else "divergence"),
             "canonical_reference": canonical,
             "operands": operands, "comparisons": comparisons}
@@ -280,7 +305,7 @@ def verify(
                 raise ValueError(f"{ident}: held-out input or profile mismatch")
             operands = row["operands"]
             non_reference = VARIANTS.keys() | {BINDING} | BINDING_ROUTES.keys()
-            if operands.keys() != (declared.keys() | non_reference):
+            if operands.keys() != (declared.keys() | non_reference | {PRESET}):
                 raise ValueError(f"{ident}: incomplete native, binding or independent operand inventory")
             outputs = {}
             for key, operand in operands.items():
@@ -318,14 +343,16 @@ def verify(
                     or binding["library_revision"] != revision
                     or binding["native_library_sha256"] != native_sha):
                 raise ValueError(f"{ident}: Python binding differs from the portable native library")
-            for key, language in BINDING_ROUTES.items():
+            if operands[PRESET].get("preset") != PRESET:
+                raise ValueError(f"{ident}: missing MBAnalysis preset")
+            for key, language in {**BINDING_ROUTES, PRESET: "Python"}.items():
                 operand = operands[key]
                 if (operand["kind"] != "binding" or operand["language"] != language
                         or operand["library_revision"] != revision):
                     raise ValueError(f"{ident}/{key}: wrong binding route or source revision")
                 timing_data = operand["timing"]
                 if data["host"]["measurement_source"] == "local":
-                    scope = ("Python generic role fit and held-out prediction" if key == "python"
+                    scope = ("Python generic role fit and held-out prediction" if key in ("python", PRESET)
                              else f"{key} binding fit and predict")
                     if not timing_data or not valid_timing_summary(timing_data, scope):
                         raise ValueError(f"{ident}/{key}: binding timing summary does not replay")
@@ -347,7 +374,7 @@ def verify(
                         or operand["version"].replace("-", ".") != info["version"].replace("-", ".")
                         or (info["language"].lower() == "r" and versions["runtime"] != "R 4.3.3")):
                     raise ValueError(f"{ident}/{backend}: unqualified independent reference")
-            expected_edges = {(key, reference): method.rmse_rel_tol for key in non_reference}
+            expected_edges = {(key, reference): method.rmse_rel_tol for key in non_reference | {PRESET}}
             expected_edges.update({(key, NATIVE): method.rmse_rel_tol for key in non_reference - {NATIVE}})
             expected_edges.update({(NATIVE, key): None for key in declared.keys() - {reference}})
             comparisons = {(edge["left"], edge["right"]): edge for edge in row["comparisons"]}
@@ -355,8 +382,11 @@ def verify(
                 raise ValueError(f"{ident}: missing or duplicate comparisons")
             for (left, right), tolerance in expected_edges.items():
                 edge = comparisons[left, right]
-                replayed = comparison(left, right, outputs, tolerance)
-                if (replayed["status"] not in {"pass", "related_comparison"}
+                replayed = profile_comparison(
+                    scenario, case["block_widths"], left, right, outputs, tolerance, reference,
+                )
+                if (replayed["status"] not in {"pass", "related_comparison", "reference_variant"}
+                        or edge.get("register_id") != replayed.get("register_id")
                         or any(edge[field] != replayed[field]
                                for field in ("metric", "status", "direction", "tolerance"))
                         or not math.isclose(edge["value"], replayed["value"], rel_tol=1e-13)

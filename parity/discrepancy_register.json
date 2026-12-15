@@ -6012,11 +6012,17 @@
    "native_compatibility": {
     "scale": false,
     "block_weighting": "none",
-    "default_weighting_domain": "equal widths"
+    "default_weighting_domain": "equal widths",
+    "preset": "mbanalysis_2_1_1"
    },
-   "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Equal widths pass 4/4 at default weighting. Unequal widths fail 4/4 at default weighting (0.643177 absolute, 8.25423 relative) and pass 4/4 with block_weighting=none (3.11e-15 absolute, 4.56e-14 relative).",
-   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.multiblock.mb_pls"
+   "compatibility_status": "reproducible",
+   "magnitude": "Equal widths pass 4/4 at default weighting. Unequal widths fail 4/4 at default weighting (0.643177 absolute, 8.25423 relative) and pass 4/4 with block_weighting=none (3.11e-15 absolute, 4.56e-14 relative). On six held-out designs the default differs by up to 0.02842 relative RMSE and the preset agrees within 2.42e-15.",
+   "reproduction": "bindings/python/tests/test_catalog_mb_pls_profiles.py::test_mbanalysis_preset_and_default",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "With scaling off, MBAnalysis gives every block a divisor of one, which the mbanalysis_2_1_1 preset reproduces even for unequal widths.",
+    "replay": true
+   }
   },
   {
    "id": "mbpls-standardized-mbanalysis-deflation",
@@ -6037,11 +6043,17 @@
    "paper_rule": "The native fits standardized SIMPLS.",
    "implemented_rule": "MBAnalysis uses its NIPALS-style multiblock deflation.",
    "native_compatibility": {
-    "responses": 1
+    "deflation": "nipals",
+    "preset": "mbanalysis_2_1_1"
    },
-   "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Four PLS1 cells pass. Four PLS2 cells fail, max absolute 0.0598381 and relative 4.40894.",
-   "reproduction": "python -m benchmarks.cross_binding.model_references.run --library build/dev-release/cpp/src/libn4m.so --out /tmp/stock-reference --only models.multiblock.mb_pls_standardized_simpls"
+   "compatibility_status": "reproducible",
+   "magnitude": "Four PLS1 cells pass. Four PLS2 cells fail, max absolute 0.0598381 and relative 4.40894. On six held-out designs the default SIMPLS fit differs by up to 0.005305 relative RMSE and the preset agrees within 2.02e-15.",
+   "reproduction": "bindings/python/tests/test_catalog_mb_pls_profiles.py::test_mbanalysis_preset_and_default",
+   "assessment": {
+    "kind": "variant",
+    "sentence": "With several responses, MBAnalysis deflates the standardized blocks by the NIPALS score, which the mbanalysis_2_1_1 preset reproduces.",
+    "replay": true
+   }
   },
   {
    "id": "mb-pls-stock-query-centering",

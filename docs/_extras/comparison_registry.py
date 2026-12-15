@@ -7,6 +7,7 @@ from comparison_data import check_outcome, seed_fields
 from benchmarks.cross_binding.qualify_mb_pls_r import (
     EQUAL_BLOCK_EXTERNAL_NOTE,
     EQUAL_BLOCK_METHOD,
+    PRESET,
 )
 from benchmarks.cross_binding.replay_evidence import read_output
 from benchmarks.parity_timing._comparator import (
@@ -168,7 +169,7 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
         _annotate_recorded_references(measurements, cell.get("reference_diagnostics", ()))
         standalone = "native_c_abi" in measurements
         native_key = "native_c_abi" if standalone else "registry_pls4all"
-        canonical = _active_reference(cell, native_key)
+        canonical = _active_reference(cell, PRESET if PRESET in measurements else native_key)
         if featured_reference == "ref_r_multiblock" and featured_reference in measurements:
             reference = measurements[featured_reference]
             reference["symbol"] = "multiblock::mbpls"
@@ -207,7 +208,11 @@ def add_registry_evidence(view, evidence, evidence_dir=None, *, featured_referen
             row["note"] = " · ".join(filter(None, [row["note"], comp.get("reason")]))
             right = comp.get("right")
             if right == canonical and canonical and comp["left"] != canonical:
-                row["referenceCheck"] = check_outcome(comp["status"])
+                if comp["status"] == "reference_variant":
+                    row["referenceCheck"] = "informational"
+                    row["note"] += f" · Reference variant. Compare MBAnalysis with the {PRESET} preset."
+                else:
+                    row["referenceCheck"] = check_outcome(comp["status"])
                 field = "referenceDelta"
             elif standalone and right == native_key and comp["left"] != native_key:
                 row["nativeCheck"] = check_outcome(comp["status"])
