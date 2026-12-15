@@ -1121,7 +1121,7 @@ def conversion_cases(x, rng):
             f"dark-and-percent-{percent}",
             radiance,
             "Analytic dark/white reflectance ratio",
-            (),
+            ("numpy",),
             lambda radiance=radiance, dark=dark, white=white, percent=percent: (
                 (100 if percent else 1) * (radiance - dark) / (white - dark)
             ),

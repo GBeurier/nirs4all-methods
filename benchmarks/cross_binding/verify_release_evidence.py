@@ -416,6 +416,10 @@ def _live_spectral_receipts(
                     and (versions != {"R": "4.3.3", "multiblock": "0.8.10"}
                          or "X_eval" in row["scenario"]["inputs"])):
                 raise ValueError("Invalid SO-PLS calibration-only reference")
+            if row["method"] == "preprocessing.baselines.rolling_ball":
+                reference_dependencies = {"baseline": "1.3-7", "r": "4.3.3"}
+                if versions != {"baseline": "1.3-7", "R": "4.3.3"} or reference.get("symbol") != "baseline::baseline.rollingBall":
+                    raise ValueError("Invalid R baseline rolling ball measurement")
             if row["method"] == diagnostic_live_cases.RELATIVE_GAIN:
                 reference_dependencies = diagnostic_live_cases.RELATIVE_GAIN_REFERENCE_PACKAGES
                 if versions != reference_dependencies:
