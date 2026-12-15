@@ -13,11 +13,6 @@ from decimal import Decimal, localcontext
 from pathlib import Path
 
 import numpy as np
-from measure import fixture
-from project_sdk import load
-from sdk_runner import matrix
-
-from benchmarks.cross_binding.model_references.partial_outputs import reflectance
 
 PRESS = "compat-r-pls-simpls-loo-reflectance-40x60-seed21-k4"
 WVC = "compat-r-plsvarsel-wvc-pls-reflectance-40x120-seed21-"
@@ -34,8 +29,8 @@ def components(x, y, rank):
     """Use direct PLS1 deflation, independent of SIMPLS and kernel PLS."""
     for _ in range(rank):
         w = x.T @ y
-        w /= (w @ w).sqrt()
-        if w[np.abs(w).argmax()] < 0:
+        w /= np.sqrt(w @ w)
+        if w[np.abs(w).argmax()].real < 0:
             w = -w
         t = x @ w
         p = x.T @ t / (t @ t)
@@ -67,7 +62,7 @@ def enpls(x, y, samples, ranks):
     for idx, rank in zip(samples, ranks, strict=True):
         response = y[idx] - y[idx].mean()
         basis = []
-        b = np.zeros(x.shape[1], dtype=object)
+        b = np.zeros(x.shape[1], dtype=x.dtype)
         for w, p, q in components(standardized(x[idx]), response, int(rank)):
             # Apply (I - w1 p1') ... (I - w_{a-1} p_{a-1}') to w_a,
             # yielding the score direction on the original standardized design.
@@ -77,7 +72,37 @@ def enpls(x, y, samples, ranks):
             b += direction * q
             basis.append((w, p))
         coefficients.append(b)
-    return {"coefficients_by_run": np.asarray(coefficients, float).ravel()}
+    return {"coefficients_by_run": np.asarray(coefficients, dtype=x.dtype).ravel()}
+
+
+def enpls_control(x, y, samples, ranks, native, stock):
+    """Differentiate the direct PLS1 map at fixed draws and selected ranks."""
+    from benchmarks.campaign.rounding_controls import sensitivity
+
+    with localcontext() as ctx:
+        controls = []
+        for digits in (50, 80):
+            ctx.prec = digits
+            exact = enpls(DECIMAL(x), DECIMAL(y), samples, ranks)["coefficients_by_run"]
+            controls.append(exact.astype(float))
+        np.testing.assert_array_equal(*controls)
+        errors = [
+            (DECIMAL(arm.ravel()) - exact).astype(float) for arm in (native, stock)
+        ]
+    target = controls[-1]
+    # Complex steps avoid subtracting two almost equal binary64 solutions.
+    data = np.concatenate((x.ravel(), y))
+    jac = np.empty((target.size, data.size))
+    for j in range(data.size):
+        perturbed = data.astype(complex)
+        perturbed[j] += 1e-20j
+        value = enpls(
+            perturbed[: x.size].reshape(x.shape), perturbed[x.size :], samples, ranks
+        )
+        jac[:, j] = value["coefficients_by_run"].imag / 1e-20
+    kappa, backward = sensitivity(jac, data, target, errors[0])
+    forward = [float(np.linalg.norm(e) / np.linalg.norm(target)) for e in errors]
+    return target, (kappa, backward, *forward)
 
 
 def wvc(x, y, rank):
@@ -91,6 +116,9 @@ def wvc(x, y, rank):
 
 def check_sdk(sdk, row, native, stock):
     """Only PRESS exposes the failing fields on both CLI and SDK."""
+    from project_sdk import load
+    from sdk_runner import matrix
+
     pair = next(
         r
         for r in load(sdk / "pairs/partial-outputs.references")
@@ -117,6 +145,10 @@ def check_sdk(sdk, row, native, stock):
 
 
 def compare(cli: Path, sdk: Path) -> None:
+    from measure import fixture
+
+    from benchmarks.cross_binding.model_references.partial_outputs import reflectance
+
     rows = {
         row["scenario"]: row
         for lane in ("partial-outputs", "s16-r")
@@ -152,7 +184,8 @@ def compare(cli: Path, sdk: Path) -> None:
             second = control(DECIMAL(x), DECIMAL(y), *args)
         print(scenario, row["fixture_sha256"])
         for metric, truth in second.items():
-            np.testing.assert_array_equal(first[metric], truth)
+            truth = truth.astype(float)
+            np.testing.assert_array_equal(first[metric].astype(float), truth)
             print(metric, "50 and 80 digits round identically")
             for label, arm in (("Methods", native), ("R", stock)):
                 error = np.abs(arm[metric] - truth)

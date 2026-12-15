@@ -27,7 +27,7 @@ parity:
       reference: "enpls 6.1.1 enpls.fs, with its sample calls recorded in serial mode."
       scenario: "Independent row subsampling and bootstrapping with contrasting component and fold limits."
       output: "Replicate coefficients, absolute mean/SD importance, and exact descending top-k selection."
-      metric: "Exact ranking and selected order; numeric atol 1e-12 plus rtol 1e-10."
+      metric: "Exact ranking, component counts and selection. Numeric atol 1e-12 plus rtol 1e-10. For seed 531 coefficients, apply that budget to the independent 50/80-digit control and require MF6 backward error <= 10 eps, forward error <= 8 kappa eps and <= twice the reference error (enpls-fs-accumulation-order)."
       test: "benchmarks/cross_binding/tests/test_enpls_fs_reference.py:test_enpls_fs_live_reference"
 bench:
   bench_id: "selection.enpls_fs"

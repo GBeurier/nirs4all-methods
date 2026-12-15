@@ -152,6 +152,16 @@ def comparison_digest(rows):
     return hashlib.sha256(json.dumps(payload, allow_nan=False).encode()).hexdigest()
 
 
+def conditioning_state(kappa, backward, native, stock):
+    """Classify a finite, paired high-precision measurement."""
+    bound = FORWARD_FACTOR * kappa * sys.float_info.epsilon
+    if backward > BACKWARD_LIMIT or native > bound or native > REFERENCE_FACTOR * stock:
+        return "warning"
+    if stock > bound and stock > native:
+        return "faulty"
+    return "pass"
+
+
 def conditioning_states(rows, claim):
     """Require a paired independent control on every fixture of this reference."""
     witness = claim.get("reference_discrepancy", {}).get("witness", {})
@@ -186,17 +196,7 @@ def conditioning_states(rows, claim):
             or k <= 0
         ):
             return {}
-        bound = FORWARD_FACTOR * k * sys.float_info.epsilon
-        if (
-            backward > BACKWARD_LIMIT
-            or native > bound
-            or native > REFERENCE_FACTOR * stock
-        ):
-            states[key] = "warning"
-        elif stock > bound and stock > native:
-            states[key] = "faulty"
-        else:
-            states[key] = "pass"
+        states[key] = conditioning_state(k, backward, native, stock)
     return states if states.keys() == grouped.keys() else {}
 
 

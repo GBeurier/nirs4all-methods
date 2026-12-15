@@ -1,20 +1,50 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 
+import hashlib
+import json
 from pathlib import Path
 
 import numpy as np
 import pytest
 from n4m.roles import method_class
 
+from benchmarks.campaign.pls_precision import enpls_control
+from benchmarks.cross_binding import method_verdict, reference_model
 from benchmarks.cross_binding.selector_references.recorded_r_selector import (
     ReferenceUnavailable,
     run,
 )
 
-# Measured per-run coefficient differences beyond the strict budget, attributed
-# to floating-point accumulation in the reference (register entry
-# enpls-fs-accumulation-order). Selections and component counts stay exact.
-COEFFICIENT_FAILURES = {("mc", 0, 7, 42, 531): 1.2e-11}
+RECORDED = Path(__file__).parents[1] / "selector_references/enpls_fs_531.json"
+
+
+def check_control(x, y, reference, actual, expected):
+    digest = hashlib.sha256()
+    for array in (x, y):
+        digest.update(json.dumps(array.shape).encode())
+        digest.update(array.astype("<f8").tobytes())
+    register = json.loads(
+        reference_model.PATH.with_name("discrepancy_register.json").read_bytes()
+    )
+    (entry,) = [
+        e for e in register["entries"] if e["id"] == "enpls-fs-accumulation-order"
+    ]
+    assert reference_model.valid_witness(entry, digest.hexdigest())
+    recorded = json.loads(RECORDED.read_bytes())
+    for name in ("draws", "components", "version", "pls_version"):
+        np.testing.assert_array_equal(reference[name], recorded[name])
+    target, metrics = enpls_control(
+        x, y, reference["draws"][:10], reference["components"], actual, expected
+    )
+    np.testing.assert_allclose(actual.ravel(), target, atol=1e-12, rtol=1e-10)
+    print("EnPLS kappa, backward, native, reference", metrics)
+    assert np.isfinite(metrics).all() and metrics[0] > 0
+    assert method_verdict.conditioning_state(*metrics) in {"pass", "faulty"}
+
+
+def test_enpls_fs_recorded_control():
+    """Replay the serial R 4.3.3 enpls 6.1.1 / pls 2.8-5 witness on every build."""
+    check_fit(42, "mc", 0, 7, 531, None)
 
 
 @pytest.mark.parametrize(
@@ -24,6 +54,10 @@ COEFFICIENT_FAILURES = {("mc", 0, 7, 42, 531): 1.2e-11}
 def test_enpls_fs_live_reference(
     tmp_path: Path, sampling: str, limit: int, folds: int, rows: int, seed: int
 ) -> None:
+    check_fit(rows, sampling, limit, folds, seed, tmp_path)
+
+
+def check_fit(rows, sampling, limit, folds, seed, tmp_path):
     rng = np.random.default_rng(5155)
     x = rng.normal(size=(rows, 8)) * np.arange(1, 9)
     y = 2 * x[:, 1] - x[:, 4] + 0.7 * x[:, 0] + 0.45 * rng.normal(size=len(x))
@@ -31,10 +65,13 @@ def test_enpls_fs_live_reference(
     options = {"method": sampling, "cvfolds": folds, "reptimes": 10, "ratio": ratio}
     if limit:
         options["maxcomp"] = limit
-    try:
-        reference = run("enpls_fs", "enpls", x, y, options, seed, tmp_path)
-    except ReferenceUnavailable as error:
-        pytest.skip(str(error))
+    if tmp_path is None:
+        reference = json.loads(RECORDED.read_bytes())
+    else:
+        try:
+            reference = run("enpls_fs", "enpls", x, y, options, seed, tmp_path)
+        except ReferenceUnavailable as error:
+            pytest.skip(str(error))
     selector = method_class("selection.enpls_fs")
     fitted = selector(
         top_k=4,
@@ -51,8 +88,6 @@ def test_enpls_fs_live_reference(
     np.testing.assert_array_equal(
         result["n_components_by_run"].ravel(), reference["components"]
     )
-    bound = COEFFICIENT_FAILURES.get((sampling, limit, folds, rows, seed))
-    over_budget = False
     for field, actual, expected in (
         ("coefficients", result["coefficients_by_run"], reference["coefficients"]),
         ("importance", result["variable_importance"].ravel(), reference["importance"]),
@@ -62,10 +97,8 @@ def test_enpls_fs_live_reference(
             f"enpls {sampling}/{limit}/{folds} {field} {error.max():.17g} "
             f"{np.max(error / np.maximum(np.abs(expected), 1e-300)):.17g}"
         )
-        within = np.all(error <= 1e-12 + 1e-10 * np.abs(expected))
-        if field == "coefficients" and bound is not None and not within:
-            assert error.max() <= bound
-            over_budget = True
+        if field == "coefficients" and seed == 531:
+            check_control(x, y, reference, actual, np.asarray(expected))
         else:
             np.testing.assert_allclose(actual, expected, atol=1e-12, rtol=1e-10)
     np.testing.assert_array_equal(
@@ -73,5 +106,3 @@ def test_enpls_fs_live_reference(
     )
     restored = selector.from_n4me(fitted.to_n4me())
     np.testing.assert_array_equal(restored.selected_indices_, fitted.selected_indices_)
-    if over_budget:
-        pytest.xfail("Measured enpls coefficient accumulation difference")
