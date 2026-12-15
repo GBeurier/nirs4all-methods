@@ -44,7 +44,7 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
             ctx.set_error("CARS single chain takes one response with one value per row of X");
             return N4M_ERR_SHAPE_MISMATCH;
         }
-        const Index Q = static_cast<Index>(std::floor(static_cast<double>(m) * 0.9));
+        const Index Q = static_cast<Index>(std::floor(static_cast<double>(m) * params.sample_ratio));
         if (params.n_runs < 2 || params.n_components < 1 || params.n_folds < 2 ||
             params.n_folds > m || params.order < 0 || params.order > 2 || p < 2 || Q < 3) {
             ctx.set_error("CARS needs n_runs >= 2, n_components >= 1, n_folds in [2, n], order "
@@ -55,7 +55,13 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
         std::vector<double> y(n_rows);
         for (Index i = 0; i < m; ++i) y[static_cast<std::size_t>(i)] = Y.at(i, 0);
         const Index A = std::min({m, p, static_cast<Index>(params.n_components)});
-        const double b = std::log(1.0 / (2.0 / static_cast<double>(p))) / (params.n_runs - 1);
+        const bool endpoints = params.final_ratio != 0.0 || params.initial_ratio != 1.0;
+        const double end = params.final_ratio > 0.0 ? params.final_ratio : 2.0 / static_cast<double>(p);
+        if (end > params.initial_ratio || params.initial_ratio > 1.0) {
+            ctx.set_error("CARS variable fractions require 0 < end <= start <= 1");
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        const double b = std::log(params.initial_ratio / end) / (params.n_runs - 1);
         const double a = std::exp(b);
         std::vector<Index> vsel(static_cast<std::size_t>(p));
         std::iota(vsel.begin(), vsel.end(), Index{0});
@@ -80,8 +86,13 @@ n4m_status_t select_by_cars(Context& ctx, const n4m_matrix_view_t& Xv, const n4m
             std::stable_sort(order.begin(), order.end(), [&](Index l, Index r) {
                 return -aw[static_cast<std::size_t>(l)] < -aw[static_cast<std::size_t>(r)];
             });
-            ratio[it] = a * std::exp(-b * static_cast<double>(it + 2));
-            const auto K = static_cast<Index>(std::round(static_cast<double>(p) * ratio[it]));
+            // The libPLS default evaluates the decay after each draw.
+            // With explicit endpoints include both limits in the run grid.
+            ratio[it] = endpoints
+                ? (it + 1 == runs ? end : params.initial_ratio * std::exp(-b * static_cast<double>(it)))
+                : a * std::exp(-b * static_cast<double>(it + 2));
+            const auto rounded = static_cast<Index>(std::round(static_cast<double>(p) * ratio[it]));
+            const auto K = endpoints ? std::max<Index>(1, rounded) : rounded;
             for (Index k = std::max<Index>(K, 0); k < p; ++k) aw[static_cast<std::size_t>(order[static_cast<std::size_t>(k)])] = 0.0;
             double total = 0.0;
             for (double v : aw) total += v;

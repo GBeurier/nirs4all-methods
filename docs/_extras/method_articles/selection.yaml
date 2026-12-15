@@ -99,12 +99,14 @@ selection.cars:
     several Monte Carlo subsets scored by pooled RMSECV.
   quantitative: true
   parameters:
+    n_variables_ratio_end: Final fraction retained before adaptive sampling. Zero keeps the published libPLS schedule with unit start.
+    n_variables_ratio_start: Initial fraction for a geometric schedule. Set the end fraction to request both endpoints.
     preset: "auswahl_0_9 uses independent fixed-size chains with autoscaling. carsalgo_0_5 selects the centered replicate path."
     procedure: Run a single shrinking chain, independent fixed-size chains, or a replicate path with fixed centering.
     top_k: Target number of wavelengths in the auswahl preset. Zero takes half.
     n_sample_runs: Maximum weighted elimination steps per auswahl run.
     n_cars_runs: Number of independent auswahl elimination paths.
-    fit_samples_ratio: Fraction of calibration rows used to fit each auswahl coefficient model.
+    fit_samples_ratio: Fraction of training rows sampled for each single-chain or independent-chain coefficient fit.
     max_iter: Maximum number of outer elimination iterations in carsAlgo.
     n_monte_carlo: Calibration subsamples per elimination iteration in carsAlgo.
     n_components: Number of latent components extracted (k).
@@ -839,6 +841,7 @@ selection.uve:
     any replacement. Set `min_features=0` to keep the raw threshold result.
   quantitative: true
   parameters:
+    threshold_percentile: Percentile of absolute noise stability in Monte Carlo resampling. Negative one disables the override. Mutually exclusive with a fixed stability threshold.
     preset: "plsvarsel chooses Monte Carlo subsets, unit-amplitude noise and the small-support replacement when completion is enabled."
     n_components: Number of latent components extracted (k).
     noise_features: Number of artificial predictors in `plan`. Zero uses one per wavelength, as `plsvarsel` always does.

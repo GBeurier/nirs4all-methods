@@ -25,6 +25,8 @@ CARS competitive adaptive reweighted sampling
 | `fit_samples_ratio` | `double` | `0.9` |  |
 | `max_iter` | `int` | `100` | Maximum iterations for iterative solvers. |
 | `n_monte_carlo` | `int` | `50` |  |
+| `n_variables_ratio_start` | `double` | `1.0` |  |
+| `n_variables_ratio_end` | `double` | `0.0` |  |
 
 ### Presets
 

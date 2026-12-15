@@ -40,6 +40,9 @@ typedef struct n4m_filter_quality_state_t n4m_filter_quality_state_t;
  * ``use_max`` and ``use_min`` toggle the max/min value checks (when zero
  * the corresponding threshold is ignored). ``check_inf`` toggles the
  * infinity check. */
+void n4m_filter_quality_checks(const n4m_filter_quality_state_t* state,
+                               const double* X, int64_t rows, int64_t cols, double* checks);
+
 n4m_filter_quality_state_t* n4m_filter_quality_state_new(
     double max_nan_ratio,
     double max_zero_ratio,

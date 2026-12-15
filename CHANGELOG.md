@@ -29,6 +29,10 @@ perturbation supports spline degrees 1 through 5. Resampling adds
 quadratic interpolation and zero-order hold (method integers 3 and 4).
 The signal type detector accepts nm, um and cm-1 coordinates.
 
+Sample filters add opt-in training diagnostics. The signal detector can
+return its reason. Single-chain CARS accepts explicit retention fractions
+and Monte Carlo UVE accepts a noise stability percentile.
+
 ## [1.8.0] - Unreleased
 
 Methods 1.8.0 uses ABI 2.30.0. Package presets now own conventions that

@@ -22,6 +22,7 @@ UVE noise-thresholded selection
 | `ratio` | `double` | `0.75` |  |
 | `stability_threshold` | `double` | `-1.0` |  |
 | `small_support_fallback` | `bool` | `False` |  |
+| `threshold_percentile` | `double` | `-1.0` |  |
 | `n_folds` | `int` | `0` | current public binding signature |
 
 ### Presets

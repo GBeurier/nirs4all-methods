@@ -205,3 +205,27 @@ For resampling, `zero` uses the left observation and `quadratic` uses
 interior midpoint knots. Use `linear` for first-order splines. Degree k
 wavelength perturbations use p+k+1 knots and retain the cubic default.
 See [de Boor](https://doi.org/10.1007/978-1-4612-6333-3).
+
+### Sample and variable selection diagnostics
+
+Set `diagnostics=true` to request additional fit results.
+
+- `filters.x_outlier` reports `scores` in the units of `threshold`.
+  Robust Mahalanobis with automatic cutoff uses squared distance, while
+  `distances` remains in distance units. The fitted support is unchanged.
+- `filters.y_outlier` reports `lower_bound`, `upper_bound`, `center` and
+  `scale`. Z scores use the mean and population SD. The other rules use
+  the median and either IQR, percentile span or 1.4826 times MAD. A
+  constant target has zero spread even if bounds include a small margin.
+- `filters.spectral_quality` reports a row by condition matrix `checks`.
+  A one means the row passes the test named by `conditions`, including
+  disabled limits. Results describe the input presented to the kernel.
+- The signal detector uses its own `include_reason=true` for the
+  one-element `reason` string vector.
+
+For single-chain CARS use `fit_samples_ratio` for calibration rows.
+Explicit positive start and end fractions give an exponential decay
+including both endpoints over the run grid. They are fractions before
+adaptive sampling. Monte Carlo UVE accepts `threshold_percentile` in
+[0,100] on absolute noise stability, with linear interpolation at
+(p/100)(n−1). For a fixed cutoff use `stability_threshold` alone.

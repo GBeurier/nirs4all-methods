@@ -159,7 +159,7 @@ estimator:
     - name: "fit_samples_ratio"
       active_when:
         parameter: "procedure"
-        values: "[independent_fixed_size_chains]"
+        values: "[single_chain, independent_fixed_size_chains]"
       type: "double"
       default: 0.9
       min: 0
@@ -181,6 +181,24 @@ estimator:
       default: 50
       min: 1
       elided: true
+    - name: "n_variables_ratio_start"
+      elided: true
+      active_when:
+        parameter: "procedure"
+        values: "[single_chain]"
+      type: "double"
+      default: 1.0
+      min: 0
+      max: 1
+    - name: "n_variables_ratio_end"
+      elided: true
+      active_when:
+        parameter: "procedure"
+        values: "[single_chain]"
+      type: "double"
+      default: 0.0
+      min: 0
+      max: 1
   internal:
     - name: "plot_result"
       type: "enum"

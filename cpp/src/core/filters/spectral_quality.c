@@ -63,7 +63,7 @@ void n4m_filter_quality_state_free(n4m_filter_quality_state_t* state) {
 
 /* Per-row evaluation. Returns 1 if the row passes every enabled check. */
 static int row_passes(const n4m_filter_quality_state_t* state,
-                       const double* row, int64_t cols) {
+                       const double* row, int64_t cols, double* checks) {
     /* 1. NaN ratio + Inf check + Zero ratio + value-range scan: do in a
      * single pass to limit cache traffic.
      *
@@ -113,9 +113,10 @@ static int row_passes(const n4m_filter_quality_state_t* state,
     const double nan_ratio  = (double)nan_count  / (double)cols;
     const double zero_ratio = (double)zero_count / (double)cols;
 
-    if (nan_ratio > state->max_nan_ratio) return 0;
-    if (state->check_inf && saw_inf)      return 0;
-    if (zero_ratio > state->max_zero_ratio) return 0;
+    const int nan_ok = nan_ratio <= state->max_nan_ratio;
+    const int inf_ok = !(state->check_inf && saw_inf);
+    const int zero_ok = zero_ratio <= state->max_zero_ratio;
+    if (!checks && !(nan_ok && inf_ok && zero_ok)) return 0;
 
     /* Variance (np.nanvar semantics). When the row is all-NaN, the result is
      * NaN — fail. */
@@ -133,19 +134,24 @@ static int row_passes(const n4m_filter_quality_state_t* state,
         }
         var = s / (double)n_non_nan;
     }
-    if (!(var >= state->min_variance)) {
-        /* NaN compares false in both directions → fail. */
-        return 0;
+    const int variance_ok = var >= state->min_variance;
+    const int max_ok = !state->use_max || vmax <= state->max_value;
+    const int min_ok = !state->use_min || vmin >= state->min_value;
+    if (checks) {
+        checks[0] = nan_ok;
+        checks[1] = inf_ok;
+        checks[2] = zero_ok;
+        checks[3] = variance_ok;
+        checks[4] = min_ok;
+        checks[5] = max_ok;
     }
+    return nan_ok && inf_ok && zero_ok && variance_ok && max_ok && min_ok;
+}
 
-    if (state->use_max) {
-        /* nanmax of all-NaN is NaN → fail. */
-        if (!(vmax <= state->max_value)) return 0;
-    }
-    if (state->use_min) {
-        if (!(vmin >= state->min_value)) return 0;
-    }
-    return 1;
+void n4m_filter_quality_checks(const n4m_filter_quality_state_t* state,
+                               const double* X, int64_t rows, int64_t cols, double* checks) {
+    for (int64_t i = 0; i < rows; ++i)
+        row_passes(state, X + i * cols, cols, checks + i * 6);
 }
 
 n4m_status_t n4m_filter_quality_state_apply(
@@ -167,7 +173,7 @@ n4m_status_t n4m_filter_quality_state_apply(
     int64_t kept = 0;
     for (int64_t r = 0; r < rows; ++r) {
         const double* row = X + (size_t)r * (size_t)cols;
-        const uint8_t keep = (uint8_t)row_passes(state, row, cols);
+        const uint8_t keep = (uint8_t)row_passes(state, row, cols, NULL);
         mask_out[r] = keep;
         kept += keep;
     }

@@ -94,6 +94,7 @@ filters.spectral_quality:
     An undefined variance fails the variance rule. Fractions use the full row width $p$.
   quantitative: true
   parameters:
+    diagnostics: Return row-wise pass indicators for missing values, infinity, zeros, variance and both limits.
     min_value: Optional lower bound on the intensities of an accepted spectrum.
     min_variance: Smallest allowable within-row population variance in squared intensity units.
     check_inf: Reject any row containing an infinite intensity.
@@ -140,6 +141,7 @@ filters.x_outlier:
     squared distances. Forest and LOF defaults estimate an upper-tail cutoff from the requested contamination.
   quantitative: true
   parameters:
+    diagnostics: Include per-row scores in cutoff units and the fitted threshold. Robust fits also report support and ordinary distances.
     mcd_schedule: Use the paper schedule, the partitioned MinCovDet schedule above 500 rows, or refine every supplied initial support.
     lof_neighbourhood: Include all observations at the k-distance or exactly k nearest neighbours.
     lof_n_neighbors: Number of neighbours before including ties, capped at the training size minus one.
@@ -193,6 +195,7 @@ filters.y_outlier:
     rules compare directly with the fitted lower and upper quantiles.
   quantitative: true
   parameters:
+    diagnostics: Return lower and upper training bounds, center and scale for the selected rule.
     preset: The feature_engine_1_9 preset refuses a zero fitted span for the selected trimming method.
     threshold: >-
       Multiplier for IQR fences or magnitude cutoff for the standardized deviation used by the selected

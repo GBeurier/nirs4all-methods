@@ -63,6 +63,9 @@ typedef struct n4m_core_filter_stats_t {
 
 typedef struct n4m_filter_y_outlier_state_t n4m_filter_y_outlier_state_t;
 
+void n4m_filter_y_outlier_summary(const n4m_filter_y_outlier_state_t* state,
+                                  double* lo, double* hi, double* center, double* scale);
+
 n4m_filter_y_outlier_state_t* n4m_filter_y_outlier_state_new(
     int32_t method, double threshold,
     double lower_pct, double upper_pct);

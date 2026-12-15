@@ -690,7 +690,21 @@ std::unique_ptr<Adapter> make_select_uve(const MethodSpec&) {
         const std::int64_t min_features = minimum < 0 ? components : minimum;
         auto& result = *owned;
         auto& selected = result.int64_arrays["selected_indices"];
-        const double cutoff = p.get_double("stability_threshold");
+        double cutoff = p.get_double("stability_threshold");
+        const double percentile = p.get_double("threshold_percentile");
+        if (monte_carlo && percentile >= 0.0) {
+            if (cutoff >= 0.0) {
+                set_error(ctx, "choose either a fixed or a percentile stability threshold");
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            auto noise = result.double_arrays.at("noise_stability_scores");
+            if (noise.empty()) return N4M_ERR_NUMERICAL_FAILURE;
+            std::sort(noise.begin(), noise.end());
+            const double index = (percentile / 100.0) * static_cast<double>(noise.size() - 1);
+            const auto lo = static_cast<std::size_t>(index);
+            const auto hi = static_cast<std::size_t>(std::ceil(index));
+            cutoff = noise[lo] + (index - static_cast<double>(lo)) * (noise[hi] - noise[lo]);
+        }
         if (monte_carlo && cutoff >= 0.0) {
             const auto& scores = result.double_arrays.at("real_stability_scores");
             selected.clear();
@@ -828,6 +842,9 @@ std::unique_ptr<Adapter> make_select_cars(const MethodSpec&) {
         cp.n_folds = i32(p.get_int("n_folds"));
         cp.pretreatment = pretreatment(p);
         cp.n_runs = i32(p.get_int("n_runs"));
+        cp.sample_ratio = p.get_double("fit_samples_ratio");
+        cp.initial_ratio = p.get_double("n_variables_ratio_start");
+        cp.final_ratio = p.get_double("n_variables_ratio_end");
         cp.one_sd_rule = p.get_int("lv_rule") == 0;
         cp.order = i32(p.get_int("cv_order"));
         return core::select_by_cars(ctx, *in.X, *in.Y, cp, draws, out);

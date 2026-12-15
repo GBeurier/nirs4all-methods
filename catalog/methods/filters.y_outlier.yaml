@@ -85,6 +85,10 @@ estimator:
       default: 99.0
       min: 0.0
       max: 100.0
+    - name: "diagnostics"
+      elided: true
+      type: "bool"
+      default: false
   internal:
     - name: "constant_span"
       type: "enum"

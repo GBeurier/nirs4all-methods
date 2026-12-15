@@ -3298,6 +3298,7 @@ class SpectralQualityFilter(NativeSampleFilter):
         "max_value": "double",
         "min_value": "double",
         "check_inf": "bool",
+        "diagnostics": "bool",
     }
 
     def __init__(
@@ -3309,6 +3310,7 @@ class SpectralQualityFilter(NativeSampleFilter):
         max_value=None,
         min_value=None,
         check_inf=True,
+        diagnostics=False,
     ) -> None:
         self.max_nan_ratio = max_nan_ratio
         self.max_zero_ratio = max_zero_ratio
@@ -3316,6 +3318,7 @@ class SpectralQualityFilter(NativeSampleFilter):
         self.max_value = max_value
         self.min_value = min_value
         self.check_inf = check_inf
+        self.diagnostics = diagnostics
 
 
 class VarianceFilter(NativeSelector):
@@ -3372,6 +3375,7 @@ class XOutlierFilter(NativeSampleFilter):
         "lof_neighbourhood": "enum",
         "lof_n_neighbors": "int",
         "lof_density_offset": "double",
+        "diagnostics": "bool",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -3464,6 +3468,7 @@ class XOutlierFilter(NativeSampleFilter):
         lof_neighbourhood="k_distance",
         lof_n_neighbors=20,
         lof_density_offset=0,
+        diagnostics=False,
         preset="none",
     ) -> None:
         self.method = method
@@ -3496,6 +3501,7 @@ class XOutlierFilter(NativeSampleFilter):
         self.lof_neighbourhood = lof_neighbourhood
         self.lof_n_neighbors = lof_n_neighbors
         self.lof_density_offset = lof_density_offset
+        self.diagnostics = diagnostics
         self.preset = preset
 
 
@@ -3508,6 +3514,7 @@ class YOutlierFilter(NativeSampleFilter):
         "threshold": "double",
         "lower_percentile": "double",
         "upper_percentile": "double",
+        "diagnostics": "bool",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -3530,12 +3537,14 @@ class YOutlierFilter(NativeSampleFilter):
         threshold=1.5,
         lower_percentile=1,
         upper_percentile=99,
+        diagnostics=False,
         preset="none",
     ) -> None:
         self.method = method
         self.threshold = threshold
         self.lower_percentile = lower_percentile
         self.upper_percentile = upper_percentile
+        self.diagnostics = diagnostics
         self.preset = preset
 
 
@@ -7028,6 +7037,8 @@ class CARS(NativeSelector):
         "fit_samples_ratio": "double",
         "max_iter": "int",
         "n_monte_carlo": "int",
+        "n_variables_ratio_start": "double",
+        "n_variables_ratio_end": "double",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -7074,6 +7085,8 @@ class CARS(NativeSelector):
         fit_samples_ratio=0.9,
         max_iter=100,
         n_monte_carlo=50,
+        n_variables_ratio_start=1,
+        n_variables_ratio_end=0,
         preset="none",
     ) -> None:
         self.n_components = n_components
@@ -7090,6 +7103,8 @@ class CARS(NativeSelector):
         self.fit_samples_ratio = fit_samples_ratio
         self.max_iter = max_iter
         self.n_monte_carlo = n_monte_carlo
+        self.n_variables_ratio_start = n_variables_ratio_start
+        self.n_variables_ratio_end = n_variables_ratio_end
         self.preset = preset
 
 
@@ -7968,6 +7983,7 @@ class UVE(NativeSelector):
         "ratio": "double",
         "stability_threshold": "double",
         "small_support_fallback": "bool",
+        "threshold_percentile": "double",
         "preset": "enum",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -7995,6 +8011,7 @@ class UVE(NativeSelector):
         ratio=0.75,
         stability_threshold=-1,
         small_support_fallback=False,
+        threshold_percentile=-1,
         preset="none",
     ) -> None:
         self.n_components = n_components
@@ -8008,6 +8025,7 @@ class UVE(NativeSelector):
         self.ratio = ratio
         self.stability_threshold = stability_threshold
         self.small_support_fallback = small_support_fallback
+        self.threshold_percentile = threshold_percentile
         self.preset = preset
 
 
@@ -8603,6 +8621,7 @@ class SignalTypeDetector(NativeProcedure):
     _param_types: ClassVar[dict[str, str]] = {
         "confidence_threshold": "double",
         "wavelength_unit": "enum",
+        "include_reason": "bool",
     }
     _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
         "wavelength_unit": (
@@ -8617,9 +8636,11 @@ class SignalTypeDetector(NativeProcedure):
         *,
         confidence_threshold=0.7,
         wavelength_unit="nm",
+        include_reason=False,
     ) -> None:
         self.confidence_threshold = confidence_threshold
         self.wavelength_unit = wavelength_unit
+        self.include_reason = include_reason
 
 
 class Sweep(NativeProcedure):

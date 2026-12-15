@@ -688,27 +688,10 @@ static n4m_status_t apply_pca_leverage(const n4m_filter_x_outlier_state_t* s,
     return N4M_OK;
 }
 
-n4m_status_t n4m_filter_x_outlier_state_apply(
-    const n4m_filter_x_outlier_state_t* state,
-    const double* X, int64_t rows, int64_t cols,
-    uint8_t* mask_out,
-    n4m_core_x_filter_stats_t* stats_out) {
-    if (state == NULL || mask_out == NULL) return N4M_ERR_NULL_POINTER;
-    if (!state->fitted) return N4M_ERR_NOT_FITTED;
-    if (rows < 0 || cols < 0) return N4M_ERR_INVALID_ARGUMENT;
-    if (cols != state->fit_cols) return N4M_ERR_SHAPE_MISMATCH;
-    if (rows == 0) {
-        if (stats_out) {
-            stats_out->n_samples = 0;
-            stats_out->n_kept = 0;
-            stats_out->n_excluded = 0;
-            stats_out->exclusion_rate = 0.0;
-        }
-        return N4M_OK;
-    }
-    if (X == NULL) return N4M_ERR_NULL_POINTER;
-    double* scores = (double*)malloc((size_t)rows * sizeof(double));
-    if (scores == NULL) return N4M_ERR_OUT_OF_MEMORY;
+n4m_status_t n4m_filter_x_outlier_scores(
+    const n4m_filter_x_outlier_state_t* state, const double* X,
+    int64_t rows, int64_t cols, double* scores, double* threshold) {
+    if (threshold) *threshold = state->threshold_value;
     n4m_status_t st = N4M_OK;
     switch (state->method) {
         case N4M_CORE_X_OUTLIER_MAHALANOBIS:
@@ -734,6 +717,31 @@ n4m_status_t n4m_filter_x_outlier_state_apply(
         default:
             st = N4M_ERR_INVALID_ARGUMENT;
     }
+    return st;
+}
+
+n4m_status_t n4m_filter_x_outlier_state_apply(
+    const n4m_filter_x_outlier_state_t* state,
+    const double* X, int64_t rows, int64_t cols,
+    uint8_t* mask_out,
+    n4m_core_x_filter_stats_t* stats_out) {
+    if (state == NULL || mask_out == NULL) return N4M_ERR_NULL_POINTER;
+    if (!state->fitted) return N4M_ERR_NOT_FITTED;
+    if (rows < 0 || cols < 0) return N4M_ERR_INVALID_ARGUMENT;
+    if (cols != state->fit_cols) return N4M_ERR_SHAPE_MISMATCH;
+    if (rows == 0) {
+        if (stats_out) {
+            stats_out->n_samples = 0;
+            stats_out->n_kept = 0;
+            stats_out->n_excluded = 0;
+            stats_out->exclusion_rate = 0.0;
+        }
+        return N4M_OK;
+    }
+    if (X == NULL) return N4M_ERR_NULL_POINTER;
+    double* scores = (double*)malloc((size_t)rows * sizeof(double));
+    if (scores == NULL) return N4M_ERR_OUT_OF_MEMORY;
+    const n4m_status_t st = n4m_filter_x_outlier_scores(state, X, rows, cols, scores, NULL);
     if (st != N4M_OK) { free(scores); return st; }
 
     /* Thresholding:

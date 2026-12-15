@@ -82,6 +82,10 @@ estimator:
     - name: "check_inf"
       type: "bool"
       default: true
+    - name: "diagnostics"
+      elided: true
+      type: "bool"
+      default: false
 fq_name: "n4m.outlier_detection.spectral_quality"
 leaf: "spectral_quality"
 legacy_ids:

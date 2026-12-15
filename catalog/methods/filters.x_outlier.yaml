@@ -242,6 +242,10 @@ estimator:
       type: "double"
       default: 0.0
       min: 0.0
+    - name: "diagnostics"
+      elided: true
+      type: "bool"
+      default: false
   presets:
     - id: "sklearn_1_9"
       reference: "scikit-learn 1.9 MinCovDet / EllipticEnvelope / LocalOutlierFactor"

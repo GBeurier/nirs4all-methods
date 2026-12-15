@@ -75,6 +75,10 @@ estimator:
       type: "enum"
       default: "nm"
       choices: "[nm, um, cm-1]"
+    - name: "include_reason"
+      elided: true
+      type: "bool"
+      default: false
 fq_name: "n4m.transform.signal_conversion.signal_type_detector"
 leaf: "signal_type_detector"
 legacy_ids:

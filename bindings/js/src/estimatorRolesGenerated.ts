@@ -3590,6 +3590,8 @@ export interface SpectralQualityFilterParams {
     min_value?: number;
     /** Default true. */
     check_inf?: boolean;
+    /** Default false. */
+    diagnostics?: boolean;
 }
 
 /** Native `filters.spectral_quality` (sample_filter). */
@@ -3602,6 +3604,7 @@ export class SpectralQualityFilter extends NativeEstimator implements SampleFilt
         max_value: "double",
         min_value: "double",
         check_inf: "bool",
+        diagnostics: "bool",
     } as const;
 
     constructor(params: SpectralQualityFilterParams = {}) {
@@ -3708,6 +3711,8 @@ export interface XOutlierFilterParams {
     lof_n_neighbors?: number;
     /** Default 0. */
     lof_density_offset?: number;
+    /** Default false. */
+    diagnostics?: boolean;
     /** Default "none". */
     preset?: "none" | "sklearn_1_9" | "robustbase_0_99" | "robustbase_0_99_det";
 }
@@ -3746,6 +3751,7 @@ export class XOutlierFilter extends NativeEstimator implements SampleFilter {
         lof_neighbourhood: "enum",
         lof_n_neighbors: "int",
         lof_density_offset: "double",
+        diagnostics: "bool",
         preset: "enum",
     } as const;
 
@@ -3770,6 +3776,8 @@ export interface YOutlierFilterParams {
     lower_percentile?: number;
     /** Default 99. */
     upper_percentile?: number;
+    /** Default false. */
+    diagnostics?: boolean;
     /** Default "none". */
     preset?: "none" | "feature_engine_1_9";
 }
@@ -3782,6 +3790,7 @@ export class YOutlierFilter extends NativeEstimator implements SampleFilter {
         threshold: "double",
         lower_percentile: "double",
         upper_percentile: "double",
+        diagnostics: "bool",
         preset: "enum",
     } as const;
 
@@ -7706,6 +7715,10 @@ export interface CARSParams {
     max_iter?: number;
     /** Default 50. */
     n_monte_carlo?: number;
+    /** Default 1. */
+    n_variables_ratio_start?: number;
+    /** Default 0. */
+    n_variables_ratio_end?: number;
     /** Default "none". */
     preset?: "none" | "auswahl_0_9" | "carsalgo_0_5" | "carsalgo_0_5_no_plot";
 }
@@ -7728,6 +7741,8 @@ export class CARS extends NativeEstimator implements Selector {
         fit_samples_ratio: "double",
         max_iter: "int",
         n_monte_carlo: "int",
+        n_variables_ratio_start: "double",
+        n_variables_ratio_end: "double",
         preset: "enum",
     } as const;
 
@@ -8722,6 +8737,8 @@ export interface UVEParams {
     stability_threshold?: number;
     /** Default false. */
     small_support_fallback?: boolean;
+    /** Default -1. */
+    threshold_percentile?: number;
     /** Default "none". */
     preset?: "none" | "plsvarsel";
 }
@@ -8741,6 +8758,7 @@ export class UVE extends NativeEstimator implements Selector {
         ratio: "double",
         stability_threshold: "double",
         small_support_fallback: "bool",
+        threshold_percentile: "double",
         preset: "enum",
     } as const;
 
@@ -9412,6 +9430,8 @@ export interface SignalTypeDetectorParams {
     confidence_threshold?: number;
     /** Default "nm". */
     wavelength_unit?: "nm" | "um" | "cm-1";
+    /** Default false. */
+    include_reason?: boolean;
 }
 
 /** Native `utilities.signal_type_detector` (generic). */
@@ -9420,6 +9440,7 @@ export class SignalTypeDetector extends NativeProcedure implements Procedure {
     readonly paramTypes = {
         confidence_threshold: "double",
         wavelength_unit: "enum",
+        include_reason: "bool",
     } as const;
 
     constructor(params: SignalTypeDetectorParams = {}) {

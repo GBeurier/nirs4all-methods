@@ -49,7 +49,7 @@ struct FilterKernel {
     n4m_status_t (*save)(const S*, n4m_state_writer_t*);  // nullptr: not serializable
     n4m_status_t (*load)(S*, n4m_state_reader_t*, std::int64_t n_features);
     n4m_status_t (*fit_draws)(S*, const Rows&, n4m_draws*) = nullptr;
-    n4m_status_t (*diagnostics)(const S*, const Rows&, n4m_method_result_t&) = nullptr;
+    n4m_status_t (*diagnostics)(const S*, const Rows&, const Params&, n4m_method_result_t&) = nullptr;
 };
 
 template <typename S>
@@ -84,7 +84,7 @@ class SampleFilterAdapter final : public Adapter {
         }
         if (kernel_.diagnostics != nullptr) {
             auto result = std::make_unique<n4m_method_result_t>();
-            st = kernel_.diagnostics(state_.get(), rows, *result);
+            st = kernel_.diagnostics(state_.get(), rows, params, *result);
             if (st == N4M_OK) result_ = std::move(result);
             else if (st != N4M_ERR_UNSUPPORTED) {
                 reset();
@@ -297,6 +297,16 @@ std::unique_ptr<Adapter> make_filter_y_outlier(const MethodSpec&) {
          n4m_filter_y_outlier_state_save,
          [](S* s, n4m_state_reader_t* r, std::int64_t) {
              return n4m_filter_y_outlier_state_load(s, r);
+         }, nullptr,
+         [](const S* s, const Rows&, const Params& params, n4m_method_result_t& result) {
+             if (!params.get_bool("diagnostics")) return N4M_ERR_UNSUPPORTED;
+             double lower, upper, center, scale;
+             n4m_filter_y_outlier_summary(s, &lower, &upper, &center, &scale);
+             result.set_scalar("lower_bound", lower);
+             result.set_scalar("upper_bound", upper);
+             result.set_scalar("center", center);
+             result.set_scalar("scale", scale);
+             return N4M_OK;
          }});
 }
 
@@ -351,9 +361,19 @@ std::unique_ptr<Adapter> make_filter_x_outlier(const MethodSpec&) {
          [](S* s, const Rows& r, n4m_draws* draws) {
              return n4m_filter_x_outlier_state_fit_draws(s, r.data, r.rows, r.cols, draws);
          },
-         [](const S* s, const Rows& r, n4m_method_result_t& result) {
+         [](const S* s, const Rows& r, const Params& pms, n4m_method_result_t& result) {
+             const bool diagnostics = pms.get_bool("diagnostics");
+             if (diagnostics) {
+                 std::vector<double> scores(static_cast<std::size_t>(r.rows));
+                 double cutoff;
+                 const auto st = n4m_filter_x_outlier_scores(
+                     s, r.data, r.rows, r.cols, scores.data(), &cutoff);
+                 if (st != N4M_OK) return st;
+                 result.set_double_matrix("scores", std::move(scores), r.rows, 1);
+                 result.set_scalar("threshold", cutoff);
+             }
              const n4m_mcd_summary* fit = n4m_filter_x_outlier_state_mcd_summary(s);
-             if (fit == nullptr) return N4M_ERR_UNSUPPORTED;
+             if (fit == nullptr) return diagnostics ? N4M_OK : N4M_ERR_UNSUPPORTED;
              std::vector<double> distances(static_cast<std::size_t>(r.rows));
              const auto st =
                  n4m_filter_x_outlier_state_distances(s, r.data, r.rows, r.cols, distances.data());
@@ -394,7 +414,7 @@ std::unique_ptr<Adapter> make_filter_high_leverage(const MethodSpec&) {
                                                     nullptr, nullptr);
          },
          n4m_filter_leverage_state_save, n4m_filter_leverage_state_load, nullptr,
-         [](const S* s, const Rows& r, n4m_method_result_t& result) {
+         [](const S* s, const Rows& r, const Params&, n4m_method_result_t& result) {
              std::vector<double> leverages(static_cast<std::size_t>(r.rows));
              const auto st = n4m_filter_leverage_state_leverages(
                  s, r.data, r.rows, r.cols, leverages.data());
@@ -424,7 +444,16 @@ std::unique_ptr<Adapter> make_filter_spectral_quality(const MethodSpec&) {
                                                    nullptr, nullptr);
          },
          [](const S*, n4m_state_writer_t*) { return N4M_OK; },
-         [](S*, n4m_state_reader_t*, std::int64_t) { return N4M_OK; }});
+         [](S*, n4m_state_reader_t*, std::int64_t) { return N4M_OK; }, nullptr,
+         [](const S* s, const Rows& r, const Params& params, n4m_method_result_t& result) {
+             if (!params.get_bool("diagnostics")) return N4M_ERR_UNSUPPORTED;
+             std::vector<double> checks(static_cast<std::size_t>(r.rows) * 6);
+             n4m_filter_quality_checks(s, r.data, r.rows, r.cols, checks.data());
+             result.set_double_matrix("checks", std::move(checks), r.rows, 6);
+             result.set_string_vector("conditions", {"nan_ratio", "inf", "zero_ratio",
+                                                      "variance", "min_value", "max_value"});
+             return N4M_OK;
+         }});
 }
 
 }  // namespace n4m::estimator

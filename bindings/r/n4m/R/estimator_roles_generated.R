@@ -1102,8 +1102,8 @@ n4m_high_leverage <- function(method = "hat", threshold_multiplier = 2.0, absolu
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_spectral_quality <- function(max_nan_ratio = 0.1, max_zero_ratio = 0.5, min_variance = 1e-08, max_value = NULL, min_value = NULL, check_inf = TRUE) {
-  .n4m_estimator("filters.spectral_quality", c("sample_filter"), list(max_nan_ratio = max_nan_ratio, max_zero_ratio = max_zero_ratio, min_variance = min_variance, max_value = max_value, min_value = min_value, check_inf = check_inf))
+n4m_spectral_quality <- function(max_nan_ratio = 0.1, max_zero_ratio = 0.5, min_variance = 1e-08, max_value = NULL, min_value = NULL, check_inf = TRUE, diagnostics = FALSE) {
+  .n4m_estimator("filters.spectral_quality", c("sample_filter"), list(max_nan_ratio = max_nan_ratio, max_zero_ratio = max_zero_ratio, min_variance = min_variance, max_value = max_value, min_value = min_value, check_inf = check_inf, diagnostics = diagnostics))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1114,14 +1114,14 @@ n4m_variance <- function(threshold = 0.0, top_k = -1L) {
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_x_outlier <- function(method = "mahalanobis", threshold = NULL, n_components = 0L, contamination = 0.1, seed = NULL, n_estimators = 100L, max_samples = 256L, mcd_schedule = "paper", mcd_start = "elemental", mcd_h_rounding = "floor", mcd_raw_ddof = 0L, mcd_exact_fit_support = "subspace", mcd_correct_trivial_fits = FALSE, mcd_raw_consistency = "median", mcd_cutoff = "inclusive", mcd_reweight_ddof = 1L, mcd_reweight_consistency = "none", mcd_input = "permutations", mcd_h = 0L, mcd_support_fraction = NULL, mcd_alpha = 0.5, mcd_nsamp = 500L, mcd_max_c_steps = 0L, mcd_nmini = 300L, mcd_kmini = 5L, mcd_assume_centered = FALSE, mcd_finite_sample_correction = FALSE, lof_neighbourhood = "k_distance", lof_n_neighbors = 20L, lof_density_offset = 0.0, preset = "none") {
-  .n4m_estimator("filters.x_outlier", c("sample_filter"), list(method = method, threshold = threshold, n_components = n_components, contamination = contamination, seed = seed, n_estimators = n_estimators, max_samples = max_samples, mcd_schedule = mcd_schedule, mcd_start = mcd_start, mcd_h_rounding = mcd_h_rounding, mcd_raw_ddof = mcd_raw_ddof, mcd_exact_fit_support = mcd_exact_fit_support, mcd_correct_trivial_fits = mcd_correct_trivial_fits, mcd_raw_consistency = mcd_raw_consistency, mcd_cutoff = mcd_cutoff, mcd_reweight_ddof = mcd_reweight_ddof, mcd_reweight_consistency = mcd_reweight_consistency, mcd_input = mcd_input, mcd_h = mcd_h, mcd_support_fraction = mcd_support_fraction, mcd_alpha = mcd_alpha, mcd_nsamp = mcd_nsamp, mcd_max_c_steps = mcd_max_c_steps, mcd_nmini = mcd_nmini, mcd_kmini = mcd_kmini, mcd_assume_centered = mcd_assume_centered, mcd_finite_sample_correction = mcd_finite_sample_correction, lof_neighbourhood = lof_neighbourhood, lof_n_neighbors = lof_n_neighbors, lof_density_offset = lof_density_offset, preset = preset))
+n4m_x_outlier <- function(method = "mahalanobis", threshold = NULL, n_components = 0L, contamination = 0.1, seed = NULL, n_estimators = 100L, max_samples = 256L, mcd_schedule = "paper", mcd_start = "elemental", mcd_h_rounding = "floor", mcd_raw_ddof = 0L, mcd_exact_fit_support = "subspace", mcd_correct_trivial_fits = FALSE, mcd_raw_consistency = "median", mcd_cutoff = "inclusive", mcd_reweight_ddof = 1L, mcd_reweight_consistency = "none", mcd_input = "permutations", mcd_h = 0L, mcd_support_fraction = NULL, mcd_alpha = 0.5, mcd_nsamp = 500L, mcd_max_c_steps = 0L, mcd_nmini = 300L, mcd_kmini = 5L, mcd_assume_centered = FALSE, mcd_finite_sample_correction = FALSE, lof_neighbourhood = "k_distance", lof_n_neighbors = 20L, lof_density_offset = 0.0, diagnostics = FALSE, preset = "none") {
+  .n4m_estimator("filters.x_outlier", c("sample_filter"), list(method = method, threshold = threshold, n_components = n_components, contamination = contamination, seed = seed, n_estimators = n_estimators, max_samples = max_samples, mcd_schedule = mcd_schedule, mcd_start = mcd_start, mcd_h_rounding = mcd_h_rounding, mcd_raw_ddof = mcd_raw_ddof, mcd_exact_fit_support = mcd_exact_fit_support, mcd_correct_trivial_fits = mcd_correct_trivial_fits, mcd_raw_consistency = mcd_raw_consistency, mcd_cutoff = mcd_cutoff, mcd_reweight_ddof = mcd_reweight_ddof, mcd_reweight_consistency = mcd_reweight_consistency, mcd_input = mcd_input, mcd_h = mcd_h, mcd_support_fraction = mcd_support_fraction, mcd_alpha = mcd_alpha, mcd_nsamp = mcd_nsamp, mcd_max_c_steps = mcd_max_c_steps, mcd_nmini = mcd_nmini, mcd_kmini = mcd_kmini, mcd_assume_centered = mcd_assume_centered, mcd_finite_sample_correction = mcd_finite_sample_correction, lof_neighbourhood = lof_neighbourhood, lof_n_neighbors = lof_n_neighbors, lof_density_offset = lof_density_offset, diagnostics = diagnostics, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_y_outlier <- function(method = "iqr", threshold = 1.5, lower_percentile = 1.0, upper_percentile = 99.0, preset = "none") {
-  .n4m_estimator("filters.y_outlier", c("sample_filter"), list(method = method, threshold = threshold, lower_percentile = lower_percentile, upper_percentile = upper_percentile, preset = preset))
+n4m_y_outlier <- function(method = "iqr", threshold = 1.5, lower_percentile = 1.0, upper_percentile = 99.0, diagnostics = FALSE, preset = "none") {
+  .n4m_estimator("filters.y_outlier", c("sample_filter"), list(method = method, threshold = threshold, lower_percentile = lower_percentile, upper_percentile = upper_percentile, diagnostics = diagnostics, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1834,8 +1834,8 @@ n4m_bve <- function(n_components = 10L, ratio = 0.75, vip_threshold = 1.0, seed 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_cars <- function(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, procedure = "single_chain", top_k = 0L, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L, preset = "none") {
-  .n4m_estimator("selection.cars", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, n_runs = n_runs, lv_rule = lv_rule, cv_order = cv_order, seed = seed, procedure = procedure, top_k = top_k, n_sample_runs = n_sample_runs, n_cars_runs = n_cars_runs, fit_samples_ratio = fit_samples_ratio, max_iter = max_iter, n_monte_carlo = n_monte_carlo, preset = preset))
+n4m_cars <- function(n_components = 2L, n_folds = 5L, pretreatment = "center", n_runs = 50L, lv_rule = "one_sd", cv_order = "sorted", seed = 0L, procedure = "single_chain", top_k = 0L, n_sample_runs = 100L, n_cars_runs = 20L, fit_samples_ratio = 0.9, max_iter = 100L, n_monte_carlo = 50L, n_variables_ratio_start = 1.0, n_variables_ratio_end = 0.0, preset = "none") {
+  .n4m_estimator("selection.cars", c("selector"), list(n_components = n_components, n_folds = n_folds, pretreatment = pretreatment, n_runs = n_runs, lv_rule = lv_rule, cv_order = cv_order, seed = seed, procedure = procedure, top_k = top_k, n_sample_runs = n_sample_runs, n_cars_runs = n_cars_runs, fit_samples_ratio = fit_samples_ratio, max_iter = max_iter, n_monte_carlo = n_monte_carlo, n_variables_ratio_start = n_variables_ratio_start, n_variables_ratio_end = n_variables_ratio_end, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -1960,8 +1960,8 @@ n4m_t2 <- function(n_components = 10L, alpha_thresholds = c(0.2, 0.15, 0.1, 0.05
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_uve <- function(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = 0L, cv = 0L, resampling = "plan", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0, small_support_fallback = FALSE, preset = "none") {
-  .n4m_estimator("selection.uve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed, min_features = min_features, cv = cv, resampling = resampling, n_runs = n_runs, ratio = ratio, stability_threshold = stability_threshold, small_support_fallback = small_support_fallback, preset = preset))
+n4m_uve <- function(n_components = 2L, noise_features = 0L, noise_scale = 1e-10, noise_seed = NULL, min_features = 0L, cv = 0L, resampling = "plan", n_runs = 3L, ratio = 0.75, stability_threshold = -1.0, small_support_fallback = FALSE, threshold_percentile = -1.0, preset = "none") {
+  .n4m_estimator("selection.uve", c("selector"), list(n_components = n_components, noise_features = noise_features, noise_scale = noise_scale, noise_seed = noise_seed, min_features = min_features, cv = cv, resampling = resampling, n_runs = n_runs, ratio = ratio, stability_threshold = stability_threshold, small_support_fallback = small_support_fallback, threshold_percentile = threshold_percentile, preset = preset))
 }
 
 #' @rdname n4m_estimator_role_constructors
@@ -2080,8 +2080,8 @@ n4m_ragged_summary <- function(offsets = NULL, presence = c(), time_coordinates 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_signal_type_detector <- function(confidence_threshold = 0.7, wavelength_unit = "nm") {
-  .n4m_estimator("utilities.signal_type_detector", c("generic"), list(confidence_threshold = confidence_threshold, wavelength_unit = wavelength_unit))
+n4m_signal_type_detector <- function(confidence_threshold = 0.7, wavelength_unit = "nm", include_reason = FALSE) {
+  .n4m_estimator("utilities.signal_type_detector", c("generic"), list(confidence_threshold = confidence_threshold, wavelength_unit = wavelength_unit, include_reason = include_reason))
 }
 
 #' @rdname n4m_estimator_role_constructors

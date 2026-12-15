@@ -1194,7 +1194,7 @@ n4m_status_t run_moments(n4m_context_t* ctx, const Params&, const FitInputs& in,
     return n4m_lowlevel_moments_compute(ctx, in.X, in.Y, out);
 }
 
-// The detector's free-text reason is not part of the result.
+// The detector can return its rationale alongside the numeric decision.
 n4m_status_t run_signal_type(n4m_context_t* ctx, const Params& params, const FitInputs& in,
                              n4m_method_result_t** out) {
     std::vector<double> rows;
@@ -1223,6 +1223,7 @@ n4m_status_t run_signal_type(n4m_context_t* ctx, const Params& params, const Fit
     auto result = std::make_unique<n4m_method_result_s>();
     result->set_scalar("signal_type", static_cast<double>(type));
     result->set_scalar("confidence", confidence);
+    if (params.get_bool("include_reason")) result->set_string_vector("reason", {reason});
     return finish(std::move(result), out);
 }
 
