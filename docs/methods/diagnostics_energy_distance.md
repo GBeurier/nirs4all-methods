@@ -28,6 +28,14 @@ The source signature has additional required inputs, so no example call is fabri
 | `permutations` | `int` | `0` |
 | `seed` | `int` | `0` |
 
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `energy` | energy eqdist.etest | `permutation_tail=strict` | — |
+
 ## Explanations
 
 ### Bibliographic source

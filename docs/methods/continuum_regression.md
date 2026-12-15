@@ -25,7 +25,7 @@ Stone-Brooks continuum regression (OLS, PLS and PCR)
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `jico_0_1` | JICO 0.1 continuum (nleqslv Newton, ftol=xtol=1e-8, 150 iterations) | `root_stop=tolerance` | — |
+| `jico_0_1` | JICO 0.1 continuum (nleqslv Newton, ftol=xtol=1e-8, 150 iterations) | `root_stop=tolerance`, `direction_stop=nonzero` | — |
 
 ## Explanations
 

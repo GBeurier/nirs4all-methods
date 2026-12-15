@@ -21,7 +21,7 @@ _Namespace_: **`n4m.transform.scatter`** · _Fully-qualified_: `n4m.transform.sc
 | `polynomial_correction` | `enum` | `"weighted_emsc"` | Use weighted EMSC by default (Rabatel et al., section 3.4) or weighted detrending followed by standardization for MBA-GUI. Values are `weighted_emsc`, `weighted_detrend_snv`. |
 | `seed` | `int` | `0` | SplitMix64 seed for fitting. A recorded draw stream overrides it. Minimum `0`. |
 | `reference` | `double_array` | `"[]"` | Optional EMSC reference with one value per wavelength. The calibration mean is used by default. |
-| `preset` | `enum` | `"none"` | `preset="matlab"` sets `consensus_threshold=inclusive`, `empty_consensus=all_variables` and `polynomial_correction=weighted_detrend_snv` (MBA-GUI 17e04f07). For fully automatic search also set `weight_power=2`. Values are `none`, `matlab`. |
+| `preset` | `enum` | `"none"` | `preset="matlab"` sets `consensus_threshold=inclusive`, `empty_consensus=all_variables` and `polynomial_correction=weighted_detrend_snv` (MBA-GUI 17e04f07). For fully automatic search also set `weight_power=2`. Values are `none`, `matlab`, `matlab_prompt`, `nirapi_1_0`, `nirapi_1_0_integer`. |
 
 ### Presets
 
@@ -29,7 +29,10 @@ _Namespace_: **`n4m.transform.scatter`** · _Fully-qualified_: `n4m.transform.sc
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `matlab` | Rabatel et al. MBA-GUI VSN MATLAB code (SHA-256 2b9a2dbf). For automatic order and tolerance also pass weight_power=2. | `consensus_threshold=inclusive`, `empty_consensus=all_variables`, `polynomial_correction=weighted_detrend_snv` | — |
+| `matlab` | Rabatel et al. MBA-GUI VSN MATLAB code (SHA-256 2b9a2dbf). For automatic order and tolerance also pass weight_power=2. | `consensus_threshold=inclusive`, `empty_consensus=all_variables`, `polynomial_correction=weighted_detrend_snv`, `normalization=matrix_reduction` | — |
+| `matlab_prompt` | MBA-GUI 2b9a2dbf with recorded answers to both prompts after grid search | `consensus_threshold=inclusive`, `empty_consensus=all_variables`, `polynomial_correction=weighted_detrend_snv`, `normalization=matrix_reduction`, `grid_selection=prompted`, `weight_power=2` | — |
+| `nirapi_1_0` | nirapi 1.0.0 VSN, two wavelengths, mean of products and population SD | `normalization=sampled_pair` | `n_pairs=100`, `n_iterations=100`, `tolerance=0.00001` |
+| `nirapi_1_0_integer` | nirapi 1.0.0 VSN, two wavelengths, mean of products and population SD with integer storage | `normalization=sampled_pair_integer` | `n_pairs=100`, `n_iterations=100`, `tolerance=0.00001` |
 
 ## Explanations
 

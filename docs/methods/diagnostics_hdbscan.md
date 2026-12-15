@@ -34,7 +34,7 @@ The source signature has additional required inputs, so no example call is fabri
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `hdbscan_generic` | hdbscan.HDBSCAN 0.8.44 generic with runtime tie permutation | `count_self=false` | — |
+| `hdbscan_generic` | hdbscan.HDBSCAN 0.8.44 generic with runtime tie permutation | `count_self=false`, `mst_tie_order=recorded` | — |
 
 ## Explanations
 

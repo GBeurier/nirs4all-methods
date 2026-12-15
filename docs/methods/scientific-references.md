@@ -12,7 +12,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.interval_select.yaml` — SHA-256 `116c403ac92fbd70db2dafe0608dd28d154e8ed992e54acf95c218b02c5384a4`
 - `catalog/methods/selection.shaving.yaml` — SHA-256 `675e26ed27f745edf176c12a605494043dfdcac7bc664c039507dae045469d78`
 - `catalog/methods/selection.sipls.yaml` — SHA-256 `0ea6ebc5cce90080ebd262f61848bf4e8ba56382bab98737830ea18e40bc6380`
-- `catalog/methods/selection.spa.yaml` — SHA-256 `e5043c93e50af247cd7bc9150c526a443b8f97bb198b544ea974f677b2dfecf8`
+- `catalog/methods/selection.spa.yaml` — SHA-256 `970a5c7e5b08dc555caa97cae0e5a16e782f22bb35790a9ca5bb998237dd2afe`
 - `catalog/methods/selection.t2.yaml` — SHA-256 `7e9dab52f6c05a8a4249866b11f0e1f39342fb52e5c55b7eaaebd382edadfa3c`
 - `catalog/methods/selection.variable_select.yaml` — SHA-256 `94abc511eb3577676a7292f46e792cc65fa253e16178ee9a5f43d89fe4a8c1ce`
 - `catalog/methods/selection.vip_spa.yaml` — SHA-256 `8c173211a3b9b0368115d0b32e31ebfcd07d5351ade820452197b6985a69a901`

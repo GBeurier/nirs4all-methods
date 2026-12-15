@@ -34,6 +34,7 @@ CARS competitive adaptive reweighted sampling
 |---|---|---|---|
 | `auswahl_0_9` | auswahl 0.9.0 CARS | `procedure=independent_fixed_size_chains` | `pretreatment=autoscaling` |
 | `carsalgo_0_5` | carsAlgo 0.5.0 fit.CARSAlgorithm | `procedure=replicate_path` | — |
+| `carsalgo_0_5_no_plot` | carsAlgo 0.5.0 fit with plot=FALSE in a clean R session | `procedure=replicate_path`, `plot_result=unassigned` | — |
 
 ## Explanations
 

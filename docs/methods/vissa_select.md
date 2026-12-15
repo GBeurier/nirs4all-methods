@@ -27,7 +27,8 @@ VISSA-PLS — Variable Iterative Space Shrinkage (§49)
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `auswahl_0_9` | auswahl 0.9.0 VISSA | `procedure=frequency_top_k` | `pretreatment=autoscaling`, `n_submodels=1000` |
+| `auswahl_0_9` | auswahl 0.9.0 VISSA | `procedure=frequency_top_k`, `cutoff_order=median_partition` | `pretreatment=autoscaling`, `n_submodels=1000` |
+| `auswahl_0_9_center` | Centered PLS, auswahl 0.9.0 VISSA | `procedure=frequency_top_k`, `cutoff_order=median_partition` | `n_submodels=1000` |
 
 ## Explanations
 

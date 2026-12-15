@@ -36,6 +36,9 @@ def test_positional_contract_follows_the_r_binding_and_role_parameters():
         if method == "augmentation.random.random_x_op":
             # The dedicated positional ABI predates this generic role option.
             assert role_params.pop("arithmetic") == "float64"
+        if method == "augmentation.splines.spline_smoothing":
+            # The positional R operation only implements the paper default.
+            assert role_params.pop("preset") == "none"
         assert set(parameters) | {"seed"} == role_params.keys()
 
 

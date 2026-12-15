@@ -15,7 +15,6 @@ Elastic Component Regression
 |------|------|---------|-------|
 | `n_components` | `int` | `2` | Number of latent components extracted (k). |
 | `alpha` | `double` | `0.5` | Elastic-net mixing weight (0 = pure L2, 1 = pure L1) applied to the PLS coefficient path. |
-| `eigenvector_stop` | `enum` | `certified` | Choices: certified, relative_change |
 | `X` | `—` | `required` | current public binding signature |
 | `y` | `—` | `required` | current public binding signature |
 

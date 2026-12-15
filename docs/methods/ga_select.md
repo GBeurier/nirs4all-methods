@@ -27,7 +27,6 @@ GA-PLS genetic algorithm selection
 | `binary_population_size` | `int` | `100` |  |
 | `generations` | `int` | `5` |  |
 | `zero_to_one_ratio` | `int` | `10` |  |
-| `mutation_fitness` | `enum` | `recompute` | Choices: recompute, parent |
 
 ### Presets
 
@@ -35,7 +34,7 @@ GA-PLS genetic algorithm selection
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `plsvarsel` | plsVarSel 0.10.0 ga_pls (genalg 0.2.1) | `procedure=elitist_binary`, `mutation_fitness=parent` | — |
+| `plsvarsel` | plsVarSel 0.10.0 ga_pls (genalg 0.2.1) | `procedure=elitist_binary`, `mutation_fitness=parent`, `terminal_rule=first_widest` | — |
 
 ## Explanations
 

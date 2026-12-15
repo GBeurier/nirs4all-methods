@@ -22,7 +22,6 @@ Random Frog selection
 | `subset_expansion_factor` | `int` | `3` |  |
 | `acceptance_factor` | `double` | `0.1` |  |
 | `cv` | `int` | `3` |  |
-| `coefficient_order` | `enum` | `wavelength` | Choices: wavelength, position |
 
 ### Presets
 
@@ -30,7 +29,8 @@ Random Frog selection
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `auswahl_0_9` | auswahl 0.9.0 RandomFrog | `procedure=mse_chain`, `coefficient_order=position` | `pretreatment=autoscaling`, `cv=5` |
+| `auswahl_0_9` | auswahl 0.9.0 RandomFrog | `procedure=mse_chain`, `coefficient_order=position`, `cutoff_order=median_partition` | `pretreatment=autoscaling`, `cv=5` |
+| `auswahl_0_9_center` | Centered PLS, auswahl 0.9.0 RandomFrog | `procedure=mse_chain`, `coefficient_order=position`, `cutoff_order=median_partition` | `cv=5` |
 
 ## Explanations
 

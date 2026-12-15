@@ -11,10 +11,18 @@ Iteratively Retains Informative Variables
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `int` | `10` | current public binding signature |
-| `n_folds` | `int` | `5` | current public binding signature |
-| `pretreatment` | `str` | `'center'` | current public binding signature |
-| `seed` | `int` | `0` | current public binding signature |
+| `n_components` | `int` | `10` | Number of latent components extracted (k). |
+| `n_folds` | `int` | `5` | Number of cross-validation folds used inside the selector. |
+| `pretreatment` | `enum` | `center` | Choices: center, autoscaling |
+| `seed` | `int` | `0` | Random seed for reproducible sampling/initialization. |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `libpls_1_95` | libPLS 1.95 iriv, impossible binary mask at three or fewer columns | `small_round=infeasible` | — |
 
 ## Explanations
 

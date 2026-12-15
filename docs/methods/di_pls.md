@@ -15,7 +15,6 @@ Domain-invariant PLS
 |------|------|---------|-------|
 | `n_components` | `int` | `2` | Number of latent components extracted (k). |
 | `di_lambda` | `double` | `1.0` | Domain-invariance penalty weight balancing covariance alignment vs response fit. |
-| `target_deflation` | `enum` | `nonzero_score` | Choices: nonzero_score, nonzero_sum |
 | `X_source` | `—` | `required` | current public binding signature |
 | `y_source` | `—` | `required` | current public binding signature |
 | `X_target` | `—` | `required` | current public binding signature |

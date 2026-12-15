@@ -28,7 +28,7 @@ SPA Successive Projections
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `auswahl_0_9` | auswahl 0.9.0 SPA | `procedure=fixed_length_pls` | — |
+| `auswahl_0_9` | auswahl 0.9.0 SPA | `procedure=fixed_length_pls`, `null_projection=first_remaining` | — |
 
 ## Explanations
 

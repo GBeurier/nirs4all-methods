@@ -22,6 +22,14 @@ _Namespace_: **`n4m.outlier_detection`** · _Fully-qualified_: `n4m.outlier_dete
 | `n_components` | `int` | `5` |
 | `alpha` | `float` | `0.05` |
 
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `specproc` | specProc 0.9.0 q_residuals (Jackson limit) | `power_limit=near_zero` | — |
+
 ## Explanations
 
 ### Bibliographic source

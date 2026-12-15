@@ -31,7 +31,8 @@ Interval Random Frog
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `auswahl_0_9` | auswahl 0.9.0 IntervalRandomFrog | `procedure=mse_chain`, `interval_output=greedy_disjoint` | `pretreatment=autoscaling`, `cv=5` |
+| `auswahl_0_9` | auswahl 0.9.0 IntervalRandomFrog | `procedure=mse_chain`, `interval_output=greedy_disjoint`, `exhausted_windows=first` | `pretreatment=autoscaling`, `cv=5` |
+| `auswahl_0_9_center` | Centered PLS, auswahl 0.9.0 IntervalRandomFrog | `procedure=mse_chain`, `interval_output=greedy_disjoint`, `exhausted_windows=first` | `cv=5` |
 
 ## Explanations
 

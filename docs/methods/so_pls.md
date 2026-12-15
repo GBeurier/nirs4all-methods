@@ -1,6 +1,7 @@
 # `so_pls` — Sequential and Orthogonalised PLS (SO-PLS)
 
 _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-06`
+ · _Parity reference_: **published reference, recorded draws** (multiblock::sopls)
 
 ## Description
 
@@ -8,7 +9,19 @@ SO-PLS — Sequential & Orthogonalized multi-block PLS (§17)
 
 > **Registry note** — R `multiblock::sopls 0.8.10` (Næs et al. 2011) canonical SO-PLS via fit$fitted at the full (k1,..,kB) slice. pls4all's NIPALS-based SO-PLS matches to ~1e-13.
 
-_No tunable parameters declared at the binding level._
+### Parameters
+
+| Name | Type | Default | Notes |
+|------|------|---------|-------|
+| `n_components_per_block` | `int_array` | `required` | Per-block latent-component budget (one int per block). |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `multiblock_0_8_10` | multiblock 0.8.10 predict.sopls pools active block cross-products for every component | `prediction_basis=pooled` | — |
 
 ## Explanations
 
@@ -57,6 +70,12 @@ The source signature has additional required inputs, so no example call is fabri
 
 :::{card}
 :class-card: external-refs
+
+- 📐 **Primary** — multiblock::sopls (R, authors-code): multiblock 0.8.10 sopls$fitted qualifies the calibration domain. See benchmarks/cross_binding/model_references/multiblock.py.. The native and published calls use the same calibration matrix.
+
+- **Secondary** — rchemo::soplsr (R) · `equivalent-on-domain` · measured in the campaign: Held-out prediction, one or two responses, unweighted, mean-centered blocks and fixed component allocations.
+
+- **Secondary** — R multiblock::predict.sopls (held-out rows) (R) · `known-divergence` · measured in the campaign: multiblock 0.8.10 predict.sopls fails to reproduce its fitted model on the calibration rows. See sopls-multiblock-predict-calibration in parity/discrepancy_register.json.
 
 - 📐 **`ref.r_multiblock`** (R · r) — `multiblock` 0.8.10 · strict (rmse_rel ≤ 1e-06) — R `multiblock::sopls 0.8.10` (Næs et al. 2011) canonical SO-PLS — in-sample fitted values via fit$fitted at the full (k1,..,kB) slice match pls4all's canonical NIPALS SO-PLS to ~1e-15 in centered space.
 

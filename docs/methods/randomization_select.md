@@ -78,6 +78,8 @@ result = n4m.randomization_select(X, Y);
 
 - 📐 **Primary** — scipy.stats.monte_carlo_test + sklearn.cross_decomposition.PLSRegression (Python, composed-primitives): Composed stock primitives. scipy.stats.monte_carlo_test + sklearn.cross_decomposition.PLSRegression.. Native output compared with the recorded reference draws injected.
 
+- **Parity evidence** — Exact set equality. `benchmarks/cross_binding/tests/test_preset_outputs.py:test_randomization_campaign_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+
 :::
 
 ### Benchmarks

@@ -1,7 +1,7 @@
 # `mb_pls` — Multi-block PLS (Westerhuis 1998)
 
 _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-10`
- · [Qualification](#qualification)
+ · _Parity reference_: **published reference, recorded draws** (MBAnalysis::MBPLS)
 
 ## Description
 
@@ -13,11 +13,20 @@ MB-PLS (Westerhuis 1998, multiblock::mbpls defaults)
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
-| `n_components` | `—` | `2` | current public binding signature |
-| `block_weighting` | `—` | `'sqrt_width'` | current public binding signature |
-| `solver` | `—` | `'nipals'` | current public binding signature |
+| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `block_weighting` | `enum` | `sqrt_width` | Choices: sqrt_width, none, sum_squares, uniform_inertia |
+| `solver` | `enum` | `nipals` | Choices: nipals, simpls |
+| `preset` | `—` | `'none'` | current public binding signature |
 | `n_blocks` | `int` | `3` | registry benchmark cell value |
 | `standardized` | `bool` | `False` | registry benchmark cell value |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `multiblock_0_8_10` | multiblock 0.8.10 predict.mbpls with independent query centering and square root block widths | `query_scope=query` | — |
 
 ## Explanations
 
@@ -92,7 +101,7 @@ Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 
 from n4m.roles import MBPLS
 ```
 
-Source signature: `MBPLS(*, n_components = 2, block_weighting = 'sqrt_width', solver = 'nipals')` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3823)).
+Source signature: `MBPLS(*, n_components = 2, block_weighting = 'sqrt_width', solver = 'nipals', preset = 'none')` ([`n4m/roles/_generated.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/roles/_generated.py#L3854)).
 
 **R (source-verified):** [`mb_pls(formula, data, ncomp = 2L, block_sizes, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_methods.R).
 
@@ -107,7 +116,11 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📐 **Primary** — MBAnalysis::MBPLS (R, established-package): Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget.. The native and published calls use the same calibration matrix.
+
+- **Secondary** — multiblock::mbpls + predict.mbpls (R) · `known-divergence` · not run: The stock prediction method preprocesses the supplied query block independently.
+
+- **Parity evidence** — Eight stock cells pass (1–2 responses and 2–3 components), maximum absolute 3.55e-15 and relative 4.56e-14. The four unequal-width default-weighting probes exceed budget. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

@@ -1,7 +1,7 @@
 # `rosa` — ROSA (Response-Oriented Sequential Alternation)
 
 _Group_: **Multi-block / cross-modal** · _Registry tolerance_: `1e-06`
- · [Qualification](#qualification)
+ · _Parity reference_: **published reference, recorded draws** (multiblock::rosa(canonical=TRUE))
 
 ## Description
 
@@ -13,9 +13,18 @@ ROSA — Response-Oriented Sequential Alternation (§19)
 
 | Name | Type | Default | Notes |
 |------|------|---------|-------|
+| `n_components` | `int` | `2` | Number of latent components extracted (k). |
+| `weight_rule` | `enum` | `canonical` | Choices: canonical, pls2 |
 | `n_targets` | `int` | `1` | registry benchmark cell value |
 | `n_blocks` | `int` | `3` | registry benchmark cell value |
-| `n_components` | `int` | `4` | registry benchmark cell value |
+
+### Presets
+
+`preset="<id>"` applies the values below. Fixed values are the package's conventions; an explicit other value is refused. Defaults are package argument defaults that an explicit value overrides. An explicit value equal to the catalog default counts as unset under a preset; use `preset="none"` to run with explicit options only.
+
+| Preset | Reference | Fixed | Defaults |
+|---|---|---|---|
+| `multiblock_0_8_10` | multiblock 0.8.10 rosa.fit repeats response means in column-major order | `response_means=recycled` | — |
 
 ## Explanations
 
@@ -84,7 +93,13 @@ The source signature has additional required inputs, so no example call is fabri
 :::{card}
 :class-card: external-refs
 
-- Qualification is declared in the method's qualification section.
+- 📐 **Primary** — multiblock::rosa(canonical=TRUE) (R, authors-code): Nine cells pass, maximum absolute 1.98e-12 and relative 2.83e-11. Stock inputs with distinct response means diverge by up to 3.15 absolute and 0.452 relative.. The native and published calls use the same calibration matrix.
+
+- **Secondary** — multiblock::rosa(canonical=FALSE) (R) · `equivalent-on-domain` · not run: Common centered responses and native weight_rule=pls2.
+
+- **Secondary** — multiblock::rosa with distinct response offsets (R) · `known-divergence` · not run: The package cycles response means through each column during centering.
+
+- **Parity evidence** — Nine cells pass, maximum absolute 1.98e-12 and relative 2.83e-11. Stock inputs with distinct response means diverge by up to 3.15 absolute and 0.452 relative. Elementwise atol 1e-12 + rtol 1e-10. `benchmarks/cross_binding/tests/test_model_references.py:test_adapter_matches_its_declared_status`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 
