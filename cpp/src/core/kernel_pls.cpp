@@ -9,6 +9,7 @@
 #include <limits>
 #include <new>
 #include <numeric>
+#include <optional>
 #include <vector>
 
 #include "core/common/linalg.h"
@@ -80,9 +81,9 @@ double kernel_value(KernelType kernel, double gamma, double coef0,
 // Sigmoid entries tanh(z) saturate at -1 or +1 for large |z|. Near
 // saturation, tanh(z) rounds to within a few ulps of +-1 and the centering
 // below cancels almost every remaining significant digit. Centering removes
-// any constant added to the whole training Gram matrix (fit) or to one row of
-// the test Gram matrix (prediction), so the entries are stored relative to
-// the saturation level they approach:
+// a common offset from training and query columns. Double centering also
+// removes an independent offset from each query row. Evaluate the distance
+// from the saturation level directly:
 //   tanh(z) - 1 = -2 / (1 + exp(2 z)),  tanh(z) + 1 = 2 / (1 + exp(-2 z)),
 // both evaluated with full relative precision. `level` is -1, 0 or +1.
 double sigmoid_entry(double z, int level) {
@@ -105,13 +106,13 @@ int sigmoid_level(const double* z, std::size_t count) {
 // `per_row_level` selects one sigmoid saturation level per row (prediction
 // rows are centered independently) instead of one for the whole matrix (the
 // doubly centered training Gram matrix).
-void compute_gram(KernelType kernel, double gamma, double coef0,
-                  std::int32_t degree,
-                  const std::vector<double>& X1, std::size_t n1,
-                  const std::vector<double>& X2, std::size_t n2,
-                  std::size_t p, bool per_row_level,
-                  bool raw_sigmoid,
-                  std::vector<double>& K) {
+int compute_gram(KernelType kernel, double gamma, double coef0,
+                 std::int32_t degree,
+                 const std::vector<double>& X1, std::size_t n1,
+                 const std::vector<double>& X2, std::size_t n2,
+                 std::size_t p, bool per_row_level,
+                 std::optional<int> fixed_level,
+                 std::vector<double>& K) {
     K.assign(n1 * n2, 0.0);
     if (kernel != KernelType::SIGMOID) {
         for (std::size_t i = 0; i < n1; ++i) {
@@ -121,7 +122,7 @@ void compute_gram(KernelType kernel, double gamma, double coef0,
                                              X2.data() + j * p, p);
             }
         }
-        return;
+        return 0;
     }
     // Sigmoid arguments z = gamma <x1, x2> + coef0 first, then the entries.
     for (std::size_t i = 0; i < n1; ++i) {
@@ -135,11 +136,13 @@ void compute_gram(KernelType kernel, double gamma, double coef0,
     }
     const std::size_t blocks = per_row_level ? n1 : 1U;
     const std::size_t width = per_row_level ? n2 : n1 * n2;
+    int level = 0;
     for (std::size_t block = 0; block < blocks; ++block) {
         double* z = K.data() + block * width;
-        const int level = raw_sigmoid ? 0 : sigmoid_level(z, width);
+        level = fixed_level ? *fixed_level : sigmoid_level(z, width);
         for (std::size_t i = 0; i < width; ++i) z[i] = sigmoid_entry(z[i], level);
     }
+    return level;
 }
 
 double squared_norm(const std::vector<double>& v) {
@@ -757,10 +760,12 @@ n4m_status_t fit_kernel_pls(Context& ctx,
 
     // Build Gram K_train.
     std::vector<double> K;
-    compute_gram(kernel, gamma, coef0, degree, X_buf, n, X_buf, n, p, false,
-                 out.column_centered_only, K);
+    const int level = compute_gram(kernel, gamma, coef0, degree, X_buf, n, X_buf, n,
+                                   p, false, std::nullopt, K);
     if (out.column_centered_only) {
-        // Treat each Gram column as an ordinary predictor.
+        // Each stored column mean is mean(K) - level. Keep the additive
+        // correction in the existing cross-Gram centering formula.
+        out.K_train_global_mean = -level;
         n4m_matrix_view_t gram{}, target{};
         n4m_matrix_view_init_rowmajor(&gram, K.data(), X.rows, X.rows, N4M_DTYPE_F64);
         n4m_matrix_view_init_rowmajor(&target, Y_buf.data(), Y.rows, Y.cols, N4M_DTYPE_F64);
@@ -847,9 +852,17 @@ n4m_status_t predict_kernel_pls(Context& ctx,
     const std::size_t q = static_cast<std::size_t>(model.n_targets);
 
     std::vector<double> K_test;
+    // Column centering must use the training offset on every query. A zero
+    // offset reproduces earlier states whose means were computed on raw tanh.
+    std::optional<int> fixed_level;
+    double shift = model.K_train_global_mean;
+    if (model.column_centered_only && model.kernel_type == KernelType::SIGMOID) {
+        fixed_level = shift == -1.0 ? 1 : (shift == 1.0 ? -1 : 0);
+        shift += *fixed_level;
+    }
     compute_gram(model.kernel_type, model.gamma, model.coef0, model.degree,
-                 X_buf, n_test, model.x_train, n_train, p, true,
-                 model.column_centered_only, K_test);
+                 X_buf, n_test, model.x_train, n_train, p, !model.column_centered_only,
+                 fixed_level, K_test);
     // Center K_test using training means:
     //   K_c[i,j] = K_test[i,j] - row_mean_test[i] - col_mean_train[j] +
     //              global_mean_train
@@ -867,7 +880,7 @@ n4m_status_t predict_kernel_pls(Context& ctx,
         for (std::size_t j = 0; j < n_train; ++j) {
             K_test[i * n_train + j] =
                 K_test[i * n_train + j] - row_mean_test[i] -
-                model.K_train_row_means[j] + model.K_train_global_mean;
+                model.K_train_row_means[j] + shift;
         }
     }
     // Predictions = K_test_c @ alpha + y_mean.

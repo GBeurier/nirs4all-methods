@@ -8,11 +8,9 @@ import json
 from pathlib import Path
 
 import numpy as np
-from measure import fixture
 from mpmath import mp
-from project_sdk import load
-from sdk_runner import matrix
 
+from benchmarks.campaign.sdk_runner import matrix
 from benchmarks.cross_binding.model_references.partial_outputs import (
     reflectance,
     spectra,
@@ -141,6 +139,8 @@ def cli_outputs(row):
 
 
 def check_prediction(sdk, lane, row):
+    from project_sdk import load
+
     arms = cli_outputs(row)
     pair = next(
         r
@@ -171,6 +171,8 @@ def check_prediction(sdk, lane, row):
 
 
 def compare(cli: Path, sdk: Path):
+    from measure import fixture
+
     def cases(lane):
         return json.loads((cli / "raw" / f"{lane}.json").read_bytes())["cases"]
 

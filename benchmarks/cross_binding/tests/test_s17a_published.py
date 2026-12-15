@@ -102,3 +102,27 @@ def test_norris_presets_own_their_formulations():
     profiles = [c.params for c in PROFILES if c.method.endswith(".norris_williams")]
     assert {p["preset"] for p in profiles} == {"prospectr", "chemotools"}
     assert all("formulation" not in p for p in profiles)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [case for case in PROFILES if case.method == "models.pls.kernel" and case.params["kernel"] == "sigmoid"],
+    ids=lambda case: case.fixture,
+)
+def test_column_centered_sigmoid_control_and_reload(case):
+    from n4m import roles
+
+    from benchmarks.campaign.model_precision import control, prediction
+    from benchmarks.cross_binding.s17a_published import native, native_request
+
+    expected = control(prediction, native_request(case))
+    observed = native(case, CLI)
+    np.testing.assert_allclose(observed, expected, rtol=1e-12, atol=1e-12)
+
+    model = roles.KernelPLS(**case.params).fit(case.fit, case.inputs["Y"])
+    restored = roles.KernelPLS.from_n4me(model.to_n4me(allow_training_rows=True))
+    for query in (case.query, -case.query):
+        np.testing.assert_array_equal(
+            restored.predict(query).ravel(), model.predict(query).ravel()
+        )
+    np.testing.assert_array_equal(restored.predict(case.query).ravel(), observed.ravel())
