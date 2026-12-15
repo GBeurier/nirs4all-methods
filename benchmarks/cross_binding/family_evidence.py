@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -325,6 +326,7 @@ def declared_python_results(junit_path: Path | None = None) -> list[dict]:
     """Run the exact owner-declared Python scientific witness functions."""
     import sys
     import tempfile
+    from xml.etree import ElementTree
 
     import yaml
 
@@ -350,16 +352,31 @@ def declared_python_results(junit_path: Path | None = None) -> list[dict]:
     if not declarations:
         return [{"status": "suite_error", "reason": "no declared Python scientific witnesses"}]
     nodes = sorted({profile["test"].replace(":", "::", 1) for _, profile, _ in declarations})
+    batches = [(sys.executable, nodes)]
+    if ikpls := os.getenv("N4M_IKPLS_PYTHON"):
+        weighted = [node for node in nodes if node.endswith("::test_weighted_ikpls")]
+        if weighted:
+            batches = [(sys.executable, sorted(set(nodes) - set(weighted))), (ikpls, weighted)]
     with tempfile.TemporaryDirectory() as work:
         xml = junit_path if junit_path is not None else Path(work) / "declared.xml"
-        result = subprocess.run(
-            [sys.executable, "-m", "pytest", "-q", "-o", "junit_family=xunit1",
-             f"--rootdir={REPO}", f"--junitxml={xml}", *nodes],
-            cwd=REPO, check=False, capture_output=True, text=True, timeout=600,
-        )
-        if not xml.exists():
-            sys.stderr.write(result.stderr or result.stdout)
-            return [{"status": "suite_error", "exit_code": result.returncode}]
+        suites = ElementTree.Element("testsuites")
+        exit_code = 0
+        for index, (interpreter, selected) in enumerate(batches):
+            receipt = Path(work) / f"declared-{index}.xml"
+            result = subprocess.run(
+                [interpreter, "-m", "pytest", "-q", "-o", "junit_family=xunit1",
+                 f"--rootdir={REPO}", f"--junitxml={receipt}", *selected],
+                cwd=REPO, check=False, capture_output=True, text=True, timeout=600,
+                env={**os.environ, "PYTHONPATH": os.pathsep.join(
+                    [str(REPO / "bindings/python/src"), os.environ.get("PYTHONPATH", "")]
+                )},
+            )
+            if result.returncode or not receipt.exists():
+                sys.stderr.write(result.stdout + result.stderr)
+                exit_code = result.returncode or 1
+            if receipt.exists():
+                suites.extend(ElementTree.parse(receipt).getroot())
+        ElementTree.ElementTree(suites).write(xml)
         cases = _witness_cases(xml)
 
     rows = []
@@ -389,8 +406,8 @@ def declared_python_results(junit_path: Path | None = None) -> list[dict]:
             if len(fixtures) == 1:
                 row["fixture"] = row["fixtures"][0]
         rows.append(row)
-    if result.returncode:
-        rows.append({"status": "suite_error", "exit_code": result.returncode})
+    if exit_code:
+        rows.append({"status": "suite_error", "exit_code": exit_code})
     return rows
 
 

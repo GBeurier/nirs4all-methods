@@ -140,6 +140,9 @@ jobs:
             --output "$RUNNER_TEMP/BEADS_toolbox.zip"
           echo "e4536acb5586e9874e17ad3254c4a5d278725669db4f8da84775ff83609cf8f5  $RUNNER_TEMP/BEADS_toolbox.zip" | sha256sum --check
 
+      - name: Install verified Python and Node profile references
+        run: bash parity/environments/install-profile-references.sh
+
       - name: Build and stage WASM npm binding
         run: |
           cmake --preset emscripten -DN4M_BUILD_GIT_REVISION="$GITHUB_SHA"
