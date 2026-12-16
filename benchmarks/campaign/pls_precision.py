@@ -53,7 +53,11 @@ def press(x, y, rank):
             error -= score * q
             sums[a] += error**2
             row -= score * p
-    return {"press_per_component": np.asarray(sums, float)}
+    return {
+        "press_per_component": np.asarray(
+            sums, complex if np.iscomplexobj(x) else float
+        )
+    }
 
 
 def enpls(x, y, samples, ranks):
@@ -126,9 +130,35 @@ def wvc(x, y, rank):
     # Keep the stock uncentered response. Its mean cancels in exact arithmetic.
     weights, loadings, _ = zip(*components(standardized(x), y, rank), strict=True)
     return {
-        "weights_w": np.asarray(weights, float).T,
-        "loadings_p": np.asarray(loadings, float).T,
+        "weights_w": np.asarray(weights, complex if np.iscomplexobj(x) else float).T,
+        "loadings_p": np.asarray(loadings, complex if np.iscomplexobj(x) else float).T,
     }
+
+
+def residual_controls(x, y, rank, *, leave_one_out, native, stock):
+    """Check PLS1 residual outputs against fold-local or calibration controls."""
+    from benchmarks.campaign.rounding_controls import paired_control
+
+    solve = press if leave_one_out else wvc
+    with localcontext() as ctx:
+        ctx.prec = 50
+        first = solve(DECIMAL(x), DECIMAL(y), rank)
+        ctx.prec = 80
+        targets = solve(DECIMAL(x), DECIMAL(y), rank)
+    data = np.concatenate((x.ravel(), y))
+    jac = {key: np.empty((value.size, data.size)) for key, value in targets.items()}
+    for j in range(data.size):
+        perturbed = data.astype(complex)
+        perturbed[j] += 1e-20j
+        values = solve(perturbed[: x.size].reshape(x.shape), perturbed[x.size :], rank)
+        for key, value in values.items():
+            jac[key][:, j] = value.imag.ravel() / 1e-20
+    results = {}
+    for key, target in targets.items():
+        np.testing.assert_array_equal(first[key], target)
+        np.testing.assert_allclose(native[key], target, atol=1e-12, rtol=1e-12)
+        results[key] = paired_control(data, target, jac[key], native[key], stock[key])
+    return results
 
 
 def check_sdk(sdk, row, native, stock):

@@ -35,10 +35,10 @@ pytestmark = pytest.mark.skipif(
 # components agree within budget. Register entries:
 # wvc-plsvarsel-residual-component-rounding and
 # approximate-press-pls-simpls-residual-rank-rounding.
-OVER_BUDGET = {
-    "selection.wvc/r-plsvarsel-wvc-pls/reflectance-40x120-seed21-k3-normalize1": 1e-11,
-    "selection.wvc/r-plsvarsel-wvc-pls/reflectance-40x120-seed21-k5-normalize0": 1.5e-11,
-    "diagnostics.approximate_press/r-pls-simpls-loo/reflectance-40x60-seed21-k4": 1e-11,
+RESIDUAL_CONTROLS = {
+    "selection.wvc/r-plsvarsel-wvc-pls/reflectance-40x120-seed21-k3-normalize1",
+    "selection.wvc/r-plsvarsel-wvc-pls/reflectance-40x120-seed21-k5-normalize0",
+    "diagnostics.approximate_press/r-pls-simpls-loo/reflectance-40x60-seed21-k4",
 }
 
 CASES = list(partial_outputs.cases())
@@ -55,6 +55,12 @@ def native_library():
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.id)
 def test_partial_output_reference(case):
     pytest.importorskip("sklearn" if "sklearn" in case.reference_id else "scipy")
+    if case.id in RESIDUAL_CONTROLS:
+        # Use the same fits for both the package comparison and the control.
+        from dataclasses import replace
+        from functools import cache
+
+        case = replace(case, native=cache(case.native), reference=cache(case.reference))
     cell = common.run_case(case)
     if cell["status"] == "skipped":
         pytest.skip(cell["reason"])
@@ -84,10 +90,29 @@ def test_partial_output_reference(case):
             assert common.compare(ref[:, :2], native[:, :2])["within_budget"]
             assert cell["max_abs_diff"] <= 3.3e-6
             pytest.xfail("continuum-jico-root-stopping")
-    bound = OVER_BUDGET.get(case.id)
-    if bound is None:
+    if case.id not in RESIDUAL_CONTROLS:
         assert cell["status"] == "within", cell
         return
-    assert cell["status"] == "outside", cell
-    assert cell["max_abs_diff"] <= bound, cell
-    pytest.xfail(f"measured residual-component rounding {cell['max_abs_diff']:.3g}")
+
+    from benchmarks.campaign.pls_precision import residual_controls
+
+    press = case.method == "diagnostics.approximate_press"
+    x, y, _ = partial_outputs.reflectance(40, 60 if press else 120)
+    rank = case.parameters["max_components" if press else "n_components"]
+    native, stock = case.native(), case.reference()["outputs"]
+    results = residual_controls(
+        x, y, rank, leave_one_out=press, native=native, stock=stock
+    )
+    for field in results:
+        signal = slice(3 if press else 2)
+        assert common.compare(stock[field][..., signal], native[field][..., signal])[
+            "within_budget"
+        ]
+    print(case.id, results)
+    for proof in results.values():
+        assert proof["state"] in {"pass", "faulty"}, proof
+        assert proof["reference_less_accurate"], proof
+        assert proof["reference_max_abs_error"] > proof["native_max_abs_error"], proof
+    for field, check in cell["checks"].items():
+        if field not in results:
+            assert check["within_budget"], check
