@@ -635,12 +635,15 @@ def extended_parity_cases():
     def latent(seed, rows, queries, features, targets):
         rng = np.random.default_rng(seed)
         scores = rng.normal(size=(rows + queries, 3))
-        x = scores @ rng.normal(size=(3, features)) + 0.3 * rng.normal(
-            size=(rows + queries, features)
-        )
-        y = scores @ rng.normal(size=(3, targets)) + 0.1 * rng.normal(
-            size=(rows + queries, targets)
-        )
+        # Fix the three-term reduction order. BLAS contraction differences
+        # are amplified by the centring offset and the 100-fold column scale.
+        def project(width, noise):
+            loadings = rng.normal(size=(3, width))
+            product = (scores[:, :, None] * loadings).sum(axis=1)
+            return product + noise * rng.normal(size=(rows + queries, width))
+
+        x = project(features, 0.3)
+        y = project(targets, 0.1)
         return rng, x[:rows] + 2.0, x[rows:] + 2.0, y[:rows] + 1.0
 
     def weighted_moments(x, weights):

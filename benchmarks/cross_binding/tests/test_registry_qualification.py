@@ -106,3 +106,20 @@ def test_standard_grid_requires_independent_standalone_outputs(tmp_path):
     assert (
         checks["directions"]["passed"] and not checks["standalone.directions"]["passed"]
     )
+
+
+def test_standardized_heldout_inputs_use_fixed_order_before_scaling():
+    from benchmarks.cross_binding.qualify_registry_predictions import (
+        extended_parity_cases,
+    )
+
+    cases = [case for case in extended_parity_cases() if case.seed == 8111]
+    assert len(cases) == 3
+    rng = np.random.default_rng(8111)
+    scores = rng.normal(size=(60, 3))
+    weights = rng.normal(size=(3, 10))
+    signal = sum(np.outer(scores[:, i], weights[i]) for i in range(3))
+    expected = (signal + 0.3 * rng.normal(size=signal.shape) + 2.0) * np.geomspace(1e-2, 1e2, 10)
+    for case in cases:
+        np.testing.assert_array_equal(case.train, expected[:50])
+        np.testing.assert_array_equal(case.evaluate, expected[50:])
