@@ -70,7 +70,7 @@ R 4.3.3, direct package fit and S3 predict on held-out source rows.
 32 transfer pairs and five held-out source rows, with exact and noisy targets.
 Complete held-out array.
 
-Elementwise atol 1e-12 + rtol 1e-10. Eight of eight pass; maximum absolute 1.96962e-10 and relative 4.05589e-9; worst elementwise budget ratio 0.807.
+Elementwise atol 1e-12 + rtol 1e-10. At radius three, local QR at 50 and 80 digits and the MF6 conditioning test check both arms. On the two held-out fixtures, n4m differs from QR by at most 4.0e-15. The stock SIMPLS error reaches 1.97e-10 and depends on BLAS.
 `benchmarks/cross_binding/tests/test_s20b_published.py:test_transfer`
 
 

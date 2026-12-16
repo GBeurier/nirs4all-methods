@@ -8,24 +8,55 @@ from pathlib import Path
 
 import mpmath as mp
 import numpy as np
-from project_sdk import load
-from sdk_runner import matrix
 
 
-def control(x, y, digits):
+def control(x, y, digits, *, query=None, radius=1):
+    """Fit full-rank local least squares by QR and evaluate the requested rows."""
+    if query is None:
+        query = x
     # At full local rank, alpha=0, SIMPLS and local least squares
     # have the same fitted values. Include a separate intercept at each band.
     with mp.workdps(digits):
-        out = np.empty_like(x)
+        out = np.empty_like(query)
         for k in range(x.shape[1]):
-            block = x[:, max(0, k - 1) : k + 2]
+            window = slice(max(0, k - radius), k + radius + 1)
+            block = x[:, window]
             design = mp.matrix(np.column_stack((np.ones(len(x)), block)).tolist())
             coefficients, _ = mp.qr_solve(design, mp.matrix(y[:, k].tolist()))
-            out[:, k] = [float(t) for t in design * coefficients]
+            evaluation = mp.matrix(np.column_stack((np.ones(len(query)), query[:, window])).tolist())
+            out[:, k] = [float(t) for t in evaluation * coefficients]
         return out
 
 
+def prediction_jacobian(x, y, query, radius):
+    """Differentiate the held-out prediction with respect to X, Y and the query."""
+    n, p = x.shape
+    m = len(query)
+    dx = np.zeros((m, p, n, p))
+    dy = np.zeros_like(dx)
+    dq = np.zeros((m, p, m, p))
+    for k in range(p):
+        window = slice(max(0, k - radius), k + radius + 1)
+        a = np.column_stack((np.ones(n), x[:, window]))
+        w = np.column_stack((np.ones(m), query[:, window]))
+        inverse = np.linalg.pinv(a)
+        beta = inverse @ y[:, k]
+        residual = y[:, k] - a @ beta
+        h = w @ inverse
+        # The design perturbation changes both the residual and its projection.
+        dx[:, k, :, window] = (
+            residual[None, :, None] * (h @ inverse.T)[:, None, 1:]
+            - h[:, :, None] * beta[1:]
+        )
+        dy[:, k, :, k] = h
+        dq[:, k, :, window] = np.eye(m)[:, :, None] * beta[1:]
+    return np.hstack([block.reshape(query.size, -1) for block in (dx, dy, dq)])
+
+
 def compare(cli, sdk):
+    from project_sdk import load
+    from sdk_runner import matrix
+
     label = "reflectance-current-stock"
     row = next(
         r

@@ -5920,7 +5920,7 @@
     "window_size": "2*win+1"
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Eight cases with full local rank and alpha=0; worst budget ratio 0.807. On sampled reflectance, the full-width specProc SIMPLS fit differs by 9.52e-11 on band 12 (zero-based). The independent QR control puts four stock values above budget.",
+   "magnitude": "On the original eight full-rank cases with alpha=0 the largest budget ratio was 0.807. At radius three it reached 1.321 on CI. Independent local QR at 50 and 80 digits puts the maximum held-out error at 4.0e-15 for n4m and up to 1.97e-10 for stock specProc across three OpenBLAS kernels. On sampled reflectance, the full-width specProc SIMPLS fit differs by 9.52e-11 on band 12 (zero-based). The independent QR control puts four stock values above budget.",
    "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_transfer",
    "compatibility_requirement": "Use odd native window_size and ncomp at least the local width, with alpha=0.",
    "affected_comparisons": [

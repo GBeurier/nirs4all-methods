@@ -314,7 +314,41 @@ def test_transfer(op, width, radius, noise):
         native = native_transfer(role, x, target, q, **options)
     external = s20b.specproc_transfer(op, x, target, q, radius=radius)
     print(external.versions)
-    check(native, external.outputs["corrected"])
+    stock = external.outputs["corrected"]
+    if op == "pds" and radius == 3:
+        from benchmarks.campaign.pds_precision import control, prediction_jacobian
+        from benchmarks.campaign.rounding_controls import paired_control
+
+        # Full-rank SIMPLS in specProc can lose accuracy during deflation.
+        truth = control(x, target, 80, query=q, radius=radius)
+        np.testing.assert_array_equal(truth, control(x, target, 50, query=q, radius=radius))
+        check(native, truth)
+        proof = paired_control(
+            np.vstack((x, target, q)), truth, prediction_jacobian(x, target, q, radius),
+            native, stock,
+        )
+        print(runtime.compare(native, stock), proof)
+        assert proof["state"] in {"pass", "faulty"}, proof
+        if proof["state"] == "faulty":
+            assert proof["reference_less_accurate"]
+            return
+    check(native, stock)
+
+
+def test_pds_jacobian_includes_calibration_and_held_out_rows():
+    from benchmarks.campaign.pds_precision import control, prediction_jacobian
+
+    rng = np.random.default_rng(5353)
+    data = rng.normal(size=(22, 4))
+    delta = rng.normal(size=data.shape) * 1e-5
+    x, y, query = np.split(data, [10, 20])
+    derivative = prediction_jacobian(x, y, query, 1) @ delta.ravel()
+    predictions = []
+    for perturbed in (data + delta, data - delta):
+        a, b, q = np.split(perturbed, [10, 20])
+        predictions.append(control(a, b, 50, query=q))
+    expected = (predictions[0] - predictions[1]) / 2
+    np.testing.assert_allclose(derivative, expected.ravel(), atol=3e-13, rtol=1e-8)
 
 
 @pytest.mark.usefixtures("specproc")
