@@ -155,6 +155,11 @@ def main() -> None:
     if versions != PINNED:
         raise RuntimeError(f"auswahl reference requires {PINNED}; found {versions}")
     operation, directory = sys.argv[1:]
+    if operation in {"random_frog", "vissa", "irf"}:
+        # Exercise the actual tie order in this interpreter before collecting draws.
+        expected = [0, *range(23, 0, -1), 24, 25]
+        if np.argsort(np.ones(26)).tolist() != expected:
+            raise RuntimeError("The auswahl profile requires scalar NumPy 1.26 indirect quicksort")
     work = Path(directory)
     request = json.loads((work / "request.json").read_text())
     x, y = (

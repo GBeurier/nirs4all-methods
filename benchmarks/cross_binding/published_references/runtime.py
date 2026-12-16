@@ -214,6 +214,7 @@ def run_python(
     params: dict,
     *,
     interpreter: str | Path,
+    env: dict[str, str] | None = None,
     timeout: float = 300,
 ) -> Run:
     """Run ``qualification_drivers/published_references/<driver>.py`` in another Python environment.
@@ -229,7 +230,7 @@ def run_python(
             operation,
             work,
         ]
-        return _exchange(command, Path(work), inputs, params, timeout)
+        return _exchange(command, Path(work), inputs, params, timeout, env=env)
 
 
 def r_package_available(*packages: str) -> bool:

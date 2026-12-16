@@ -83,12 +83,19 @@ def run_auswahl(method: str, x: np.ndarray, y: np.ndarray, params: dict) -> runt
             ratio_submodel_selection=params["ratio"],
             max_iter=params["max_iter"],
         )
+    # The registered cutoff order is NumPy 1.26 scalar indirect quicksort.
+    # AVX-512 argsort permutes exact ties differently on capable runners.
+    env = os.environ.copy()
+    if method in {"random_frog", "vissa", "irf"}:
+        disabled = env.get("NPY_DISABLE_CPU_FEATURES", "")
+        env["NPY_DISABLE_CPU_FEATURES"] = ",".join(filter(None, (disabled, "AVX512F,AVX512_SKX")))
     return runtime.run_python(
         "auswahl_profiles",
         method,
         {"X": x, "y": y},
         opts,
         interpreter=auswahl_interpreter(),
+        env=env,
     )
 
 
