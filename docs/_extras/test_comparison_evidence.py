@@ -3503,3 +3503,15 @@ def test_reviewed_sdk_clocks_follow_the_selected_primary():
         _reviewed_sdk_pairs(method, cases, primary, {method: [receipt]})
     run.update(implementation="pls::plsr", language="R")
     assert _reviewed_sdk_pairs(method, cases, primary, {method: [receipt]})[0]["ratio"] == 2.0
+
+
+def test_prediction_preview_register_uses_the_sealed_study(monkeypatch):
+    import comparison_site
+
+    docs = Path(__file__).resolve().parents[1]
+    engine = comparison_site._preview_register(docs)
+    assert engine["complete"] and engine["references"] and engine["discrepancies"]
+    monkeypatch.setattr(comparison_site, "load_companions",
+                        lambda path: ({}, {**engine, "register": {"entries": []}}))
+    with pytest.raises(ValueError, match="campaign and discrepancy register differ"):
+        comparison_site._preview_register(docs)

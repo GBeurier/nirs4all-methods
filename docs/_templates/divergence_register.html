@@ -89,7 +89,8 @@
 <section class="n4c-hero" aria-labelledby="problems-title">
   <div>
     <h1 id="problems-title">Reference problems</h1>
-    <p class="n4c-lead">Published packages do not always compute what the paper they cite describes. n4m follows the paper by default. <b>Scientific problems</b> are packages that are wrong, where an independent high-precision control supports n4m, and package variants that the package does not document; an n4m preset reproduces each variant. <b>Documented package choices</b>, further down, are legitimate departures that the package states; they are not problems. Every flag here leaves the method’s status a pass.</p>
+    {% if archived_register %}<p>This page reports the archived five-host reference study. The release candidate has separate qualification checks.</p>{% endif %}
+    <p class="n4c-lead">Published packages do not always compute what the paper they cite describes. n4m follows the paper by default. <b>Scientific problems</b> are packages that are wrong, where an independent high-precision control supports n4m, and package variants that the package does not document; an n4m preset reproduces each variant. <b>Documented package choices</b>, further down, are legitimate departures that the package states; they are not problems. The flags describe the archived campaign. Updated control measurements appear in each entry.</p>
   </div>
   <ul class="n4c-stats" aria-label="Totals">
     <li><strong>{{ problems.problem_count }}</strong> references with problems</li>

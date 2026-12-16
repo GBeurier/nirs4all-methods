@@ -602,6 +602,14 @@ def _campaign_issues(problems, register):
     return issues
 
 
+def _preview_register(docs):
+    """Use the sealed reference study for the register alone in a prediction preview."""
+    _, problems = load_companions(docs / "benchmarks/mf1/anchored-campaign.json.gz")
+    entries = json.loads((docs.parent / "parity/discrepancy_register.json").read_bytes())["entries"]
+    _campaign_issues(problems, entries)
+    return problems
+
+
 def configure_comparison(app, docs):
     views = {}
     protocols = {}
@@ -807,6 +815,14 @@ def configure_comparison(app, docs):
             app.config.html_context["anchored_families"] = catalog_families(cards)
             app.config.html_context["anchored_columns"] = matrix_columns(cards)
         app.config.html_context["anchored_download"] = campaign.is_file() and campaign.suffix == ".gz"
+    if not cohort:
+        # Prediction receipts have no reference verdict engine. Keep the
+        # register separate from the candidate's catalog and qualification.
+        def preview_register_context(_, name, template, context, doctree):
+            if name == "divergence-register":
+                context.update(engine=_preview_register(docs), archived_register=True)
+
+        app.connect("html-page-context", preview_register_context)
     direct_binding_gaps = {row["id"]: missing for group in inventory for row in group["rows"]
                            if (missing := native_binding_gaps(row))}
     if public_revision and direct_binding_gaps:
