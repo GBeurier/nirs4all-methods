@@ -589,7 +589,7 @@ jobs:
           test -f "${libraries[0]}"
           printf 'N4M_STACK_DAG_CHECKOUT=%s\nN4M_LIB_PATH=%s\nPYTHONPATH=%s\n' \
             "$dag_checkout" "${libraries[0]}" "$GITHUB_WORKSPACE/bindings/python/src" >> "$GITHUB_ENV"
-          python -m pip install 'numpy==1.26.4' 'scipy==1.11.4' 'scikit-learn==1.4.2' pyyaml
+          python -m pip install 'numpy==1.26.4' 'scipy==1.11.4' 'scikit-learn==1.4.2' 'mpmath==1.3.0' pyyaml
 
       - name: Require complete candidate evidence
         run: |

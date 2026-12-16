@@ -163,6 +163,7 @@ INTEGER_FIELDS = {
 SOURCE_FILES = (
     "bench/cpp/CMakeLists.txt",
     DRIVER,
+    "benchmarks/campaign/optimizer_precision.py",
     "benchmarks/cross_binding/diagnostics_live_evidence.py",
     "benchmarks/cross_binding/live_preflight_cases.py",
     "benchmarks/cross_binding/stock_fanova.py",
@@ -589,6 +590,42 @@ def cohort_status(edges):
     )
 
 
+def optimum_control(inputs, params, actual, expected, edges):
+    """Certify the named interior lme4 warnings independently of the optimizer."""
+    import mpmath as mp
+
+    from benchmarks.campaign.optimizer_precision import mixed
+
+    if cohort_status(edges) != "warning":
+        return None
+    warned = {edge["field"] for edge in edges if edge["status"] == "warning"}
+    if not warned <= {"variances", "covariance", "standard_errors"}:
+        raise ValueError("Unreviewed mixed-model warning")
+    op = {
+        "response": {"y": inputs["Y"]},
+        "group_columns": [{"values": values} for values in inputs["group_matrix"].T],
+        "reml": params["reml"],
+    }
+    roots = []
+    for digits in (50, 80):
+        with mp.workdps(digits):
+            roots.append(mixed(inputs["X"], op, (actual, expected)))
+    errors = {}
+    for field, root in roots[1].items():
+        if not np.array_equal(roots[0][field], root):
+            raise ValueError(f"{field}: inconsistent 50/80-digit control")
+        native = actual[field].reshape(root.shape)
+        stock = expected[field].reshape(root.shape)
+        native_error = float(np.max(np.abs(native - root)))
+        stock_error = float(np.max(np.abs(stock - root)))
+        if not np.allclose(native, root, atol=1e-12, rtol=1e-12) or (
+            field in warned and not native_error < stock_error
+        ):
+            raise ValueError(f"{field}: failed independent score-root control")
+        errors[field] = {"native": native_error, "lme4": stock_error}
+    return {"digits": [50, 80], "max_absolute_errors": errors, "stock_status": "warning"}
+
+
 def measure(
     out: Path, revision: str, binaries: dict[str, Path], entries: set[str] | None = None
 ) -> tuple[dict, list[dict]]:
@@ -627,6 +664,7 @@ def measure(
             mixed_convergence(inputs, params, native_fields, expected) if entry == "mixed" else None
         )
         edges = compare(entry, native, expected, label=label, convergence_evidence=convergence_evidence)
+        control = optimum_control(inputs, params, native_fields, expected, edges) if entry == "mixed" else None
         native_meta, reference_meta = operand_identity(
             entry, revision, builds[preset]["library"]["sha256"]
         )
@@ -660,7 +698,8 @@ def measure(
                     "reference": {**reference_meta, **bundle(out, expected)},
                 },
                 "comparisons": edges,
-                "status": cohort_status(edges),
+                "status": "pass" if control else cohort_status(edges),
+                **({"optimum_control": control} if control else {}),
                 **({"convergence": convergence_evidence} if convergence_evidence else {}),
                 **(
                     {"reference_execution": fanova_execution(inputs, params, expected)}
@@ -788,13 +827,17 @@ def verify(
             if cell.get("convergence") != convergence_evidence:
                 raise ValueError(f"{scenario['id']}: inconsistent optimizer evidence")
             edges = compare(entry, native, expected, label=label, convergence_evidence=convergence_evidence)
+            control = (optimum_control(inputs, scenario["parameters"], actual, expected, edges)
+                       if entry == "mixed" else None)
+            if cell.get("optimum_control") != control:
+                raise ValueError(f"{scenario['id']}: inconsistent optimum control")
             if entry == "fanova":
                 check_fanova_execution(scenario["id"], cell["reference_execution"])
             elif "reference_execution" in cell:
                 raise ValueError(f"{scenario['id']}: unexpected reference execution record")
             if (
                 cohort_status(edges) == "divergence"
-                or cell["status"] != cohort_status(edges)
+                or cell["status"] != ("pass" if control else cohort_status(edges))
                 or cell["comparisons"] != edges
             ):
                 raise ValueError(

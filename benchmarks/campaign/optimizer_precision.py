@@ -9,9 +9,6 @@ from pathlib import Path
 
 import mpmath as mp
 import numpy as np
-from measure import fixture
-from project_sdk import load
-from sdk_runner import matrix
 
 
 def _balanced(x, labels):
@@ -179,6 +176,10 @@ def one_way(x, groups, arms):
 
 
 def compare(sdk: Path, cli: Path | None = None) -> None:
+    from measure import fixture
+    from project_sdk import load
+    from sdk_runner import matrix
+
     variance = "diagnostics.variance_components"
     regression = "model_selection.mixed_effects"
     lanes = [

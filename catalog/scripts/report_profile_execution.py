@@ -58,6 +58,16 @@ BINDING_FAILURES = {"fail", "failure", "divergence", "error", "invalid_evidence"
 OBSERVED_PASS = {"pass", "native_invariant", "expected_refusal"}
 
 
+# These standalone measurements exercise the named leaf ABI directly.
+PREFLIGHT_LEAVES = {
+    "pca_resolved": "diagnostics.preflight_pca",
+    "noise_proxy": "diagnostics.preflight_noise_proxy",
+    "repeatability": "diagnostics.preflight_repeatability",
+    "grouped_snv": "diagnostics.preflight_snv",
+    "factor_association": "diagnostics.preflight_factor_association",
+}
+
+
 def profile_id(evidence: dict, row: dict, scenario: dict) -> str | None:
     candidate = row.get("profile_id") or scenario.get("id")
     for profile in evidence["profiles"]:
@@ -186,6 +196,11 @@ def report(crosswalk: dict[str, Any], directory: Path, revision: str) -> dict[st
                 identifiers.update(registry[method] & set(row.get("catalog_ids", [])))
             scenario = row.get("scenario") or {}
             scenario_id = scenario.get("id")
+            if (name == DIAGNOSTICS_LIVE and scenario_id in direct
+                    and method == "diagnostics.preflight_qualification"):
+                leaf = PREFLIGHT_LEAVES.get(scenario.get("entry"))
+                if leaf in catalog and profile_id(catalog[leaf]["evidence"], row, scenario):
+                    identifiers.add(leaf)
             for identifier in sorted(identifiers):
                 evidence = catalog[identifier]["evidence"]
                 matched_profile = profile_id(evidence, row, scenario)
