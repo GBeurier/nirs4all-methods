@@ -2586,12 +2586,21 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
             }
         }
         // Cholesky solve of the symmetric positive definite G.
-        for (std::size_t c = 0; c < k; ++c) {
+        std::size_t solve_count = k;
+        for (std::size_t c = 0; c < solve_count; ++c) {
             for (std::size_t b = 0; b <= c; ++b) {
                 double sum = G[c * k + b];
                 for (std::size_t j = 0; j < b; ++j) sum -= G[c * k + j] * G[b * k + j];
                 if (c == b) {
                     if (!(sum > 0.0)) {
+                        // At alpha zero the first score spans the entire OLS
+                        // projection. JICO can normalize roundoff into duplicate
+                        // columns. Keep them for diagnostics, but solve only on
+                        // the identifiable score if their Gram loses rank.
+                        if (cfg.continuum_newton_root && gam == 0.0 && c > 0 && std::isfinite(sum)) {
+                            solve_count = 1;
+                            break;
+                        }
                         ctx.set_error("continuum regression: singular score Gram matrix");
                         return N4M_ERR_NUMERICAL_FAILURE;
                     }
@@ -2601,18 +2610,18 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
                 }
             }
         }
-        for (std::size_t c = 0; c < k; ++c) {
+        for (std::size_t c = 0; c < solve_count; ++c) {
             for (std::size_t j = 0; j < c; ++j) r[c] -= G[c * k + j] * r[j];
             r[c] /= G[c * k + c];
         }
-        for (std::size_t c = k; c-- > 0;) {
-            for (std::size_t j = c + 1; j < k; ++j) r[c] -= G[j * k + c] * r[j];
+        for (std::size_t c = solve_count; c-- > 0;) {
+            for (std::size_t j = c + 1; j < solve_count; ++j) r[c] -= G[j * k + c] * r[j];
             r[c] /= G[c * k + c];
         }
         // coefficients[:, target] = V (Z r).
         std::vector<double> zr(m, 0.0);
         for (std::size_t i = 0; i < m; ++i) {
-            for (std::size_t c = 0; c < k; ++c) zr[i] += Z[i * k + c] * r[c];
+            for (std::size_t c = 0; c < solve_count; ++c) zr[i] += Z[i * k + c] * r[c];
         }
         for (std::size_t f = 0; f < p; ++f) {
             double sum = 0.0;

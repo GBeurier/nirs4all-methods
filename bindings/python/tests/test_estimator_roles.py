@@ -1778,3 +1778,21 @@ def test_continuum_newton_choice_is_preset_only():
         np.testing.assert_allclose(w**2, [expected, 1 - expected], atol=1e-12)
     with pytest.raises(TypeError):
         roles.ContinuumRegression(root_choice="newton")
+
+
+def test_continuum_jico_singular_exhausted_scores_keep_ols_solution():
+    # The first score spans y. Normalizing the post-OLS rounding residual
+    # can repeat that score, so the diagnostic Gram matrix can be singular.
+    x = np.vstack([np.eye(3), -np.eye(3)])
+    beta = np.array([1.0, 2.0, 1.0])
+    y = x @ beta
+    for preset in ("none", "jico_0_1"):
+        model = roles.ContinuumRegression(n_components=3, alpha=0.0, preset=preset).fit(x, y)
+        fit = model.fit_result_
+        np.testing.assert_allclose(fit["coefficients"].ravel(), beta, atol=1e-12, rtol=0)
+        np.testing.assert_allclose(model.predict(x).ravel(), y, atol=1e-12, rtol=0)
+        directions = fit["directions"]
+        np.testing.assert_allclose(np.linalg.norm(directions, axis=0), 1.0, atol=1e-12, rtol=0)
+        np.testing.assert_array_equal(fit["direction_counts"], [directions.shape[1]])
+        if preset == "none":
+            assert directions.shape == (3, 1)

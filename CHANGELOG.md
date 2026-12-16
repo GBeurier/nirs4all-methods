@@ -13,7 +13,9 @@ across stationary branches. The `jico_0_1` preset retains JICO's Newton
 choice. At alpha 0.9, the default changes for the 45 × 8 spectra at two and
 three components and the 40 × 60 reflectance at three components. The
 three-component sampled-band fit now succeeds. The other frozen fits
-and the preset are bit-identical on the tested Linux build.
+and the preset are bit-identical on the tested Linux build. At alpha zero,
+a singular Gram matrix from repeated post-OLS scores in the preset now
+returns the identifiable OLS fit while retaining the diagnostic directions.
 
 BEADS now refines each banded QR update in peak coordinates and evaluates
 the high-pass filter through its low-pass complement. This reduces the
