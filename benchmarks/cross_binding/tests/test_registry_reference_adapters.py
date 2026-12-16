@@ -251,3 +251,20 @@ def test_spectral_registry_inputs_replay_across_cpu_dispatch(seed, expected):
 
     x, _ = spectral_data(seed)
     assert sha256(x.astype("<f8").tobytes()).hexdigest() == expected
+
+
+def test_on_pls_weak_orthogonal_signal():
+    """Recover the small orthogonal signal after joint PCA deflation."""
+    from n4m.roles import OnPLS
+
+    from benchmarks.cross_binding.synthetic_registry_campaign import Case, generate
+
+    scenario = Case("tall", "latent_reflectance").scenario(24570)
+    # Quantize only this extra control so CPU-specific exp rounding cannot
+    # change the high-precision input. The registry uses the original data.
+    x = np.round(generate(scenario)["x_train"] * 2**24) / 2**24
+    fit = OnPLS(n_joint=2, n_unique_per_block=[1, 1, 1]).fit(x, blocks=[8, 8, 8])
+    reconstruction = fit.fit_result_["block_reconstruction_0"]
+    # Independent 50- and 80-digit NIPALS, orthogonal filtering and joint
+    # reconstruction with the upstream stopping rules both round here.
+    assert abs(reconstruction[31, 6] - (-0.1157668045014599)) < 1e-11

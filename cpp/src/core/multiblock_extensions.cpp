@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/common/double_double.hpp"
 #include "core/common/linalg.h"
 #include "core/common/matrix_view.hpp"
 #include "core/common/svd.h"
@@ -1288,11 +1289,11 @@ void on_pls_pca1(const std::vector<double>& M,
     for (std::size_t r = 0; r < rows; ++r) t[r] = M[r * cols + best];
     std::vector<double> p(cols, 0.0);
     for (std::size_t c = 0; c < cols; ++c) {
-        double s = 0.0;
+        DD s{};
         for (std::size_t r = 0; r < rows; ++r) {
-            s += M[r * cols + c] * t[r];
+            s = dd_add(s, dd_two_prod(M[r * cols + c], t[r]));
         }
-        p[c] = s;
+        p[c] = s.hi;
     }
     double pn = std::sqrt(squared_norm(p));
     if (pn > kOnPlsNplsTol) {  // norm guard uses TOLERANCE (5e-8)
@@ -1302,20 +1303,20 @@ void on_pls_pca1(const std::vector<double>& M,
     for (int it = 0; it < kOnPlsMaxIter; ++it) {
         std::fill(t.begin(), t.end(), 0.0);
         for (std::size_t r = 0; r < rows; ++r) {
-            double s = 0.0;
+            DD s{};
             for (std::size_t c = 0; c < cols; ++c) {
-                s += M[r * cols + c] * p[c];
+                s = dd_add(s, dd_two_prod(M[r * cols + c], p[c]));
             }
-            t[r] = s;
+            t[r] = s.hi;
         }
         p_old = p;
         std::fill(p.begin(), p.end(), 0.0);
         for (std::size_t c = 0; c < cols; ++c) {
-            double s = 0.0;
+            DD s{};
             for (std::size_t r = 0; r < rows; ++r) {
-                s += M[r * cols + c] * t[r];
+                s = dd_add(s, dd_two_prod(M[r * cols + c], t[r]));
             }
-            p[c] = s;
+            p[c] = s.hi;
         }
         pn = std::sqrt(squared_norm(p));
         if (pn > kOnPlsNplsTol) {  // norm guard uses TOLERANCE (5e-8)
@@ -1328,16 +1329,7 @@ void on_pls_pca1(const std::vector<double>& M,
         }
         if (std::sqrt(change) < kOnPlsPcaEps) break;  // convergence uses eps
     }
-    // Final t = M p (matches the Python reference: t is recomputed at
-    // the top of every iteration, so the final value uses the final p).
-    std::fill(t.begin(), t.end(), 0.0);
-    for (std::size_t r = 0; r < rows; ++r) {
-        double s = 0.0;
-        for (std::size_t c = 0; c < cols; ++c) {
-            s += M[r * cols + c] * p[c];
-        }
-        t[r] = s;
-    }
+    // Deflate with the score used to obtain this loading, as in OnPLS PCA.
     p_out = std::move(p);
     t_out = std::move(t);
 }
@@ -1354,7 +1346,7 @@ void on_pls_pca_k(std::vector<double> M, std::size_t rows, std::size_t cols,
         for (std::size_t c = 0; c < cols; ++c) P_out[c * K + k] = p_vec[c];
         for (std::size_t r = 0; r < rows; ++r) {
             for (std::size_t c = 0; c < cols; ++c) {
-                M[r * cols + c] -= t_vec[r] * p_vec[c];
+                M[r * cols + c] = std::fma(-t_vec[r], p_vec[c], M[r * cols + c]);
             }
         }
     }

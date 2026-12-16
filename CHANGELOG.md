@@ -14,6 +14,10 @@ maximum uniform baseline error from 7.47e-12 to 6.75e-14 against the
 50/80-digit control. The default transform changed by at most 1.85e-12
 on the three frozen fixtures. Parameters and stopping rules are unchanged.
 
+OnPLS now deflates with the score that produced the converged PCA loading,
+as in upstream OnPLS. Compensated PCA products and fused deflation preserve
+weak orthogonal variation on highly correlated blocks.
+
 Partial robust M-regression now deflates weighted residuals explicitly to
 retain small PLS1 directions on collinear spectra. MB-PLS adds the
 `mbanalysis_2_1_1` preset for both scaling profiles.
