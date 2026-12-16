@@ -27,6 +27,9 @@ SETUPTOOLS_SCM_PRETEND_VERSION=0.0.0+c7a53094c3 \
   "$root/profiles/bin/python" -m pip install --no-deps "$root/chemotools"
 fetch_source dalcannon/PSNV-project fdb0a0847f46b8e02da1f629a661fdcf73cb2fdc \
   9589ee10a862038322126dad350f2925f86c4c7231ebd08014d93c2f9ef3bdd7
+# Both the Octave and R profiles come from this same verified upstream archive.
+R CMD INSTALL --library="$R_LIBS_USER" "$root/PSNV-project/R"
+Rscript --vanilla -e 'stopifnot(requireNamespace("PSNV", quietly = TRUE), packageVersion("PSNV") == "0.1.0")'
 fetch_source makapania/dasp 929dea86755921b5668d6f6179037465eb22e324 \
   f55ba63c6c22e393c31812e61811a0e3415a07a21cee0b014d145d1a7d0bc48c
 curl -fsSL --retry 3 https://raw.githubusercontent.com/Nshakib30/color-matching-ml/7a89d494e58b84ac31f31e2ffb4c326f060aabec/src/physics/color_metrics.py -o "$root/color_metrics.py"

@@ -82,6 +82,9 @@ if (!length(requested)) {
                 EMSC = "0.9.4",
                 specProc = "0.9.0",
                 modelskill = "0.1.1",
+                zigg = "0.0.2",
+                RcppParallel = "6.2.1",
+                Rfast = "2.1.5.2",
                 caret = "6.0-94")
   checksums <- c(checksums,
     JICO = "808f64d201064eba34ca468fa12fbfe828969e9bc4f293424e361ca039091fe1",
@@ -107,6 +110,9 @@ if (!length(requested)) {
     EMSC = "3d4ee6b7e4c1ceebcb9065f2ce99131702de15da071c53a8d7f70c6f1a3a84e1",
     specProc = "4d3b4889a33d0ae134886729cefc73f049d39a15048ebf3a153968280deb23a2",
     modelskill = "04b8fc73f36b6b3f9d936237a62c3d8660910328bd9d0bc57defa47a10f69eb9",
+    zigg = "6ca47cc54af5b4decd80fbe420952c05c6aa7d3ddba9f489b8cccb2655082cec",
+    RcppParallel = "6d076439020f64f502552ae924e93f62b6fefd2bb5c193987751dc7a48826ebc",
+    Rfast = "d2032ce3565b6e1e63b8d3ea66d3b4e92fcafd7db46a0e28ff93d60b87dc1697",
     caret = "2715e83ca260bb739cd926a55b0d2da1e3f6308b17b56862466e738d930d29a8")
 }
 verified_archive <- function(name, version) {
@@ -165,12 +171,17 @@ if (length(bad)) {
   stop("Missing locked reference versions: ", paste(paste(bad, locked[bad]), collapse = ", "))
 }
 
-# Only the declared 0.16 profiles prepend this separate library to R_LIBS.
+# The published diagnostics use caret 7 and mdatools 0.16 in a separate library.
 if (!length(requested) && nzchar(Sys.getenv("CAMPAIGN_R_MDAT016_LIBS"))) {
   target <- Sys.getenv("CAMPAIGN_R_MDAT016_LIBS")
   dir.create(target, recursive = TRUE, showWarnings = FALSE)
   checksums[["mdatools"]] <- "f3f308fcb70b2e8d90e32d3124001670c297ae598875c9492acb609d43f44991"
   install.packages(verified_archive("mdatools", "0.16.0"), lib = target,
                    repos = NULL, type = "source")
-  stopifnot(packageVersion("mdatools", lib.loc = target) == "0.16.0")
+  checksums[["caret"]] <- "d1ea51a8ce1948718b424bacda84428bd397d8b7869310a96311553d329a815c"
+  install.packages(verified_archive("caret", "7.0-1"), lib = target,
+                   repos = NULL, type = "source")
+  stopifnot(packageVersion("mdatools", lib.loc = target) == "0.16.0",
+            packageVersion("caret", lib.loc = target) == "7.0-1",
+            has_version("caret", "6.0-94"))
 }
