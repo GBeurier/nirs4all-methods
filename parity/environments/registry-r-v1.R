@@ -71,6 +71,8 @@ if (!length(requested)) {
                 VCA = "1.5.2",
                 agricolae = "1.3-7",
                 plsdof = "0.5-0",
+                # survAUC imports rms. The snapshot's rms requires a newer R.
+                rms = "6.7-1",
                 plsRcox = "1.8.2",
                 pracma = "2.4.6",
                 signal = "1.8-1",
@@ -95,6 +97,7 @@ if (!length(requested)) {
     VCA = "4ca927ae668d1902d79db47f71f4e43208b7f14179a9e84bd8aba370beaabfc6",
     agricolae = "c5ade90ee23299de1d20e93406d9f4cb39bd92c51094e29306ec74baa1b34a7d",
     plsdof = "7ec1d0d621ed5abcddd4037dd6bc50549f3e205a54cace6b497b22a2ad0d46d6",
+    rms = "1f836c12973b39c42230005767e94b075fb6767e6b8c9714476de9fe515a3da5",
     plsRcox = "87b22d8aa58077841ec9906862ee50696b19058d2e64ac7b41d7f4925014cfba",
     pracma = "1857b831ec7da6eb651574ccdb12e1baef4c7150cbdc6380cf9fd70e60ae4552",
     signal = "a322bc13c2d3ff43a7f24970e52277d3d8ebc47fdaa9f63e210ed53655e1eeb0",
