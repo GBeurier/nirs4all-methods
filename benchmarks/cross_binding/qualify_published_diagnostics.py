@@ -91,7 +91,7 @@ def cases():
             None,
         )
 
-    from benchmarks.cross_binding.run_filter_qualification import filter_cases
+    from benchmarks.cross_binding.filter_cases import filter_cases
 
     for label, x, y, params in filter_cases(Y_OUTLIER):
         # The filter campaign archives its calibration operands in float32.

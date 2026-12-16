@@ -165,13 +165,6 @@ def calibration(x, y, folds, alphas):
 
 
 def profile(method, x, y, seed):
-    from benchmarks.cross_binding.run_domain_transform_qualification import (
-        CenteringReference,
-        TransferReference,
-        spectral_encoding_reference,
-    )
-    from benchmarks.cross_binding.run_filter_qualification import reference_mask
-
     name = method.rsplit(".", 1)[-1]
     n = len(x)
     y = y.reshape(n, 1)
@@ -455,6 +448,8 @@ def profile(method, x, y, seed):
     if name == "spectral_encoding":
 
         def encode():
+            from benchmarks.cross_binding.run_domain_transform_qualification import spectral_encoding_reference
+
             model = spectral_encoding_reference("lvse", width=12, rank=2)
             return dict(transform=orient(model.fit(x).transform(x)))
 
@@ -473,6 +468,11 @@ def profile(method, x, y, seed):
             params["ridge"] = 0.2
 
         def transfer():
+            from benchmarks.cross_binding.run_domain_transform_qualification import (
+                CenteringReference,
+                TransferReference,
+            )
+
             if name == "robust_direct_standardization" and seed == 63:
                 # The public ridge option penalizes every column, including the constant.
                 design = np.column_stack([x, np.ones(n)])
@@ -485,6 +485,8 @@ def profile(method, x, y, seed):
 
         return x, params, dict(X_target=target), "transform", transfer
     if method.startswith("filters."):
+        from benchmarks.cross_binding.run_filter_qualification import reference_mask
+
         lev = dict(method="pca", center=True, n_components=2, absolute_threshold=0.14)
         quality = dict(
             max_nan_ratio=0.1,
