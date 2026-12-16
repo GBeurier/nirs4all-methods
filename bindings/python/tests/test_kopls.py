@@ -67,6 +67,10 @@ console.log(JSON.stringify(model.predict(args.z).prediction.to2DArray()));
     )
     with pytest.raises(RuntimeError):
         model.to_n4me()
+    if os.getenv("N4M_FAMILY_INPUTS") and (kernel, rank, orth) == ("rbf", 1, 1):
+        from benchmarks.cross_binding.family_primaries import record
+
+        record("models.pls.kopls", expected)
     restored = roles.KOPLS.from_n4me(model.to_n4me(allow_training_rows=True))
     np.testing.assert_array_equal(restored.predict(z).ravel(), model.predict(z).ravel())
 

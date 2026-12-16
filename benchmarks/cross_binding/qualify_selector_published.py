@@ -876,6 +876,10 @@ def run_case(case: Case, *, inputs: tuple[np.ndarray, np.ndarray] | None = None)
     ]
     if not ranked_selection:
         expected.sort()
+    if os.getenv("N4M_FAMILY_INPUTS") and case.method in {"selection.spa", "selection.wvc_threshold"}:
+        from benchmarks.cross_binding.family_primaries import record
+
+        record(case.method, expected)
     outputs = {"reference": {"selected": expected} if case.compare_selection else {}}
     timing = (
         {"repeats": TIME_REPEATS, "native_ms": native_ms, "reference_ms": reference_ms}

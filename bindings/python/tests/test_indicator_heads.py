@@ -48,6 +48,10 @@ for (k in 0:1) {
             model.decision_function(z)[:, 1], ref, atol=1e-12, rtol=1e-10
         )
         np.testing.assert_array_equal(model.predict(z), ref > 0.5)
+        if os.getenv("N4M_FAMILY_INPUTS"):
+            from benchmarks.cross_binding.family_primaries import record
+
+            record("models.classification.opls_da" if k else "models.classification.pls_da", ref)
 
 
 @pytest.mark.parametrize("orthogonal", [False, True])

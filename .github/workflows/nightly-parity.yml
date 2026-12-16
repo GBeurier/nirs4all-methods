@@ -86,6 +86,8 @@ jobs:
           echo "$REFERENCE_PREFIX/bin" >> "$GITHUB_PATH"
           dirname "$REGISTRY_PYTHON" >> "$GITHUB_PATH"
           {
+            echo "N4M_RSCRIPT=$REFERENCE_PREFIX/bin/Rscript"
+            echo "CAMPAIGN_R_MDAT016_LIBS=$RUNNER_TEMP/mdatools016"
             echo "N4M_R_ENV=$REFERENCE_PREFIX"
             echo "OCTAVE_HOME=$REFERENCE_PREFIX"
             echo "N4M_OCTAVE=$REFERENCE_PREFIX/bin/octave-cli"
@@ -97,7 +99,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             gcc-12 g++-12 gfortran ninja-build cmake libuv1-dev libcurl4-openssl-dev \
-            libopenblas-pthread-dev liblapacke-dev libssl-dev libxml2-dev libglpk-dev
+            libopenblas-pthread-dev liblapacke-dev libssl-dev libxml2-dev libglpk-dev libgsl-dev fp-compiler
 
       - name: Install the locked Octave statistics reference dependency
         env:
@@ -332,6 +334,47 @@ jobs:
             --rust-dynamic "$(rust_test /tmp/n4m-rust-dynamic-tests.jsonl)" \
             --octave-package bindings/matlab --out /tmp/qualification-evidence
 
+      - name: Check out the pinned upstream OnPLS reference
+        run: |
+          # stock_latent verifies the source file digests before loading it.
+          revision=4ba52aa183eeadecd83edc4f56deb24a3d24d61e
+          source_dir="$RUNNER_TEMP/onpls"
+          git init "$source_dir"
+          git -C "$source_dir" fetch --no-tags --depth=1 https://github.com/tomlof/OnPLS.git "$revision"
+          git -C "$source_dir" checkout --detach "$revision"
+          test "$(git -C "$source_dir" rev-parse HEAD)" = "$revision"
+          echo "N4M_ONPLS_SOURCE=$source_dir" >> "$GITHUB_ENV"
+
+      - name: Install the authors' selector references
+        run: |
+          archive="$RUNNER_TEMP/gui_spa.zip"
+          refs="$RUNNER_TEMP/selector-references"
+          curl -fsSL --retry 3 https://www.ele.ita.br/~kawakami/spa/gui_spa.zip -o "$archive"
+          printf '%s  %s\n' 23d40b7936022824dbdbe40ff07375d263fce3a3334049196a84d5092d16a6e8 "$archive" | sha256sum --check
+          mkdir -p "$refs/gui_spa"
+          unzip -q "$archive" spa.m projections_qr.m validation.m -d "$refs/gui_spa"
+          sudo apt-get install -y libarchive-tools
+          mkdir -p "$refs"/{genpls,vissa_S,itoolbox}
+          curl -fsSL --retry 3 https://sid.erda.dk/share_redirect/adxjtgK76l -o "$refs/leardi.zip"
+          curl -fsSL --retry 3 https://downloads.sourceforge.net/project/multivariate-analysis/VISSA/VISSA.rar -o "$refs/VISSA.rar"
+          curl -fsSL --retry 3 https://codeload.github.com/ucph-chemometrics/iToolbox/zip/6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba -o "$refs/itoolbox.zip"
+          (
+            cd "$refs"
+            sha256sum --check <<'SUMS'
+          089298d40db50718c1c77c59d0c8ba0390c65eba3d919ece26fd18c6bf0e9e77  leardi.zip
+          4a985b0e539fd9cab27c5119ecb98ade70672558f4eaba478cb4debbaf371052  VISSA.rar
+          6260f2985eee624b03d39be9c97dbf17f62125194afb9c13c3b9c0317c08177b  itoolbox.zip
+          SUMS
+            unzip -p leardi.zip genpls.zip > genpls.zip
+            unzip -q genpls.zip -d genpls
+            bsdtar -xf VISSA.rar -C vissa_S --strip-components 1 'VISSA/*.m'
+            unzip -qj itoolbox.zip '*/iToolbox/*.m' -d itoolbox
+          )
+          echo "N4M_SELECTOR_REFERENCES=$refs" >> "$GITHUB_ENV"
+
+      - name: Install pinned historical family references
+        run: bash parity/environments/install-family-references.sh
+
       - name: Record family and live spectral receipts
         run: |
           "$N4M_SPECTRAL_PYTHON" -m benchmarks.cross_binding.check_spectral_refusals
@@ -339,7 +382,7 @@ jobs:
           status=0
           python -m benchmarks.cross_binding.family_evidence \
             --preset ci-linux-gcc12-release --out /tmp/qualification-evidence \
-            --crosswalk /tmp/qualification-crosswalk.json \
+            --include-baseline --crosswalk /tmp/qualification-crosswalk.json \
             --live-spectral-python "$N4M_SPECTRAL_PYTHON" || status=$?
           if [[ "$status" != 0 ]]; then
             [[ "$status" == 1 ]] || exit "$status"
@@ -359,17 +402,6 @@ jobs:
               raise SystemExit("Unreviewed failure in family evidence")
           PY
           fi
-
-      - name: Check out the pinned upstream OnPLS reference
-        run: |
-          # stock_latent verifies the source file digests before loading it.
-          revision=4ba52aa183eeadecd83edc4f56deb24a3d24d61e
-          source_dir="$RUNNER_TEMP/onpls"
-          git init "$source_dir"
-          git -C "$source_dir" fetch --no-tags --depth=1 https://github.com/tomlof/OnPLS.git "$revision"
-          git -C "$source_dir" checkout --detach "$revision"
-          test "$(git -C "$source_dir" rev-parse HEAD)" = "$revision"
-          echo "N4M_ONPLS_SOURCE=$source_dir" >> "$GITHUB_ENV"
 
       - name: Record scoped live native comparisons
         env:
@@ -438,33 +470,6 @@ jobs:
             --rust-linked /tmp/n4m-rust-linked/debug/examples/qualify_predict \
             --rust-dynamic /tmp/n4m-rust-dynamic/debug/examples/qualify_predict \
             --out /tmp/qualification-evidence
-
-      - name: Install the authors' selector references
-        run: |
-          archive="$RUNNER_TEMP/gui_spa.zip"
-          refs="$RUNNER_TEMP/selector-references"
-          curl -fsSL --retry 3 https://www.ele.ita.br/~kawakami/spa/gui_spa.zip -o "$archive"
-          printf '%s  %s\n' 23d40b7936022824dbdbe40ff07375d263fce3a3334049196a84d5092d16a6e8 "$archive" | sha256sum --check
-          mkdir -p "$refs/gui_spa"
-          unzip -q "$archive" spa.m projections_qr.m validation.m -d "$refs/gui_spa"
-          sudo apt-get install -y libarchive-tools
-          mkdir -p "$refs"/{genpls,vissa_S,itoolbox}
-          curl -fsSL --retry 3 https://sid.erda.dk/share_redirect/adxjtgK76l -o "$refs/leardi.zip"
-          curl -fsSL --retry 3 https://downloads.sourceforge.net/project/multivariate-analysis/VISSA/VISSA.rar -o "$refs/VISSA.rar"
-          curl -fsSL --retry 3 https://codeload.github.com/ucph-chemometrics/iToolbox/zip/6ee2d3f0d3277b031c4d26fa2188aa2ad2ca32ba -o "$refs/itoolbox.zip"
-          (
-            cd "$refs"
-            sha256sum --check <<'SUMS'
-          089298d40db50718c1c77c59d0c8ba0390c65eba3d919ece26fd18c6bf0e9e77  leardi.zip
-          4a985b0e539fd9cab27c5119ecb98ade70672558f4eaba478cb4debbaf371052  VISSA.rar
-          6260f2985eee624b03d39be9c97dbf17f62125194afb9c13c3b9c0317c08177b  itoolbox.zip
-          SUMS
-            unzip -p leardi.zip genpls.zip > genpls.zip
-            unzip -q genpls.zip -d genpls
-            bsdtar -xf VISSA.rar -C vissa_S --strip-components 1 'VISSA/*.m'
-            unzip -qj itoolbox.zip '*/iToolbox/*.m' -d itoolbox
-          )
-          echo "N4M_SELECTOR_REFERENCES=$refs" >> "$GITHUB_ENV"
 
       - name: Execute the complete live registry inventory
         run: |

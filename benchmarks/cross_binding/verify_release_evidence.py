@@ -688,6 +688,15 @@ def audit(directory: Path, crosswalk: dict, revision: str, *,
                 reviewed_limits.update((row["scenario"]["id"], limit) for row in rows
                                        if row.get("scenario", {}).get("id") in direct
                                        and (limit := native_numerical_limit(row)))
+            if (directory / REGISTRY_ARTIFACT).is_file():
+                from benchmarks.cross_binding import family_primaries
+
+                try:
+                    direct.extend(family_primaries.verify(directory, rows, revision, portable_digest))
+                except (KeyError, OSError, TypeError, ValueError) as error:
+                    errors.append(f"{filename}: {error}")
+                else:
+                    qualified.update(family_primaries.PRIMARY.keys() & catalog)
             family_reference_check = {
                 "sha256": hashlib.sha256(raw).hexdigest(),
                 "direct_reference_scenario_ids": direct,

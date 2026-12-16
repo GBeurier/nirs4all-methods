@@ -94,6 +94,10 @@ def test_rosipal_trejo_against_published_packages(package, kernel, outputs, comp
     model = KernelRosipalTrejo(**options).fit(x, y)
     actual = model.predict(held_out).reshape(-1, outputs)
     _assert_parity(actual, reference, f"{package} {kernel}/{outputs}/{components}")
+    if os.getenv("N4M_FAMILY_INPUTS") and package == "rchemo" and kernel == "linear" and outputs == 2:
+        from benchmarks.cross_binding.family_primaries import record
+
+        record("models.pls.kernel_rosipal_trejo", reference)
     restored = KernelRosipalTrejo.from_n4me(model.to_n4me(allow_training_rows=True))
     np.testing.assert_array_equal(
         restored.predict(held_out).reshape(-1, outputs), actual

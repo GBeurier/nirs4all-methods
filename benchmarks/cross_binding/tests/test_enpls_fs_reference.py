@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -94,6 +95,10 @@ def check_fit(rows, sampling, limit, folds, seed, tmp_path):
         seed=22,
     ).fit(x, y, draws=reference["draws"])
     result = fitted.fit_result_
+    if os.getenv("N4M_FAMILY_INPUTS") and seed == 271:
+        from benchmarks.cross_binding.family_primaries import record
+
+        record("selection.enpls_fs", reference["order"][:4])
     np.testing.assert_array_equal(fitted.selected_indices_, reference["order"][:4])
     np.testing.assert_array_equal(result["variable_order"], reference["order"])
     np.testing.assert_array_equal(

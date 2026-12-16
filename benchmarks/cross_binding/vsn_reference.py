@@ -271,6 +271,10 @@ def compare_case(case: Case, distribution: str = "mba") -> dict:
         ),
     }
     held_out = fitted.transform(query)
+    if os.getenv("N4M_FAMILY_INPUTS") and case.name == "multiplicative":
+        from benchmarks.cross_binding.family_primaries import record
+
+        record("preprocessing.scatter.vsn", reference.held_out)
     spectrum_checks = {
         "calibration": correction_errors(
             train, fitted.transform(train), reference.calibration, state

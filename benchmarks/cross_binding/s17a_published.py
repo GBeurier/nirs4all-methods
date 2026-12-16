@@ -990,6 +990,10 @@ def measure(case: Profile, cli: Path = CLI) -> dict:
     try:
         values, versions = case.reference()
         observed = native(case, cli)
+        if os.getenv("N4M_FAMILY_INPUTS") and case.method.endswith("componentwise_boosting") and case.fixture == "seed-91-m10-center-True-offset-None":
+            from benchmarks.cross_binding.family_primaries import record
+
+            record(case.method, values, native_request(case))
         result = {**row, "versions": versions, **compare(values, observed)}
         if case.method == "models.pls.kernel" and case.fixture in {
             "seed-91-sigmoid-k2",

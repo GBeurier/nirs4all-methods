@@ -59,3 +59,74 @@ def test_spectral_supplement_preserves_cells_and_requires_same_build(tmp_path):
     with pytest.raises(ValueError, match="native build differs"):
         append_live_spectral_supplements(base, [supplement])
     assert base.read_bytes() == assembled
+
+
+def test_shared_witness_requires_the_requested_method():
+    from benchmarks.cross_binding.family_evidence import _profile_cases
+
+    key = "test_partial_output_references.py:test_partial_output_reference"
+    passed = {"test_case": "test_partial_output_reference[selection.wvc/r-pls/seed21]", "status": "pass"}
+    failed = {"test_case": "test_partial_output_reference[selection.wvc_other/r-pls/seed21]", "status": "fail"}
+    cases = {key: [passed, failed]}
+    assert _profile_cases(cases, "selection.wvc", key) == [passed]
+    assert _profile_cases(cases, "selection.wvc_other", key) == [failed]
+    assert not _profile_cases(cases, "selection.absent", key)
+
+
+def test_published_profiles_split_by_required_runtime(monkeypatch):
+    from benchmarks.cross_binding.family_evidence import _profile_runtime
+
+    monkeypatch.setenv("CAMPAIGN_PYTHON", "modern")
+    monkeypatch.setenv("CAMPAIGN_NUMPY126_PYTHON", "numpy1")
+    monkeypatch.setenv("CAMPAIGN_R_MDAT016_LIBS", "mdatools016")
+    key = "test_s17a_published.py::test_published_profile"
+    assert _profile_runtime(f"{key}[models.pls.kernel/seed]") == ("modern", "mdatools016")
+    assert _profile_runtime(f"{key}[preprocessing.resampling.crop/seed]") == ("numpy1", "mdatools016")
+
+
+def test_standalone_primary_requires_the_exact_build_and_both_operands(tmp_path, monkeypatch):
+    import numpy as np
+
+    from benchmarks.cross_binding import family_primaries as primaries
+    from benchmarks.cross_binding.qualify_predict import store_array
+
+    method = "selection.swpa_pls"
+    monkeypatch.setattr(primaries, "PRIMARY", {method: primaries.PRIMARY[method]})
+    values = np.array([4, 8])
+    scenario = f"family/standalone/{method}"
+    native = {"status": "measured", "library_revision": "rc", "library_sha256": "portable",
+              "language": "C++", "kind": "standalone_c_abi", "output": store_array(tmp_path, values)}
+    reference = {"status": "measured", "kind": "external", "library": "plsVarSel",
+                 "output": store_array(tmp_path, values)}
+    row = {
+        "method": method, "operation": "selected_indices", "status": "pass",
+        "source_kind": "independent_reference", "canonical_reference": "published",
+        "test": {"case": "test_swpa_pls_live_reference"}, "scenario": {"id": scenario},
+        "request": {"method_id": method, "id": scenario, "op": "fit", "roles": ["selected_indices"],
+                    "inputs": {"X": {"data": [1.0, 2.0]}}},
+        "operands": {"native_c_abi": native, "published": reference},
+        "comparisons": [primaries.comparison(method, values, values)],
+    }
+    assert primaries.verify(tmp_path, [row], "rc", "portable") == [scenario]
+    with pytest.raises(ValueError, match="repeated"):
+        primaries.verify(tmp_path, [row, row], "rc", "portable")
+    with pytest.raises(ValueError, match="wrong native"):
+        primaries.verify(tmp_path, [row], "rc", "other")
+    reference["output"] = store_array(tmp_path, values[::-1])
+    with pytest.raises(ValueError, match="standalone output differs"):
+        primaries.verify(tmp_path, [row], "rc", "portable")
+
+
+def test_rolling_ball_requires_all_primary_cases(monkeypatch):
+    from benchmarks.cross_binding.family_evidence import rolling_ball_result
+    from benchmarks.cross_binding.model_references import common
+
+    def result(case):
+        return {"id": case.id, "scenario": case.scenario, "parameters": case.parameters, "max_abs_diff": 0.0,
+                "status": "within", "reference_versions": {"baseline": "1.3-7"},
+                "checks": {"corrected": {"within_budget": True}}}
+
+    monkeypatch.setattr(common, "run_case", result)
+    assert rolling_ball_result()["status"] == "pass"
+    monkeypatch.setattr(common, "run_case", lambda case: {**result(case), "id": "duplicate"})
+    assert rolling_ball_result()["status"] == "fail"

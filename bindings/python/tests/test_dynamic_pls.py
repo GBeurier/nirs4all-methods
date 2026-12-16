@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Lagged score regression against a direct univariate SVD solution."""
 
+import os
+
 import numpy as np
 import pytest
 from n4m import roles
@@ -83,3 +85,7 @@ def test_trendfitter_no_autoregression():
     reference = model.predict(z - x.mean(0)) + y.mean(0)
     result = roles.DynamicPLS(n_components=1, lags=1, scale=False).run(x, y, X_target=z)
     np.testing.assert_allclose(result["predictions"], reference, atol=1e-12, rtol=1e-10)
+    if os.getenv("N4M_FAMILY_INPUTS"):
+        from benchmarks.cross_binding.family_primaries import record
+
+        record("models.pls.dynamic_pls", reference)

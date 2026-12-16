@@ -38,9 +38,6 @@ from contextlib import ExitStack
 from pathlib import Path
 
 import numpy as np
-import yaml
-
-from benchmarks.cross_binding.qualify_binding_roles import case_sha256
 
 REPO = Path(__file__).resolve().parents[2]
 ARTIFACT = "standalone-originals-evidence-v1.json"
@@ -486,6 +483,8 @@ def run_logged(out: Path, name: str, command: list[str], *, env=None, stdin: Pat
 
 
 def owner_refusals(response_by_id: dict, ids: list[str]) -> dict:
+    import yaml
+
     out = {}
     for method in ids:
         declaration = yaml.safe_load((REPO / "catalog/methods" / f"{method}.yaml").read_text())
@@ -502,6 +501,8 @@ def owner_refusals(response_by_id: dict, ids: list[str]) -> dict:
 
 
 def main() -> int:
+    from benchmarks.cross_binding.qualify_binding_roles import case_sha256
+
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--handoff", type=Path, help="Catalog execution report or a selected map of original methods")

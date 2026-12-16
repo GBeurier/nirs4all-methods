@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -43,6 +44,10 @@ def test_swpa_pls_live_reference(
         preset="plsvarsel",
     ).fit(x, y, draws=reference["draws"])
     result = fitted.fit_result_
+    if os.getenv("N4M_FAMILY_INPUTS") and seed == 271:
+        from benchmarks.cross_binding.family_primaries import record
+
+        record("selection.swpa_pls", reference["selected"])
     np.testing.assert_array_equal(fitted.selected_indices_, reference["selected"])
     np.testing.assert_array_equal(result["window_membership"], reference["membership"])
     np.testing.assert_array_equal(

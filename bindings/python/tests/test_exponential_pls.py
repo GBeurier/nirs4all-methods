@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Recursive moments compared with independent weighted batch fits."""
 
+import os
+
 import numpy as np
 import pytest
 from n4m import roles
@@ -26,6 +28,10 @@ def test_weighted_ikpls(factor, targets, scale):
         rtol=1e-10,
     )
     restored = roles.ExponentialPLS.from_n4me(m.to_n4me())
+    if os.getenv("N4M_FAMILY_INPUTS") and factor == 0.97 and scale and targets == 2:
+        from benchmarks.cross_binding.family_primaries import record
+
+        record("models.specialized.exponential_pls", ref.predict(z, n_components=2))
     np.testing.assert_array_equal(restored.predict(z).ravel(), m.predict(z).ravel())
     np.testing.assert_array_equal(restored.transform(z), m.transform(z))
 

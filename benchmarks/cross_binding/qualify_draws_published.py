@@ -380,6 +380,10 @@ def run_case(case: Case) -> dict:
     try:
         X, ref = case.recorded()
         nat = case.native(X, ref["records"])
+        if os.getenv("N4M_FAMILY_INPUTS") and case.method.startswith("models.ensembles.") and case.data_seed == 7:
+            from benchmarks.cross_binding.family_primaries import record
+
+            record(case.method, ref["result"]["predictions"])
         timing = {}
         if TIME_REPEATS:
             reference_ms = list(ref.get("elapsed_ms") or [])

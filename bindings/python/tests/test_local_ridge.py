@@ -1,5 +1,7 @@
 """Fixed local Ridge candidates on independent query rows."""
 
+import os
+
 import numpy as np
 import pytest
 from n4m import roles
@@ -35,6 +37,10 @@ def test_local_gram(k, beta):
             + (1 - beta) * score(np.arange(len(y)))
         )
     np.testing.assert_allclose(result["predictions"], expected, atol=2e-10, rtol=0)
+    if os.getenv("N4M_FAMILY_INPUTS") and k == 3 and beta == 0.3:
+        from benchmarks.cross_binding.family_primaries import record
+
+        record("models.local.local_ridge", expected)
     np.testing.assert_array_equal(
         result["predictions"][::-1], f.run(x, y, X_target=z[::-1].copy())["predictions"]
     )

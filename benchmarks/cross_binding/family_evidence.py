@@ -212,6 +212,12 @@ def native_results(preset: str, crosswalk: dict) -> list[dict]:
                        else "missing_or_failed"),
         },
     ])
+    receipts.append(statistical_result("diagnostics.pca_monitor", {
+        "suite": "n4m_domain_shift_tests", "case": "analytic_cases", "fixture": None,
+        "operation": "qualify", "profile_id": "analytic_diagnostic_v1", "kind": "analytic_witness",
+        "source": "cpp/tests/test_domain_shift.cpp", "success_marker": "domain shift kernels ok",
+        "metric": "Exact perpendicular Q residuals, alarm and undecided counts",
+    }, preset, result.stdout))
     quantiles = "n4m_finite_column_quantiles_tests"
     receipts.append({
         "method": "utilities.finite_column_quantiles", "operation": "quantiles",
@@ -227,6 +233,35 @@ def native_results(preset: str, crosswalk: dict) -> list[dict]:
     if result.returncode:
         receipts.append({"status": "suite_error", "exit_code": result.returncode})
     return receipts
+
+
+def rolling_ball_result() -> dict:
+    """Run the full declared R grid, beyond the first-case adapter smoke test."""
+    from benchmarks.cross_binding.model_references import common, rolling_ball
+
+    measurements = [
+        common.run_case(case) for case in rolling_ball.cases()
+        if case.reference_id == rolling_ball.R_REFERENCE_ID
+    ]
+    passed = len({row["id"] for row in measurements}) == len(measurements) == 12 and all(
+        row["status"] == "within" and row["reference_versions"]["baseline"] == "1.3-7"
+        and row["checks"]["corrected"]["within_budget"] and row["max_abs_diff"] <= 1e-12
+        for row in measurements
+    )
+    return {
+        "method": rolling_ball.METHOD, "operation": "transform", "source_kind": "independent_reference",
+        "test": {"path": "benchmarks/cross_binding/model_references/rolling_ball.py:liland_case"},
+        "scenario": {"id": "rolling_ball_r_baseline_v1"}, "witness": rolling_ball.R_REFERENCE,
+        "measurements": [{
+            "label": row["scenario"], "test_case": row["id"], "parameters": row["parameters"],
+            "reference": {"name": rolling_ball.R_REFERENCE, "language": "R", "version": "1.3-7"},
+            "metrics": [{"name": "Max absolute error", "value": row["max_abs_diff"], "tolerance": 1e-12}],
+            "status": "pass" if row["status"] == "within" and row["max_abs_diff"] <= 1e-12 else "fail",
+        } for row in measurements if "max_abs_diff" in row],
+        "failures": [row.get("error", row.get("reason", row["id"])) for row in measurements
+                     if row["status"] != "within"],
+        "status": "pass" if passed else "fail",
+    }
 
 
 def selector_results() -> list[dict]:
@@ -322,7 +357,85 @@ def _witness_cases(xml: Path) -> dict[str, list[dict]]:
     return cases
 
 
-def declared_python_results(junit_path: Path | None = None) -> list[dict]:
+# These parametrized functions use the catalog id as the first case field.
+# One failing or missing method must not be attributed to every sibling.
+_METHOD_CASES = {
+    "test_adapter_matches_its_declared_status",
+    "test_partial_output_reference",
+    "test_published_diagnostic",
+    "test_published_profile",
+}
+
+
+def _profile_cases(cases: dict, method: str, test: str) -> list[dict]:
+    selected = cases.get(test, [])
+    function = test.split(":")[-1]
+    if function not in _METHOD_CASES:
+        return selected
+    return [case for case in selected
+            if case["test_case"].partition("[")[2].split("/")[0].rstrip("]") == method]
+
+
+def _profile_runtime(node: str) -> tuple[str, str]:
+    """Select the pinned interpreter and optional separate R library for a case."""
+    import sys
+
+    suite = Path(node.split("::")[0]).stem
+    python = sys.executable
+    r_lib = ""
+    if suite in {"test_s17a_published", "test_published_diagnostics"}:
+        r_lib = os.getenv("CAMPAIGN_R_MDAT016_LIBS", "")
+    if node.endswith("::test_weighted_ikpls"):
+        python = os.getenv("N4M_IKPLS_PYTHON", python)
+    elif "models.transfer.di_pls/" in node:
+        python = os.getenv("CAMPAIGN_DIPLS_PYTHON", python)
+    elif "imgaug" in node or "random_x_op" in node:
+        python = os.getenv("CAMPAIGN_IMGAUG_PYTHON", python)
+    elif "models.multiblock.on_pls/" in node or (
+        suite == "test_s17a_published" and any(method in node for method in (
+            "derivatives.derivate/", "derivatives.first_derivative/", "resampling.crop/",
+            "resampling.range_discretizer/", "scatter.area_normalization/",
+        ))
+    ):
+        python = os.getenv("CAMPAIGN_NUMPY126_PYTHON", python)
+    elif suite in {
+        "test_model_references", "test_published_diagnostics", "test_published_references_alignment",
+        "test_published_references_baselines", "test_published_references_splitters",
+        "test_published_spectral_augmentation", "test_s17a_published", "test_s20b_published",
+        "test_shap_exact_reference", "test_stochastic_augmentation_references",
+        "test_stochastic_defect_references",
+    }:
+        python = os.getenv("CAMPAIGN_PYTHON", python)
+    return python, r_lib
+
+
+def _profile_batches(nodes: list[str], env: dict[str, str]) -> dict[tuple[str, str], list[str]]:
+    """Expand multi-runtime functions before assigning each case exactly once."""
+    import sys
+
+    split = [node for node in nodes if Path(node.split("::")[0]).stem in {
+        "test_s17a_published", "test_model_references", "test_published_spectral_augmentation",
+        "test_stochastic_augmentation_references",
+    }]
+    if split:
+        result = subprocess.run(
+            [env.get("CAMPAIGN_PYTHON", sys.executable), "-m", "pytest", "-q",
+             "--collect-only", f"--rootdir={REPO}", *split],
+            cwd=REPO, check=True, stdout=subprocess.PIPE, text=True, timeout=180, env=env,
+        )
+        expanded = [line.strip() for line in result.stdout.splitlines()
+                    if line.partition("[")[0] in split]
+        if {node.partition("[")[0] for node in expanded} != set(split) or len(set(expanded)) != len(expanded):
+            raise ValueError("Missing or repeated parametrized scientific witnesses")
+        nodes = sorted(set(nodes) - set(split)) + expanded
+    batches = {}
+    for node in nodes:
+        batches.setdefault(_profile_runtime(node), []).append(node)
+    return batches
+
+
+def declared_python_results(junit_path: Path | None = None, *, include_baseline: bool = False,
+                            primary_out: Path | None = None, revision: str | None = None) -> list[dict]:
     """Run the exact owner-declared Python scientific witness functions."""
     import sys
     import tempfile
@@ -342,7 +455,7 @@ def declared_python_results(junit_path: Path | None = None) -> list[dict]:
         for profile in method.get("parity", {}).get("profiles", []):
             test = profile.get("test", "")
             required_benchmark = (
-                method["method_id"] not in baseline
+                (include_baseline or method["method_id"] not in baseline)
                 and test.startswith("benchmarks/cross_binding/tests/")
                 and profile["kind"] != "self_regression"
             )
@@ -352,24 +465,25 @@ def declared_python_results(junit_path: Path | None = None) -> list[dict]:
     if not declarations:
         return [{"status": "suite_error", "reason": "no declared Python scientific witnesses"}]
     nodes = sorted({profile["test"].replace(":", "::", 1) for _, profile, _ in declarations})
-    batches = [(sys.executable, nodes)]
-    if ikpls := os.getenv("N4M_IKPLS_PYTHON"):
-        weighted = [node for node in nodes if node.endswith("::test_weighted_ikpls")]
-        if weighted:
-            batches = [(sys.executable, sorted(set(nodes) - set(weighted))), (ikpls, weighted)]
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(
+        [str(REPO / "bindings/python/src"), os.environ.get("PYTHONPATH", "")]
+    )}
+    batches = _profile_batches(nodes, env)
     with tempfile.TemporaryDirectory() as work:
         xml = junit_path if junit_path is not None else Path(work) / "declared.xml"
+        plugin = []
+        if primary_out is not None:
+            plugin = ["-p", "benchmarks.cross_binding.family_primaries"]
+            env["N4M_FAMILY_INPUTS"] = work
         suites = ElementTree.Element("testsuites")
         exit_code = 0
-        for index, (interpreter, selected) in enumerate(batches):
+        for index, ((interpreter, r_lib), selected) in enumerate(batches.items()):
             receipt = Path(work) / f"declared-{index}.xml"
             result = subprocess.run(
                 [interpreter, "-m", "pytest", "-q", "-o", "junit_family=xunit1",
-                 f"--rootdir={REPO}", f"--junitxml={receipt}", *selected],
-                cwd=REPO, check=False, capture_output=True, text=True, timeout=600,
-                env={**os.environ, "PYTHONPATH": os.pathsep.join(
-                    [str(REPO / "bindings/python/src"), os.environ.get("PYTHONPATH", "")]
-                )},
+                 f"--rootdir={REPO}", f"--junitxml={receipt}", *plugin, *selected],
+                cwd=REPO, check=False, capture_output=True, text=True, timeout=1800,
+                env={**env, "R_LIBS": r_lib} if r_lib else env,
             )
             if result.returncode or not receipt.exists():
                 sys.stderr.write(result.stdout + result.stderr)
@@ -378,10 +492,14 @@ def declared_python_results(junit_path: Path | None = None) -> list[dict]:
                 suites.extend(ElementTree.parse(receipt).getroot())
         ElementTree.ElementTree(suites).write(xml)
         cases = _witness_cases(xml)
+        rows = []
+        if primary_out is not None and not exit_code:
+            from benchmarks.cross_binding.family_primaries import measure
 
-    rows = []
+            rows.extend(measure(Path(work), primary_out, revision))
+
     for method, profile, fixtures in declarations:
-        tested = cases.get(profile["test"], [])
+        tested = _profile_cases(cases, method, profile["test"])
         status = "missing_or_failed"
         if tested:
             statuses = {case["status"] for case in tested}
@@ -459,6 +577,8 @@ def main() -> int:
                         help="Interpreter from the separate live spectral reference environment")
     parser.add_argument("--live-spectral-supplement", type=Path, action="append", default=[],
                         help="Directory holding a separately measured live-spectral-v1.json and its arrays; repeat as needed")
+    parser.add_argument("--include-baseline", action="store_true",
+                        help="Also run the historical benchmark profiles in the release sweep")
     parser.add_argument("--python-junit", type=Path, help="Keep the declared Python witness test report")
     args = parser.parse_args()
     spectral = args.out / "live-spectral-v1.json"
@@ -478,8 +598,13 @@ def main() -> int:
             crosswalk = json.loads(output.read_bytes())
     else:
         crosswalk = json.loads(args.crosswalk.read_bytes())
+    release_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     rows = [*spectral_results(args.out), *adjustment_results(args.out), *native_results(args.preset, crosswalk),
-            *selector_results(), *declared_python_results(args.python_junit)]
+            *selector_results(), *declared_python_results(args.python_junit, include_baseline=args.include_baseline,
+                                                               primary_out=args.out if args.include_baseline else None,
+                                                               revision=release_sha)]
+    if args.include_baseline:
+        rows.append(rolling_ball_result())
     if args.live_spectral_python is not None:
         previous = spectral.stat().st_mtime_ns if spectral.is_file() else None
         measured = subprocess.run(
@@ -494,7 +619,6 @@ def main() -> int:
         append_live_spectral_supplements(spectral, args.live_spectral_supplement)
     if args.live_spectral_python is not None or args.live_spectral_supplement:
         rows.extend(json.loads(spectral.read_bytes())["cells"])
-    release_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=REPO, text=True))
     payload = {"schema_version": 1, "release_sha": release_sha, "source_dirty": dirty, "host": execution_host(), "cells": rows}
     (args.out / "family-evidence-v1.json").write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n")

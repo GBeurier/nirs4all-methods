@@ -188,6 +188,25 @@ def run_case(case: Case) -> dict:
             "error": f"{type(error).__name__}: {error}"[-1200:],
         }
     outputs = reference.get("outputs", reference)
+    if os.getenv("N4M_FAMILY_INPUTS") and case.role == "primary" and (
+        (case.method == "models.sparse.sparse_pls_da" and "seed111-k2" in case.scenario)
+        or (case.method == "models.transfer.di_pls" and "seed341" in case.scenario)
+    ):
+        from benchmarks.cross_binding.family_primaries import record
+
+        if case.method == "models.sparse.sparse_pls_da":
+            from benchmarks.cross_binding.model_references.sparse_local import (
+                class_data,
+            )
+            from benchmarks.cross_binding.run_standalone_originals import mat
+
+            x, labels, query = class_data(111, 3)
+            record(case.method, outputs["classes"], {
+                "method_id": case.method, "op": "fit", "params": case.parameters, "roles": ["predict_labels"],
+                "inputs": {"X": mat(x), "labels": labels.astype(int).tolist()}, "eval": {"X": mat(query)},
+            })
+        else:
+            record(case.method, outputs["predictions"])
     versions = reference.get("versions", {}) if "outputs" in reference else {}
     checks = {}
     for ref_key, nat_key in case.compare_keys.items():

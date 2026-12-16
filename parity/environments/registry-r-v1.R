@@ -56,6 +56,56 @@ checksums <- c(
   bigPLSR = "ca46e6fbe94a5384e02a46b1221461f4b3c48e1b836defba8b91efdd805a34c7",
   ropls = "fbdcde1abdf5169f549c645362c5f7fd2072a796f1913d320613ffab160b72cc"
 )
+# Direct references for the historical family profiles. The short PR job
+# supplies an explicit package list and keeps its existing environment.
+if (!length(requested)) {
+  versions <- c(nleqslv = "3.3.7", versions,
+                gsl = "2.1-8",
+                MatrixModels = "0.5-3",
+                robustbase = "0.99-7",
+                lme4 = "2.0-1",
+                energy = "1.7-12",
+                dbscan = "1.3.0",
+                FactoMineR = "2.14",
+                OTclust = "1.0.6",
+                VCA = "1.5.2",
+                agricolae = "1.3-7",
+                plsdof = "0.5-0",
+                plsRcox = "1.8.2",
+                pracma = "2.4.6",
+                signal = "1.8-1",
+                ptw = "1.9-17",
+                dtw = "1.23-3",
+                lwpls = "0.3.0",
+                EMSC = "0.9.4",
+                specProc = "0.9.0",
+                modelskill = "0.1.1",
+                caret = "6.0-94")
+  checksums <- c(checksums,
+    JICO = "808f64d201064eba34ca468fa12fbfe828969e9bc4f293424e361ca039091fe1",
+    nleqslv = "6f29ad65049338006a52e457dbbeba529813b6dd952c4d774ef8b9c42193ef75",
+    gsl = "f33609bf485abd190e65ff5d0fdab438b759294c47b921d983d89d6f053a2d95",
+    MatrixModels = "c2db5406c6b0b9d348b44eea215a39c64fc087099fea1342a04d50326577f20f",
+    robustbase = "9f5d19d1bcace8c9edc3c96fa5b9a7fdff7566528d0b68422ca6a92e7c588cfd",
+    lme4 = "a34b75c1ef05d7c023d9d86c9d644381a4098de5b3008f9256b89b3a380917a4",
+    energy = "ac2224befa4c6ab62f99816ff670b1ee35288cabb7db362257e9af21c87e6f72",
+    dbscan = "aa6d949390fecb6aea231683c50318d7e48f15306888ad2afb156d25f0775808",
+    FactoMineR = "fd6f934e9dd1e80a4b094cdeba12a1bb305357a742e9241b1a87dfe4e455c168",
+    OTclust = "fac30a8863d7cdc1f91433c44365816880df0b01f0497f5ac4328eebc44fc000",
+    VCA = "4ca927ae668d1902d79db47f71f4e43208b7f14179a9e84bd8aba370beaabfc6",
+    agricolae = "c5ade90ee23299de1d20e93406d9f4cb39bd92c51094e29306ec74baa1b34a7d",
+    plsdof = "7ec1d0d621ed5abcddd4037dd6bc50549f3e205a54cace6b497b22a2ad0d46d6",
+    plsRcox = "87b22d8aa58077841ec9906862ee50696b19058d2e64ac7b41d7f4925014cfba",
+    pracma = "1857b831ec7da6eb651574ccdb12e1baef4c7150cbdc6380cf9fd70e60ae4552",
+    signal = "a322bc13c2d3ff43a7f24970e52277d3d8ebc47fdaa9f63e210ed53655e1eeb0",
+    ptw = "3c5ff31b3d5e9a752fe632b7db00ac820a70b36dd52c1a96e502f34c0a8c5558",
+    dtw = "7e0e725b2897ffc623f3ad296619edf17877462f3d7ca8f9b5168ae6d834e786",
+    lwpls = "08b3d67289c1b8149884a7337a06d1e889dd07b4812f70036dafa0a74a2d2d4e",
+    EMSC = "3d4ee6b7e4c1ceebcb9065f2ce99131702de15da071c53a8d7f70c6f1a3a84e1",
+    specProc = "4d3b4889a33d0ae134886729cefc73f049d39a15048ebf3a153968280deb23a2",
+    modelskill = "04b8fc73f36b6b3f9d936237a62c3d8660910328bd9d0bc57defa47a10f69eb9",
+    caret = "2715e83ca260bb739cd926a55b0d2da1e3f6308b17b56862466e738d930d29a8")
+}
 verified_archive <- function(name, version) {
   file <- paste0(name, "_", version, ".tar.gz")
   path <- file.path(tempdir(), file)
@@ -110,4 +160,14 @@ bad <- names(locked)[!mapply(function(name, version) {
 }, names(locked), locked)]
 if (length(bad)) {
   stop("Missing locked reference versions: ", paste(paste(bad, locked[bad]), collapse = ", "))
+}
+
+# Only the declared 0.16 profiles prepend this separate library to R_LIBS.
+if (!length(requested) && nzchar(Sys.getenv("CAMPAIGN_R_MDAT016_LIBS"))) {
+  target <- Sys.getenv("CAMPAIGN_R_MDAT016_LIBS")
+  dir.create(target, recursive = TRUE, showWarnings = FALSE)
+  checksums[["mdatools"]] <- "f3f308fcb70b2e8d90e32d3124001670c297ae598875c9492acb609d43f44991"
+  install.packages(verified_archive("mdatools", "0.16.0"), lib = target,
+                   repos = NULL, type = "source")
+  stopifnot(packageVersion("mdatools", lib.loc = target) == "0.16.0")
 }
