@@ -32,7 +32,6 @@ from benchmarks.cross_binding.qualify_predict import (
     store_array,
 )
 from benchmarks.cross_binding.replay_evidence import read_output
-from parity.generate_mixed_effects_reference import convergence
 
 ARTIFACT = "diagnostics-live-evidence-v1.json"
 DRIVER = "benchmarks/cross_binding/qualification_drivers/diagnostics_live_native.cpp"
@@ -577,10 +576,22 @@ def mixed_convergence(inputs, params, actual, expected):
     # a one-sided KKT check and are outside the qualified optimizer profiles.
     if any(not np.all(np.asarray(fit["variances"]) > 0) for fit in (actual, expected)):
         return None
-    return {
-        arm: convergence(inputs["X"], inputs["Y"], inputs["group_matrix"], params["reml"], fit)
-        for arm, fit in (("native", actual), ("reference", expected))
-    }
+    # Evaluate the score at the two *observed* fits. Near an optimum the
+    # dense binary64 solve loses low bits differently across BLAS kernels.
+    import mpmath as mp
+
+    from benchmarks.campaign.optimizer_precision import mixed_equations
+
+    with mp.workdps(50):
+        evaluate = mixed_equations(inputs["X"], inputs["Y"], inputs["group_matrix"], params["reml"])
+        evidence = {}
+        for arm, fit in (("native", actual), ("reference", expected)):
+            score, _, _ = evaluate(fit["variances"].ravel().tolist(), mp.matrix(fit["beta"].ravel().tolist()))
+            evidence[arm] = {
+                "variance_score": list(map(float, score)),
+                "log_likelihood": float(np.asarray(fit["log_likelihood"]).item()),
+            }
+        return evidence
 
 
 def cohort_status(edges):

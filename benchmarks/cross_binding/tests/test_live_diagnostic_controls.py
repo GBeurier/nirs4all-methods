@@ -58,3 +58,22 @@ def test_lme4_warning_requires_strict_agreement_with_both_precision_controls():
         )
         is None
     )
+
+
+@pytest.mark.parametrize("index", range(4))
+def test_mixed_score_replays_the_observed_fit_without_blas(index, monkeypatch):
+    from parity.generate_mixed_effects_reference import convergence
+
+    case = json.loads(
+        (live.REPO / "parity/fixtures/mixed_effects_reference_v1.json").read_bytes()
+    )["cases"][index]
+    x, y, groups = (np.array(case[key]) for key in ("X", "y", "groups"))
+    fit = {k: np.array(v) for k, v in case["expected"].items() if k != "versions"}
+    expected = convergence(x, y, groups, case["reml"], fit)
+    monkeypatch.setattr(np.linalg, "solve", lambda *_: pytest.fail("unexpected BLAS solve"))
+    result = live.mixed_convergence(
+        {"X": x, "Y": y, "group_matrix": groups}, {"reml": case["reml"]}, fit, fit
+    )
+    assert result["native"] == result["reference"]
+    assert result["native"]["log_likelihood"] == expected["log_likelihood"]
+    np.testing.assert_allclose(result["native"]["variance_score"], expected["variance_score"], atol=5e-11, rtol=0)

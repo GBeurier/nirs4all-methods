@@ -50,10 +50,8 @@ def _strata(x, y, groups):
         raise ValueError("noncommuting design")
 
 
-def mixed(x, op, arms):
-    """Check a variance score root and the signs on any active constraints."""
-    y = op["response"]["y"]
-    groups = np.column_stack([c["values"] for c in op["group_columns"]])
+def mixed_equations(x, y, groups, reml):
+    """Build the balanced-design variance score at the active decimal precision."""
     blocks = list(_strata(x, y, groups))
     p = x.shape[1]
 
@@ -68,11 +66,19 @@ def mixed(x, op, arms):
         for rank, coef, gram, weight in pieces:
             residual = (contrast.T * gram * contrast)[0]
             term = residual - rank * weight
-            if op["reml"]:
+            if reml:
                 term += mp.fdot(cov, gram[:p, :p])
             score += mp.matrix(coef) * (term / (2 * weight**2))
         return score, beta, cov
 
+    return evaluate
+
+
+def mixed(x, op, arms):
+    """Check a variance score root and the signs on any active constraints."""
+    groups = np.column_stack([c["values"] for c in op["group_columns"]])
+    evaluate = mixed_equations(x, op["response"]["y"], groups, op["reml"])
+    p = x.shape[1]
     # Seed from the published fit, requiring stationarity in every free direction.
     start = arms[1]["variances"].tolist()
     d = 2 if start[2] == 0 else 3
