@@ -23,3 +23,30 @@ def test_prm_residual_deflation(shape):
     np.testing.assert_allclose(
         actual["coefficients"].ravel(), expected.astype(float), rtol=0, atol=1e-12
     )
+
+
+def test_prm_replay_reports_stable_estimates_but_classifies_before_rounding(monkeypatch):
+    from math import hypot
+
+    from benchmarks.cross_binding.method_verdict import BACKWARD_LIMIT
+    from benchmarks.cross_binding.model_references.prm_control import control
+
+    rng = np.random.default_rng(92)
+    x = rng.normal(size=(12, 3))
+    y = rng.normal(size=12)
+    estimate, _ = _solve(np.column_stack((x, y)).astype(complex), 2)
+    truth = estimate.real
+    scale = hypot(*np.column_stack((x, y)).ravel())
+
+    def replay(offset):
+        # Model independent LAPACK reductions on either side of the strict bound.
+        length = scale * BACKWARD_LIMIT * (1 + offset)
+        monkeypatch.setattr(np.linalg, "lstsq", lambda *args, **kwargs: ([length],))
+        return control(x, y, 2, truth, truth + 1e-6)
+
+    accepted = replay(-1e-12)
+    assert accepted == replay(-2e-12)
+    rejected = replay(1e-12)
+    assert rejected["backward"] == accepted["backward"]
+    assert accepted["state"] == "faulty"
+    assert rejected["state"] == "warning"
