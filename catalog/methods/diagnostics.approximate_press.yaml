@@ -31,7 +31,7 @@ parity:
       reference: "R pls 2.8-5 plsr with leave-one-out validation, run unchanged."
       scenario: "Latent-reflectance 40 x 60 with 4 components and band 40 x 30 with 3 components."
       output: "press_per_component."
-      metric: "Within atol 1e-12 + rtol 1e-10 except rank 4 of the reflectance design (8.54e-12, register approximate-press-pls-simpls-residual-rank-rounding), asserted against its measured bound."
+      metric: "Ranks one to three retain atol 1e-12 and rtol 1e-10. MF6 covers all four ranks. The stock R leave-one-out PRESS is less accurate than n4m on reflectance. The maximum absolute error against the 50- and 80-digit fold refits is 8.5373e-12 for pls and 4.1078e-15 for n4m."
       test: "benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference"
     - id: "two_row_loo_mean_v1"
       operation: "score"

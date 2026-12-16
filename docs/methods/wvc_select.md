@@ -87,7 +87,7 @@ result = n4m.wvc_select(X, Y);
 
 - 📐 **Primary** — plsVarSel::WVC_pls (threshold=NULL) (R, established-package): Six profiles cover the band 40 x 30 and latent-reflectance 40 x 120 designs. Only W and P exceed budget on reflectance at three and five components (maximum absolute 4.41e-12, maximum ratio 1.49). The 50- and 80-digit control verifies the native values. See benchmarks/campaign/pls_precision.py and benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference.. The native and published calls use the same calibration matrix.
 
-- **Parity evidence** — Within atol 1e-12 + rtol 1e-10 except stock W and P in the three- and five-component reflectance fits (up to 4.41e-12, register wvc-plsvarsel-residual-component-rounding). The decimal PLS1 control verifies the native weights and loadings. `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- **Parity evidence** — The signal components, scores and Q retain atol 1e-12 and rtol 1e-10. The residual weights and loadings require MF6. On reflectance, plsVarSel is less accurate than n4m against the 50- and 80-digit control. Maximum absolute errors for weights and loadings are 2.2174e-12 and 4.1699e-12 at rank three and 3.2548e-12 and 4.4041e-12 at rank five. The largest native error is 1.6654e-15. `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

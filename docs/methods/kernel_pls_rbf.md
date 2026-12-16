@@ -76,7 +76,7 @@ nlv=n_components. krbf for RBF, kpol(degree=1, gamma=1, coef0=0) for linear, kpo
 preset=rchemo only. It uses column-centered Gram PLS2. Two 50 × 14 calibration designs, 15 held-out rows each, one to three components and four kernel families. The default double-centered SIMPLS has no directly verified primary.
 Held-out predictions. Retain all measured failures.
 
-22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10.
+The original campaign measured 22/24 direct agreements. After the sigmoid centering correction, both remaining cases pass MF6. On seed 91 with two and three sigmoid components, rchemo 0.1-4 is less accurate than n4m. Maximum absolute errors against the 50- and 80-digit PLS2 control are 2.6241e-12 and 8.8484e-12 for rchemo, compared with 1.3323e-15 and 4.7184e-16 for n4m.
 `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`
 
 
@@ -103,7 +103,7 @@ The source signature has additional required inputs, so no example call is fabri
 
 - **Secondary** — fastpls.PLS(method='kernelpls') (Python) · `equivalent-on-domain` · registered comparison: RBF and polynomial kernels, scaling=none, native double-centered Gram SIMPLS, matching gamma, degree and offset.
 
-- **Parity evidence** — 22/24 portable CLI cells within atol 1e-12 + rtol 1e-10. Maximum absolute 1.17241e-11 and relative 2.06507e-10. `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- **Parity evidence** — The original campaign measured 22/24 direct agreements. After the sigmoid centering correction, both remaining cases pass MF6. On seed 91 with two and three sigmoid components, rchemo 0.1-4 is less accurate than n4m. Maximum absolute errors against the 50- and 80-digit PLS2 control are 2.6241e-12 and 8.8484e-12 for rchemo, compared with 1.3323e-15 and 4.7184e-16 for n4m. `benchmarks/cross_binding/tests/test_s17a_published.py:test_published_profile`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

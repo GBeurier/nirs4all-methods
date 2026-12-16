@@ -34,7 +34,7 @@ The default performs n refits for every component count and is expensive; legacy
 
 ### Implementation
 
-Cost scales with n refits per component count. The compatibility-only legacy branch avoids those refits with a constant k/n residual inflation; it does not calculate observation-specific leverage h_ii. Primary: R `pls::plsr` 2.8-5 (LOO, unscaled SIMPLS), with PRESS pooled across responses. Four cases with one to five components pass, including duplicate channels (max absolute 7.4e-13).
+Cost scales with n refits per component count. The compatibility-only legacy branch avoids those refits with a constant k/n residual inflation; it does not calculate observation-specific leverage h_ii. Primary: R `pls::plsr` 2.8-5 (LOO, unscaled SIMPLS), with PRESS pooled across responses. Four cases with one to five components pass, including duplicate channels (max absolute 7.4e-13). On the separate 40 by 60 reflectance design, R pls is less accurate than n4m at rank four. Against 50- and 80-digit fold refits, the maximum absolute PRESS errors are 8.5373e-12 for R and 4.1078e-15 for n4m.
 
 ### Sources and provenance
 

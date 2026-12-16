@@ -293,9 +293,9 @@
     "preset": "rchemo"
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "22/24 strict portable CLI passes. The two saturated-sigmoid cells seed-91-sigmoid-k2 and k3 differ by 2.2110e-12 (relative 2.065e-10, budget ratio 1.07) and 1.1724e-11 (relative 1.772e-10, ratio 1.48). Mechanism: the saturated sigmoid Gram entries cancel in the intercept, so the result depends on the floating-point evaluation order of the reference BLAS products. That order is not a published convention and is not reproduced. No conditioning allowance.",
+   "magnitude": "The archived CLI comparison measured 22/24 direct agreements and differences of 2.2110e-12 and 1.1724e-11 on the saturated sigmoid cases. On seed 91 with two and three sigmoid components, rchemo 0.1-4 is less accurate than n4m. Maximum absolute errors against the 50- and 80-digit PLS2 control are 2.6241e-12 and 8.8484e-12 for rchemo, compared with 1.3323e-15 and 4.7184e-16 for n4m.",
    "reproduction": "python -m benchmarks.cross_binding.s17a_published --method models.pls.kernel --implementation rchemo::dkplsr --output report.jsonl",
-   "compatibility_requirement": "Use preset=rchemo for column-centered PLS2. All sigmoid cells are measured at the strict budget, including the two cancellation cases. The default uses double-centered SIMPLS.",
+   "compatibility_requirement": "Use preset=rchemo for column-centered PLS2. Measure all package differences. For seed 91 sigmoid with two or three components, require the independent MF6 control and report the stock error. The default uses double-centered SIMPLS.",
    "affected_comparisons": [
     {
      "mode": "cli",
@@ -335,10 +335,10 @@
     "witness": {
      "kind": "high-precision-control",
      "digits": 80,
-     "comparison": "Direct column-centered PLS2 using the two-response eigenproblem at 50 and 80 digits. All 60 predictions round identically. Maximum budget ratios for two and three components are 0.266 and 0.600 for Methods versus 1.063 and 1.037 for rchemo. CLI and SDK arrays match within each arm.",
-     "max_abs_diff": 4.095557226690971e-12,
+     "comparison": "Direct column-centered PLS2 using the two-response eigenproblem at 50 and 80 digits. All 60 predictions round identically. On seed 91 with two and three sigmoid components, rchemo 0.1-4 is less accurate than n4m. Maximum absolute errors against the 50- and 80-digit PLS2 control are 2.6241e-12 and 8.8484e-12 for rchemo, compared with 1.3323e-15 and 4.7184e-16 for n4m. Native backward errors are 9.4891e-17 and 1.0753e-16.",
+     "max_abs_diff": 1.3322676295501878e-15,
      "within_budget": true,
-     "evidence": "python benchmarks/campaign/model_precision.py CLI_ROOT SDK_ROOT",
+     "evidence": "python -m benchmarks.cross_binding.s17a_published --method models.pls.kernel --implementation rchemo::dkplsr --output report.jsonl",
      "fixtures": [
       "4f0a22927ac38d1240494598beea4178607dac988202bc5f468b0e2dc91b19f8"
      ]
@@ -346,7 +346,7 @@
    },
    "assessment": {
     "kind": "faulty",
-    "sentence": "Centering a nearly saturated kernel amplifies rounding in rchemo to 1.2e-11 in predictions, and the 80-digit control supports n4m on the affected components.",
+    "sentence": "On the two saturated sigmoid fits, rchemo loses precision in the intercept and misses the control by 2.6241e-12 and 8.8484e-12, while n4m stays within 1.34e-15.",
     "fixtures": [
      "4f0a22927ac38d1240494598beea4178607dac988202bc5f468b0e2dc91b19f8"
     ]
@@ -5649,7 +5649,7 @@
     ]
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Laplace passes at 1.09e-15 max absolute. Gaussian differs by 3.62e-7 and passes the conditioning budget from the observed reference normal matrices (capped tolerance 1.63e-6). Uniform differs by 1.32e-3 with peak reference kappa_2 6.12e13; its 4 kappa u allowance (2.7% of the signal) exceeds the 1e-6 relative cap, so the cell fails against the capped tolerance 2.72e-5. Native meets the strict budget against the agreeing 50- and 80-digit controls on all three cases (max absolute 7.47e-12); that control is a diagnostic witness, not a reference.",
+   "magnitude": "Laplace passes at 1.09e-15 max absolute. Gaussian differs by 3.62e-7 and passes the conditioning budget from the observed reference normal matrices (capped tolerance 1.63e-6). Uniform differs by 1.32e-3 with peak reference kappa_2 6.12e13; its 4 kappa u allowance (2.7% of the signal) exceeds the 1e-6 relative cap, so the cell fails against the capped tolerance 2.72e-5. Native meets the original profile budget against the agreeing 50- and 80-digit controls on all three cases (max absolute 7.47e-12); that control is a diagnostic witness, not a reference. On the uniform baseline, pybaselines is less accurate than n4m. Maximum absolute errors against the 50- and 80-digit control are 1.3244e-3 for pybaselines and 7.4745e-12 for n4m. The native backward error of 2.0947e-13 exceeds the MF6 limit of 2.2204e-15.",
    "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_beads_baseline",
    "affected_comparisons": [
     {
@@ -5684,7 +5684,7 @@
    },
    "assessment": {
     "kind": "faulty",
-    "sentence": "Rounding in the sparse pybaselines solve accumulates over 30 iterations to a difference of 0.0013, while the 80-digit recurrence supports n4m.",
+    "sentence": "The stock pybaselines solve loses 1.3244e-3 against the high-precision recurrence, and the smaller n4m error of 7.4745e-12 still fails the full baseline MF6 check.",
     "fixtures": []
    }
   },
@@ -6888,8 +6888,8 @@
    "implemented_rule": "The stock implementation computes cross-products with the uncentered response. In exact arithmetic every score is centered, so subtracting the response mean changes no projection. Methods centers the response before deflation to prevent residual column sums from amplifying its offset.",
    "native_compatibility": null,
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "After centering, all six cells pass on WVC scores and Q. At k=3 and k=5 on latent reflectance, only W and P exceed the comparison budget, by a maximum factor of 1.49. The maximum difference from stock is 4.41e-12. Both profiles agree with the 80-digit control on all Methods weights and loadings.",
-   "reproduction": "benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference (the two over-budget cells are expected failures with their measured bounds)",
+   "magnitude": "All six cells pass on WVC scores and Q. On reflectance, plsVarSel is less accurate than n4m against the 50- and 80-digit control. Maximum absolute errors for weights and loadings are 2.2174e-12 and 4.1699e-12 at rank three and 3.2548e-12 and 4.4041e-12 at rank five. The largest native error is 1.6654e-15.",
+   "reproduction": "benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference",
    "compatibility_requirement": "Compare the signal components and cumulative scores at the usual budget. The registered residual precision discrepancies cover only W and P on the two stated reflectance profiles.",
    "affected_comparisons": [
     {
@@ -6941,7 +6941,7 @@
    },
    "assessment": {
     "kind": "faulty",
-    "sentence": "Rounding in nearly exhausted PLS components shifts plsVarSel weights by up to 4.5e-12, and the 80-digit calculation supports n4m with unchanged variable scores.",
+    "sentence": "The stock plsVarSel weights and loadings miss the decimal control by up to 4.4041e-12 on weak residual components, while n4m stays within 1.67e-15.",
     "fixtures": [
      "829f9f85f7bdc0a09047a0edf052355c8df13957a844f3910f91dd0ec586ef1b"
     ]
@@ -6967,9 +6967,9 @@
    "implemented_rule": "The stock SIMPLS implementation projects once onto the complement of the previous loading basis. On the latent-reflectance design, the stock rank-four PRESS differs from the 80-digit result by 8.54e-12. The native maximum error is 4.11e-15.",
    "native_compatibility": null,
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Repository fixtures: band 40 x 30 (k=3) within (7.8e-15) and the four press.py probe cells within (4.8e-13). Latent-reflectance 40 x 60 differs by 8.54e-12 at rank 4 only (budget ratio 1.27); ranks 1-3 are within budget.",
-   "reproduction": "benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference (the over-budget cell is an expected failure with its measured bound)",
-   "compatibility_requirement": "press_per_component within atol 1e-12 + rtol 1e-10 for ranks that carry signal; noise ranks are bounded by the measured reference rounding.",
+   "magnitude": "Repository fixtures: band 40 x 30 (k=3) within (7.8e-15) and the four press.py probe cells within (4.8e-13). Latent-reflectance 40 x 60 differs by 8.54e-12 at rank 4 only (budget ratio 1.27); ranks 1-3 are within budget. The stock R leave-one-out PRESS is less accurate than n4m on reflectance. The maximum absolute error against the 50- and 80-digit fold refits is 8.5373e-12 for pls and 4.1078e-15 for n4m.",
+   "reproduction": "benchmarks/cross_binding/tests/test_partial_output_references.py::test_partial_output_reference",
+   "compatibility_requirement": "Compare ranks one to three at atol 1e-12 and rtol 1e-10. Require MF6 against fold-local decimal refits on the full reflectance vector.",
    "affected_comparisons": [
     {
      "mode": "cli",
@@ -7006,7 +7006,7 @@
    },
    "assessment": {
     "kind": "faulty",
-    "sentence": "Fitting weak residual components shifts the R leave-one-out result by 8.5e-12, and 80-digit fold refits support n4m.",
+    "sentence": "On the fourth residual component, the stock R leave-one-out fit misses the decimal control by 8.5373e-12, while n4m stays within 4.11e-15.",
     "fixtures": [
      "9f2887e833b6888f15206dc20db2320054d6c4096f4ff9bf189377827c86c342"
     ]

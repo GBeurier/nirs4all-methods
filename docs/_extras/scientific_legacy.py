@@ -528,7 +528,10 @@ _OVERRIDES: dict[str, dict[str, str]] = {'approximate_press': {'implementation':
                                          'Primary: R `pls::plsr` 2.8-5 (LOO, unscaled SIMPLS), '
                                          'with PRESS pooled across responses. Four cases with one '
                                          'to five components pass, including duplicate channels '
-                                         '(max absolute 7.4e-13).',
+                                         '(max absolute 7.4e-13). On the separate 40 by 60 reflectance '
+                                         'design, R pls is less accurate than n4m at rank four. Against '
+                                         '50- and 80-digit fold refits, the maximum absolute PRESS errors '
+                                         'are 8.5373e-12 for R and 4.1078e-15 for n4m.',
                        'paper': 'Allen, D. M. (1974). *The relationship between variable selection '
                                 'and data augmentation and a method for prediction*. Technometrics '
                                 '16(1), 125–127. Verified primary link: '
