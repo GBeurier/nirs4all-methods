@@ -32,12 +32,15 @@ class RecoverySourceTest(unittest.TestCase):
             desc = repo / "bindings/r/n4m/DESCRIPTION"
             desc.parent.mkdir(parents=True)
             desc.write_text("Package: n4m\nVersion: 1.3.10\n")
+            roles = repo / guard.ROLE_FIXTURE
+            roles.parent.mkdir(parents=True)
+            roles.write_text("  x_test = matrix(c(0.1, 0.2), nrow = 1, byrow = TRUE),\n  expected = 1\n")
             git("add", ".")
             git("commit", "-m", "immutable source")
             git("tag", "v1.3.10")
             desc.write_text(desc.read_text() + "Suggests: jsonlite\n")
             snv_test = repo / "bindings/r/n4m/tests/testthat/test-snv-parameter-contract.R"
-            snv_test.parent.mkdir(parents=True)
+            roles.write_text(roles.read_text().replace("0.1, 0.2", f"{0.1.hex()}, {0.2.hex()}"))
             snv_test.write_text("fixture <- 'fixtures/snv_parameter_contract_v1.json'\n")
             fixture = snv_test.parent / "fixtures/snv_parameter_contract_v1.json"
             fixture.parent.mkdir()
@@ -50,6 +53,12 @@ class RecoverySourceTest(unittest.TestCase):
                 guard.validate(repo, "v1.3.10", "0" * 40)
             with self.assertRaises(ValueError):
                 guard.validate(repo, "main", expected)
+            for old, new in (("expected = 1", "expected = 2"), (0.1.hex(), 0.3.hex())):
+                roles.write_text(roles.read_text().replace(old, new))
+                git("commit", "-am", "change fixture value")
+                with self.assertRaisesRegex(ValueError, "lossless x_test"):
+                    guard.validate(repo, "v1.3.10", git("rev-parse", "HEAD"))
+                roles.write_text(roles.read_text().replace(new, old))
             (repo / "kernel.cpp").write_text("different numerical source\n")
             git("add", ".")
             git("commit", "-m", "forbidden numerical change")
