@@ -42,6 +42,24 @@ That validation table uses the original inner solve at 30 iterations and reports
 
 The n4a archives reproduce the same limitation with the authors’ toolbox as the common reference. On the uniform dataset the BLAS, OpenMP, BLAS + OpenMP and Core WASM SDK rows each differ from the toolbox by about `9.64e-4`, against an absolute tolerance of `1e-6` for these archives. The same routes pass their conformance checks against the portable n4m pipeline.
 
+## Refinement in Methods 1.10.0
+
+The earlier measurements above describe Methods 1.6.0. Recovering the peaks
+as `A u` after QR can lose precision when neighbouring entries of `u` nearly
+cancel. Each new weight then depends on the error in the previous peak estimate.
+For each fixed set of weights, Methods now solves a second least-squares problem
+for the correction to the peaks. The data target is the high-pass filtered
+residual. The penalty targets subtract the weighted peaks and their weighted
+differences. This translation preserves the objective and iteration count.
+For `A = B + t C`, the high-pass filter is evaluated as `I − t C A⁻¹`.
+
+On Linux x86-64 with GCC 12 the maximum uniform baseline error fell from
+`7.47e-12` to `6.75e-14` against the 50/80-digit control. The backward error
+was `8.73e-16` (limit `2.22e-15`) and relative forward error was `3.69e-15`
+(limit `2.71e-14`). The pybaselines 1.2.1 banded result differed from the
+control by up to `1.3244e-3`. Reproduce the comparison with
+`python -m pytest -s benchmarks/cross_binding/tests/test_s20b_published.py::test_beads_baseline`.
+
 ## Reproduction
 
 Download the source archive above and make GNU Octave 10.3.0 available on `PATH`. On Linux, use a Python 3.14 environment with [`parity/environments/spectral-live-python.lock`](https://github.com/GBeurier/nirs4all-methods/blob/main/parity/environments/spectral-live-python.lock) and `mpmath==1.3.0`. Run the following commands at the repository root to build the required native probe.

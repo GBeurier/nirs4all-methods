@@ -5638,7 +5638,7 @@
    "nature": "reference-numerical-precision",
    "announced": false,
    "announcement": "The public BEADS documentation describes the smoothing constants and fit configuration. It does not disclose normal-equation loss of forward accuracy. https://pybaselines.readthedocs.io/en/latest/generated/api/pybaselines.Baseline.beads.html",
-   "paper_rule": "Table 3 defines reweighted least-squares updates. Methods solves the stacked least-squares operator with banded QR.",
+   "paper_rule": "Table 3 defines reweighted least-squares updates. Methods solves the stacked least-squares operator with banded QR and refines the peaks at fixed weights.",
    "implemented_rule": "pybaselines 1.2.1 forms the weighted normal equations. With Numba it uses SciPy banded pivoted LU, otherwise sparse LU. Squaring the condition number amplifies binary64 rounding in each reweighting update.",
    "native_compatibility": {
     "system": "beads-reference-normal",
@@ -5649,7 +5649,7 @@
     ]
    },
    "compatibility_status": "reproducible-on-domain",
-   "magnitude": "Laplace passes at 1.09e-15 max absolute. Gaussian differs by 3.62e-7 and passes the conditioning budget from the observed reference normal matrices (capped tolerance 1.63e-6). Uniform differs by 1.32e-3 with peak reference kappa_2 6.12e13; its 4 kappa u allowance (2.7% of the signal) exceeds the 1e-6 relative cap, so the cell fails against the capped tolerance 2.72e-5. Native meets the original profile budget against the agreeing 50- and 80-digit controls on all three cases (max absolute 7.47e-12); that control is a diagnostic witness, not a reference. On the uniform baseline, pybaselines is less accurate than n4m. Maximum absolute errors against the 50- and 80-digit control are 1.3244e-3 for pybaselines and 7.4745e-12 for n4m. The native backward error of 2.0947e-13 exceeds the MF6 limit of 2.2204e-15.",
+   "magnitude": "Laplace passes at 1.13e-15 max absolute. Gaussian differs by 3.62e-7 and passes the conditioning budget from the observed reference normal matrices (capped tolerance 1.63e-6). Uniform differs by 1.32e-3 with peak reference kappa_2 6.12e13; its 4 kappa u allowance (2.7% of the signal) exceeds the 1e-6 relative cap, so the cell fails against the capped tolerance 2.72e-5. Native meets the original profile budget against the agreeing 50- and 80-digit controls on all three cases (max absolute 6.75e-14). On the uniform baseline, pybaselines is less accurate than n4m. Maximum absolute errors against the 50- and 80-digit control are 1.3244e-3 for pybaselines and 6.7502e-14 for n4m. The native backward error of 8.7293e-16 is below the MF6 limit of 2.2204e-15.",
    "reproduction": "benchmarks/cross_binding/tests/test_s20b_published.py::test_beads_baseline",
    "affected_comparisons": [
     {
@@ -5675,16 +5675,16 @@
     "witness": {
      "kind": "high-precision-control",
      "digits": 80,
-     "comparison": "Banded-Cholesky replay of the published 30-update BEADS recurrence in mpmath 1.3.0 at 50 and 80 significant digits (identical after rounding to binary64), against n4m on current-uniform (15 x 96, 1,440 values). The same control also passes Gaussian (1.27e-13) and Laplace (1.33e-15).",
-     "max_abs_diff": 7.474465490986404e-12,
+     "comparison": "Banded-Cholesky replay of the published 30-update BEADS recurrence in mpmath 1.3.0 at 50 and 80 significant digits (identical after rounding to binary64), against n4m on current-uniform (15 x 96, 1,440 values). The same control also passes Gaussian (6.66e-15) and Laplace (3.47e-18) and the uniform baseline meets MF6 after QR refinement.",
+     "max_abs_diff": 6.750155989720952e-14,
      "within_budget": true,
-     "evidence": "python -m parity.scripts.beads_precision_diagnostic <live-spectral receipt> (nirs4all-methods); output campaign-v2 receipts: integration-s23/beads-precision.log; docs/parity/beads_solver_sensitivity.md"
+     "evidence": "python -m pytest -s benchmarks/cross_binding/tests/test_s20b_published.py::test_beads_baseline"
     },
     "probe_fixtures": []
    },
    "assessment": {
     "kind": "faulty",
-    "sentence": "The stock pybaselines solve loses 1.3244e-3 against the high-precision recurrence, and the smaller n4m error of 7.4745e-12 still fails the full baseline MF6 check.",
+    "sentence": "The stock pybaselines solve loses 1.3244e-3 against the high-precision recurrence, while the refined n4m solve passes the full baseline MF6 check with a maximum error of 6.7502e-14.",
     "fixtures": []
    }
   },

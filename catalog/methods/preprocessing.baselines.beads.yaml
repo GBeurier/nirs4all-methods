@@ -32,7 +32,7 @@ parity:
       kind: "independent_reference"
       scenario: "Qualified on the frozen Gaussian (8 × 48), Laplace (11 × 63) and uniform (15 × 96) fixtures with endpoint parabola, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0."
       output: "Complete baseline inferred from native residual and returned directly by pybaselines."
-      metric: "Laplace passes directly. Gaussian passes the capped conditioning budget. On the uniform baseline, pybaselines is less accurate than n4m. Maximum absolute errors against the 50- and 80-digit control are 1.3244e-3 for pybaselines and 7.4745e-12 for n4m. The native backward error of 2.0947e-13 exceeds the MF6 limit of 2.2204e-15."
+      metric: "Laplace passes directly. Gaussian passes the capped conditioning budget. On the uniform baseline, pybaselines is less accurate than n4m. Maximum absolute errors against the 50- and 80-digit control are 1.3244e-3 for pybaselines and 6.7502e-14 for n4m. The native backward error of 8.7293e-16 is below the MF6 limit of 2.2204e-15."
       test: "benchmarks/cross_binding/tests/test_s20b_published.py:test_beads_baseline"
       reference: "pybaselines.Baseline.beads (baseline) 1.2.1."
 bench:
@@ -43,7 +43,7 @@ vendored_licenses: []
 bindings: {}
 publications:
   - "Ning, X., Selesnick, I. W. and Duval, L. (2014). Chromatogram baseline estimation and denoising using sparsity (BEADS). Chemometrics and Intelligent Laboratory Systems 139, 156–167. https://doi.org/10.1016/j.chemolab.2014.09.014"
-notes: "The native banded-QR implementation returns the input minus its BEADS baseline. At 30 fixed updates the native baseline meets the original profile budget against the agreeing 50- and 80-digit controls. The uniform fixture fails the additional MF6 check on the full baseline map. Stock pybaselines uses BᵀB + AᵀMA, which squares the condition number of the stacked operator. The qualification records strict errors, peak κ₂ over rows and iterations, and the bound 4 × κ₂ × 2⁻⁵³ × max(||input||∞, ||reference||∞)."
+notes: "The native banded-QR implementation returns the input minus its BEADS baseline. At 30 fixed updates the native baseline meets the original profile budget against the agreeing 50- and 80-digit controls. Refining each update in peak coordinates brings the full uniform baseline map within the MF6 bounds. Stock pybaselines uses BᵀB + AᵀMA, which squares the condition number of the stacked operator. The qualification records strict errors, peak κ₂ over rows and iterations, and the bound 4 × κ₂ × 2⁻⁵³ × max(||input||∞, ||reference||∞)."
 c_surface:
   - "n4m_transform_beads_create"
   - "n4m_transform_beads_destroy"

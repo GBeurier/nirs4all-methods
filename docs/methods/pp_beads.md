@@ -103,7 +103,7 @@ Laplace meets the strict elementwise budget. Gaussian passes the declared condit
 Qualified on the frozen Gaussian (8 × 48), Laplace (11 × 63) and uniform (15 × 96) fixtures with endpoint parabola, filter order 1, cutoff 0.005, asymmetry 6, L1_v2, eps_0=eps_1=1e-6, lam_0=0.15, lam_1=lam_2=0.5, max_iter=29 and tol=0.
 Complete baseline inferred from native residual and returned directly by pybaselines.
 
-Laplace passes directly. Gaussian passes the capped conditioning budget. On the uniform baseline, pybaselines is less accurate than n4m. Maximum absolute errors against the 50- and 80-digit control are 1.3244e-3 for pybaselines and 7.4745e-12 for n4m. The native backward error of 2.0947e-13 exceeds the MF6 limit of 2.2204e-15.
+Laplace passes directly. Gaussian passes the capped conditioning budget. On the uniform baseline, pybaselines is less accurate than n4m. Maximum absolute errors against the 50- and 80-digit control are 1.3244e-3 for pybaselines and 6.7502e-14 for n4m. The native backward error of 8.7293e-16 is below the MF6 limit of 2.2204e-15.
 `benchmarks/cross_binding/tests/test_s20b_published.py:test_beads_baseline`
 
 
