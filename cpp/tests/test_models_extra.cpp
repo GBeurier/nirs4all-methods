@@ -26,6 +26,7 @@
 #include "n4m/n4m.h"
 
 #include <algorithm>
+#include <cfenv>
 #include <cmath>
 #include <cstring>
 #include <cstddef>
@@ -446,8 +447,10 @@ void test_continuum_maximum() {
             y[1] = -0.1;
         }
         n4m_method_result_t* result = nullptr;
+        if (alpha == 0.0) std::feclearexcept(FE_DIVBYZERO);
         N4M_TEST_REQUIRE(n4m_estimators_continuum_regression_fit_v2(
             ctx, cfg, &X, &Y, alpha, &result) == N4M_OK);
+        if (alpha == 0.0) N4M_TEST_REQUIRE(std::fetestexcept(FE_DIVBYZERO) == 0);
         const double* w = nullptr;
         std::int64_t rows = 0, cols = 0;
         N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(

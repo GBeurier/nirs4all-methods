@@ -2239,8 +2239,8 @@ struct ContinuumSearch {
     }
 
     void ridge_interval(double lo, double hi) {
-        // For 0 <= gamma < 1 use gamma times the pole distance, which
-        // also gives the OLS limit. All finite poles are negative but
+        // For 0 < gamma < 1 use gamma times the pole distance.
+        // All finite poles are negative but
         // there can be several positive roots. Bound F' term by term: its sole turning
         // point is a minimum at (1 + 2/gamma) lambda_i.
         double lower = 0.0, upper = 0.0;
@@ -2298,7 +2298,9 @@ n4m_status_t maximize_continuum(const std::vector<double>& e, const std::vector<
     for (double& v : lambda) v /= scale;
     for (double& v : b) v /= norm;
     ContinuumSearch search{lambda, b, gamma, {}};
-    if (gamma > 1.0) search.positive_poles();
+    // At the OLS limit the ridge denominator is lambda, independent of rho.
+    if (gamma == 0.0) search.consider(0.0, 0.0);
+    else if (gamma > 1.0) search.positive_poles();
     else if (gamma < 1.0) search.ridge_interval(lambda.back(), lambda.front());
     else search.best = b;
     if (search.best.empty()) return N4M_ERR_NUMERICAL_FAILURE;
