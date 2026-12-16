@@ -31,7 +31,10 @@ Suggests:
     knitr,
     rmarkdown,
     markdown,
-    pls
+    pls,
+    rchemo,
+    sgPLS,
+    yardstick
 VignetteBuilder: knitr
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.0.0

@@ -1,6 +1,7 @@
 """A packaging recovery must never silently select a different numerical core."""
 import importlib.util
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -11,6 +12,13 @@ spec.loader.exec_module(guard)
 
 
 class RecoverySourceTest(unittest.TestCase):
+    def test_optional_test_references_are_declared(self):
+        desc = (Path(__file__).parents[2] / "bindings/r/n4m/DESCRIPTION").read_text()
+        suggests = re.search(r"^Suggests:(.*(?:\n[ \t].*)*)", desc, re.MULTILINE)
+        self.assertIsNotNone(suggests)
+        packages = {item.split()[0] for item in suggests.group(1).split(",")}
+        self.assertFalse({"rchemo", "sgPLS", "yardstick"} - packages)
+
     def test_repair_preserves_tag_and_refuses_numeric_or_wrong_source(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)
