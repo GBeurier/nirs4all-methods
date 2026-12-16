@@ -98,6 +98,20 @@ def check_dedicated_catalog(page, published):
 
     with urlopen(f"{published}/_static/comparison-catalog.json") as response:
         method_ids = {method["id"] for method in json.load(response)["methods"]}
+    if os.environ.get("N4M_PREDICT_EVIDENCE") and os.environ.get("N4M_EVIDENCE_SHA"):
+        revision = os.environ["N4M_EVIDENCE_SHA"]
+        for path in ("", "matrix.html", "validation.html"):
+            with urlopen(f"{published}/{path}") as response:
+                preview = response.read().decode()
+            assert "archived five-host reference study" in preview
+            assert 'href="_static/comparison-predict.json"' in preview and revision[:12] in preview
+        with urlopen(f"{published}/_static/comparison-predict.json") as response:
+            prediction = json.load(response)
+        assert {method["id"] for method in prediction["methods"]} == method_ids
+        assert prediction["source"] == "predict-evidence-v1.json"
+        with urlopen(f"{published}/_static/predict-evidence-v1.json") as response:
+            receipt = json.load(response)
+        assert receipt["release_sha"] == revision and not receipt["source_dirty"]
     page.goto(f"{published}/matrix.html")
     cards = page.locator("#method-comparison article[data-algo]")
     expect(cards).to_have_count(len(method_ids))

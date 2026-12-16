@@ -745,7 +745,11 @@ def configure_comparison(app, docs):
     timing_reviews = {}
     recipe_root = os.environ.get("N4M_CAMPAIGN_RECIPE_DIR")
     campaign = case_file(docs)
-    if not (os.environ.get("N4M_ANCHORED_CAMPAIGN") or predict_path or direct_path):
+    # The browser displays the sealed five-host study. Exact-revision
+    # prediction receipts are a separate download in CI previews.
+    preview = bool(predict_path and not release_site and not os.environ.get("N4M_ANCHORED_CAMPAIGN")
+                   and os.environ.get("N4M_COMPARISON_PREVIEW") != "1")
+    if preview or not (os.environ.get("N4M_ANCHORED_CAMPAIGN") or predict_path or direct_path):
         campaign = docs / "benchmarks/mf1/anchored-campaign.json.gz"
     cohort = None
     if campaign.parent == docs / "benchmarks/mf1" or campaign.with_name("reference-problems.json.gz").is_file():
@@ -785,6 +789,8 @@ def configure_comparison(app, docs):
             columns = matrix_columns(cards)
 
             def campaign_context(_, name, template, context, doctree):
+                if preview:
+                    context.update(archived_register=True, prediction_revision=evidence_revision)
                 if name in {"index", "matrix", "validation"}:
                     context.update(anchored_catalog=cards, anchored_families=families, anchored_columns=columns,
                                    landing_catalog=cards, landing_families=families)
@@ -924,6 +930,8 @@ def configure_comparison(app, docs):
             (out / f"comparison-{key}.json").unlink(missing_ok=True)
         for key, view in views.items():
             _write(out / f"comparison-{key}.json", view)
+        if preview:
+            _write(out / "comparison-catalog.json", presentation(docs, None, "catalog"))
         if predict_path:
             path = Path(predict_path)
             _stage_arrays(evidence, path.parent, out)
