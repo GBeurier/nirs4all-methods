@@ -101,6 +101,7 @@ class Config {
     bool pooled_prediction{false};
     bool query_centering{false};
     bool normalize_nonzero_direction{false};
+    bool continuum_newton_root{false};
 
     // Switch `fit_di_pls` to the pre-0.97.4 SIMPLS-direction projection
     // path. 0 (default) uses the diPLSlib algorithm and target-mean rescale

@@ -493,6 +493,7 @@ std::unique_ptr<Adapter> make_affine_continuum_regression(const MethodSpec&) {
             static_cast<core::ContinuumRootStop>(p.get_int("root_stop")), out);
     }, [](const Params& p, n4m_config_t* cfg) {
         cfg->normalize_nonzero_direction = p.get_int("direction_stop") != 0;
+        cfg->continuum_newton_root = p.get_int("root_choice") != 0;
         return N4M_OK;
     });
 }

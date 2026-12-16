@@ -2083,6 +2083,246 @@ n4m_status_t fit_ridge_pls(Context& ctx,
 
 namespace {
 
+// Work in the orthogonal complement of B = diag(e) Z, not in the complement
+// of Z. Each Householder step removes one score constraint. SVD of diag(s) Q
+// keeps the small projected eigenvalues without forming a second Gram matrix.
+n4m_status_t continuum_projection(const std::vector<double>& e, const std::vector<double>& Z,
+                                  std::size_t k, std::vector<double>& lambda,
+                                  std::vector<double>& basis) {
+    const std::size_t m = e.size(), r = m - k;
+    lambda = e;
+    if (k == 0) return N4M_OK;
+    std::vector<double> Q(m * m, 0.0), h(m);
+    for (std::size_t i = 0; i < m; ++i) Q[i * m + i] = 1.0;
+    for (std::size_t c = 0; c < k; ++c) {
+        double norm = 0.0;
+        for (std::size_t j = c; j < m; ++j) {
+            h[j] = 0.0;
+            for (std::size_t i = 0; i < m; ++i) h[j] += Q[i * m + j] * e[i] * Z[i * k + c];
+            norm = std::hypot(norm, h[j]);
+        }
+        if (!(norm > 0.0)) return N4M_ERR_NUMERICAL_FAILURE;
+        for (std::size_t j = c; j < m; ++j) h[j] /= norm;
+        h[c] += std::copysign(1.0, h[c]);
+        for (std::size_t i = 0; i < m; ++i) {
+            double dot = 0.0;
+            for (std::size_t j = c; j < m; ++j) dot += Q[i * m + j] * h[j];
+            dot /= std::fabs(h[c]);
+            for (std::size_t j = c + 1; j < m; ++j) Q[i * m + j] -= dot * h[j];
+        }
+    }
+    std::vector<double> work(m * r), U(m * r), Vt(r * r);
+    for (std::size_t i = 0; i < m; ++i) {
+        for (std::size_t j = 0; j < r; ++j) work[i * r + j] = std::sqrt(e[i]) * Q[i * m + k + j];
+    }
+    lambda.resize(r);
+    const auto status = n4m_svd_compact(work.data(), static_cast<std::int64_t>(m),
+                                       static_cast<std::int64_t>(r), U.data(), lambda.data(),
+                                       Vt.data());
+    if (status != N4M_OK) return status;
+    basis.assign(m * r, 0.0);
+    for (std::size_t j = 0; j < r; ++j) {
+        lambda[j] *= lambda[j];
+        for (std::size_t i = 0; i < m; ++i) {
+            for (std::size_t l = 0; l < r; ++l) {
+                basis[i * r + j] += Q[i * m + k + l] * Vt[j * r + l];
+            }
+        }
+    }
+    return N4M_OK;
+}
+
+// In projected eigen-coordinates, u_i = b_i / (rho - p_i), with
+// p_i = (1 - 1/gamma) lambda_i. The secular equation is
+// F = sum (rho - lambda_i) u_i^2 = 0. Keep distances relative to a
+// nearby pole so roots very close to a pole still yield accurate weights.
+struct ContinuumSearch {
+    const std::vector<double>& lambda;
+    const std::vector<double>& b;
+    double gamma;
+    std::vector<double> best;
+    double maximum = -std::numeric_limits<double>::infinity();
+
+    double gap(std::size_t i, double anchor, double offset) const {
+        if (gamma < 1.0) return gamma * offset + (1.0 - gamma) * lambda[i];
+        return offset + ((gamma - 1.0) / gamma) * (anchor - lambda[i]);
+    }
+
+    double secular(double anchor, double offset, bool derivative) const {
+        double value = 0.0;
+        for (std::size_t i = 0; i < b.size(); ++i) {
+            if (b[i] == 0.0) continue;
+            const double g = gap(i, anchor, offset), u = b[i] / g;
+            if (gamma < 1.0) {
+                value += u * u * (offset - lambda[i]);
+                continue;
+            }
+            value += u * u * (derivative ? 2.0 * (lambda[i] / gamma) / g - 1.0
+                                         : g - lambda[i] / gamma);
+        }
+        return value;
+    }
+
+    void consider(double anchor, double offset, bool singular = false) {
+        std::vector<double> u(b.size());
+        double norm = 0.0, variance = 0.0, covariance = 0.0;
+        std::size_t free = b.size();
+        for (std::size_t i = 0; i < b.size(); ++i) {
+            if (singular && lambda[i] == anchor) {
+                if (b[i] != 0.0) return;
+                free = i;
+                continue;
+            }
+            if (b[i] == 0.0) continue;
+            u[i] = b[i] / gap(i, anchor, offset);
+            norm += u[i] * u[i];
+            variance += lambda[i] * u[i] * u[i];
+            covariance += b[i] * u[i];
+        }
+        if (singular) {
+            // At a removable pole add the null-space component needed for
+            // rho = u'Eu / u'u. Any unit vector in this eigenspace works.
+            const double extra = ((anchor * norm - variance) * gamma / anchor) - norm;
+            if (extra < 0.0) return;
+            u[free] = std::sqrt(extra);
+            variance += anchor * extra;
+            norm += extra;
+        }
+        if (!(norm > 0.0 && variance > 0.0 && covariance > 0.0)) return;
+        const double objective = 2.0 * std::log(covariance / std::sqrt(norm)) +
+                                 (gamma - 1.0) * std::log(variance / norm);
+        if (objective > maximum) {
+            maximum = objective;
+            for (double& value : u) value /= std::sqrt(norm);
+            best = std::move(u);
+        }
+    }
+
+    double bisect(double anchor, double lo, double hi, bool increasing,
+                  bool derivative = false) const {
+        for (;;) {
+            const double mid = lo + (hi - lo) * 0.5;
+            if (mid == lo || mid == hi) return mid;
+            const double value = secular(anchor, mid, derivative);
+            if (value == 0.0) return mid;
+            if ((value < 0.0) == increasing) lo = mid;
+            else hi = mid;
+        }
+    }
+
+    void positive_poles() {
+        // F tends to -infinity on both sides of each active pole. Every
+        // critical point between poles is a strict maximum: with T_j =
+        // sum b_i^2/(rho-p_i)^j, F'=0 gives 2 rho T3=(gamma+1) T2.
+        // T4 T2 >= T3^2 then gives F'' < 0 for gamma > 1. Split at
+        // that unique maximum, including a possible double root.
+        double left = 0.0;
+        for (std::size_t i = b.size(); i-- > 0;) {
+            const double right = lambda[i];
+            if (b[i] == 0.0) {
+                consider(right, 0.0, true);
+                continue;
+            }
+            if (left > 0.0 && right > left) {
+                const double width = (right - left) * ((gamma - 1.0) / gamma);
+                const double peak = bisect(left, 0.0, width, false, true);
+                if (secular(left, peak, false) >= 0.0) {
+                    consider(left, bisect(left, 0.0, peak, true));
+                    consider(right, bisect(right, peak - width, 0.0, false));
+                }
+            }
+            left = right;
+        }
+        // Below the smallest active pole all summands are negative.
+        // Beyond the last pole F changes sign once, by rho=lambda_max.
+        if (left > 0.0) consider(left, bisect(left, 0.0, left / gamma, true));
+    }
+
+    void ridge_interval(double lo, double hi) {
+        // For 0 <= gamma < 1 use gamma times the pole distance, which
+        // also gives the OLS limit. All finite poles are negative but
+        // there can be several positive roots. Bound F' term by term: its sole turning
+        // point is a minimum at (1 + 2/gamma) lambda_i.
+        double lower = 0.0, upper = 0.0;
+        for (std::size_t i = 0; i < b.size(); ++i) {
+            const auto term = [&](double rho) {
+                const double g = gap(i, 0.0, rho), u = b[i] / g;
+                return u * u * (2.0 * lambda[i] / g - 1.0);
+            };
+            const double a = term(lo), c = term(hi);
+            const double turn = lambda[i] + 2.0 * (lambda[i] / gamma);
+            lower += lo < turn && turn < hi ? term(turn) : std::min(a, c);
+            upper += std::max(a, c);
+        }
+        const double mid = lo + (hi - lo) * 0.5;
+        if (lower >= 0.0 || upper <= 0.0 || mid == lo || mid == hi) {
+            const double a = secular(0.0, lo, false), c = secular(0.0, hi, false);
+            if (a == 0.0 || c == 0.0 || (a < 0.0) != (c < 0.0)) {
+                consider(0.0, bisect(0.0, lo, hi, a <= 0.0));
+            } else if (lower < 0.0 && upper > 0.0) {
+                consider(0.0, mid);
+            }
+            return;
+        }
+        // Exclude intervals which cannot reach zero by the mean value theorem.
+        if (std::fabs(secular(0.0, mid, false)) > (hi - lo) * std::max(-lower, upper)) return;
+        ridge_interval(lo, mid);
+        ridge_interval(mid, hi);
+    }
+};
+
+// Preserve the old binary64 direction if Newton already found the
+// maximizing branch. A failed Newton iteration supplies no candidate.
+n4m_status_t maximize_continuum(const std::vector<double>& e, const std::vector<double>& d,
+                                const std::vector<double>& Z, std::size_t k, double gamma,
+                                bool have_newton, double& rho, std::vector<double>& z) {
+    std::vector<double> lambda, basis;
+    const auto status = continuum_projection(e, Z, k, lambda, basis);
+    if (status != N4M_OK) return status;
+    const std::size_t r = lambda.size();
+    std::vector<double> b(r, 0.0);
+    if (k == 0) b = d;
+    else {
+        for (std::size_t i = 0; i < e.size(); ++i) {
+            for (std::size_t j = 0; j < r; ++j) b[j] += basis[i * r + j] * d[i];
+        }
+    }
+    double norm = 0.0, total = 0.0;
+    for (double v : b) norm = std::hypot(norm, v);
+    for (double v : d) total = std::hypot(total, v);
+    if (norm == 0.0 || (!have_newton && norm <= 1e-10 * total)) {
+        z.clear();
+        return N4M_OK;
+    }
+    const double scale = lambda.front();
+    for (double& v : lambda) v /= scale;
+    for (double& v : b) v /= norm;
+    ContinuumSearch search{lambda, b, gamma, {}};
+    if (gamma > 1.0) search.positive_poles();
+    else if (gamma < 1.0) search.ridge_interval(lambda.back(), lambda.front());
+    else search.best = b;
+    if (search.best.empty()) return N4M_ERR_NUMERICAL_FAILURE;
+    std::vector<double> candidate(e.size(), 0.0);
+    if (k == 0) candidate = search.best;
+    else {
+        for (std::size_t i = 0; i < e.size(); ++i) {
+            for (std::size_t j = 0; j < r; ++j) candidate[i] += basis[i * r + j] * search.best[j];
+        }
+    }
+    if (have_newton) {
+        double distance = 0.0;
+        for (std::size_t i = 0; i < e.size(); ++i) {
+            distance = std::max(distance, std::fabs(candidate[i] - z[i]));
+        }
+        const double roundoff = 128.0 * std::numeric_limits<double>::epsilon();
+        if (distance <= roundoff * static_cast<double>(e.size())) return N4M_OK;
+    }
+    z = std::move(candidate);
+    rho = 0.0;
+    for (std::size_t i = 0; i < e.size(); ++i) rho += e[i] * z[i] * z[i];
+    return N4M_OK;
+}
+
 // One Stone-Brooks direction in the eigenbasis of X'X (eigenvalues e, the
 // cross-product d = V'X'y): z = M d / ||M d|| with A = diag(gam rho + (1 -
 // gam) e), M = A^-1 - A^-1 B (B'A^-1 B)^-1 B'A^-1 and B = diag(e) Z_prev.
@@ -2235,7 +2475,7 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
             d[i] = sv[i] * s;
         }
         // A zero cross-product has no identifiable direction or root.
-        if (tolerance_stop && std::all_of(d.begin(), d.end(), [](double v) { return v == 0.0; })) {
+        if (std::all_of(d.begin(), d.end(), [](double v) { return v == 0.0; })) {
             continue;
         }
         std::vector<double> Z;  // m x k, row-major, grown column by column
@@ -2243,6 +2483,7 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
         double rho = e[0];
         std::vector<double> z;
         while (k < a) {
+            if (!cfg.continuum_newton_root && gam == 0.0 && k > 0) break;
             // Newton on f(rho) from the previous root (the largest eigenvalue
             // first), as JICO's nleqslv(method = "Newton"), run to rounding.
             bool converged = false;
@@ -2292,14 +2533,26 @@ n4m_status_t fit_continuum_regression_stone_brooks(Context& ctx,
                     else high = rho;
                 }
             }
-            if (!converged || !std::isfinite(rho)) {
+            converged = converged && std::isfinite(rho);
+            if (!converged && cfg.continuum_newton_root) {
                 ctx.set_errorf("continuum regression: the Stone-Brooks root of component "
                                "%llu did not converge",
                                static_cast<unsigned long long>(k + 1));
                 return N4M_ERR_CONVERGENCE_FAILED;
             }
-            const double kept = stone_brooks_direction(e, d, Z, k, gam, rho, z);
-            if (!(kept > (cfg.normalize_nonzero_direction ? 0.0 : 1e-10))) break;  // no direction left (e.g. OLS reached)
+            const double kept = converged ? stone_brooks_direction(e, d, Z, k, gam, rho, z) : 0.0;
+            const bool identified = kept > (cfg.normalize_nonzero_direction ? 0.0 : 1e-10);
+            if (cfg.continuum_newton_root) {
+                if (!identified) break;
+            } else {
+                // A singular Newton system alone cannot establish exhaustion.
+                status = maximize_continuum(e, d, Z, k, gam, identified, rho, z);
+                if (status != N4M_OK) {
+                    ctx.set_error("continuum regression: projected secular solve failed");
+                    return status;
+                }
+                if (z.empty()) break;
+            }
             std::vector<double> grown(m * (k + 1), 0.0);
             for (std::size_t i = 0; i < m; ++i) {
                 for (std::size_t c = 0; c < k; ++c) grown[i * (k + 1) + c] = Z[i * k + c];

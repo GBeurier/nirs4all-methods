@@ -157,8 +157,8 @@ struct WeightedPlsResult {
 // alpha in [0, 1) (0 = OLS, 1/2 = PLS, -> 1 = PCR), each response column
 // fitted on its own: component k maximises (w'X'y)^2 (w'X'Xw)^(gamma - 1),
 // gamma = alpha / (1 - alpha), over unit w with X w orthogonal to the earlier
-// scores, solved as JICO::continuum (lambda = 0) does in the eigenbasis of
-// X'X; coefficients are the least-squares fit of y on the scores.
+// scores. Only the JICO preset selects the Newton branch. In both cases
+// the coefficients are the least-squares fit of y on the scores.
 enum class ContinuumRootStop { roundoff, tolerance };
 
 [[nodiscard]] n4m_status_t fit_continuum_regression_stone_brooks(

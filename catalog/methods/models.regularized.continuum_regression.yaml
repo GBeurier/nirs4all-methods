@@ -32,7 +32,7 @@ parity:
       reference: "R JICO 0.1 continuum with nleqslv 3.3.7, run unchanged on caller-centred data."
       scenario: "common.spectra 45 x 8 and latent-reflectance 40 x 60; one to three components, preset=jico_0_1, alpha 0, 0.25, 0.5, 0.75 and 0.9 (gam = alpha/(1-alpha))."
       output: "Columns of C against fitted directions up to column sign."
-      metric: "Elementwise atol 1e-12 + rtol 1e-10 for the fitted directions. Additional columns after OLS are outside the identifiable subspace. The third reflectance direction at alpha=0.9 exceeds the elementwise budget by root stopping sensitivity."
+      metric: "Elementwise atol 1e-12 + rtol 1e-10 for the fitted directions. Additional columns after OLS are outside the identifiable subspace. Check exhausted OLS and nonmaximizing Newton branches against independent 50/80-digit controls. Record the third reflectance direction gap at alpha=0.9 and verify both stopping residuals."
       test: "benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference"
     - id: "audited_analytic_v1"
       operation: "fit_predict"
@@ -55,7 +55,7 @@ bindings:
 publications:
   - "Stone, M. & Brooks, R. J. (1990). Continuum regression: cross-validated sequentially constructed prediction embracing ordinary least squares, partial least squares and principal components regression. Journal of the Royal Statistical Society: Series B 52(2), 237-258. https://doi.org/10.1111/j.2517-6161.1990.tb01786.x"
   - "Wang, P., Wang, H., Li, Q., Shen, D. & Liu, Y. (2024). Joint and individual component regression. Journal of Computational and Graphical Statistics 33(3), 763-773. https://doi.org/10.1080/10618600.2023.2284227"
-notes: "Fit sequential variance–covariance directions, then regress on the retained scores. The roundoff root refinement is the default and preset=jico_0_1 selects the published Newton stopping convention for the stationary root."
+notes: "Fit sequential variance–covariance directions, then regress on the retained scores. The default maximizes the constrained criterion. The jico_0_1 preset selects the package Newton branch and stopping rule."
 c_surface:
   - "n4m_estimators_continuum_regression_fit"
   - "n4m_estimators_continuum_regression_fit_v2"
@@ -85,10 +85,14 @@ estimator:
       type: "enum"
       choices: "[identified, nonzero]"
       default: "identified"
+    - name: "root_choice"
+      type: "enum"
+      choices: "[maximum, newton]"
+      default: "maximum"
   presets:
     - id: "jico_0_1"
       reference: "JICO 0.1 continuum (nleqslv Newton, ftol=xtol=1e-8, 150 iterations)"
-      fixed: "[root_stop=tolerance, direction_stop=nonzero]"
+      fixed: "[root_stop=tolerance, direction_stop=nonzero, root_choice=newton]"
       defaults: "[]"
 fq_name: "n4m.estimators.regression.latent.continuum_regression"
 leaf: "continuum_regression"

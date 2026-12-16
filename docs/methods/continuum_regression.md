@@ -7,7 +7,7 @@ _Group_: **Nonlinear / local** · _Registry tolerance_: `1e-06`
 
 Stone-Brooks continuum regression (OLS, PLS and PCR)
 
-> **Registry note** — The role and direct bindings fit the Stone-Brooks (1990) continuum (alpha = 0 OLS, 0.5 PLS, towards 1 PCR) as JICO::continuum does. The historical C symbol with tau returns N4M_ERR_UNSUPPORTED. Use n4m_estimators_continuum_regression_fit_v2 with alpha.
+> **Registry note** — The role and direct bindings fit the Stone-Brooks (1990) continuum (alpha = 0 OLS, 0.5 PLS, towards 1 PCR) by maximizing the criterion at each step. Only the jico_0_1 preset selects the package Newton branch. The historical C symbol with tau returns N4M_ERR_UNSUPPORTED. Use n4m_estimators_continuum_regression_fit_v2 with alpha.
 
 ### Parameters
 
@@ -25,7 +25,7 @@ Stone-Brooks continuum regression (OLS, PLS and PCR)
 
 | Preset | Reference | Fixed | Defaults |
 |---|---|---|---|
-| `jico_0_1` | JICO 0.1 continuum (nleqslv Newton, ftol=xtol=1e-8, 150 iterations) | `root_stop=tolerance`, `direction_stop=nonzero` | — |
+| `jico_0_1` | JICO 0.1 continuum (nleqslv Newton, ftol=xtol=1e-8, 150 iterations) | `root_stop=tolerance`, `direction_stop=nonzero`, `root_choice=newton` | — |
 
 ## Explanations
 
@@ -43,15 +43,24 @@ regression. Journal of Computational and Graphical Statistics 33(3), 763-773.
 ### Mathematical principle
 
 Fit sequential directions that balance response covariance and predictor score variance.
-Solve the stationary equation in the eigensystem of centred $X^\top X$, with each score
-orthogonal to earlier scores. Then fit least squares on the retained scores. The default
-refines the stationary root to roundoff.
+At each step constrain the score to be orthogonal to earlier scores. Compare all
+stationary directions by their objective value, then fit least squares on the retained scores.
 
 With unit direction $w$, centred calibration predictors $X$ and response $y$, maximize
 $(w^\top X^\top y)^2(w^\top X^\top Xw)^{\gamma-1}$, where $\gamma=\alpha/(1-\alpha)$. In the
 eigenbasis of $X^\top X$ with eigenvalues $E$ and unit direction $z$, solve the constrained
 fixed point $\rho=z^\top E z$. The balance gives ordinary least squares at $\alpha=0$, PLS at
 $\alpha=1/2$ and approaches PCR as $\alpha\to1$. The admissible range is $0\le\alpha<1$.
+
+Project onto the orthogonal complement of $X^\top XW$ for earlier directions $W$.
+In this space let $\lambda_i$ be the eigenvalues and $b_i$ the coordinates of $X^\top y$.
+The ridge parameterization gives $u_i=b_i/(\gamma\rho+(1-\gamma)\lambda_i)$.
+Normalize $u$ and solve $\sum_i (\rho-\lambda_i)u_i^2=0$. Above the PLS midpoint,
+search each interval between active poles and the interval above the largest pole.
+At a pole with zero projected covariance, include the free eigenspace component
+required by the variance equation. Below the midpoint, isolate roots on the variance
+range using derivative bounds. At the midpoint normalize the projected covariance.
+Compare log objectives to avoid raising small score variances to large powers.
 
 ### Appropriate uses
 
@@ -64,7 +73,7 @@ useful directions early, for example after one OLS direction at $\alpha=0$.
 
 ### Limits and validation
 
-At alpha zero the first direction solves ordinary least squares. The 50- and 80-digit controls confirm exhaustion on all three designs. JICO normalizes residual noise into additional columns. On the sampled bands at alpha 0.9 the third root has residual 1.007e-4 for JICO and 8.94e-18 for Methods. On the other two disputed directions both roots satisfy the declared 1e-8 tolerance.
+At alpha zero the first direction solves ordinary least squares. The 50- and 80-digit controls confirm exhaustion on all three designs. JICO normalizes residual noise into additional columns. On the sampled bands at alpha 0.9 the third root has residual 1.007e-4 for JICO and 8.94e-18 for Methods. The full 40 by 60 reflectance design at alpha 0.9 shows why convergence alone is insufficient. JICO and its preset choose a stationary third direction with criterion 4.31999e-25. The maximizing direction reaches 1.35948e-24, a factor of 3.147 higher. The preset and stock directions differ by up to 3.30e-6 at the package stopping tolerance. On the 45 by 8 design the second component at alpha 0.9 improves from 1.24929e16 to 1.40172e18. Independent 50- and 80-digit Cauchy bounds confirm both maxima.
 
 ### Implementation
 
@@ -73,7 +82,7 @@ The width is the largest fitted component count. Use direction_counts to read th
 valid columns in each block. Unused columns contain NaN. [Native
 implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
 
-JICO 0.1 continuum is the partial-output primary. Compare the columns of C up to sign for one to three components with `preset=jico_0_1`. The preset uses the package's Newton stopping rule. When Newton fails near a pole, Methods brackets a root and checks the residual. JICO retains the last iterate. Held-out predictions are outside this comparison.
+JICO 0.1 continuum is the partial-output primary. Compare the columns of C up to sign for one to three components with `preset=jico_0_1`. The preset uses the package's Newton branch and stopping rule. When Newton fails near a pole, Methods brackets a root and checks the residual. JICO retains the last iterate. Held-out predictions are outside this comparison.
 
 ### Sources and provenance
 
@@ -119,7 +128,7 @@ The source signature has additional required inputs, so no example call is fabri
 
 - 📐 **Primary** — JICO::continuum (directions C) (R, established-package): JICO 0.1 with nleqslv 3.3.7. Six requests for additional directions after OLS normalize numerical noise in JICO. Of three other disagreements, two reflect tolerance-sensitive stopping and one is an unconverged stock root. See benchmarks/campaign/model_precision.py for 50- and 80-digit OLS and stationary equation checks.. The native and published calls use the same calibration matrix.
 
-- **Parity evidence** — Elementwise atol 1e-12 + rtol 1e-10 for the fitted directions. Additional columns after OLS are outside the identifiable subspace. The third reflectance direction at alpha=0.9 exceeds the elementwise budget by root stopping sensitivity. `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
+- **Parity evidence** — Elementwise atol 1e-12 + rtol 1e-10 for the fitted directions. Additional columns after OLS are outside the identifiable subspace. Check exhausted OLS and nonmaximizing Newton branches against independent 50/80-digit controls. Record the third reflectance direction gap at alpha=0.9 and verify both stopping residuals. `benchmarks/cross_binding/tests/test_partial_output_references.py:test_partial_output_reference`; protocol in [selector published references](../parity/selector_published_references.md). Timings and the per-case comparison are in the anchored campaign.
 
 :::
 

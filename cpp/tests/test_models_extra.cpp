@@ -423,6 +423,52 @@ void test_fused_sparse_penalty() {
     n4m_context_destroy(ctx);
 }
 
+void test_continuum_maximum() {
+    // At gamma=3, J is proportional to (1-u)(1+8u)^2 for u=w[0]^2.
+    // The projected response vanishes at the leading pole. Newton returns
+    // u=0, whereas the maximum needs a null-space contribution of u=5/8.
+    double x[] = {3, 0, -3, 0, 0, 1, 0, -1}, y[] = {0, 0, 1, -1};
+    n4m_matrix_view_t X{}, Y{};
+    N4M_TEST_REQUIRE(n4m_matrix_view_init_rowmajor(&X, x, 4, 2, N4M_DTYPE_F64) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_matrix_view_init_rowmajor(&Y, y, 4, 1, N4M_DTYPE_F64) == N4M_OK);
+    n4m_context_t* ctx = nullptr;
+    n4m_config_t* cfg = nullptr;
+    N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_config_create(&cfg) == N4M_OK);
+    N4M_TEST_REQUIRE(n4m_config_set_n_components(cfg, 2) == N4M_OK);
+    for (double alpha : {0.75, 0.0, 0.25}) {
+        if (alpha == 0.25) {
+            // Multiple positive ridge roots. The upper branch loses even
+            // to the feasible second axis.
+            x[0] = 100.0;
+            x[2] = -100.0;
+            y[0] = 0.1;
+            y[1] = -0.1;
+        }
+        n4m_method_result_t* result = nullptr;
+        N4M_TEST_REQUIRE(n4m_estimators_continuum_regression_fit_v2(
+            ctx, cfg, &X, &Y, alpha, &result) == N4M_OK);
+        const double* w = nullptr;
+        std::int64_t rows = 0, cols = 0;
+        N4M_TEST_REQUIRE(n4m_method_result_get_double_matrix(
+            result, "directions", &w, &rows, &cols) == N4M_OK);
+        N4M_TEST_REQUIRE(rows == 2 && cols == (alpha == 0.0 ? 1 : 2));
+        if (alpha == 0.75) {
+            N4M_TEST_REQUIRE(std::fabs(w[0] * w[0] - 0.625) < 1e-12);
+            N4M_TEST_REQUIRE(std::fabs(9 * w[0] * w[1] + w[2] * w[3]) < 1e-12);
+        } else if (alpha == 0.0) {
+            N4M_TEST_REQUIRE(std::fabs(w[1] * w[1] - 1.0) < 1e-12);
+        } else {
+            const double cov = 10 * w[0] + w[2];
+            const double var = 10000 * w[0] * w[0] + w[2] * w[2];
+            N4M_TEST_REQUIRE(cov * cov * std::pow(var, -2.0 / 3.0) > 1.01);
+        }
+        n4m_method_result_destroy(result);
+    }
+    n4m_config_destroy(cfg);
+    n4m_context_destroy(ctx);
+}
+
 void test_superseded_regression_symbols_refuse() {
     n4m_context_t* ctx = nullptr;
     N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
@@ -569,6 +615,7 @@ void register_models_extra_tests(n4m_testing::Runner& r) {
     r.run("models_extra/lw_pls",       test_lw_pls);
     r.run("models_extra/fused_sparse_spectral_reversal", test_fused_sparse_spectral_reversal);
     r.run("models_extra/fused_sparse_penalty", test_fused_sparse_penalty);
+    r.run("models_extra/continuum_maximum", test_continuum_maximum);
     r.run("models_extra/superseded_regression_symbols_refuse", test_superseded_regression_symbols_refuse);
     r.run("models_extra/affine_method_result_validation", test_affine_method_result_validation);
     r.run("models_extra/ensemble_simpls_small_spectral_gap", test_ensemble_simpls_small_spectral_gap);

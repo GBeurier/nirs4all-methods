@@ -55,7 +55,7 @@ def native_library():
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.id)
 def test_partial_output_reference(case):
     pytest.importorskip("sklearn" if "sklearn" in case.reference_id else "scipy")
-    if case.id in RESIDUAL_CONTROLS:
+    if case.id in RESIDUAL_CONTROLS or case.reference_id == "r-jico-continuum":
         # Use the same fits for both the package comparison and the control.
         from dataclasses import replace
         from functools import cache
@@ -72,24 +72,11 @@ def test_partial_output_reference(case):
         assert any(
             item["id"] == case.reference_id for item in declaration["secondaries"]
         )
-    if case.reference_id == "r-jico-continuum" and cell["status"] == "outside":
-        k = case.parameters["n_components"]
-        if case.parameters["alpha"] == 0 and k > 1:
-            # At OLS, M d vanishes after one component. JICO still normalizes
-            # the rounding residual. Check the identifiable column strictly.
-            ref = case.reference()["outputs"]["directions"]
-            native = case.native()["directions"]
-            assert ref.shape == (native.shape[0], k) and native.shape[1] == k
-            first = ref[:, :1]
-            assert common.compare(first, common.sign_align(first, native[:, :1]))["within_budget"]
-            pytest.xfail("continuum-jico-exhausted-ols")
-        if case.scenario == "reflectance-40x60-seed21-k3-alpha0.9":
-            ref = case.reference()["outputs"]["directions"]
-            native = common.sign_align(ref, case.native()["directions"])
-            assert ref.shape == native.shape == (60, 3)
-            assert common.compare(ref[:, :2], native[:, :2])["within_budget"]
-            assert cell["max_abs_diff"] <= 3.3e-6
-            pytest.xfail("continuum-jico-root-stopping")
+    if case.reference_id == "r-jico-continuum":
+        k, alpha = case.parameters["n_components"], case.parameters["alpha"]
+        if (alpha == 0 and k > 1) or (alpha == 0.9 and k == 3):
+            _check_jico(case, cell, k, alpha)
+            return
     if case.id not in RESIDUAL_CONTROLS:
         assert cell["status"] == "within", cell
         return
@@ -116,3 +103,55 @@ def test_partial_output_reference(case):
     for field, check in cell["checks"].items():
         if field not in results:
             assert check["within_budget"], check
+
+
+def _check_jico(case, cell, k, alpha):
+    """Require the identifiable package columns and an independent optimum."""
+    import numpy as np
+    from n4m import roles
+
+    from benchmarks.campaign.model_precision import (
+        continuum_bound,
+        control,
+        ols,
+        stationarity,
+    )
+
+    full = case.scenario.startswith("reflectance-")
+    if full:
+        x, y, _ = partial_outputs.reflectance(40, 60)
+    else:
+        x, y, _ = partial_outputs.spectra(121, 45, 8, k=4, noise=0.3)
+    stock = case.reference()["outputs"]["directions"]
+    preset = common.sign_align(stock, case.native()["directions"])
+    assert preset.shape == stock.shape == (x.shape[1], k)
+    model = roles.ContinuumRegression(n_components=k, alpha=alpha).fit(x, y)
+    directions = model.fit_result_["directions"]
+    print(case.id, "preset to stock", cell["max_abs_diff"])
+    if alpha == 0:
+        expected = control(ols, x, y)
+        assert directions.shape == expected.shape == (x.shape[1], 1)
+        for arm in (directions, stock[:, :1], preset[:, :1]):
+            assert common.compare(expected, common.sign_align(expected, arm))["within_budget"]
+        for arm in (stock, preset):
+            scores = x @ arm
+            correlation = abs(np.corrcoef(scores.T)[0, 1])
+            print("exhausted OLS score correlation", correlation)
+            assert correlation > 1e-10
+        return
+
+    if full:
+        assert common.compare(stock[:, :2], preset[:, :2])["within_budget"]
+        for arm in (stock, preset):
+            stats = control(stationarity, x, y, arm, alpha)
+            assert stats[1] <= 1e-8 and max(stats[2:]) < 1e-12
+    else:
+        assert cell["status"] == "within", cell
+    component = 2 if full else 1
+    value, upper = control(continuum_bound, x, y, directions, component, 9)
+    np.testing.assert_allclose(value, upper, atol=0, rtol=1e-12)
+    for arm in (stock, preset):
+        score = (x - x.mean(axis=0)) @ arm[:, component]
+        observed = (score @ (y.ravel() - y.mean())) ** 2 * (score @ score) ** 8
+        print("optimal J, package branch J", value, observed)
+        assert value > 3 * observed

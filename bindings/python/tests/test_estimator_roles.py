@@ -1767,3 +1767,14 @@ def test_staged_campaign_deduplicates_before_exact_ranking():
     for invalid in ([0, 3], [0, 0, 2], [1, 2]):
         with pytest.raises(N4MError, match="offset"):
             roles.AomStagedChainCampaign(**dict(bank, stage_offsets=invalid)).fit(x, y, fold_ids=folds)
+
+
+def test_continuum_newton_choice_is_preset_only():
+    x = np.array([[3, 0], [-3, 0], [0, 1], [0, -1]], dtype=float)
+    y = x[:, 1]
+    for params, expected in (({}, 0.625), ({"root_stop": "tolerance"}, 0.625), ({"preset": "jico_0_1"}, 0.0)):
+        estimator = roles.ContinuumRegression(n_components=1, alpha=0.75, **params)
+        w = estimator.fit(x, y).fit_result_["directions"][:, 0]
+        np.testing.assert_allclose(w**2, [expected, 1 - expected], atol=1e-12)
+    with pytest.raises(TypeError):
+        roles.ContinuumRegression(root_choice="newton")

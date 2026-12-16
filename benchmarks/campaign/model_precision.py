@@ -83,6 +83,32 @@ def ols(x, y):
     return np.array((beta / mp.norm(beta)).tolist(), float)
 
 
+def continuum_bound(x, y, directions, component, gamma):
+    """Bound J over the full feasible sphere for gamma >= 1 in feature space.
+
+    For unit u with score variance q, Cauchy in the positive definite
+    metric A bounds J by b' A^-1 b (gamma*rho + (1-gamma)*q) q^(gamma-1).
+    The scalar factor is maximized at q=rho. Cholesky verifies positivity.
+    """
+    x, y = centered(mp.matrix(x.tolist())), centered(mp.matrix(y.tolist()))
+    c = mp.matrix(directions.tolist())
+    gram = x.T * x
+    projector = mp.eye(x.cols)
+    if component:
+        constraints = gram * c[:, :component]
+        projector -= constraints * (constraints.T * constraints) ** -1 * constraints.T
+    w = projector * c[:, component]
+    w /= mp.norm(w)
+    if mp.norm(w - c[:, component]) > 1e-12:
+        raise ValueError("Infeasible continuum direction")
+    rho = mp.fdot(w, gram * w)
+    b = projector * (x.T * y)
+    metric = gamma * rho * mp.eye(x.cols) + (1 - gamma) * projector * gram * projector
+    upper = mp.fdot(b, mp.cholesky_solve(metric, b)) * rho**gamma
+    value = mp.fdot(b, w) ** 2 * rho ** (gamma - 1)
+    return np.array([value, upper], float)
+
+
 def stationarity(x, y, directions, alpha):
     """Infer rho by QR on the feature-space KKT equations for direction three."""
     x, y = centered(mp.matrix(x.tolist())), centered(mp.matrix(y.tolist()))

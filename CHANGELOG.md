@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [1.10.0] - 2026-12-15
 
+Continuum regression now compares the constrained Stone–Brooks objective
+across stationary branches. The `jico_0_1` preset retains JICO's Newton
+choice. At alpha 0.9, the default changes for the 45 × 8 spectra at two and
+three components and the 40 × 60 reflectance at three components. The
+three-component sampled-band fit now succeeds. The other frozen fits
+and the preset are bit-identical on the tested Linux build.
+
 BEADS now refines each banded QR update in peak coordinates and evaluates
 the high-pass filter through its low-pass complement. This reduces the
 maximum uniform baseline error from 7.47e-12 to 6.75e-14 against the

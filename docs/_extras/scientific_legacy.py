@@ -2091,7 +2091,7 @@ SCIENTIFIC_CONTENT = _build_content()
 
 REGISTRY_NOTES = {
     "continuum_regression": (
-        "The role and direct bindings fit the Stone-Brooks (1990) continuum (alpha = 0 OLS, 0.5 PLS, towards 1 PCR) as JICO::continuum does. "
+        "The role and direct bindings fit the Stone-Brooks (1990) continuum (alpha = 0 OLS, 0.5 PLS, towards 1 PCR) by maximizing the criterion at each step. Only the jico_0_1 preset selects the package Newton branch. "
         "The historical C symbol with tau returns N4M_ERR_UNSUPPORTED. Use n4m_estimators_continuum_regression_fit_v2 with alpha."
     ),
     "group_sparse_pls": (

@@ -1046,18 +1046,27 @@ models.regularized.continuum_regression:
     useful directions early, for example after one OLS direction at $\alpha=0$.
   principle: |-
     Fit sequential directions that balance response covariance and predictor score variance.
-    Solve the stationary equation in the eigensystem of centred $X^\top X$, with each score
-    orthogonal to earlier scores. Then fit least squares on the retained scores. The default
-    refines the stationary root to roundoff.
+    At each step constrain the score to be orthogonal to earlier scores. Compare all
+    stationary directions by their objective value, then fit least squares on the retained scores.
   mathematics: |-
     With unit direction $w$, centred calibration predictors $X$ and response $y$, maximize
     $(w^\top X^\top y)^2(w^\top X^\top Xw)^{\gamma-1}$, where $\gamma=\alpha/(1-\alpha)$. In the
     eigenbasis of $X^\top X$ with eigenvalues $E$ and unit direction $z$, solve the constrained
     fixed point $\rho=z^\top E z$. The balance gives ordinary least squares at $\alpha=0$, PLS at
     $\alpha=1/2$ and approaches PCR as $\alpha\to1$. The admissible range is $0\le\alpha<1$.
+
+    Project onto the orthogonal complement of $X^\top XW$ for earlier directions $W$.
+    In this space let $\lambda_i$ be the eigenvalues and $b_i$ the coordinates of $X^\top y$.
+    The ridge parameterization gives $u_i=b_i/(\gamma\rho+(1-\gamma)\lambda_i)$.
+    Normalize $u$ and solve $\sum_i (\rho-\lambda_i)u_i^2=0$. Above the PLS midpoint,
+    search each interval between active poles and the interval above the largest pole.
+    At a pole with zero projected covariance, include the free eigenspace component
+    required by the variance equation. Below the midpoint, isolate roots on the variance
+    range using derivative bounds. At the midpoint normalize the projected covariance.
+    Compare log objectives to avoid raising small score variances to large powers.
   quantitative: true
   parameters:
-    preset: "jico_0_1 uses the Newton tolerance stopping rule."
+    preset: "jico_0_1 uses the package Newton branch and stopping rule."
     n_components: Number of latent components extracted (k).
     alpha: >-
       Controls the balance between response covariance and predictor score variance in component extraction.
@@ -1077,9 +1086,9 @@ models.regularized.continuum_regression:
     valid columns in each block. Unused columns contain NaN. [Native
     implementation](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/extra_pls.cpp).
   reference_notes: |-
-    JICO 0.1 continuum is the partial-output primary. Compare the columns of C up to sign for one to three components with `preset=jico_0_1`. The preset uses the package's Newton stopping rule. When Newton fails near a pole, Methods brackets a root and checks the residual. JICO retains the last iterate. Held-out predictions are outside this comparison.
+    JICO 0.1 continuum is the partial-output primary. Compare the columns of C up to sign for one to three components with `preset=jico_0_1`. The preset uses the package's Newton branch and stopping rule. When Newton fails near a pole, Methods brackets a root and checks the residual. JICO retains the last iterate. Held-out predictions are outside this comparison.
   validation: |-
-    At alpha zero the first direction solves ordinary least squares. The 50- and 80-digit controls confirm exhaustion on all three designs. JICO normalizes residual noise into additional columns. On the sampled bands at alpha 0.9 the third root has residual 1.007e-4 for JICO and 8.94e-18 for Methods. On the other two disputed directions both roots satisfy the declared 1e-8 tolerance.
+    At alpha zero the first direction solves ordinary least squares. The 50- and 80-digit controls confirm exhaustion on all three designs. JICO normalizes residual noise into additional columns. On the sampled bands at alpha 0.9 the third root has residual 1.007e-4 for JICO and 8.94e-18 for Methods. The full 40 by 60 reflectance design at alpha 0.9 shows why convergence alone is insufficient. JICO and its preset choose a stationary third direction with criterion 4.31999e-25. The maximizing direction reaches 1.35948e-24, a factor of 3.147 higher. The preset and stock directions differ by up to 3.30e-6 at the package stopping tolerance. On the 45 by 8 design the second component at alpha 0.9 improves from 1.24929e16 to 1.40172e18. Independent 50- and 80-digit Cauchy bounds confirm both maxima.
 
 models.regularized.ridge:
   purpose: >-

@@ -134,7 +134,7 @@ N4M_API n4m_status_t n4m_estimators_continuum_regression_fit(
  * [0, 1) is the continuum parameter: 0 = OLS, 0.5 = PLS, towards 1 = PCR.
  * Component k maximises (w'X'y)^2 (w'X'Xw)^(alpha / (1 - alpha) - 1) over
  * unit w with X w orthogonal to the earlier scores, solved in the
- * eigenbasis of the centred X'X as JICO::continuum (lambda = 0); each
+ * projected eigenbasis of the centred X'X. Each
  * response column is fitted on its own, and the coefficients are the
  * least-squares fit of the response on its cfg n_components scores (fewer
  * when the criterion has no further direction). The result contains:

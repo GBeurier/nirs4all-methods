@@ -3339,14 +3339,14 @@
    "nature": "algorithmic-choice",
    "announced": false,
    "announcement": "JICO continuum calls nleqslv with method Newton, global none and maxit 150, leaving the stopping tolerances at their defaults.",
-   "paper_rule": "For the Stone–Brooks criterion the converged stationary weight determines the component.",
-   "implemented_rule": "The package accepts the root returned by nleqslv at its default 1e-8 stopping tolerance.",
+   "paper_rule": "Each component maximizes the Stone–Brooks criterion over unit directions with scores orthogonal to previous scores.",
+   "implemented_rule": "The package accepts the Newton branch returned by nleqslv at its default 1e-8 tolerance without comparing objective values.",
    "native_compatibility": {
     "preset": "jico_0_1"
    },
-   "magnitude": "For the third reflectance direction at alpha 0.9 the elementwise difference reaches 3.30e-6, although both roots meet tolerance. On sampled bands at alpha 0.75 it reaches 1.01e-9. At alpha 0.9 the stock root is 0.00034863686 with residual 1.007e-4. The corrected root is 0.00461278407 with residual below 9e-18.",
+   "magnitude": "For the third reflectance direction at alpha 0.9 the preset-to-stock elementwise difference reaches 3.30e-6, although both roots meet tolerance. On sampled bands at alpha 0.75 it reaches 1.01e-9. At alpha 0.9 the stock root is 0.00034863686 with residual 1.007e-4. The corrected root is 0.00461278407 with residual below 9e-18.",
    "reproduction": "python benchmarks/campaign/model_precision.py CLI_ROOT SDK_ROOT",
-   "compatibility_requirement": "Use preset=jico_0_1 for the published Newton stopping rule. When Newton fails, the solver brackets the Rayleigh root and checks its residual before using the direction.",
+   "compatibility_requirement": "Use preset=jico_0_1 for the published Newton branch and stopping rule. When Newton fails, the solver brackets the Rayleigh root and checks its residual before using the direction.",
    "compatibility_status": "reproducible-on-domain",
    "affected_comparisons": [
     {
@@ -3380,7 +3380,7 @@
     "witness": {
      "kind": "high-precision-control",
      "digits": 80,
-     "comparison": "50- and 80-digit QR in feature space independently recover the third component multiplier rho from (gamma-1) XᵀX z = gamma rho z + a Xᵀy + XᵀX Z b. The KKT linear residual, unit norm error and score cross-products are below 2.1e-15 for Methods. On the full reflectance design at alpha 0.9 the absolute Rayleigh residuals are 9.10e-9 and 1.78e-9 for Methods and JICO. On sampled bands at alpha 0.75 they are 1.54e-10 and 1.40e-10. Both satisfy 1e-8. At alpha 0.9 on sampled bands they are 8.94e-18 and 1.007e-4. These checks certify the stationary equations and solver stopping, not elementwise identity of the directions.",
+     "comparison": "50- and 80-digit QR in feature space independently recover the third component multiplier rho from (gamma-1) XᵀX z = gamma rho z + a Xᵀy + XᵀX Z b. The KKT linear residual, unit norm error and score cross-products are below 2.1e-15 for Methods. On the full reflectance design at alpha 0.9 the absolute Rayleigh residuals are 9.10e-9 and 1.78e-9 for Methods and JICO. On sampled bands at alpha 0.75 they are 1.54e-10 and 1.40e-10. Both satisfy 1e-8. At alpha 0.9 on sampled bands they are 8.94e-18 and 1.007e-4. At alpha 0.9, independent 50- and 80-digit Cauchy bounds in feature coordinates certify the maximizing default on full reflectance (third component, J=1.3594772715e-24 versus JICO 4.3199924042e-25) and spectra (second component, J=1.4017249960e18 versus 1.2492938063e16). The JICO preset retains the lower stationary branch.",
      "max_abs_diff": 9.097625901913278e-09,
      "within_budget": true,
      "evidence": "python benchmarks/campaign/model_precision.py CLI_ROOT SDK_ROOT",
@@ -3482,7 +3482,7 @@
    },
    "assessment": {
     "kind": "faulty",
-    "sentence": "JICO stops the root search early and retains directions after least squares has exhausted the response, giving differences up to 0.858 where the 80-digit control supports the identifiable n4m solution.",
+    "sentence": "JICO chooses a stationary direction with only 32% of the maximum criterion on full reflectance and retains noise after least squares is exhausted, giving direction differences up to 0.858.",
     "fixtures": [
      "9f2887e833b6888f15206dc20db2320054d6c4096f4ff9bf189377827c86c342",
      "c8ae3b684ebdb6e24cb8034acf603b28fa523d59e96db003ae294ecab05db76a",
