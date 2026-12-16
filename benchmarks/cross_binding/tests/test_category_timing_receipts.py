@@ -99,3 +99,23 @@ def test_review_rejects_a_measurement_and_an_exclusion_for_the_same_fixture(revi
     data["excluded"].append({**data["cli"][0], "mode": "cli", "reason": "No matched clock"})
     with pytest.raises(ValueError, match="duplicate timing disposition"):
         read()
+
+
+def test_archived_qualification_work_keeps_only_absolute_clocks():
+    from pathlib import Path
+
+    from benchmarks.cross_binding.category_timing_receipts import ABSOLUTE_QUALIFICATION_REFERENCES
+
+    root = Path(__file__).resolve().parents[3] / "docs" / "benchmarks"
+    _, cli, sdk, _ = load_reviews(
+        root / "timing-reviews",
+        (root / "anchored-campaign.json.gz").read_bytes(),
+        (root / "reference-sdk-timings.json.gz").read_bytes(),
+    )
+    for method in ABSOLUTE_QUALIFICATION_REFERENCES:
+        assert cli[method] and sdk[method]
+        assert all(record["reference_limit"] for record in cli[method])
+        for record in sdk[method]:
+            assert record["projection"]["ratio"] is None
+            if "absolute_operator" in record:
+                assert record["projection"]["absolute_operator"]["ratio"] is None
