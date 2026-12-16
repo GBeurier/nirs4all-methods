@@ -145,6 +145,12 @@ def comparison(method, native, expected):
     }
 
 
+def training_matrix(request):
+    """Recover the row-major training matrix sent to the standalone runner."""
+    x = request["inputs"]["X"]
+    return np.asarray(x["data"], dtype=np.float64).reshape(x["rows"], x["cols"])
+
+
 def measure(inputs, out, revision):
     from n4m import version
 
@@ -194,7 +200,7 @@ def measure(inputs, out, revision):
                 "scenario": {
                     "id": request["id"], "description": test,
                     "parameters": request["params"],
-                    "inputs": {"X": {"shape": [request["inputs"]["X"][k] for k in ("rows", "cols")]}},
+                    "inputs": {"X": store_array(out, training_matrix(request))},
                 },
                 "source_kind": "independent_reference",
                 "canonical_reference": "published",
@@ -265,6 +271,9 @@ def verify(directory, rows, revision, portable_digest):
             or external["library"] != source
         ):
             raise ValueError(f"{scenario}: wrong native or published operand")
+        saved = read_output(directory, row["scenario"]["inputs"]["X"])
+        if not np.array_equal(saved, training_matrix(request), equal_nan=True):
+            raise ValueError(f"{scenario}: training matrix differs from the standalone request")
         if role in {"predictions", "quantiles"}:
             if request["op"] != "procedure":
                 raise ValueError(f"{scenario}: expected a procedure")

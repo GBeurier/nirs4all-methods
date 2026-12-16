@@ -101,9 +101,10 @@ def test_standalone_primary_requires_the_exact_build_and_both_operands(tmp_path,
     row = {
         "method": method, "operation": "selected_indices", "status": "pass",
         "source_kind": "independent_reference", "canonical_reference": "published",
-        "test": {"case": "test_swpa_pls_live_reference"}, "scenario": {"id": scenario},
+        "test": {"case": "test_swpa_pls_live_reference"}, "scenario": {
+            "id": scenario, "inputs": {"X": store_array(tmp_path, np.array([[1.0], [2.0]]))}},
         "request": {"method_id": method, "id": scenario, "op": "fit", "roles": ["selected_indices"],
-                    "inputs": {"X": {"data": [1.0, 2.0]}}},
+                    "inputs": {"X": {"rows": 2, "cols": 1, "data": [1.0, 2.0]}}},
         "operands": {"native_c_abi": native, "published": reference},
         "comparisons": [primaries.comparison(method, values, values)],
     }
@@ -112,6 +113,10 @@ def test_standalone_primary_requires_the_exact_build_and_both_operands(tmp_path,
         primaries.verify(tmp_path, [row, row], "rc", "portable")
     with pytest.raises(ValueError, match="wrong native"):
         primaries.verify(tmp_path, [row], "rc", "other")
+    row["request"]["inputs"]["X"]["data"].reverse()
+    with pytest.raises(ValueError, match="training matrix differs"):
+        primaries.verify(tmp_path, [row], "rc", "portable")
+    row["request"]["inputs"]["X"]["data"].reverse()
     reference["output"] = store_array(tmp_path, values[::-1])
     with pytest.raises(ValueError, match="standalone output differs"):
         primaries.verify(tmp_path, [row], "rc", "portable")
