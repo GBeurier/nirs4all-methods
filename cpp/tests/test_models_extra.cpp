@@ -437,7 +437,7 @@ void test_continuum_maximum() {
     N4M_TEST_REQUIRE(n4m_context_create(&ctx) == N4M_OK);
     N4M_TEST_REQUIRE(n4m_config_create(&cfg) == N4M_OK);
     N4M_TEST_REQUIRE(n4m_config_set_n_components(cfg, 2) == N4M_OK);
-    for (double alpha : {0.75, 0.0, 0.25}) {
+    for (double alpha : {0.75, 0.0, 0.25, 0.0}) {
         if (alpha == 0.25) {
             // Multiple positive ridge roots. The upper branch loses even
             // to the feasible second axis.
@@ -460,7 +460,9 @@ void test_continuum_maximum() {
             N4M_TEST_REQUIRE(std::fabs(w[0] * w[0] - 0.625) < 1e-12);
             N4M_TEST_REQUIRE(std::fabs(9 * w[0] * w[1] + w[2] * w[3]) < 1e-12);
         } else if (alpha == 0.0) {
-            N4M_TEST_REQUIRE(std::fabs(w[1] * w[1] - 1.0) < 1e-12);
+            // The second OLS fit uses both axes of the anisotropic design.
+            N4M_TEST_REQUIRE(std::fabs(w[0] - (y[0] / x[0]) * w[1]) < 1e-12);
+            N4M_TEST_REQUIRE(std::fabs(w[0] * w[0] + w[1] * w[1] - 1.0) < 1e-12);
         } else {
             const double cov = 10 * w[0] + w[2];
             const double var = 10000 * w[0] * w[0] + w[2] * w[2];

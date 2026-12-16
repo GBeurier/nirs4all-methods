@@ -2298,9 +2298,18 @@ n4m_status_t maximize_continuum(const std::vector<double>& e, const std::vector<
     for (double& v : lambda) v /= scale;
     for (double& v : b) v /= norm;
     ContinuumSearch search{lambda, b, gamma, {}};
-    // At the OLS limit the ridge denominator is lambda, independent of rho.
-    if (gamma == 0.0) search.consider(0.0, 0.0);
-    else if (gamma > 1.0) search.positive_poles();
+    // OLS has a single direction. Keep it outside the secular evaluator
+    // so optimizing compilers cannot hoist a pole division by gamma.
+    if (gamma == 0.0) {
+        search.best = b;
+        double squared = 0.0;
+        for (std::size_t i = 0; i < r; ++i) {
+            search.best[i] /= lambda[i];
+            squared += search.best[i] * search.best[i];
+        }
+        const double length = std::sqrt(squared);
+        for (double& value : search.best) value /= length;
+    } else if (gamma > 1.0) search.positive_poles();
     else if (gamma < 1.0) search.ridge_interval(lambda.back(), lambda.front());
     else search.best = b;
     if (search.best.empty()) return N4M_ERR_NUMERICAL_FAILURE;
