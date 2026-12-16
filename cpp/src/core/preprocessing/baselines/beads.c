@@ -60,29 +60,27 @@ static void tridiagonal_dot(double off, double diag, const double* x, int64_t n,
     }
 }
 
-static n4m_status_t solve_tridiagonal_constant(double off, double diag,
-                                                const double* rhs, int64_t n,
-                                                double* cprime,
-                                                double* dprime,
-                                                double* out) {
-    if (n <= 0 || fabs(diag) <= DBL_EPSILON) {
-        return N4M_ERR_INVALID_ARGUMENT;
+/* A = B + t C, with C = tridiag(1,2,1). Evaluate H = B A^{-1}
+ * as I - t C A^{-1}: differencing the large, smooth solution loses
+ * the high-frequency residual. Store each Thomas pivot as w + delta,
+ * w = 1-t, so its excess over w never comes from a subtraction. */
+static void high_pass(double t, const double* rhs, int64_t n, double* ratios,
+                      double* sol, double* out) {
+    const double w = 1.0 - t;
+    double delta = 1.0 + 3.0 * t;
+    for (int64_t i = 0; i < n; ++i) {
+        const double pivot = w + delta;
+        ratios[i] = w / pivot;
+        sol[i] = (rhs[i] + (i ? w * sol[i - 1] : 0.0)) / pivot;
+        delta = 4.0 * t + ratios[i] * delta;
     }
-    cprime[0] = (n > 1) ? off / diag : 0.0;
-    dprime[0] = rhs[0] / diag;
-    for (int64_t i = 1; i < n; ++i) {
-        const double denom = diag - off * cprime[i - 1];
-        if (fabs(denom) <= DBL_EPSILON) {
-            return N4M_ERR_INVALID_ARGUMENT;
-        }
-        cprime[i] = (i < n - 1) ? off / denom : 0.0;
-        dprime[i] = (rhs[i] - off * dprime[i - 1]) / denom;
+    for (int64_t i = n - 2; i >= 0; --i) sol[i] += ratios[i] * sol[i + 1];
+    for (int64_t i = 0; i < n; ++i) {
+        double low = 2.0 * sol[i];
+        if (i > 0) low += sol[i - 1];
+        if (i + 1 < n) low += sol[i + 1];
+        out[i] = rhs[i] - t * low;
     }
-    out[n - 1] = dprime[n - 1];
-    for (int64_t i = n - 2; i >= 0; --i) {
-        out[i] = dprime[i] - cprime[i] * out[i + 1];
-    }
-    return N4M_OK;
 }
 
 static void subtract_endpoint_parabola(const double* y, int64_t n, double* centered) {
@@ -155,8 +153,9 @@ static void add_tridiagonal_row(double row[BEADS_BAND], int64_t first, int64_t i
  * to avoid squaring its condition number. The stacked targets reproduce
  * the paper's right-hand side. */
 static n4m_status_t beads_step(const n4m_pp_beads_state_t* state, double off,
-                              double diag, const double* hy, int64_t n, double* x,
-                              double* r, double* qty, double* sol) {
+                              double diag, const double* hy, int64_t n, const double* x,
+                              const double* origin, double* r, double* qty, double* sol,
+                              double* update) {
     memset(r, 0, (size_t)n * BEADS_BAND * sizeof(*r));
     memset(qty, 0, (size_t)n * sizeof(*qty));
     const double amplitude = state->lam_0 * (1.0 + N4M_BEADS_ASYMMETRY) / 2.0;
@@ -171,7 +170,8 @@ static n4m_status_t beads_step(const n4m_pp_beads_state_t* state, double off,
         memset(row, 0, sizeof(row));
         const double gamma = sqrt(amplitude / fmax(fabs(x[i]), N4M_BEADS_EPS0));
         add_tridiagonal_row(row, first, i, n, off, diag, gamma);
-        qr_insert(r, qty, n, first, row, asym_shift / gamma);
+        const double target = asym_shift / gamma;
+        qr_insert(r, qty, n, first, row, origin ? target - gamma * origin[i] : target);
 
         if (i + 1 < n) {
             const double d1 = x[i + 1] - x[i];
@@ -180,7 +180,8 @@ static n4m_status_t beads_step(const n4m_pp_beads_state_t* state, double off,
             add_tridiagonal_row(row, first, i, n, off, diag, -1.0);
             add_tridiagonal_row(row, first, i + 1, n, off, diag, 1.0);
             for (int j = 0; j < BEADS_BAND; ++j) row[j] *= scale;
-            qr_insert(r, qty, n, first, row, 0.0);
+            const double shift = origin ? origin[i + 1] - origin[i] : 0.0;
+            qr_insert(r, qty, n, first, row, -scale * shift);
             if (i + 2 < n) {
                 const double d2 = (x[i + 2] - x[i + 1]) - d1;
                 const double scale2 = sqrt(state->lam_2 / (fabs(d2) + N4M_BEADS_EPS1));
@@ -189,7 +190,8 @@ static n4m_status_t beads_step(const n4m_pp_beads_state_t* state, double off,
                 add_tridiagonal_row(row, first, i + 1, n, off, diag, -2.0);
                 add_tridiagonal_row(row, first, i + 2, n, off, diag, 1.0);
                 for (int j = 0; j < BEADS_BAND; ++j) row[j] *= scale2;
-                qr_insert(r, qty, n, first, row, 0.0);
+                const double shift2 = origin ? (origin[i + 2] - origin[i + 1]) - shift : 0.0;
+                qr_insert(r, qty, n, first, row, -scale2 * shift2);
             }
         }
     }
@@ -203,7 +205,7 @@ static n4m_status_t beads_step(const n4m_pp_beads_state_t* state, double off,
         }
         sol[i] = value / ri[0];
     }
-    tridiagonal_dot(off, diag, sol, n, x);
+    tridiagonal_dot(off, diag, sol, n, update);
     return N4M_OK;
 }
 
@@ -282,11 +284,11 @@ n4m_status_t n4m_pp_beads_state_apply(const n4m_pp_beads_state_t* state,
     double* hd = diff + n;
     double* sol = hd + n;
     double* cprime = sol + n;
-    double* dprime = cprime + n;
-    double* r = dprime + n;
+    double* peaks = cprime + n;
+    double* r = peaks + n;
 
-    const double cos_freq = cos(2.0 * N4M_BEADS_PI * N4M_BEADS_FREQ_CUTOFF);
-    const double t = (1.0 - cos_freq) / (1.0 + cos_freq);
+    const double tangent = tan(N4M_BEADS_PI * N4M_BEADS_FREQ_CUTOFF);
+    const double t = tangent * tangent;
     const double off = -1.0 + t;
     const double diag = 2.0 + 2.0 * t;
     n4m_status_t st = N4M_OK;
@@ -295,19 +297,23 @@ n4m_status_t n4m_pp_beads_state_apply(const n4m_pp_beads_state_t* state,
         subtract_endpoint_parabola(y, n, centered);
         memcpy(x, centered, (size_t)n * sizeof(double));
 
-        st = solve_tridiagonal_constant(off, diag, centered, n, cprime, dprime, sol);
-        if (st != N4M_OK) break;
-        tridiagonal_dot(-1.0, 2.0, sol, n, hy);
+        high_pass(t, centered, n, cprime, sol, hy);
 
         double cost_old = 0.0;
         for (int64_t it = 0; it <= state->max_iter; ++it) {
-            st = beads_step(state, off, diag, hy, n, x, r, diff, sol);
+            st = beads_step(state, off, diag, hy, n, x, NULL, r, diff, sol, peaks);
             if (st != N4M_OK) break;
+            /* A*u cancels large neighbouring values. Refine in peak coordinates
+             * with the same weights, solving for a small correction instead of
+             * propagating the reconstruction error into the next reweighting. */
+            for (int64_t i = 0; i < n; ++i) diff[i] = centered[i] - peaks[i];
+            high_pass(t, diff, n, cprime, sol, hd);
+            st = beads_step(state, off, diag, hd, n, x, peaks, r, diff, sol, x);
+            if (st != N4M_OK) break;
+            for (int64_t i = 0; i < n; ++i) x[i] += peaks[i];
             if (it == state->max_iter || state->tol > 0.0) {
                 for (int64_t i = 0; i < n; ++i) diff[i] = centered[i] - x[i];
-                st = solve_tridiagonal_constant(off, diag, diff, n, cprime, dprime, sol);
-                if (st != N4M_OK) break;
-                tridiagonal_dot(-1.0, 2.0, sol, n, hd);
+                high_pass(t, diff, n, cprime, sol, hd);
             }
             if (state->tol > 0.0) {
                 const double cost = 0.5 * dot_self(hd, n)

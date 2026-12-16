@@ -322,13 +322,13 @@ void test_beads_ill_conditioned_step() {
         handle, make_rowmajor_view(input, 1, width), make_rowmajor_view(output, 1, width));
     n4m_transform_beads_destroy(handle);
     N4M_TEST_REQUIRE(status == N4M_OK);
-    const int columns[] = {0, 1, 27, 48, 94, 95};
+    const int columns[] = {0, 1, 11, 27, 48, 94, 95};
     const double expected[] = {
-        -0.012856799202985358, 19.224034543878535, 19.849021209717023,
+        -0.012856799202985358, 19.224034543878535, 14.609273420388352, 19.849021209717023,
         13.658866846182638, 22.224528708384020, -0.012856453431833385,
     };
-    for (int i = 0; i < 6; ++i) {
-        N4M_TEST_REQUIRE(std::abs(output[columns[i]] - expected[i]) < 1e-8);
+    for (int i = 0; i < 7; ++i) {
+        N4M_TEST_REQUIRE(std::abs(output[columns[i]] - expected[i]) < 3e-13);
     }
 }
 

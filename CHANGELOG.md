@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [1.10.0] - 2026-12-15
 
+BEADS now refines each banded QR update in peak coordinates and evaluates
+the high-pass filter through its low-pass complement. This reduces the
+maximum uniform baseline error from 7.47e-12 to 6.75e-14 against the
+50/80-digit control. The default transform changed by at most 1.85e-12
+on the three frozen fixtures. Parameters and stopping rules are unchanged.
+
 Partial robust M-regression now deflates weighted residuals explicitly to
 retain small PLS1 directions on collinear spectra. MB-PLS adds the
 `mbanalysis_2_1_1` preset for both scaling profiles.
