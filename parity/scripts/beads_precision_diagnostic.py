@@ -7,7 +7,7 @@ import json
 import os
 import platform
 from importlib.metadata import version
-from itertools import combinations
+from itertools import combinations, pairwise
 from pathlib import Path
 
 import numpy as np
@@ -65,7 +65,7 @@ def solve(factor, vector, width):
     return result
 
 
-def corrected_spectra(spectra, digits, *, estimate_condition=False):
+def corrected_spectra(spectra, digits, *, estimate_condition=False, trajectory=None):
     max_condition = None
     with mp.workdps(digits):
         size = spectra.shape[1]
@@ -108,6 +108,8 @@ def corrected_spectra(spectra, digits, *, estimate_condition=False):
             )
             y = [mp.mpf(float(value)) for value in signal - parabola]
             peaks = y
+            if trajectory is not None:
+                trajectory.append([np.array(y, float)])
             rhs = [
                 value - offset
                 for value, offset in zip(
@@ -151,6 +153,8 @@ def corrected_spectra(spectra, digits, *, estimate_condition=False):
                         max_condition or 0, float(np.linalg.cond(matrix))
                     )
                 peaks = product(a, solve(cholesky(normal, 4), rhs, 4))
+                if trajectory is not None:
+                    trajectory[-1].append(np.array(peaks, float))
             residual = high_pass(
                 [value - peak for value, peak in zip(y, peaks, strict=True)]
             )
@@ -161,6 +165,52 @@ def corrected_spectra(spectra, digits, *, estimate_condition=False):
                 ]
             )
     return np.array(corrected), max_condition
+
+
+def baseline_control(spectra, native, stock):
+    """Differentiate the 30 fixed BEADS updates along the high-precision path."""
+    from benchmarks.campaign.rounding_controls import paired_control
+
+    low, _ = corrected_spectra(spectra, 50)
+    trajectory = []
+    high, _ = corrected_spectra(spectra, 80, trajectory=trajectory)
+    np.testing.assert_array_equal(low, high)
+    width = spectra.shape[1]
+    eye = np.eye(width)
+    b = 2 * eye - np.eye(width, k=1) - np.eye(width, k=-1)
+    a = b + np.tan(np.pi * 0.005) ** 2 * (4 * eye - b)
+    high_pass = np.linalg.solve(a, b)
+    gram = high_pass.T @ high_pass
+    differences = np.vstack([np.diff(eye, n=i, axis=0) for i in (1, 2)])
+    penalties = np.concatenate(
+        [np.full(width - i, BEADS_PARAMS[f"lam_{i}"]) for i in (1, 2)]
+    )
+    amplitude = BEADS_PARAMS["lam_0"] * (1 + 6) / 2
+    eps = 1e-6
+    z = -1 + (2 / (width - 1)) * np.arange(width)
+    jacobian = np.zeros((spectra.size, spectra.size))
+    for row, (signal, steps) in enumerate(zip(spectra, trajectory, strict=True)):
+        # Differentiate the endpoint parabola on the observed minimum branch.
+        centered = eye - np.outer(1 - z**2, eye[signal.argmin()])
+        centered[:, 0] -= (z**2 - z) / 2
+        centered[:, -1] -= (z**2 + z) / 2
+        derivative = centered
+        for previous, peaks in pairwise(steps):
+            # In signal coordinates each update solves (H' H + M) p = rhs.
+            # Its derivative solves the same system with rhs' - M' p.
+            values = differences @ previous
+            denom = abs(values) + eps
+            levels = np.maximum(abs(previous), eps)
+            system = gram + np.diag(amplitude / levels)
+            system += differences.T @ ((penalties / denom)[:, None] * differences)
+            slope = amplitude * np.sign(previous) * (abs(previous) > eps) / levels**2
+            weights = penalties * np.sign(values) * (differences @ peaks) / denom**2
+            rhs = gram @ centered + (slope * peaks)[:, None] * derivative
+            rhs += differences.T @ (weights[:, None] * (differences @ derivative))
+            derivative = np.linalg.solve(system, rhs)
+        block = slice(row * width, (row + 1) * width)
+        jacobian[block, block] = eye - derivative - high_pass @ (centered - derivative)
+    return paired_control(spectra, spectra - high, jacobian, native, stock)
 
 
 def compare(left, right, outputs):

@@ -77,10 +77,13 @@ def test_beads_baseline(profile):
     # 4 kappa u exceeds the relative allowance cap on every fixture.
     assert evidence["allowance_capped"] is True
     if profile == "uniform":
-        # The capped allowance (2.7e-5) no longer accepts the 1.32e-3
-        # difference: register entry beads-pybaselines-sparse-rounding.
+        from parity.scripts.beads_precision_diagnostic import baseline_control
+
         assert result["status"] == "fail"
-        assert evidence["max_abs_diff"] <= 1.4e-3
+        proof = baseline_control(x, native["output"]["values"], reference)
+        print(proof)
+        assert proof["reference_less_accurate"], proof
+        assert proof["state"] == "faulty", proof
         return
     assert result["status"] == "pass"
     assert evidence["qualifier"] == (None if profile == "laplace" else QUALIFIER)
