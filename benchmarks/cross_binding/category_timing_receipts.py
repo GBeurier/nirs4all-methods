@@ -10,6 +10,7 @@ from hashlib import sha256
 from statistics import median
 
 from benchmarks.cross_binding.paired_operator_timing import ORDER, sample_spread
+from benchmarks.cross_binding.reference_model import scope_method
 
 DIRECTORY = "timing-reviews"
 SCHEMA = "nirs4all-methods.category-timings.v1"
@@ -174,10 +175,13 @@ def verify_reviews(receipts, campaign_payload, sdk_payload):
                 ):
                     raise ValueError(f"Unknown or duplicate timing disposition for {active_mode}/{key}")
                 dispositions.add((active_mode, *key))
+                # Validate against the historical key, then group clocks and
+                # exclusions under the same method as the qualified comparison.
+                method = scope_method(scope)
                 if collection == "excluded":
                     if not record["reason"]:
                         raise ValueError(f"Missing timing exclusion reason for {active_mode}/{key}")
-                    excluded[key[0]].append(record)
+                    excluded[method].append(record)
                     continue
                 runs = {run["id"]: run for run in scope["runs"] if run["mode"] == active_mode}
                 if active_mode == "cli":
@@ -190,8 +194,8 @@ def verify_reviews(receipts, campaign_payload, sdk_payload):
                         raise ValueError(f"The CLI clocks name another operation observation for {key}")
                     check_reference_work(record, right, record)
                     cli_spread(record)
-                    cli[key[0]].append(record)
+                    cli[method].append(record)
                 else:
                     case = {"runtime": data.get("runtime", {}), **record}
-                    sdk[key[0]].append({**case, "projection": checked_sdk_pair(case, runs)})
+                    sdk[method].append({**case, "projection": checked_sdk_pair(case, runs)})
     return categories, cli, sdk, excluded

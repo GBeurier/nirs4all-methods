@@ -104,7 +104,9 @@ def test_review_rejects_a_measurement_and_an_exclusion_for_the_same_fixture(revi
 def test_archived_qualification_work_keeps_only_absolute_clocks():
     from pathlib import Path
 
-    from benchmarks.cross_binding.category_timing_receipts import ABSOLUTE_QUALIFICATION_REFERENCES
+    from benchmarks.cross_binding.category_timing_receipts import (
+        ABSOLUTE_QUALIFICATION_REFERENCES,
+    )
 
     root = Path(__file__).resolve().parents[3] / "docs" / "benchmarks"
     _, cli, sdk, _ = load_reviews(
@@ -112,6 +114,9 @@ def test_archived_qualification_work_keeps_only_absolute_clocks():
         (root / "anchored-campaign.json.gz").read_bytes(),
         (root / "reference-sdk-timings.json.gz").read_bytes(),
     )
+    for pairs in (cli, sdk):
+        assert len(pairs["preprocessing.scatter.correlation_weighted_snv"]) == 3
+        assert not pairs.get("preprocessing.scatter.vsn")
     for method in ABSOLUTE_QUALIFICATION_REFERENCES:
         assert cli[method] and sdk[method]
         assert all(record["reference_limit"] for record in cli[method])

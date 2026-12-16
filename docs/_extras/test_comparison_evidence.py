@@ -3478,3 +3478,28 @@ def test_campaign_digest_rejects_all_changes():
     assert not _same_reference_model(campaign, json.dumps(model).encode())
     model["methods"]["a"]["primary"] = "z"
     assert not _same_reference_model(campaign, json.dumps(model).encode())
+
+
+def test_reviewed_sdk_clocks_follow_the_selected_primary():
+    from anchored_campaign import _reviewed_sdk_pairs
+    from benchmarks.cross_binding import reference_model
+
+    method = "models.pls.pls_regression"
+    run = {"mode": "sdk", "id": "sdk-reference", "role": "reference",
+           "implementation": "sklearn.cross_decomposition.PLSRegression", "language": "Python"}
+    reference_model.assign_reference_roles(method, [run])
+    assert run["reference_role"] == reference_model.UNQUALIFIED
+    cases = [{"scenario": "tall", "fixture_sha256": "digest", "runs": [run]}]
+    receipt = {"fixture": "tall", "fixture_sha256": "digest", "reference": run["id"],
+               "binding": "sdk-binding", "projection": {"ratio": 2.0}}
+    primary = ("R", "pls::plsr")
+    assert _reviewed_sdk_pairs(method, cases, primary, {method: [receipt]}) == []
+    run["version"] = "1.9.1"
+    reference_model.assign_reference_roles(method, [run])
+    assert run["reference_role"] == reference_model.SECONDARY
+    assert _reviewed_sdk_pairs(method, cases, primary, {method: [receipt]}) == []
+    run["reference_role"] = reference_model.PRIMARY
+    with pytest.raises(ValueError, match="different selected reference"):
+        _reviewed_sdk_pairs(method, cases, primary, {method: [receipt]})
+    run.update(implementation="pls::plsr", language="R")
+    assert _reviewed_sdk_pairs(method, cases, primary, {method: [receipt]})[0]["ratio"] == 2.0

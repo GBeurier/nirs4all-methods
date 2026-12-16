@@ -803,6 +803,11 @@ def _reviewed_sdk_pairs(identifier, cases, canonical, receipts):
         if (fixture, digest, record["reference"]) in retired:
             continue
         reference = runs_by_fixture[fixture, digest][record["reference"]]
+        # A former primary can now be descriptive only. Preserve its measured
+        # comparison, but never attribute its SDK clocks to the new primary.
+        if (reference.get("recorded_reference_role") == "reference"
+                and reference.get("reference_role") in {reference_model.SECONDARY, reference_model.UNQUALIFIED}):
+            continue
         if _reference(reference, identifier) != canonical:
             raise ValueError(f"The measured SDK pair names a different selected reference for {identifier}/{fixture}")
         pairs.append({
