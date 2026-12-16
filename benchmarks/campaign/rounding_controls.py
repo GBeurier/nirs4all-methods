@@ -210,6 +210,34 @@ def sensitivity(jacobian, inputs, expected, error):
     return float(s[0] * scale), float(backward)
 
 
+def paired_control(data, target, jacobian, native, stock):
+    """Report MF6 errors separately for a native result and its stock reference."""
+    from benchmarks.cross_binding.method_verdict import conditioning_state
+
+    for arm in (native, stock):
+        if arm.shape != target.shape or not np.isfinite(arm).all():
+            raise ValueError("Invalid output for the paired precision control")
+    error = native - target
+    ref_error = stock - target
+    kappa, backward = sensitivity(jacobian, data, target, error.ravel())
+    scale = np.linalg.norm(target)
+    forward = float(np.linalg.norm(error) / scale)
+    reference = float(np.linalg.norm(ref_error) / scale)
+    if not np.isfinite([kappa, backward, forward, reference]).all():
+        raise ValueError("Nonfinite precision control")
+    return {
+        "digits": [50, 80],
+        "kappa": kappa,
+        "backward": backward,
+        "native_error": forward,
+        "reference_error": reference,
+        "native_max_abs_error": float(abs(error).max()),
+        "reference_max_abs_error": float(abs(ref_error).max()),
+        "state": conditioning_state(kappa, backward, forward, reference),
+        "reference_less_accurate": reference > forward,
+    }
+
+
 def model_jacobian(x, y, z, *, choices=None, steps=None, k=None):
     """Differentiate the selected smooth branch, holding events and block choices fixed."""
     import torch as t

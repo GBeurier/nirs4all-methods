@@ -10,7 +10,6 @@ pytestmark = pytest.mark.skipif(
     not CLI.is_file(), reason="build the portable role runner first"
 )
 
-KERNEL_FAILURES = {"seed-91-sigmoid-k2": 2.5e-12, "seed-91-sigmoid-k3": 1.3e-11}
 PROFILES = list(cases())
 
 
@@ -23,14 +22,28 @@ def test_published_profile(case):
     result = measure(case)
     if "unavailable" in result:
         pytest.skip(result["unavailable"])
-    if (
-        case.method == "models.pls.kernel"
-        and case.fixture in KERNEL_FAILURES
-        and not result["within_budget"]
-    ):
-        assert 0 < result["max_abs_diff"] <= KERNEL_FAILURES[case.fixture], result
-        pytest.xfail(f"Measured rchemo sigmoid disagreement: {result}")
+    if case.method == "models.pls.kernel" and case.fixture in {
+        "seed-91-sigmoid-k2",
+        "seed-91-sigmoid-k3",
+    }:
+        print(result)
+        assert result["qualified"], result
+        assert (
+            result["control"]["reference_max_abs_error"]
+            > result["control"]["native_max_abs_error"]
+        )
+        return
     assert result["within_budget"], result
+
+
+def test_faulty_reference_does_not_excuse_a_shared_error():
+    from benchmarks.campaign.rounding_controls import paired_control
+
+    target = np.ones(2)
+    stock = target + 3e-12
+    proof = paired_control(target, target, np.eye(2), stock.copy(), stock)
+    assert proof["state"] == "warning"
+    assert not proof["reference_less_accurate"]
 
 
 @pytest.mark.parametrize(

@@ -989,7 +989,20 @@ def measure(case: Profile, cli: Path = CLI) -> dict:
     }
     try:
         values, versions = case.reference()
-        return {**row, "versions": versions, **compare(values, native(case, cli))}
+        observed = native(case, cli)
+        result = {**row, "versions": versions, **compare(values, observed)}
+        if case.method == "models.pls.kernel" and case.fixture in {
+            "seed-91-sigmoid-k2",
+            "seed-91-sigmoid-k3",
+        }:
+            from benchmarks.campaign.model_precision import sigmoid_control
+
+            proof = sigmoid_control(native_request(case), observed, values)
+            result["control"] = proof
+            result["qualified"] = (
+                proof["state"] == "faulty" and proof["reference_less_accurate"]
+            )
+        return result
     except SkipCell as error:
         return {**row, "unavailable": str(error)}
 
@@ -1024,7 +1037,9 @@ def main() -> int:
                     "error": str(error),
                 }
             print(json.dumps(result), file=stream, flush=True)
-            passed = passed and result.get("within_budget", False)
+            passed = passed and result.get(
+                "qualified", result.get("within_budget", False)
+            )
     if not matched:
         parser.error("no published reference profiles match the selection")
     return 0 if passed else 1

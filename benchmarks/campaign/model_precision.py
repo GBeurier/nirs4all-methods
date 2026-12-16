@@ -118,6 +118,50 @@ def control(fn, *args):
     return high
 
 
+def sigmoid_control(request, native, stock):
+    """Measure both arms against PLS2 and differentiate the two-response fit."""
+    from benchmarks.campaign.rounding_controls import paired_control
+
+    params = request["params"]
+    x, y = (matrix(request["inputs"][key]) for key in ("X", "Y"))
+    query = matrix(request["eval"]["X"])
+    expected = control(prediction, request)
+
+    def fit(data):
+        # Keep the dominant eigenvector branch analytic under complex steps.
+        train = data[: x.size].reshape(x.shape)
+        target = data[x.size : x.size + y.size].reshape(y.shape)
+        test = data[x.size + y.size :].reshape(query.shape)
+        dots = np.vstack((train, test)) @ train.T
+        gram = -2 / (1 + np.exp(2 * (params["gamma"] * dots + params["coef0"])))
+        gram -= gram[: len(train)].mean(axis=0)
+        h, z = np.split(gram, [len(train)])
+        out = np.tile(target.mean(axis=0), (len(test), 1))
+        residual = target - target.mean(axis=0)
+        for _ in range(params["n_components"]):
+            cross = h.T @ residual
+            (a, b), (_, d) = cross.T @ cross
+            w = cross @ [a - d + np.sqrt((a - d) ** 2 + 4 * b**2), 2 * b]
+            score, holdout = h @ w, z @ w
+            loading = (score @ h) / (score @ score)
+            coef = (score @ residual) / (score @ score)
+            out += np.outer(holdout, coef)
+            residual -= np.outer(score, coef)
+            h -= np.outer(score, loading)
+            z -= np.outer(holdout, loading)
+        return out
+
+    data = np.concatenate((x.ravel(), y.ravel(), query.ravel()))
+    np.testing.assert_allclose(fit(data), expected, atol=1e-12, rtol=1e-12)
+    jacobian = np.empty((expected.size, data.size))
+    for j in range(data.size):
+        perturbed = data.astype(complex)
+        perturbed[j] += 1e-24j
+        jacobian[:, j] = fit(perturbed).imag.ravel() / 1e-24
+
+    return paired_control(data, expected, jacobian, native, stock)
+
+
 def check(arm, observed, expected):
     error = abs(observed - expected)
     ratio = error / (1e-12 + 1e-10 * abs(expected))
