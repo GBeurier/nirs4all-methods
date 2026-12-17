@@ -76,11 +76,7 @@ Source signature: `ridge_pls(X, y, *, ridge_lambda: float = 0.1, n_components: i
 
 **R (source-verified):** [`ridge_pls(formula, data, ncomp = 2L, ridge_lambda = 1.0, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`ridge_pls(X, Y, n_components, ridge_lambda)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/ridge_pls.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 **Registry parity references** 📐
 

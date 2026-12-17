@@ -25,9 +25,9 @@ from n4m.transform.resampling import RangeDiscretizer
 
 Source signature: [`RangeDiscretizer(edges: Sequence[float] | None = None, edges_csv: str | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/resampling.py#L218).
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R** · [Usage example](https://methods.nirs4all.org/methods/pp_range_disc.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1615)
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_range_disc.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 
 ## Explanations
 

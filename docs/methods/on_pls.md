@@ -59,15 +59,9 @@ Three cells pass, maximum absolute 8.78e-14 and relative 1.13e-11. Elementwise a
 
 **C ABI (ABI 2):** [`n4m_estimators_on_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L70). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
-
 **R (source-verified):** [`on_pls_fit(X, Y, n_joint, n_unique_per_block, block_sizes)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`on_pls(X, Y, n_joint, n_unique_per_block, block_sizes)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/on_pls.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 **Registry parity references** 📐
 

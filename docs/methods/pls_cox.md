@@ -52,15 +52,9 @@ Current implementation: [cpp/src/core/extra_pls.cpp](https://github.com/GBeurier
 
 **C ABI (ABI 2):** [`n4m_estimators_pls_cox_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/survival.h#L25). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
-
 **R (source-verified):** [`pls_cox_fit(X, n_components, survival_times, event_indicators)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`pls_cox(X, n_components, survival_times, event_indicators)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/pls_cox.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 **Registry parity references** 📐
 

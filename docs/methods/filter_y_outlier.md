@@ -43,9 +43,9 @@ from n4m.outlier_detection import YOutlierFilter
 
 Source signature: [`YOutlierFilter(method: str = 'iqr', threshold: float = 1.5, lower_percentile: float = 1.0, upper_percentile: float = 99.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/filters.py#L40).
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R** · [Usage example](https://methods.nirs4all.org/methods/filter_y_outlier.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1135)
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/filter_y_outlier.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 
 ## Explanations
 

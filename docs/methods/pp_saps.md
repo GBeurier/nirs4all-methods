@@ -27,9 +27,9 @@ from n4m.domain_adaptation.standardization import ScoreAugmentedProjectionStanda
 
 Source signature: [`ScoreAugmentedProjectionStandardization(n_components: int = 5, score_weight: float = 1.0, fit_intercept: bool = True, ridge: float = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/advanced.py#L137).
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R** · [Usage example](https://methods.nirs4all.org/methods/pp_saps.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1525)
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_saps.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 
 ## Explanations
 

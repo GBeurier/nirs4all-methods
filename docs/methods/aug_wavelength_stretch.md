@@ -28,9 +28,9 @@ from n4m.augmentation.wavelength import WavelengthStretch
 
 Source signature: [`WavelengthStretch(stretch_lo: float = 0.99, stretch_hi: float = 1.01, wavelengths = None, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L530).
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R** · [Usage example](https://methods.nirs4all.org/methods/aug_wavelength_stretch.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L907)
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_wavelength_stretch.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 
 ## Explanations
 

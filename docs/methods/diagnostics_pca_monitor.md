@@ -12,11 +12,7 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.pca_monitor` · _C
 
 **R (source-verified):** [`pca_monitor(reference, monitored, max_components, n_folds, alpha = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`pca_monitor(reference, monitored, max_components, n_folds, alpha)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/pca_monitor.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 

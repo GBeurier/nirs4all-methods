@@ -26,9 +26,9 @@ from n4m.transform.specialized import FCKStaticTransformer
 
 Source signature: [`FCKStaticTransformer(kernel_size: int, alphas: Sequence[float] | None = None, sigmas: Sequence[float] | None = None, *, filter_orders: Sequence[float] | None = None, filter_scales: Sequence[float] | None = None)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/feature_extraction.py#L217).
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R** · [Usage example](https://methods.nirs4all.org/methods/pp_fck_static.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1807)
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_fck_static.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 
 ## Explanations
 

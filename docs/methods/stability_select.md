@@ -59,8 +59,6 @@ Source signature: `Stability(top_k: int, *, n_components: int = 2, pretreatment:
 
 **R (source-verified):** [`stability_select(X, Y, n_components = 2L, pretreatment = "center", n_runs = 1000L, ratio = 0.75, top_k, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`stability_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/stability_select.m).
 
 ```matlab

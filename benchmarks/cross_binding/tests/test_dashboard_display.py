@@ -386,6 +386,55 @@ def test_theme_follows_system_and_survives_navigation(published):
             browser.close()
 
 
+def test_method_article_language_tabs_and_validation(published):
+    """The example, its source and the shared validation view stay usable on mobile."""
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as runtime:
+        browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
+        page = browser.new_page(color_scheme="dark", viewport={"width": 390, "height": 844})
+        try:
+            page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+            page.goto(f"{published}/methods/pp_modpoly.html#code-examples")
+            examples = page.locator(".method-examples")
+            expect(examples.get_by_role("tab")).to_have_count(5)
+            expect(examples.get_by_role("tabpanel")).to_have_count(1)
+            expect(examples.get_by_role("tabpanel")).to_contain_text("from n4m.roles import ModPoly")
+            examples.get_by_role("tab", name="Python").press("ArrowRight")
+            expect(page.locator("#tab-r")).to_be_focused()
+            code = page.locator("#panel-r code")
+            expect(code).to_contain_text("library(n4m)")
+            examples.get_by_role("button", name="Copy code").click()
+            expect(examples.get_by_role("button", name="Copied")).to_be_visible()
+            assert page.evaluate("navigator.clipboard.readText()") == code.text_content()
+            page.reload()
+            expect(page.locator("#panel-r")).to_be_visible()
+            page.locator("#tab-r").press("End")
+            expect(page.locator("#panel-rust")).to_be_visible()
+            page.locator("#tab-rust").press("Home")
+            expect(page.locator("#panel-python")).to_be_visible()
+            page.goto(f"{published}/methods/pp_modpoly.html#panel-matlab")
+            expect(page.locator("#panel-matlab")).to_contain_text("n4m.RolePipeline")
+            expect(page.locator("#tab-matlab")).to_have_attribute("aria-selected", "true")
+            expect(page.locator(".method-references .method-library").first).to_have_text("baseline")
+            page.locator(".method-references summary").first.click()
+            expect(page.locator(".method-references dl").first).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            assert "no current source-verified entry point" not in page.locator("article").text_content()
+            if page.locator(".method-explorer").count():
+                page.locator(".method-explorer").scroll_into_view_if_needed()
+                frame = page.frame_locator(".method-explorer")
+                expect(frame.locator(".n4-run-overview").first).to_be_visible()
+                expect(frame.locator("table").first).to_be_attached()
+                expect(frame.locator("html")).to_have_attribute("data-theme", "dark")
+                assert not page.locator(".comparison-plot").count()
+            page.goto(f"{published}/methods/models_ensembles_moment_stack.html#code-examples")
+            expect(examples.get_by_role("tab")).to_have_count(1)
+            expect(page.locator("#panel-python")).to_be_visible()
+        finally:
+            browser.close()
+
+
 def test_adaptive_methods_are_grouped_by_use(published):
     """Cards, matrix rows and result links share the same family without duplicating methods."""
     from playwright.sync_api import expect, sync_playwright

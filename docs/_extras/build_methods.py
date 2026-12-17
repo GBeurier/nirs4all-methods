@@ -830,22 +830,29 @@ def render_c_abi_surface(symbols: list[str]) -> str:
             "Use the linked public header for the exact signature, configuration, and result handles.")
 
 
-def render_cross_binding_surfaces(cross_bindings: dict[str, dict[str, Any]]) -> str:
-    """Render current R/MATLAB access only when source scanning proves it."""
+def render_cross_binding_surfaces(cross_bindings: dict[str, dict[str, Any]], method: dict | None, page: str) -> str:
+    """Show direct functions when present and generated role examples otherwise."""
+    from method_examples_r_matlab import examples
+
+    role_examples = examples(method) if method and len(cross_bindings) < 2 else []
     labels = (("r", "R", "r"), ("matlab", "MATLAB / Octave", "matlab"))
     parts: list[str] = []
     for key, label, language in labels:
         binding = cross_bindings.get(key)
         if not binding:
-            parts.append(f"**{label}:** no current source-verified entry point was found for this catalog method.\n")
+            for example in role_examples:
+                if key != example["lexer"]:
+                    continue
+                source = "https://github.com/GBeurier/nirs4all-methods/blob/main/" + example["source"]
+                url = f"https://methods.nirs4all.org/methods/{page}.html#panel-{key}"
+                parts.append(f"**{label}** · [Usage example]({url}) · [Binding source]({source})\n")
             continue
         source_url = "https://github.com/GBeurier/nirs4all-methods/blob/main/" + binding["source"]
         signature = f"{binding['symbol']}{binding['signature']}"
         parts.append(f"**{label} (source-verified):** [`{signature}`]({source_url}).\n")
         if binding.get("call"):
             parts.append(f"```{language}\n{binding['snippet']}\n```\n")
-        else:
-            parts.append("The source signature has additional required inputs, so no example call is fabricated.\n")
+
     return "\n".join(parts)
 
 
@@ -1067,9 +1074,6 @@ def usage_section(method: str, spec: dict, cat: dict | None,
             source_url += f"#L{binding['source_line']}"
         parts.append(f"Source signature: `{binding['symbol']}{binding['signature'] or '(...)'}` "
                      f"([`{binding['source']}`]({source_url})).\n")
-    else:
-        parts.append("**Python:** no current AST-verified public `n4m` re-export was found for this "
-                     "method. The linked C ABI above is the documented surface in this checkout.\n")
 
     if method == "di_pls" and binding:
         parts.append(
@@ -1082,7 +1086,13 @@ def usage_section(method: str, spec: dict, cat: dict | None,
             "the original target cohort.\n"
         )
 
-    parts.append(render_cross_binding_surfaces(cross_bindings))
+    # Five registry articles describe individual outputs of a shared catalogue method.
+    if method in {"pls_diagnostic_dmodx", "pls_diagnostic_q", "pls_diagnostic_t2"}:
+        parts.append("[See the PLS diagnostics examples in all languages](diagnostics_pls_diagnostics.md#code-examples).\n")
+    else:
+        page = "variable_select_vip" if method in {"variable_select_sr", "variable_select_coef"} else method
+        parts.append(render_cross_binding_surfaces(cross_bindings, cat, page))
+
 
     parts.append(f"**Registry parity references** {TRUTH_SOURCE_ICON}\n")
     parts.append(":::{card}\n:class-card: external-refs\n")
@@ -1637,7 +1647,7 @@ def render_coverage_report(catalog: list[dict], page_for: dict[str, str],
 
 def render_catalog_stub_page(method: dict, science: dict[str, str],
                              public_api: Any, r_public_api: Any,
-                             matlab_public_api: Any) -> str:
+                             matlab_public_api: Any, page: str) -> str:
     """Render a full catalog page when no legacy registry page exists."""
     leaf = method["leaf"]
     fq = method["fq_name"]
@@ -1660,9 +1670,7 @@ def render_catalog_stub_page(method: dict, science: dict[str, str],
         if binding.get("source_line"):
             source_url += f"#L{binding['source_line']}"
         parts.append(f"**Signature:** [`{binding['symbol']}{binding['signature'] or '(...)'}`]({source_url})\n")
-    elif (method.get("bindings", {}) or {}).get("python"):
-        parts.append("**Python:** catalog binding is not currently an AST-verified public "
-                     "`n4m` re-export. See the implementation source below.\n")
+
     if method["method_id"] == "utilities.ragged_summary":
         parts.append("### Generated generic procedure bindings\n")
         parts.append(
@@ -1700,7 +1708,7 @@ def render_catalog_stub_page(method: dict, science: dict[str, str],
             parts.append(authored["interface_notes"] + "\n")
     else:
         parts.append(render_cross_binding_surfaces(
-            cross_bindings_for_catalog(method, r_public_api, matlab_public_api)))
+            cross_bindings_for_catalog(method, r_public_api, matlab_public_api), method, page))
     if binding and binding.get("parameters"):
         parts.append("### Parameters\n")
         parts.append("| Name | Type | Default |")
@@ -2308,9 +2316,8 @@ def render_operator_page(spec: dict, science: dict[str, str],
         if binding.get("source_line"):
             source_url += f"#L{binding['source_line']}"
         p.append(f"Source signature: [`{binding['symbol']}{binding['signature'] or '(...)'}`]({source_url}).\n")
-    else:
-        p.append("**Python:** no current AST-verified public `n4m` re-export was found for this method.\n")
-    p.append(render_cross_binding_surfaces(cross_bindings))
+
+    p.append(render_cross_binding_surfaces(cross_bindings, cat, name))
 
     record = dict(science)
     record["implementation"] = (
@@ -2640,7 +2647,7 @@ def main() -> None:
                 continue
             (out_dir / f"{page}.md").write_text(
                 render_catalog_stub_page(
-                    m, record, public_api, r_public_api, matlab_public_api),
+                    m, record, public_api, r_public_api, matlab_public_api, page),
                 encoding="utf-8")
             existing_pages.add(page)
             written.add(page)

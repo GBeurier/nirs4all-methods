@@ -84,8 +84,6 @@ All held-out wavelength predictions, including both window boundaries.
 
 **C ABI (ABI 2):** [`n4m_domain_adaptation_pds_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/domain_adaptation.h#L205). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
-
 **R (source-verified):** [`pds_fit(X_source, X_target, window_half_width = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
 ```r
@@ -94,8 +92,6 @@ result <- pds_fit(X_source, X_target)
 ```
 
 **MATLAB / Octave (source-verified):** [`pds(X_source, X_target, window_half_width)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/pds.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 **Registry parity references** 📐
 

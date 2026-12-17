@@ -12,11 +12,7 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.group_means` · _C
 
 **R (source-verified):** [`group_means(x, groups, n_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`group_means(x, groups, n_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/group_means.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 

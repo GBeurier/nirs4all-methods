@@ -358,7 +358,7 @@ def _raw_html(markup):
 
 def _install_method_evidence(app, views, protocols, renderer, anchor_details=None):
     """Render the same recorded operands on scientific pages, including absent evidence."""
-    from method_benchmark_tables import replace_benchmark_section
+    from method_benchmark_tables import VALIDATION_SLOT, replace_benchmark_section
     from validation_panels import validation_panel
 
     by_page = {}
@@ -384,6 +384,7 @@ def _install_method_evidence(app, views, protocols, renderer, anchor_details=Non
     def inject(_, docname, source):
         if docname not in by_page:
             return
+        has_slot = VALIDATION_SLOT in source[0] or "### Benchmarks" in source[0]
         if anchor_details is not None:
             links = [
                 _raw_html(validation_panel(anchor_details[method["id"]]))
@@ -392,7 +393,7 @@ def _install_method_evidence(app, views, protocols, renderer, anchor_details=Non
                 for _, _, method in by_page[docname]
             ]
             block = "\n\n".join(links) + "\n"
-            source[0] = (replace_benchmark_section(source[0], block) if "### Benchmarks" in source[0]
+            source[0] = (replace_benchmark_section(source[0], block) if has_slot
                          else source[0] + "\n" + block)
             return
         blocks = ["In-n4a SDK · pending: SDK update", "",
@@ -435,7 +436,7 @@ def _install_method_evidence(app, views, protocols, renderer, anchor_details=Non
             if sdk_protocols := sdk_protocol_section(method):
                 blocks.append(_raw_html(sdk_protocols))
         block = "\n\n".join(blocks) + "\n"
-        source[0] = (replace_benchmark_section(source[0], block) if "### Benchmarks" in source[0]
+        source[0] = (replace_benchmark_section(source[0], block) if has_slot
                      else source[0] + "\n" + block)
 
     app.connect("builder-inited", prepare)
@@ -871,7 +872,7 @@ def configure_comparison(app, docs):
         assets = digest.copy()
         for name in ("anchored-catalog.js", "campaign.css", "campaign-ui.js", "comparison.css",
                      "fixture-labels.css", "fixture-labels.js", "method-matrix.js", "method-results.js",
-                     "site-header.css", "site.css", "validation-matrix.css", "validation-matrix.js"):
+                     "method-article.css", "method-article.js", "site-header.css", "site.css", "validation-matrix.css", "validation-matrix.js"):
             assets.update((docs / "_static" / name).read_bytes())
         browser_bundle = package / "dist/browser/nirs4all-ui-browser.iife.js"
         if browser_bundle.is_file():

@@ -40,8 +40,10 @@ def test_method_page_moves_existing_science_before_api():
         "## Principle",
         "## Parameters",
         "## References and implementations",
-        "## API",
+        "## Code examples",
         "## Validation",
+        "<!-- method-validation -->",
+        "## Developer details",
     ]
     assert sorted(ordered, key=page.index) == ordered
     assert (
@@ -82,22 +84,23 @@ def test_reference_chart_preserves_the_primary_verdict_and_hides_sdk_results():
     }
     comparisons = reference_results([primary, sdk], [pair])
     assert [row["status"] for row in comparisons] == ["pass", "outside"]
+    assert comparisons[0]["max_abs"] == 1e-8
+    assert comparisons[0]["max_rel"] == 2e-6
+    sdk_rows = reference_results([primary, sdk], [], mode="sdk")
+    assert sdk_rows[0]["max_abs"] == 10.0
+    detail = {
+        "reference_results": comparisons,
+        "method": {
+            "id": "example",
+            "name": "Example",
+            "details": "results.html?method=example",
+        },
+    }
+    assert "<iframe" not in validation_panel(detail)
     panel = validation_panel(
-        {
-            "reference_results": comparisons,
-            "method": {"id": "example", "details": "results.html"},
-        }
+        {**detail, "hosts": ["native"], "sdk_reference_results": sdk_rows}
     )
-    assert "pending: SDK update" in panel
-    assert "Reference vs native" in panel and "Reference vs reference" in panel
-    assert "1.00e-08" in panel and "2.00e-06" in panel and "1.00e+01" not in panel
-    assert "<details open" not in panel
-    paired = validation_panel(
-        {
-            "reference_results": comparisons,
-            "sdk_reference_results": reference_results([primary, sdk], [], mode="sdk"),
-            "method": {"id": "example", "details": "results.html"},
-        }
-    )
-    assert "pending: SDK update" not in paired
-    assert "Reference vs in-n4a SDK" in paired and "1.00e+01" in paired
+    assert panel.count("<iframe") == 1
+    assert "results.html?method=example&amp;embedded=1" in panel
+    assert "Open full results" in panel
+    assert "Reference vs" not in panel

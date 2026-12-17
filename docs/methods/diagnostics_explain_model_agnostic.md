@@ -12,9 +12,7 @@ _Namespace_: **`n4m.explain`** · _Fully-qualified_: `n4m.explain.model_agnostic
 
 **R (source-verified):** [`model_agnostic_shap(x, background, predict_batch, method = c("permutation_shap", "exact_shap", "kernel_shap"), baseline = c("background", "mean", "interpolate"), feature_group = NULL, n_outputs = 1L, n_permutations = 10L, n_coalitions = 0L, max_batch_rows = 4096L, seed = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/model_agnostic_shap.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_explain_model_agnostic.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/model_agnostic_shap.m)
 
 ### Parameters
 

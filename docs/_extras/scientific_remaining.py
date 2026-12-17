@@ -2154,7 +2154,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "This Python composition excludes nonlinear and row-reference-dependent operators and "
         "is not a fused C ABI grinder. Selection uncertainty can be high when CV scores are "
         "close.",
-        "Python-only `n4m.model_selection.aom_search.aom_ridge_global` delegates to the native "
+        "The Python function `n4m.model_selection.aom_search.aom_ridge_global` delegates to the native "
         "`aom_chain_sweep_run` Ridge path and returns `NativeAOMRidgeGlobalRegressor`; there is "
         "no dedicated `ridge_global` C ABI symbol.",
         _REPO + "bindings/python/src/n4m/model_selection/aom_search.py; "
@@ -2175,7 +2175,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Correlated blocks duplicate information and can dominate without scaling. Only "
         "strict-linear operators can be folded; reference-dependent/nonlinear branches and a "
         "dedicated native superblock solver are absent.",
-        "Python-only `n4m.compose.aom_superblock.aom_ridge_superblock` uses native "
+        "The Python function `n4m.compose.aom_superblock.aom_ridge_superblock` uses native "
         "`aom_preprocess` and Ridge primitives via `NativeAOMRidgeSuperblockRegressor`; no "
         "dedicated C ABI symbol exists.",
         _REPO + "bindings/python/src/n4m/compose/aom_superblock.py; "
@@ -2196,7 +2196,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "This is 'MKL-light', not general multiple-kernel learning: weights use target alignment "
         "rather than joint convex optimization. It excludes nonlinear kernels and requires all "
         "weight estimation inside folds.",
-        "Python-only `n4m.compose.aom_superblock.aom_ridge_mkl_superblock` is implemented by "
+        "The Python function `n4m.compose.aom_superblock.aom_ridge_mkl_superblock` is implemented by "
         "`NativeAOMRidgeMKLSuperblockRegressor` using native preprocessing/Ridge calls; no "
         "dedicated C ABI symbol exists.",
         "https://proceedings.neurips.cc/paper/2001/hash/1f71e393b3809197ed66df836fe833e5-Abstract.html; "
@@ -2217,7 +2217,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "Screening is heuristic and can discard complementary weak blocks; it adds a selection "
         "layer whose stability should be checked across folds. Nonlinear/reference-dependent "
         "operators and a fused C ABI implementation are excluded.",
-        "Python-only `n4m.compose.aom_superblock.aom_ridge_active_superblock` is implemented by "
+        "The Python function `n4m.compose.aom_superblock.aom_ridge_active_superblock` is implemented by "
         "`NativeAOMRidgeActiveSuperblockRegressor`; native `aom_preprocess` and Ridge kernels are "
         "called underneath, with no dedicated C ABI symbol.",
         "https://doi.org/10.1080/00401706.1970.10488634; "

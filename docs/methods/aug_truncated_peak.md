@@ -33,9 +33,9 @@ from n4m.augmentation.instrument import TruncatedPeakAugmenter
 
 Source signature: [`TruncatedPeakAugmenter(peak_probability: float = 0.5, amplitude_min: float = 0.01, amplitude_max: float = 0.1, width_min: float = 50.0, width_max: float = 200.0, left_edge: bool = True, right_edge: bool = True, wavelengths = None, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L1059).
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R** · [Usage example](https://methods.nirs4all.org/methods/aug_truncated_peak.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L721)
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_truncated_peak.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 
 ## Explanations
 

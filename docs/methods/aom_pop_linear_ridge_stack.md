@@ -10,9 +10,6 @@ _Namespace_: **`n4m.ensemble`** · _Fully-qualified_: `n4m.ensemble.linear_ridge
 
 **Signature:** [`LinearRidgeStackRegressor(*, operators = None, alphas = None, meta_alphas = None, cv = 3, fold_ids = None, inner_cv = 3)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/linear_ridge_stack.py#L97)
 
-**R:** no current source-verified entry point was found for this catalog method.
-
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
 
 ### Parameters
 

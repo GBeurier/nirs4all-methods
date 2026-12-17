@@ -89,11 +89,7 @@ Source signature: `weighted_pls(X, y, *, sample_weights = None, n_components: in
 
 **R (source-verified):** [`weighted_pls(formula, data, ncomp = 2L, weights, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_methods.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`weighted_pls(X, Y, n_components, sample_weights)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/weighted_pls.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 **Registry parity references** 📐
 

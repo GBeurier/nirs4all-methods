@@ -10,9 +10,9 @@ _Namespace_: **`n4m.ranking`** · _Fully-qualified_: `n4m.ranking.rank` · _Cata
 
 **Signature:** [`rank(scores: ArrayLike, *, method: str = 'average_rank', present: ArrayLike | None = None, higher_is_better: bool = False, tie_tolerance: float = 0.0, **method_options: Any)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/ranking.py#L65)
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R** · [Usage example](https://methods.nirs4all.org/methods/model_selection_ranking.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1147)
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/model_selection_ranking.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 
 ### Parameters
 

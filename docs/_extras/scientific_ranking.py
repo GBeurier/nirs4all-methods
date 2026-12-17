@@ -148,7 +148,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
             "and scaled/extended intermediates retain supported variance ranges. Standardized residuals "
             "and separately square-rooted SE factors avoid avoidable underflow. Tests use exact rational "
             "DL examples, dominant-weight and subnormal-variance counterexamples, and actual WASM C ABI "
-            "execution. No standalone R, MATLAB or JS relative-gain facade is claimed."
+            "execution."
         ),
         "provenance": "; ".join((
             _SOURCE, _HEADER, _TEST,

@@ -7,6 +7,7 @@ from build_methods import parse_methods_catalog
 from comparison_data import comparison_index
 from method_article import article, parameter_table, quality_issues
 from method_page_layout import layout_method
+from method_references import SCOPE, comparison_table
 
 DOCS = Path(__file__).resolve().parents[1]
 
@@ -43,11 +44,24 @@ def audit_articles() -> dict[str, list[str]]:
         for heading in (
             "Parameters",
             "References and implementations",
-            "API",
+            "Code examples",
+            "Developer details",
             "Validation",
         ):
             if f"\n## {heading}\n" not in page:
                 findings.append(f"page missing {heading}")
+        if "no current source-verified entry point" in source:
+            findings.append("a generated binding was overlooked")
+        if page.count('role="tabpanel"') != (
+            1
+            if method_id
+            in {
+                "aom_pop.linear_ridge_stack",
+                "models.ensembles.moment_stack",
+            }
+            else 5
+        ):
+            findings.append("language examples missing")
         if findings:
             issues[method_id] = findings
     return issues
@@ -139,3 +153,30 @@ if __name__ == "__main__":
     issues = audit_articles()
     print(json.dumps(issues, ensure_ascii=False, indent=2))
     raise SystemExit(bool(issues))
+
+
+def test_reference_scope_summaries_match_published_records():
+    """Present scientific scope before detailed conditions, including partial comparisons."""
+    declarations = json.loads(
+        (DOCS.parent / "parity/reference_model.json").read_bytes()
+    )["methods"]
+    covered = set()
+    for identifier, declaration in declarations.items():
+        table = comparison_table(identifier, declaration)
+        for ref in [
+            declaration.get("primary"),
+            *declaration.get("additional_primaries", []),
+            *declaration.get("secondaries", []),
+        ]:
+            if not ref:
+                continue
+            key = identifier, ref["id"]
+            if (
+                "partial output" in str(ref).lower()
+                or "exact support" in str(ref).lower()
+            ):
+                assert key in SCOPE
+            if key in SCOPE:
+                assert SCOPE[key] in table
+                covered.add(key)
+    assert covered == set(SCOPE)

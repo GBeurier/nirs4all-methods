@@ -72,8 +72,6 @@ Source signature: `PSO(*, n_components: int = 2, n_swarm: int = 30, n_iterations
 
 **R (source-verified):** [`pso_select(X, Y, n_components = 2L, n_swarm = 30L, n_iterations = 50L, w = 0.729, c1 = 1.494, c2 = 1.494, v_max = 4.0, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`pso_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/pso_select.m).
 
 ```matlab

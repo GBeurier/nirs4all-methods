@@ -19,8 +19,6 @@ result <- correlation_test(X, Y)
 
 **MATLAB / Octave (source-verified):** [`correlation_test(x, y, method, permutations, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/correlation_test.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 ### Parameters
 
 | Name | Type | Default |

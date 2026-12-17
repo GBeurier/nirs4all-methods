@@ -63,15 +63,9 @@ Index of the first candidate within one standard error of the minimum mean loss.
 
 **C ABI (ABI 2):** [`n4m_metrics_one_se_rule_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L941). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
-
 **R (source-verified):** [`one_se_rule(fold_rmse_matrix)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`one_se_rule(fold_rmse_matrix)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/one_se_rule.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 **Registry parity references** 📐
 

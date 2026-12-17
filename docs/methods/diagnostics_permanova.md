@@ -12,11 +12,7 @@ _Namespace_: **`n4m.stats`** · _Fully-qualified_: `n4m.stats.permanova` · _Cat
 
 **R (source-verified):** [`permanova(x, groups, strata = NULL, conditions = NULL, permutations = 0L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`permanova(x, groups, strata, conditions, permutations, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/permanova.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 

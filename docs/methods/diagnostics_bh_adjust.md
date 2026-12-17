@@ -12,11 +12,7 @@ _Namespace_: **`n4m.metrics.multiple_testing`** · _Fully-qualified_: `n4m.metri
 
 **R (source-verified):** [`bh_adjust(p_values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`bh_adjust(p_values)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/bh_adjust.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 

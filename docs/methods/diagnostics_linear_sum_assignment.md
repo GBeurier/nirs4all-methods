@@ -12,11 +12,7 @@ _Namespace_: **`n4m.optimize`** · _Fully-qualified_: `n4m.optimize.linear_sum_a
 
 **R (source-verified):** [`linear_sum_assignment(cost, maximize = FALSE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`linear_sum_assignment(cost, maximize)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/linear_sum_assignment.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 

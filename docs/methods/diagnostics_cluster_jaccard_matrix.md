@@ -12,11 +12,7 @@ _Namespace_: **`n4m.cluster`** · _Fully-qualified_: `n4m.cluster.jaccard_matrix
 
 **R (source-verified):** [`cluster_jaccard_matrix(labels_a, labels_b, n_clusters_a, n_clusters_b)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`cluster_jaccard_matrix(labels_a, labels_b, n_clusters_a, n_clusters_b)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/cluster_jaccard_matrix.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 

@@ -17,7 +17,7 @@ library(n4m)
 result <- n4m_reflectance_from_references()
 ```
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/preprocessing_signal_conversion_reflectance_from_references.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 
 ### Parameters
 

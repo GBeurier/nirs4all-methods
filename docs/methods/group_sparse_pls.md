@@ -81,11 +81,7 @@ Source signature: `group_sparse_pls(X: Any, y: Any, *, n_components: int = 2, gr
 
 **R (source-verified):** [`group_sparse_pls_fit(X, Y, n_components, group_assignment, keep_groups = 0L, mode = "regression", scale = TRUE, max_iter = 500L, tol = 1e-6)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`group_sparse_pls(X, Y, n_components, group_assignment, keep_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/group_sparse_pls.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 **Registry parity references** 📐
 

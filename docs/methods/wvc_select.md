@@ -71,8 +71,6 @@ Source signature: `WVC(top_k: int, *, n_components: int = 2, normalize: bool = T
 
 **R (source-verified):** [`wvc_select(X, Y, n_components = 2L, top_k, normalize = TRUE)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`wvc_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/wvc_select.m).
 
 ```matlab

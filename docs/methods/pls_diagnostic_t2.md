@@ -49,11 +49,7 @@ Current implementation: [cpp/src/core/pls_diagnostics.cpp](https://github.com/GB
 
 **C ABI (ABI 2):** [`n4m_metrics_pls_diagnostics_compute`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/metrics.h#L921). Use the linked public header for the exact signature, configuration, and result handles.
 
-**Python:** no current AST-verified public `n4m` re-export was found for this method. The linked C ABI above is the documented surface in this checkout.
-
-**R:** no current source-verified entry point was found for this catalog method.
-
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+[See the PLS diagnostics examples in all languages](diagnostics_pls_diagnostics.md#code-examples).
 
 **Registry parity references** 📐
 

@@ -31,9 +31,9 @@ from n4m.augmentation.scattering import InstrumentalBroadeningAugmenter
 
 Source signature: [`InstrumentalBroadeningAugmenter(fwhm: float = 5.0, use_fwhm_range: bool = False, fwhm_low: float = 3.0, fwhm_high: float = 8.0, variation_scope: int = 0, wavelengths = None, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L859).
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R** · [Usage example](https://methods.nirs4all.org/methods/aug_instrument_broaden.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L805)
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_instrument_broaden.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 
 ## Explanations
 

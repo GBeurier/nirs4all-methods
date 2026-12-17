@@ -73,8 +73,6 @@ Source signature: `RandomFrog(top_k: int, *, n_components: int = 10, pretreatmen
 
 **R (source-verified):** [`random_frog_select(X, Y, n_components = 10L, pretreatment = "center", n_iterations = 10000L, initial_size = 2L, top_k, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`random_frog_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/random_frog_select.m).
 
 ```matlab

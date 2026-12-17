@@ -12,11 +12,7 @@ _Namespace_: **`n4m.ranking`** · _Fully-qualified_: `n4m.ranking.paired_relativ
 
 **R (source-verified):** [`paired_relative_gain(baseline, candidate, present, variances = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/ranking.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`paired_relative_gain(baseline, candidate, present, variances)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/paired_relative_gain.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 
@@ -47,7 +43,7 @@ Losses must be finite and strictly positive on present rows. Raw-loss variances 
 
 ### Implementation
 
-The same dependency-free native ranking kernel supplies the n4m_ranking_relative_gain_v1 caller-buffer C ABI and Python paired_relative_gain wrapper. Explicit 0/1 masks control absence; core validation checks positive losses and supplied variances. Positive prefix cross-products evaluate the DL denominator in linear time without subtractive cancellation, and scaled/extended intermediates retain supported variance ranges. Standardized residuals and separately square-rooted SE factors avoid avoidable underflow. Tests use exact rational DL examples, dominant-weight and subnormal-variance counterexamples, and actual WASM C ABI execution. No standalone R, MATLAB or JS relative-gain facade is claimed.
+The same dependency-free native ranking kernel supplies the n4m_ranking_relative_gain_v1 caller-buffer C ABI and Python paired_relative_gain wrapper. Explicit 0/1 masks control absence; core validation checks positive losses and supplied variances. Positive prefix cross-products evaluate the DL denominator in linear time without subtractive cancellation, and scaled/extended intermediates retain supported variance ranges. Standardized residuals and separately square-rooted SE factors avoid avoidable underflow. Tests use exact rational DL examples, dominant-weight and subnormal-variance counterexamples, and actual WASM C ABI execution.
 
 ### Sources and provenance
 

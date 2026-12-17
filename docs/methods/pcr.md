@@ -64,11 +64,7 @@ Source signature: `pcr(X, y, *, n_components: int = 2, center_x: bool | None = T
 
 **R (source-verified):** [`pcr(formula, ncomp = 2L, data, subset, na.action = stats::na.omit, method = c("svdpc", "pcr"), scale = FALSE, validation = c("none", "CV"), segments = 10L, center = TRUE, fit_components = TRUE, ...)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/pls_compat.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`pcr(X, Y, n_components)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/pcr.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 **Registry parity references** 📐
 

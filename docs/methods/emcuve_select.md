@@ -69,8 +69,6 @@ Source signature: `EMCUVE(*, n_components: int = 2, noise_features: int = 0, noi
 
 **R (source-verified):** [`emcuve_select(X, Y, n_components = 2L, sample_size = 0L, n_runs = 100L, noise_features = 0L, noise_scale = 1e-10, noise_seed, n_ensembles = 10L, vote_threshold = 0.5, threshold_mode = "abs_max")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/legacy_selectors_generated.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`emcuve_select(X, Y, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/emcuve_select.m).
 
 ```matlab

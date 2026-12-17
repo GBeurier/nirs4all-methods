@@ -12,11 +12,7 @@ _Namespace_: **`n4m.metrics.clustering`** · _Fully-qualified_: `n4m.metrics.clu
 
 **R (source-verified):** [`adjusted_rand_index(labels_a, labels_b)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`adjusted_rand_index(labels_a, labels_b)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/adjusted_rand_index.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 

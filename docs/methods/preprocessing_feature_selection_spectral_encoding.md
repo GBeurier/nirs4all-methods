@@ -19,8 +19,6 @@ result <- lvse_fit(X)
 
 **MATLAB / Octave (source-verified):** [`LVSE(width, rank, overlap, standardize, snv)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/LVSE.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 ### Parameters
 
 | Name | Type | Default |

@@ -33,9 +33,9 @@ from n4m.augmentation.scattering import EMSCDistortionAugmenter
 
 Source signature: [`EMSCDistortionAugmenter(mult_low: float = 0.9, mult_high: float = 1.1, add_low: float = -0.05, add_high: float = 0.05, polynomial_order: int = 2, polynomial_strength: float = 0.02, correlation: float = 0.3, wavelengths = None, rng: Optional[PCG64] = None, seed: int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/augmentation.py#L805).
 
-**R:** no current source-verified entry point was found for this catalog method.
+**R** · [Usage example](https://methods.nirs4all.org/methods/aug_emsc_distort.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L799)
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/aug_emsc_distort.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 
 ## Explanations
 

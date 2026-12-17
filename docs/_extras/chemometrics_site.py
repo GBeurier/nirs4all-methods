@@ -352,7 +352,11 @@ def configure_site(app, docs: Path) -> None:
         elif entry := by_page.get(docname):
             identifier = entry["id"]
             method = methods[identifier]
-            for name in ("method_page_layout.py", "method_article.py"):
+            for name in (
+                "method_page_layout.py", "method_article.py", "method_references.py",
+                "method_examples.py", "method_examples_python_js.py",
+                "method_examples_r_matlab.py", "method_examples_rust.py",
+            ):
                 current_app.env.note_dependency(Path(__file__).with_name(name))
             current_app.env.note_dependency(article_path(identifier))
             current_app.env.note_dependency(

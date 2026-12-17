@@ -12,11 +12,7 @@ _Namespace_: **`n4m.explain`** Â· _Fully-qualified_: `n4m.explain.linear_shap` Â
 
 **R (source-verified):** [`linear_shap(x, coefficients, reference, intercept = NULL, feature_group = NULL, n_groups = if (is.null(feature_group)) ncol(x) else max(feature_group) + 1)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`linear_shap(x, coefficients, reference, intercept, feature_group, n_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/linear_shap.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 

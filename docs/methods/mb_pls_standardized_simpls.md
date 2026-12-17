@@ -93,7 +93,7 @@ library(n4m)
 result <- n4m_mb_pls_standardized_simpls()
 ```
 
-**MATLAB / Octave:** no current source-verified entry point was found for this catalog method.
+**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/mb_pls_standardized_simpls.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 
 **Registry parity references** 📐
 

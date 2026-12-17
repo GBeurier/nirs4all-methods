@@ -2,6 +2,10 @@
 {% block extrahead %}
 {{ super() }}
 {% include 'site_theme.html' %}
+{% if method_article %}
+<link rel="stylesheet" href="{{ pathto('_static/method-article.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">
+<script defer src="{{ pathto('_static/method-article.js', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}"></script>
+{% endif %}
 <link rel="sitemap" type="application/xml" title="Sitemap" href="{{ n4a_sitemap_url|e }}">
 {% endblock %}
 {% block body %}

@@ -31,8 +31,6 @@ Source signature: [`SavitzkyGolay(window_length: int = 5, polyorder: int = 2, de
 
 **R (source-verified):** [`savgol_transform(X, window_length, polyorder = 3L, deriv = 0L, delta = 1.0, mode = "mirror", cval = 0.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/preprocessing.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`savgol_transform(X, varargin)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/savgol_transform.m).
 
 ```matlab

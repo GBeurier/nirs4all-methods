@@ -8,11 +8,7 @@ _Namespace_: **`n4m.metrics.diagnostics`** · _Fully-qualified_: `n4m.metrics.di
 
 **R (source-verified):** [`pls_diagnostics(model, X)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostics.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`pls_diagnostics(X, Y, n_components, X_reference)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/pls_diagnostics.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 ## Explanations
 

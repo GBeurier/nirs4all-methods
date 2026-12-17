@@ -90,8 +90,6 @@ result <- pop_pls(X, Y)
 
 **MATLAB / Octave (source-verified):** [`pop_pls(X, Y, max_components, n_operators, cv)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/pop_pls.m).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **Registry parity references** 📐
 
 :::{card}

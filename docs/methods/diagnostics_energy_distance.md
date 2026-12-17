@@ -12,11 +12,7 @@ _Namespace_: **`n4m.stats`** Â· _Fully-qualified_: `n4m.stats.energy_distance` Â
 
 **R (source-verified):** [`energy_distance(x, groups, n_groups, permutations = 0L, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`energy_distance(x, groups, n_groups, permutations, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/energy_distance.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 

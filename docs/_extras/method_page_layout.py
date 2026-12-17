@@ -11,17 +11,12 @@ from pathlib import Path
 
 from markdown_it import MarkdownIt
 from method_article import article, parameter_notes, parameter_table
-from sdk_campaign import self_reference
+from method_benchmark_tables import VALIDATION_SLOT
+from method_examples import SOURCE, article_examples, binding_table, example_frame
+from method_references import comparison_table, implementation_records
 
 REPO = Path(__file__).resolve().parents[2]
-SOURCE = "https://github.com/GBeurier/nirs4all-methods/blob/main/"
 MARKDOWN = MarkdownIt()
-STATUS = {
-    "equivalent": "Equivalent",
-    "equivalent-on-domain": "Equivalent on a declared domain",
-    "known-divergence": "Known divergence",
-    "unqualified": "Unqualified",
-}
 
 
 def _sections(source: str) -> dict[str, str]:
@@ -59,7 +54,10 @@ def compatibility_options(entry: dict) -> dict:
     """Translate historical witness settings to current estimator controls."""
     options = entry["native_compatibility"] or {}
     if entry["id"] == "ga-leardi-stock-backward-frequency":
-        return {"procedure": "hybrid_stepwise", **{k: v for k, v in options.items() if k != "profile"}}
+        return {
+            "procedure": "hybrid_stepwise",
+            **{k: v for k, v in options.items() if k != "profile"},
+        }
     return options
 
 
@@ -72,110 +70,50 @@ def _preset_table(method: dict) -> str:
         "",
         "### Reference presets",
         "",
-        "Defaults follow the paper where it specifies a rule. With `preset=none`, "
-        "the parameter table gives the native conventions. A preset fixes package rules "
-        "and can supply other defaults. Values equal to the catalogue default count as unset. "
-        "Other explicit values override package defaults. Conflicts with fixed rules are refused.",
+        (
+            "Defaults follow the paper where it specifies a rule. With `preset=none`, "
+            "the parameter table gives the native conventions. A preset fixes package rules "
+            "and can supply other defaults. Values equal to the catalogue default count as unset. "
+            "Other explicit values override package defaults. Conflicts with fixed rules are refused."
+        ),
         "",
         "| Preset | Reference | Fixed options | Package defaults |",
         "|---|---|---|---|",
     ]
     for preset in presets:
-        fixed, defaults = (preset[key].strip("[]") or "—" for key in ("fixed", "defaults"))
-        rows.append(f"| `{preset['id']}` | {preset['reference']} | `{fixed}` | `{defaults}` |")
+        fixed, defaults = (
+            preset[key].strip("[]") or "—" for key in ("fixed", "defaults")
+        )
+        rows.append(
+            f"| `{preset['id']}` | {preset['reference']} | `{fixed}` | `{defaults}` |"
+        )
     return "\n".join(rows)
 
 
-def _implementation_references(
-    method: dict, declaration: dict, divergences: list[dict]
-) -> str:
-    primary = declaration.get("primary")
-    references = (method.get("parity") or {}).get("references") or []
-    lines = []
-    primaries = ([primary] if primary else []) + declaration.get("additional_primaries", [])
-    for item in primaries + declaration.get("secondaries", []):
-        name = item["implementation"]
-        if self_reference(item["id"], name):
-            continue
-        status = (
-            item["basis"].replace("-", " ").capitalize()
-            if item in primaries
-            else STATUS[item["status"]]
+def _matching_settings(divergences: list[dict]) -> str:
+    rows = []
+    for entry in divergences:
+        package = entry["implementation"]["package"]
+        link = f"../divergence-register.html#{escape(entry['id'])}"
+        assignments = []
+        for key, value in compatibility_options(entry).items():
+            options = value["one_of"] if isinstance(value, dict) else [value]
+            values = " or ".join(
+                escape(json.dumps(choice, ensure_ascii=False)) for choice in options
+            )
+            assignments.append(f"<code>{escape(key)} = {values}</code>")
+        settings = "<br>".join(assignments) or "No matching option recorded"
+        rows.append(
+            f'<tr><th scope="row">{escape(package)}</th>'
+            f'<td><a href="{link}">{escape(entry["aspect"])}</a></td><td>{settings}</td></tr>'
         )
-        role = "Primary" if item in primaries else "Secondary"
-        if item.get("modes") == ["cli"]:
-            role += " · CLI-only"
-        version = f" · {item['version']}" if item.get("version") else ""
-        notes = [
-            item[key]
-            for key in ("domain", "divergence", "note", "provenance")
-            if item.get(key)
-        ]
-        lines.append(
-            f"- **{role}** · {name}{version} ({item['language']}) · {status}"
-            + (f"\n  \n  {' '.join(notes)}" if notes else "")
-        )
-    if not primary:
-        lines.insert(
-            0,
-            declaration.get("no_reference")
-            or "A primary reference has yet to be declared.",
-        )
-    if references:
-        lines.extend(["", "#### Catalogue implementation records", ""])
-        if isinstance(references, str):
-            references = [references]
-        for ref in references:
-            if self_reference(ref if isinstance(ref, str) else ref["library"]):
-                continue
-            if isinstance(ref, str):
-                lines.append(f"- {ref}")
-                continue
-            library = ref["library"]
-            if (url := ref.get("doi_or_url")) and url.startswith(
-                ("http://", "https://")
-            ):
-                library = f"[{library}]({url})"
-            version = f" {ref['version']}" if ref.get("version") else ""
-            function = f" · `{ref['function']}`" if ref.get("function") else ""
-            lines.append(f"- {library}{version}{function}")
-    if divergences:
-        identifier = method["method_id"]
-        lines.extend(
-            [
-                "",
-                "#### Divergence register",
-                "",
-                f'<p><a href="../divergence-register.html#{escape(identifier)}">All entries for this method</a></p>',
-                "",
-            ]
-        )
-        for entry in divergences:
-            implementation = entry["implementation"]
-            label = escape(f"{implementation['package']} · {entry['aspect']}")
-            link = f'<a href="../divergence-register.html#{escape(entry["id"])}">{label}</a>'
-            options = compatibility_options(entry)
-            assignments = []
-            for key, value in (options or {}).items():
-                alternatives = value["one_of"] if isinstance(value, dict) else [value]
-                assignments.append(
-                    " or ".join(
-                        f"`{key} = {json.dumps(choice, ensure_ascii=False)}`"
-                        for choice in alternatives
-                    )
-                )
-            text = ", ".join(assignments) or "No native compatibility option recorded."
-            lines.append(f"- {link} · {text}")
-    return "\n".join(lines)
-
-
-@cache
-def _javascript_roles() -> dict[str, str]:
-    source = (REPO / "bindings/js/src/estimatorRolesGenerated.ts").read_text(
-        encoding="utf-8"
+    if not rows:
+        return ""
+    return (
+        '<div class="method-scroll" tabindex="0" role="region" aria-label="Matching settings">'
+        "<table><thead><tr><th>Package</th><th>Difference</th><th>Methods settings</th></tr></thead>"
+        "<tbody>" + "".join(rows) + "</tbody></table></div>"
     )
-    pairs = re.findall(r'NativeMethod\.register\("([^"]+)",\s*(\w+)\);', source)
-    return dict(pairs)
 
 
 @cache
@@ -187,7 +125,7 @@ def _header_declarations(header: str) -> dict[str, str]:
     }
 
 
-def _api_additions(method: dict) -> str:
+def _c_interface(method: dict) -> str:
     role = method.get("estimator") or {}
     kind = role.get("kind")
     surface = method.get("c_surface")
@@ -200,10 +138,17 @@ def _api_additions(method: dict) -> str:
     elif kind == "estimator":
         symbols.extend(["n4m_estimator_create", "n4m_estimator_fit"])
         roles = role.get("roles", "")
-        if "transformer" in roles:
-            symbols.append("n4m_estimator_transform")
-        if "predictor" in roles:
-            symbols.append("n4m_estimator_predict")
+        for role_name, operation in (
+            ("regressor", "predict"),
+            ("classifier", "predict_labels"),
+            ("transformer", "transform"),
+            ("selector", "selected_indices"),
+            ("selector", "transform"),
+            ("sample_filter", "apply_mask"),
+        ):
+            if role_name in roles:
+                symbols.append(f"n4m_estimator_{operation}")
+        symbols.append("n4m_estimator_destroy")
     if kind in {"estimator", "procedure"}:
         headers.append("cpp/include/n4m/estimator.h")
     declarations = {
@@ -216,57 +161,34 @@ def _api_additions(method: dict) -> str:
         for symbol in dict.fromkeys(symbols)
         if symbol in declarations
     )
-    lines = []
-    if c_api:
-        lines.extend(["### C signatures", "", "```c", c_api, "```", ""])
-        if kind in {"estimator", "procedure"}:
-            lines.append(
-                f"[Generic estimator and procedure headers]({SOURCE}cpp/include/n4m/estimator.h).\n"
-            )
-    if kind == "estimator":
-        lines.extend(
-            [
-                (
-                    "[R](../bindings/r.md) estimator: `n4m_constructor(method_id)(...)`, then "
-                    "`n4m_estimator_fit(object, X, y = NULL, ...)`."
-                ),
-                "",
-            ]
-        )
-    if kind == "procedure":
-        lines.extend(
-            [
-                "[R](../bindings/r.md) procedure: `n4m_run(object, X, y = NULL, ...)`.",
-                "",
-                (
-                    "[MATLAB / Octave](../bindings/matlab.md) procedure: "
-                    "`n4m.procedure(method_id, X, params, reference, Y, aux, outputFormat)`."
-                ),
-                "",
-            ]
-        )
-    lines.extend(["### JavaScript / WebAssembly", ""])
-    if js_class := _javascript_roles().get(method["method_id"]):
-        usage = f"new {js_class}(params)"
-        if kind == "estimator":
-            usage += ".fit(X, y?, inputs?)"
-        elif kind == "procedure":
-            usage += ".run(X, y?, inputs?)"
-        lines.append(
-            f"[`{usage}`]({SOURCE}bindings/js/src/estimatorRolesGenerated.ts) · "
-            "[JavaScript binding guide](../bindings/js.md)."
-        )
-    else:
-        lines.append(
-            "[JavaScript binding guide](../bindings/js.md) lists the available entry points."
-        )
-    return "\n".join(lines)
+    if not c_api:
+        return ""
+    links = " · ".join(
+        f"[`{Path(h).name}`]({SOURCE}{h})" for h in dict.fromkeys(headers)
+    )
+    return f"Public headers · {links}\n\n```c\n{c_api}\n```"
+
+
+def _html(markup: str) -> str:
+    return f"```{{raw}} html\n{markup}\n```" if markup else ""
+
+
+def _details(title: str, *parts: str) -> str:
+    content = "\n\n".join(part.strip() for part in parts if part.strip())
+    if not content:
+        return ""
+    return (
+        f"::::{{dropdown}} {title}\n:class-container: method-detail\n\n{content}\n::::"
+    )
 
 
 # The nirs4all SDK is never an independent reference: drop its secondary
 # bullets and the catalogue sentences that name it as one.
 _SELF_SECONDARY = re.compile(r"^- Secondary: nirs4all\b.*\n(?:  .*\n)*", re.MULTILINE)
-_SELF_SENTENCE = re.compile(r"(?:(?<=\. )|^)(?:(?!\. )[^\n])*?\bnirs4all \d+(?:\.\d+)+\b[^\n]*?\.(?: |$)", re.MULTILINE)
+_SELF_SENTENCE = re.compile(
+    r"(?:(?<=\. )|^)(?:(?!\. )[^\n])*?\bnirs4all \d+(?:\.\d+)+\b[^\n]*?\.(?: |$)",
+    re.MULTILINE,
+)
 
 
 def _without_self_references(text: str) -> str:
@@ -294,42 +216,36 @@ def layout_method(
         for line in description.splitlines()
         if line.startswith("> **Registry note**")
     )
-    # Older checked-in Markdown retains these headings for as long as it is
-    # used as the input for binding and reference sections.
-    for heading in (
-        "Description",
-        "Appropriate uses",
-        "Mathematical principle",
-        "Limits and validation",
-        "Purpose",
-        "When to use",
-        "Principle",
-        "Mathematics",
-        "Parameters",
-        "Presets",
-        "Bibliographic source",
-    ):
-        sections.pop(heading, None)
-    api = sections.pop("API and bindings", "") or sections.pop("API surface", "")
+    api = sections.get("API and bindings") or sections.get("API surface", "")
     api, _, registry = api.partition("**Registry parity references**")
-    if registry:
-        registry = (
-            "### Registry comparison profiles\n\n**Registry parity references**"
-            + registry
+    signatures = [
+        line.replace("Source signature:", "Python signature ·").replace(
+            "**Signature:**", "**Python signature**"
         )
-    qualification = _without_self_references(sections.pop("Qualification", "") + "\n")
+        for line in api.splitlines()
+        if line.startswith(
+            (
+                "Source signature:",
+                "**Signature:**",
+                "**R (source-verified)",
+                "**MATLAB / Octave (source-verified)",
+            )
+        )
+    ]
+    training_note = next(
+        (p for p in api.split("\n\n") if p.startswith("The scikit-learn-compatible")),
+        "",
+    )
+    qualification = _without_self_references(sections.get("Qualification", "") + "\n")
     catalog_note = _without_self_references(
         method.get("notes", "") or sections.get("Catalog note", "")
     )
-    sections.pop("Catalog note", None)
     if catalog_note.startswith("Auto-discovered"):
         catalog_note = ""
-    implementation = science.get("implementation") or sections.pop("Implementation", "")
-    sections.pop("Implementation", None)
-    provenance = sections.pop("Sources and provenance", "")
-    generic_api = sections.pop("Generated generic procedure bindings", "")
-    for heading in ("Title", "Explanations", "Benchmarks"):
-        sections.pop(heading, None)
+    identifier = method["method_id"]
+    examples = article_examples(method)
+    files = [f"catalog/methods/{identifier}.yaml", *(method.get("tu") or [])]
+    sources = " · ".join(f"[`{Path(path).name}`]({SOURCE}{path})" for path in files)
     missing = [
         field
         for field, value in (
@@ -361,33 +277,55 @@ def layout_method(
                 _aliases(
                     "Bibliographic source", "Implementation", "Sources and provenance"
                 ),
-                paper,
-                "### Published and other reference implementations",
-                _implementation_references(method, declaration, divergences),
-                implementation,
-                provenance,
-                science.get("reference_notes", ""),
-                ("### Catalogue notes\n\n" + catalog_note) if catalog_note else "",
-                "## API",
-                _aliases("API and bindings", "API surface"),
-                api.strip(),
-                generic_api,
-                _api_additions(method),
-                science.get("interface_notes", ""),
-                ("### Catalogue parameter notes\n\n" + notes)
-                if (notes := parameter_notes(method))
+                _html(comparison_table(identifier, declaration)),
+                _details("Papers and background", paper),
+                _details(
+                    "Settings for matching other packages",
+                    _html(_matching_settings(divergences)),
+                ),
+                "## Code examples",
+                _aliases("API", "API and bindings", "API surface"),
+                training_note,
+                "This combination of estimators is available in Python."
+                if len(examples) == 1
                 else "",
+                _html(example_frame(examples)),
                 "## Validation",
                 _aliases("Benchmarks"),
-                science.get("validation", ""),
-                registry_note,
-                registry,
-                ("### Qualification\n\n" + qualification) if qualification else "",
-                *[
-                    f"### {heading}\n\n{body}"
-                    for heading, body in sections.items()
-                    if body
-                ],
+                _details(
+                    "How to interpret these measurements",
+                    science.get("validation", ""),
+                    sections.get("Agreement at large smoothing penalties", ""),
+                ),
+                VALIDATION_SLOT,
+                "## Developer details",
+                _details(
+                    "Binding entry points and source",
+                    _html(binding_table(examples)),
+                    *signatures,
+                    science.get("interface_notes", ""),
+                ),
+                _details(
+                    "Reference functions and versions",
+                    _html(implementation_records(method, declaration)),
+                    declaration.get("no_reference") or "",
+                    science.get("reference_notes", ""),
+                ),
+                _details("C interface (ABI) and public headers", _c_interface(method)),
+                _details(
+                    "Implementation and source files",
+                    sources,
+                    science.get("implementation") or sections.get("Implementation", ""),
+                    catalog_note,
+                    parameter_notes(method),
+                    sections.get("Sources and provenance", ""),
+                ),
+                _details(
+                    "Test protocols and provenance",
+                    qualification,
+                    registry_note,
+                    registry.partition("\n")[2],
+                ),
             ],
         )
     ) + "\n", missing

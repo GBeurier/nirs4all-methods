@@ -158,23 +158,6 @@ body .site-furo {
 .site-status.is-pass, .site-status.is-within { color: #06634f; background: #e3f7ed; }
 .site-status.is-warning, .site-status.is-outside { color: #8a460c; background: #fff0d6; }
 .site-status.is-fail { color: #9f1239; background: #ffe4e9; }
-.validation-mode { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; justify-content: space-between; padding: .7rem .9rem; background: var(--paper); border: 1px solid var(--border-warm); border-radius: var(--radius-sm); }
-.validation-mode span { color: var(--text-2); }
-.comparison-scale { color: var(--text-2); font-size: .83rem; }
-.comparison-plot { display: grid; gap: .55rem; list-style: none; padding: 0; }
-.comparison-plot li { margin: 0; background: var(--surface, #fff); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .65rem .8rem; }
-.comparison-plot li > div, .comparison-plot dl { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .45rem; }
-.comparison-plot li > div { font-size: .87rem; font-weight: 600; overflow-wrap: anywhere; }
-.comparison-plot li > div > span:first-child { flex: 1 1 75%; }
-.comparison-plot dl { justify-content: flex-start; margin: .4rem 0 0; gap: 1.3rem; font: .76rem var(--mono); }
-.comparison-plot dl div { display: flex; gap: .45rem; }
-.comparison-plot dt { color: var(--text-3); }
-.comparison-plot dd { margin: 0; }
-.comparison-track { display: block; margin: .7rem .27rem .5rem; height: 4px; background: #e7eef0; border-radius: 4px; position: relative; }
-.comparison-track i { position: absolute; left: calc(var(--position) * 100%); top: 50%; width: .65rem; height: .65rem; translate: -50% -50%; border-radius: 50%; background: var(--indigo); }
-.comparison-track i.is-pass, .comparison-track i.is-within { background: var(--teal-d); }
-.comparison-track i.is-warning, .comparison-track i.is-outside { background: var(--amber); }
-.comparison-track i.is-fail { background: #be123c; }
 .comparison-fold { border: 1px solid var(--border); border-radius: var(--radius-sm); margin-block: .8rem; }
 .comparison-fold summary { padding: .55rem .85rem; cursor: pointer; color: var(--teal-d); font-weight: 600; }
 .comparison-scroll { overflow: auto; }

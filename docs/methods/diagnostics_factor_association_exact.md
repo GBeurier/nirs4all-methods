@@ -12,11 +12,7 @@ _Namespace_: **`n4m.metrics.statistics`** · _Fully-qualified_: `n4m.metrics.sta
 
 **R (source-verified):** [`factor_association_exact(factor_codes, target, categorical = FALSE, max_arrangements = 10000000L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/diagnostic_statistics.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`factor_association_exact(factor_codes, target, categorical, max_arrangements)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/factor_association_exact.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 

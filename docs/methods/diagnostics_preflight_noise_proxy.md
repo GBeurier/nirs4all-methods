@@ -12,11 +12,7 @@ _Namespace_: **`n4m.metrics.preflight`** · _Fully-qualified_: `n4m.metrics.pref
 
 **R (source-verified):** [`preflight_noise_proxy(x, window_length, polyorder, valid_mask = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/preflight.R).
 
-The source signature has additional required inputs, so no example call is fabricated.
-
 **MATLAB / Octave (source-verified):** [`preflight_noise_proxy(x, window_length, polyorder, valid_mask)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/preflight_noise_proxy.m).
-
-The source signature has additional required inputs, so no example call is fabricated.
 
 ### Parameters
 
