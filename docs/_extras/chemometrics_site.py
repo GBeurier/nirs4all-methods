@@ -54,8 +54,8 @@ TASKS = (
     ),
     (
         "signal",
-        "Spectral signal conversion",
-        "Convert measurement units, correct splices and prepare spectra.",
+        "Signal conversion & preprocessing",
+        "Convert measurement units, correct splices and combine preprocessing operators.",
         ("preprocessing.signal_conversion", "preprocessing.specialized"),
     ),
     (
@@ -78,8 +78,8 @@ TASKS = (
     ),
     (
         "validation",
-        "Model validation & data splitting",
-        "Partition samples, compare models and tune calibration.",
+        "Model validation, splitting & utilities",
+        "Partition samples, score chains, tune calibration and prepare models for deployment.",
         (
             "splitters",
             "model_selection",
@@ -112,15 +112,10 @@ TASKS = (
         "Measure model performance, test differences and summarise data.",
         ("diagnostics", "utilities"),
     ),
-    (
-        "aom",
-        "AOM operator-adaptive methods",
-        "Select or combine preprocessing operators inside calibration.",
-        ("aom_pop",),
-    ),
 )
 
 MODEL_GROUPS = {
+    "aom_pop.aom": "AOM & POP regression",
     "models.pls": "PLS family, PCR & kernel PLS",
     "models.multiblock": "Multiblock models",
     "models.sparse": "Sparse models",
@@ -134,8 +129,10 @@ MODEL_GROUPS = {
 }
 
 
-def analytical_task(family: str) -> str:
+def analytical_task(family: str, display_family: str = "") -> str:
     """Use the most specific declared prefix (for example filters.feature)."""
+    if family.startswith("aom_pop."):
+        return {"models": "models", "preprocessing": "signal", "utilities": "validation"}[display_family]
     matches = [
         (len(prefix), task)
         for task, _, _, families in TASKS
@@ -300,7 +297,7 @@ def configure_site(app, docs: Path) -> None:
     for entry in comparison_index(docs):
         identifier = entry["id"]
         family = methods[identifier]["family"]
-        task = analytical_task(family)
+        task = analytical_task(family, entry["family"])
         name = entry["name"]
         if name.islower():
             name = re.sub(

@@ -13,10 +13,9 @@
 {% else %}<link rel="icon" href="{{ pathto('_static/brand/favicon.ico', 1) }}">
 <link rel="stylesheet" href="{{ pathto('_static/comparison-ui/browser.css', 1) }}">
 <link rel="stylesheet" href="{{ pathto('_static/comparison.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">
-{% if anchored_catalog %}<link rel="stylesheet" href="{{ pathto('_static/comparison-ui/nirs4all-default.css', 1) }}">
-<link rel="stylesheet" href="{{ pathto('_static/campaign.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">{% endif %}{% endif %}
-{% if not inline %}<link rel="stylesheet" href="{{ pathto('_static/site-header.css', 1) }}">{% endif %}
-{% if not inline and not is_landing %}<link rel="stylesheet" href="{{ pathto('_static/site.css', 1) }}">{% endif %}
+{% if anchored_catalog %}<link rel="stylesheet" href="{{ pathto('_static/campaign.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">{% endif %}{% endif %}
+{% if not inline and not is_landing %}<link rel="stylesheet" href="{{ pathto('_static/site.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">{% endif %}
+{% if not inline %}{% include 'site_theme.html' %}{% endif %}
 </head><body{% if anchored_catalog and not inline and not is_landing %} class="n4c-catalog-page"{% endif %}>
 <a class="skip" href="#method-comparison">Skip to method list</a>
 {% set nav_active = 'landing' if is_landing else 'catalog' %}

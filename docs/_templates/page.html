@@ -1,6 +1,7 @@
 {% extends '!page.html' %}
 {% block extrahead %}
 {{ super() }}
+{% include 'site_theme.html' %}
 <link rel="sitemap" type="application/xml" title="Sitemap" href="{{ n4a_sitemap_url|e }}">
 {% endblock %}
 {% block body %}

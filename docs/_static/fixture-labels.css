@@ -5,7 +5,7 @@
 .n4c-fx-inline { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
 .n4c-compare .n4c-fixture-row b.n4c-fx-title, .n4c-fx-title { font: 700 13px var(--c-sans, system-ui); overflow-wrap: anywhere; }
 .n4c-fx-info { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 1px solid #cbd5e1; border-radius: 50%; background: var(--c-surface, #fff); color: var(--c-primary-deep, #0f766e); font: italic 700 12px/1 Georgia, serif; cursor: pointer; }
-.n4c-fx-info:hover, .n4c-fx-info[aria-expanded="true"] { border-color: var(--c-primary-deep, #0f766e); background: #e6f5f2; }
+.n4c-fx-info:hover, .n4c-fx-info[aria-expanded="true"] { border-color: var(--c-primary-deep, #0f766e); background: var(--methods-active); }
 .n4c-fx-info:focus-visible { outline: 2px solid var(--c-primary-deep, #0f766e); outline-offset: 2px; }
 @media (pointer: coarse) { .n4c-fx-info { width: 32px; height: 32px; } }
 

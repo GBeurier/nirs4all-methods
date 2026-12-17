@@ -332,6 +332,93 @@ TOP_BAR_PAGES = ("", "validation.html", "divergence-register.html", "benchmarks/
                  "methods/pp_snv.html", "method-results.html?method=preprocessing.scatter.snv", "developer.html")
 
 
+def test_theme_follows_system_and_survives_navigation(published):
+    """The comparison UI and Furo must display the same theme, including article text."""
+    from playwright.sync_api import expect, sync_playwright
+
+    def check_contrast(text, surface, dark):
+        # Resolve translucent nirs4all-ui foregrounds against their actual opaque surface.
+        colors = text.evaluate(
+            """(node, selector) => [getComputedStyle(node).color,
+                getComputedStyle(node.closest(selector)).backgroundColor]""", surface
+        )
+        foreground, background = ([float(n) for n in re.findall(r"[0-9.]+", color)] for color in colors)
+        alpha = foreground[3] if len(foreground) == 4 else 1
+
+        def luminance(rgb):
+            channels = (value / 255 for value in rgb)
+            linear = (v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in channels)
+            return sum(weight * value for weight, value in zip((.2126, .7152, .0722), linear, strict=True))
+
+        ink = luminance([fg * alpha + bg * (1 - alpha) for fg, bg in zip(foreground[:3], background, strict=True)])
+        paper = luminance(background)
+        assert (ink > paper) == dark, colors
+        assert (max(ink, paper) + .05) / (min(ink, paper) + .05) >= 4.5, colors
+
+    with sync_playwright() as runtime:
+        browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
+        page = browser.new_page(color_scheme="dark", viewport={"width": 390, "height": 844})
+        try:
+            page.goto(f"{published}/about.html")
+            root = page.locator("html")
+            expect(root).to_have_attribute("data-theme", "dark")
+            article = page.locator("article p").first
+            check_contrast(article, ".site-furo", True)
+            page.emulate_media(color_scheme="light")
+            expect(root).to_have_attribute("data-theme", "light")
+            check_contrast(article, ".site-furo", False)
+            page.get_by_role("button", name="Dark mode", exact=True).press("Enter")
+            for path in ("", "validation.html", "method-results.html?method=preprocessing.scatter.snv", "methods/aom_pls.html"):
+                assert page.goto(f"{published}/{path}").ok
+                expect(root).to_have_attribute("data-theme", "dark")
+                expect(page.get_by_role("button", name="Dark mode", exact=True)).to_have_attribute("aria-pressed", "true")
+                if path.startswith("method-results"):
+                    check_contrast(page.locator(".n4-run-overview h2").first, ".n4-replay-heading", True)
+            check_contrast(article, ".site-furo", True)
+            page.get_by_role("button", name="Use system theme").click()
+            expect(root).to_have_attribute("data-theme", "light")
+            page.get_by_role("button", name="Light mode", exact=True).click()
+            page.emulate_media(color_scheme="dark")
+            page.reload()
+            expect(root).to_have_attribute("data-theme", "light")
+            check_contrast(article, ".site-furo", False)
+        finally:
+            browser.close()
+
+
+def test_adaptive_methods_are_grouped_by_use(published):
+    """Cards, matrix rows and result links share the same family without duplicating methods."""
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as runtime:
+        browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
+        page = browser.new_page()
+        try:
+            for path, key in (("", "algo"), ("matrix.html", "algo"), ("validation.html", "method")):
+                page.goto(f"{published}/{path}")
+                rows = page.locator(f'[data-{key}^="aom_pop."][data-family]')
+                families = rows.evaluate_all(
+                    "(rows, key) => rows.map(row => [row.dataset[key], row.dataset.family])", key
+                )
+                assert len(families) == len(dict(families))
+                for method, family in families:
+                    if method == "aom_pop.aom_preprocessing":
+                        assert family == "preprocessing"
+                    elif method in {"aom_pop.aom_chain_scores", "aom_pop.linear_ridge_grid", "aom_pop.linear_stack_compress"}:
+                        assert family == "utilities"
+                    else:
+                        assert family == "models"
+                assert {"aom_pop.aom_preprocessing", "aom_pop.aom_pls", "aom_pop.pop_pls", "aom_pop.aom_chain_scores"} <= dict(families).keys()
+            page.goto(f"{published}/method-results.html?method=aom_pop.pop_pls")
+            expect(page.locator("#method-result-family")).to_have_attribute("href", re.compile(r"family=models$"))
+            page.goto(f"{published}/methods/index.html")
+            expect(page.locator('#models a[href="aom_pls.html"]')).to_have_count(1)
+            expect(page.locator('#signal a[href="aom_preprocess.html"]')).to_have_count(1)
+            expect(page.locator('#validation a[href="aom_pop_aom_chain_scores.html"]')).to_have_count(1)
+        finally:
+            browser.close()
+
+
 def test_top_bar_is_identical_on_every_page(published):
     """Same markup, boxes and styles of the top bar on every kind of page; only the current section differs."""
     from playwright.sync_api import sync_playwright

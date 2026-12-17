@@ -6,10 +6,10 @@
   <title>{% block title %}{{ project }}{% endblock %}</title>
   <link rel="canonical" href="{{ n4a_canonical_url }}">
   <link rel="icon" href="{{ pathto('_static/brand/favicon.ico', 1) }}">
-  <link rel="stylesheet" href="{{ pathto('_static/site-header.css', 1) }}">
-  <link rel="stylesheet" href="{{ pathto('_static/site.css', 1) }}">
+  <link rel="stylesheet" href="{{ pathto('_static/site.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">
   <script src="{{ pathto('_static/site.js', 1) }}" defer></script>
   {% block head %}{% endblock %}
+{% if not inline %}{% include 'site_theme.html' %}{% endif %}
 </head>
 <body class="site-standalone">
   <a class="site-skip" href="#site-content">Skip to content</a>

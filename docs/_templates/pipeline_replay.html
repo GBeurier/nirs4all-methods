@@ -4,7 +4,8 @@
 <title>Comparison results · nirs4all Methods</title>
 <link rel="stylesheet" href="{{ pathto('_static/comparison-ui/browser.css', 1) }}">
 <link rel="stylesheet" href="{{ pathto('_static/comparison.css', 1) }}">
-{% if not inline %}<link rel="stylesheet" href="{{ pathto('_static/site.css', 1) }}">{% endif %}
+{% if not inline %}<link rel="stylesheet" href="{{ pathto('_static/site.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">{% endif %}
+{% if not inline %}{% include 'site_theme.html' %}{% endif %}
 </head><body>
 {% set nav_active = 'replay' %}{% include 'site_header.html' %}
 <main class="shell" id="pipeline-replay" data-root="{{ pathto('_static/pipeline-preview', 1) }}/" data-pipeline-available="{{ 'true' if pipeline_preview else 'false' }}">

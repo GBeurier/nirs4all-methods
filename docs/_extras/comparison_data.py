@@ -153,6 +153,19 @@ def build_comparison(docs: Path, snapshot: dict) -> dict:
             "scenarioCount": len(snapshot["rows"]), "methods": ordered}
 
 
+def _display_family(method: dict) -> str:
+    """Group adaptive operators by use without changing catalog IDs or validation categories."""
+    if method["category"] != "aom_pop":
+        return method["category"]
+    if method["method_id"] == "aom_pop.linear_ridge_stack":
+        # The nested-CV stack fits a predictor outside the estimator registry.
+        return "models"
+    estimator = method["estimator"]
+    if estimator["kind"] == "procedure":
+        return "utilities"
+    return {"[transformer]": "preprocessing", "[regressor]": "models"}[estimator["roles"]]
+
+
 def comparison_index(docs: Path) -> list[dict]:
     """Include generated stubs and use authored titles where available."""
     from build_methods import parse_methods_catalog
@@ -164,8 +177,10 @@ def comparison_index(docs: Path) -> list[dict]:
     declarations = docs.parent / "catalog" / "methods"
     if not declarations.is_dir():
         return entries
+    families = {}
     for method in parse_methods_catalog(declarations):
         identifier = method["method_id"]
+        families[identifier] = _display_family(method)
         if identifier in indexed:
             continue
         page = identifier.replace(".", "_")
@@ -183,6 +198,7 @@ def comparison_index(docs: Path) -> list[dict]:
         entries.append({"id": identifier, "family": method["category"], "page": page, "name": name,
                         "seedParameters": [param["name"] for param in params if param["name"] in seed_names]})
     for entry in entries:
+        entry["family"] = families[entry["id"]]
         if title := article(entry["id"]).get("title"):
             entry["name"] = title
     return entries

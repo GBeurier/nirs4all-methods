@@ -1,0 +1,41 @@
+{# Resolve the shared UI palette before paint. Furo reads the same preference on body. #}
+<script>
+(() => {
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  const root = document.documentElement;
+  let mode = 'auto';
+
+  function apply(value) {
+    mode = value === 'light' || value === 'dark' ? value : 'auto';
+    root.dataset.theme = mode === 'auto' ? (system.matches ? 'dark' : 'light') : mode;
+    if (document.body) document.body.dataset.theme = mode;
+    for (const button of document.querySelectorAll('.methods-theme button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+    }
+  }
+
+  function restore() {
+    try { apply(localStorage.getItem('theme')); }
+    catch { apply(mode); }
+  }
+
+  restore();
+  system.addEventListener('change', () => apply(mode));
+  window.addEventListener('storage', event => {
+    if (event.key === 'theme' || event.key === null) restore();
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) restore(); });
+  document.addEventListener('DOMContentLoaded', () => {
+    apply(mode);
+    for (const button of document.querySelectorAll('.methods-theme button')) {
+      button.addEventListener('click', () => {
+        apply(button.dataset.mode);
+        try { localStorage.setItem('theme', mode); }
+        catch { /* The controls still work when storage is disabled. */ }
+      });
+    }
+  });
+})();
+</script>
+<link rel="stylesheet" href="{{ pathto('_static/comparison-ui/nirs4all-default.css', 1) }}">
+<link rel="stylesheet" href="{{ pathto('_static/site-header.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">

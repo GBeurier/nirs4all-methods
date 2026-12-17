@@ -131,15 +131,15 @@ LANGUAGE_ICONS = {
     "rust": "rust",
     "matlab": "matlab",
 }
+# Display order shared by the catalogue, matrix and reference filters.
 FAMILY_LABELS = {
-    "aom_pop": "AOM and POP",
-    "augmentation": "Augmentation",
-    "diagnostics": "Diagnostics",
-    "filters": "Filters",
     "models": "Models",
     "preprocessing": "Preprocessing",
     "selection": "Variable selection",
+    "filters": "Filters",
+    "augmentation": "Augmentation",
     "splitters": "Splitters",
+    "diagnostics": "Diagnostics",
     "utilities": "Utilities",
 }
 # The shared nirs4all-ui category accent rotation.
@@ -1637,11 +1637,12 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
             # Display names for independent implementations; the rows keep the recorded identities.
             "labels": labels,
         }
-    families = sorted({card["family"] for card in catalog}, key=lambda name: (name == "aom_pop", name))
+    families = ordered_families({card["family"] for card in catalog})
     accents = {name: FAMILY_ACCENTS[index % len(FAMILY_ACCENTS)] for index, name in enumerate(families)}
     for card in catalog:
         card["accent"] = accents[card["family"]]
-    catalog.sort(key=lambda card: (card["family"] == "aom_pop", card["family"], card["name"].lower(), card["id"]))
+    order = {family: position for position, family in enumerate(families)}
+    catalog.sort(key=lambda card: (order[card["family"]], card["name"].casefold(), card["id"]))
     return catalog, details
 
 
@@ -1777,6 +1778,11 @@ def campaign_summary(card, prefix="../"):
         + (f'<ul class="n4c-doc-notes">{notes}</ul>' if notes else "")
         + f'<p><a href="{details}">Run details</a> · <a href="{matrix}">Matrix row</a></p></div></details>'
     )
+
+
+def ordered_families(families: set[str]) -> list[str]:
+    """Keep archived categories after the current families."""
+    return [key for key in FAMILY_LABELS if key in families] + sorted(families - FAMILY_LABELS.keys())
 
 
 def catalog_families(catalog):

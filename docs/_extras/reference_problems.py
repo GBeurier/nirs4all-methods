@@ -14,7 +14,12 @@ import math
 import re
 from collections import defaultdict
 
-from anchored_campaign import FAMILY_ACCENTS, FAMILY_LABELS, LANGUAGE_ICONS
+from anchored_campaign import (
+    FAMILY_ACCENTS,
+    FAMILY_LABELS,
+    LANGUAGE_ICONS,
+    ordered_families,
+)
 
 RISK_ORDER = {"high": 3, "medium": 2, "low": 1}
 LANGUAGES = (("r", "R"), ("python", "Python"), ("matlab", "MATLAB / Octave"), ("javascript", "JavaScript"),
@@ -85,8 +90,8 @@ def _presets(method: dict, package: str) -> list[dict]:
 
 
 def _card(method_id: str, refs: list[dict], index: dict, accents: dict, statuses: dict, suffix: str = "") -> dict:
-    family = method_id.split(".")[0]
     method = index.get(method_id)
+    family = (method or {}).get("family", method_id.split(".")[0])
     differences = [ref["deviation"] for ref in refs if ref.get("deviation") is not None]
     return {
         "id": method_id + suffix,
@@ -107,8 +112,7 @@ def problem_page(entries: list[dict], index: dict, methods: dict, engine: dict,
     """Scientific problems, documented package choices and information sections."""
     statuses = statuses or {}
     register = {entry["id"]: entry for entry in entries}
-    families = sorted({identifier.split(".")[0] for identifier in methods},
-                      key=lambda name: (name == "aom_pop", name))
+    families = ordered_families({index.get(key, {}).get("family", key.split(".")[0]) for key in methods})
     accents = {name: FAMILY_ACCENTS[number % len(FAMILY_ACCENTS)] for number, name in enumerate(families)}
     cells = defaultdict(list)
     for cell in engine["discrepancies"]:

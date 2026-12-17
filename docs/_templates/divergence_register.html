@@ -3,8 +3,7 @@
 {% block title %}Reference problems · nirs4all Methods{% endblock %}
 {% block head %}
   <link rel="stylesheet" href="{{ pathto('_static/comparison-ui/browser.css', 1) }}">
-  <link rel="stylesheet" href="{{ pathto('_static/comparison-ui/nirs4all-default.css', 1) }}">
-  <link rel="stylesheet" href="{{ pathto('_static/campaign.css', 1) }}">
+  <link rel="stylesheet" href="{{ pathto('_static/campaign.css', 1) }}{% if anchored_cache_key %}?v={{ anchored_cache_key }}{% endif %}">
   <script src="{{ pathto('_static/campaign-ui.js', 1) }}" defer></script>
   <script src="{{ pathto('_static/reference-problems.js', 1) }}" defer></script>
 {% endblock %}

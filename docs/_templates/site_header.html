@@ -2,6 +2,19 @@
   <div class="methods-header-inner">
     <a class="methods-brand" href="{{ pathto('index') }}"><img src="{{ pathto('_static/brand/horizontal.svg', 1) }}" alt="nirs4all Methods" width="186" height="42"></a>
     {% include 'comparison_nav.html' %}
-    <a class="methods-ecosystem" href="https://nirs4all.org/">nirs4all.org <span aria-hidden="true">↗</span></a>
+    <div class="methods-actions">
+      <div class="methods-theme" role="group" aria-label="Color theme">
+        <button type="button" data-mode="light" title="Light mode" aria-label="Light mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        </button>
+        <button type="button" data-mode="auto" title="Use system theme" aria-label="Use system theme">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>
+        </button>
+        <button type="button" data-mode="dark" title="Dark mode" aria-label="Dark mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
+        </button>
+      </div>
+      <a class="methods-ecosystem" title="nirs4all.org" href="https://nirs4all.org/">nirs4all.org <span aria-hidden="true">↗</span></a>
+    </div>
   </div>
 </header>

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from build_methods import parse_methods_catalog
 from chemometrics_site import TASKS, analytical_task
+from comparison_data import comparison_index
 from method_page_layout import layout_method
 from validation_panels import reference_results, validation_panel
 
@@ -12,8 +13,10 @@ CATALOG = DOCS.parent / "catalog" / "methods"
 
 
 def test_catalogue_families_use_analytical_tasks():
+    families = {entry["id"]: entry["family"] for entry in comparison_index(DOCS)}
     groups = {
-        analytical_task(method["family"]) for method in parse_methods_catalog(CATALOG)
+        analytical_task(method["family"], families[method["method_id"]])
+        for method in parse_methods_catalog(CATALOG)
     }
     assert groups == {task for task, *_ in TASKS}
     assert analytical_task("models.transfer") == "transfer"

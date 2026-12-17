@@ -1,11 +1,34 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
+/* Bridge the shared nirs4all-ui palette to both the articles and comparison views. */
+:root {
+  --methods-active: #e9f6f3;
+  --methods-header: rgb(255 255 255 / 94%);
+}
+:root[data-theme="dark"] {
+  --methods-active: #123d45;
+  --methods-header: rgb(13 26 44 / 96%);
+  --paper: var(--n4-color-bg);
+  --paper-2: var(--n4-color-bg-alt);
+  --surface: var(--n4-color-surface);
+  --bg-alt: var(--n4-color-bg-alt);
+  --text: var(--n4-color-text);
+  --text-2: var(--n4-color-muted);
+  --text-3: #a4b7cf;
+  --teal: var(--n4-color-primary);
+  --teal-d: var(--n4-color-primary-hover);
+  --border: #354961;
+  --border-warm: var(--border);
+  --shadow: var(--n4-shadow);
+}
+:root[data-theme="dark"] .methods-brand img { content: url("brand/horizontal-dark.svg"); }
+
 /* Top bar shared by every page of the site, standalone or Sphinx-generated.
  * Sizes are in pixels and every inherited property is set here, so page styles
  * (root font size, link colours, line height) cannot change it between pages. */
 .methods-header {
-  position: sticky; top: 0; z-index: 80; display: block; box-sizing: border-box; height: 59px; margin: 0; padding: 0; color: #0f172a;
-  background: rgb(255 255 255 / 94%); border: 0; border-bottom: 1px solid #e2e8f0; backdrop-filter: blur(14px);
+  position: sticky; top: 0; z-index: 80; display: block; box-sizing: border-box; height: 59px; margin: 0; padding: 0; color: var(--n4-color-text);
+  background: var(--methods-header); border: 0; border-bottom: 1px solid var(--n4-color-border); backdrop-filter: blur(14px);
   font: 600 13.5px/18px Inter, system-ui, sans-serif; letter-spacing: normal; text-transform: none;
 }
 .methods-header *, .methods-header *::before, .methods-header *::after { box-sizing: border-box; }
@@ -17,16 +40,33 @@
 .methods-header .methods-brand img { display: block; width: auto; max-width: 185px; height: 38px; margin: 0; }
 .methods-header .methods-nav { display: flex; flex-wrap: nowrap; gap: 3px; justify-content: center; margin: 0; padding: 0; }
 .methods-header .methods-nav a, .methods-header a.methods-ecosystem {
-  display: inline-block; margin: 0; padding: 10px 10px; border-radius: 8px; color: #475569;
+  display: inline-block; margin: 0; padding: 10px 10px; border-radius: 8px; color: var(--n4-color-muted);
   font: 600 13.5px/18px Inter, system-ui, sans-serif; text-decoration: none; white-space: nowrap;
 }
-.methods-header .methods-nav a:hover, .methods-header .methods-nav a[aria-current] { background: #e9f6f3; color: #0f766e; }
-.methods-header a.methods-ecosystem { border: 1px solid #e2e8f0; color: #0f172a; padding: 9px 10px; }
-.methods-header a.methods-ecosystem:hover { border-color: #0d9488; color: #0f766e; }
-.methods-header a:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
-@media (max-width: 840px) {
+.methods-header .methods-nav a:hover, .methods-header .methods-nav a[aria-current] { background: var(--methods-active); color: var(--n4-color-primary-hover); }
+.methods-header a.methods-ecosystem { border: 1px solid var(--n4-color-border); color: var(--n4-color-text); padding: 9px 10px; }
+.methods-header a.methods-ecosystem:hover { border-color: var(--n4-color-primary); color: var(--n4-color-primary-hover); }
+.methods-header :is(a, button):focus-visible { outline: 2px solid var(--n4-color-primary-hover); outline-offset: 2px; }
+.methods-actions, .methods-theme { display: flex; align-items: center; gap: 10px; }
+.methods-theme { gap: 2px; padding: 2px; border: 1px solid var(--n4-color-border); border-radius: 10px; }
+.methods-theme button {
+  display: grid; place-items: center; width: 32px; height: 32px; margin: 0; padding: 0;
+  color: var(--n4-color-muted); background: transparent; border: 0; border-radius: 7px; cursor: pointer;
+}
+.methods-theme button:hover { color: var(--n4-color-primary-hover); }
+.methods-theme button[aria-pressed="true"] { color: var(--n4-color-primary-hover); background: var(--methods-active); }
+.methods-theme svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+@media (max-width: 1080px) {
   .methods-header { position: relative; height: auto; }
   .methods-header-inner { flex-wrap: wrap; gap: 3px 10px; height: auto; padding: 9px 16px; }
   .methods-header .methods-nav { order: 3; width: 100%; flex-wrap: wrap; justify-content: flex-start; }
   .methods-header .methods-brand img { height: 32px; }
+}
+@media (max-width: 520px) {
+  .methods-header-inner { gap: 6px; padding-inline: 10px; }
+  .methods-header .methods-brand img { max-width: 38vw; height: auto; }
+  .methods-actions { gap: 6px; }
+  .methods-header .methods-nav a { font-size: 12px; padding: 7px 6px; }
+  .methods-header a.methods-ecosystem { font-size: 0; padding: 9px; }
+  .methods-header a.methods-ecosystem span { font-size: 16px; }
 }

@@ -871,7 +871,7 @@ def configure_comparison(app, docs):
         assets = digest.copy()
         for name in ("anchored-catalog.js", "campaign.css", "campaign-ui.js", "comparison.css",
                      "fixture-labels.css", "fixture-labels.js", "method-matrix.js", "method-results.js",
-                     "validation-matrix.js"):
+                     "site-header.css", "site.css", "validation-matrix.css", "validation-matrix.js"):
             assets.update((docs / "_static" / name).read_bytes())
         browser_bundle = package / "dist/browser/nirs4all-ui-browser.iife.js"
         if browser_bundle.is_file():
