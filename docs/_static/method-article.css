@@ -128,3 +128,10 @@
 .site-method .method-detail :is(pre, .highlight) { max-width: 100%; overflow-x: auto; }
 .site-method .method-detail p code { white-space: normal; }
 .site-method section:target > h2 { background: var(--methods-active); }
+
+.site-method #references-and-implementations .method-detail ul {
+  padding-left: 1.25rem;
+  line-height: 1.6;
+}
+.site-method #references-and-implementations .method-detail li + li { margin-top: .9rem; }
+.site-method #references-and-implementations .method-detail li::marker { color: var(--teal-d); }

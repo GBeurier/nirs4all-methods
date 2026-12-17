@@ -373,7 +373,7 @@ def test_theme_follows_system_and_survives_navigation(published):
                 expect(root).to_have_attribute("data-theme", "dark")
                 expect(page.get_by_role("button", name="Dark mode", exact=True)).to_have_attribute("aria-pressed", "true")
                 if path.startswith("method-results"):
-                    check_contrast(page.locator(".n4-run-overview h2").first, ".n4-replay-heading", True)
+                    check_contrast(page.locator(".n4-mrc-head h3").first, ".n4-mrc", True)
             check_contrast(article, ".site-furo", True)
             page.get_by_role("button", name="Use system theme").click()
             expect(root).to_have_attribute("data-theme", "light")
@@ -424,13 +424,97 @@ def test_method_article_language_tabs_and_validation(published):
             if page.locator(".method-explorer").count():
                 page.locator(".method-explorer").scroll_into_view_if_needed()
                 frame = page.frame_locator(".method-explorer")
-                expect(frame.locator(".n4-run-overview").first).to_be_visible()
+                expect(frame.locator(".n4-mrc")).to_be_visible()
                 expect(frame.locator("table").first).to_be_attached()
                 expect(frame.locator("html")).to_have_attribute("data-theme", "dark")
                 assert not page.locator(".comparison-plot").count()
             page.goto(f"{published}/methods/models_ensembles_moment_stack.html#code-examples")
             expect(examples.get_by_role("tab")).to_have_count(1)
             expect(page.locator("#panel-python")).to_be_visible()
+        finally:
+            browser.close()
+
+
+def test_article_expands_with_run_filters_and_chart(published):
+    """The article should be the only scroll surface for filters and plots."""
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as runtime:
+        browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
+        page = browser.new_page(viewport={"width": 1280, "height": 850})
+        try:
+            page.goto(f"{published}/methods/pp_snv.html#validation")
+            expect(page.locator("#developer-details details.method-detail").first).to_have_js_property("open", True)
+            expect(page.locator("#developer-details details.method-detail:not([open])")).to_have_count(0)
+            iframe = page.locator(".method-explorer")
+            if not iframe.count():
+                pytest.skip("This snapshot does not contain the reference run explorer")
+            iframe.scroll_into_view_if_needed()
+            frame = page.frame_locator(".method-explorer")
+            chart = frame.locator(".n4-mrc")
+            expect(chart).to_be_visible()
+
+            def check_size():
+                page.wait_for_function("""() => {
+                    const frame = document.querySelector('.method-explorer');
+                    const doc = frame.contentDocument;
+                    const panels = ['html', '.n4c-detail-filters', '.n4-mrc', '.n4-mrc-plot'];
+                    return Math.abs(frame.clientHeight - doc.body.getBoundingClientRect().height) <= 1
+                      && panels.every(selector => {
+                          const panel = doc.querySelector(selector);
+                          return panel.scrollWidth <= panel.clientWidth + 1
+                            && panel.scrollHeight <= panel.clientHeight + 1;
+                      });
+                }""")
+
+            check_size()
+            initial = iframe.evaluate("e => e.clientHeight")
+            fixtures = frame.locator(".n4c-fixture-filter summary")
+            fixtures.click()
+            expect(frame.locator("#method-result-fixture")).to_be_visible()
+            check_size()
+            assert iframe.evaluate("e => e.clientHeight") > initial
+            fixtures.click()
+            check_size()
+            chart.get_by_role("button", name="Expand every group").click()
+            check_size()
+            assert iframe.evaluate("e => e.clientHeight") > initial
+            chart.get_by_role("button", name="Collapse groups").click()
+            check_size()
+            page.set_viewport_size({"width": 390, "height": 844})
+            check_size()
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            first = chart.locator('.n4-mrc-mark[tabindex="0"]').first
+            first.press("Enter")
+            expect(frame.locator("tr.is-selected").first).to_be_attached()
+            expect(first).to_have_attribute("aria-pressed", "true")
+        finally:
+            browser.close()
+
+
+def test_run_chart_keeps_reference_flags(published):
+    """Reference variants and faulty implementations are flags on passing checks."""
+    from playwright.sync_api import expect, sync_playwright
+
+    with sync_playwright() as runtime:
+        browser = runtime.chromium.launch(executable_path=os.getenv("N4M_TEST_CHROMIUM"))
+        page = browser.new_page()
+        try:
+            for method, flag in (
+                ("diagnostics.approximate_press", "faulty reference"),
+                ("diagnostics.pls_diagnostics", "reference variant"),
+            ):
+                page.goto(f"{published}/method-results.html?method={method}")
+                chart = page.locator(".n4-mrc")
+                expect(chart).to_be_visible()
+                reference = chart.locator('.n4-mrc-row.is-reference .n4-mrc-mark.is-pass')
+                assert reference.count()
+                for mark in reference.all():
+                    mark.focus()
+                    if flag in chart.locator('[role="tooltip"]').inner_text():
+                        break
+                else:
+                    pytest.fail(f"{method} is missing the {flag} explanation")
         finally:
             browser.close()
 

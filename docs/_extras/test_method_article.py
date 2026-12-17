@@ -6,7 +6,7 @@ from pathlib import Path
 from build_methods import parse_methods_catalog
 from comparison_data import comparison_index
 from method_article import article, parameter_table, quality_issues
-from method_page_layout import layout_method
+from method_page_layout import _paper_list, _sections, layout_method
 from method_references import SCOPE, comparison_table
 
 DOCS = Path(__file__).resolve().parents[1]
@@ -50,6 +50,11 @@ def audit_articles() -> dict[str, list[str]]:
         ):
             if f"\n## {heading}\n" not in page:
                 findings.append(f"page missing {heading}")
+        if "Papers and background\n:class-container: method-detail\n\n- " not in page:
+            findings.append("references missing list formatting")
+        details = page.partition("## Developer details")[2]
+        if details.count("::::{dropdown}") != details.count(":open:"):
+            findings.append("closed developer section")
         if "no current source-verified entry point" in source:
             findings.append("a generated binding was overlooked")
         if page.count('role="tabpanel"') != (
@@ -180,3 +185,17 @@ def test_reference_scope_summaries_match_published_records():
                 assert SCOPE[key] in table
                 covered.add(key)
     assert covered == set(SCOPE)
+
+
+def test_bibliography_preserves_authors_and_doi_punctuation():
+    source = (DOCS / "methods/models_pls_pls_regression.md").read_text(encoding="utf-8")
+    citations = _paper_list(_sections(source)["Bibliographic source"])
+    assert "- Wold, Sjöström & Eriksson (2001)" in citations
+    assert "- Geladi & Kowalski (1986)" in citations
+    assert "- Rännar, Lindgren, Geladi & Wold (1994)" in citations
+    assert "https://doi.org/10.1016/S0169-7439(01)00155-1" in citations
+    assert _paper_list("A. Author (2001). Title.\n\nB. Author (2021). Title.") == (
+        "- A. Author (2001). Title.\n- B. Author (2021). Title."
+    )
+    already_listed = "- Author (2001). [DOI](https://doi.org/10.1002/abc;2-S)"
+    assert _paper_list(already_listed) == already_listed

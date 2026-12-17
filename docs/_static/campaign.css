@@ -406,8 +406,37 @@ a[data-catalog-score]:hover { border-color: var(--c-primary-deep); background: v
 #sdk-coverage .n4-validation-scroll { margin-top: 8px; max-height: 24rem; }
 #sdk-coverage table { width: 100%; }
 #sdk-coverage th { text-align: left; }
-.n4c-embedded-results .n4c-detail-filters { max-height: 24vh; overflow-y: auto; }
-.n4c-embedded-results .n4c-detail-filters:focus-within { max-height: 42vh; }
+/* Let the containing article grow and shrink with the filters and plot.
+   The long ledger has its own fixed cap, independent of the frame height. */
+.n4c-embedded-results { display: flow-root; }
+.n4c-embedded-results .shell { padding: 0 12px; }
+.n4c-embedded-results .n4c-table-scroll { max-height: 34rem; }
+.n4c-embedded-results .n4c-compare { min-width: 40rem; }
+.n4c-embedded-results .n4c-detail-filters { gap: 8px; padding: 10px; }
+.n4c-embedded-results .n4c-type-filter { width: 100%; gap: 5px; }
+.n4c-embedded-results #method-result-runs { margin-top: 12px; }
+.n4c-embedded-results .n4c-toggle { max-width: 100%; }
+.n4c-embedded-results .n4c-type-chip { flex-wrap: wrap; }
+@media (max-width: 420px) {
+  .n4c-embedded-results .shell { padding-inline: 0; }
+  .n4c-embedded-results .n4c-detail-filters { padding: 6px; }
+  .n4c-embedded-results .n4-mrc { padding-inline: 2px; }
+}
+
+/* The campaign records differences only. Use the single-measurement layout. */
+.method-result-chart .n4-mrc { max-width: 780px; margin-inline: auto; }
+.n4-mrc-caption, .n4-mrc-label { overflow-wrap: anywhere; }
+:root[data-theme="dark"] .n4-mrc { --n4-mrc-measured: #acbed7; }
+:root[data-theme="dark"] .n4-mrc :is(.n4-mrc-actions button, .n4-mrc-tip, .n4-mrc-tag) {
+  background: var(--c-surface); color: var(--c-text); border-color: var(--c-border);
+}
+:root[data-theme="dark"] .n4-mrc :is(.n4-mrc-row, .n4-mrc-laneline, .n4-mrc-group) { border-color: var(--c-border); }
+:root[data-theme="dark"] .n4-mrc-grid { stroke: var(--c-border); }
+:root[data-theme="dark"] .n4-mrc :is(.n4-mrc-mode.is-sdk, .n4-mrc-baseline) { color: var(--c-primary-deep); }
+:root[data-theme="dark"] .n4-mrc .n4-mrc-mark svg text { fill: var(--c-surface); }
+:root[data-theme="dark"] .n4-mrc .n4-mrc-mark.is-measured svg text { fill: #334155; }
+:root[data-theme="dark"] .n4-mrc-label img { background: #f8fafc; border-radius: 3px; }
+
 
 /* Reference problems: catalogue-style cards per method, one row per reference. */
 .rp-page { padding-bottom: 48px; }

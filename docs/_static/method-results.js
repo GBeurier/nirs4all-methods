@@ -18,6 +18,13 @@
     const fromCatalogue = query.get("view") === "catalogue" && root.dataset.catalogueRoot;
     const embedded = query.get("embedded") === "1" && window.parent !== window;
     document.body.classList.toggle("n4c-embedded-results", Boolean(embedded));
+    // Keep a single page scrollbar as filters, build groups and details change.
+    const host = embedded && window.frameElement;
+    if (host) {
+        new ResizeObserver(([entry]) => {
+            host.style.height = Math.ceil(entry.contentRect.height) + "px";
+        }).observe(document.body);
+    }
     const method = query.get("method");
     // Native library: n4m's compiled core compared directly with the package's output.
     // In-language: n4m runs in the package's own language, in the same environment as the reference.
@@ -202,7 +209,6 @@
         baseline.value = query.get("baseline") || "";
         let picked = new Set((query.get("run") || "").split(",").filter(Boolean));
         let chartProps;
-        const advancedChart = Boolean(window.Nirs4allUIBrowser?.mountMethodRunChart);
 
         function remember() {
             const url = new URL(location.href);
@@ -246,8 +252,12 @@
             const alternate = baselines.get(baseline.value);
             const plot = baseline.value === "reference" ? referenceChart(scope)
                 : alternate ? referenceChart(scope, alternate) : anchorChart(selected, others);
-            const parts = [`${selected.length} of ${rows.length} comparisons`];
-            if (unpaired.length) parts.push(`${others.length} of ${unpaired.length} other executed runs`);
+            const parts = [rows.length ? `${selected.length} of ${rows.length} comparisons`
+                : "No paired measurements to plot. See the table for individual runs."];
+            if (unpaired.length) {
+                const label = rows.length ? "other executed runs" : unpaired.length === 1 ? "run" : "runs";
+                parts.push(`${others.length} of ${unpaired.length} ${label}`);
+            }
             if (plot.covered) parts.push(`${plot.covered.size} linked to the selected baseline`);
             status.textContent = parts.join(" · ");
             renderRuns(selected, others, plot.covered);
@@ -303,7 +313,7 @@
         function select(ids, fromChart) {
             picked = new Set(ids);
             applySelection();
-            if (chart && chartProps) chart.update({ ...chartProps, selected: advancedChart ? [...picked] : [...picked][0] });
+            if (chart && chartProps) chart.update({ ...chartProps, selected: [...picked] });
             if (fromChart) reveal(false);
             remember();
         }
@@ -338,7 +348,7 @@
         }
         function renderChart(props) {
             const view = runSection.querySelector(".method-result-chart");
-            if (props.marks.length && advancedChart) {
+            if (props.marks.length) {
                 chartProps = {
                     ...props.chart,
                     marks: props.chart.marks.map(mark => ({ ...mark, fixtureLabel: fixtureName(mark.fixture) })),
@@ -347,21 +357,6 @@
                 const next = { ...chartProps, selected: [...picked] };
                 if (chart) chart.update(next);
                 else chart = Nirs4allUIBrowser.mountMethodRunChart(view, next);
-            } else if (props.marks.length && window.Nirs4allUIBrowser?.mountPipelineRunOverview) {
-                const series = new Map(props.chart.series.map(item => [item.id, item]));
-                const runs = props.marks.map(mark => {
-                    const item = series.get(mark.series);
-                    return {
-                        archive: mark.id, scenario: mark.fixture, dataset: fixtureName(mark.fixture),
-                        implementation: [MODES[mark.mode], item.label].join(" · "), implementationId: item.id,
-                        role: item.role, comparison: props.chart.baselineLabel,
-                        difference: mark.value, metric: props.chart.differenceLabel, outcome: mark.outcome,
-                    };
-                });
-                chartProps = { runs, mode: "campaign", chartOnly: true, onSelect: run => select([run.archive], true) };
-                const next = { ...chartProps, selected: [...picked][0] };
-                if (chart) chart.update(next);
-                else chart = Nirs4allUIBrowser.mountPipelineRunOverview(view, next);
             } else if (chart) {
                 chart.unmount();
                 chart = undefined;
@@ -405,7 +400,20 @@
             return [...first, ...[...found.values()].sort(seriesOrder).map(entry => entry.series)];
         }
         function chartModes(items) {
-            return Object.entries(MODES).filter(([key]) => items.some(item => item.mode === key)).map(([id, label]) => ({ id, label }));
+            const lanes = { cli: "Native", sdk: "SDK" };
+            return Object.entries(lanes).filter(([key]) => items.some(item => item.mode === key))
+                .map(([id, label]) => ({ id, label }));
+        }
+        function chartVerdict(row) {
+            // Use the table's verdict policy and retain the reference flag on the point.
+            if (["secondary", "unqualified"].includes(row.relation) && row.validation?.rule !== "output-contract") {
+                return { outcome: "measured", detail: EQUIVALENCE[row.equivalence] || "No verdict" };
+            }
+            if (row.status === "deviates" || row.status === "faulty") {
+                return { outcome: "pass", detail: VERDICTS[row.status][1] };
+            }
+            if (["pass", "warning", "fail"].includes(row.status)) return { outcome: row.status };
+            return { outcome: "measured", detail: VERDICTS[row.status]?.[1] };
         }
         function commonMetric(items) {
             if (metric.value) return metric.value;
@@ -427,17 +435,19 @@
             for (const row of items) {
                 if (row.metric !== shownMetric || !Number.isFinite(row.delta)) continue;
                 marks.push({ id: row.id, series: chartSeries(row).id, mode: row.mode, fixture: row.fixture, panel: "difference",
-                    value: row.delta, outcome: VERDICTS[row.status] ? row.status : "measured" });
+                    value: row.delta, ...chartVerdict(row) });
             }
             const series = collectSeries(items, [{ id: "anchor", label: anchorLabel, iconSrc: `${assets}method-languages/cplusplus.svg`,
                 role: "anchor", roleLabel: TYPES.anchor, baseline: true }]);
             const differences = marks.length;
+            const modes = chartModes(items);
             const context = [
                 `${differences} difference${differences === 1 ? "" : "s"} recorded against ${data.hosts ? "n4m" : "the standard C++ build"} on the same fixture.${metricNote(items, shownMetric)}`,
+                ...(modes.length > 1 ? ["Native compares the compiled library. SDK compares calls in the reference’s language."] : []),
                 ...cudaNote(series),
             ];
             if (others.length) context.push(`${others.length} executed run${others.length === 1 ? " has" : "s have"} no recorded comparison and appear${others.length === 1 ? "s" : ""} in the table only.`);
-            return { marks, chart: { series, modes: chartModes(items), marks, baselineLabel: anchorLabel, differenceLabel: shownMetric,
+            return { marks, chart: { series, modes, marks, baselineLabel: anchorLabel, differenceLabel: shownMetric,
                 clocks: [], context } };
         }
         function referenceChart(scope, alternate) {
@@ -455,7 +465,7 @@
                 if (row.metric !== shownMetric || !Number.isFinite(row.delta)) continue;
                 covered.add(row.id);
                 marks.push({ id: row.id, series: "anchor", mode: row.mode, fixture: row.fixture, panel: "difference", value: row.delta,
-                    outcome: VERDICTS[row.status] ? row.status : "measured" });
+                    ...chartVerdict(row) });
             }
             const series = [baselineSeries, anchorSeries];
             const fixtureCount = new Set(marks.map(item => item.fixture)).size;

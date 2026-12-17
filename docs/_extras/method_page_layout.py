@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 import json
 import re
-from functools import cache
+from functools import cache, partial
 from html import escape
 from pathlib import Path
 
@@ -173,13 +173,41 @@ def _html(markup: str) -> str:
     return f"```{{raw}} html\n{markup}\n```" if markup else ""
 
 
-def _details(title: str, *parts: str) -> str:
+def _paper_list(text: str) -> str:
+    """Keep Markdown citations intact and separate papers from background notes."""
+    if text.startswith("- "):
+        return text
+    items = []
+    for paragraph in re.split(r"\n\s*\n", text.strip()):
+        # Preserve initials, DOI punctuation and notes in parentheses. A few
+        # records join two full author/year citations with "and".
+        paragraph = " ".join(paragraph.splitlines())
+        paragraph = re.sub(r"(https?://\S+)\. (?=[A-Z])", r"\1.\n", paragraph)
+        parts = re.split(
+            r"\n|; (?=[A-Z]|de Jong|antithetic|statsmodels|scikit-learn)"
+            r"|(?<=\.) (?=Lê Cao,|The improved variant|The interventional value)"
+            r"|(?:,|(?<=[0-9)])) and (?=[A-Z][^.;]{1,60} \(\d{4}\), \*)",
+            paragraph,
+        )
+        for part in parts:
+            if items and items[-1].count("(") > items[-1].count(")"):
+                items[-1] += "; " + part
+            elif part:
+                items.append(part)
+    return "\n".join(f"- {item}" for item in items)
+
+
+def _details(title: str, *parts: str, expanded: bool = False) -> str:
     content = "\n\n".join(part.strip() for part in parts if part.strip())
     if not content:
         return ""
-    return (
-        f"::::{{dropdown}} {title}\n:class-container: method-detail\n\n{content}\n::::"
-    )
+    options = ":class-container: method-detail"
+    if expanded:
+        options += "\n:open:"
+    return f"::::{{dropdown}} {title}\n{options}\n\n{content}\n::::"
+
+
+_developer = partial(_details, expanded=True)
 
 
 # The nirs4all SDK is never an independent reference: drop its secondary
@@ -278,7 +306,7 @@ def layout_method(
                     "Bibliographic source", "Implementation", "Sources and provenance"
                 ),
                 _html(comparison_table(identifier, declaration)),
-                _details("Papers and background", paper),
+                _details("Papers and background", _paper_list(paper)),
                 _details(
                     "Settings for matching other packages",
                     _html(_matching_settings(divergences)),
@@ -299,20 +327,20 @@ def layout_method(
                 ),
                 VALIDATION_SLOT,
                 "## Developer details",
-                _details(
+                _developer(
                     "Binding entry points and source",
                     _html(binding_table(examples)),
                     *signatures,
                     science.get("interface_notes", ""),
                 ),
-                _details(
+                _developer(
                     "Reference functions and versions",
                     _html(implementation_records(method, declaration)),
                     declaration.get("no_reference") or "",
                     science.get("reference_notes", ""),
                 ),
-                _details("C interface (ABI) and public headers", _c_interface(method)),
-                _details(
+                _developer("C interface (ABI) and public headers", _c_interface(method)),
+                _developer(
                     "Implementation and source files",
                     sources,
                     science.get("implementation") or sections.get("Implementation", ""),
@@ -320,7 +348,7 @@ def layout_method(
                     parameter_notes(method),
                     sections.get("Sources and provenance", ""),
                 ),
-                _details(
+                _developer(
                     "Test protocols and provenance",
                     qualification,
                     registry_note,
