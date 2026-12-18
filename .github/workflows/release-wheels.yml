@@ -103,6 +103,11 @@ jobs:
         with:
           ref: ${{ needs.release-preflight.outputs.sha || (github.event_name == 'workflow_dispatch' && inputs.version_tag) || github.sha }}
 
+      - name: Identify the checked-out wheel source
+        id: source
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.x'
@@ -159,9 +164,7 @@ jobs:
           MACOSX_DEPLOYMENT_TARGET: "11.0"
           # Rebuild + re-stage libn4m inside each build environment so the bundled
           # lib matches the wheel (in-container glibc on Linux).
-          CIBW_BEFORE_ALL_LINUX:   bash bindings/python/scripts/prepare_wheel_packages.sh
-          CIBW_BEFORE_ALL_MACOS:   bash bindings/python/scripts/prepare_wheel_packages.sh
-          CIBW_BEFORE_ALL_WINDOWS: bash bindings/python/scripts/prepare_wheel_packages.sh
+          CIBW_BEFORE_ALL: bash bindings/python/scripts/prepare_wheel_packages.sh --revision ${{ steps.source.outputs.sha }}
           CIBW_BEFORE_BUILD: python -m pip install setuptools wheel
           # delvewheel is not bundled by cibuildwheel; install it for the Windows
           # repair (this override replaces the generic CIBW_BEFORE_BUILD on Windows).
@@ -171,7 +174,9 @@ jobs:
           # Linux auditwheel / macOS delocate already pick up the bundled lib.
           CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: "delvewheel repair --analyze-existing -w {dest_dir} -v {wheel}"
           CIBW_TEST_REQUIRES: pytest numpy scikit-learn
-          CIBW_TEST_COMMAND: pytest {project}/bindings/python_nirs4all_methods/tests
+          CIBW_TEST_COMMAND: >-
+            python "{project}/bindings/python/scripts/check_wheel_revision.py" n4m ${{ steps.source.outputs.sha }}
+            && pytest "{project}/bindings/python_nirs4all_methods/tests"
 
       - name: Validate original build run and immutable tag
         if: inputs.artifact_run_id != ''

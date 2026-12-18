@@ -4,9 +4,7 @@
 # Build libn4m + stage it inside the Python source tree so the wheel ships
 # it as package data. Invoked by cibuildwheel via:
 #
-#   CIBW_BEFORE_ALL_LINUX:   bash bindings/python/scripts/build_libn4m_in_wheel.sh
-#   CIBW_BEFORE_ALL_MACOS:   bash bindings/python/scripts/build_libn4m_in_wheel.sh
-#   CIBW_BEFORE_ALL_WINDOWS: bash bindings/python/scripts/build_libn4m_in_wheel.sh
+#   CIBW_BEFORE_ALL: bash bindings/python/scripts/build_libn4m_in_wheel.sh --revision <sha>
 #
 # (cibuildwheel runs CIBW_BEFORE_ALL once per matrix entry, before any
 # wheel build for that target. The CWD is the project root.)
@@ -24,6 +22,17 @@ set -euo pipefail
 # from elsewhere should still work.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "${ROOT}"
+
+# Release jobs resolve the checkout on the host before entering manylinux.
+# Local builds from an unpacked tree may omit the revision.
+revision=""
+if (( $# )); then
+    if [[ $# != 2 || $1 != --revision || ! $2 =~ ^[0-9a-f]{40}$ ]]; then
+        echo "Expected --revision followed by a full Git commit SHA" >&2
+        exit 2
+    fi
+    revision=$2
+fi
 
 PRESET="${PLS4ALL_BUILD_PRESET:-dev-release}"
 if [[ "${N4M_WHEEL_ANALYSIS:-0}" == 1 ]]; then
@@ -71,7 +80,7 @@ rm -rf "${BUILD_DIR}"
 # The wheel ships a release artifact, not a CI lint gate — never treat compiler
 # warnings as errors here (the CI presets enable -Werror / MSVC C2220, which a
 # benign STL narrowing warning, e.g. C4244 in <xutility>, would otherwise fail).
-cmake --preset "${PRESET}" -D N4M_WARNINGS_AS_ERRORS=OFF
+cmake --preset "${PRESET}" -D N4M_WARNINGS_AS_ERRORS=OFF "-DN4M_BUILD_GIT_REVISION:STRING=$revision"
 cmake --build --preset "${PRESET}" --parallel --target n4m_c
 
 echo "::endgroup::"

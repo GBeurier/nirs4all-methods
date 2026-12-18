@@ -212,10 +212,6 @@ jobs:
       # preset (CMakePresets.json sets CMAKE_OSX_ARCHITECTURES for the universal2
       # preset).
       CIBW_ENVIRONMENT: PLS4ALL_BUILD_PRESET=${{ matrix.cfg.build_preset }}
-      # Run libn4m's CMake build once per matrix entry, before any wheel.
-      CIBW_BEFORE_ALL_LINUX: bash bindings/python/scripts/build_libn4m_in_wheel.sh
-      CIBW_BEFORE_ALL_MACOS: bash bindings/python/scripts/build_libn4m_in_wheel.sh
-      CIBW_BEFORE_ALL_WINDOWS: bash bindings/python/scripts/build_libn4m_in_wheel.sh
       # Wheel repair: bundle/verify libn4m + sibling deps.
       CIBW_REPAIR_WHEEL_COMMAND_LINUX: "auditwheel repair -w {dest_dir} {wheel}"
       CIBW_REPAIR_WHEEL_COMMAND_MACOS: "delocate-wheel --require-archs {delocate_archs} -w {dest_dir} -v {wheel}"
@@ -235,7 +231,6 @@ jobs:
       # and avoids a Linux-only CI pin.
       CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
       CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28
-      CIBW_TEST_COMMAND: "python -c \"import importlib.metadata as md, pls4all; expected = md.version('pls4all'); v = pls4all.version(); print('OK', v); assert pls4all.__version__ == expected, (pls4all.__version__, expected); assert v.startswith(expected + '+abi.'), v\""
       CIBW_BUILD_FRONTEND: "build"
 
     steps:
@@ -281,8 +276,18 @@ jobs:
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
 
-      # cibuildwheel is invoked with bindings/python as the project root.
+      - name: Identify the checked-out wheel source
+        id: source
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # Pass the host checkout SHA directly into each platform's build hook.
       - name: Build wheels with cibuildwheel
+        env:
+          CIBW_BEFORE_ALL: bash bindings/python/scripts/build_libn4m_in_wheel.sh --revision ${{ steps.source.outputs.sha }}
+          CIBW_TEST_COMMAND: >-
+            python "{project}/bindings/python/scripts/check_wheel_revision.py" pls4all ${{ steps.source.outputs.sha }}
+            && python -c "import importlib.metadata as md, pls4all; expected = md.version('pls4all'); v = pls4all.version(); print('OK', v); assert pls4all.__version__ == expected, (pls4all.__version__, expected); assert v.startswith(expected + '+abi.'), v"
         run: cibuildwheel --output-dir wheelhouse bindings/python
 
       - name: Retag wheels cp312 → py3
