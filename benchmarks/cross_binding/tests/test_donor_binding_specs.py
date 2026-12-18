@@ -1,7 +1,7 @@
 """Integrity gates for the donor-operator binding specs (`donor_ops.py`).
 
-Three layers, increasingly demanding (the latter two skip when libn4m / the
-`n4m_donor_bench` binary are not built):
+The parity workflow requires the bench, its library and the historical
+`nirs4all==1.4.15` donor. Local runs can omit these optional prerequisites.
 
 1. Coverage + structure — every timeable donor op (the `n4m_donor_bench --list`
    set) has exactly one spec with a raw mapping (or an explicit reason) and an
@@ -11,6 +11,8 @@ Three layers, increasingly demanding (the latter two skip when libn4m / the
 3. raw≡C++ — for the dump-validatable ops the raw binding reproduces the C++
    donor-bench `out` buffer, proving the C++→raw param transcription + the
    splitmix64 input reproduction.
+4. Historical reference — exercise the original Python implementations before
+   the SDK started delegating these operations to Methods.
 """
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +30,7 @@ from benchmarks.cross_binding import donor_ops as D
 
 REPO = Path(__file__).resolve().parents[3]
 SEED, N, P = 1_234_567_890, 250, 50
+REQUIRE_DONOR = os.environ.get("N4M_REQUIRE_DONOR") == "1"
 ALLOWED_RAW_REASONS = {D.NO_RAW}
 ALLOWED_IDIOM_REASONS = {D.NO_ESTIMATOR, D.SEMANTIC_MISMATCH, D.BINDING_DEFERRED}
 
@@ -55,6 +59,8 @@ def _bench_list(binary: Path) -> set[str]:
 def bench():
     found = _find_bench()
     if found is None:
+        if REQUIRE_DONOR:
+            pytest.fail("The donor gate requires n4m_donor_bench and its matching libn4m")
         pytest.skip("no n4m_donor_bench build found (build with -DN4M_BUILD_BENCH=ON)")
     return found
 
@@ -65,24 +71,27 @@ def n4m_loaded(bench):
     _, lib = bench
     os.environ["N4M_LIB_PATH"] = str(lib)
     sys.path.insert(0, str(REPO / "bindings/python/src"))
-    try:
-        import n4m  # noqa: F401
-    except Exception as exc:  # pragma: no cover - host guard
-        pytest.skip(f"n4m import failed: {exc}")
+    import n4m
+
+    assert Path(n4m.__file__).resolve().is_relative_to(REPO / "bindings/python/src")
     return True
 
 
 @pytest.fixture(scope="module")
 def nirs4all_available(n4m_loaded):
-    """Skip Layer-3 reference checks unless nirs4all (the sibling repo) imports."""
-    for cand in (REPO.parent / "nirs4all", REPO.parent.parent / "nirs4all"):
-        if (cand / "nirs4all" / "__init__.py").exists():
-            sys.path.insert(0, str(cand))
-            break
+    """Use the installed donor from before SNV and Savitzky-Golay moved to Methods."""
     try:
-        import nirs4all  # noqa: F401
-    except Exception:  # pragma: no cover - host guard
-        pytest.skip("nirs4all not importable (set PYTHONPATH to the nirs4all checkout)")
+        installed = version("nirs4all")
+    except PackageNotFoundError:
+        installed = None
+    if installed != "1.4.15" and not REQUIRE_DONOR:
+        pytest.skip("Reference checks require the historical nirs4all==1.4.15 donor")
+    import nirs4all
+
+    assert installed == nirs4all.__version__ == "1.4.15", (
+        "Install the historical nirs4all==1.4.15 donor in a separate environment. "
+        "Later SDKs delegate operators to the library under test or omit them."
+    )
     return True
 
 
@@ -145,9 +154,8 @@ def test_raw_binding_matches_cpp(bench_id, bench, n4m_loaded):
         proc = subprocess.run(
             [str(binary), "--method", spec.bench_id, "--n", str(N), "--p", str(P),
              "--seed", str(SEED), "--runs", "2", "--dump-output", path],
-            capture_output=True, text=True)
-        if proc.returncode != 0:
-            pytest.skip(f"bench binary lacks --dump-output or failed: {proc.stderr[:80]}")
+            capture_output=True, text=True, check=False)
+        assert proc.returncode == 0, f"{bench_id}: --dump-output failed: {proc.stderr}"
         cpp = np.fromfile(path, dtype="<f8")
         raw = D.run_raw(spec, D.build_inputs(spec, N, P, SEED), SEED)
         assert cpp.size == raw.size, f"{bench_id}: size {cpp.size} vs {raw.size}"
@@ -188,7 +196,7 @@ def _cross_parity_ok(spec, ref) -> tuple[bool, float]:
 def test_reference_runs_and_no_unexpected_divergence(bench_id, nirs4all_available):
     spec = D.REGISTRY[bench_id]
     ref = D.reference_for(spec)
-    # The nirs4all reference must at least run (timing works for all 94).
+    # Timing-only operations must also execute the historical reference.
     D.run_reference(spec, ref, D.build_inputs(spec, N, P, SEED), SEED)
     if not ref.value_parity:
         return  # timing-only (stochastic / seeded / different op)

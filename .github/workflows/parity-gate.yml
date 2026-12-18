@@ -141,14 +141,18 @@ jobs:
         # Gates that the donor cross-impl registry (donor_ops.py) stays in sync
         # with `n4m_donor_bench --list`, that the raw n4m.python and idiomatic
         # n4m.sklearn tiers agree bit-exact, and that the raw binding == the C++
-        # donor bench (via --dump-output). The Layer-3 nirs4all cross-parity
-        # checks skip automatically unless nirs4all is installable.
+        # donor bench (via --dump-output). Keep the independent historical
+        # Python operators isolated from the pinned fixture generator.
+        env:
+          N4M_REQUIRE_DONOR: "1"
         run: |
           cmake --preset ci-linux-gcc12-release -DN4M_BUILD_BENCH=ON
           cmake --build --preset ci-linux-gcc12-release --target n4m_donor_bench --parallel
-          pip install pytest
-          pip install nirs4all || echo "nirs4all unavailable — Layer-3 reference checks will skip"
-          PYTHONPATH="$PWD:${PYTHONPATH:-}" python -m pytest benchmarks/cross_binding/tests/test_donor_binding_specs.py -q
+          python -m venv "$RUNNER_TEMP/donor"
+          donor="$RUNNER_TEMP/donor/bin/python"
+          "$donor" -m pip install pytest nirs4all==1.4.15
+          "$donor" -m pip check
+          "$donor" -m pytest benchmarks/cross_binding/tests/test_donor_binding_specs.py -q -rs
 
       - name: Verify parity-reference lockfile matches the registry
         # Structural gate over benchmarks/parity_timing/registry.py. The
