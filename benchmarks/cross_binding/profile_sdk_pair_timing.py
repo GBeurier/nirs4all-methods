@@ -14,6 +14,7 @@ import argparse
 import cProfile
 import gzip
 import json
+import os
 import pstats
 from collections import defaultdict
 from contextlib import contextmanager
@@ -68,7 +69,6 @@ def _shape(args):
 def instrumented(clock, estimator_types):
     """Clock the operator calls, the capture and the run inside the replay window."""
     import nirs4all
-    from nirs4all.pipeline.runner import PipelineRunner
 
     from benchmarks.cross_binding import run_transform_qualification as transforms
 
@@ -106,7 +106,6 @@ def instrumented(clock, estimator_types):
         restore.append(
             _wrap(transforms.Float64Transformer, name, clock, f"adapter.{name}", _shape)
         )
-    restore.append(_wrap(PipelineRunner, "__init__", clock, "runner.setup"))
     restore.append(
         _wrap(transforms.CaptureSpectra, "execute", clock, "observer.capture")
     )
@@ -162,8 +161,6 @@ def _package(path, name):
         return path.split("site-packages/", 1)[1].split("/", 1)[0].split(".", 1)[0]
     if "/benchmarks/cross_binding/" in path:
         return "qualification harness"
-    if "/python/nirs4all/" in path:
-        return "nirs4all"
     if "/bindings/python/src/n4m/" in path:
         return "n4m"
     return "python stdlib"
@@ -171,14 +168,18 @@ def _package(path, name):
 
 def _sdk_profile(profile, limit):
     """Exclusive profiled time per package and the SDK frames with most cumulative time."""
+    import nirs4all
+
+    sdk_root = os.path.dirname(nirs4all.__file__) + os.sep
     stats = pstats.Stats(profile)
     exclusive = defaultdict(float)
     rows = []
     for (path, line, name), (_, calls, total, cumulative, _) in stats.stats.items():
-        package = _package(path, name)
+        sdk_frame = path.startswith(sdk_root)
+        package = "nirs4all" if sdk_frame else _package(path, name)
         exclusive[package] += total * 1000
-        if package == "nirs4all":
-            module = path.split("/python/nirs4all/", 1)[1]
+        if sdk_frame:
+            module = Path(path.removeprefix(sdk_root)).as_posix()
             rows.append(
                 {
                     "function": f"nirs4all/{module}:{line}({name})",
@@ -248,7 +249,6 @@ def measure(key, fixture, pair, runs, repetitions, profile_rows):
             }
             operator_ms = sum(item["ms"] for item in operator.values())
             capture_ms = clock.total("observer.capture")
-            setup_ms = clock.total("runner.setup")
             adapter_ms = clock.total("adapter.fit") + clock.total("adapter.transform")
             trials[arm].append(
                 {
@@ -258,9 +258,8 @@ def measure(key, fixture, pair, runs, repetitions, profile_rows):
                     "operator": operator,
                     "adapter_overhead_ms": adapter_ms - operator_ms if adapter_ms else 0.0,
                     "capture_ms": capture_ms,
-                    "runner_setup_ms": setup_ms,
                     "sdk_orchestration_ms": (
-                        run_ms - max(adapter_ms, operator_ms) - capture_ms - setup_ms
+                        run_ms - max(adapter_ms, operator_ms) - capture_ms
                     ),
                     "workspace_cleanup_ms": clock.total("workspace.cleanup"),
                     "after_run_ms": elapsed - run_ms,
@@ -272,7 +271,7 @@ def measure(key, fixture, pair, runs, repetitions, profile_rows):
             field: median(row[field] for row in rows)
             for field in (
                 "receipt_window_ms", "nirs4all_run_ms", "operator_ms",
-                "adapter_overhead_ms", "capture_ms", "runner_setup_ms",
+                "adapter_overhead_ms", "capture_ms",
                 "sdk_orchestration_ms", "workspace_cleanup_ms", "after_run_ms",
             )
         }
