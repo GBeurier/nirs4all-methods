@@ -17,7 +17,6 @@ from time import perf_counter
 
 import numpy as np
 from nirs4all.operators.base.spectra_mixin import SpectraTransformerMixin
-from nirs4all.operators.transforms import Resampler
 
 from benchmarks.cross_binding.execution_host import execution_host
 from benchmarks.cross_binding.matched_typed_evidence import compare
@@ -37,12 +36,15 @@ from benchmarks.cross_binding.run_augmentation_qualification import (
 )
 from benchmarks.cross_binding.run_transform_qualification import (
     CAPTURE,
+    SDK_RESAMPLER_REFERENCE,
+    UNIT,
     Float64Transformer,
     MethodsResampler,
     runtime_versions,
     sdk_transform,
     spectra,
     transform_estimator,
+    verify_declared_unit,
 )
 from benchmarks.cross_binding.spectral_replay_evidence import (
     POSITIONAL_OUTPUT_UNITS,
@@ -68,10 +70,17 @@ def direct_transform(inputs: dict, recipe: dict, *, clock_function=None) -> tupl
     estimator = transform_estimator(transform["operator"], transform["params"])
     if clock_function is not None:
         estimator.func = clock_function(estimator.func)
+    resampling = isinstance(estimator, MethodsResampler) or transform["operator"] == SDK_RESAMPLER_REFERENCE
+    if resampling and (
+        fit["axis_unit"] != UNIT or query["axis_unit"] != UNIT
+        or not np.array_equal(fit["axis"], query["axis"])
+    ):
+        raise ValueError(f"This direct resampling profile requires one shared {UNIT} axis")
     if isinstance(estimator, MethodsResampler):
         estimator.fit(x_train, target, axis=np.asarray(fit["axis"]))
+        verify_declared_unit(estimator, transform["params"].get("axis_unit"))
         values = estimator.transform(x_eval)
-    elif isinstance(estimator, Resampler):
+    elif transform["operator"] == SDK_RESAMPLER_REFERENCE:
         estimator.fit(x_train, target, wavelengths=np.asarray(fit["axis"]))
         values = estimator.transform(x_eval)
     elif isinstance(estimator, SpectraTransformerMixin):
@@ -89,6 +98,10 @@ def direct_transform(inputs: dict, recipe: dict, *, clock_function=None) -> tupl
     if output_kind in POSITIONAL_OUTPUT_UNITS:
         return positional_output(output_kind, query["sample_ids"], values), elapsed_ms
     axis = transform["params"].get("target_wavelengths", query["axis"])
+    if isinstance(estimator, MethodsResampler) and not np.array_equal(
+        np.asarray(estimator.fit_result_["axis"]).ravel(), axis
+    ):
+        raise ValueError("The Methods resampler published a different grid from the request")
     result = spectra(
         query["sample_ids"], axis, values, "Declared fixture and transform output axis"
     )

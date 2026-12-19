@@ -11,6 +11,8 @@ from benchmarks.cross_binding.run_cpp_pipeline_reference import (
     _eligible,
     _select,
 )
+from benchmarks.cross_binding.run_reference_transform_fixtures import direct_transform
+from benchmarks.cross_binding.run_transform_qualification import transform_estimator
 
 REVISION = "e" * 40
 SDK_REFERENCE = "nirs4all.operators.transforms.Resampler"
@@ -103,3 +105,34 @@ def test_an_unspecified_unit_is_not_inferred(monkeypatch):
     monkeypatch.setattr(spectral, "probe_transform", probe)
     resampler(axis_unit=None).fit(ROWS, wavelengths=AXIS).transform(ROWS)
     assert "axis_unit" not in calls[0]["params"]
+
+
+def test_current_sdk_uses_the_registered_role_without_replacing_the_scipy_reference(monkeypatch):
+    from n4m import roles
+    from nirs4all.operators import transforms
+
+    monkeypatch.delattr(transforms, "Resampler", raising=False)
+    with pytest.raises(ValueError, match="audited SciPy reference"):
+        transform_estimator(SDK_REFERENCE, PARAMS)
+    assert roles.method_class("preprocessing.resampling.resampler") is roles.Resampler
+    assert type(transform_estimator("MethodsSdkResampler", PARAMS)) is roles.Resampler
+    assert not isinstance(resampler(), roles.Resampler)
+    with pytest.raises(ValueError, match="axis_unit 'nm'"):
+        transform_estimator("MethodsSdkResampler", {**PARAMS, "axis_unit": "nm"})
+
+
+def test_direct_methods_recipe_preserves_evaluation_ids_and_axis():
+    block = {"x": ROWS.tolist(), "axis": AXIS.tolist(), "axis_unit": "cm-1"}
+    inputs = {
+        "fit": {**block, "sample_ids": ["fit-a", "fit-b"]},
+        "evaluate": {**block, "sample_ids": ["test-b", "test-a"], "x": ROWS[::-1].tolist()},
+    }
+    output, _ = direct_transform(inputs, archive()["recipe"])
+    assert output["sample_ids"] == ["test-b", "test-a"]
+    assert output["axis"] == PARAMS["target_wavelengths"]
+    assert output["axis_unit"] == "cm-1"
+    np.testing.assert_allclose(output["values"], [np.interp(output["axis"], AXIS, row) for row in ROWS[::-1]])
+
+    inputs["evaluate"]["axis"] = AXIS[::-1].tolist()
+    with pytest.raises(ValueError, match="shared cm-1 axis"):
+        direct_transform(inputs, archive()["recipe"])

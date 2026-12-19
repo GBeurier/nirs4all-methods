@@ -10,7 +10,6 @@ from pathlib import Path
 import numpy as np
 from n4m import roles
 from nirs4all.operators.base.spectra_mixin import SpectraTransformerMixin
-from nirs4all.operators.transforms import Resampler
 from sklearn.base import BaseEstimator, TransformerMixin
 
 from benchmarks.cross_binding.cpp_pipeline_reference_evidence import spectral_node
@@ -165,11 +164,10 @@ class CppProbeSplice(SpectraTransformerMixin):
         return self.transformer.transform(X)
 
 
-class CppProbeResampler(Resampler):
-    """Run the native resampler through the C ABI probe under the SDK resampler controller.
+class CppProbeResampler(TransformerMixin, BaseEstimator):
+    """Run the native resampler through the independent C ABI probe.
 
-    The controller labels the resampled dataset from ``interpolator_params_``. That
-    attribute is filled only from the axis the owner publishes in its fit result,
+    The probe records ``interpolator_params_`` from the axis the owner publishes in its fit result,
     never from the recipe, so an owner axis that differs from the request reaches
     the comparison. ``cpp`` carries the probe invocation; the recipe options keep
     the ``MethodsSdkResampler`` signature, and ``axis_unit`` is forwarded as
@@ -177,7 +175,9 @@ class CppProbeResampler(Resampler):
     """
 
     def __init__(self, target_wavelengths=None, method="linear", bounds_error=False, axis_unit=None, cpp=None):
-        super().__init__(target_wavelengths=target_wavelengths, method=method, bounds_error=bounds_error)
+        self.target_wavelengths = target_wavelengths
+        self.method = method
+        self.bounds_error = bounds_error
         self.axis_unit = axis_unit
         self.cpp = cpp
 

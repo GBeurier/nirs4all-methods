@@ -93,15 +93,12 @@ from n4m.roles import Resampler as MethodsResampler
 from nirs4all.controllers import OperatorController, register_controller
 from nirs4all.data import SpectroDataset
 from nirs4all.operators.base.spectra_mixin import SpectraTransformerMixin
-from nirs4all.operators.transforms import Resampler
 from numpy.lib.stride_tricks import sliding_window_view
 from scipy.integrate import trapezoid
 from scipy.interpolate import interp1d, make_interp_spline
 from scipy.linalg import lstsq
 from scipy.ndimage import convolve1d, gaussian_filter1d, grey_opening, uniform_filter1d
 from scipy.signal import correlate, detrend, savgol_filter
-
-from benchmarks.cross_binding.wrapped_reference import icoshift_reference
 from scipy.stats import entropy, median_abs_deviation
 from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.cross_decomposition import PLSRegression
@@ -171,6 +168,10 @@ from benchmarks.cross_binding.spectral_replay_evidence import (
     POSITIONAL_OUTPUT_UNITS,
     positional_output,
 )
+from benchmarks.cross_binding.wrapped_reference import (
+    WRAPPER as SDK_RESAMPLER_REFERENCE,
+)
+from benchmarks.cross_binding.wrapped_reference import icoshift_reference
 
 METHOD = "preprocessing.resampling.resampler"
 UNIT = "cm-1"
@@ -185,40 +186,6 @@ def declared_unit(axis_unit, supplied: str) -> dict:
             f"The recipe declares axis_unit {axis_unit!r} but the SDK supplies {supplied} wavelengths"
         )
     return {} if axis_unit is None else {"axis_unit": axis_unit}
-
-
-class MethodsSdkResampler(Resampler):
-    """Adapt the SDK controller's wavelength argument to the Methods role.
-
-    The SDK controller supplies cm-1 wavelengths; ``axis_unit`` forwards the
-    unit the recipe declares for them and is never inferred from the dataset.
-    """
-
-    def __init__(
-        self, target_wavelengths=None, method="linear", bounds_error=False, axis_unit=None
-    ):
-        super().__init__(
-            target_wavelengths=target_wavelengths, method=method, bounds_error=bounds_error
-        )
-        self.axis_unit = axis_unit
-
-    def fit(self, X, y=None, wavelengths=None):
-        self.native_ = MethodsResampler(
-            target_wavelengths=self.target_wavelengths,
-            method=self.method,
-            bounds_error=self.bounds_error,
-            **declared_unit(self.axis_unit, UNIT),
-        ).fit(X, axis=wavelengths)
-        verify_declared_unit(self.native_, self.axis_unit)
-        self.interpolator_params_ = {
-            "target_wavelengths": np.array(
-                self.native_.get_params()["target_wavelengths"]
-            ),
-        }
-        return self
-
-    def transform(self, X):
-        return self.native_.transform(X)
 
 
 # Every option of the native splice operator the qualification invokes. Archives
@@ -1012,6 +979,18 @@ def spectra(ids: list[str], axis, values, axis_provenance: str) -> dict:
 
 def transform_estimator(symbol: str, params: dict):
     """Construct one named transform alternative from its recipe parameters."""
+    if symbol == SDK_RESAMPLER_REFERENCE:
+        # This archive names an audited SciPy wrapper, never the Methods role.
+        from nirs4all.operators import transforms
+
+        if not hasattr(transforms, "Resampler"):
+            raise ValueError(f"{symbol} requires an SDK with the audited SciPy reference")
+        return transforms.Resampler(**params)
+    if symbol == "MethodsSdkResampler":
+        # The SDK now supplies the source axis directly to the Methods role.
+        options = dict(params)
+        options.update(declared_unit(options.pop("axis_unit", None), UNIT))
+        return MethodsResampler(**options)
     if symbol in PYBASELINES_METHODS:
         return FunctionTransformer(
             subtract_pybaselines,
@@ -1022,8 +1001,6 @@ def transform_estimator(symbol: str, params: dict):
             REFERENCE_FUNCTIONS[symbol], kw_args={**params, "axis": 1}
         )
     operator = {
-        "nirs4all.operators.transforms.Resampler": Resampler,
-        "MethodsSdkResampler": MethodsSdkResampler,
         "sklearn.preprocessing.KBinsDiscretizer": KBinsDiscretizer,
         "n4m.roles.IntegerKBinsDiscretizer": IntegerKBinsDiscretizer,
         "n4m.roles.RangeDiscretizer": RangeDiscretizer,
@@ -1170,7 +1147,7 @@ def _sdk_transform(
     estimator = estimator_factory(transform["operator"], transform["params"])
     output_kind = observer.get("params", {}).get("output", True)
     if recipe.get("compute_dtype") == "float64" and not isinstance(
-        estimator, SpectraTransformerMixin
+        estimator, (SpectraTransformerMixin, MethodsResampler)
     ):
         estimator = Float64Transformer(
             estimator, orient_components=output_kind == "component_scores"
@@ -1338,7 +1315,7 @@ def measure(
             (
                 "python-reference",
                 "reference",
-                "nirs4all.operators.transforms.Resampler",
+                SDK_RESAMPLER_REFERENCE,
                 params,
             ),
             ("python-binding", "binding", "MethodsSdkResampler", declared),
