@@ -8,7 +8,24 @@ import pytest
 from benchmarks.cross_binding.family_evidence import (
     _witness_cases,
     append_live_spectral_supplements,
+    statistics_witnesses,
 )
+
+
+def test_statistics_procedure_needs_its_own_case_in_the_passing_suite():
+    profiles = [
+        {"id": case, "test": f"cpp/tests/test_statistics_procedures.cpp:test_{case}",
+         "kind": "analytic_witness", "operation": "score", "metric": "absolute error"}
+        for case in ("classification_metrics", "classification_scores")
+    ]
+    crosswalk = {"methods": {"diagnostics.classification_metrics": {"evidence": {"profiles": profiles}}}}
+    transcript = """20: [statistics] classification_metrics ... ok
+21: [statistics] classification_scores ... ok
+1/1 Test #20: n4m_statistics_procedure_tests ...   Passed    0.01 sec"""
+    labels, scores = statistics_witnesses(crosswalk, "test", transcript)
+    assert labels["status"] == "pass"
+    assert scores["status"] == "missing_or_failed"
+    assert statistics_witnesses(crosswalk, "test", transcript.replace("Passed", "Failed"))[0]["status"] == "missing_or_failed"
 
 
 def test_pytest_metadata_is_retained_and_does_not_make_a_case_fail(tmp_path):

@@ -11,6 +11,7 @@ import numpy as np
 # One direct comparison per method, in addition to the complete owning suite.
 # The terminal field specifies the external observable, including its coordinates.
 PRIMARY = {
+    "diagnostics.classification_metrics": ("sklearn.metrics.roc_auc_score", "roc_auc"),
     "models.classification.pls_da": ("ropls", "decision_function"),
     "models.classification.opls_da": ("ropls", "decision_function"),
     "models.ensembles.bagging_pls": ("sklearn", "predict"),
@@ -97,6 +98,8 @@ def record(method, reference, request=None):
 
 def observable(method, outputs):
     role = PRIMARY[method][1]
+    if role == "roc_auc":
+        return np.asarray([outputs["result"][role]["value"]])
     if role == "predict_labels":
         return np.asarray(outputs[role])
     if role == "selected_indices":
@@ -145,9 +148,9 @@ def comparison(method, native, expected):
     }
 
 
-def training_matrix(request):
-    """Recover the row-major training matrix sent to the standalone runner."""
-    x = request["inputs"]["X"]
+def training_matrix(request, key="X"):
+    """Recover a row-major input sent to the standalone runner."""
+    x = request["inputs"][key]
     return np.asarray(x["data"], dtype=np.float64).reshape(x["rows"], x["cols"])
 
 
@@ -193,6 +196,7 @@ def measure(inputs, out, revision):
             native, expected = native.squeeze(), expected.squeeze()
         native, expected = np.atleast_1d(native), np.atleast_1d(expected)
         edge = comparison(method, native, expected)
+        input_keys = ("X", "Y") if role == "roc_auc" else ("X",)
         rows.append(
             {
                 "method": method,
@@ -200,7 +204,7 @@ def measure(inputs, out, revision):
                 "scenario": {
                     "id": request["id"], "description": test,
                     "parameters": request["params"],
-                    "inputs": {"X": store_array(out, training_matrix(request))},
+                    "inputs": {key: store_array(out, training_matrix(request, key)) for key in input_keys},
                 },
                 "source_kind": "independent_reference",
                 "canonical_reference": "published",
@@ -274,7 +278,13 @@ def verify(directory, rows, revision, portable_digest):
         saved = read_output(directory, row["scenario"]["inputs"]["X"])
         if not np.array_equal(saved, training_matrix(request), equal_nan=True):
             raise ValueError(f"{scenario}: training matrix differs from the standalone request")
-        if role in {"predictions", "quantiles"}:
+        if role == "roc_auc":
+            truth = read_output(directory, row["scenario"]["inputs"]["Y"])
+            if request["params"] != {"prediction_kind": "binary_scores"} or not np.array_equal(
+                truth, training_matrix(request, "Y")
+            ):
+                raise ValueError(f"{scenario}: binary score contract or labels differ")
+        if role in {"predictions", "quantiles", "roc_auc"}:
             if request["op"] != "procedure":
                 raise ValueError(f"{scenario}: expected a procedure")
         elif request["op"] != "fit" or request["roles"] != [role]:

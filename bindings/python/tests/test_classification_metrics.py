@@ -1,10 +1,50 @@
 # SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 """Public classification metrics for hard labels, scores and probabilities."""
 
+import os
+from collections.abc import Callable, Mapping
+
 import numpy as np
 import pytest
+import sklearn
+from _reference_measurements import absolute_error, exact_mismatch, record_reference
 from n4m import N4MError, roles
 from sklearn import metrics
+
+
+def _record_sklearn(
+    record_property: Callable[[str, str], None],
+    scenario: str,
+    inputs: np.ndarray,
+    truth: np.ndarray,
+    actual: Mapping[str, float],
+    expected: Mapping[str, float],
+    *,
+    rel: float = 1e-6,
+    abs_tol: float = 1e-12,
+) -> None:
+    measurements = [
+        exact_mismatch(
+            "undefined metric positions",
+            [np.isnan(actual[name]) for name in expected],
+            [np.isnan(value) for value in expected.values()],
+        )
+    ]
+    for name, value in expected.items():
+        if not np.isnan(value):
+            measurements.extend(
+                absolute_error(
+                    name, actual[name], value, max(abs_tol, rel * abs(value))
+                )
+            )
+    record_reference(
+        record_property,
+        f"diagnostics.classification_metrics: {scenario}; observed codes {np.unique(truth).tolist()}",
+        inputs,
+        "scikit-learn",
+        sklearn.__version__,
+        measurements,
+    )
 
 
 @pytest.mark.parametrize(
@@ -23,7 +63,9 @@ from sklearn import metrics
     ],
 )
 def test_classification_metrics_match_sklearn(
-    truth_codes: list[int], predicted_codes: list[int]
+    truth_codes: list[int],
+    predicted_codes: list[int],
+    record_property: Callable[[str, str], None],
 ) -> None:
     truth = np.asarray(truth_codes)
     predicted = np.asarray(predicted_codes)
@@ -68,6 +110,16 @@ def test_classification_metrics_match_sklearn(
 
     for metric, value in expected.items():
         assert result[metric] == pytest.approx(value, rel=1e-12, abs=1e-12), metric
+    expected.setdefault("specificity_binary", np.nan)
+    _record_sklearn(
+        record_property,
+        f"hard labels, union {labels.tolist()}",
+        predicted[:, None],
+        truth,
+        result,
+        expected,
+        rel=1e-12,
+    )
 
 
 def test_single_class_keeps_accuracy_and_reports_undefined_kappa() -> None:
@@ -109,7 +161,9 @@ def test_multiple_label_columns_are_refused(in_truth: bool) -> None:
         procedure.run(predicted, truth)
 
 
-def test_multiclass_probabilities_match_support_weighted_sklearn_auc() -> None:
+def test_multiclass_probabilities_match_support_weighted_sklearn_auc(
+    record_property: Callable[[str, str], None],
+) -> None:
     truth = np.array([0, 0, 0, 1, 1, 2])
     probabilities = np.array(
         [
@@ -132,11 +186,18 @@ def test_multiclass_probabilities_match_support_weighted_sklearn_auc() -> None:
         truth, probabilities, multi_class="ovr", average="macro"
     )
     assert abs(weighted_auc - macro_auc) > 0.01
-    assert result == pytest.approx(
-        {
-            "roc_auc": weighted_auc,
-            "log_loss": metrics.log_loss(truth, probabilities),
-        }
+    expected = {
+        "roc_auc": weighted_auc,
+        "log_loss": metrics.log_loss(truth, probabilities),
+    }
+    assert result == pytest.approx(expected)
+    _record_sklearn(
+        record_property,
+        "weighted OvR probabilities",
+        probabilities,
+        truth,
+        result,
+        expected,
     )
 
 
@@ -170,6 +231,7 @@ def test_multiclass_auc_omits_zero_support_probability_column() -> None:
 )
 def test_binary_probability_ties_and_endpoint_loss_match_sklearn(
     one_column: bool,
+    record_property: Callable[[str, str], None],
 ) -> None:
     truth = np.array([0, 1, 0, 1, 0, 1])
     positive = np.array([0.0, 0.5, 0.5, 1.0, 0.75, 0.0])
@@ -182,26 +244,46 @@ def test_binary_probability_ties_and_endpoint_loss_match_sklearn(
     auc = metrics.roc_auc_score(truth, positive)
 
     assert auc != metrics.roc_auc_score(truth, positive > 0.5)
-    assert result == pytest.approx(
-        {
-            "roc_auc": auc,
-            "log_loss": metrics.log_loss(truth, positive),
-        }
+    expected = {"roc_auc": auc, "log_loss": metrics.log_loss(truth, positive)}
+    assert result == pytest.approx(expected)
+    _record_sklearn(
+        record_property,
+        "tied binary probabilities",
+        probabilities,
+        truth,
+        result,
+        expected,
     )
 
 
-def test_binary_raw_scores_rank_ties_without_probability_constraints() -> None:
+def test_binary_raw_scores_rank_ties_without_probability_constraints(
+    record_property: Callable[[str, str], None],
+) -> None:
     truth = np.array([0, 1, 0, 1, 0, 1])
     raw = np.array([-3.0, 1.0, 1.0, 5.0, 3.0, -3.0])
     scorer = roles.ClassificationMetrics(prediction_kind="binary_scores")
     auc = metrics.roc_auc_score(truth, raw)
 
-    assert scorer.run(raw[:, None], truth) == pytest.approx({"roc_auc": auc})
-    assert scorer.run(-raw[:, None], truth) == pytest.approx({"roc_auc": 1 - auc})
+    result = scorer.run(raw[:, None], truth)
+    assert result == pytest.approx({"roc_auc": auc})
+    if os.getenv("N4M_FAMILY_INPUTS"):
+        from benchmarks.cross_binding.family_primaries import record
+
+        record("diagnostics.classification_metrics", [auc])
+    reversed_result = scorer.run(-raw[:, None], truth)
+    assert reversed_result == pytest.approx({"roc_auc": 1 - auc})
     with pytest.raises(N4MError):
         roles.ClassificationMetrics(prediction_kind="probabilities").run(
             raw[:, None], truth
         )
+    _record_sklearn(
+        record_property,
+        "tied binary scores and reversed scores",
+        raw[:, None],
+        truth,
+        {"roc_auc": result["roc_auc"], "reversed_roc_auc": reversed_result["roc_auc"]},
+        {"roc_auc": auc, "reversed_roc_auc": metrics.roc_auc_score(truth, -raw)},
+    )
 
 
 @pytest.mark.parametrize("kind", ["binary_scores", "probabilities"])

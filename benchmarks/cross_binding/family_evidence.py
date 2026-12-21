@@ -145,13 +145,13 @@ def statistical_result(method: str, profile: dict, preset: str, transcript: str)
 
 def native_results(preset: str, crosswalk: dict) -> list[dict]:
     profiles = json.loads((REPO / NATIVE_PROFILES).read_bytes())["methods"]
-    suites = sorted({profile["suite"] for profile in profiles.values()})
+    suites = sorted({profile["suite"] for profile in profiles.values()} | {"n4m_statistics_procedure_tests"})
     selector = "^(" + "|".join(re.escape(suite) for suite in suites) + ")$"
     result = subprocess.run(
         ["ctest", "--preset", preset, "--no-tests=error", "-V", "-R", selector],
         cwd=REPO, check=False, capture_output=True, text=True, timeout=600,
     )
-    receipts = []
+    receipts = statistics_witnesses(crosswalk, preset, result.stdout)
     for method, profile in profiles.items():
         if "success_marker" in profile:
             receipts.append(statistical_result(method, profile, preset, result.stdout))
@@ -301,6 +301,23 @@ def selector_results() -> list[dict]:
     if result.returncode or not rows:
         rows.append({"status": "suite_error", "test": test, "exit_code": result.returncode})
     return rows
+
+
+def statistics_witnesses(crosswalk: dict, preset: str, transcript: str) -> list[dict]:
+    """Collect the named analytic cases executed in the native statistics suite."""
+    source = "cpp/tests/test_statistics_procedures.cpp"
+    receipts = []
+    for method, declaration in crosswalk["methods"].items():
+        for profile in declaration["evidence"]["profiles"]:
+            path, _, name = profile.get("test", "").partition(":test_")
+            if path != source or not name or profile["kind"] != "analytic_witness":
+                continue
+            receipts.append(statistical_result(method, {
+                **profile, "profile_id": profile["id"], "suite": "n4m_statistics_procedure_tests",
+                "source": source, "case": name, "fixture": None,
+                "success_marker": rf"\[statistics\] {re.escape(name)} \.\.\. ok",
+            }, preset, transcript))
+    return receipts
 
 
 def _witness_measurement(property_value: str) -> dict:
