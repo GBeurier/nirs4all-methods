@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-21
+
+Slim `pls4all` wheels keep their verified native runtime. Source installs
+require an explicit external runtime. Both installation paths check native
+compatibility before numerical use.
+
 `diagnostics.classification_metrics` reports hard-label diagnostics for
 aligned observations and predictions, including sparse class codes, weighted,
 macro and micro averages. With `prediction_kind="binary_scores"` it computes
