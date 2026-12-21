@@ -138,7 +138,7 @@ def check_dedicated_catalog(page, published):
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.set_viewport_size({"width": 1280, "height": 900})
     if page.locator("#validation-filters").count():
-        check_unified_filters(page, published, len(method_ids))
+        check_unified_filters(page, published, method_ids)
 
 
 def filter_groups(page, prefix):
@@ -151,38 +151,44 @@ def filter_groups(page, prefix):
     )
 
 
-def check_unified_filters(page, published, method_count):
+def check_unified_filters(page, published, method_ids):
     """The catalogue and the matrix share chip filters, sort direction, reset and URL state."""
     from playwright.sync_api import expect
+
+    method_count = len(method_ids)
+    campaign = Path(os.environ.get("N4M_ANCHORED_CAMPAIGN") or DOCS / "benchmarks/mf1/anchored-campaign.json.gz")
+    with gzip.open(campaign.with_name("reference-problems.json.gz")) as stream:
+        owner = json.load(stream)
+    expected = {key: item["status"] for key, item in owner["methods"].items()}
+    outside_campaign = method_ids - expected.keys()
+    # The sealed MF1 study predates the classification procedure.
+    assert outside_campaign <= {"diagnostics.classification_metrics"}
+    archived_note = "The method has no results in this archived campaign."
+    expected.update(dict.fromkeys(outside_campaign, "unmeasured"))
 
     page.goto(f"{published}/")
     catalogue = filter_groups(page, "catalog")
     assert [label for label, _ in catalogue] == ["Family", "Status", "Reference"]
     # Only the sort order is a list box; every filter is a chip.
     expect(page.get_by_role("combobox")).to_have_count(1)
-    # Both kinds of flagged Pass and the equation-only state have their own filters;
-    # a status no method has gets no chip.
+    # Keep the campaign's main verdicts and show other chips only when represented.
     states = ["", "pass", "deviates", "faulty", "original"]
-    unmeasured = page.locator('#method-comparison article[data-verdict="insufficient-evidence"]')
-    if unmeasured.count():
-        states.append("insufficient-evidence")
-        expect(unmeasured.first).to_contain_text("Insufficient evidence")
+    states.extend(state for state in ("insufficient-evidence", "unmeasured") if state in expected.values())
     assert dict(catalogue)["Status"] == states
+    insufficient = page.locator('#method-comparison article[data-verdict="insufficient-evidence"]')
+    if "insufficient-evidence" in expected.values():
+        expect(insufficient.first).to_contain_text("Insufficient evidence")
     expect(page.locator("body")).not_to_contain_text("witnessed discrepancy")
     # No timing is published anywhere: no ratio, clock, sort key or legend.
     expect(page.locator(".n4c-time, .n4c-hourglass, [data-speed-cli], [data-sdk-clock]")).to_have_count(0)
     expect(page.locator("#catalog-sort option")).to_have_text(["Name", "Status", "Largest difference"])
     expect(page.locator("body")).not_to_contain_text("Time ratio")
     # Plain wording: no command-line, file-format or "scope" jargon on the cards.
-    expect(page.locator("#method-comparison")).not_to_contain_text(re.compile(r"\bCLI\b|\bn4a\b|\bscopes?\b", re.I))
+    expect(page.locator("#method-comparison")).not_to_contain_text(re.compile(r"\bCLI\b|\bn4a\b|\bscopes?\b", re.IGNORECASE))
     # The nirs4all SDK and n4m are never shown as a reference.
     references = page.locator("#method-comparison .n4c-ident.is-ref").all_text_contents()
     assert references and not any(re.search(r"nirs4all|\bn4m\b", value) for value in references)
     cards = page.locator("#method-comparison article[data-algo]")
-    campaign = Path(os.environ.get("N4M_ANCHORED_CAMPAIGN") or DOCS / "benchmarks/mf1/anchored-campaign.json.gz")
-    with gzip.open(campaign.with_name("reference-problems.json.gz")) as stream:
-        owner = json.load(stream)
-    expected = {key: item["status"] for key, item in owner["methods"].items()}
     assert cards.evaluate_all("rs => Object.fromEntries(rs.map(r => [r.dataset.algo, r.dataset.verdict]))") == expected
     # An Original method can have secondary checks on individual components.
     components = {ref["method"] for ref in owner["references"] if expected[ref["method"]] == "original"}
@@ -202,14 +208,25 @@ def check_unified_filters(page, published, method_count):
         expect(box).to_contain_text("No agreeing reference")
         expect(box.locator("[data-flagged]")).to_have_count(1)
         expect(box).not_to_contain_text("deviates")
-    assert set(explained) == {key for key, item in owner["methods"].items() if item["note"]} | flagged
-    for key, item in owner["methods"].items():
-        if item["note"]:
-            assert " ".join(item["note"].split()) in " ".join(explained[key].split())
+    notes = {key: item["note"] for key, item in owner["methods"].items() if item["note"]}
+    notes.update(dict.fromkeys(outside_campaign, archived_note))
+    assert set(explained) == notes.keys() | flagged
+    for key, note in notes.items():
+        assert " ".join(note.split()) in " ".join(explained[key].split())
     for ref in owner["references"]:
         if ref["state"] in {"faulty", "deviates", "warning"} and ref["note"]:
             assert " ".join(ref["note"].split()) in " ".join(explained[ref["method"]].split())
     verdicts = page.get_by_role("group", name="Status", exact=True)
+    not_measured = {key for key, state in expected.items() if state == "unmeasured"}
+    if not_measured:
+        chip = verdicts.get_by_role("button", name=f"Not measured {len(not_measured)}")
+        chip.click()
+        visible = cards.filter(visible=True)
+        expect(visible).to_have_count(len(not_measured))
+        assert set(visible.evaluate_all("rs => rs.map(r => r.dataset.algo)")) == not_measured
+        expect(visible.first).to_contain_text("Not measured")
+        chip.click()
+        expect(visible).to_have_count(method_count)
     warnings = list(expected.values()).count("faulty")
     warning = verdicts.get_by_role("button", name=f"Pass · faulty reference {warnings}")
     warning.focus()
@@ -292,7 +309,7 @@ def check_unified_filters(page, published, method_count):
     main = airpls.locator("td a.n4m-mark").first
     main.hover()
     # A faulty reference's difference is the package's own deviation, not an n4m error.
-    expect(page.locator("#n4c-tip")).to_contain_text(re.compile(r"airPLS.*the package deviates by 2\.08", re.S | re.I))
+    expect(page.locator("#n4c-tip")).to_contain_text(re.compile(r"airPLS.*the package deviates by 2\.08", re.DOTALL | re.IGNORECASE))
     original = table.locator('tr[data-reference="original"]').first
     expect(original.locator(".n4m-original")).to_have_text("Original method, no external reference")
     expect(original.locator("td.n4m-original ~ td a.n4m-mark")).to_have_count(9)
