@@ -31,7 +31,7 @@ author = "G. Beurier and contributors"
 copyright = f"{_dt.datetime.now().year}, {author}"
 
 # Read version from cpp version header when available, else fallback.
-release = "1.10.0"
+release = "1.10.1"
 version = "1.10"
 
 # ---- extensions -----------------------------------------------------
