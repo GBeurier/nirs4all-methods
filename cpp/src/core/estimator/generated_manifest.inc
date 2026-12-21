@@ -1252,9 +1252,9 @@ const ParamSpec kParams_diagnostics_preflight_repeatability[] = {
     {"valid_mask", N4M_METHOD_PARAM_INT_ARRAY, true, kDefault_diagnostics_preflight_repeatability_valid_mask, nullptr, 0, 0.0, 1.0, nullptr, 0, false, false},
 };
 const std::int64_t kDefault_diagnostics_regression_metrics_conventions[] = {0};
-const char* const kChoices_diagnostics_regression_metrics_conventions[] = {"standard", "extended"};
+const char* const kChoices_diagnostics_regression_metrics_conventions[] = {"standard", "extended", "descriptive"};
 const ParamSpec kParams_diagnostics_regression_metrics[] = {
-    {"conventions", N4M_METHOD_PARAM_ENUM, true, kDefault_diagnostics_regression_metrics_conventions, nullptr, 1, kNaN, kNaN, kChoices_diagnostics_regression_metrics_conventions, 2, false, false},
+    {"conventions", N4M_METHOD_PARAM_ENUM, true, kDefault_diagnostics_regression_metrics_conventions, nullptr, 1, kNaN, kNaN, kChoices_diagnostics_regression_metrics_conventions, 3, false, false},
 };
 const std::int64_t kDefault_diagnostics_regression_scores_constant_target[] = {0};
 const char* const kChoices_diagnostics_regression_scores_constant_target[] = {"finite", "ieee", "undefined"};

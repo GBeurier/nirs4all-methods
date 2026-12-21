@@ -102,7 +102,7 @@ bindings: {}
 publications:
   - "https://doi.org/10.1255/jnirs.3"
   - "https://doi.org/10.1016/j.trac.2010.05.006"
-notes: "Sample target SD and bias-corrected sample SEP use n - 1. RPD divides SD by SEP and is infinite at zero SEP for n >= 2 or on exact prediction. RMSE is uncorrected. Squared moments use binary-exponent scaling at extreme magnitudes, with exact constant-target detection. The extended output names select explicit published conventions for alternate denominators or divisors."
+notes: "Sample target SD and bias-corrected sample SEP use n - 1. RPD divides SD by SEP and is infinite at zero SEP for n >= 2 or on exact prediction. RMSE is uncorrected. Squared moments use binary-exponent scaling at extreme magnitudes, with exact constant-target detection. The extended output names select explicit published conventions for alternate denominators or divisors. The descriptive outputs contain the extended ones and add mse, max_error, median_ae, mape, explained_variance, consistency, nmse, nmae, nrmse_range, pearson_r and spearman_r. Undefined correlations are NaN. For a constant target, consistency is zero and nmse, nmae and nrmse_range are positive infinity even on a perfect fit, where r2 and explained_variance equal one. Use nrmse_range, sep_population and rpd_population for the Python SDK conventions named nrmse, sep and rpd."
 c_surface:
   - "n4m_metrics_regression_metrics_bias"
   - "n4m_metrics_regression_metrics_mae"
@@ -121,7 +121,7 @@ estimator:
   params:
     - name: "conventions"
       type: "enum"
-      choices: "[standard, extended]"
+      choices: "[standard, extended, descriptive]"
       default: "standard"
 fq_name: "n4m.metrics.scoring.regression_metrics"
 leaf: "regression_metrics"

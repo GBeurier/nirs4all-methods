@@ -18,6 +18,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/method_result.hpp"
@@ -427,6 +428,155 @@ void test_regression_scores(n4m_context_t* ctx) {
     n4m_fit_inputs_v1_t two_columns = in;
     two_columns.X = &Xw;
     CHECK(run_role(ctx, current_.c_str(), nullptr, two_columns).status == N4M_ERR_SHAPE_MISMATCH);
+}
+
+bool scalar_near(const n4m_method_result_t& r, const char* name, double expected) {
+    const auto it = r.scalars.find(name);
+    return it != r.scalars.end() &&
+           std::fabs(it->second - expected) <= 1e-14 * std::max(1.0, std::fabs(expected));
+}
+
+// The expected values are derived by hand from the definitions.
+void test_regression_metrics_descriptive(n4m_context_t* ctx) {
+    const char* id = "diagnostics.regression_metrics";
+    current_ = id;
+    constexpr double kInf = std::numeric_limits<double>::infinity();
+    const auto run = [&](const std::vector<double>& truth, const std::vector<double>& predicted,
+                         const char* conventions) {
+        const int64_t n = static_cast<int64_t>(truth.size());
+        const n4m_matrix_view_t X = rowmajor(predicted, n, 1), Y = rowmajor(truth, n, 1);
+        n4m_fit_inputs_v1_t in = inputs_of(&X);
+        in.Y = &Y;
+        ParamsHandle params;
+        make_params(ctx, id, params);
+        CHECK(n4m_params_set_enum(params.p, "conventions", conventions) == N4M_OK);
+        return run_role(ctx, id, &params, in);
+    };
+
+    // Errors 1, 0, -1, 1, 2. SST 16, SSE 7, both rank vectors have one tie.
+    const std::vector<double> truth = {1.0, 2.0, 2.0, 4.0, 6.0};
+    const std::vector<double> predicted = {2.0, 2.0, 1.0, 5.0, 8.0};
+    const Outcome o = run(truth, predicted, "descriptive");
+    CHECK(o.status == N4M_OK && o.result->double_arrays.empty());
+    const std::vector<std::pair<const char*, double>> scale_free = {
+        {"explained_variance", 1.0 - 1.04 / 3.2},
+        {"consistency", 1.0 - std::sqrt(7.0 / 16.0)},
+        {"nrmse_range", std::sqrt(1.4) / 5.0},
+        {"nmse", 7.0 / 16.0},
+        {"nmae", 0.2},
+        {"pearson_r", 22.0 / std::sqrt(16.0 * 33.2)},
+        {"spearman_r", 29.0 / 38.0}};
+    for (const auto& [name, value] : scale_free) CHECK(scalar_near(*o.result, name, value));
+    CHECK(scalar_near(*o.result, "mse", 1.4) && scalar_near(*o.result, "max_error", 2.0));
+    CHECK(scalar_near(*o.result, "median_ae", 1.0));
+    CHECK(scalar_near(*o.result, "mape", (1.0 + 0.5 + 0.25 + 1.0 / 3.0) / 5.0));
+
+    // The earlier conventions keep their outputs, and each contains the previous one.
+    const Outcome standard = run(truth, predicted, "standard");
+    const Outcome extended = run(truth, predicted, "extended");
+    CHECK(standard.status == N4M_OK && extended.status == N4M_OK);
+    CHECK(standard.result->scalars.size() == 8 && extended.result->scalars.size() == 17 &&
+          o.result->scalars.size() == 28);
+    for (const auto& [name, value] : standard.result->scalars)
+        CHECK(scalar_is(*extended.result, name.c_str(), value));
+    for (const auto& [name, value] : extended.result->scalars)
+        CHECK(scalar_is(*o.result, name.c_str(), value));
+
+    // A common offset leaves every centred statistic unchanged, bit for bit.
+    std::vector<double> shifted_truth = truth, shifted = predicted;
+    for (size_t i = 0; i < truth.size(); ++i) {
+        shifted_truth[i] += 0x1p40;
+        shifted[i] += 0x1p40;
+    }
+    const Outcome offset = run(shifted_truth, shifted, "descriptive");
+    CHECK(offset.status == N4M_OK);
+    for (const char* name : {"mse", "max_error", "median_ae", "explained_variance", "consistency",
+                             "nmse", "nmae", "nrmse_range", "pearson_r", "spearman_r"})
+        CHECK(scalar_is(*offset.result, name, o.result->scalars.at(name)));
+    // Squared moments outside the double range keep the ratios.
+    for (const double scale : {0x1p-600, 0x1p600}) {
+        std::vector<double> t = truth, q = predicted;
+        for (size_t i = 0; i < t.size(); ++i) {
+            t[i] *= scale;
+            q[i] *= scale;
+        }
+        const Outcome scaled = run(t, q, "descriptive");
+        CHECK(scaled.status == N4M_OK);
+        for (const auto& [name, value] : scale_free)
+            CHECK(scalar_near(*scaled.result, name, value));
+        CHECK(scalar_is(*scaled.result, "max_error", 2.0 * scale));
+        CHECK(scalar_is(*scaled.result, "mse", scale > 1.0 ? kInf : 0.0));
+    }
+    // A target range that overflows.
+    const Outcome wide = run({-1e308, 1e308}, {0.0, 1e308}, "descriptive");
+    CHECK(wide.status == N4M_OK && scalar_near(*wide.result, "nmae", 0.25) &&
+          scalar_near(*wide.result, "nmse", 0.5) && scalar_near(*wide.result, "pearson_r", 1.0));
+
+    const Outcome opposite = run({-1e308, 1e308}, {1e308, -1e308}, "descriptive");
+    CHECK(opposite.status == N4M_OK && scalar_near(*opposite.result, "mape", 2.0) &&
+          scalar_near(*opposite.result, "nrmse_range", 1.0) &&
+          scalar_near(*opposite.result, "nmae", 1.0));
+    const Outcome outlier = run({-1e308, 0.0, 0.0}, {1e308, 1.0, 3.0}, "descriptive");
+    CHECK(outlier.status == N4M_OK && scalar_is(*outlier.result, "max_error", kInf) &&
+          scalar_is(*outlier.result, "median_ae", 3.0));
+    const Outcome large_ratio = run({1.0, -1.0}, {1e308, 1e308}, "descriptive");
+    CHECK(large_ratio.status == N4M_OK && scalar_is(*large_ratio.result, "mape", 1e308));
+
+    // Decreasing predictions keep their sign; an even count takes the median midpoint.
+    const Outcome falling = run({1.0, 2.0, 3.0, 4.0}, {4.0, 3.0, 2.0, 0.0}, "descriptive");
+    CHECK(falling.status == N4M_OK && scalar_near(*falling.result, "median_ae", 2.0));
+    CHECK(scalar_near(*falling.result, "pearson_r", -6.5 / std::sqrt(43.75)) &&
+          scalar_near(*falling.result, "spearman_r", -1.0));
+    // A zero target divides by DBL_EPSILON = 2^-52.
+    const Outcome zero = run({0.0, 2.0}, {0.5, 2.0}, "descriptive");
+    CHECK(zero.status == N4M_OK && scalar_is(*zero.result, "mape", 0x1p50));
+
+    // Constant target, constant prediction, perfect constant fit, one observation.
+    const auto undefined = [](const Outcome& r) {
+        return std::isnan(r.result->scalars.at("pearson_r")) &&
+               std::isnan(r.result->scalars.at("spearman_r"));
+    };
+    const std::vector<double> flat(3, 0.1), varied = {1.0, 2.0, 4.0};
+    const Outcome constant = run(flat, varied, "descriptive");
+    CHECK(constant.status == N4M_OK && undefined(constant));
+    CHECK(scalar_is(*constant.result, "explained_variance", 0.0) &&
+          scalar_is(*constant.result, "consistency", 0.0) &&
+          scalar_is(*constant.result, "nrmse_range", kInf) &&
+          scalar_is(*constant.result, "nmse", kInf) && scalar_is(*constant.result, "nmae", kInf));
+    const Outcome level = run(varied, flat, "descriptive");
+    CHECK(level.status == N4M_OK && undefined(level));
+    CHECK(scalar_near(*level.result, "explained_variance", 0.0));
+    for (const auto& series : {flat, std::vector<double>{0.1}}) {
+        const Outcome perfect = run(series, series, "descriptive");
+        CHECK(perfect.status == N4M_OK && undefined(perfect));
+        CHECK(scalar_is(*perfect.result, "explained_variance", 1.0) &&
+              scalar_is(*perfect.result, "consistency", 0.0) &&
+              scalar_is(*perfect.result, "nmse", kInf) &&
+              scalar_is(*perfect.result, "nmae", kInf) && scalar_is(*perfect.result, "mape", 0.0));
+    }
+
+    // The conventions share the input validation, and the layout does not matter.
+    const Outcome nonfinite = run({1.0, kNaN, 2.0}, varied, "descriptive");
+    CHECK(nonfinite.status == N4M_ERR_INVALID_ARGUMENT && nonfinite.result == nullptr);
+    std::vector<double> interleaved;
+    for (const double value : predicted) {
+        interleaved.push_back(value);
+        interleaved.push_back(-1.0);
+    }
+    n4m_matrix_view_t X = rowmajor(predicted, 5, 1);
+    X.data = interleaved.data();
+    X.row_stride = 2;
+    const n4m_matrix_view_t Y = rowmajor(truth, 5, 1);
+    n4m_fit_inputs_v1_t in = inputs_of(&X);
+    in.Y = &Y;
+    ParamsHandle params;
+    make_params(ctx, id, params);
+    CHECK(n4m_params_set_enum(params.p, "conventions", "descriptive") == N4M_OK);
+    int64_t index = -1, count = 0;
+    CHECK(n4m_params_get_int(params.p, "conventions", &index, 1, &count) == N4M_OK);
+    CHECK(count == 1 && index == 2);
+    const Outcome strided = run_role(ctx, id, &params, in);
+    CHECK(strided.status == N4M_OK && same_result(*o.result, *strided.result));
 }
 
 void test_correlation_test(n4m_context_t* ctx) {
@@ -1157,6 +1307,7 @@ int main() {
     guarded(test_preflight);
     guarded(test_adjustments);
     guarded(test_regression_scores);
+    guarded(test_regression_metrics_descriptive);
     guarded(test_correlation_test);
     guarded(test_factor_association_exact);
     guarded(test_adjusted_rand_index);
@@ -1170,6 +1321,6 @@ int main() {
     guarded(test_group_means);
     guarded(test_variance_components);
     n4m_context_destroy(ctx);
-    std::printf("n4m_statistics_procedure_tests: 20 roles, %d failures\n", failures);
+    std::printf("n4m_statistics_procedure_tests: 21 roles, %d failures\n", failures);
     return failures == 0 ? 0 : 1;
 }

@@ -36,6 +36,7 @@
 #include "core/augmentation/noise/multiplicative_noise.h"
 #include "core/augmentation/noise/gaussian_noise.h"
 #include "core/augmentation/random/random_x_op.h"
+#include "core/common/average_ranks.hpp"
 #include "core/common/rng_pcg64.h"
 #include "core/estimator/fit_draws.hpp"
 #include "core/estimator/generated_factories.hpp"
@@ -1064,9 +1065,12 @@ n4m_status_t run_regression_metrics(n4m_context_t* ctx, const Params& params,
         if (st != N4M_OK) return failed(ctx, params, st);
         result->set_scalar(m.name, value);
     }
-    if (params.get_int("conventions") == 1) {
-        const auto sums = n4m_regression_sums_impl(static_cast<const double*>(truth.data),
-                                                   static_cast<const double*>(pred.data), pred.rows);
+    // 0 = standard, 1 = extended, 2 = descriptive. Each includes the previous outputs.
+    const std::int64_t conventions = params.get_int("conventions");
+    if (conventions >= 1) {
+        const auto* y = static_cast<const double*>(truth.data);
+        const auto* p = static_cast<const double*>(pred.data);
+        const auto sums = n4m_regression_sums_impl(y, p, pred.rows);
         const double sample_sd = n4m_metric_sd_from_ss(sums.target_ss, pred.rows, 1);
         const double population_sd = n4m_metric_sd_from_ss(sums.target_ss, pred.rows, 0);
         result->set_scalar("sd", sample_sd);
@@ -1083,8 +1087,27 @@ n4m_status_t run_regression_metrics(n4m_context_t* ctx, const Params& params,
             ? std::numeric_limits<double>::quiet_NaN()
             : result->scalars.at("rpiq");
         result->set_scalar("rpiq_rmse", rpiq);
-        result->set_scalar("r2_correlation", n4m_metric_correlation_squared_impl(
-            static_cast<const double*>(truth.data), static_cast<const double*>(pred.data), pred.rows));
+        const double pearson = n4m_metric_correlation_impl(y, p, pred.rows);
+        result->set_scalar("r2_correlation", pearson * pearson);
+        if (conventions == 2) {
+            n4m_descriptive_metrics d{};
+            st = n4m_metric_descriptive_impl(y, p, pred.rows, sums, result->scalars.at("mae"), &d);
+            if (st != N4M_OK) return failed(ctx, params, st);
+            result->set_scalar("mse", d.mse);
+            result->set_scalar("max_error", d.max_error);
+            result->set_scalar("median_ae", d.median_ae);
+            result->set_scalar("mape", d.mape);
+            result->set_scalar("explained_variance", d.explained_variance);
+            result->set_scalar("consistency", d.consistency);
+            result->set_scalar("nmse", d.nmse);
+            result->set_scalar("nmae", d.nmae);
+            result->set_scalar("nrmse_range", d.nrmse_range);
+            result->set_scalar("pearson_r", pearson);
+            const auto true_ranks = core::average_ranks(y, static_cast<std::size_t>(pred.rows));
+            const auto pred_ranks = core::average_ranks(p, static_cast<std::size_t>(pred.rows));
+            result->set_scalar("spearman_r", n4m_metric_correlation_impl(
+                true_ranks.data(), pred_ranks.data(), pred.rows));
+        }
     }
     return finish(std::move(result), out);
 }

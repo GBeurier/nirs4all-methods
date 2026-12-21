@@ -2303,7 +2303,11 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "and chillR), and `r2_correlation` (caret 6.0-94 and yardstick). The compatibility "
         "quotients retain IEEE zero-division semantics except the historical `rpd_population` "
         "output, which maps a zero SEP to positive infinity. Published package comparisons "
-        "use finite, unweighted pairs and pass atol 1e-12 + rtol 1e-10.",
+        "use finite, unweighted pairs and pass atol 1e-12 + rtol 1e-10. "
+        "`conventions='descriptive'` returns the extended outputs and adds `mse`, `max_error`, "
+        "`median_ae`, `mape`, `explained_variance`, `consistency`, `nmse`, `nmae`, `nrmse_range`, `pearson_r` "
+        "and `spearman_r`. A correlation is NaN when either series is constant, which includes "
+        "a single observation.",
         "https://doi.org/10.1255/jnirs.3; https://doi.org/10.1016/j.trac.2010.05.006; "
         + _REPO + "cpp/src/core/utilities/nirs_metrics.c",
     ),

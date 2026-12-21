@@ -53,6 +53,44 @@ for (const scale of [1e-200, 3.2e-162, 1e200, 16 * Number.MIN_VALUE]) {
     assert.equal(new n4m.RegressionMetrics().run(predicted, expected).r2, -1);
 }
 
+// Signed association with tied ranks and a nonzero mean residual.
+const truth = Float64Array.of(1, 2, 2, 4, 6);
+const prediction = {data: Float64Array.of(8, 5, 5, 2, 1), rows: 5, cols: 1};
+const baseMetrics = new n4m.RegressionMetrics().run(prediction, truth);
+const extendedMetrics = new n4m.RegressionMetrics({conventions: "extended"}).run(prediction, truth);
+const descriptive = new n4m.RegressionMetrics({conventions: "descriptive"});
+const described = descriptive.run(prediction, truth);
+// SSE = 96, target SS = 16, centred residual SS = 88.8, and prediction SS = 30.8.
+const references = {
+    mse: 96 / 5,
+    max_error: 7,
+    median_ae: 3,
+    mape: (7 + 1.5 + 1.5 + 0.5 + 5 / 6) / 5,
+    explained_variance: 1 - 88.8 / 16,
+    consistency: 1 - Math.sqrt(96 / 16),
+    nmse: 96 / 16,
+    nmae: 4 / 5,
+    nrmse_range: Math.sqrt(96 / 5) / 5,
+    pearson_r: -21 / Math.sqrt(16 * 30.8),
+    spearman_r: -1,
+};
+assert.deepEqual(Object.keys(described).filter((key) => !(key in extendedMetrics)).sort(),
+    Object.keys(references).sort());
+for (const [name, expected] of Object.entries(references)) {
+    assert.ok(Math.abs(described[name] - expected) <= 1e-12, `${name}: ${described[name]} vs ${expected}`);
+}
+for (const [name, value] of Object.entries(baseMetrics)) assert.equal(extendedMetrics[name], value, name);
+for (const [name, value] of Object.entries(extendedMetrics)) assert.equal(described[name], value, name);
+
+const flat = Float64Array.of(0.1, 0.1, 0.1);
+const constant = descriptive.run({data: flat, rows: 3, cols: 1}, flat);
+assert.equal(constant.explained_variance, 1);
+assert.equal(constant.consistency, 0);
+for (const name of ["nmse", "nmae", "nrmse_range"]) assert.equal(constant[name], Infinity);
+for (const name of ["pearson_r", "spearman_r"]) assert.ok(Number.isNaN(constant[name]), name);
+refuses(() => descriptive.run(grid(5, 2), truth), /one prediction column/);
+refuses(() => new n4m.RegressionMetrics({conventions: "unknown"}).run(prediction, truth), /conventions/);
+
 const x = column(14, 1), z = column(14, 9);
 const test = new n4m.CorrelationTest({method: "spearman", n_permutations: 199, seed: 11}).run(x, z.data);
 const correlation = n4m.statsCorrelationTest(x.data, z.data, "spearman", 199, 11);

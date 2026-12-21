@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+`diagnostics.regression_metrics` accepts `conventions="descriptive"`. It
+returns the extended outputs with `mse`, `max_error`, `median_ae`, `mape`,
+`explained_variance`, `consistency`, `nmse`, `nmae`, `nrmse_range`, `pearson_r` and
+`spearman_r`. Undefined correlations are NaN. The standard and extended
+outputs are unchanged.
+
 ## [1.10.0] - 2026-12-15
 
 Continuum regression now compares the constrained Stone–Brooks objective

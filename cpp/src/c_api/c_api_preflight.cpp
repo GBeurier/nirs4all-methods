@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "core/utilities/nirs_metrics.h"
+#include "core/common/average_ranks.hpp"
 #include "core/common/centring.hpp"
 #include "core/common/context.hpp"
 #include "core/common/double_double.hpp"
@@ -34,6 +35,7 @@
 #include "core/preprocessing/scatter/snv.h"
 
 namespace {
+using ::n4m::core::average_ranks;
 using ::n4m::core::bounding_exponent;
 using ::n4m::core::center_in_place;
 using ::n4m::core::Context;
@@ -353,24 +355,6 @@ n4m_status_t prepare_factor(n4m_context_t* ctx, const int64_t* factor_codes,
     return N4M_OK;
 }
 
-// Average ranks 1..n; tied values share the mean of their ranks.
-std::vector<double> average_ranks(const std::vector<double>& values) {
-    const size_t n = values.size();
-    std::vector<size_t> order(n);
-    std::iota(order.begin(), order.end(), size_t{0});
-    std::sort(order.begin(), order.end(),
-              [&values](size_t a, size_t b) { return values[a] < values[b]; });
-    std::vector<double> ranks(n);
-    for (size_t start = 0; start < n;) {
-        size_t end = start + 1;
-        while (end < n && values[order[end]] == values[order[start]]) ++end;
-        const double rank = 0.5 * static_cast<double>(start + 1 + end);
-        for (size_t k = start; k < end; ++k) ranks[order[k]] = rank;
-        start = end;
-    }
-    return ranks;
-}
-
 // Paired x, y (ranks for Spearman), one row per exchangeable unit.
 struct CorrelationProblem {
     std::vector<int64_t> x_code, x_n, y_code, y_n;
@@ -404,8 +388,8 @@ n4m_status_t prepare_correlation(n4m_context_t* ctx, const double* x, const doub
     p.x_code = dense_codes(xs, p.x_n);
     p.y_code = dense_codes(ys, p.y_n);
     if (method == 1) {
-        xs = average_ranks(xs);
-        ys = average_ranks(ys);
+        xs = average_ranks(xs.data(), xs.size());
+        ys = average_ranks(ys.data(), ys.size());
     }
     std::vector<double> xc, yc;
     const double sxx = stable_center(xs, xc), syy = stable_center(ys, yc);

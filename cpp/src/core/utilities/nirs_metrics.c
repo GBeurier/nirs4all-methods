@@ -206,6 +206,12 @@ static double scaled_mean(const double* y, int64_t n, int exponent) {
     return sum / (double)n;
 }
 
+static double clamped_correlation(double cov, double ss_true, double ss_pred) {
+    const double r = (cov / sqrt(ss_true)) / sqrt(ss_pred);
+    return fabs(r) > 1.0 ? copysign(1.0, r) : r;
+}
+
+/* Signed correlation, or the regression of y on p in the scaled units. */
 static double standardized_covariance(const double* y, const double* p, int64_t n,
                                       int te, int pe, int correlation) {
     double ys = 0.0, ps = 0.0;
@@ -224,8 +230,7 @@ static double standardized_covariance(const double* y, const double* p, int64_t 
     }
     if (!correlation) return pt == 0.0 ? 0.0 : cov / pt;
     if (yt == 0.0 || pt == 0.0) return nan("");
-    const double r = (cov / sqrt(yt)) / sqrt(pt);
-    return fabs(r) > 1.0 ? 1.0 : r * r;
+    return clamped_correlation(cov, yt, pt);
 }
 
 void n4m_metric_calibration_scaled(const double* y, const double* p, int64_t n,
@@ -240,7 +245,7 @@ void n4m_metric_calibration_scaled(const double* y, const double* p, int64_t n,
                         scalbn(ratio * scaled_mean(p, n, pm), sp - ie), ie);
 }
 
-double n4m_metric_correlation_squared_impl(const double* y_true, const double* y_pred, int64_t n) {
+double n4m_metric_correlation_impl(const double* y_true, const double* y_pred, int64_t n) {
     double sum_true = 0.0, sum_pred = 0.0;
     for (int64_t i = 0; i < n; ++i) {
         sum_true += y_true[i] - y_true[0];
@@ -261,8 +266,7 @@ double n4m_metric_correlation_squared_impl(const double* y_true, const double* y
         return standardized_covariance(y_true, y_pred, n, difference_exponent(y_true, y_true, n, 1),
                                        difference_exponent(y_pred, y_pred, n, 1), 1);
     }
-    const double r = (cov / sqrt(ss_true)) / sqrt(ss_pred);
-    return fabs(r) > 1.0 ? 1.0 : r * r;
+    return clamped_correlation(cov, ss_true, ss_pred);
 }
 
 n4m_status_t n4m_metric_sep_impl(const double* y_true, const double* y_pred,
@@ -353,5 +357,76 @@ n4m_status_t n4m_metric_nrmse_impl(const double* y_true, const double* y_pred,
     }
     *out = mean == 0.0 ? HUGE_VAL : scalbn(sqrt(sums.sse.value / (double)n) / mean,
                                           sums.sse.exponent / 2 - exponent);
+    return N4M_OK;
+}
+
+n4m_status_t n4m_metric_descriptive_impl(const double* y_true, const double* y_pred, int64_t n,
+                                         n4m_regression_sums sums, double mae,
+                                         n4m_descriptive_metrics* out) {
+    double* errors = (double*)malloc((size_t)n * sizeof(double));
+    if (errors == NULL) return N4M_ERR_OUT_OF_MEMORY;
+    double largest = 0.0, relative = 0.0, low = y_true[0], high = y_true[0];
+    for (int64_t i = 0; i < n; ++i) {
+        const double e = fabs(y_pred[i] - y_true[i]);
+        errors[i] = e;
+        largest = fmax(largest, e);
+        const double denominator = fmax(fabs(y_true[i]), DBL_EPSILON);
+        relative += isfinite(e) ? e / denominator
+                                : fabs(y_pred[i] / denominator - y_true[i] / denominator);
+        low = fmin(low, y_true[i]);
+        high = fmax(high, y_true[i]);
+    }
+    /* Halving is enough to represent any difference of two finite doubles. */
+    const int error_exponent = isfinite(largest) ? 0 : 1;
+    if (error_exponent != 0) {
+        for (int64_t i = 0; i < n; ++i) {
+            errors[i] = fabs(scaled_difference(y_pred[i], y_true[i], error_exponent));
+        }
+    }
+    if (!isfinite(relative)) {
+        /* The mean may be representable even when the sum of ratios is not. */
+        relative = 0.0;
+        for (int64_t i = 0; i < n; ++i) {
+            const double denominator = fmax(fabs(y_true[i]), DBL_EPSILON);
+            relative += scalbn((errors[i] / (double)n) / denominator, error_exponent);
+        }
+        out->mape = relative;
+    } else {
+        out->mape = relative / (double)n;
+    }
+    qsort(errors, (size_t)n, sizeof(double), dbl_cmp);
+    out->median_ae = scalbn(linear_quantile(errors, n, 0.5), error_exponent);
+    free(errors);
+    out->max_error = largest;
+    out->mse = scalbn(sums.sse.value / (double)n, sums.sse.exponent);
+
+    /* Same zero-numerator and zero-denominator convention as R², on centred residuals. */
+    n4m_regression_sums centred = sums;
+    centred.sse = sums.residual_ss;
+    out->explained_variance = n4m_metric_r2_from_sums(centred);
+
+    if (sums.target_ss.value == 0.0) {
+        out->consistency = 0.0;
+        out->nmse = HUGE_VAL;
+        out->nmae = HUGE_VAL;
+        out->nrmse_range = HUGE_VAL;
+        return N4M_OK;
+    }
+    out->consistency = 1.0 - n4m_metric_sd_ratio(sums.sse, 0, sums.target_ss, 0, n);
+    out->nmse = scalbn(sums.sse.value / sums.target_ss.value,
+                       sums.sse.exponent - sums.target_ss.exponent);
+    const int range_exponent = difference_exponent(&high, &low, 1, 0);
+    const double range = scaled_difference(high, low, range_exponent);
+    if (!isfinite(mae) || (mae < DBL_MIN && largest > 0.0)) {
+        /* Normalize before forming a mean outside the normal binary64 range. */
+        double scaled_sum = 0.0;
+        for (int64_t i = 0; i < n; ++i)
+            scaled_sum += fabs(scaled_difference(y_pred[i], y_true[i], range_exponent));
+        out->nmae = (scaled_sum / (double)n) / range;
+    } else {
+        out->nmae = scalbn(mae, -range_exponent) / range;
+    }
+    out->nrmse_range = scalbn(sqrt(sums.sse.value / (double)n) / range,
+                              sums.sse.exponent / 2 - range_exponent);
     return N4M_OK;
 }

@@ -47,6 +47,7 @@ for scale = [1e-200, 3.2e-162, 1e200, 16 * realmin * eps]
     metrics = n4m.procedure('diagnostics.regression_metrics', predicted, struct(), [], expected);
     assert(metrics.r2 == -1);
 end
+test_descriptive_regression_metrics();
 
 x = grid(14, 1, 1);
 z = grid(14, 1, 9);
@@ -149,6 +150,55 @@ same(means.counts, dedicated.counts);
 same(means.group_ids, int64([10; 20; 30]));
 
 fprintf('statistics roles: Octave host pipeline PASS\n');
+end
+
+function test_descriptive_regression_metrics()
+method = 'diagnostics.regression_metrics';
+params = struct('conventions', 'descriptive');
+truth = [-3; 0; 2; 2; 7; 9];
+prediction = [6; 4; 0; -1; 0; -8];
+residual = prediction - truth;
+absolute = abs(residual);
+mse = mean(residual .^ 2);
+nmse = mse / var(truth, 1);
+span = max(truth) - min(truth);
+pearson = corrcoef(truth, prediction);
+% Hand-computed average ranks, with ties at different positions in each vector.
+spearman = corrcoef([1; 2; 3.5; 3.5; 5; 6], [6; 5; 3.5; 2; 3.5; 1]);
+expected = struct('mse', mse, 'max_error', max(absolute), ...
+    'median_ae', median(absolute), 'mape', mean(absolute ./ max(abs(truth), eps)), ...
+    'explained_variance', 1 - var(residual, 1) / var(truth, 1), ...
+    'consistency', 1 - sqrt(nmse), 'nmse', nmse, 'nmae', mean(absolute) / span, ...
+    'nrmse_range', sqrt(mse) / span, 'pearson_r', pearson(1, 2), ...
+    'spearman_r', spearman(1, 2));
+out = n4m.procedure(method, prediction, params, [], truth);
+typed = n4m.procedure(method, prediction, params, [], truth, struct(), 'typed');
+extended = n4m.procedure(method, prediction, struct('conventions', 'extended'), [], truth);
+keys = fieldnames(expected);
+same_fields(out, extended, fieldnames(extended));
+assert(isequal(setdiff(fieldnames(out), fieldnames(extended)), sort(keys)));
+for k = 1:numel(keys)
+    name = keys{k};
+    entry = typed(strcmp({typed.name}, name));
+    assert(isscalar(entry) && strcmp(entry.kind, 'scalar'));
+    assert(isa(entry.value, 'double') && isscalar(entry.value));
+    assert(isequal(entry.value, out.(name)));
+    assert(abs(out.(name) - expected.(name)) <= 1e-12 * (1 + abs(expected.(name))), name);
+end
+
+truth = [1; 2; 2; 4; 6];
+shifted = n4m.procedure(method, truth + 1, params, [], truth);
+assert(shifted.explained_variance == 1 && shifted.mse == 1);
+assert(abs(shifted.nrmse_range - 1 / 5) <= 1e-12);
+constant = n4m.procedure(method, [1; 2; 4], params, [], repmat(0.1, 3, 1));
+assert(constant.explained_variance == 0 && constant.consistency == 0);
+assert(all([constant.nmse, constant.nmae, constant.nrmse_range] == Inf));
+assert(isnan(constant.pearson_r) && isnan(constant.spearman_r));
+
+refuses(@() n4m.procedure(method, [truth, truth], params, [], truth), ...
+    'one prediction column');
+refuses(@() n4m.procedure(method, truth, struct('conventions', 'unknown'), [], truth), ...
+    'conventions');
 end
 
 function m = grid(rows, cols, salt)

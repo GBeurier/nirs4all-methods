@@ -729,10 +729,29 @@ diagnostics.regression_metrics:
     | Goodness of fit | $1-E/S_y$ for nonconstant targets | Squared Pearson correlation |
 
     Mean bias is $\bar e$, RPIQ is target interquartile range divided by RMSE, and NRMSE divides RMSE by the signed target mean.
+
+    The descriptive convention keeps every extended output and adds the following statistics.
+
+    | Output | Definition | Constant target |
+    |---|---|---|
+    | `mse` | $E/n$ | $E/n$ |
+    | `max_error` | $\max_i\lvert e_i\rvert$ | Same definition |
+    | `median_ae` | Median of $\lvert e_i\rvert$, the midpoint for even $n$ | Same definition |
+    | `mape` | Mean of $\lvert e_i\rvert/\max(\lvert y_i\rvert,2^{-52})$, as a fraction | Same definition |
+    | `explained_variance` | $1-S_e/S_y$ | 1 when $S_e=0$, otherwise 0 |
+    | `consistency` | $1-\sqrt{E/S_y}$ | 0 |
+    | `nmse` | $E/S_y$ | $+\infty$ |
+    | `nrmse_range` | RMSE divided by the target range | $+\infty$ |
+    | `nmae` | MAE divided by the target range | $+\infty$ |
+    | `pearson_r` | Signed Pearson correlation | NaN |
+    | `spearman_r` | Pearson correlation of the average ranks | NaN |
+
+    Both correlations are also NaN for constant predictions and for one observation. The names `sep`, `rpd` and `nrmse` keep their standard definitions. The population forms are `sep_population` and `rpd_population`.
   quantitative: true
   parameters:
     conventions: >-
-      Include only the standard error outputs, or add alternative dispersion and normalization conventions.
+      Include only the standard error outputs, add alternative dispersion and normalization conventions (extended),
+      or add descriptive errors, scaled errors and signed correlations to the extended outputs (descriptive).
   validation: >-
     The modelskill 0.1.1 eight-output bundle qualifies the extended RMSE-denominator convention on three campaign cases. Seven component checks each used one five-observation fixture. The modelskill rpd component shares its implementation family with the primary.
 

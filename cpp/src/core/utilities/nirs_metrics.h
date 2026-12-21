@@ -57,7 +57,27 @@ double n4m_metric_r2_from_sums(n4m_regression_sums sums);
 void n4m_metric_r2_scaled(n4m_squared_sum sse, n4m_squared_sum sst, double* value, double* exp2);
 void n4m_metric_calibration_scaled(const double* y_true, const double* y_pred, int64_t n,
                                   double* slope, double* intercept);
-double n4m_metric_correlation_squared_impl(const double* y_true, const double* y_pred, int64_t n);
+/* Signed Pearson correlation in [-1, 1]; NaN when either series is constant. */
+double n4m_metric_correlation_impl(const double* y_true, const double* y_pred, int64_t n);
+
+typedef struct {
+    double mse;                /* SSE / n */
+    double max_error;          /* max |error| */
+    double median_ae;          /* median |error|, midpoint for even n */
+    double mape;               /* mean |error| / max(|y_true|, DBL_EPSILON), a fraction */
+    double explained_variance; /* 1 - Var(error) / Var(y_true); constant target: 1 or 0 */
+    double consistency;        /* 1 - RMSE / population SD(y_true); constant target: 0 */
+    double nmse;               /* MSE / population Var(y_true); constant target: +inf */
+    double nrmse_range;        /* RMSE / target range, +inf for a constant target */
+    double nmae;               /* MAE / (max - min of y_true); constant target: +inf */
+} n4m_descriptive_metrics;
+
+/* Inputs must already have been validated as finite and n must be positive.
+ * `sums` and `mae` are the values n4m_regression_sums_impl and
+ * n4m_metric_mae_impl give for the same series. */
+n4m_status_t n4m_metric_descriptive_impl(const double* y_true, const double* y_pred, int64_t n,
+                                         n4m_regression_sums sums, double mae,
+                                         n4m_descriptive_metrics* out);
 
 /* SEP = sample SD(y_pred - y_true), undefined for one observation. */
 n4m_status_t n4m_metric_sep_impl(const double* y_true, const double* y_pred,

@@ -99,6 +99,88 @@ fn regression_scores_preserve_extreme_squared_moments() {
 }
 
 #[test]
+fn descriptive_regression_metrics_preserve_signed_association_and_conventions() {
+    let ctx = Context::new().unwrap();
+    let method = "diagnostics.regression_metrics";
+    let truth = [1.0, 2.0, 2.0, 4.0, 6.0];
+    let prediction = [8.0, 5.0, 5.0, 2.0, 1.0];
+    let y = MatrixRef::row_major(&truth, 5, 1).unwrap();
+    let x = MatrixRef::row_major(&prediction, 5, 1).unwrap();
+    let inputs = FitInputs::new(x).y(y);
+    let extended_param = [("conventions", ParamValue::Enum("extended".into()))];
+    let descriptive_param = [("conventions", ParamValue::Enum("descriptive".into()))];
+    let standard = run(&ctx, method, &[], &inputs).unwrap();
+    let extended = run(&ctx, method, &extended_param, &inputs).unwrap();
+    let result = run(&ctx, method, &descriptive_param, &inputs).unwrap();
+
+    // SSE = 96, target SS = 16, centred residual SS = 88.8, and prediction SS = 30.8.
+    let references = [
+        ("mse", 96.0 / 5.0),
+        ("max_error", 7.0),
+        ("median_ae", 3.0),
+        ("mape", (7.0 + 1.5 + 1.5 + 0.5 + 5.0 / 6.0) / 5.0),
+        ("explained_variance", 1.0 - 88.8 / 16.0),
+        ("consistency", 1.0 - (96.0_f64 / 16.0).sqrt()),
+        ("nmse", 96.0 / 16.0),
+        ("nmae", 4.0 / 5.0),
+        ("nrmse_range", (96.0_f64 / 5.0).sqrt() / 5.0),
+        ("pearson_r", -21.0 / (16.0_f64 * 30.8).sqrt()),
+        ("spearman_r", -1.0),
+    ];
+    for (name, expected) in references {
+        let actual = result.scalar(name).unwrap();
+        assert!(
+            (actual - expected).abs() <= 1e-12,
+            "{name}: {actual} vs {expected}"
+        );
+        assert!(extended.scalar(name).is_err(), "{name}");
+    }
+    let extended_entries = extended.entries().unwrap();
+    assert_eq!(
+        result.entries().unwrap().len(),
+        extended_entries.len() + references.len()
+    );
+    for (earlier, later) in [(&standard, &extended), (&extended, &result)] {
+        for entry in earlier.entries().unwrap() {
+            assert_eq!(
+                earlier.scalar(&entry.name).unwrap().to_bits(),
+                later.scalar(&entry.name).unwrap().to_bits(),
+                "{}",
+                entry.name
+            );
+        }
+    }
+
+    let flat = [0.1; 3];
+    let flat = MatrixRef::row_major(&flat, 3, 1).unwrap();
+    let constant = run(
+        &ctx,
+        method,
+        &descriptive_param,
+        &FitInputs::new(flat).y(flat),
+    )
+    .unwrap();
+    assert_eq!(constant.scalar("explained_variance").unwrap(), 1.0);
+    assert_eq!(constant.scalar("consistency").unwrap(), 0.0);
+    for name in ["nmse", "nmae", "nrmse_range"] {
+        assert_eq!(constant.scalar(name).unwrap(), f64::INFINITY, "{name}");
+    }
+    for name in ["pearson_r", "spearman_r"] {
+        assert!(constant.scalar(name).unwrap().is_nan(), "{name}");
+    }
+
+    let wide = [0.0; 10];
+    let wide = MatrixRef::row_major(&wide, 5, 2).unwrap();
+    let error = run(&ctx, method, &descriptive_param, &FitInputs::new(wide).y(y))
+        .err()
+        .unwrap();
+    assert_eq!(error.kind, ErrorKind::ShapeMismatch);
+    assert!(error.message.contains("one prediction column"), "{error}");
+    let invalid = [("conventions", ParamValue::Enum("unknown".into()))];
+    assert!(run(&ctx, method, &invalid, &inputs).is_err());
+}
+
+#[test]
 fn scores_partitions_and_assignment_follow_the_dedicated_functions() {
     let ctx = Context::new().unwrap();
     let (actual, forecast) = (grid(17, 1, 2), grid(17, 1, 5));
