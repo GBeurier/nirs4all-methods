@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "core/method_result.hpp"
+#include "harness.hpp"
 #include "n4m/n4m.h"
 
 #define CHECK(expr)                                                                   \
@@ -1607,40 +1608,48 @@ void test_variance_components(n4m_context_t* ctx) {
     same_refusal(run_role(ctx, id, nullptr, out_of_domain), direct, message);
 }
 
+// Keep the procedure context shared, and report each registered witness to
+// the same named-case harness as the other native qualification suites.
+struct ProcedureTests {
+    n4m_context_t* ctx;
+    n4m_testing::Runner cases{"statistics"};
+
+    void run(const char* label, void (*test)(n4m_context_t*)) {
+        cases.run(label, [&] {
+            try {
+                test(ctx);
+            } catch (const std::exception& e) {
+                throw std::runtime_error(std::string(e.what()) + " (" + message_of(ctx) + ")");
+            }
+        });
+    }
+};
+
 }  // namespace
 
 int main() {
     n4m_context_t* ctx = nullptr;
     if (n4m_context_create(&ctx) != N4M_OK) return 1;
-    int failures = 0;
-    auto guarded = [&](auto&& fn) {
-        try {
-            fn(ctx);
-        } catch (const std::exception& e) {
-            std::fprintf(stderr, "FAIL %s (%s)\n", e.what(), n4m_context_last_error(ctx));
-            ++failures;
-        }
-    };
-    guarded(test_manifest);
-    guarded(test_preflight);
-    guarded(test_adjustments);
-    guarded(test_regression_scores);
-    guarded(test_regression_metrics_descriptive);
-    guarded(test_classification_metrics);
-    guarded(test_classification_scores);
-    guarded(test_correlation_test);
-    guarded(test_factor_association_exact);
-    guarded(test_adjusted_rand_index);
-    guarded(test_cluster_jaccard_matrix);
-    guarded(test_linear_sum_assignment);
-    guarded(test_hdbscan);
-    guarded(test_pca_monitor);
-    guarded(test_permanova);
-    guarded(test_permdisp);
-    guarded(test_energy_distance);
-    guarded(test_group_means);
-    guarded(test_variance_components);
+    ProcedureTests r{ctx};
+    r.run("manifest", test_manifest);
+    r.run("preflight", test_preflight);
+    r.run("adjustments", test_adjustments);
+    r.run("regression_scores", test_regression_scores);
+    r.run("regression_metrics_descriptive", test_regression_metrics_descriptive);
+    r.run("classification_metrics", test_classification_metrics);
+    r.run("classification_scores", test_classification_scores);
+    r.run("correlation_test", test_correlation_test);
+    r.run("factor_association_exact", test_factor_association_exact);
+    r.run("adjusted_rand_index", test_adjusted_rand_index);
+    r.run("cluster_jaccard_matrix", test_cluster_jaccard_matrix);
+    r.run("linear_sum_assignment", test_linear_sum_assignment);
+    r.run("hdbscan", test_hdbscan);
+    r.run("pca_monitor", test_pca_monitor);
+    r.run("permanova", test_permanova);
+    r.run("permdisp", test_permdisp);
+    r.run("energy_distance", test_energy_distance);
+    r.run("group_means", test_group_means);
+    r.run("variance_components", test_variance_components);
     n4m_context_destroy(ctx);
-    std::printf("n4m_statistics_procedure_tests: 22 roles, %d failures\n", failures);
-    return failures == 0 ? 0 : 1;
+    return r.cases.finalize();
 }
