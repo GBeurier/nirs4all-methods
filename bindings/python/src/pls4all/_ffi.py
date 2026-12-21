@@ -32,7 +32,10 @@ from pathlib import Path
 _PACKAGE_DIR = Path(__file__).resolve().parent
 _SIBLING_LIBS = _PACKAGE_DIR.parent / f"{_PACKAGE_DIR.name}.libs"
 _REPO_ROOT = (
-    _PACKAGE_DIR.parents[3] if _PACKAGE_DIR.parents[3].name == "pls4all" else None
+    _PACKAGE_DIR.parents[3]
+    if _PACKAGE_DIR.parent.parts[-3:] == ("bindings", "python", "src")
+    and (_PACKAGE_DIR.parents[3] / "cpp/include/n4m/n4m_version.h").is_file()
+    else None
 )
 
 # auditwheel renames the bundled library to ``libn4m-<8hexhash>.so.1``,

@@ -249,3 +249,39 @@ def test_pls4all_override_is_exclusive(tmp_path, monkeypatch):
     monkeypatch.setenv("N4M_LIB_PATH", str(tmp_path / "absent.so"))
     with pytest.raises(ImportError, match="the requested path does not exist"):
         pls_ffi._load_library()
+
+
+def test_pls4all_discovers_native_build_in_renamed_checkout(tmp_path):
+    pls_ffi = pytest.importorskip("pls4all._ffi")
+    checkout = tmp_path / "methods-checkout"
+    source = checkout / "bindings/python/src"
+    shutil.copytree(
+        Path(pls_ffi.__file__).parent,
+        source / "pls4all",
+        ignore=shutil.ignore_patterns("__pycache__", "lib"),
+    )
+    header = checkout / "cpp/include/n4m/n4m_version.h"
+    header.parent.mkdir(parents=True)
+    header.touch()
+    built = checkout / "build/dev-release/cpp/src"
+    built.mkdir(parents=True)
+    library = Path(pls_ffi.lib._name)
+    staged = shutil.copy2(library, built / library.name)
+    env = {**os.environ, "PYTHONPATH": str(source)}
+    env.pop("PLS4ALL_LIB_PATH", None)
+    env.pop("N4M_LIB_PATH", None)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-s",
+            "-c",
+            "from pls4all._ffi import lib; print(lib._name)",
+        ],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert Path(result.stdout.strip()) == Path(staged)

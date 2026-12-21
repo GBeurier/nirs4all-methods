@@ -1,6 +1,7 @@
-# Include the native shared library so the sdist + wheel ship libn4m
-# even though setuptools' default discovery skips arch-specific files.
-recursive-include src/pls4all/lib *
+# The source distribution is the Python binding with an external runtime.
+# The direct platform wheel includes the staged library via package-data.
+prune src/pls4all/lib
+prune tests
 
 # Include the package README and local license notice.
 include README.md

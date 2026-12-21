@@ -1,9 +1,9 @@
 # pls4all
 
 `pls4all` is the slim, PLS-only subset of **nirs4all-methods** — a thin Python
-binding over the portable `libn4m` C ABI (a C++17 PLS / NIRS engine). The wheel
-bundles the `libn4m` shared library, so `pip install pls4all` is self-contained;
-no separate native build is required. For the full method surface (preprocessing,
+binding over the portable `libn4m` C ABI (a C++17 PLS / NIRS engine). A supported
+binary wheel bundles `libn4m` and needs no separate native build. Install a wheel
+with `python -m pip install --only-binary=pls4all pls4all`. For the full method surface (preprocessing,
 selectors, diagnostics, augmenters, …) install the `nirs4all-methods` package
 instead and import it as `n4m` — both load the same `libn4m`.
 
@@ -229,15 +229,33 @@ Without an override the loader searches, in order:
 2. `<repo-root>/build/dev-release/cpp/src/libn4m*` (developer convenience),
 3. the standard system search path (`LD_LIBRARY_PATH`, macOS rpath, Windows `PATH`).
 
-## Building `libn4m` from source (developers)
+## Installing the source distribution
+
+The `pls4all` source distribution contains the Python binding. Its build does
+not compile `libn4m`. Install the source archive and point the binding at a
+matching native library from the same Methods release. On Linux, use the
+following commands with your local paths.
+
+```bash
+python -m pip install /path/to/pls4all-1.10.1.tar.gz
+export PLS4ALL_LIB_PATH=/path/to/nirs4all-methods/build/dev-release/cpp/src/libn4m.so
+python -c 'import pls4all; print(pls4all.version(), pls4all.abi_version())'
+```
+
+The `nirs4all-methods` Python distribution is optional in this configuration.
+The source install requires a separately available native library at import
+time. `pls4all.version()` reports the loaded runtime's version.
+
+## Building `libn4m` from a Methods checkout (developers)
 
 ```bash
 cmake --preset dev-release
 cmake --build --preset dev-release --parallel
 ```
 
-This produces `build/dev-release/cpp/src/libn4m.so` (`.dylib` / `.dll` on
-macOS / Windows), which the loader rules above pick up.
+This produces `build/dev-release/cpp/src/libn4m.so` on Linux (`.dylib` / `.dll`
+on macOS / Windows). An import directly from `bindings/python/src` discovers
+that build. For an installed source distribution, use the explicit path above.
 
 See <https://github.com/GBeurier/nirs4all-methods> for the full project.
 
