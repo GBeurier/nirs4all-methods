@@ -507,6 +507,12 @@
     "name": "bh adjust"
   },
   {
+    "id": "diagnostics.classification_metrics",
+    "family": "diagnostics",
+    "page": "diagnostics_classification_metrics",
+    "name": "Classification metrics for labels, scores and probabilities"
+  },
+  {
     "id": "diagnostics.cluster_jaccard_matrix",
     "family": "diagnostics",
     "page": "diagnostics_cluster_jaccard_matrix",

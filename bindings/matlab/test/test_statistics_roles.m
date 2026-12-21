@@ -48,6 +48,7 @@ for scale = [1e-200, 3.2e-162, 1e200, 16 * realmin * eps]
     assert(metrics.r2 == -1);
 end
 test_descriptive_regression_metrics();
+test_classification_metrics();
 
 x = grid(14, 1, 1);
 z = grid(14, 1, 9);

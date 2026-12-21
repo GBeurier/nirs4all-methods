@@ -2,7 +2,7 @@
 
 This generated index covers the scientific records rendered in the method pages. It complements the [lossless historical bibliography](../bibliography.md): the records below retain their source text and DOI/URL provenance, but no new BibTeX is emitted without a separately reviewed structured source.
 
-- Curated records: **280**
+- Curated records: **281**
 - Required fields: bibliographic source, principle, uses, limits, implementation, and provenance.
 - Links are checked for offline DOI/URL syntax by this generator; they are not network-fetched.
 
@@ -18,7 +18,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `catalog/methods/selection.vip_spa.yaml` — SHA-256 `8c173211a3b9b0368115d0b32e31ebfcd07d5351ade820452197b6985a69a901`
 - `catalog/methods/selection.wvc.yaml` — SHA-256 `cc7d3f02ed6bae0756d9333e66fa07140bb66d6aa5939b024e134000a70c7b75`
 - `catalog/methods/selection.wvc_threshold.yaml` — SHA-256 `88177c8069bc75bb04aa6cc1628f55b62adf4e2c37344d428a8c6463dd641a2b`
-- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `9733b8c7588d74243e3b75424e3d3da4e027455b08780c105c7e70cab30928c4`
+- `docs/_extras/method_articles/diagnostics.yaml` — SHA-256 `0459ad5fadad9fa419f7a9fe4d14a79d773fc5cabc894ae9cd7908ce7728919c`
 - `docs/_extras/method_articles/model_selection.yaml` — SHA-256 `4c01bce678aad3b7199012f096d62894e89089842bbbf9801e225748b674cee1`
 - `docs/_extras/method_articles/models.yaml` — SHA-256 `681ed950f9bd9a7cf38f793bcd9d96d9ebc307216d9eb8b2bd01c6c5800217db`
 - `docs/_extras/method_articles/preprocessing.yaml` — SHA-256 `4187cabd24ff7502d7d9558269faf307bcf7a03ecacf37fef94507d44af03c67`
@@ -27,7 +27,7 @@ This generated index covers the scientific records rendered in the method pages.
 - `docs/_extras/scientific_aom.py` — SHA-256 `1034b87190cb8b61336d7128d9b4a8578fa64cc8cacc451c2e08d43aa4ad9ddf`
 - `docs/_extras/scientific_augmentation_filter_split.py` — SHA-256 `007b95d8b1b60ff9c6ab6ade3cac96b242b94f3c72f04e49af24e47d88499eec`
 - `docs/_extras/scientific_legacy.py` — SHA-256 `fd132f628e856d8256abb27d4866e040a5586ffac0adf04ae39672ca874a25ff`
-- `docs/_extras/scientific_remaining.py` — SHA-256 `bae1d1414e13e3cb0fc4287d420200e91c79e11a20f305e433658dc5256c6726`
+- `docs/_extras/scientific_remaining.py` — SHA-256 `ed04c8d15f05eb02d38c10ae0ffa5a67249ead3cc34d7eed202e3df8d93e0a75`
 
 ## References by documentation page
 
@@ -475,6 +475,12 @@ Benjamini & Hochberg (1995), *Controlling the False Discovery Rate: A Practical 
 Reference implementations: R `stats::p.adjust(method = "BH")`, R Core Team (2024), *R: A Language and Environment for Statistical Computing*, R Foundation for Statistical Computing, Vienna, https://www.R-project.org/ (R 4.3.3); statsmodels 0.15.0 `multipletests(method="fdr_bh")`, Seabold & Perktold (2010), *Statsmodels: Econometric and Statistical Modeling with Python*, Proceedings of the 9th Python in Science Conference, 92–96, https://doi.org/10.25080/Majora-92bf1922-011.
 
 **Provenance:** https://doi.org/10.1111/j.2517-6161.1995.tb02031.x; https://doi.org/10.1214/aos/1013699998; https://doi.org/10.25080/Majora-92bf1922-011; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/c_api/c_api_preflight.cpp; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/tests/test_preflight.cpp
+
+### [`diagnostics_classification_metrics`](diagnostics_classification_metrics.md) — Classification metrics for hard labels, raw scores and probabilities
+
+Cohen (1960), A coefficient of agreement for nominal scales, https://doi.org/10.1177/001316446002000104. Gorodkin (2004), Comparing two K-category assignments by a K-category correlation coefficient, https://doi.org/10.1016/j.compbiolchem.2004.09.006.
+
+**Provenance:** https://doi.org/10.1177/001316446002000104; https://doi.org/10.1016/j.compbiolchem.2004.09.006; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/classification_metrics.cpp
 
 ### [`diagnostics_cluster_jaccard_matrix`](diagnostics_cluster_jaccard_matrix.md) — Jaccard overlap between the clusters of two partitions
 

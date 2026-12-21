@@ -2282,6 +2282,43 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         + _REPO
         + "cpp/src/core/pls_diagnostics.cpp",
     ),
+    "diagnostics_classification_metrics": _entry(
+        "Classification metrics for hard labels, raw scores and probabilities",
+        "Cohen (1960), A coefficient of agreement for nominal scales, "
+        "https://doi.org/10.1177/001316446002000104. Gorodkin (2004), Comparing two "
+        "K-category assignments by a K-category correlation coefficient, "
+        "https://doi.org/10.1016/j.compbiolchem.2004.09.006.",
+        "For hard labels, count observed, predicted and correct rows for each class in "
+        "the union of both series. Micro precision, recall and F1 equal accuracy. "
+        "Macro averages weight each label equally. Weighted averages use observed support, "
+        "and balanced accuracy averages recall over observed labels only. Binary ROC AUC "
+        "counts correctly ranked positive-negative pairs, with half credit for ties. "
+        "Multiclass probability AUC averages one-vs-rest AUC weighted by observed support "
+        "and omits unobserved classes. Log loss averages the negative natural logarithm "
+        "of the true-class probability, clipped to binary64 epsilon and one minus epsilon.",
+        'Use `prediction_kind="labels"` (the default) for aligned hard class codes, including '
+        "sparse integers from 0 through $2^{53}-1$. Use `binary_scores` for one column of finite "
+        "raw scores with observed labels 0 and 1. Class 1 is positive. Use `probabilities` "
+        "for one column of class 1 probabilities or ordered columns for observed codes "
+        "0 through K−1. For a two-column probability matrix the last column is positive.",
+        "Zero denominators give zero for per-class ratios and multiclass Matthews correlation. "
+        "Cohen's kappa is NaN when the two columns agree on a single label. Binary specificity "
+        "uses the lower code as the negative class. It returns 0 if the union has exactly two "
+        "classes and the lower code has no observed support, and NaN if the union has any "
+        "other size. ROC AUC is NaN with only one observed class. Probabilities lie in [0, 1] "
+        "and rows with multiple columns must sum to 1 within 1e-6. The caller chooses any "
+        "threshold, argmax or tie policy for converting scores to hard labels.",
+        "The generic procedure `diagnostics.classification_metrics` takes predictions as `X` "
+        "and observed codes as `y`. The output is 17 named scalars in `labels` mode, "
+        "`roc_auc` in `binary_scores` mode, and `roc_auc` and `log_loss` in "
+        "`probabilities` mode. In Python, import `ClassificationMetrics` from `n4m.roles` "
+        'and call `ClassificationMetrics(prediction_kind="probabilities").run(X, y)` '
+        "for probability inputs. The C entry point is [`n4m_procedure_run`]("
+        + _REPO + "cpp/include/n4m/estimator.h).",
+        "https://doi.org/10.1177/001316446002000104; "
+        "https://doi.org/10.1016/j.compbiolchem.2004.09.006; "
+        + _REPO + "cpp/src/core/classification_metrics.cpp",
+    ),
     "diagnostics_regression_metrics": _entry(
         "Regression and NIR prediction metrics",
         "Phil C. Williams and Douglas C. Sobering (1993), *Comparison of Commercial Near "

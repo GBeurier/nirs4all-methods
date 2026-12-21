@@ -383,3 +383,67 @@ fn preflight_procedures() {
     .unwrap();
     assert_eq!(ints(&repeated, "n_complete_groups"), [3; 3]);
 }
+
+#[test]
+fn classification_metrics_follow_sparse_label_counts() {
+    let ctx = Context::new().unwrap();
+    let method = "diagnostics.classification_metrics";
+    let top = 9_007_199_254_740_991.0;
+    let truth = [3.0, 10.0, 3.0, 3.0, top, 3.0, 10.0, 3.0, 10.0, 3.0];
+    let mut predicted = [3.0, 10.0, 3.0, 10.0, 10.0, 7.0, 10.0, 3.0, 3.0, 3.0];
+    let y = MatrixRef::row_major(&truth, 10, 1).unwrap();
+    let x = MatrixRef::row_major(&predicted, 10, 1).unwrap();
+    let metrics = run(&ctx, method, &[], &FitInputs::new(x).y(y)).unwrap();
+
+    // Sorted union: 3, 7, 10, top. The two zero recalls enter macro recall;
+    // only top enters balanced accuracy, because label 7 is absent from truth.
+    for (name, expected) in [
+        ("accuracy", 0.6),
+        ("balanced_accuracy", 4.0 / 9.0),
+        ("recall_macro", 1.0 / 3.0),
+        ("cohen_kappa", 18.0 / 58.0),
+        ("matthews_corrcoef", 18.0 / (58.0 * 54.0_f64).sqrt()),
+    ] {
+        let actual = metrics.scalar(name).unwrap();
+        assert!((actual - expected).abs() < 1e-14, "{name}: {actual}");
+    }
+    assert!(metrics.scalar("specificity_binary").unwrap().is_nan());
+
+    predicted[0] = 3.25;
+    let invalid = MatrixRef::row_major(&predicted, 10, 1).unwrap();
+    let error = run(&ctx, method, &[], &FitInputs::new(invalid).y(y))
+        .err()
+        .unwrap();
+    assert_eq!(error.kind, ErrorKind::InvalidArgument);
+    assert!(error.message.contains("class codes"), "{error}");
+}
+
+#[test]
+fn classification_score_modes_keep_ties_and_transport_nan_auc() {
+    let ctx = Context::new().unwrap();
+    let method = "diagnostics.classification_metrics";
+    let truth = [0.0, 1.0, 0.0, 1.0, 0.0, 1.0];
+    let probability = [0.0, 0.5, 0.5, 1.0, 0.75, 0.0];
+    let raw = probability.map(|p| 8.0 * p - 3.0);
+    let y = MatrixRef::row_major(&truth, 6, 1).unwrap();
+    let scores = MatrixRef::row_major(&raw, 6, 1).unwrap();
+    let x = MatrixRef::row_major(&probability, 6, 1).unwrap();
+    let raw_mode = [("prediction_kind", ParamValue::Enum("binary_scores".into()))];
+    let probability_mode = [("prediction_kind", ParamValue::Enum("probabilities".into()))];
+    let raw_result = run(&ctx, method, &raw_mode, &FitInputs::new(scores).y(y)).unwrap();
+    let probability_result = run(&ctx, method, &probability_mode, &FitInputs::new(x).y(y)).unwrap();
+    // Five winning pairs after the two ties have each contributed half a win.
+    assert!((raw_result.scalar("roc_auc").unwrap() - 5.0 / 9.0).abs() < 1e-14);
+    assert!((probability_result.scalar("roc_auc").unwrap() - 5.0 / 9.0).abs() < 1e-14);
+    assert!(raw_result.scalar("log_loss").is_err());
+    let expected_loss =
+        -(2.0 * 0.5_f64.ln() + 0.25_f64.ln() + f64::EPSILON.ln() + 2.0 * (-f64::EPSILON).ln_1p())
+            / 6.0;
+    assert!((probability_result.scalar("log_loss").unwrap() - expected_loss).abs() < 1e-14);
+
+    let one_class = [0.0; 6];
+    let y = MatrixRef::row_major(&one_class, 6, 1).unwrap();
+    let undefined = run(&ctx, method, &probability_mode, &FitInputs::new(x).y(y)).unwrap();
+    assert!(undefined.scalar("roc_auc").unwrap().is_nan());
+    assert!(undefined.scalar("log_loss").unwrap().is_finite());
+}

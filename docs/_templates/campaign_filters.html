@@ -1,8 +1,8 @@
 {#- Shared filters of the catalogue and the matrix: same controls, order, labels and URL state. -#}
-{% set verdict_labels = {'pass': 'Pass', 'deviates': 'Pass · reference variant', 'faulty': 'Pass · faulty reference', 'original': 'Original', 'insufficient-evidence': 'Insufficient evidence', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'pending-requalification': 'Pending requalification'} %}
-{% set verdict_marks = {'pass': '✓', 'deviates': '⚑', 'faulty': '⚑', 'original': '○', 'insufficient-evidence': '–', 'warning': '!', 'fail': '×', 'gap': '–', 'pending-requalification': '…'} %}
+{% set verdict_labels = {'unmeasured': 'Not measured', 'pass': 'Pass', 'deviates': 'Pass · reference variant', 'faulty': 'Pass · faulty reference', 'original': 'Original', 'insufficient-evidence': 'Insufficient evidence', 'warning': 'Warning', 'fail': 'Fail', 'gap': 'Coverage gap', 'pending-requalification': 'Pending requalification'} %}
+{% set verdict_marks = {'unmeasured': '·', 'pass': '✓', 'deviates': '⚑', 'faulty': '⚑', 'original': '○', 'insufficient-evidence': '–', 'warning': '!', 'fail': '×', 'gap': '–', 'pending-requalification': '…'} %}
 {#- Owner verdicts from the campaign, other states only appear while a method has one. -#}
-{% set verdict_order = ('pass', 'deviates', 'faulty', 'original', 'warning', 'fail', 'insufficient-evidence', 'gap', 'pending-requalification') %}
+{% set verdict_order = ('pass', 'deviates', 'faulty', 'original', 'warning', 'fail', 'insufficient-evidence', 'gap', 'pending-requalification', 'unmeasured') %}
 
 {% macro reference_kind(method) -%}
 {{ 'original' if method.original else ('external' if method.reference or method.reference_checks else 'pending') }}

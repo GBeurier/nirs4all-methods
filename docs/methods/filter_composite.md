@@ -25,7 +25,7 @@ from n4m.outlier_detection import CompositeFilter
 
 Source signature: [`CompositeFilter(mode: str | int = 'any', filters = ())`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/filters.py#L388).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/filter_composite.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1099)
+**R** · [Usage example](https://methods.nirs4all.org/methods/filter_composite.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1107)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/filter_composite.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 

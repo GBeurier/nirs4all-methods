@@ -10,7 +10,7 @@ _Namespace_: **`n4m.metrics.scoring`** · _Fully-qualified_: `n4m.metrics.scorin
 
 **Signature:** [`nirs_metrics(y_true, y_pred)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L10786)
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_regression_metrics.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1057)
+**R** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_regression_metrics.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1065)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_regression_metrics.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 
@@ -41,7 +41,7 @@ Exact predictions give positive infinite RPD and RPIQ. A constant nonzero bias a
 
 ### Implementation
 
-Use `conventions='extended'` for `sd`, `sd_population`, `sep_population`, `rpd_population`, `rpd_rmse` (yardstick 1.5.0, chillR 0.77, valmetrics 1.0.0 and modelskill 0.1.1), `rpd_rmse_population` (rchemo 0.1.4), `rpd_sep_population` (mdatools 0.15.0), `rpiq_rmse` (yardstick and chillR), and `r2_correlation` (caret 6.0-94 and yardstick). The compatibility quotients retain IEEE zero-division semantics except the historical `rpd_population` output, which maps a zero SEP to positive infinity. Published package comparisons use finite, unweighted pairs and pass atol 1e-12 + rtol 1e-10.
+Use `conventions='extended'` for `sd`, `sd_population`, `sep_population`, `rpd_population`, `rpd_rmse` (yardstick 1.5.0, chillR 0.77, valmetrics 1.0.0 and modelskill 0.1.1), `rpd_rmse_population` (rchemo 0.1.4), `rpd_sep_population` (mdatools 0.15.0), `rpiq_rmse` (yardstick and chillR), and `r2_correlation` (caret 6.0-94 and yardstick). The compatibility quotients retain IEEE zero-division semantics except the historical `rpd_population` output, which maps a zero SEP to positive infinity. Published package comparisons use finite, unweighted pairs and pass atol 1e-12 + rtol 1e-10. `conventions='descriptive'` returns the extended outputs and adds `mse`, `max_error`, `median_ae`, `mape`, `explained_variance`, `consistency`, `nmse`, `nmae`, `nrmse_range`, `pearson_r` and `spearman_r`. A correlation is NaN when either series is constant, which includes a single observation.
 
 ### Sources and provenance
 
@@ -75,7 +75,7 @@ RMSE, MAE, bias, sample SEP, RPD using RMSE, RPIQ, residual R², and relative RM
 
 ## Catalog note
 
-Sample target SD and bias-corrected sample SEP use n - 1. RPD divides SD by SEP and is infinite at zero SEP for n >= 2 or on exact prediction. RMSE is uncorrected. Squared moments use binary-exponent scaling at extreme magnitudes, with exact constant-target detection. The extended output names select explicit published conventions for alternate denominators or divisors.
+Sample target SD and bias-corrected sample SEP use n - 1. RPD divides SD by SEP and is infinite at zero SEP for n >= 2 or on exact prediction. RMSE is uncorrected. Squared moments use binary-exponent scaling at extreme magnitudes, with exact constant-target detection. The extended output names select explicit published conventions for alternate denominators or divisors. The descriptive outputs contain the extended ones and add mse, max_error, median_ae, mape, explained_variance, consistency, nmse, nmae, nrmse_range, pearson_r and spearman_r. Undefined correlations are NaN. For a constant target, consistency is zero and nmse, nmae and nrmse_range are positive infinity even on a perfect fit, where r2 and explained_variance equal one. Use nrmse_range, sep_population and rpd_population for the Python SDK conventions named nrmse, sep and rpd.
 
 
 _See also_: [methods index](index.md).

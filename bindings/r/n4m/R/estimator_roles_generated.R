@@ -67,6 +67,7 @@
   "diagnostics.adjusted_rand_index" = c("generic"),
   "diagnostics.approximate_press" = c("generic"),
   "diagnostics.bh_adjust" = c("generic"),
+  "diagnostics.classification_metrics" = c("generic"),
   "diagnostics.cluster_jaccard_matrix" = c("generic"),
   "diagnostics.correlation_test" = c("generic"),
   "diagnostics.energy_distance" = c("generic"),
@@ -337,6 +338,7 @@
   "diagnostics.adjusted_rand_index" = "n4m_adjusted_rand_index",
   "diagnostics.approximate_press" = "n4m_approximate_press",
   "diagnostics.bh_adjust" = "n4m_bh_adjust",
+  "diagnostics.classification_metrics" = "n4m_classification_metrics",
   "diagnostics.cluster_jaccard_matrix" = "n4m_cluster_jaccard_matrix",
   "diagnostics.correlation_test" = "n4m_correlation_test",
   "diagnostics.energy_distance" = "n4m_energy_distance",
@@ -924,6 +926,12 @@ n4m_approximate_press <- function(max_components = 10L) {
 #' @export
 n4m_bh_adjust <- function() {
   .n4m_estimator("diagnostics.bh_adjust", c("generic"), list())
+}
+
+#' @rdname n4m_estimator_role_constructors
+#' @export
+n4m_classification_metrics <- function(prediction_kind = "labels") {
+  .n4m_estimator("diagnostics.classification_metrics", c("generic"), list(prediction_kind = prediction_kind))
 }
 
 #' @rdname n4m_estimator_role_constructors

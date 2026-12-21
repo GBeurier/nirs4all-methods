@@ -1599,6 +1599,34 @@
    2.998879153352009
   ]
  ],
+ "x_class_predictions": [
+  [
+   7
+  ],
+  [
+   9007199254740991
+  ],
+  [
+   7
+  ],
+  [
+   7
+  ],
+  [
+   9007199254740991
+  ],
+  [
+   7
+  ]
+ ],
+ "y_class_observed": [
+  7,
+  7,
+  7,
+  7,
+  9007199254740991,
+  9007199254740991
+ ],
  "cases": [
   {
    "method_id": "aom_pop.aom_chain_fixed_fit",
@@ -39132,6 +39160,35 @@
     ],
     "selected_n_components_d": 2.0
    }
+  },
+  {
+   "method_id": "diagnostics.classification_metrics",
+   "x": "x_class_predictions",
+   "inputs": [
+    "y"
+   ],
+   "params": {},
+   "y": "y_class_observed",
+   "outputs": {
+    "accuracy": 0.6666666666666666,
+    "balanced_accuracy": 0.625,
+    "cohen_kappa": 0.25,
+    "f1_macro": 0.625,
+    "f1_micro": 0.6666666666666666,
+    "f1_weighted": 0.6666666666666666,
+    "hamming_loss": 0.3333333333333333,
+    "jaccard_weighted": 0.5111111111111111,
+    "matthews_corrcoef": 0.25,
+    "precision_macro": 0.625,
+    "precision_micro": 0.6666666666666666,
+    "precision_weighted": 0.6666666666666666,
+    "recall_macro": 0.625,
+    "recall_micro": 0.6666666666666666,
+    "recall_weighted": 0.6666666666666666,
+    "specificity_binary": 0.75,
+    "specificity_macro": 0.625
+   },
+   "writer_abi": "2.31.0"
   },
   {
    "method_id": "diagnostics.model_selection",

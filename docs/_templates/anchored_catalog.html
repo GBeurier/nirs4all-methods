@@ -1,8 +1,8 @@
 {% import "campaign_filters.html" as filters with context %}
-{% set badges = {'pass': ('✓', 'Pass'), 'deviates': ('⚑', 'Pass · reference variant'), 'faulty': ('⚑', 'Pass · faulty reference'), 'original': ('○', 'Original'), 'insufficient-evidence': ('–', 'Insufficient evidence'), 'warning': ('!', 'Warning'), 'fail': ('×', 'Fail'), 'gap': ('–', 'Coverage gap'), 'pending-requalification': ('', 'Pending requalification')} %}
-{% set verdicts = ('pass', 'deviates', 'faulty', 'original', 'warning', 'fail', 'insufficient-evidence', 'gap', 'pending-requalification') %}
+{% set badges = {'unmeasured': ('·', 'Not measured'), 'pass': ('✓', 'Pass'), 'deviates': ('⚑', 'Pass · reference variant'), 'faulty': ('⚑', 'Pass · faulty reference'), 'original': ('○', 'Original'), 'insufficient-evidence': ('–', 'Insufficient evidence'), 'warning': ('!', 'Warning'), 'fail': ('×', 'Fail'), 'gap': ('–', 'Coverage gap'), 'pending-requalification': ('', 'Pending requalification')} %}
+{% set verdicts = ('pass', 'deviates', 'faulty', 'original', 'warning', 'fail', 'insufficient-evidence', 'gap', 'pending-requalification', 'unmeasured') %}
 {% set originals = anchored_catalog | selectattr('original') | list | length %}
-{% set referenced = anchored_catalog | rejectattr('original') | list | length if sdk_campaign else anchored_catalog | selectattr('reference') | list | length %}
+{% set referenced = anchored_catalog | rejectattr('original') | rejectattr('status', 'equalto', 'unmeasured') | list | length if sdk_campaign else anchored_catalog | selectattr('reference') | list | length %}
 {% set fixtures = anchored_catalog | sum(attribute='fixtures') %}
 {% set logo = pathto('_static/comparison-ui/brand/methods-icon.svg', 1) %}
 {% set n4a_logo = pathto('_static/comparison-ui/brand/nirs4all-icon.svg', 1) %}

@@ -40,7 +40,7 @@ from n4m.transform.orthogonalization import OSC
 
 Source signature: [`OSC(n_components: int = 1, scale: bool = True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/feature_extraction.py#L27).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_osc.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1591)
+**R** · [Usage example](https://methods.nirs4all.org/methods/pp_osc.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1599)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_osc.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 

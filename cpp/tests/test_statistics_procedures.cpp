@@ -222,6 +222,7 @@ void test_manifest(n4m_context_t*) {
     const Declared declared[] = {
         {"diagnostics.adjusted_rand_index", N, R, R, N},
         {"diagnostics.bh_adjust", N, N, N, N},
+        {"diagnostics.classification_metrics", R, N, N, N},
         {"diagnostics.cluster_jaccard_matrix", N, R, R, N},
         {"diagnostics.correlation_test", R, N, N, N},
         {"diagnostics.energy_distance", N, N, R, N},
@@ -577,6 +578,323 @@ void test_regression_metrics_descriptive(n4m_context_t* ctx) {
     CHECK(count == 1 && index == 2);
     const Outcome strided = run_role(ctx, id, &params, in);
     CHECK(strided.status == N4M_OK && same_result(*o.result, *strided.result));
+}
+
+// The expected values are derived by hand from the class counts.
+void test_classification_metrics(n4m_context_t* ctx) {
+    const char* id = "diagnostics.classification_metrics";
+    current_ = id;
+    using Expected = std::vector<std::pair<const char*, double>>;
+    const auto run = [&](const std::vector<double>& observed,
+                         const std::vector<double>& predicted) {
+        const int64_t n = static_cast<int64_t>(observed.size());
+        const n4m_matrix_view_t X = rowmajor(predicted, n, 1), Y = rowmajor(observed, n, 1);
+        n4m_fit_inputs_v1_t in = inputs_of(&X);
+        in.Y = &Y;
+        return run_role(ctx, id, nullptr, in);
+    };
+    const auto check = [](const Outcome& o, const Expected& expected) {
+        CHECK(o.status == N4M_OK && o.result->double_arrays.empty());
+        CHECK(o.result->scalars.size() == 17 && expected.size() == 17);
+        for (const auto& [name, value] : expected) {
+            const bool same = std::isnan(value) ? std::isnan(o.result->scalars.at(name))
+                                                : scalar_near(*o.result, name, value);
+            if (!same) throw std::runtime_error(std::string(name) + " @" + current_);
+        }
+    };
+
+    // Unbalanced sparse codes. Label 7 is never observed and kTop is never predicted.
+    // (support, predicted, correct): 3 (6, 5, 4), 7 (0, 1, 0), 10 (3, 4, 2), kTop (1, 0, 0).
+    constexpr double kTop = 9007199254740991.0;
+    const std::vector<double> observed = {3, 10, 3, 3, kTop, 3, 10, 3, 10, 3};
+    const std::vector<double> predicted = {3, 10, 3, 10, 10, 7, 10, 3, 3, 3};
+    const Outcome sparse = run(observed, predicted);
+    check(sparse, {{"accuracy", 0.6},
+                   {"balanced_accuracy", 4.0 / 9.0},
+                   {"precision_weighted", 0.63},
+                   {"recall_weighted", 0.6},
+                   {"f1_weighted", (6.0 * 8.0 / 11.0 + 3.0 * 4.0 / 7.0) / 10.0},
+                   {"jaccard_weighted", (6.0 * 4.0 / 7.0 + 3.0 * 2.0 / 5.0) / 10.0},
+                   {"precision_macro", 1.3 / 4.0},
+                   {"recall_macro", 1.0 / 3.0},
+                   {"f1_macro", (8.0 / 11.0 + 4.0 / 7.0) / 4.0},
+                   {"precision_micro", 0.6},
+                   {"recall_micro", 0.6},
+                   {"f1_micro", 0.6},
+                   {"hamming_loss", 0.4},
+                   {"matthews_corrcoef", 18.0 / std::sqrt(58.0 * 54.0)},
+                   {"cohen_kappa", 18.0 / 58.0},
+                   {"specificity_binary", kNaN},
+                   {"specificity_macro", (3.0 / 4.0 + 9.0 / 10.0 + 5.0 / 7.0 + 1.0) / 4.0}});
+
+    // Two tied classes. The lowest label is the negative one.
+    check(run({5, 5, 5, 2, 2, 2}, {5, 5, 5, 2, 2, 5}),
+          {{"accuracy", 5.0 / 6.0},
+           {"balanced_accuracy", 5.0 / 6.0},
+           {"precision_weighted", 7.0 / 8.0},
+           {"recall_weighted", 5.0 / 6.0},
+           {"f1_weighted", 29.0 / 35.0},
+           {"jaccard_weighted", 17.0 / 24.0},
+           {"precision_macro", 7.0 / 8.0},
+           {"recall_macro", 5.0 / 6.0},
+           {"f1_macro", 29.0 / 35.0},
+           {"precision_micro", 5.0 / 6.0},
+           {"recall_micro", 5.0 / 6.0},
+           {"f1_micro", 5.0 / 6.0},
+           {"hamming_loss", 1.0 / 6.0},
+           {"matthews_corrcoef", 1.0 / std::sqrt(2.0)},
+           {"cohen_kappa", 2.0 / 3.0},
+           {"specificity_binary", 2.0 / 3.0},
+           {"specificity_macro", 5.0 / 6.0}});
+
+    // One label in both series: no negative row and no chance-corrected agreement.
+    check(run({4, 4, 4}, {4, 4, 4}), {{"accuracy", 1.0},
+                                      {"balanced_accuracy", 1.0},
+                                      {"precision_weighted", 1.0},
+                                      {"recall_weighted", 1.0},
+                                      {"f1_weighted", 1.0},
+                                      {"jaccard_weighted", 1.0},
+                                      {"precision_macro", 1.0},
+                                      {"recall_macro", 1.0},
+                                      {"f1_macro", 1.0},
+                                      {"precision_micro", 1.0},
+                                      {"recall_micro", 1.0},
+                                      {"f1_micro", 1.0},
+                                      {"hamming_loss", 0.0},
+                                      {"matthews_corrcoef", 0.0},
+                                      {"cohen_kappa", kNaN},
+                                      {"specificity_binary", kNaN},
+                                      {"specificity_macro", 0.0}});
+
+    // The negative label is only predicted: every ratio stays finite.
+    const Outcome disjoint = run({1, 1}, {0, 0});
+    CHECK(disjoint.status == N4M_OK);
+    for (const auto& [name, value] : disjoint.result->scalars)
+        CHECK(value == (name == "hamming_loss" ? 1.0 : 0.0));
+    // A perfect multiclass prediction is exact.
+    const Outcome perfect = run({0, 1, 2, 2, 1, 2}, {0, 1, 2, 2, 1, 2});
+    CHECK(perfect.status == N4M_OK);
+    CHECK(scalar_is(*perfect.result, "matthews_corrcoef", 1.0) &&
+          scalar_is(*perfect.result, "cohen_kappa", 1.0) &&
+          scalar_is(*perfect.result, "specificity_macro", 1.0));
+
+    const int64_t n = static_cast<int64_t>(observed.size());
+    const n4m_matrix_view_t X = rowmajor(predicted, n, 1), Y = rowmajor(observed, n, 1);
+    n4m_fit_inputs_v1_t in = inputs_of(&X);
+    in.Y = &Y;
+    check_repeatable(ctx, id, nullptr, in, predicted, n, 1, sparse);
+    check_input_contract(ctx, id, nullptr, in, std::vector<int64_t>(observed.size(), 0));
+    // Row strides are honoured: the skipped values are not class codes.
+    std::vector<double> interleaved;
+    for (const double value : predicted) {
+        interleaved.push_back(value);
+        interleaved.push_back(-1.0);
+    }
+    n4m_matrix_view_t Xs = X;
+    Xs.data = interleaved.data();
+    Xs.row_stride = 2;
+    n4m_fit_inputs_v1_t strided = in;
+    strided.X = &Xs;
+    const Outcome skipped = run_role(ctx, id, nullptr, strided);
+    CHECK(skipped.status == N4M_OK && same_result(*sparse.result, *skipped.result));
+
+    // Non-finite, continuous, negative and ambiguous codes are refused in either series.
+    constexpr double kInf = std::numeric_limits<double>::infinity();
+    for (const double bad : {kNaN, kInf, -kInf, 0.5, -1.0, kTop + 1.0}) {
+        const Outcome in_predicted = run({0, 1, 1}, {0, 1, bad});
+        CHECK(in_predicted.status == N4M_ERR_INVALID_ARGUMENT && in_predicted.result == nullptr);
+        CHECK(in_predicted.message.find("(X)") != std::string::npos);
+        const Outcome in_observed = run({0, bad, 1}, {0, 1, 1});
+        CHECK(in_observed.status == N4M_ERR_INVALID_ARGUMENT && in_observed.result == nullptr);
+        CHECK(in_observed.message.find("(y)") != std::string::npos);
+    }
+    // One column per series: a score matrix is not a label vector.
+    const std::vector<double> two_columns(observed.size() * 2, 1.0);
+    const n4m_matrix_view_t wide = rowmajor(two_columns, n, 2);
+    n4m_fit_inputs_v1_t scores = in;
+    scores.X = &wide;
+    const Outcome refused = run_role(ctx, id, nullptr, scores);
+    CHECK(refused.status == N4M_ERR_SHAPE_MISMATCH && refused.result == nullptr);
+}
+
+// The expected AUCs are pair counts (a tie counts one half) and the losses are explicit logarithms.
+void test_classification_scores(n4m_context_t* ctx) {
+    const char* id = "diagnostics.classification_metrics";
+    current_ = std::string(id) + " scores";
+    constexpr double kInf = std::numeric_limits<double>::infinity();
+    const double ln2 = std::log(2.0);
+    const auto run_views = [&](const n4m_matrix_view_t& X, const n4m_matrix_view_t& Y,
+                               const char* kind) {
+        n4m_fit_inputs_v1_t in = inputs_of(&X);
+        in.Y = &Y;
+        ParamsHandle params;
+        make_params(ctx, id, params);
+        CHECK(n4m_params_set_enum(params.p, "prediction_kind", kind) == N4M_OK);
+        return run_role(ctx, id, &params, in);
+    };
+    const auto run = [&](const std::vector<double>& observed, const std::vector<double>& x,
+                         const char* kind) {
+        const int64_t n = static_cast<int64_t>(observed.size());
+        return run_views(rowmajor(x, n, static_cast<int64_t>(x.size()) / n),
+                         rowmajor(observed, n, 1), kind);
+    };
+    const auto refused = [](const Outcome& o, n4m_status_t status) {
+        return o.status == status && o.result == nullptr && !o.message.empty();
+    };
+    const auto auc_is = [](const Outcome& o, double expected) {
+        return o.status == N4M_OK && scalar_near(*o.result, "roc_auc", expected);
+    };
+    const auto auc_undefined = [](const Outcome& o) {
+        return o.status == N4M_OK && std::isnan(o.result->scalars.at("roc_auc"));
+    };
+    const auto loss_near = [](const Outcome& o, double expected) {
+        return o.status == N4M_OK &&
+               std::fabs(o.result->scalars.at("log_loss") - expected) <= 1e-14 * expected;
+    };
+
+    // Positives -1, 2, -1 against negatives -3, -1, 0.5: 1.5 + 3 + 1.5 pairs out of 9.
+    const std::vector<double> y = {0, 0, 1, 1, 0, 1};
+    const std::vector<double> scores = {-3.0, -1.0, -1.0, 2.0, 0.5, -1.0};
+    const Outcome tied = run(y, scores, "binary_scores");
+    CHECK(auc_is(tied, 2.0 / 3.0));
+    CHECK(tied.result->scalars.size() == 1 && tied.result->double_arrays.empty());
+    // Reversing the scores or the classes gives the complement.
+    std::vector<double> reversed = scores, swapped = y;
+    for (double& value : reversed) value = -value;
+    for (double& value : swapped) value = 1.0 - value;
+    CHECK(auc_is(run(y, reversed, "binary_scores"), 1.0 / 3.0));
+    CHECK(auc_is(run(swapped, scores, "binary_scores"), 1.0 / 3.0));
+    CHECK(auc_is(run({0, 1, 0, 1}, {-9, 5, -8, 4}, "binary_scores"), 1.0));
+    CHECK(auc_is(run({0, 1, 0, 1}, {5, -9, 4, -8}, "binary_scores"), 0.0));
+    CHECK(auc_is(run({0, 1, 0, 0}, {7, 7, 7, 7}, "binary_scores"), 0.5));
+    CHECK(auc_undefined(run({1, 1}, {0.2, 0.4}, "binary_scores")));
+    CHECK(auc_undefined(run({0, 0}, {0.2, 0.4}, "binary_scores")));
+
+    // Two rankings share the labels obtained at 0.5, so only the probabilities separate them.
+    const std::vector<double> truth = {0, 0, 1, 1}, hard = {0, 0, 0, 1};
+    const std::vector<double> ordered = {0.1, 0.2, 0.3, 0.8}, shuffled = {0.3, 0.2, 0.1, 0.8};
+    const Outcome good = run(truth, ordered, "probabilities");
+    CHECK(auc_is(good, 1.0) && auc_is(run(truth, shuffled, "probabilities"), 0.5));
+    CHECK(auc_is(run(truth, hard, "binary_scores"), 0.75));
+    CHECK(good.result->scalars.size() == 2 && good.result->double_arrays.empty());
+    CHECK(loss_near(good, -(std::log(0.9) + 2.0 * std::log(0.8) + std::log(0.3)) / 4.0));
+    const Outcome labels = run(truth, hard, "labels");
+    CHECK(labels.status == N4M_OK && labels.result->scalars.size() == 17 &&
+          labels.result->scalars.count("roc_auc") == 0);
+    CHECK(scalar_is(*labels.result, "accuracy", 0.75));
+    // labels is the default: probabilities are never thresholded or recognised.
+    const n4m_matrix_view_t Xh = rowmajor(hard, 4, 1), Xo = rowmajor(ordered, 4, 1),
+                            Yt = rowmajor(truth, 4, 1);
+    n4m_fit_inputs_v1_t in = inputs_of(&Xh);
+    in.Y = &Yt;
+    const Outcome defaults = run_role(ctx, id, nullptr, in);
+    CHECK(defaults.status == N4M_OK && same_result(*defaults.result, *labels.result));
+    in.X = &Xo;
+    CHECK(refused(run_role(ctx, id, nullptr, in), N4M_ERR_INVALID_ARGUMENT));
+
+    // Two columns are classes 0 and 1 in that order. Swapping them reverses the ranking.
+    std::vector<double> pair, swapped_pair;
+    for (const double p : ordered) {
+        pair.insert(pair.end(), {1.0 - p, p});
+        swapped_pair.insert(swapped_pair.end(), {p, 1.0 - p});
+    }
+    const Outcome two = run(truth, pair, "probabilities");
+    CHECK(auc_is(two, 1.0) && loss_near(two, good.result->scalars.at("log_loss")));
+    CHECK(auc_is(run(truth, swapped_pair, "probabilities"), 0.0));
+
+    // Certain predictions are clipped at 2^-52: two wrong rows cost 52 ln 2 each.
+    constexpr double kEps = 0x1p-52;
+    CHECK(loss_near(run({0, 1, 1, 0}, {0, 1, 0, 1}, "probabilities"), 26.0 * ln2));
+    CHECK(loss_near(run({0, 1, 1, 0}, {1, 0, 0, 1, 1, 0, 0, 1}, "probabilities"), 26.0 * ln2));
+    CHECK(loss_near(run({1}, {1e-300}, "probabilities"), 52.0 * ln2));
+    for (const double p : {0.0, 1e-300}) CHECK(loss_near(run({0}, {p}, "probabilities"), kEps));
+    CHECK(loss_near(run({1}, {1.0}, "probabilities"), kEps));
+    // -ln(1 - p) = p + p^2/2 + ..., which 1 - p in binary64 would lose.
+    CHECK(loss_near(run({0}, {1e-10}, "probabilities"), 1e-10 + 0.5e-20));
+
+    // Supports 3, 2, 1 and 0. One-vs-rest AUCs 13/18, 3/4 and 9/10, whose plain mean differs.
+    const std::vector<double> classes = {0, 0, 0, 1, 1, 2};
+    const std::vector<double> matrix = {0.5,   0.25,  0.125,  0.125,   //
+                                        0.25,  0.5,   0.125,  0.125,   //
+                                        0.5,   0.125, 0.25,   0.125,   //
+                                        0.5,   0.25,  0.125,  0.125,   //
+                                        0.125, 0.75,  0.0625, 0.0625,  //
+                                        0.25,  0.25,  0.25,   0.25};
+    const Outcome weighted = run(classes, matrix, "probabilities");
+    CHECK(auc_is(weighted, 137.0 / 180.0));
+    CHECK(loss_near(weighted, (10.0 * ln2 - std::log(3.0)) / 6.0));
+    // One observed class keeps its log loss.
+    const Outcome single = run({1, 1}, {0.25, 0.5, 0.25, 0.5, 0.25, 0.25}, "probabilities");
+    CHECK(auc_undefined(single) && loss_near(single, 1.5 * ln2));
+    const Outcome single_binary = run({1, 1}, {0.5, 0.25}, "probabilities");
+    CHECK(auc_undefined(single_binary) && loss_near(single_binary, 1.5 * ln2));
+
+    // Layout and strides do not matter. The skipped values are not finite.
+    const n4m_matrix_view_t X = rowmajor(matrix, 6, 4), Y = rowmajor(classes, 6, 1);
+    ParamsHandle params;
+    make_params(ctx, id, params);
+    CHECK(n4m_params_set_enum(params.p, "prediction_kind", "probabilities") == N4M_OK);
+    int64_t index = -1, count = 0;
+    CHECK(n4m_params_get_int(params.p, "prediction_kind", &index, 1, &count) == N4M_OK);
+    CHECK(count == 1 && index == 2);
+    in = inputs_of(&X);
+    in.Y = &Y;
+    check_repeatable(ctx, id, &params, in, matrix, 6, 4, weighted);
+    std::vector<double> sparse_x(6 * 9, kNaN), sparse_y(6 * 3, kNaN);
+    std::vector<float> single_precision;
+    std::vector<int32_t> int_classes;
+    for (const double value : matrix) single_precision.push_back(static_cast<float>(value));
+    for (const double value : classes) int_classes.push_back(static_cast<int32_t>(value));
+    for (size_t i = 0; i < 6; ++i) {
+        for (size_t j = 0; j < 4; ++j) sparse_x[i * 9 + j * 2] = matrix[i * 4 + j];
+        sparse_y[i * 3] = classes[i];
+    }
+    n4m_matrix_view_t Xs = X, Ys = Y, Xf = X, Yi = Y;
+    Xs.data = sparse_x.data();
+    Xs.row_stride = 9;
+    Xs.col_stride = 2;
+    Ys.data = sparse_y.data();
+    Ys.row_stride = 3;
+    Xf.data = single_precision.data();
+    Xf.dtype = N4M_DTYPE_F32;
+    Yi.data = int_classes.data();
+    Yi.dtype = N4M_DTYPE_I32;
+    const Outcome strided = run_views(Xs, Ys, "probabilities");
+    CHECK(strided.status == N4M_OK && same_result(*weighted.result, *strided.result));
+    // Like every role, this one takes binary64 storage only.
+    CHECK(refused(run_views(Xf, Y, "probabilities"), N4M_ERR_DTYPE_MISMATCH));
+    CHECK(refused(run_views(X, Yi, "probabilities"), N4M_ERR_DTYPE_MISMATCH));
+    CHECK(refused(run_views(Yi, Y, "binary_scores"), N4M_ERR_DTYPE_MISMATCH));
+    // Widened binary32 thirds sum to 1 + 2^-25, inside the row tolerance.
+    const double third = static_cast<double>(1.0F / 3.0F);
+    CHECK(loss_near(run({2}, {third, third, third}, "probabilities"), -std::log(third)));
+
+    // Row sums are checked at 1e-6 and an accepted row is not normalized.
+    CHECK(loss_near(run({1}, {0.5, 0.5 + 5e-8}, "probabilities"), -std::log(0.5 + 5e-8)));
+    CHECK(loss_near(run({0}, {0.3333335, 0.3333335, 0.3333335}, "probabilities"),
+                    -std::log(0.3333335)));
+    for (const double p : {0.5 + 2e-6, 0.5 - 2e-6, 0.0})
+        CHECK(refused(run({1}, {0.5, p}, "probabilities"), N4M_ERR_INVALID_ARGUMENT));
+    // Values in [0, 1] that do not sum to 1 are not multiclass probabilities.
+    CHECK(refused(run({0}, {0.9, 0.8, 0.7}, "probabilities"), N4M_ERR_INVALID_ARGUMENT));
+    for (const double bad : {kNaN, kInf, -kInf})
+        CHECK(refused(run({0, 1}, {0.5, bad}, "binary_scores"), N4M_ERR_INVALID_ARGUMENT));
+    for (const double bad : {kNaN, kInf, -0.1, 1.1}) {
+        CHECK(refused(run({0, 1}, {0.5, bad}, "probabilities"), N4M_ERR_INVALID_ARGUMENT));
+        CHECK(refused(run({0}, {1.0 - bad, bad}, "probabilities"), N4M_ERR_INVALID_ARGUMENT));
+    }
+    // Every observed code needs its class: 0 or 1 for one column, otherwise 0 to K-1.
+    for (const double bad : {kNaN, kInf, -1.0, 0.5, 2.0}) {
+        CHECK(refused(run({0, bad}, {0.5, 0.25}, "binary_scores"), N4M_ERR_INVALID_ARGUMENT));
+        CHECK(refused(run({0, bad}, {0.5, 0.25}, "probabilities"), N4M_ERR_INVALID_ARGUMENT));
+        CHECK(refused(run({bad}, {0.5, 0.5}, "probabilities"), N4M_ERR_INVALID_ARGUMENT));
+    }
+    CHECK(refused(run({3}, {0.5, 0.25, 0.25}, "probabilities"), N4M_ERR_INVALID_ARGUMENT));
+    CHECK(refused(run({0, 1}, {0.5, 0.5, 0.5, 0.5}, "binary_scores"), N4M_ERR_SHAPE_MISMATCH));
+    const n4m_matrix_view_t wide_y = rowmajor(classes, 3, 2), narrow_x = rowmajor(ordered, 3, 1);
+    for (const char* kind : {"binary_scores", "probabilities"})
+        CHECK(refused(run_views(narrow_x, wide_y, kind), N4M_ERR_SHAPE_MISMATCH));
+    CHECK(n4m_params_set_enum(params.p, "prediction_kind", "scores") != N4M_OK);
 }
 
 void test_correlation_test(n4m_context_t* ctx) {
@@ -1308,6 +1626,8 @@ int main() {
     guarded(test_adjustments);
     guarded(test_regression_scores);
     guarded(test_regression_metrics_descriptive);
+    guarded(test_classification_metrics);
+    guarded(test_classification_scores);
     guarded(test_correlation_test);
     guarded(test_factor_association_exact);
     guarded(test_adjusted_rand_index);
@@ -1321,6 +1641,6 @@ int main() {
     guarded(test_group_means);
     guarded(test_variance_components);
     n4m_context_destroy(ctx);
-    std::printf("n4m_statistics_procedure_tests: 21 roles, %d failures\n", failures);
+    std::printf("n4m_statistics_procedure_tests: 22 roles, %d failures\n", failures);
     return failures == 0 ? 0 : 1;
 }

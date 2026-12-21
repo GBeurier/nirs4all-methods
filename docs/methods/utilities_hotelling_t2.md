@@ -10,7 +10,7 @@ _Namespace_: **`n4m.outlier_detection`** · _Fully-qualified_: `n4m.outlier_dete
 
 **Signature:** [`hotelling_t2(X, n_components: int = 5, alpha: float = 0.05)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/native.py#L10734)
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/utilities_hotelling_t2.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2107)
+**R** · [Usage example](https://methods.nirs4all.org/methods/utilities_hotelling_t2.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2115)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/utilities_hotelling_t2.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
 

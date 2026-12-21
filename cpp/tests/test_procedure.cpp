@@ -670,7 +670,7 @@ const std::set<std::string> kNanometreAugmenters = {
 // spectra: n4m_statistics_procedure_tests qualifies them with inputs of their
 // own shapes, so this sweep only counts them.
 const std::set<std::string> kStatisticsRoles = {
-    "diagnostics.adjusted_rand_index", "diagnostics.bh_adjust",
+    "diagnostics.adjusted_rand_index", "diagnostics.bh_adjust", "diagnostics.classification_metrics",
     "diagnostics.cluster_jaccard_matrix", "diagnostics.correlation_test",
     "diagnostics.energy_distance", "diagnostics.factor_association_exact",
     "diagnostics.group_means", "diagnostics.hdbscan", "diagnostics.holm_adjust",

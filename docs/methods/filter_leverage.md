@@ -28,7 +28,7 @@ from n4m.outlier_detection import HighLeverageFilter
 
 Source signature: [`HighLeverageFilter(method: str | int = 'hat', threshold_multiplier: float = 2.0, absolute_threshold: float | None = None, n_components: int = 0, center: bool = True)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/filters.py#L226).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/filter_leverage.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1111)
+**R** · [Usage example](https://methods.nirs4all.org/methods/filter_leverage.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1119)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/filter_leverage.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 

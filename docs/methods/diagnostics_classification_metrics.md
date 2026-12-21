@@ -1,0 +1,44 @@
+# `classification_metrics` — n4m.metrics.scoring.classification_metrics
+
+_Namespace_: **`n4m.metrics.scoring`** · _Fully-qualified_: `n4m.metrics.scoring.classification_metrics` · _Catalog id_: `diagnostics.classification_metrics`
+
+## API surface
+
+**C ABI:** no standalone exported symbol is declared for this method.
+
+**R** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_classification_metrics.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L933)
+
+**MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/diagnostics_classification_metrics.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/procedure.m)
+
+## Explanations
+
+### Bibliographic source
+
+Cohen (1960), A coefficient of agreement for nominal scales, https://doi.org/10.1177/001316446002000104. Gorodkin (2004), Comparing two K-category assignments by a K-category correlation coefficient, https://doi.org/10.1016/j.compbiolchem.2004.09.006.
+
+### Mathematical principle
+
+For hard labels, count observed, predicted and correct rows for each class in the union of both series. Micro precision, recall and F1 equal accuracy. Macro averages weight each label equally. Weighted averages use observed support, and balanced accuracy averages recall over observed labels only. Binary ROC AUC counts correctly ranked positive-negative pairs, with half credit for ties. Multiclass probability AUC averages one-vs-rest AUC weighted by observed support and omits unobserved classes. Log loss averages the negative natural logarithm of the true-class probability, clipped to binary64 epsilon and one minus epsilon.
+
+### Appropriate uses
+
+Use `prediction_kind="labels"` (the default) for aligned hard class codes, including sparse integers from 0 through $2^{53}-1$. Use `binary_scores` for one column of finite raw scores with observed labels 0 and 1. Class 1 is positive. Use `probabilities` for one column of class 1 probabilities or ordered columns for observed codes 0 through K−1. For a two-column probability matrix the last column is positive.
+
+### Limits and validation
+
+Zero denominators give zero for per-class ratios and multiclass Matthews correlation. Cohen's kappa is NaN when the two columns agree on a single label. Binary specificity uses the lower code as the negative class. It returns 0 if the union has exactly two classes and the lower code has no observed support, and NaN if the union has any other size. ROC AUC is NaN with only one observed class. Probabilities lie in [0, 1] and rows with multiple columns must sum to 1 within 1e-6. The caller chooses any threshold, argmax or tie policy for converting scores to hard labels.
+
+### Implementation
+
+The generic procedure `diagnostics.classification_metrics` takes predictions as `X` and observed codes as `y`. The output is 17 named scalars in `labels` mode, `roc_auc` in `binary_scores` mode, and `roc_auc` and `log_loss` in `probabilities` mode. In Python, import `ClassificationMetrics` from `n4m.roles` and call `ClassificationMetrics(prediction_kind="probabilities").run(X, y)` for probability inputs. The C entry point is [`n4m_procedure_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimator.h).
+
+### Sources and provenance
+
+https://doi.org/10.1177/001316446002000104; https://doi.org/10.1016/j.compbiolchem.2004.09.006; https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/src/core/classification_metrics.cpp
+
+## Catalog note
+
+Unweighted single-label metrics. prediction_kind declares what X holds and is never inferred. With labels, the default, X is one column of predicted class codes and y one column of observed codes, both integers in [0, 2^53 - 1]. Codes may be sparse; time is O(n log k) and memory O(k) for k distinct labels. Labels are the union of both series. Macro outputs average over that union and weighted outputs use the observed support. Zero denominators give 0, following the scikit-learn zero_division=0 convention. Balanced accuracy averages recall over observed labels only. Micro precision, recall and F1 equal accuracy. The Matthews coefficient is the multiclass R_K form, with 0 for a zero denominator. Cohen kappa is NaN when both series hold the same single label. specificity_binary takes the lowest of exactly two labels as negative, returns zero if that label has no observed support and is NaN for any other label count. specificity_macro averages one-vs-rest specificity, with 0 for a label that covers every observed row. With binary_scores, X is one column of finite raw scores of any sign and y holds codes 0 or 1. The only output is roc_auc, with class 1 positive and average ranks for ties. With probabilities, X is one column holding the probability of class 1, or K >= 2 columns for classes 0 to K-1 in that order. Values must lie in [0, 1] and each row of K columns must sum to 1 within 1e-6, including rows widened from float32. Rows are never normalized. The outputs are roc_auc and log_loss. With two classes the last class is positive. With more, roc_auc averages one-vs-rest AUC weighted by observed support and omits unobserved classes. roc_auc is NaN when only one class is observed. log_loss is the mean negative natural logarithm of the true-class probability, clipped to [e, 1 - e] with e = 2^-52, the scikit-learn float64 convention. Inputs are float64. No threshold is applied: hard-label metrics require labels chosen by the caller.
+
+
+_See also_: [methods index](index.md).

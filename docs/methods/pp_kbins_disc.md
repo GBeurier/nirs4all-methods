@@ -25,7 +25,7 @@ from n4m.transform.resampling import IntegerKBinsDiscretizer
 
 Source signature: [`IntegerKBinsDiscretizer(n_bins: int = 5, strategy: str | int = 0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/resampling.py#L182).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_kbins_disc.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1609)
+**R** · [Usage example](https://methods.nirs4all.org/methods/pp_kbins_disc.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1617)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_kbins_disc.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 

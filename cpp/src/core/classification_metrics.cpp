@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <new>
 #include <utility>
 #include <vector>
@@ -228,6 +229,64 @@ constexpr double kEps = std::numeric_limits<double>::epsilon();
         total += value;
     }
     return total / static_cast<double>(values.size());
+}
+
+// Larger binary64 values no longer identify a single integer.
+constexpr double kMaxClassCode = 9007199254740991.0;
+
+struct LabelCounts {
+    std::int64_t observed{};
+    std::int64_t predicted{};
+    std::int64_t correct{};
+};
+
+[[nodiscard]] bool is_class_code(double value) noexcept {
+    return value >= 0.0 && value <= kMaxClassCode && std::floor(value) == value;
+}
+
+[[nodiscard]] double ratio_or_zero(std::int64_t numerator, std::int64_t denominator) noexcept {
+    return denominator == 0
+               ? 0.0
+               : static_cast<double>(numerator) / static_cast<double>(denominator);
+}
+
+// Match DAG-ML's executable class-probability block, including float32 exports.
+constexpr double kProbabilitySumTolerance = 1e-6;
+
+[[nodiscard]] n4m_status_t validate_scored_views(::n4m::core::Context& ctx,
+                                                 const n4m_matrix_view_t& observed,
+                                                 const n4m_matrix_view_t& scores,
+                                                 const char* scores_name) noexcept {
+    n4m_status_t status = validate_view(ctx, observed, "observed class codes (y)", false);
+    if (status == N4M_OK) {
+        status = validate_view(ctx, scores, scores_name, true);
+    }
+    if (status != N4M_OK) {
+        return status;
+    }
+    if (observed.cols != 1 || observed.rows != scores.rows) {
+        ctx.set_errorf("%s require one observed column (y) with one code per row of X",
+                       scores_name);
+        return N4M_ERR_SHAPE_MISMATCH;
+    }
+    return N4M_OK;
+}
+
+// NaN when either side of the split is empty.
+[[nodiscard]] double one_vs_rest_auc(const std::vector<std::int32_t>& classes,
+                                     std::int32_t positive_class,
+                                     const std::vector<double>& scores) {
+    std::vector<std::int32_t> is_positive(classes.size());
+    std::int64_t positives = 0;
+    for (std::size_t i = 0; i < classes.size(); ++i) {
+        is_positive[i] = classes[i] == positive_class ? 1 : 0;
+        positives += is_positive[i];
+    }
+    const std::int64_t negatives = static_cast<std::int64_t>(classes.size()) - positives;
+    if (positives == 0 || negatives == 0) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    return auc_with_average_ranks(is_positive, scores, positives, negatives);
 }
 
 }  // namespace
@@ -494,6 +553,216 @@ n4m_status_t compute_multiclass_classification_metrics(
         out = MulticlassClassificationMetrics{};
         return N4M_ERR_INTERNAL;
     }
+}
+
+n4m_status_t compute_label_classification_metrics(
+    Context& ctx,
+    const n4m_matrix_view_t& observed,
+    const n4m_matrix_view_t& predicted,
+    LabelClassificationMetrics& out) {
+    out = LabelClassificationMetrics{};
+    n4m_status_t status = validate_view(ctx, observed, "observed class codes (y)", false);
+    if (status == N4M_OK) {
+        status = validate_view(ctx, predicted, "predicted class codes (X)", false);
+    }
+    if (status != N4M_OK) {
+        return status;
+    }
+    if (observed.cols != 1 || predicted.cols != 1 || observed.rows != predicted.rows) {
+        ctx.set_error("classification metrics take one predicted column (X) and one observed "
+                      "column (y) of equal length");
+        return N4M_ERR_SHAPE_MISMATCH;
+    }
+    const std::int64_t n = observed.rows;
+
+    // Read each strided pair once. Storage scales with the observed union,
+    // independently of row count and the largest (possibly sparse) code.
+    std::map<std::int64_t, LabelCounts> totals;
+    std::int64_t correct = 0;
+    for (std::size_t row = 0; row < static_cast<std::size_t>(n); ++row) {
+        const double truth = read_numeric(observed, row, 0);
+        const double guess = read_numeric(predicted, row, 0);
+        if (!is_class_code(truth) || !is_class_code(guess)) {
+            const char* series = !is_class_code(truth) ? "observed (y)" : "predicted (X)";
+            ctx.set_errorf("expected %s integer class codes in [0, 2^53 - 1] at row %llu",
+                           series, ull(row));
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        auto& actual = totals[static_cast<std::int64_t>(truth)];
+        ++actual.observed;
+        if (truth == guess) {
+            ++actual.predicted;
+            ++actual.correct;
+            ++correct;
+        } else {
+            ++totals[static_cast<std::int64_t>(guess)].predicted;
+        }
+    }
+
+    std::int64_t labels = 0;
+    std::int64_t observed_labels = 0;
+    // Sum count products without n*n or subtraction of nearly equal squares.
+    double chance_disagreement = 0.0;
+    double truth_spread = 0.0;
+    double guess_spread = 0.0;
+    double sum_recall = 0.0;
+    double sum_precision = 0.0;
+    double sum_f1 = 0.0;
+    double sum_specificity = 0.0;
+    double lowest_label_recall = 0.0;
+    for (const auto& entry : totals) {
+        const auto& [support, assigned, tp] = entry.second;
+        const double precision = ratio_or_zero(tp, assigned);
+        const double recall = ratio_or_zero(tp, support);
+        const double f1 = (2.0 * static_cast<double>(tp)) /
+                          (static_cast<double>(support) + static_cast<double>(assigned));
+        const double weight = static_cast<double>(support);
+        if (labels == 0) {
+            lowest_label_recall = recall;
+        }
+        ++labels;
+        observed_labels += support > 0 ? 1 : 0;
+        sum_precision += precision;
+        sum_recall += recall;
+        sum_f1 += f1;
+        sum_specificity += ratio_or_zero(n - support - (assigned - tp), n - support);
+        out.precision_weighted += weight * precision;
+        out.f1_weighted += weight * f1;
+        out.jaccard_weighted += weight * ratio_or_zero(tp, support + (assigned - tp));
+        chance_disagreement += weight * static_cast<double>(n - assigned);
+        truth_spread += weight * static_cast<double>(n - support);
+        guess_spread += static_cast<double>(assigned) * static_cast<double>(n - assigned);
+    }
+
+    const double count = static_cast<double>(n);
+    const double union_size = static_cast<double>(labels);
+    out.accuracy = ratio_or_zero(correct, n);
+    out.hamming_loss = ratio_or_zero(n - correct, n);
+    // An unobserved label has zero recall, so the union sum is also the observed one.
+    out.balanced_accuracy = sum_recall / static_cast<double>(observed_labels);
+    out.precision_weighted /= count;
+    out.f1_weighted /= count;
+    out.jaccard_weighted /= count;
+    out.precision_macro = sum_precision / union_size;
+    out.recall_macro = sum_recall / union_size;
+    out.f1_macro = sum_f1 / union_size;
+    out.specificity_macro = sum_specificity / union_size;
+    // With one label per row, support-weighted recall and every micro average equal the accuracy.
+    out.recall_weighted = out.accuracy;
+    out.precision_micro = out.accuracy;
+    out.recall_micro = out.accuracy;
+    out.f1_micro = out.accuracy;
+
+    const double covariance = chance_disagreement - count * static_cast<double>(n - correct);
+    if (truth_spread != 0 && guess_spread != 0) {
+        out.matthews_corrcoef = covariance / std::sqrt(truth_spread * guess_spread);
+    }
+    const double undefined = std::numeric_limits<double>::quiet_NaN();
+    out.cohen_kappa = chance_disagreement == 0 ? undefined : covariance / chance_disagreement;
+    // The recall of the negative label is the specificity of the other one.
+    out.specificity_binary = labels == 2 ? lowest_label_recall : undefined;
+    return N4M_OK;
+}
+
+n4m_status_t compute_binary_score_auc(
+    Context& ctx,
+    const n4m_matrix_view_t& observed,
+    const n4m_matrix_view_t& scores,
+    double& roc_auc) {
+    roc_auc = std::numeric_limits<double>::quiet_NaN();
+    n4m_status_t status = validate_scored_views(ctx, observed, scores, "binary scores (X)");
+    if (status != N4M_OK) {
+        return status;
+    }
+    if (scores.cols != 1) {
+        ctx.set_error("binary scores (X) must be one column");
+        return N4M_ERR_SHAPE_MISMATCH;
+    }
+    std::vector<std::int32_t> classes;
+    std::vector<double> values;
+    status = copy_inputs(ctx, observed, scores, classes, values);
+    if (status == N4M_OK) {
+        roc_auc = one_vs_rest_auc(classes, 1, values);
+    }
+    return status;
+}
+
+n4m_status_t compute_probability_classification_metrics(
+    Context& ctx,
+    const n4m_matrix_view_t& observed,
+    const n4m_matrix_view_t& probabilities,
+    ProbabilityClassificationMetrics& out) {
+    out = ProbabilityClassificationMetrics{};
+    n4m_status_t status =
+        validate_scored_views(ctx, observed, probabilities, "probabilities (X)");
+    if (status != N4M_OK) {
+        return status;
+    }
+    if (probabilities.cols > std::numeric_limits<std::int32_t>::max()) {
+        ctx.set_error("probabilities (X) have too many class columns");
+        return N4M_ERR_INVALID_ARGUMENT;
+    }
+    const auto rows = static_cast<std::size_t>(probabilities.rows);
+    const auto cols = static_cast<std::size_t>(probabilities.cols);
+    const bool one_column = cols == 1;
+    const std::int32_t n_classes = one_column ? 2 : static_cast<std::int32_t>(cols);
+    std::vector<std::int32_t> classes;
+    status = copy_multiclass_labels(ctx, observed, n_classes, classes);
+    if (status != N4M_OK) {
+        return status;
+    }
+
+    double total_loss = 0.0;
+    for (std::size_t row = 0; row < rows; ++row) {
+        double sum = 0.0;
+        for (std::size_t col = 0; col < cols; ++col) {
+            const double value = read_numeric(probabilities, row, col);
+            if (!(value >= 0.0 && value <= 1.0)) {
+                ctx.set_errorf("probabilities (X) must be finite and in [0, 1]; got %.17g at "
+                               "row %llu col %llu",
+                               value, ull(row), ull(col));
+                return N4M_ERR_INVALID_ARGUMENT;
+            }
+            sum += value;
+        }
+        if (!one_column && std::fabs(sum - 1.0) > kProbabilitySumTolerance) {
+            ctx.set_errorf("probabilities (X) must sum to 1 within 1e-6; got %.17g at row %llu",
+                           sum, ull(row));
+            return N4M_ERR_INVALID_ARGUMENT;
+        }
+        const auto truth = static_cast<std::size_t>(classes[row]);
+        const double confidence = std::clamp(
+            read_numeric(probabilities, row, one_column ? 0U : truth), kEps, 1.0 - kEps);
+        // The single column is P(class 1): log1p keeps a small one exact for class 0.
+        total_loss -= one_column && truth == 0U ? std::log1p(-confidence) : std::log(confidence);
+    }
+    out.log_loss = total_loss / static_cast<double>(rows);
+
+    std::vector<double> column(rows);
+    const auto class_auc = [&](std::int32_t cls, std::size_t col) {
+        for (std::size_t row = 0; row < rows; ++row) {
+            column[row] = read_numeric(probabilities, row, col);
+        }
+        return one_vs_rest_auc(classes, cls, column);
+    };
+    if (n_classes == 2) {
+        out.roc_auc = class_auc(1, cols - 1U);
+        return N4M_OK;
+    }
+    std::vector<std::int64_t> support(cols, 0);
+    for (const std::int32_t cls : classes) {
+        ++support[static_cast<std::size_t>(cls)];
+    }
+    // A single observed class has no negative row, so its NaN propagates.
+    double weighted = 0.0;
+    for (std::size_t cls = 0; cls < cols; ++cls) {
+        if (support[cls] > 0) {
+            weighted += static_cast<double>(support[cls]) *
+                        class_auc(static_cast<std::int32_t>(cls), cls);
+        }
+    }
+    out.roc_auc = weighted / static_cast<double>(rows);
+    return N4M_OK;
 }
 
 n4m_status_t compute_binary_calibration_curve(

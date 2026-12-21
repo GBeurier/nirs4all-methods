@@ -1,0 +1,103 @@
+catalog_version: 1
+method_id: "diagnostics.classification_metrics"
+family: "diagnostics.validation"
+category: "diagnostics"
+subcategory: "validation"
+since_abi: "2.31.0"
+abi_symbols: []
+tu:
+  - "cpp/src/core/classification_metrics.cpp"
+  - "cpp/src/core/estimator/procedures.cpp"
+headers:
+  - "cpp/include/n4m/estimator.h"
+carry_along_tu:
+  - "cpp/src/core/common/context.cpp"
+  - "cpp/src/core/common/status.cpp"
+  - "cpp/src/core/common/matrix_view.cpp"
+  - "cpp/src/core/common/version.cpp"
+parity:
+  fixtures: []
+  divergence_id: null
+  references:
+    - library: "scikit-learn"
+      version: "1.9.1"
+      function: "sklearn.metrics.precision_recall_fscore_support, cohen_kappa_score, matthews_corrcoef, roc_auc_score, log_loss"
+      doi_or_url: "https://scikit-learn.org/stable/api/sklearn.metrics.html"
+      publication_ref: null
+  tolerances: []
+  profiles:
+    - id: "sklearn_classification_v1"
+      operation: "score"
+      kind: "self_regression"
+      reference: "Independent scikit-learn 1.9.1 classification metrics with zero_division=0."
+      scenario: "Hard binary and multiclass labels, sparse identifiers, and classes absent from one series."
+      output: "Accuracy, balanced accuracy, precision, recall, F1, Jaccard, Hamming loss, specificity, Cohen kappa and the Matthews coefficient."
+      metric: "Absolute and relative tolerance 1e-12, and exact undefined positions."
+      test: "bindings/python/tests/test_classification_metrics.py:test_classification_metrics_match_sklearn"
+    - id: "sklearn_weighted_ovr_probabilities_v1"
+      operation: "score"
+      kind: "self_regression"
+      reference: "Independent scikit-learn 1.9.1 support-weighted one-vs-rest ROC AUC and log loss."
+      scenario: "Six rows in three classes with different observed supports and distinctly different macro and weighted AUC values."
+      output: "Support-weighted ROC AUC and log loss for aligned class probability columns."
+      metric: "Relative tolerance 1e-6 and absolute tolerance 1e-12."
+      test: "bindings/python/tests/test_classification_metrics.py:test_multiclass_probabilities_match_support_weighted_sklearn_auc"
+    - id: "sklearn_binary_probability_ties_v1"
+      operation: "score"
+      kind: "self_regression"
+      reference: "Independent scikit-learn 1.9.1 binary ROC AUC and log loss with binary64 probabilities."
+      scenario: "Tied binary probabilities include both endpoints. One-column and two-column representations produce the same result."
+      output: "ROC AUC before thresholding and clipped logarithmic loss."
+      metric: "Relative tolerance 1e-6 and absolute tolerance 1e-12."
+      test: "bindings/python/tests/test_classification_metrics.py:test_binary_probability_ties_and_endpoint_loss_match_sklearn"
+    - id: "sklearn_binary_raw_ranks_v1"
+      operation: "score"
+      kind: "self_regression"
+      reference: "Independent scikit-learn 1.9.1 binary ROC AUC for decision scores."
+      scenario: "Tied and reversed raw scores including negative values and values greater than one."
+      output: "ROC AUC only, with refusal of the same inputs under the probability contract."
+      metric: "Relative tolerance 1e-6 and absolute tolerance 1e-12."
+      test: "bindings/python/tests/test_classification_metrics.py:test_binary_raw_scores_rank_ties_without_probability_constraints"
+    - id: "class_count_witness_v1"
+      operation: "score"
+      kind: "analytic_witness"
+      reference: "Values derived by hand from the per-label support, predicted and correct counts."
+      scenario: "Ten unbalanced rows with sparse codes up to 2^53 - 1, one label never observed and one never predicted. Two tied classes, a single label, disjoint labels and a perfect three-class prediction."
+      output: "All seventeen named scalars, including the NaN and zero-denominator results, plus refusal of non-finite, continuous, negative and out-of-range codes in either series."
+      metric: "Absolute error within 1e-14, exact NaN positions and exact refusal statuses."
+      test: "cpp/tests/test_statistics_procedures.cpp:test_classification_metrics"
+    - id: "score_probability_witness_v1"
+      operation: "score"
+      kind: "analytic_witness"
+      reference: "ROC AUC derived by hand from positive-negative pair counts, with half credit for ties, and log loss from the natural logarithms of the true-class probabilities."
+      scenario: "Tied, reversed and constant raw scores. One-column and two-column binary probabilities, including 0, 1 and values near 0. Six unbalanced rows over four probability columns, one of them for a class that is never observed. A single observed class."
+      output: "roc_auc for binary scores, and roc_auc with log_loss for probabilities, plus refusal of non-finite scores, probabilities outside [0, 1], row sums that differ from 1 by more than 1e-6, codes without a column, wrong shapes and storage other than float64."
+      metric: "Absolute error within 1e-14, relative error within 1e-14 for losses near zero, exact NaN positions and exact refusal statuses."
+      test: "cpp/tests/test_statistics_procedures.cpp:test_classification_scores"
+bench:
+  bench_id: "diagnostics.classification_metrics"
+  registry_entry: null
+feature_flags: []
+vendored_licenses: []
+bindings: {}
+publications:
+  - "Cohen, J. (1960). A coefficient of agreement for nominal scales. Educational and Psychological Measurement 20(1), 37-46. https://doi.org/10.1177/001316446002000104"
+  - "Gorodkin, J. (2004). Comparing two K-category assignments by a K-category correlation coefficient. Computational Biology and Chemistry 28(5-6), 367-374. https://doi.org/10.1016/j.compbiolchem.2004.09.006"
+notes: "Unweighted single-label metrics. prediction_kind declares what X holds and is never inferred. With labels, the default, X is one column of predicted class codes and y one column of observed codes, both integers in [0, 2^53 - 1]. Codes may be sparse; time is O(n log k) and memory O(k) for k distinct labels. Labels are the union of both series. Macro outputs average over that union and weighted outputs use the observed support. Zero denominators give 0, following the scikit-learn zero_division=0 convention. Balanced accuracy averages recall over observed labels only. Micro precision, recall and F1 equal accuracy. The Matthews coefficient is the multiclass R_K form, with 0 for a zero denominator. Cohen kappa is NaN when both series hold the same single label. specificity_binary takes the lowest of exactly two labels as negative, returns zero if that label has no observed support and is NaN for any other label count. specificity_macro averages one-vs-rest specificity, with 0 for a label that covers every observed row. With binary_scores, X is one column of finite raw scores of any sign and y holds codes 0 or 1. The only output is roc_auc, with class 1 positive and average ranks for ties. With probabilities, X is one column holding the probability of class 1, or K >= 2 columns for classes 0 to K-1 in that order. Values must lie in [0, 1] and each row of K columns must sum to 1 within 1e-6, including rows widened from float32. Rows are never normalized. The outputs are roc_auc and log_loss. With two classes the last class is positive. With more, roc_auc averages one-vs-rest AUC weighted by observed support and omits unobserved classes. roc_auc is NaN when only one class is observed. log_loss is the mean negative natural logarithm of the true-class probability, clipped to [e, 1 - e] with e = 2^-52, the scikit-learn float64 convention. Inputs are float64. No threshold is applied: hard-label metrics require labels chosen by the caller."
+c_surface: "none"
+estimator:
+  kind: "procedure"
+  adapter: "classification_metrics"
+  roles: "[generic]"
+  inputs:
+    y: "required"
+  params:
+    - name: "prediction_kind"
+      type: "enum"
+      choices: "[labels, binary_scores, probabilities]"
+      default: "labels"
+fq_name: "n4m.metrics.scoring.classification_metrics"
+leaf: "classification_metrics"
+legacy_ids:
+  - "diagnostics.classification_metrics"
+namespace: "metrics.scoring"

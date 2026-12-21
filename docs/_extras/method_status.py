@@ -10,6 +10,7 @@ LABELS = {
     "original": "Original",
     "warning": "Warning",
     "fail": "Fail",
+    "unmeasured": "Not measured",
 }
 
 
@@ -39,7 +40,14 @@ def apply_statuses(cards, problems):
     for result in problems["references"]:
         checks[result["method"]][result["reference_id"]] = result
     for card in cards:
-        owner = problems["methods"][card["id"]]
+        owner = problems["methods"].get(card["id"])
+        if owner is None:
+            owner = {
+                "coverage_status": "unmeasured",
+                "status": "unmeasured",
+                "note": "The method has no results in this archived campaign.",
+                "largest": {},
+            }
         card["campaign_status"] = owner["coverage_status"]
         status = card["status"] = owner["status"]
         card["status_label"] = LABELS[status]

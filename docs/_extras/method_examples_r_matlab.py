@@ -73,6 +73,10 @@ _INPUTS = {
         "values",
         "Use two paired columns of measurements.",
     ),
+    "diagnostics.classification_metrics": (
+        "predicted",
+        "Pair a column of held-out integer codes with observed codes in the same row order.",
+    ),
     "diagnostics.model_selection": (
         "rmse",
         "Use one row per component count and one column per fold.",
@@ -228,7 +232,11 @@ def _inputs(mid, estimator, role, params):
         hints.append("Give time and event status (0 or 1) in two columns.")
     elif mid == "model_selection.normalize_loss":
         y = "baseline"
-    elif mid in ("diagnostics.regression_metrics", "diagnostics.regression_scores"):
+    elif mid in (
+        "diagnostics.classification_metrics",
+        "diagnostics.regression_metrics",
+        "diagnostics.regression_scores",
+    ):
         y = "observed"
     elif mid == "preprocessing.orthogonalization.epo":
         y = "external_parameter"

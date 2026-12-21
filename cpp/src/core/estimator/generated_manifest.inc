@@ -1062,6 +1062,11 @@ const std::int64_t kDefault_diagnostics_approximate_press_max_components[] = {10
 const ParamSpec kParams_diagnostics_approximate_press[] = {
     {"max_components", N4M_METHOD_PARAM_INT, true, kDefault_diagnostics_approximate_press_max_components, nullptr, 1, 1.0, kNaN, nullptr, 0, false, false},
 };
+const std::int64_t kDefault_diagnostics_classification_metrics_prediction_kind[] = {0};
+const char* const kChoices_diagnostics_classification_metrics_prediction_kind[] = {"labels", "binary_scores", "probabilities"};
+const ParamSpec kParams_diagnostics_classification_metrics[] = {
+    {"prediction_kind", N4M_METHOD_PARAM_ENUM, true, kDefault_diagnostics_classification_metrics_prediction_kind, nullptr, 1, kNaN, kNaN, kChoices_diagnostics_classification_metrics_prediction_kind, 3, false, false},
+};
 const ParamSpec kParams_diagnostics_cluster_jaccard_matrix[] = {
     {"n_clusters_a", N4M_METHOD_PARAM_INT, false, nullptr, nullptr, 0, 0.0, kNaN, nullptr, 0, false, false},
     {"n_clusters_b", N4M_METHOD_PARAM_INT, false, nullptr, nullptr, 0, 0.0, kNaN, nullptr, 0, false, false},
@@ -3771,6 +3776,7 @@ const MethodSpec kMethods[] = {
     {"diagnostics.adjusted_rand_index", "n4m.metrics.clustering.adjusted_rand_index", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_adjusted_rand_index, 1, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_adjusted_rand_index},
     {"diagnostics.approximate_press", "n4m.metrics.scoring.approximate_press", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_approximate_press, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_approximate_press},
     {"diagnostics.bh_adjust", "n4m.metrics.multiple_testing.bh_adjust", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, nullptr, 0, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_bh_adjust},
+    {"diagnostics.classification_metrics", "n4m.metrics.scoring.classification_metrics", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_classification_metrics, 1, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_classification_metrics},
     {"diagnostics.cluster_jaccard_matrix", "n4m.cluster.jaccard_matrix", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_cluster_jaccard_matrix, 2, {N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_cluster_jaccard_matrix},
     {"diagnostics.correlation_test", "n4m.metrics.statistics.correlation_test", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_correlation_test, 3, {N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_correlation_test},
     {"diagnostics.energy_distance", "n4m.stats.energy_distance", N4M_METHOD_PROCEDURE, N4M_ROLE_GENERIC, kParams_diagnostics_energy_distance, 4, {N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_REQUIRED, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE, N4M_INPUT_NONE}, "", nullptr, &run_energy_distance, nullptr, 0, nullptr, kPresets_diagnostics_energy_distance, 1, 2},

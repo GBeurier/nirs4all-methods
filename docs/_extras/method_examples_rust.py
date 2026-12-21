@@ -122,6 +122,7 @@ _RESULTS = {
     "diagnostics.preflight_pca": ("double_matrix", ["scores", "loadings"]),
     "diagnostics.preflight_repeatability": ("double_matrix", ["icc"]),
     "diagnostics.preflight_snv": ("double_matrix", ["snv"]),
+    "diagnostics.classification_metrics": ("scalar", ["accuracy", "f1_macro"]),
     "diagnostics.regression_metrics": ("scalar", ["rmse", "r2"]),
     "diagnostics.regression_scores": ("scalar", ["rmse", "mae"]),
     "diagnostics.spectral_events_qc": (
@@ -177,6 +178,7 @@ _X_HINTS = {
     "diagnostics.linear_sum_assignment": "x is the rectangular matrix of pairing costs.",
     "diagnostics.model_selection": "x contains validation errors with component counts as rows and folds as columns.",
     "diagnostics.pca_reference_qc": "Use query spectra in x and frozen calibration spectra in x_target.",
+    "diagnostics.classification_metrics": "x contains one column of held-out class codes aligned with the observed codes in y.",
     "diagnostics.regression_metrics": "x contains held-out predictions in sample order.",
     "diagnostics.regression_scores": "x contains one column of held-out predictions in sample order.",
     "model_selection.normalize_loss": "Use one loss column in x and matched positive baseline losses in y.",

@@ -46,6 +46,16 @@ def test_secondary_differences_do_not_change_the_primary_verdict():
     assert cards[0]["reference_languages"] == ["javascript"]
 
 
+def test_method_added_after_campaign_shows_unmeasured():
+    cards = [{"id": "future-method"}]
+    apply_statuses(cards, {"methods": {}, "references": []})
+    card, = cards
+    assert card["status"] == card["campaign_status"] == "unmeasured"
+    assert card["status_label"] == "Not measured"
+    assert card["reference_checks"] == []
+    assert all(check["state"] == "unmeasured" for check in card["sdk_checks"])
+
+
 def test_published_records_carry_no_timing():
     details = {"m": {"cli_timing_pairs": [], "rows": [{"left": {"elapsed_ms": 1.0, "id": "a"}}],
                      "method": {"scores": {"cli": {"speed_display": "2×", "delta_display": "0"}}},

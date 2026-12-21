@@ -65,6 +65,7 @@
 \alias{n4m_adjusted_rand_index}
 \alias{n4m_approximate_press}
 \alias{n4m_bh_adjust}
+\alias{n4m_classification_metrics}
 \alias{n4m_cluster_jaccard_matrix}
 \alias{n4m_correlation_test}
 \alias{n4m_energy_distance}
@@ -334,6 +335,7 @@ n4m_wavelength_stretch(stretch_lo = 0.99, stretch_hi = 1.01, seed = NULL)
 n4m_adjusted_rand_index(trivial_partition = "undefined")
 n4m_approximate_press(max_components = 10L)
 n4m_bh_adjust()
+n4m_classification_metrics(prediction_kind = "labels")
 n4m_cluster_jaccard_matrix(n_clusters_a = NULL, n_clusters_b = NULL)
 n4m_correlation_test(method = "pearson", n_permutations = 999L, seed = NULL)
 n4m_energy_distance(n_permutations = 999L, seed = NULL, preset = "none")
@@ -951,6 +953,7 @@ n4m_transfer_metrics(n_components = 10L, k_neighbors = 10L, seed = NULL, paired 
 \item{polyorder}{Native parameter (int); defaults come from the n4m manifest.}
 \item{pool_size}{Native parameter (int); defaults come from the n4m manifest.}
 \item{population_size}{Native parameter (int); defaults come from the n4m manifest.}
+\item{prediction_kind}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{presence}{Native parameter (int_array); defaults come from the n4m manifest.}
 \item{preset}{Native parameter (enum); defaults come from the n4m manifest.}
 \item{pretreatment}{Native parameter (enum); defaults come from the n4m manifest.}
@@ -1214,6 +1217,7 @@ One constructor per native method of the n4m manifest:
 \item \code{n4m_adjusted_rand_index}: \code{diagnostics.adjusted_rand_index} (generic)
 \item \code{n4m_approximate_press}: \code{diagnostics.approximate_press} (generic)
 \item \code{n4m_bh_adjust}: \code{diagnostics.bh_adjust} (generic)
+\item \code{n4m_classification_metrics}: \code{diagnostics.classification_metrics} (generic)
 \item \code{n4m_cluster_jaccard_matrix}: \code{diagnostics.cluster_jaccard_matrix} (generic)
 \item \code{n4m_correlation_test}: \code{diagnostics.correlation_test} (generic)
 \item \code{n4m_energy_distance}: \code{diagnostics.energy_distance} (generic)

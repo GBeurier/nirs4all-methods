@@ -24,7 +24,7 @@ from n4m.transform.signal_conversion import FromAbsorbance
 
 Source signature: [`FromAbsorbance(is_percent: bool = False)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L610).
 
-**R** · [Usage example](https://methods.nirs4all.org/methods/pp_from_absorbance.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1759)
+**R** · [Usage example](https://methods.nirs4all.org/methods/pp_from_absorbance.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1767)
 
 **MATLAB / Octave** · [Usage example](https://methods.nirs4all.org/methods/pp_from_absorbance.html#panel-matlab) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/RolePipeline.m)
 

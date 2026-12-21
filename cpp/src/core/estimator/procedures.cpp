@@ -36,6 +36,7 @@
 #include "core/augmentation/noise/multiplicative_noise.h"
 #include "core/augmentation/noise/gaussian_noise.h"
 #include "core/augmentation/random/random_x_op.h"
+#include "core/classification_metrics.hpp"
 #include "core/common/average_ranks.hpp"
 #include "core/common/rng_pcg64.h"
 #include "core/estimator/fit_draws.hpp"
@@ -1109,6 +1110,52 @@ n4m_status_t run_regression_metrics(n4m_context_t* ctx, const Params& params,
                 true_ranks.data(), pred_ranks.data(), pred.rows));
         }
     }
+    return finish(std::move(result), out);
+}
+
+// y holds one column of observed class codes. X holds one column of predicted codes, one column
+// of binary scores, or class probabilities, as declared by prediction_kind.
+n4m_status_t run_classification_metrics(n4m_context_t* ctx, const Params& params,
+                                        const FitInputs& in, n4m_method_result_t** out) {
+    auto result = std::make_unique<n4m_method_result_s>();
+    // 0 = labels, 1 = binary_scores, 2 = probabilities.
+    const std::int64_t prediction_kind = params.get_int("prediction_kind");
+    if (prediction_kind == 1) {
+        double roc_auc = 0.0;
+        const n4m_status_t st = core::compute_binary_score_auc(*ctx, *in.Y, *in.X, roc_auc);
+        if (st != N4M_OK) return st;
+        result->set_scalar("roc_auc", roc_auc);
+        return finish(std::move(result), out);
+    }
+    if (prediction_kind == 2) {
+        core::ProbabilityClassificationMetrics p;
+        const n4m_status_t st =
+            core::compute_probability_classification_metrics(*ctx, *in.Y, *in.X, p);
+        if (st != N4M_OK) return st;
+        result->set_scalar("roc_auc", p.roc_auc);
+        result->set_scalar("log_loss", p.log_loss);
+        return finish(std::move(result), out);
+    }
+    core::LabelClassificationMetrics m;
+    const n4m_status_t st = core::compute_label_classification_metrics(*ctx, *in.Y, *in.X, m);
+    if (st != N4M_OK) return st;
+    result->set_scalar("accuracy", m.accuracy);
+    result->set_scalar("balanced_accuracy", m.balanced_accuracy);
+    result->set_scalar("precision_weighted", m.precision_weighted);
+    result->set_scalar("recall_weighted", m.recall_weighted);
+    result->set_scalar("f1_weighted", m.f1_weighted);
+    result->set_scalar("jaccard_weighted", m.jaccard_weighted);
+    result->set_scalar("precision_macro", m.precision_macro);
+    result->set_scalar("recall_macro", m.recall_macro);
+    result->set_scalar("f1_macro", m.f1_macro);
+    result->set_scalar("precision_micro", m.precision_micro);
+    result->set_scalar("recall_micro", m.recall_micro);
+    result->set_scalar("f1_micro", m.f1_micro);
+    result->set_scalar("hamming_loss", m.hamming_loss);
+    result->set_scalar("matthews_corrcoef", m.matthews_corrcoef);
+    result->set_scalar("cohen_kappa", m.cohen_kappa);
+    result->set_scalar("specificity_binary", m.specificity_binary);
+    result->set_scalar("specificity_macro", m.specificity_macro);
     return finish(std::move(result), out);
 }
 

@@ -2564,6 +2564,29 @@ class BhAdjust(NativeProcedure):
         pass
 
 
+class ClassificationMetrics(NativeProcedure):
+    """Native ``diagnostics.classification_metrics`` (generic)."""
+
+    _method_id = "diagnostics.classification_metrics"
+    _param_types: ClassVar[dict[str, str]] = {
+        "prediction_kind": "enum",
+    }
+    _enum_choices: ClassVar[dict[str, tuple[str, ...]]] = {
+        "prediction_kind": (
+            "labels",
+            "binary_scores",
+            "probabilities",
+        ),
+    }
+
+    def __init__(
+        self,
+        *,
+        prediction_kind="labels",
+    ) -> None:
+        self.prediction_kind = prediction_kind
+
+
 class ClusterJaccardMatrix(NativeProcedure):
     """Native ``diagnostics.cluster_jaccard_matrix`` (generic).
 
@@ -3103,6 +3126,7 @@ class RegressionMetrics(NativeProcedure):
         "conventions": (
             "standard",
             "extended",
+            "descriptive",
         ),
     }
 
@@ -9223,6 +9247,7 @@ __all__ = [
     "BlockRms",
     "BoostingPLS",
     "ChannelDropout",
+    "ClassificationMetrics",
     "ClusterJaccardMatrix",
     "ComponentwiseBoosting",
     "Composite",

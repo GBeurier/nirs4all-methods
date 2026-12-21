@@ -2,7 +2,7 @@
 
 Every native method in the library, grouped by the `n4m.<role>` namespace (ABI 2.0). Each row links to the method's documentation page and shows its fully-qualified name `n4m.<role>.<sub>...<leaf>`. Parameters, bibliographic sources, mathematical principles, binding signatures, and benchmark rows are on the linked pages. The [current method-science reference index](scientific-references.md) collects every rendered citation and source provenance.
 
-_Total catalogued native methods_: **275**. Additional Python reference
+_Total catalogued native methods_: **276**. Additional Python reference
 surfaces are documented where relevant.
 
 Python facade guides: [AOM calibration contracts](aom_calibration.md), [moment-based fitting and diagnostics](moments.md), [moment sweeps](sweep_run.md), [moment stacks](moment_stack.md), and the [direct Ridge facade](ridge.md).
@@ -91,6 +91,7 @@ cppls
 di_pls
 diagnostics_adjusted_rand_index
 diagnostics_bh_adjust
+diagnostics_classification_metrics
 diagnostics_cluster_jaccard_matrix
 diagnostics_correlation_test
 diagnostics_energy_distance
@@ -610,6 +611,7 @@ wvc_threshold_select
 | [`repeatability`](diagnostics_preflight_repeatability.md) | `n4m.metrics.preflight.repeatability` | `n4m.metrics.preflight` | C |
 | [`snv`](diagnostics_preflight_snv.md) | `n4m.metrics.preflight.snv` | `n4m.metrics.preflight` | C |
 | [`approximate_press`](approximate_press.md) | `n4m.metrics.scoring.approximate_press` | `n4m.metrics.scoring` | C, ref |
+| [`classification_metrics`](diagnostics_classification_metrics.md) | `n4m.metrics.scoring.classification_metrics` | `n4m.metrics.scoring` | ref |
 | [`one_se_rule`](one_se_rule.md) | `n4m.metrics.scoring.one_se_rule` | `n4m.metrics.scoring` | C, ref |
 | [`regression_metrics`](diagnostics_regression_metrics.md) | `n4m.metrics.scoring.regression_metrics` | `n4m.metrics.scoring` | C, ref |
 | [`correlation_test`](diagnostics_correlation_test.md) | `n4m.metrics.statistics.correlation_test` | `n4m.metrics.statistics` | C, ref |

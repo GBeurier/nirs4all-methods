@@ -1452,7 +1452,7 @@ def build_catalog(docs, methods, timing_reviews, *, sdk_pending=False, browse_ar
         # Only the primary reference, the bindings and the builds decide the verdict.
         verdict_rows = [row for row in rows if row["relation"] in reference_model.VERDICT_RELATIONS]
         requalification = any(set(case.get("requalification_modes", ())) - pending.keys() for case in cases)
-        if cohort:
+        if cohort and cases:
             declared_primary = declared["primary"]
             status = cohort[identifier]["verdict"]["status"]
             evidence = cohort[identifier]["verdict"]["evidence"]

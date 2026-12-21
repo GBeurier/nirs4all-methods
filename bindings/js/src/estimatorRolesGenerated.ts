@@ -2702,6 +2702,30 @@ export class BhAdjust extends NativeProcedure implements Procedure {
 }
 NativeMethod.register("diagnostics.bh_adjust", BhAdjust);
 
+/** Parameters of ClassificationMetrics; unset values take the native defaults. */
+export interface ClassificationMetricsParams {
+    /** Default "labels". */
+    prediction_kind?: "labels" | "binary_scores" | "probabilities";
+}
+
+/** Native `diagnostics.classification_metrics` (generic). Required inputs: y. */
+export class ClassificationMetrics extends NativeProcedure implements Procedure {
+    readonly methodId = "diagnostics.classification_metrics";
+    readonly paramTypes = {
+        prediction_kind: "enum",
+    } as const;
+
+    constructor(params: ClassificationMetricsParams = {}) {
+        super();
+        this.params = { ...params };
+    }
+
+    run(X: Matrix, y?: Matrix | Float64Array | ArrayLike<number>, inputs: FitInputs = {}): Record<string, ProcedureOutput> {
+        return this.runOutputs(X, y, inputs);
+    }
+}
+NativeMethod.register("diagnostics.classification_metrics", ClassificationMetrics);
+
 /** Parameters of ClusterJaccardMatrix; unset values take the native defaults. */
 export interface ClusterJaccardMatrixParams {
     /** Required. */
@@ -3314,7 +3338,7 @@ NativeMethod.register("diagnostics.preflight_snv", PreflightSNV);
 /** Parameters of RegressionMetrics; unset values take the native defaults. */
 export interface RegressionMetricsParams {
     /** Default "standard". */
-    conventions?: "standard" | "extended";
+    conventions?: "standard" | "extended" | "descriptive";
 }
 
 /** Native `diagnostics.regression_metrics` (generic). Required inputs: y. */

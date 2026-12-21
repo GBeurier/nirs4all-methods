@@ -2,9 +2,9 @@
 
 This generated report records the documentation source used for each catalog entry. It is a content-coverage check, not a parity score.
 
-- Catalog entries: **275**
-- Curated scientific records: **280**
-- Resolved documentation pages: **275**
+- Catalog entries: **276**
+- Curated scientific records: **281**
+- Resolved documentation pages: **276**
 
 | Catalog id | Documentation page | Scientific record |
 |---|---|---|
@@ -73,6 +73,7 @@ This generated report records the documentation source used for each catalog ent
 | `diagnostics.adjusted_rand_index` | [diagnostics_adjusted_rand_index](diagnostics_adjusted_rand_index.md) | curated |
 | `diagnostics.approximate_press` | [approximate_press](approximate_press.md) | curated |
 | `diagnostics.bh_adjust` | [diagnostics_bh_adjust](diagnostics_bh_adjust.md) | curated |
+| `diagnostics.classification_metrics` | [diagnostics_classification_metrics](diagnostics_classification_metrics.md) | curated |
 | `diagnostics.cluster_jaccard_matrix` | [diagnostics_cluster_jaccard_matrix](diagnostics_cluster_jaccard_matrix.md) | curated |
 | `diagnostics.correlation_test` | [diagnostics_correlation_test](diagnostics_correlation_test.md) | curated |
 | `diagnostics.energy_distance` | [diagnostics_energy_distance](diagnostics_energy_distance.md) | curated |

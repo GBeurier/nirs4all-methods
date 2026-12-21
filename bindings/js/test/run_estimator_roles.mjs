@@ -100,6 +100,7 @@ const newProcedures = ["models.local.local_ridge", "models.pls.dynamic_pls", "ao
     "diagnostics.holm_adjust", "diagnostics.linear_sum_assignment",
     "diagnostics.pca_monitor", "diagnostics.permanova",
     "diagnostics.permdisp", "diagnostics.regression_scores",
+    "diagnostics.classification_metrics",
     "diagnostics.variance_components",
     "diagnostics.preflight_pca", "diagnostics.preflight_snv", "diagnostics.preflight_repeatability",
     "diagnostics.preflight_factor_association", "diagnostics.preflight_noise_proxy",
@@ -113,6 +114,31 @@ checkStandardScale();
 checkRowL2Normalize();
 checkSpectralConversions();
 checkFiniteColumnQuantiles();
+
+{
+    const scorer = new n4m.ClassificationMetrics();
+    const predicted = matrix([[7], [21], [7], [7], [21], [7]]);
+    const observed = Float64Array.of(7, 7, 7, 7, 21, 21);
+    const scores = scorer.run(predicted, observed);
+    close([scores.accuracy, scores.balanced_accuracy, scores.specificity_binary],
+        [4 / 6, 0.625, 0.75], 1e-14, "hard-label classification");
+    assert.throws(() => scorer.run(matrix([[7, 7], [21, 21]]), Float64Array.of(7, 21)),
+        n4m.N4mError);
+}
+
+{
+    const scorer = new n4m.ClassificationMetrics({ prediction_kind: "probabilities" });
+    const probability = matrix([[0], [0.5], [0.5], [1], [0.75], [0]]);
+    const truth = Float64Array.of(0, 1, 0, 1, 0, 1);
+    const scores = scorer.run(probability, truth);
+    const expectedLoss = -(2 * Math.log(0.5) + Math.log(0.25) + Math.log(Number.EPSILON)
+        + 2 * Math.log1p(-Number.EPSILON)) / 6;
+    close([scores.roc_auc, scores.log_loss], [5 / 9, expectedLoss], 1e-14,
+        "classification probabilities with ties and endpoints");
+    const singleClass = scorer.run(probability, new Float64Array(truth.length));
+    assert.ok(Number.isNaN(singleClass.roc_auc));
+    assert.ok(Number.isFinite(singleClass.log_loss));
+}
 
 // A catalog preset resolves in the core: reflectance_from_references
 // preset "plantcv" equals the explicit clip="unit_interval".

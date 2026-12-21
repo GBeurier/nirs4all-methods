@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+`diagnostics.classification_metrics` reports hard-label diagnostics for
+aligned observations and predictions, including sparse class codes, weighted,
+macro and micro averages. With `prediction_kind="binary_scores"` it computes
+ROC AUC from ranks. With `prediction_kind="probabilities"` it returns log
+loss and binary or support-weighted one-vs-rest ROC AUC. The procedure
+preserves the caller's class order and never thresholds a probability.
+
 `diagnostics.regression_metrics` accepts `conventions="descriptive"`. It
 returns the extended outputs with `mse`, `max_error`, `median_ae`, `mape`,
 `explained_variance`, `consistency`, `nmse`, `nmae`, `nrmse_range`, `pearson_r` and

@@ -707,6 +707,61 @@ diagnostics.preflight_qualification:
 
     The PCA limit is a working bound, not a browser performance qualification: the WebAssembly kernel alone (Methods 1.3.11, Node 24) took 0.51 s for 650 x 650, k = 10.
 
+diagnostics.classification_metrics:
+  title: Classification metrics for labels, scores and probabilities
+  purpose: >-
+    Quantify agreement on hard predictions or evaluate ranking and probabilistic error for
+    aligned, unweighted single-label classification.
+  when_to_use: |-
+    Supply a matching observed-code column `y` and declare the contents of `X` with
+    `prediction_kind`. The default `labels` mode accepts one column of finite integer
+    codes from 0 through $2^{53}-1$, including nonconsecutive codes.
+
+    For `binary_scores`, supply one finite score column of any sign and observed codes
+    0 or 1. Class 1 is positive. For `probabilities`, supply one column of class 1
+    probabilities, or $K$ columns for classes $0, \ldots, K-1$ in that order. With two
+    columns, the last column is positive. Probability values must be in $[0,1]$ and rows
+    with multiple columns must sum to 1 within $10^{-6}$. The procedure uses the supplied
+    values directly. Apply any threshold, argmax or tie policy upstream to obtain hard labels.
+  principle: >-
+    Hard-label metrics count observed, predicted and correctly predicted rows by label.
+    Raw scores give ROC AUC. Probabilities give ROC AUC and log loss.
+  mathematics: |-
+    For $n$ rows let $s_c$ be the observed count, $p_c$ the predicted count and $t_c$ the correct count
+    for label $c$. The accuracy is $\sum_c t_c/n$, which also equals micro precision, recall and F1.
+    Hamming loss is one minus accuracy.
+
+    | Per-label measure | Formula |
+    |---|---|
+    | Precision | $t_c/p_c$ |
+    | Recall | $t_c/s_c$ |
+    | F1 | $2t_c/(s_c+p_c)$ |
+    | Jaccard | $t_c/(s_c+p_c-t_c)$ |
+    | One-vs-rest specificity | $(n-s_c-p_c+t_c)/(n-s_c)$ |
+
+    A zero denominator in these per-label ratios gives zero. Macro outputs average the per-label
+    measures equally over the union of both columns. Weighted outputs use observed class counts.
+    Balanced accuracy averages recall over observed classes.
+
+    Binary specificity uses the lower code as the negative class. When the label union has two
+    classes and the lower code has no observed rows, the denominator is zero and
+    `specificity_binary` is 0. For every other union size, `specificity_binary` is NaN.
+
+    Cohen's kappa adjusts accuracy for the expected agreement $\sum_c s_c p_c/n^2$ and is NaN
+    when both columns contain the same single label. The multiclass Matthews correlation
+    is zero when either marginal has zero variance.
+
+    Binary ROC AUC is the fraction of positive-negative pairs ranked correctly, with half
+    credit for an equal score. With more than two probability columns, average one-vs-rest
+    AUC using observed class counts and omit classes with zero support. AUC is NaN when
+    only one class is observed. Log loss averages the negative natural logarithm of the
+    true-class probability, clipped to $[\epsilon, 1-\epsilon]$ with $\epsilon=2^{-52}$.
+  quantitative: true
+  parameters:
+    prediction_kind: >-
+      Select labels for hard class codes, binary_scores for one raw ranking column, or
+      probabilities for one binary probability column or multiple ordered class columns.
+
 diagnostics.regression_metrics:
   purpose: >-
     Quantify held-out calibration error, bias and response-normalized performance using declared metric

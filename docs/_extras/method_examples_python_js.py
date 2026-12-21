@@ -113,6 +113,11 @@ _DATA = {
         "y",
         "Use two columns of paired measurements, values and y.",
     ),
+    "diagnostics.classification_metrics": (
+        "predicted_codes",
+        "observed_codes",
+        "Use one column of held-out integer predictions with observed codes in the same row order.",
+    ),
     "diagnostics.linear_sum_assignment": (
         "costs",
         "",

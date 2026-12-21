@@ -79,6 +79,7 @@ INPUT_DATA = {
 }
 PROCEDURE_X = {
     "diagnostics.bh_adjust": "x_probabilities",
+    "diagnostics.classification_metrics": "x_class_predictions",
     "diagnostics.correlation_test": "x_predictions",
     "diagnostics.holm_adjust": "x_probabilities",
     "diagnostics.regression_metrics": "x_predictions",
@@ -86,7 +87,10 @@ PROCEDURE_X = {
     "model_selection.normalize_loss": "x_losses",
     "model_selection.relative_gain": "x_paired_losses",
 }
-PROCEDURE_Y = {"model_selection.normalize_loss": "y_loss_baselines"}
+PROCEDURE_Y = {
+    "diagnostics.classification_metrics": "y_class_observed",
+    "model_selection.normalize_loss": "y_loss_baselines",
+}
 
 
 def dataset():
@@ -245,6 +249,7 @@ def build_fixture() -> dict:
     losses = np.linspace(0.0, 3.0, y.size)
     baselines = np.linspace(1.0, 2.0, y.size)
     variances = np.linspace(0.01, 0.1, y.size)
+    high_code = (1 << 53) - 1
     data = {
         "x_train": X,
         "y_train": y,
@@ -255,6 +260,9 @@ def build_fixture() -> dict:
         "x_target": X_target,
         # Regression metrics read a prediction column against y.
         "x_predictions": (y + 0.1 * np.sin(np.arange(y.size))).reshape(-1, 1),
+        # Imbalanced binary labels keep specificity and agreement defined.
+        "x_class_predictions": np.array([[7], [high_code], [7], [7], [high_code], [7]]),
+        "y_class_observed": np.array([7, 7, 7, 7, high_code, high_code]),
         "x_probabilities": np.linspace(0.01, 0.99, y.size).reshape(-1, 1),
         "x_losses": losses.reshape(-1, 1),
         "x_paired_losses": np.column_stack((baselines, losses + 0.125, variances)),
@@ -324,6 +332,8 @@ def build_fixture() -> dict:
         "groups": data["groups"].tolist(),
         "fold_ids": data["fold_ids"].tolist(),
         "x_predictions": data["x_predictions"].tolist(),
+        "x_class_predictions": data["x_class_predictions"].tolist(),
+        "y_class_observed": data["y_class_observed"].tolist(),
         "x_probabilities": data["x_probabilities"].tolist(),
         "x_losses": data["x_losses"].tolist(),
         "x_paired_losses": data["x_paired_losses"].tolist(),
@@ -397,6 +407,8 @@ def render_r(doc: dict) -> str:
         f"  groups = {r_vector(doc['groups'])},",
         f"  fold_ids = {r_int_vector(doc['fold_ids'])},",
         f"  x_predictions = {r_matrix(doc['x_predictions'])},",
+        f"  x_class_predictions = {r_matrix(doc['x_class_predictions'])},",
+        f"  y_class_observed = {r_vector(doc['y_class_observed'])},",
         f"  x_probabilities = {r_matrix(doc['x_probabilities'])},",
         f"  x_losses = {r_matrix(doc['x_losses'])},",
         f"  x_paired_losses = {r_matrix(doc['x_paired_losses'])},",
