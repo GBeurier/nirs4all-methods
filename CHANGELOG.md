@@ -18,6 +18,10 @@ with these two classes change for rows outside the training set. Training rows,
 `transform` without `fit`, `n4m.roles` and the other languages keep their
 values.
 
+A sparse SIMPLS model can be saved and loaded, and it has the latent vectors of
+its fit on the selected features. ABI 2.32 adds
+`n4m_config_set_sparsity_lambda` and `n4m_config_get_sparsity_lambda`.
+
 ## [1.10.1] - 2026-12-21
 
 Slim `pls4all` wheels keep their verified native runtime. Source installs

@@ -2,9 +2,23 @@
 
 ## 2026-12-22 — ABI 2.32.0 (unreleased)
 
-The generic estimator manifest declares `batch_dependent` for the augmenters
-whose output for a row depends on the values of the other rows. No change to
-`n4m_method_info_v1`.
+The generic estimator manifest declares [`batch_dependent`](estimator_roles.md)
+for the augmenters whose output for a row depends on the values of the other
+rows. No change to `n4m_method_info_v1`.
+
+The manifest adds `diagnostics.classification_metrics` and the choice
+`descriptive` of `conventions` in `diagnostics.regression_metrics`. Existing
+choices keep their order and values.
+
+Two symbols are new: `n4m_config_set_sparsity_lambda` and
+`n4m_config_get_sparsity_lambda`. The sparse PLS and sparse PLS-DA fits already
+read this threshold, but only `n4m_estimators_sparse_simpls_fit` could set it.
+The getter and setter follow the other `n4m_config_*` functions. The default
+stays 0.
+
+N4MM buffers accept a sparse PLS model of the SIMPLS solver. Its layout is that
+of the other latent models, so the format version does not change. A library
+before ABI 2.32 refuses such a buffer as unsupported.
 
 ## 2026-12-15 — ABI 2.31.0 (unreleased)
 

@@ -1348,7 +1348,8 @@ N4M_API n4m_status_t n4m_estimators_sparse_simpls_fit(
         handle->set_double_matrix("coefficients", model->coefficients, p, q);
         handle->set_double_matrix("x_mean", model->x_mean, 1, p);
         handle->set_double_matrix("y_mean", model->y_mean, 1, q);
-        if (!model->weights_w.empty()) {
+        // The active-set refit has published no weights in this result.
+        if (sparsity_lambda == 0.0 || local.sparse_simpls_legacy != 0) {
             handle->set_double_matrix("weights_w", model->weights_w, p, k);
         }
 

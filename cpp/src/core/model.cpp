@@ -6296,6 +6296,9 @@ void slice_columns(const std::vector<double>& src,
     std::vector<std::size_t> active_indices;
     std::vector<double> Z(p * q, 0.0);
     std::vector<double> what;
+    // Refit on the final active set: it defines the coefficients and the
+    // latent vectors of the model.
+    std::unique_ptr<Model> inner_model;
 
     const double inner_eps = (cfg.tol > 0.0) ? cfg.tol : 1e-4;
     const std::int32_t inner_max_iter =
@@ -6360,12 +6363,11 @@ void slice_columns(const std::vector<double>& src,
         inner.scale_x = 0;
         inner.center_y = 1;
         inner.scale_y = 0;
-        inner.store_scores = 0;
+        inner.store_scores = cfg.store_scores;
         inner.store_diagnostics = 0;
         inner.sparsity_lambda = 0.0;
         inner.sparse_simpls_legacy = 0;
 
-        std::unique_ptr<Model> inner_model;
         status = fit_pls_regression_simpls(
             ctx, inner, xa_view, yc_view, inner_model);
         if (status != N4M_OK) return status;
@@ -6412,11 +6414,27 @@ void slice_columns(const std::vector<double>& src,
         }
     }
 
-    // Leave weights_w / loadings_p / rotations_r / scores untouched —
-    // they aren't well-defined for the variable-selection chassis (the
-    // active set differs per iteration). The result handle's "weights_w"
-    // entry is conditional in c_api_method_result.cpp and is omitted when
-    // the vector is empty.
+    // Latent vectors of the refit: a dropped feature has a zero row, and a
+    // component beyond the size of the active set has a zero column.
+    const std::size_t m = active_indices.size();
+    const std::size_t fitted = std::min(K, m);
+    const auto embed = [&](const std::vector<double>& from, std::size_t rows,
+                           bool by_feature, std::vector<double>& to) {
+        resize_fill(to, (by_feature ? p : rows) * K, 0.0);
+        for (std::size_t r = 0; r < rows; ++r)
+            for (std::size_t c = 0; c < fitted; ++c)
+                to[idx(by_feature ? active_indices[r] : r, K, c)] = from[idx(r, fitted, c)];
+    };
+    const Model none{};
+    const Model& refit = inner_model ? *inner_model : none;
+    embed(refit.weights_w, m, true, model->weights_w);
+    embed(refit.loadings_p, m, true, model->loadings_p);
+    embed(refit.rotations_r, m, true, model->rotations_r);
+    embed(refit.y_loadings_q, q, false, model->y_loadings_q);
+    if (cfg.store_scores != 0) {
+        embed(refit.scores_t, n, false, model->scores_t);
+        embed(refit.y_scores_u, n, false, model->y_scores_u);
+    }
     (void)inner_max_iter;  // suppress unused warnings if changed later
 
     out_model = std::move(model);

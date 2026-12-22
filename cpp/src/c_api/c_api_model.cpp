@@ -590,14 +590,17 @@ struct SerializedModelMetadata {
     const bool supported_pcr =
         algorithm == static_cast<std::uint32_t>(N4M_ALGO_PCR) &&
         solver == static_cast<std::uint32_t>(N4M_SOLVER_SVD);
+    const bool supported_sparse_pls =
+        algorithm == static_cast<std::uint32_t>(N4M_ALGO_SPARSE_PLS) &&
+        solver == static_cast<std::uint32_t>(N4M_SOLVER_SIMPLS);
     const bool supported_algorithm =
         supported_pls_regression || supported_pls_canonical || supported_pls_svd ||
-        supported_opls || supported_pcr || imported_linear_predictor;
+        supported_opls || supported_pcr || supported_sparse_pls || imported_linear_predictor;
     if (!supported_algorithm) {
         return N4M_ERR_UNSUPPORTED;
     }
     const bool supported_deflation =
-        ((supported_pls_regression || supported_pcr) &&
+        ((supported_pls_regression || supported_pcr || supported_sparse_pls) &&
          deflation == static_cast<std::uint32_t>(N4M_DEFLATION_REGRESSION)) ||
         ((supported_pls_canonical || supported_pls_svd) &&
          deflation == static_cast<std::uint32_t>(N4M_DEFLATION_CANONICAL)) ||
