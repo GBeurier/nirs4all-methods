@@ -83,7 +83,7 @@ class PDSTransformer(_CalibrationTransferBase):
     controls the per-wavelength fitting window; ``0`` reduces to DS.
     """
 
-    def __init__(self, window_half_width: int = 5) -> None:
+    def __init__(self, window_half_width: int = 2) -> None:
         self.window_half_width = window_half_width
 
     def _call_fit(self, ctx, X_src, X_tgt):

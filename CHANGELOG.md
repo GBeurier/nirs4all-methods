@@ -6,6 +6,48 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+The native method descriptor is the only source of a parameter default. The R,
+Octave and JavaScript wrappers read an omitted value from it. Python signatures
+still show the values. One test per host compares every wrapper default with
+the descriptor. Pass a parameter
+explicitly to keep an earlier result. ABI 2.32 adds
+`n4m_config_set_sparsity_lambda` and `n4m_config_get_sparsity_lambda`.
+
+Results that change in Python:
+
+- `Normalize` and `SimpleScale` keep the statistics of the training rows. They
+  were refitted on the rows passed to `transform`, so a prediction depended on
+  the other rows of the batch.
+- `NorrisWilliams` uses the `centered_gap` formulation of the native role.
+- `sparsity_lambda` and `max_iter` reach the kernel in every `pls4all` wrapper.
+  They were ignored, so `SparsePLSRegression` and `SparsePLSDA` always used the
+  native default. `pls4all.Config` now refuses unknown attributes.
+- `pls4all.sklearn` constructors use the descriptor defaults. `PLSRegression`
+  and its variants use NIPALS and scale Y. `Ridge`, sparse, ridge, recursive and
+  sample-weighted PLS scale the data. Robust PLS runs at most 5 reweighting
+  iterations, ridge PLS uses `ridge_lambda=0.1` and PDS a half width of 2.
+  `n_neighbors` and `window_size` are required.
+- The SPXY splitters no longer accept `y_metric="mahalanobis"`. They computed a
+  Euclidean target distance under that name, so the folds are unchanged.
+- `factor_association_exact` stops at 1e6 arrangements instead of 1e7, in R and
+  Octave as well.
+
+Results that change in R (`n4m` and `pls4all`):
+
+- Omitted `center_*` and `scale_*` flags, solver and parameters take the
+  descriptor values. Formula fits and matrix fits of a method now agree.
+- `pls_monitoring()` has `alpha = 0.05`. The earlier 0.95 was passed as a
+  significance level and raised an alarm on almost every reference row.
+- `sparse_pls_da_fit()` passes `sparsity_lambda` to the kernel.
+- `savgol_transform()` defaults to window 5 and degree 2, and
+  `n4m_splitter_run()` to the native number of folds.
+- `lw_pls_fit(n_neighbors)` and `recursive_pls_fit(window_size)` are required,
+  because the methods publish no default.
+
+A sparse SIMPLS model with a non-zero threshold can now be saved as N4MM and
+loaded again. A request for its latent scores is refused when the model holds
+no rotations; it previously read outside the buffer.
+
 ## [1.10.1] - 2026-12-21
 
 Slim `pls4all` wheels keep their verified native runtime. Source installs

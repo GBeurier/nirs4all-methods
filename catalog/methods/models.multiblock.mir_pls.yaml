@@ -39,7 +39,7 @@ feature_flags: []
 vendored_licenses: []
 bindings: {}
 publications: []
-notes: "Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
+notes: "Inverse regression: SIMPLS predicts X from Y, and the coefficients are inverted. Y is the predictor block, so at most min(n_samples - 1, n_targets) components exist and a larger n_components has no effect; with one target the result does not depend on n_components. Added in Phase-B ABI reconciliation \u2014 exported by libn4m, missed by the M2 auto-discovery (see catalog/ABI_RECONCILE_GAP.md)."
 c_surface:
   - "n4m_estimators_mir_pls_fit"
 estimator:

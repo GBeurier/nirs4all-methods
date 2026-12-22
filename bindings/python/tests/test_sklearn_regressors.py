@@ -152,7 +152,7 @@ def test_regressor_get_params_roundtrip(cls, kwargs):
 # -----------------------------------------------------------------
 
 def _raw_method_result_predict(fn, n_components, X, y, *, X_predict=None,
-                               **fn_kwargs):
+                               scale=False, **fn_kwargs):
     """Run the tier-1 *_fit and replay the prediction math the wrapper
     is supposed to use: ``(X - x_mean) @ coef + y_mean``."""
     import pls4all
@@ -164,9 +164,9 @@ def _raw_method_result_predict(fn, n_components, X, y, *, X_predict=None,
     cfg.deflation = Deflation.REGRESSION
     cfg.n_components = int(n_components)
     cfg.center_x = True
-    cfg.scale_x = False
+    cfg.scale_x = scale
     cfg.center_y = True
-    cfg.scale_y = False
+    cfg.scale_y = scale
     cfg.tol = 1e-6
     cfg.max_iter = 500
     try:
@@ -299,7 +299,7 @@ def test_sparse_simpls_wrapper_bitexact(regression_data):
     wrapper.fit(X, y)
     preds_wrapper = wrapper.predict(X)
     preds_raw = _raw_method_result_predict(
-        pls4all.sparse_simpls_fit, 5, X, y, sparsity_lambda=0.05)
+        pls4all.sparse_simpls_fit, 5, X, y, scale=True, sparsity_lambda=0.05)
     np.testing.assert_allclose(preds_wrapper, preds_raw, rtol=0, atol=1e-10)
 
 
@@ -329,7 +329,7 @@ def test_mir_pls_wrapper_bitexact(regression_data):
         (RobustPLSRegression, {"huber_k": 1.4, "max_irls_iter": 8},
          "robust_pls_fit", {"huber_k": 1.4, "max_irls_iter": 8}),
         (RidgePLSRegression, {"ridge_lambda": 0.3},
-         "ridge_pls_fit", {"ridge_lambda": 0.3}),
+         "ridge_pls_fit", {"ridge_lambda": 0.3, "scale": True}),
         (ContinuumRegression, {"alpha": 0.4},
          "continuum_regression_fit", {"alpha": 0.4}),
     ],

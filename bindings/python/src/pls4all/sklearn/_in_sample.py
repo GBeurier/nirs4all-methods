@@ -103,7 +103,7 @@ class _InSampleOnlyRegressor(BaseEstimator, RegressorMixin):
         return self.predictions_
 
 
-def _basic_cfg(n_components: int) -> Any:
+def _basic_cfg(n_components: int, *, scale_x: bool = False, scale_y: bool = False) -> Any:
     """Standard PLS regression Config used by every in-sample wrapper."""
     from .._config import Config
 
@@ -113,9 +113,9 @@ def _basic_cfg(n_components: int) -> Any:
     cfg.deflation = Deflation.REGRESSION
     cfg.n_components = int(n_components)
     cfg.center_x = True
-    cfg.scale_x = False
+    cfg.scale_x = bool(scale_x)
     cfg.center_y = True
-    cfg.scale_y = False
+    cfg.scale_y = bool(scale_y)
     return cfg
 
 
@@ -127,8 +127,12 @@ def _basic_cfg(n_components: int) -> Any:
 class WeightedPLSRegression(_InSampleOnlyRegressor):
     """Sample-weighted PLS (sqrt(w)-prescaled SIMPLS)."""
 
-    def __init__(self, n_components: int = 2) -> None:
+    def __init__(
+        self, n_components: int = 2, *, scale_x: bool = True, scale_y: bool = True
+    ) -> None:
         self.n_components = n_components
+        self.scale_x = scale_x
+        self.scale_y = scale_y
 
     def fit(self, X, y, sample_weight=None):
         if sample_weight is None:
@@ -139,7 +143,7 @@ class WeightedPLSRegression(_InSampleOnlyRegressor):
         return super().fit(X, y)
 
     def _run_fit(self, ctx, X, y):
-        cfg = _basic_cfg(self.n_components)
+        cfg = _basic_cfg(self.n_components, scale_x=self.scale_x, scale_y=self.scale_y)
         try:
             return _methods.weighted_pls_fit(
                 ctx, cfg, X, y, sample_weights=self._sample_weight
@@ -154,7 +158,7 @@ class RobustPLSRegression(_MethodResultRegressor):
     _native_affine_model = True
 
     def __init__(
-        self, n_components: int = 2, *, huber_k: float = 1.345, max_irls_iter: int = 20
+        self, n_components: int = 2, *, huber_k: float = 1.345, max_irls_iter: int = 5
     ) -> None:
         self.n_components = n_components
         self.huber_k = huber_k
@@ -180,12 +184,17 @@ class RidgePLSRegression(_MethodResultRegressor):
 
     _native_affine_model = True
 
-    def __init__(self, n_components: int = 2, *, ridge_lambda: float = 1.0) -> None:
+    def __init__(
+        self, n_components: int = 2, *, ridge_lambda: float = 0.1,
+        scale_x: bool = True, scale_y: bool = True,
+    ) -> None:
         self.n_components = n_components
+        self.scale_x = scale_x
+        self.scale_y = scale_y
         self.ridge_lambda = ridge_lambda
 
     def _fit_method_result(self, ctx, X, y):
-        cfg = _basic_cfg(self.n_components)
+        cfg = _basic_cfg(self.n_components, scale_x=self.scale_x, scale_y=self.scale_y)
         try:
             return _methods.ridge_pls_fit(
                 ctx, cfg, X, y, ridge_lambda=float(self.ridge_lambda)
@@ -216,12 +225,17 @@ class ContinuumRegression(_MethodResultRegressor):
 class RecursivePLSRegression(_InSampleOnlyRegressor):
     """Moving-window recursive PLS."""
 
-    def __init__(self, n_components: int = 2, *, window_size: int = 50) -> None:
+    def __init__(
+        self, n_components: int = 2, *, window_size: int,
+        scale_x: bool = True, scale_y: bool = True,
+    ) -> None:
         self.n_components = n_components
+        self.scale_x = scale_x
+        self.scale_y = scale_y
         self.window_size = window_size
 
     def _run_fit(self, ctx, X, y):
-        cfg = _basic_cfg(self.n_components)
+        cfg = _basic_cfg(self.n_components, scale_x=self.scale_x, scale_y=self.scale_y)
         try:
             return _methods.recursive_pls_run(
                 ctx, cfg, X, y, window_size=int(self.window_size)
@@ -233,7 +247,7 @@ class RecursivePLSRegression(_InSampleOnlyRegressor):
 class LWPLSRegression(_InSampleOnlyRegressor):
     """Locally-weighted PLS (Næs & Centner 1998)."""
 
-    def __init__(self, n_components: int = 2, *, n_neighbors: int = 30) -> None:
+    def __init__(self, n_components: int = 2, *, n_neighbors: int) -> None:
         self.n_components = n_components
         self.n_neighbors = n_neighbors
 

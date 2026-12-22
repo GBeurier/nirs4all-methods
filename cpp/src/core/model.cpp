@@ -6777,6 +6777,10 @@ n4m_status_t transform_into(Context& ctx,
             "an imported linear predictor supports PREDICT only; latent transform is unavailable");
         return N4M_ERR_UNSUPPORTED;
     }
+    if (model.algorithm == N4M_ALGO_SPARSE_PLS && model.rotations_r.empty()) {
+        ctx.set_error("sparse PLS refits on its active set and has no latent transform");
+        return N4M_ERR_UNSUPPORTED;
+    }
     const n4m_status_t status =
         validate_apply_input(ctx, model, X, out_scores,
                              static_cast<std::int64_t>(model.n_components),
@@ -6839,6 +6843,13 @@ n4m_status_t model_array(Context& ctx,
                          n4m_model_array_t which,
                          std::unique_ptr<Array>& out) {
     out.reset();
+
+    if (model.algorithm == N4M_ALGO_SPARSE_PLS && model.rotations_r.empty() &&
+        (which == N4M_MODEL_WEIGHTS_W || which == N4M_MODEL_LOADINGS_P ||
+         which == N4M_MODEL_Y_LOADINGS_Q || which == N4M_MODEL_ROTATIONS_R)) {
+        ctx.set_error("sparse PLS refits on its active set and has no latent vectors");
+        return N4M_ERR_UNSUPPORTED;
+    }
 
     auto make = [](std::int64_t rows,
                    std::int64_t cols,

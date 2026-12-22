@@ -111,14 +111,14 @@ class PLSRegression(_PlsRegressorBase):
     ----------
     n_components : int, default=2
         Number of latent components.
-    solver : str, default='simpls'
+    solver : str, default='nipals'
         One of 'nipals', 'simpls', 'orthogonal-scores', 'kernel',
         'wide-kernel', 'svd', 'power', 'randomized-svd'.
     center_x, scale_x : bool, default=True
         Standardize X columns to zero mean / unit variance.
     center_y : bool, default=True
         Center y to zero mean.
-    scale_y : bool, default=False
+    scale_y : bool, default=True
         Standardize y columns to unit variance.
     tol : float, default=1e-6
         Convergence tolerance for iterative solvers.
@@ -140,17 +140,17 @@ class PLSRegression(_PlsRegressorBase):
     """
 
     _algorithm = Algorithm.PLS_REGRESSION
-    _default_solver = "simpls"
+    _default_solver = "nipals"
 
     def __init__(
         self,
         n_components: int = 2,
         *,
-        solver: str = "simpls",
+        solver: str = "nipals",
         center_x: bool = True,
         scale_x: bool = True,
         center_y: bool = True,
-        scale_y: bool = False,
+        scale_y: bool = True,
         tol: float = 1e-6,
         max_iter: int = 500,
         store_scores: bool = False,
@@ -187,7 +187,7 @@ class OPLSRegression(_PlsRegressorBase):
         center_x: bool = True,
         scale_x: bool = True,
         center_y: bool = True,
-        scale_y: bool = False,
+        scale_y: bool = True,
         tol: float = 1e-6,
         max_iter: int = 500,
         store_scores: bool = False,
@@ -273,7 +273,7 @@ class SparsePLSRegression(_PlsRegressorBase):
         center_x: bool = True,
         scale_x: bool = True,
         center_y: bool = True,
-        scale_y: bool = False,
+        scale_y: bool = True,
         tol: float = 1e-6,
         max_iter: int = 500,
         store_scores: bool = False,
@@ -371,7 +371,7 @@ class PLSSVD(_PlsRegressorBase):
 class Ridge(_MethodResultRegressor):
     """Direct (closed-form) L2-penalized linear regression.
 
-    Drop-in replacement for ``sklearn.linear_model.Ridge`` backed by the
+    ``sklearn.linear_model.Ridge`` when ``scale_x=False``, backed by the
     ``n4m_estimators_ridge_fit`` C entry-point, which solves the genuine closed form
 
         beta = (Xc'Xc + alpha I)^-1 Xc'Yc
@@ -392,7 +392,7 @@ class Ridge(_MethodResultRegressor):
     fit_intercept : bool, default=True
         Whether to fit an intercept term. When ``False`` no centering is
         applied and the model passes through the origin.
-    scale_x : bool, default=False
+    scale_x : bool, default=True
         Standardize X columns to unit variance before solving (a
         zero-variance column gets scale 1.0 -> 0 coefficient, sklearn
         convention). Coefficients are reported on the original X scale.
@@ -401,7 +401,7 @@ class Ridge(_MethodResultRegressor):
     _native_affine_model = True
 
     def __init__(
-        self, alpha: float = 1.0, *, fit_intercept: bool = True, scale_x: bool = False
+        self, alpha: float = 1.0, *, fit_intercept: bool = True, scale_x: bool = True
     ) -> None:
         self.alpha = alpha
         self.fit_intercept = fit_intercept

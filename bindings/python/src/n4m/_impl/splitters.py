@@ -27,10 +27,9 @@ _KBINS_STRATEGIES = {"uniform": 0, "quantile": 1, 0: 0, 1: 1}
 # (X only), 1 = SPXY (X + euclidean Y), 2 = hamming Y. SPXY MUST add the Y
 # distance, so "euclidean" maps to 1 — the old map sent it to 0, which silently
 # ran X-only Kennard-Stone and dropped y entirely (a real bug: the split then
-# ignored the target). The C engine's only joint metric is euclidean; nirs4all's
-# SPXY y_metric is a scipy cdist metric with no Mahalanobis kernel here, so both
-# string aliases route to the euclidean-Y code. Use "x_only" for pure KS.
-_SPXY_Y_METRICS = {"x_only": 0, "euclidean": 1, "mahalanobis": 1, 0: 0, 1: 1, 2: 2}
+# ignored the target). The C engine has no Mahalanobis metric. Use "x_only" for
+# pure KS.
+_SPXY_Y_METRICS = {"x_only": 0, "euclidean": 1, "hamming": 2, 0: 0, 1: 1, 2: 2}
 _SPXY_GROUP_AGGREGATIONS = {"mean": 0, "median": 1, 0: 0, 1: 1}
 
 
@@ -148,7 +147,7 @@ class SPXYFoldSplitter(_SplitHandle):
 
     _C_PREFIX = "n4m_model_selection_spxy_fold"
 
-    def __init__(self, n_splits: int = 5, y_metric: str | int = "mahalanobis"):
+    def __init__(self, n_splits: int = 5, y_metric: str | int = "euclidean"):
         super().__init__()
         self.n_splits_value = int(n_splits)
         try:
@@ -207,7 +206,7 @@ class SPXYGroupFoldSplitter(_SplitHandle):
     def __init__(
         self,
         n_splits: int = 5,
-        y_metric: str | int = "mahalanobis",
+        y_metric: str | int = "euclidean",
         aggregation: str | int = "mean",
     ):
         super().__init__()

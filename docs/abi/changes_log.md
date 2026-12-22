@@ -1,5 +1,14 @@
 # ABI — Changes Log
 
+## 2026-12-22 — ABI 2.32.0 (unreleased)
+
+Adds `n4m_config_set_sparsity_lambda` and `n4m_config_get_sparsity_lambda`.
+The value must be finite and non-negative. `models.sparse.sparse_simpls`
+declares `scale_x` and `scale_y`; both are elided at their default, so earlier
+fitted states remain readable. `n4m/descriptor_defaults.h` is a header-only
+helper for bindings and exports no symbol. N4MM import accepts sparse SIMPLS
+models with or without latent vectors.
+
 ## 2026-12-15 — ABI 2.31.0 (unreleased)
 
 Methods 1.9.0 appends `N4M_PP_WAVELET_DB2 = 4` and

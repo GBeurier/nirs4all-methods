@@ -988,8 +988,8 @@ def kernel_pls_fit(ctx: Context, cfg: Config,
 def o2pls_fit(ctx: Context, cfg: Config,
                X: Any, Y: Any,
                n_predictive: int,
-               n_x_orthogonal: int = 0,
-               n_y_orthogonal: int = 0) -> MethodResult:
+               n_x_orthogonal: int = 1,
+               n_y_orthogonal: int = 1) -> MethodResult:
     X_arr = _as_float64_contiguous(X)
     Y_arr = _as_float64_contiguous(Y)
     x_view = _matrix_view(X_arr)

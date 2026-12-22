@@ -302,7 +302,7 @@ def factor_association_exact(
     target: ArrayLike,
     *,
     categorical: bool = False,
-    max_arrangements: int = 10_000_000,
+    max_arrangements: int = 1_000_000,
 ) -> ExactAssociation:
     """Compute the exact permutation test of eta-squared or Cramér's V-squared."""
     groups, values = _i64_vector(factor_codes), _f64_vector(target)

@@ -47,12 +47,17 @@ class SparseSimplsRegression(_MethodResultRegressor):
     _native_affine_model = True
 
     def __init__(self, n_components: int = 2,
-                  *, sparsity_lambda: float = 0.05) -> None:
+                  *, sparsity_lambda: float = 0.05,
+                  scale_x: bool = True, scale_y: bool = True) -> None:
         self.n_components = n_components
         self.sparsity_lambda = sparsity_lambda
+        self.scale_x = scale_x
+        self.scale_y = scale_y
 
     def _fit_method_result(self, ctx: Context, X, y):
         with _ManagedConfig(int(self.n_components)) as cfg:
+            cfg.scale_x = bool(self.scale_x)
+            cfg.scale_y = bool(self.scale_y)
             return _methods.sparse_simpls_fit(
                 ctx, cfg, X, y,
                 sparsity_lambda=float(self.sparsity_lambda))
@@ -171,7 +176,9 @@ class MIRPLSRegression(_MethodResultRegressor):
 
     Coefficients are derived from the inverse regression form and then
     pseudo-inverted back; predicts via the standard X @ coef + intercept
-    pattern.
+    pattern. Y is the predictor block of the inverse regression, so at most
+    ``n_targets`` components exist: with one target ``n_components`` has no
+    effect.
     """
 
     _native_affine_model = True

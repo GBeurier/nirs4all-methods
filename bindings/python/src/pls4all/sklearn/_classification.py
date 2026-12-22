@@ -36,7 +36,7 @@ class PLSDAClassifier(_Pls4allModelEstimator, BaseEstimator, ClassifierMixin):
     ----------
     n_components : int, default=2
     solver : str, default='simpls'
-    center_x, scale_x : bool, default=True
+    center_x, scale_x, scale_y : bool, default=True
     tol : float, default=1e-6
     max_iter : int, default=500
     """
@@ -50,6 +50,7 @@ class PLSDAClassifier(_Pls4allModelEstimator, BaseEstimator, ClassifierMixin):
         solver: str = "simpls",
         center_x: bool = True,
         scale_x: bool = True,
+        scale_y: bool = True,
         tol: float = 1e-6,
         max_iter: int = 500,
     ) -> None:
@@ -57,6 +58,7 @@ class PLSDAClassifier(_Pls4allModelEstimator, BaseEstimator, ClassifierMixin):
         self.solver = solver
         self.center_x = center_x
         self.scale_x = scale_x
+        self.scale_y = scale_y
         self.tol = tol
         self.max_iter = max_iter
 
@@ -70,7 +72,7 @@ class PLSDAClassifier(_Pls4allModelEstimator, BaseEstimator, ClassifierMixin):
             scale_x=self.scale_x,
             # Always y-center for PLS-DA so the dummy means cancel.
             center_y=True,
-            scale_y=False,
+            scale_y=self.scale_y,
             tol=self.tol,
             max_iter=self.max_iter,
             store_scores=False,
@@ -154,6 +156,7 @@ class OPLSDAClassifier(PLSDAClassifier):
         solver: str = "nipals",
         center_x: bool = True,
         scale_x: bool = True,
+        scale_y: bool = True,
         tol: float = 1e-6,
         max_iter: int = 500,
     ) -> None:
@@ -162,6 +165,7 @@ class OPLSDAClassifier(PLSDAClassifier):
             solver=solver,
             center_x=center_x,
             scale_x=scale_x,
+            scale_y=scale_y,
             tol=tol,
             max_iter=max_iter,
         )

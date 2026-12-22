@@ -9,7 +9,9 @@ import numpy as np
 
 from .._errors import check
 from .._ffi import lib
+from .._matrix import as_f64_2d
 from .._parameter_validation import _int32_parameter, _snv_parameters
+from .compat import BaseEstimator, TransformerMixin
 from .estimator_base import StatefulOperator, StatelessOperator
 
 # Boundary-mode lookups for the operators that accept a string mode.
@@ -160,44 +162,46 @@ class AreaNormalization(StatelessOperator):
         return h
 
 
-class Normalize(StatelessOperator):
-    """Column-wise normalisation."""
+class _RoleTransformer(BaseEstimator, TransformerMixin):
+    """Positional-argument class whose fit and state are the native role's."""
 
-    _C_PREFIX = "n4m_transform_normalize"
+    _ROLE = ""
+
+    def fit(self, X, y=None):  # noqa: D401 - sklearn protocol
+        """Fit the native role on ``X``."""
+        from .. import roles
+
+        self._role = getattr(roles, self._ROLE)(**self.get_params()).fit(as_f64_2d(X))
+        return self
+
+    def __sklearn_is_fitted__(self) -> bool:  # noqa: D401 - sklearn protocol
+        """Return ``True`` if the operator has been fitted."""
+        return hasattr(self, "_role")
+
+    def transform(self, X) -> np.ndarray:
+        """Transform ``X`` with the state learned by :meth:`fit`."""
+        if not hasattr(self, "_role"):
+            raise RuntimeError(f"{type(self).__name__} must be fitted before transform")
+        return self._role.transform(as_f64_2d(X))
+
+
+class Normalize(_RoleTransformer):
+    """Column-wise normalisation with the statistics of the training rows."""
+
+    _ROLE = "Normalize"
 
     def __init__(self, feature_min: float = -1.0, feature_max: float = 1.0):
-        super().__init__()
         self.feature_min = float(feature_min)
         self.feature_max = float(feature_max)
 
-    def _create_handle(self):
-        h = ctypes.c_void_p()
-        check(
-            lib.n4m_transform_normalize_create(
-                ctypes.byref(h),
-                ctypes.c_double(self.feature_min),
-                ctypes.c_double(self.feature_max),
-            ),
-            "n4m_transform_normalize_create",
-        )
-        return h
 
+class SimpleScale(_RoleTransformer):
+    """Column-wise scaling to ``[0, 1]`` over the training rows."""
 
-class SimpleScale(StatelessOperator):
-    """Column-wise min-max scaling to ``[0, 1]``."""
-
-    _C_PREFIX = "n4m_transform_simple_scale"
+    _ROLE = "SimpleScale"
 
     def __init__(self):
-        super().__init__()
-
-    def _create_handle(self):
-        h = ctypes.c_void_p()
-        check(
-            lib.n4m_transform_simple_scale_create(ctypes.byref(h)),
-            "n4m_transform_simple_scale_create",
-        )
-        return h
+        pass
 
 
 class LogTransform(StatefulOperator):
@@ -458,10 +462,13 @@ class SavitzkyGolay(StatelessOperator):
         return h
 
 
-class NorrisWilliams(StatelessOperator):
-    """Segment smoothing followed by gap finite differences."""
+class NorrisWilliams(_RoleTransformer):
+    """Segment smoothing and gap finite differences.
 
-    _C_PREFIX = "n4m_transform_norris_williams"
+    ``formulation`` selects the published variant, as in the native role.
+    """
+
+    _ROLE = "NorrisWilliams"
 
     def __init__(
         self,
@@ -469,26 +476,13 @@ class NorrisWilliams(StatelessOperator):
         gap: int = 5,
         derivative_order: int = 1,
         delta: float = 1.0,
+        formulation: str = "centered_gap",
     ):
-        super().__init__()
         self.segment = int(segment)
         self.gap = int(gap)
         self.derivative_order = int(derivative_order)
         self.delta = float(delta)
-
-    def _create_handle(self):
-        h = ctypes.c_void_p()
-        check(
-            lib.n4m_transform_norris_williams_create(
-                ctypes.byref(h),
-                ctypes.c_int32(self.segment),
-                ctypes.c_int32(self.gap),
-                ctypes.c_int32(self.derivative_order),
-                ctypes.c_double(self.delta),
-            ),
-            "n4m_transform_norris_williams_create",
-        )
-        return h
+        self.formulation = formulation
 
 
 class Gaussian(StatelessOperator):

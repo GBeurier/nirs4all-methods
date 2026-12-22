@@ -590,14 +590,17 @@ struct SerializedModelMetadata {
     const bool supported_pcr =
         algorithm == static_cast<std::uint32_t>(N4M_ALGO_PCR) &&
         solver == static_cast<std::uint32_t>(N4M_SOLVER_SVD);
+    const bool supported_sparse_pls =
+        algorithm == static_cast<std::uint32_t>(N4M_ALGO_SPARSE_PLS) &&
+        solver == static_cast<std::uint32_t>(N4M_SOLVER_SIMPLS);
     const bool supported_algorithm =
         supported_pls_regression || supported_pls_canonical || supported_pls_svd ||
-        supported_opls || supported_pcr || imported_linear_predictor;
+        supported_opls || supported_pcr || supported_sparse_pls || imported_linear_predictor;
     if (!supported_algorithm) {
         return N4M_ERR_UNSUPPORTED;
     }
     const bool supported_deflation =
-        ((supported_pls_regression || supported_pcr) &&
+        ((supported_pls_regression || supported_pcr || supported_sparse_pls) &&
          deflation == static_cast<std::uint32_t>(N4M_DEFLATION_REGRESSION)) ||
         ((supported_pls_canonical || supported_pls_svd) &&
          deflation == static_cast<std::uint32_t>(N4M_DEFLATION_CANONICAL)) ||
@@ -614,7 +617,7 @@ struct SerializedModelMetadata {
     capabilities = N4M_SERIALIZED_MODEL_CAPABILITY_PREDICT;
     if (imported_linear_predictor) {
         capabilities |= N4M_SERIALIZED_MODEL_CAPABILITY_AFFINE;
-    } else {
+    } else if (!supported_sparse_pls) {
         capabilities |= N4M_SERIALIZED_MODEL_CAPABILITY_TRANSFORM;
     }
     return N4M_OK;
@@ -632,6 +635,14 @@ struct SerializedModelMetadata {
     }
     r.pos += n * sizeof(double);
     return true;
+}
+
+// Sparse PLS that refits on its active set stores no latent vectors: the next
+// vector (weights_w) is then empty. Every other algorithm stores them.
+[[nodiscard]] bool latent_vectors_present(std::uint32_t algorithm, Reader r) noexcept {
+    std::uint64_t count = 0;
+    return algorithm != static_cast<std::uint32_t>(N4M_ALGO_SPARSE_PLS) ||
+           !r.u64(count) || count != 0U;
 }
 
 [[nodiscard]] n4m_status_t inspect_serialized_model_v1(
@@ -716,10 +727,20 @@ struct SerializedModelMetadata {
         !checked_product(n_samples, n_components, n_times_a)) {
         return N4M_ERR_CORRUPT_BUFFER;
     }
-    const std::uint64_t expected_scores = store_scores == 0U ? 0U : n_times_a;
     if (!skip_vector(r, n_features) || !skip_vector(r, n_features) ||
         !skip_vector(r, n_targets) || !skip_vector(r, n_targets) ||
-        !skip_vector(r, p_times_q) || !skip_vector(r, p_times_a) ||
+        !skip_vector(r, p_times_q)) {
+        return N4M_ERR_CORRUPT_BUFFER;
+    }
+    if (!latent_vectors_present(algorithm, r)) {
+        p_times_a = 0;
+        q_times_a = 0;
+        n_times_a = 0;
+    } else if (algorithm == static_cast<std::uint32_t>(N4M_ALGO_SPARSE_PLS)) {
+        capabilities |= N4M_SERIALIZED_MODEL_CAPABILITY_TRANSFORM;
+    }
+    const std::uint64_t expected_scores = store_scores == 0U ? 0U : n_times_a;
+    if (!skip_vector(r, p_times_a) ||
         !skip_vector(r, p_times_a) || !skip_vector(r, q_times_a) ||
         !skip_vector(r, p_times_a) || !skip_vector(r, expected_scores) ||
         !skip_vector(r, expected_scores)) {
@@ -855,14 +876,21 @@ struct SerializedModelMetadata {
         !read_vector(r, n_features, model->x_scale) ||
         !read_vector(r, n_targets, model->y_mean) ||
         !read_vector(r, n_targets, model->y_scale) ||
-        !read_vector(r, p_times_q, model->coefficients) ||
-        !read_vector(r, p_times_a, model->weights_w) ||
+        !read_vector(r, p_times_q, model->coefficients)) {
+        return false;
+    }
+    if (!latent_vectors_present(algorithm, r)) {
+        p_times_a = 0;
+        q_times_a = 0;
+        n_times_a = 0;
+    }
+    const std::uint64_t expected_scores = store_scores == 0U ? 0U : n_times_a;
+    if (!read_vector(r, p_times_a, model->weights_w) ||
         !read_vector(r, p_times_a, model->loadings_p) ||
         !read_vector(r, q_times_a, model->y_loadings_q) ||
         !read_vector(r, p_times_a, model->rotations_r)) {
         return false;
     }
-    const std::uint64_t expected_scores = store_scores == 0U ? 0U : n_times_a;
     if (!read_vector(r, expected_scores, model->scores_t) ||
         !read_vector(r, expected_scores, model->y_scores_u)) {
         return false;

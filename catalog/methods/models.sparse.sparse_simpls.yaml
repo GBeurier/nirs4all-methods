@@ -46,6 +46,14 @@ estimator:
       type: "double"
       default: 0.05
       min: 0.0
+    - name: "scale_x"
+      elided: true
+      type: "bool"
+      default: true
+    - name: "scale_y"
+      elided: true
+      type: "bool"
+      default: true
 fq_name: "n4m.estimators.regression.sparse.sparse_simpls"
 leaf: "sparse_simpls"
 legacy_ids:

@@ -56,7 +56,7 @@ def classification_data():
 
 def _raw_fit_predict(X, y, *, algorithm, solver, deflation, n_components,
                        center_x=True, scale_x=True,
-                       center_y=True, scale_y=False):
+                       center_y=True, scale_y=True):
     """Reference path: pls4all.Model.fit + Model.predict, no sklearn layer."""
     ctx = Context()
     cfg = Config()
@@ -83,7 +83,7 @@ def test_pls_regression_bit_exact_against_raw(regression_data):
     preds_raw = _raw_fit_predict(
         X, y[:, None],
         algorithm=Algorithm.PLS_REGRESSION,
-        solver=Solver.SIMPLS,
+        solver=Solver.NIPALS,
         deflation=Deflation.REGRESSION,
         n_components=5,
     )
