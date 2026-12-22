@@ -3,9 +3,8 @@
 % Verifies that n4m SIMPLS (via Regression) produces predictions
 % within tolerance of the Octave `statistics` package's plsregress.
 %
-% Tolerance: 1e-6 absolute, after manually centering X and y so both
-% sides use identical preprocessing (plsregress centers by default,
-% n4m centers by default; we disable scaling on both ends).
+% Tolerance: 1e-6 absolute. plsregress centers and does not scale; n4m centers
+% and scales by default, so plsregress receives the standardized data.
 
 pkg load statistics
 
@@ -16,19 +15,18 @@ y = 2.0 * X(:, 3) - X(:, 6) + 0.5 * X(:, 9) + 0.05 * randn(n, 1);
 
 k = 5;
 
-% --- n4m SIMPLS via the MethodResult dispatcher (center, no scale).
-% sparse_simpls @ lambda=0 collapses to plain SIMPLS, so we use it here
-% rather than pls_fit.m (which currently bakes in scale_x=1).
+% --- n4m SIMPLS via the MethodResult dispatcher.
+% sparse_simpls @ lambda=0 collapses to plain SIMPLS.
 res = n4m.sparse_simpls(X, y, k, 0.0);
 preds_ours = res.predictions;
 
 % --- Octave statistics::plsregress (SIMPLS by default) ----------------
 % plsregress returns:
 %   BETA — (p+1 × q) regression coefficients with intercept row.
-% Note: Octave's plsregress centers X but doesn't scale, matching
-% n4m's center_x=1, scale_x=0 default in the dispatcher.
-[~, ~, ~, ~, BETA, ~, ~] = plsregress(X, y, k);
-preds_theirs = [ones(n, 1) X] * BETA;
+Xs = (X - mean(X)) ./ std(X);
+ys = (y - mean(y)) / std(y);
+[~, ~, ~, ~, BETA, ~, ~] = plsregress(Xs, ys, k);
+preds_theirs = [ones(n, 1) Xs] * BETA * std(y) + mean(y);
 
 diff = max(abs(preds_ours - preds_theirs));
 printf("=== Parity gate: n4m SIMPLS vs Octave plsregress ===\n");

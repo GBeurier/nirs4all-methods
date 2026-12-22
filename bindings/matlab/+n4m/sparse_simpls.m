@@ -21,7 +21,7 @@ if nargin < 3
     error("n4m:nargin", "Usage: n4m.sparse_simpls(X, Y, K, lambda)");
 end
 if nargin < 4 || isempty(sparsity_lambda)
-    sparsity_lambda = 0.05;
+    sparsity_lambda = [];
 end
 params = struct("sparsity_lambda", double(sparsity_lambda));
 res = n4m.n4m_method_fit_mex("sparse_simpls", double(X), double(Y), ...

@@ -24,7 +24,7 @@ K-means++ diversity splitter.
 from n4m.model_selection.splitters import KMeans
 ```
 
-Source signature: [`KMeans(test_size: float = 0.25, seed: int = 0, max_iter: int = 100)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L268).
+Source signature: [`KMeans(test_size: float = 0.25, seed: int = 0, max_iter: int = 100)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L267).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/split_kmeans.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2073)
 

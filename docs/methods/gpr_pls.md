@@ -59,7 +59,7 @@ Compare to the stated analytic result within the tolerance asserted by the witne
 
 **C ABI (ABI 2):** [`n4m_estimators_gpr_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L309). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`gpr_pls_fit(X, Y, n_components, length_scale = 1.0, noise_level = 1e-4, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`gpr_pls_fit(X, Y, n_components, length_scale = NULL, noise_level = NULL, seed = 0L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
 **MATLAB / Octave (source-verified):** [`gpr_pls(X, Y, n_components, length_scale, noise_level, seed)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/gpr_pls.m).
 

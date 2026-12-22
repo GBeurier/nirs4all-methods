@@ -418,9 +418,11 @@ pls_logistic_fit <- function(X, y_labels, n_components, n_classes = NULL) {
 #' @param Y optional numeric vector of supervisory targets. When `NULL`,
 #'   the unsupervised gating path is used (a zero target vector is
 #'   substituted internally).
-#' @param n_operators number of operators in the AOM bank (default `1L`).
+#' @param n_operators number of leading operators of the native AOM bank.
+#'   `NULL` uses the whole bank.
 #' @param gating_mode integer code selecting the gating strategy:
-#'   `0L` = hard-select per component, `1L` = soft-mixture (default `0L`).
+#'   `0L` = hard-select per component, `1L` = soft-mixture, `2L` = compose.
+#'   `NULL` uses the native default.
 #'
 #' @return A `n4m_method_fit` object. Use `predict()` for
 #'   inference on new spectra and `coef()` to extract the gating
@@ -434,17 +436,11 @@ pls_logistic_fit <- function(X, y_labels, n_components, n_classes = NULL) {
 #' class(fit)
 #'
 #' @export
-aom_preprocess <- function(X, Y = NULL, n_operators = 1L, gating_mode = 0L) {
-    # NOTE: n_operators > 1 currently errors ("unsupported strict-linear AOM
-    # operator") — the native count-based auto-bank emits an unsupported
-    # operator kind at index >= 1. Default limited to a single adaptive operator
-    # pending the C-core auto-bank fix; for multi-operator banks use the richer
-    # operator-bank API (exposed in the Python binding).
+aom_preprocess <- function(X, Y = NULL, n_operators = NULL, gating_mode = NULL) {
     X <- as.matrix(X)
     if (is.null(Y)) Y <- rep(0, nrow(X))
     n4m_method("aom_preprocess", X, Y, 1L,
-                   params = list(n_operators = as.integer(n_operators),
-                                  gating_mode = as.integer(gating_mode)))
+                   params = list(n_operators = n_operators, gating_mode = gating_mode))
 }
 
 #' AOM-PLS with global operator selection.
@@ -456,8 +452,10 @@ aom_preprocess <- function(X, Y = NULL, n_operators = 1L, gating_mode = 0L) {
 #' @param X numeric matrix of spectra (rows = samples, cols = wavelengths).
 #' @param Y numeric vector or matrix of responses.
 #' @param max_components maximum number of latent PLS components.
-#' @param n_operators number of compact AOM bank operators to expose.
-#' @param cv number of contiguous cross-validation folds.
+#' @param n_operators number of leading operators of the native AOM bank.
+#'   `NULL` uses the whole bank.
+#' @param cv number of contiguous cross-validation folds. `NULL` uses the
+#'   native default.
 #'
 #' @return A named list containing `predictions`, operator diagnostics,
 #'   CV scores, and selected component/operator metadata.
@@ -470,11 +468,10 @@ aom_preprocess <- function(X, Y = NULL, n_operators = 1L, gating_mode = 0L) {
 #' dim(fit$predictions)
 #'
 #' @export
-aom_pls <- function(X, Y, max_components = 3L, n_operators = 9L, cv = 3L) {
+aom_pls <- function(X, Y, max_components = 3L, n_operators = NULL, cv = NULL) {
     n4m_method("aom_pls", X, Y, as.integer(max_components),
                    params = list(max_components = as.integer(max_components),
-                                  n_operators = as.integer(n_operators),
-                                  cv = as.integer(cv)))
+                                  n_operators = n_operators, cv = cv))
 }
 
 #' @rdname aom_pls
@@ -500,11 +497,10 @@ aompls <- aom_pls
 #' dim(fit$predictions)
 #'
 #' @export
-pop_pls <- function(X, Y, max_components = 3L, n_operators = 9L, cv = 3L) {
+pop_pls <- function(X, Y, max_components = 3L, n_operators = NULL, cv = NULL) {
     n4m_method("pop_pls", X, Y, as.integer(max_components),
                    params = list(max_components = as.integer(max_components),
-                                  n_operators = as.integer(n_operators),
-                                  cv = as.integer(cv)))
+                                  n_operators = n_operators, cv = cv))
 }
 
 #' @rdname aom_pls

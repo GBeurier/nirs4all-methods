@@ -163,7 +163,10 @@ class AreaNormalization(StatelessOperator):
 
 
 class _RoleTransformer(BaseEstimator, TransformerMixin):
-    """Positional-argument class whose fit and state are the native role's."""
+    """Positional-argument class whose fit and state are the native role's.
+
+    ``_C_PREFIX`` names the operator's documentation page.
+    """
 
     _ROLE = ""
 
@@ -189,6 +192,7 @@ class Normalize(_RoleTransformer):
     """Column-wise normalisation with the statistics of the training rows."""
 
     _ROLE = "Normalize"
+    _C_PREFIX = "n4m_transform_normalize"
 
     def __init__(self, feature_min: float = -1.0, feature_max: float = 1.0):
         self.feature_min = float(feature_min)
@@ -199,6 +203,7 @@ class SimpleScale(_RoleTransformer):
     """Column-wise scaling to ``[0, 1]`` over the training rows."""
 
     _ROLE = "SimpleScale"
+    _C_PREFIX = "n4m_transform_simple_scale"
 
     def __init__(self):
         pass
@@ -469,6 +474,7 @@ class NorrisWilliams(_RoleTransformer):
     """
 
     _ROLE = "NorrisWilliams"
+    _C_PREFIX = "n4m_transform_norris_williams"
 
     def __init__(
         self,

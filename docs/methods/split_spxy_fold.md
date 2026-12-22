@@ -11,7 +11,7 @@ SPXY k-fold splitter over paired ``X`` and ``y`` matrices.
 | Name | Type | Default |
 |------|------|---------|
 | `n_splits` | `int` | `5` |
-| `y_metric` | `str \| int` | `'mahalanobis'` |
+| `y_metric` | `str \| int` | `'euclidean'` |
 
 ## API and bindings
 
@@ -23,7 +23,7 @@ SPXY k-fold splitter over paired ``X`` and ``y`` matrices.
 from n4m.model_selection.splitters import SPXYFold
 ```
 
-Source signature: [`SPXYFold(n_splits: int = 5, y_metric: str | int = 'mahalanobis')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L146).
+Source signature: [`SPXYFold(n_splits: int = 5, y_metric: str | int = 'euclidean')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L145).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/split_spxy_fold.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2091)
 
@@ -45,7 +45,7 @@ Deterministic folds intended to spread X/Y diversity across validation partition
 
 ### Limits and validation
 
-The public string aliases `y_metric='euclidean'` and `'mahalanobis'` both map to the same Euclidean-Y code; the latter name does not invoke a Mahalanobis kernel. `x_only` is pure Kennard–Stone. Using y in fold design is supervised resampling and must remain inside the training data.
+The target distance is Euclidean, or Hamming for class codes. `y_metric='mahalanobis'` is refused: the native method has no Mahalanobis kernel. `x_only` is pure Kennard–Stone. Using y in fold design is supervised resampling and must remain inside the training data.
 
 ### Implementation
 

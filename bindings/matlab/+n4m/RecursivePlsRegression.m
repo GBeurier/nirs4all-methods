@@ -10,7 +10,7 @@ classdef RecursivePlsRegression < n4m.MethodResultRegression
     end
     methods
         function obj = RecursivePlsRegression(X, y, n_components, window_size)
-            if nargin < 4 || isempty(window_size), window_size = 50; end
+            if nargin < 4 || isempty(window_size), window_size = []; end
             if isvector(y), y = y(:); end
             res = n4m.recursive_pls(X, y, n_components, window_size);
             obj.NumComponents = double(n_components);
@@ -19,7 +19,7 @@ classdef RecursivePlsRegression < n4m.MethodResultRegression
             obj.Coefficients  = [];
             obj.XMean = zeros(1, size(X, 2));
             obj.YMean = zeros(1, size(y, 2));
-            obj.WindowSize = int32(window_size);
+            obj.WindowSize = int32(res.params.window_size);
             obj.Predictions = res.predictions;
             obj.InWindow = res.in_window;
             obj.Rmse = res.rmse_predictable;

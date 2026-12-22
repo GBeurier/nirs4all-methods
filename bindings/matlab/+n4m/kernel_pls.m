@@ -11,10 +11,10 @@ function res = kernel_pls(X, Y, n_components, kernel_type, gamma, coef0, degree)
 % references).
 %
 % kernel_type: 0=linear, 1=RBF (default), 2=polynomial, 3=sigmoid.
-if nargin < 4 || isempty(kernel_type), kernel_type = 1; end
-if nargin < 5 || isempty(gamma),       gamma = 0.0;     end
-if nargin < 6 || isempty(coef0),       coef0 = 1.0;     end
-if nargin < 7 || isempty(degree),      degree = 3;      end
+if nargin < 4 || isempty(kernel_type), kernel_type = []; end
+if nargin < 5 || isempty(gamma),       gamma = [];     end
+if nargin < 6 || isempty(coef0),       coef0 = [];     end
+if nargin < 7 || isempty(degree),      degree = [];      end
 params = struct("kernel_type", int32(kernel_type), ...
                 "gamma", double(gamma), ...
                 "coef0", double(coef0), ...

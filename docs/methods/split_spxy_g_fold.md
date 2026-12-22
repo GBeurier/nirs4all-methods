@@ -11,7 +11,7 @@ Group-aware SPXY k-fold splitter.
 | Name | Type | Default |
 |------|------|---------|
 | `n_splits` | `int` | `5` |
-| `y_metric` | `str \| int` | `'mahalanobis'` |
+| `y_metric` | `str \| int` | `'euclidean'` |
 | `aggregation` | `str \| int` | `'mean'` |
 
 ## API and bindings
@@ -24,7 +24,7 @@ Group-aware SPXY k-fold splitter.
 from n4m.model_selection.splitters import SPXYGroupFold
 ```
 
-Source signature: [`SPXYGroupFold(n_splits: int = 5, y_metric: str | int = 'mahalanobis', aggregation: str | int = 'mean')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L202).
+Source signature: [`SPXYGroupFold(n_splits: int = 5, y_metric: str | int = 'euclidean', aggregation: str | int = 'mean')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/splitters.py#L201).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/split_spxy_g_fold.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L2097)
 
@@ -46,7 +46,7 @@ Preventing replicates, batches, subjects, or lots from crossing train/test folds
 
 ### Limits and validation
 
-Only int64 group labels cross the C ABI. A mean or median representative can hide within-group heterogeneity; fold sample counts may be unbalanced. As in SPXYFold, `'mahalanobis'` currently aliases Euclidean Y distance.
+Only int64 group labels cross the C ABI. A mean or median representative can hide within-group heterogeneity; fold sample counts may be unbalanced. As in SPXYFold, `y_metric='mahalanobis'` is refused.
 
 ### Implementation
 

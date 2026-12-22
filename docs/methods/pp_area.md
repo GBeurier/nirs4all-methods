@@ -22,7 +22,7 @@ Per-row area normalisation.
 from n4m.transform.scatter import AreaNormalization
 ```
 
-Source signature: [`AreaNormalization(method: str = 'sum')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L137).
+Source signature: [`AreaNormalization(method: str = 'sum')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L139).
 
 **R (source-verified):** [`area_normalization_transform(X, method = "sum")`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/preprocessing.R).
 

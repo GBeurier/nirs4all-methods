@@ -7,6 +7,7 @@
  */
 
 #include "mex.h"
+#include "n4m/descriptor_defaults.h"
 #include "n4m/n4m.h"
 
 #include <limits.h>
@@ -118,11 +119,28 @@ static void run_snv(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) 
     free(out);
 }
 
+/* A Savitzky-Golay argument, or the native default when it is empty. */
+static double savgol_value(const mxArray* arg, const char* name) {
+    double value = 0.0;
+    if (mxGetNumberOfElements(arg) > 0)
+        return strcmp(name, "mode") == 0 ? mode_from_arg(arg) : mxGetScalar(arg);
+    if (!n4m_descriptor_default(n4m_descriptor_find("savitzky_golay"), name, &value)) {
+        mexErrMsgIdAndTxt("pls4all:savgol", "Savitzky-Golay requires %s", name);
+    }
+    return value;
+}
+
 static void run_savgol(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
     if (nrhs != 8) {
         mexErrMsgIdAndTxt("pls4all:nargin", "Usage: n4m_preprocess_mex('savgol', X, window, polyorder, deriv, delta, mode, cval)");
     }
     (void)nlhs;
+    const int32_t window = (int32_t)savgol_value(prhs[2], "window_length");
+    const int32_t polyorder = (int32_t)savgol_value(prhs[3], "polyorder");
+    const int32_t deriv = (int32_t)savgol_value(prhs[4], "deriv");
+    const double delta = savgol_value(prhs[5], "delta");
+    const n4m_pp_savgol_mode_t mode = (n4m_pp_savgol_mode_t)savgol_value(prhs[6], "mode");
+    const double cval = savgol_value(prhs[7], "cval");
     int rows = 0, cols = 0;
     double* X = colmajor_to_rowmajor(prhs[1], &rows, &cols);
     double* out = (double*)malloc((size_t)rows * (size_t)cols * sizeof(double));
@@ -135,12 +153,12 @@ static void run_savgol(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[
     n4m_pp_savgol_handle_t* handle = NULL;
     n4m_status_t status = n4m_transform_savitzky_golay_create(
         &handle,
-        (int32_t)mxGetScalar(prhs[2]),
-        (int32_t)mxGetScalar(prhs[3]),
-        (int32_t)mxGetScalar(prhs[4]),
-        mxGetScalar(prhs[5]),
-        (n4m_pp_savgol_mode_t)mode_from_arg(prhs[6]),
-        mxGetScalar(prhs[7]));
+        window,
+        polyorder,
+        deriv,
+        delta,
+        mode,
+        cval);
     if (status == N4M_OK) {
         n4m_matrix_view_t xv = rowmajor_view(X, rows, cols);
         n4m_matrix_view_t ov = rowmajor_view(out, rows, cols);

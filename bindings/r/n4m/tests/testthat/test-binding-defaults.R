@@ -65,6 +65,21 @@ test_that("a default fit is the default fit of the native role", {
                     "cppls_fit", "weighted_pls_fit", "gpr_pls_fit") %in% compared))
 })
 
+test_that("AOM wrappers screen the native operator bank on the native folds", {
+  data <- spectra() # 40 rows: three folds differ in size
+  for (name in c("aom_pls", "pop_pls")) {
+    fitted <- getExportedValue("n4m", name)(data$X, data$y)
+    role <- n4m_estimator_fit(n4m_constructor(paste0("aom_pop.", name))(), data$X,
+                              as.matrix(data$y))
+    expect_equal(as.numeric(fitted$predictions), as.numeric(predict(role, data$X)),
+                 tolerance = 1e-9, info = name)
+  }
+  fitted <- aom_preprocess(data$X)
+  role <- n4m_estimator_fit(n4m_aom_preprocessing(), data$X)
+  expect_equal(as.numeric(fitted$transformed), as.numeric(n4m_estimator_transform(role, data$X)),
+               tolerance = 1e-9)
+})
+
 test_that("formula fits and matrix fits use the same defaults", {
   data <- spectra()
   frame <- data.frame(data$X, y = data$y)

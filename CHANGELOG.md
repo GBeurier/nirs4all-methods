@@ -44,6 +44,23 @@ Results that change in R (`n4m` and `pls4all`):
 - `lw_pls_fit(n_neighbors)` and `recursive_pls_fit(window_size)` are required,
   because the methods publish no default.
 
+- `aom_pls()` and `pop_pls()` screen the native operator bank on the native
+  folds. They used Savitzky-Golay windows 11 and 21 instead of 5 and 7.
+  `aom_preprocess()` uses the whole bank with soft gating; it applied only the
+  identity.
+
+Results that change in Octave and MATLAB:
+
+- `n4m.<method>` functions, the `*Regression` classes and `n4m.fit` use the
+  descriptor scaling, solver and parameters. `cppls`, `ridge_pls`, `robust_pls`,
+  `sparse_simpls`, `gpr_pls`, `pcr`, `opls`, `aom_pls`, `pop_pls` and
+  `aom_preprocess` therefore give other default fits. The result field `params`
+  holds the values used. Pass `params.scale_x = 0` and `params.scale_y = 0` to
+  `n4m_method_fit_mex` for unscaled fits.
+- `sparse_pls_da` passes `sparsity_lambda` to the kernel, and
+  `savgol_transform` defaults to window 5 and degree 2.
+- `n4m.manifest_json()` returns the native manifest.
+
 A sparse SIMPLS model with a non-zero threshold can now be saved as N4MM and
 loaded again. A request for its latent scores is refused when the model holds
 no rotations; it previously read outside the buffer.

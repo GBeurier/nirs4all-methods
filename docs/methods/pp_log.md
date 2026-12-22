@@ -25,7 +25,7 @@ Element-wise logarithm with optional fit-time auto-offset.
 from n4m.transform.scaling import LogTransform
 ```
 
-Source signature: [`LogTransform(base: float = 0.0, offset: float = 0.0, auto_offset: bool = True, min_value: float = 1e-08)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L203).
+Source signature: [`LogTransform(base: float = 0.0, offset: float = 0.0, auto_offset: bool = True, min_value: float = 1e-08)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L212).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/pp_log.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1653)
 

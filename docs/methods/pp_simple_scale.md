@@ -4,7 +4,7 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_simple_scale_*`
 
 ## Description
 
-Column-wise min-max scaling to ``[0, 1]``.
+Column-wise scaling to ``[0, 1]`` over the training rows.
 
 ## Parameters
 
@@ -20,7 +20,7 @@ _No constructor parameters._
 from n4m.transform.scaling import SimpleScale
 ```
 
-Source signature: [`SimpleScale()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L186).
+Source signature: [`SimpleScale()`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L202).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/pp_simple_scale.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1671)
 

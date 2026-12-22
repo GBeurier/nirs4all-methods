@@ -400,64 +400,6 @@ static n4m_status_t add_bank_op(n4m_operator_bank_t* bank,
     return n4m_operator_bank_add(bank, kind, params, n_params);
 }
 
-static n4m_status_t make_compact_aom_bank(int n_ops,
-                                           n4m_operator_bank_t** out_bank) {
-    if (!out_bank) return N4M_ERR_INVALID_ARGUMENT;
-    *out_bank = NULL;
-    if (n_ops < 1) n_ops = 1;
-    if (n_ops > 9) n_ops = 9;
-    n4m_operator_bank_t* bank = NULL;
-    n4m_status_t st = n4m_operator_bank_create(&bank);
-    if (st != N4M_OK) return st;
-
-    const double sg11_p2[] = {11.0, 2.0};
-    const double sg21_p3[] = {21.0, 3.0};
-    const double sg11_p2_d1[] = {11.0, 2.0, 1.0};
-    const double sg21_p3_d1[] = {21.0, 3.0, 1.0};
-    const double sg11_p2_d2[] = {11.0, 2.0, 2.0};
-    const double detrend_1[] = {1.0};
-    const double detrend_2[] = {2.0};
-    const double fd_1[] = {1.0};
-
-    for (int i = 0; st == N4M_OK && i < n_ops; ++i) {
-        switch (i) {
-        case 0:
-            st = add_bank_op(bank, N4M_OP_IDENTITY, NULL, 0);
-            break;
-        case 1:
-            st = add_bank_op(bank, N4M_OP_SAVGOL_SMOOTH, sg11_p2, 2);
-            break;
-        case 2:
-            st = add_bank_op(bank, N4M_OP_SAVGOL_SMOOTH, sg21_p3, 2);
-            break;
-        case 3:
-            st = add_bank_op(bank, N4M_OP_SAVGOL_DERIVATIVE, sg11_p2_d1, 3);
-            break;
-        case 4:
-            st = add_bank_op(bank, N4M_OP_SAVGOL_DERIVATIVE, sg21_p3_d1, 3);
-            break;
-        case 5:
-            st = add_bank_op(bank, N4M_OP_SAVGOL_DERIVATIVE, sg11_p2_d2, 3);
-            break;
-        case 6:
-            st = add_bank_op(bank, N4M_OP_DETREND_POLY, detrend_1, 1);
-            break;
-        case 7:
-            st = add_bank_op(bank, N4M_OP_DETREND_POLY, detrend_2, 1);
-            break;
-        default:
-            st = add_bank_op(bank, N4M_OP_FINITE_DIFFERENCE, fd_1, 1);
-            break;
-        }
-    }
-    if (st != N4M_OK) {
-        n4m_operator_bank_destroy(bank);
-        return st;
-    }
-    *out_bank = bank;
-    return N4M_OK;
-}
-
 static SEXP double_matrix_from_rowmajor(const double* data,
                                          int64_t rows, int64_t cols) {
     SEXP out = PROTECT(Rf_allocMatrix(REALSXP, (int)rows, (int)cols));
@@ -1127,26 +1069,17 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
             out = pack_result(mr, dm, iv, NULL, sc);
         }
     } else if (strcmp(algo, "aom_preprocess") == 0) {
-        int n_ops = get_int(params, "n_operators", 3);
-        int mode = get_int(params, "gating_mode", 0);
-        if (n_ops < 1) n_ops = 1;
-        if (n_ops > 5) n_ops = 5;
-        n4m_operator_kind_t kinds[5] = {
-            N4M_OP_IDENTITY,
-            N4M_OP_CENTER,
-            N4M_OP_PARETO_SCALE,
-            N4M_OP_AUTOSCALE,
-            N4M_OP_SNV
-        };
+        const int32_t role = n4m_descriptor_find("aom_preprocessing");
+        double mode = 0.0;
+        if (!n4m_descriptor_default(role, "gating_mode", &mode)) st = N4M_ERR_UNSUPPORTED;
+        mode = get_double(params, "gating_mode", mode);
         n4m_operator_bank_t* bank = NULL;
         n4m_gating_strategy_t* gate = NULL;
-        st = n4m_operator_bank_create(&bank);
-        for (int i = 0; st == N4M_OK && i < n_ops; ++i) {
-            st = n4m_operator_bank_add(bank, kinds[i], NULL, 0);
-        }
+        if (st == N4M_OK)
+            st = n4m_descriptor_operator_bank(role, get_int(params, "n_operators", 0), &bank);
         if (st == N4M_OK) {
             st = n4m_gating_strategy_create(
-                &gate, (n4m_gating_mode_t)mode);
+                &gate, (n4m_gating_mode_t)(int)mode);
         }
         if (st == N4M_OK) {
             st = n4m_model_selection_aom_preprocessing_fit(ctx, bank, gate, &Xv, &Yv, &mr);
@@ -1162,21 +1095,17 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
         }
     } else if (strcmp(algo, "aom_pls") == 0 ||
                strcmp(algo, "pop_pls") == 0) {
-        int n_ops = get_int(params, "n_operators", 9);
+        int n_ops = get_int(params, "n_operators", 0);
         int cv = (int)PARAM("cv");
         int max_components = get_int(params, "max_components", n_components);
         if (max_components < 1) max_components = 1;
         if (max_components > p) max_components = p;
         if (max_components >= n) max_components = n - 1;
-        if (cv < 2) cv = 2;
 
         n4m_operator_bank_t* bank = NULL;
         n4m_validation_plan_t* plan = NULL;
-        st = make_compact_aom_bank(n_ops, &bank);
-        if (st == N4M_OK) {
-            plan = make_default_plan(n, cv);
-            if (!plan) st = N4M_ERR_INVALID_ARGUMENT;
-        }
+        st = n4m_descriptor_operator_bank(method, n_ops, &bank);
+        if (st == N4M_OK) st = n4m_contiguous_plan(n, cv, &plan);
         if (st == N4M_OK && strcmp(algo, "aom_pls") == 0) {
             n4m_aom_global_result_t* aom = NULL;
             st = n4m_model_selection_aom_pls_select(ctx, cfg, bank, &Xv, &Yv, plan,
