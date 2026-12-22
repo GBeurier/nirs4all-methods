@@ -10,6 +10,14 @@ The generic estimator manifest declares `batch_dependent` for mixup, local
 mixup and Y spline perturbations: a row of their output depends on the other
 rows of the call.
 
+Python: `n4m.transform.scaling.Normalize` and `SimpleScale` keep the
+statistics of the rows given to `fit`. They were computed again on the rows
+passed to `transform`, so the result for a sample depended on the other samples
+of the call. Published predictions and cross-validation scores of pipelines
+with these two classes change for rows outside the training set. Training rows,
+`transform` without `fit`, `n4m.roles` and the other languages keep their
+values.
+
 ## [1.10.1] - 2026-12-21
 
 Slim `pls4all` wheels keep their verified native runtime. Source installs

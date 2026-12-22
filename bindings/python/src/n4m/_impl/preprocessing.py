@@ -9,6 +9,7 @@ import numpy as np
 
 from .._errors import check
 from .._ffi import lib
+from .._matrix import as_f64_2d
 from .._parameter_validation import _int32_parameter, _snv_parameters
 from .estimator_base import StatefulOperator, StatelessOperator
 
@@ -160,9 +161,30 @@ class AreaNormalization(StatelessOperator):
         return h
 
 
-class Normalize(StatelessOperator):
-    """Column-wise normalisation."""
+class _TrainingRangeOperator(StatelessOperator):
+    """Column scaler that keeps the statistics of the rows given to ``fit``."""
 
+    _ROLE = ""
+
+    def fit(self, X, y=None):  # noqa: D401 - sklearn protocol
+        """Learn the column statistics of ``X``."""
+        from .. import roles
+
+        self._role = getattr(roles, self._ROLE)(**self.get_params()).fit(as_f64_2d(X))
+        self._fitted = True
+        return self
+
+    def transform(self, X) -> np.ndarray:
+        """Scale ``X``. Without ``fit``, the statistics come from ``X`` itself."""
+        if not self._fitted:
+            return super().transform(X)
+        return self._role.transform(as_f64_2d(X))
+
+
+class Normalize(_TrainingRangeOperator):
+    """Column-wise normalisation with the statistics of the training rows."""
+
+    _ROLE = "Normalize"
     _C_PREFIX = "n4m_transform_normalize"
 
     def __init__(self, feature_min: float = -1.0, feature_max: float = 1.0):
@@ -183,9 +205,10 @@ class Normalize(StatelessOperator):
         return h
 
 
-class SimpleScale(StatelessOperator):
-    """Column-wise min-max scaling to ``[0, 1]``."""
+class SimpleScale(_TrainingRangeOperator):
+    """Column-wise scaling to ``[0, 1]`` over the training rows."""
 
+    _ROLE = "SimpleScale"
     _C_PREFIX = "n4m_transform_simple_scale"
 
     def __init__(self):
