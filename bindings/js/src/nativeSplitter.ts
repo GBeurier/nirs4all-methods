@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
 // One typed marshalling path to the nine native sample splitters.
 
-import { checkStatus, getModule, omittedValue } from "./ffi.js";
+import { checkStatus, getModule } from "./ffi.js";
 import type { Matrix } from "./types.js";
 
 export type NativeSplitterKind =
@@ -13,15 +13,6 @@ const KINDS: Record<NativeSplitterKind, number> = {
     KennardStone: 0, SPXY: 1, SPXYFold: 2, SPXYGroupFold: 3,
     KMeans: 4, KBinsStratified: 5, BinnedStratGroupFold: 6,
     SystematicCircular: 7, DataTwinning: 8,
-};
-
-/** The native method that declares the defaults of each kind. */
-const METHODS: Record<NativeSplitterKind, string> = {
-    KennardStone: "splitters.kennard_stone", SPXY: "splitters.spxy",
-    SPXYFold: "splitters.spxy_fold", SPXYGroupFold: "splitters.spxy_g_fold",
-    KMeans: "splitters.kmeans", KBinsStratified: "splitters.kbins_stratified",
-    BinnedStratGroupFold: "splitters.binned_strat_group_kfold",
-    SystematicCircular: "splitters.systematic_circular", DataTwinning: "splitters.split_splitter",
 };
 
 export interface NativeSplitterOptions {
@@ -77,10 +68,7 @@ export function splitNative(kind: NativeSplitterKind, X: Matrix | null,
         (X !== null && Y !== null && X.rows !== Y.rows)) {
         throw new Error("native splitter requires aligned, int32-sized rows");
     }
-    // `unused` fills the fields of the native spec that this kind does not read.
-    const omitted = (used: boolean, name: string, unused: number) =>
-        used ? omittedValue(METHODS[kind], name) : unused;
-    const ns = options.nSplits ?? omitted(folded, "n_splits", 2);
+    const ns = options.nSplits ?? 3;
     const fold = options.foldIndex ?? 0;
     if (!Number.isInteger(fold) || (folded ? fold < 0 || fold >= ns : fold !== 0) ||
         !Number.isInteger(ns) || ns < 2) {
@@ -106,17 +94,14 @@ export function splitNative(kind: NativeSplitterKind, X: Matrix | null,
     if (seed < 0n || seed > (1n << 64n) - 1n) {
         throw new Error("seed must fit unsigned int64");
     }
-    const integers = [options.yMetric ?? omitted(code === 2 || code === 3, "y_metric", 0),
-        options.aggregation ?? omitted(code === 3, "aggregation", 0),
-        options.nBins ?? omitted(code === 5 || code === 6, "n_bins", 0),
-        options.strategy ?? omitted(code === 5 || code === 6, "strategy", 0),
-        options.maxIter ?? omitted(code === 4, "max_iter", 0)];
-    const shuffle = options.shuffle ?? omitted(code === 6, "shuffle", 0) !== 0;
+    const integers = [options.yMetric ?? 1, options.aggregation ?? 0,
+        options.nBins ?? 5, options.strategy ?? 0,
+        options.maxIter ?? 100];
     if (integers.some(value => !Number.isInteger(value) ||
         value < 0 || value > 2147483647)) {
         throw new Error("native splitter parameters must be nonnegative int32 values");
     }
-    const testSize = options.testSize ?? omitted(!folded, "test_size", 0.5);
+    const testSize = options.testSize ?? 0.25;
     if (!Number.isFinite(testSize) || testSize <= 0 || testSize >= 1) {
         throw new Error("testSize must be between zero and one");
     }
@@ -135,7 +120,7 @@ export function splitNative(kind: NativeSplitterKind, X: Matrix | null,
         const data = new DataView(m.HEAPU8.buffer);
         groupIds.forEach((id, i) => data.setBigInt64(gp + i * 8, id, true));
         [code, ns, integers[0]!, integers[1]!, integers[2]!, integers[3]!,
-            Number(shuffle), integers[4]!].forEach(
+            options.shuffle === false ? 0 : 1, integers[4]!].forEach(
             (value, i) => data.setInt32(spec + i * 4, value, true));
         data.setFloat64(spec + 32, testSize, true);
         data.setBigUint64(spec + 40, seed, true);

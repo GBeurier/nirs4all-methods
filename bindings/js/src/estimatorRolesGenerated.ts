@@ -5408,10 +5408,6 @@ export interface SparseSIMPLSParams {
     n_components?: number;
     /** Default 0.05. */
     sparsity_lambda?: number;
-    /** Default true. */
-    scale_x?: boolean;
-    /** Default true. */
-    scale_y?: boolean;
 }
 
 /** Native `models.sparse.sparse_simpls` (regressor). */
@@ -5420,8 +5416,6 @@ export class SparseSIMPLS extends NativeEstimator implements Regressor {
     readonly paramTypes = {
         n_components: "int",
         sparsity_lambda: "double",
-        scale_x: "bool",
-        scale_y: "bool",
     } as const;
 
     constructor(params: SparseSIMPLSParams = {}) {

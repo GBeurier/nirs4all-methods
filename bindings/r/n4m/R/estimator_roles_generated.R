@@ -1392,8 +1392,8 @@ n4m_sparse_pls_da <- function(n_components = 2L, sparsity_lambda = 0.05, select 
 
 #' @rdname n4m_estimator_role_constructors
 #' @export
-n4m_sparse_simpls <- function(n_components = 2L, sparsity_lambda = 0.05, scale_x = TRUE, scale_y = TRUE) {
-  .n4m_estimator("models.sparse.sparse_simpls", c("regressor"), list(n_components = n_components, sparsity_lambda = sparsity_lambda, scale_x = scale_x, scale_y = scale_y))
+n4m_sparse_simpls <- function(n_components = 2L, sparsity_lambda = 0.05) {
+  .n4m_estimator("models.sparse.sparse_simpls", c("regressor"), list(n_components = n_components, sparsity_lambda = sparsity_lambda))
 }
 
 #' @rdname n4m_estimator_role_constructors

@@ -3,7 +3,7 @@
 \title{Exact Factor Association Test}
 \usage{
 factor_association_exact(factor_codes, target, categorical = FALSE,
-                         max_arrangements = 1000000L)
+                         max_arrangements = 10000000L)
 }
 \arguments{
   \item{factor_codes}{Numeric vector of integer level codes in

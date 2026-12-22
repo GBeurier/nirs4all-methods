@@ -6,84 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
-The native method descriptor is the only source of a parameter default. The R,
-Octave and JavaScript wrappers read an omitted value from it. Python signatures
-still show the values. One test per host compares every wrapper default with
-the descriptor. Pass a parameter explicitly to keep an earlier result. ABI 2.32
-adds `n4m_config_set_sparsity_lambda` and `n4m_config_get_sparsity_lambda`.
-The descriptor also declares the capability `batch_dependent` for mixup, local
-mixup and Y spline perturbations: a row of their output depends on other rows.
-
-These defaults apply to new models. A Python model saved by 1.10.0 predicts the
-same values, and a refit of it uses the parameters that it was trained with.
-`n4m_affine_fit()` in R accepts the centering and scaling flags of the method in
-`params`, so an earlier unscaled model can be trained again.
-
-Results that change in Python:
-
-- `Normalize` and `SimpleScale` keep the statistics of the training rows. They
-  were refitted on the rows passed to `transform`, so a prediction depended on
-  the other rows of the batch.
-- `NorrisWilliams` uses the `centered_gap` formulation of the native role.
-- `sparsity_lambda` and `max_iter` reach the kernel in every `pls4all` wrapper.
-  They were ignored, so `SparsePLSRegression` and `SparsePLSDA` always used the
-  native default. `pls4all.Config` now refuses unknown attributes.
-- `pls4all.sklearn` constructors use the descriptor defaults. `PLSRegression`
-  and its variants use NIPALS and scale Y. `Ridge`, sparse, ridge, recursive and
-  sample-weighted PLS scale the data. Robust PLS runs at most 5 reweighting
-  iterations, ridge PLS uses `ridge_lambda=0.1` and PDS a half width of 2.
-  `n_neighbors` and `window_size` are required.
-- The SPXY splitters no longer accept `y_metric="mahalanobis"`. They computed a
-  Euclidean target distance under that name, so the folds are unchanged.
-- `factor_association_exact` stops at 1e6 arrangements instead of 1e7, in R and
-  Octave as well.
-
-Results that change in R (`n4m` and `pls4all`):
-
-- Omitted `center_*` and `scale_*` flags, solver and parameters take the
-  descriptor values. Formula fits and matrix fits of a method now agree.
-- `pls_monitoring()` has `alpha = 0.05`. The earlier 0.95 was passed as a
-  significance level and raised an alarm on almost every reference row.
-- `sparse_pls_da_fit()` passes `sparsity_lambda` to the kernel.
-- `savgol_transform()` defaults to window 5 and degree 2, and
-  `n4m_splitter_run()` to the native number of folds.
-- `lw_pls_fit(n_neighbors)` and `recursive_pls_fit(window_size)` are required,
-  because the methods publish no default.
-- `aom_pls()` and `pop_pls()` screen the native operator bank on the native
-  folds. They used Savitzky-Golay windows 11 and 21 instead of 5 and 7.
-  `aom_preprocess()` uses the whole bank with soft gating; it applied only the
-  identity.
-
-Results that change in Octave and MATLAB:
-
-- `n4m.<method>` functions, the `*Regression` classes and `n4m.fit` use the
-  descriptor scaling, solver and parameters. `cppls`, `ridge_pls`, `robust_pls`,
-  `sparse_simpls`, `gpr_pls`, `pcr`, `opls`, `aom_pls`, `pop_pls` and
-  `aom_preprocess` therefore give other default fits. The result field `params`
-  holds the values used. Pass `params.scale_x = 0` and `params.scale_y = 0` to
-  `n4m_method_fit_mex` for unscaled fits.
-- `sparse_pls_da` passes `sparsity_lambda` to the kernel, and
-  `savgol_transform` defaults to window 5 and degree 2.
-- `n4m.manifest_json()` returns the native manifest.
-
-Results that change in JavaScript:
-
-- `fitModel` uses the descriptor scaling and parameters. PLS, PCR, PLS-DA, ridge,
-  ridge PLS and sparse SIMPLS therefore give other default fits, and PLS-DA uses
-  NIPALS as its role does. Use the estimator class to choose the scaling.
-- `fitAom`, `fitPop`, `fitAomRidge`, `fitAomStack` and `fitAomChain` use the bank,
-  grids, folds and scaling of the native method.
-- `ppCreate` runs the native transformer role. The defaults of Savitzky-Golay,
-  Gaussian, Norris-Williams, area normalization, wavelet denoising, absorbance and
-  Kubelka-Munk change, and ModPoly and IModPoly use the current formulation also
-  when their parameters are given. A surplus positional parameter is refused.
-  `LogTransform` keeps its data-dependent offset off on this surface.
-- `splitNative` makes 5 folds instead of 3. A GCU `SpectralEncoder` has rank 4
-  instead of 16.
-
-A sparse SIMPLS model with a non-zero threshold can now be saved as N4MM and
-loaded again. A request for its latent scores is refused when the model holds
-no rotations; it previously read outside the buffer.
+The generic estimator manifest declares `batch_dependent` for mixup, local
+mixup and Y spline perturbations: a row of their output depends on the other
+rows of the call.
 
 ## [1.10.1] - 2026-12-21
 

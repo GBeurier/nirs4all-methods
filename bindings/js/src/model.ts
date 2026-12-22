@@ -4,7 +4,7 @@
 // helper which takes raw double pointers and works around an Emscripten
 // 5.0.7 codegen issue for matrix-view-pointer args (see README "Status").
 
-import { checkStatus, getModule, omittedValue } from "./ffi.js";
+import { checkStatus, getModule } from "./ffi.js";
 import { Matrix } from "./types.js";
 
 export interface PlsModel {
@@ -150,12 +150,8 @@ export interface FittedModel {
  * @param params positional hyper-parameter vector for the model. For
  *   GroupSparsePLS this is `[keep_groups, ...group_assignment]`, with exactly
  *   one non-negative integer group ID per input feature. The count applies to
- *   every component. Zero keeps all groups.
- *   For ContinuumRegression, use `[alpha]` with alpha in [0, 1).
- *
- * A value that is left out takes the default of the native method, and so do
- * centering and scaling (most PLS methods standardize X and Y). To choose them,
- * use the estimator class of the method, for example `CPPLSRegressor`.
+ *   every component. Zero keeps all groups. The fit uses scaled regression
+ *   mode. For ContinuumRegression, use `[alpha]` with alpha in [0, 1).
  */
 export function fitModel(model: string, X: Matrix, Y: Matrix,
                           n_components: number, params: number[] = []
@@ -331,7 +327,7 @@ export function fitAomChain(
         const status = M.ccall(
             "n4m_wasm_aom_chain_fit", "number",
             Array(25).fill("number"),
-            [xBuf.ptr, yBuf.ptr, n, p, q, options.nFolds ?? omittedValue("aom_pop.aom_chain_sweep", "cv"),
+            [xBuf.ptr, yBuf.ptr, n, p, q, options.nFolds ?? 5,
              chainBuf, chainOffsets.length, kindsBuf, operatorKinds.length,
              offsetsBuf, parameterOffsets.length, paramsBuf, parameters.length,
              ridgeBuf, ridgeLambdas.length, plsBuf, plsComponents.length,
@@ -369,10 +365,11 @@ export function fitAomChain(
  * @param nFolds internal-CV fold count for the operator screen.
  * @param seed reserved (the contiguous-fold partition is deterministic).
  * @param operatorKinds optional `n4m_operator_kind_t` bank override; when
- *   omitted the bank that the native method declares is screened.
+ *   omitted a default strict bank (identity / detrend / SG smooth / SG
+ *   derivative / finite-difference) is screened.
  */
 export function fitAom(X: Matrix, Y: Matrix, maxComponents: number,
-                        nFolds = omittedValue("aom_pop.aom_pls", "cv"), seed = 0,
+                        nFolds = 5, seed = 0,
                         operatorKinds: number[] = []): AomModel {
     if (X.rows !== Y.rows) {
         throw new Error(`X.rows (${X.rows}) must equal Y.rows (${Y.rows})`);
@@ -452,10 +449,11 @@ export interface PopModel extends FittedModel {
  * @param nFolds internal-CV fold count for the operator screen.
  * @param seed reserved (the contiguous-fold partition is deterministic).
  * @param operatorKinds optional `n4m_operator_kind_t` bank override; when
- *   omitted the bank that the native method declares is screened.
+ *   omitted a default strict bank (identity / detrend / SG smooth / SG
+ *   derivative / finite-difference) is screened.
  */
 export function fitPop(X: Matrix, Y: Matrix, maxComponents: number,
-                        nFolds = omittedValue("aom_pop.pop_pls", "cv"), seed = 0,
+                        nFolds = 5, seed = 0,
                         operatorKinds: number[] = []): PopModel {
     if (X.rows !== Y.rows) {
         throw new Error(`X.rows (${X.rows}) must equal Y.rows (${Y.rows})`);
@@ -519,13 +517,13 @@ export function fitPop(X: Matrix, Y: Matrix, maxComponents: number,
 
 /** Options for the AOM Ridge simplex blender. */
 export interface AomRidgeOptions {
-    /** operator/chain bank profile: 0 = compact, 1 = wide. */
+    /** operator/chain bank profile: 0 = compact, 1 = wide (default 0). */
     profile?: number;
-    /** internal CV folds for OOF Ridge scoring. */
+    /** internal CV folds for OOF Ridge scoring (default 5). */
     cv?: number;
-    /** Ridge λ candidate grid; omit for the grid of the native method. */
+    /** Ridge λ candidate grid; omit for a default log grid. */
     ridgeLambdas?: number[];
-    /** non-negative shrinkage of the simplex blend toward uniform. */
+    /** non-negative shrinkage of the simplex blend toward uniform (default 0.01). */
     regularizer?: number;
 }
 
@@ -538,10 +536,9 @@ export function fitAomRidge(X: Matrix, Y: Matrix, opts: AomRidgeOptions = {}): F
     if (X.rows !== Y.rows) throw new Error(`X.rows (${X.rows}) must equal Y.rows (${Y.rows})`);
     const M = getModule();
     const n = X.rows, p = X.cols, q = Y.cols;
-    const omitted = (name: string) => omittedValue("aom_pop.ridge_blender", name);
-    const profile = opts.profile ?? omitted("profile");
-    const cv = opts.cv ?? omitted("cv");
-    const regularizer = opts.regularizer ?? omitted("regularizer");
+    const profile = opts.profile ?? 0;
+    const cv = opts.cv ?? 5;
+    const regularizer = opts.regularizer ?? 0.01;
     const lambdas = opts.ridgeLambdas ?? [];
     const xBuf = _malloc_f64(M, n * p);
     const yBuf = _malloc_f64(M, n * q);
@@ -580,17 +577,17 @@ export function fitAomRidge(X: Matrix, Y: Matrix, opts: AomRidgeOptions = {}): F
 
 /** Options for the AOM operator-PLS score stack (Ridge head). */
 export interface AomStackOptions {
-    /** operator bank profile: 0 = compact, 1 = wide. */
+    /** operator bank profile: 0 = compact, 1 = wide (default 0). */
     profile?: number;
-    /** internal CV folds for the (n_components, alpha) screen. */
+    /** internal CV folds for the (n_components, alpha) screen (default 5). */
     cv?: number;
-    /** component grid endpoint — screens [1..maxComponents]; omit it for the grid of the native method. */
+    /** component grid endpoint — screens [1..maxComponents] (default 15). */
     maxComponents?: number;
-    /** Ridge-head α grid; omit for the grid of the native method. */
+    /** Ridge-head α grid; omit for a default log grid. */
     alphas?: number[];
-    /** non-negative penalty on OOF-RMSE std in the selection criterion. */
+    /** non-negative penalty on OOF-RMSE std in the selection criterion (default 0). */
     stdPenalty?: number;
-    /** non-negative penalty on (mean_oof_rmse - mean_train_rmse). */
+    /** non-negative penalty on (mean_oof_rmse - mean_train_rmse) (default 0). */
     gapPenalty?: number;
 }
 
@@ -603,13 +600,11 @@ export function fitAomStack(X: Matrix, Y: Matrix, opts: AomStackOptions = {}): F
     if (Y.cols !== 1) throw new Error("fitAomStack is single-target: Y must have exactly 1 column");
     const M = getModule();
     const n = X.rows, p = X.cols, q = 1;
-    const omitted = (name: string) => omittedValue("aom_pop.operator_pls_stack", name);
-    const profile = opts.profile ?? omitted("profile");
-    const cv = opts.cv ?? omitted("cv");
-    // 0 selects the component grid that the native method declares.
-    const maxComponents = opts.maxComponents ?? 0;
-    const stdPenalty = opts.stdPenalty ?? omitted("std_penalty");
-    const gapPenalty = opts.gapPenalty ?? omitted("gap_penalty");
+    const profile = opts.profile ?? 0;
+    const cv = opts.cv ?? 5;
+    const maxComponents = opts.maxComponents ?? 15;
+    const stdPenalty = opts.stdPenalty ?? 0;
+    const gapPenalty = opts.gapPenalty ?? 0;
     const alphas = opts.alphas ?? [];
     const xBuf = _malloc_f64(M, n * p);
     const yBuf = _malloc_f64(M, n * q);
@@ -653,13 +648,13 @@ export type SplitKind =
 
 /** Options for {@link computeSplit}. `testSize` is a fraction in (0, 1). */
 export interface SplitOptions {
-    /** test fraction in (0, 1). */
+    /** test fraction in (0, 1); default 0.25. */
     testSize?: number;
     /** seed for the stochastic splitters (KMeans, KBinsStratified). */
     seed?: number;
-    /** KMeans: max iterations. */
+    /** KMeans: max iterations (default 100). */
     maxIter?: number;
-    /** KBinsStratified: number of Y bins. */
+    /** KBinsStratified: number of Y bins (default 5). */
     nBins?: number;
     /** KBinsStratified: 0 = uniform-width bins, 1 = quantile bins. */
     strategy?: number;
@@ -670,16 +665,6 @@ export interface SplitIndices {
     trainIndices: Int32Array;
     testIndices: Int32Array;
 }
-
-/** The native method that declares the defaults of each strategy. */
-const SPLIT_METHOD: Record<SplitKind, string> = {
-    KennardStone: "splitters.kennard_stone",
-    SPXY: "splitters.spxy",
-    KMeans: "splitters.kmeans",
-    KBinsStratified: "splitters.kbins_stratified",
-    DataTwinning: "splitters.split_splitter",
-    SystematicCircular: "splitters.systematic_circular",
-};
 
 const SPLIT_KIND_CODE: Record<SplitKind, number> = {
     KennardStone: 0,
@@ -707,15 +692,12 @@ export function computeSplit(kind: SplitKind, X: Matrix, Y: Matrix | null,
     const M = getModule();
     const n = X.rows, p = X.cols;
     const q = Y ? Y.cols : 1;
-    const testSize = opts.testSize ?? omittedValue(SPLIT_METHOD[kind], "test_size");
+    const testSize = opts.testSize ?? 0.25;
     const seed = (opts.seed ?? 0) >>> 0;
     // p0/p1 generic int params: KMeans → maxIter; KBins → nBins, strategy.
     let p0 = 0, p1 = 0;
-    if (kind === "KMeans") p0 = opts.maxIter ?? omittedValue(SPLIT_METHOD[kind], "max_iter");
-    if (kind === "KBinsStratified") {
-        p0 = opts.nBins ?? omittedValue(SPLIT_METHOD[kind], "n_bins");
-        p1 = opts.strategy ?? omittedValue(SPLIT_METHOD[kind], "strategy");
-    }
+    if (kind === "KMeans") p0 = opts.maxIter ?? 100;
+    if (kind === "KBinsStratified") { p0 = opts.nBins ?? 5; p1 = opts.strategy ?? 0; }
 
     const xBuf = _malloc_f64(M, n * p);
     const yBuf = Y ? _malloc_f64(M, n * q) : { ptr: 0, len: 0 };
@@ -750,14 +732,11 @@ export function computeSplitIndices(kind: SplitKind, X: Matrix, Y: Matrix | null
     const M = getModule();
     const n = X.rows, p = X.cols;
     const q = Y ? Y.cols : 1;
-    const testSize = opts.testSize ?? omittedValue(SPLIT_METHOD[kind], "test_size");
+    const testSize = opts.testSize ?? 0.25;
     const seed = (opts.seed ?? 0) >>> 0;
     let p0 = 0, p1 = 0;
-    if (kind === "KMeans") p0 = opts.maxIter ?? omittedValue(SPLIT_METHOD[kind], "max_iter");
-    if (kind === "KBinsStratified") {
-        p0 = opts.nBins ?? omittedValue(SPLIT_METHOD[kind], "n_bins");
-        p1 = opts.strategy ?? omittedValue(SPLIT_METHOD[kind], "strategy");
-    }
+    if (kind === "KMeans") p0 = opts.maxIter ?? 100;
+    if (kind === "KBinsStratified") { p0 = opts.nBins ?? 5; p1 = opts.strategy ?? 0; }
 
     const xBuf = _malloc_f64(M, n * p);
     const yBuf = Y ? _malloc_f64(M, n * q) : { ptr: 0, len: 0 };

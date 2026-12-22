@@ -4,7 +4,7 @@
 \alias{recursive_pls_fit}
 \title{Moving-window recursive PLS.}
 \usage{
-recursive_pls_fit(X, Y, n_components, window_size)
+recursive_pls_fit(X, Y, n_components, window_size = 50L)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}

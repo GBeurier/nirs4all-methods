@@ -50,7 +50,7 @@ Current implementation: [cpp/src/core/multiblock_extensions.cpp](https://github.
 
 **C ABI (ABI 2):** [`n4m_estimators_o2pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/multiblock.h#L30). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`o2pls(formula, data, n_predictive = NULL, n_x_orthogonal = NULL, n_y_orthogonal = NULL, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
+**R (source-verified):** [`o2pls(formula, data, n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
 
 **MATLAB / Octave (source-verified):** [`o2pls(X, Y, n_predictive, n_x_orthogonal, n_y_orthogonal)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/o2pls.m).
 

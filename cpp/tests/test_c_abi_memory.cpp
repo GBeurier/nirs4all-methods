@@ -674,75 +674,6 @@ void test_imported_linear_predictor_contract() {
     n4m_context_destroy(ctx);
 }
 
-// A sparse PLS fit keeps the configured threshold, reloads from its N4MM bytes
-// and refuses the latent outputs that its active-set refit does not define.
-void test_sparse_model_threshold_and_serialization() {
-    Fitted f;
-    fit_small(f);
-    N4M_TEST_REQUIRE(n4m_config_set_sparsity_lambda(f.cfg, -0.1) == N4M_ERR_INVALID_ARGUMENT);
-    N4M_TEST_REQUIRE(n4m_config_set_sparsity_lambda(
-                         f.cfg, std::numeric_limits<double>::quiet_NaN()) == N4M_ERR_INVALID_ARGUMENT);
-    N4M_TEST_REQUIRE(n4m_config_set_sparsity_lambda(f.cfg, 0.9) == N4M_OK);
-    double lambda = 0.0;
-    N4M_TEST_REQUIRE(n4m_config_get_sparsity_lambda(f.cfg, &lambda) == N4M_OK && lambda == 0.9);
-    N4M_TEST_REQUIRE(n4m_config_set_algorithm(f.cfg, N4M_ALGO_SPARSE_PLS) == N4M_OK);
-    N4M_TEST_REQUIRE(n4m_config_set_solver(f.cfg, N4M_SOLVER_SIMPLS) == N4M_OK);
-    N4M_TEST_REQUIRE(n4m_config_set_n_components(f.cfg, 1) == N4M_OK);
-    n4m_matrix_view_t X{}, Y{};
-    N4M_TEST_REQUIRE(n4m_matrix_view_init_rowmajor(&X, f.X.data(), f.rows, f.features, N4M_DTYPE_F64) == N4M_OK);
-    N4M_TEST_REQUIRE(n4m_matrix_view_init_rowmajor(&Y, f.Y.data(), f.rows, f.targets, N4M_DTYPE_F64) == N4M_OK);
-    n4m_model_t* sparse = nullptr;
-    N4M_TEST_REQUIRE(n4m_model_fit(f.ctx, f.cfg, &X, &Y, &sparse) == N4M_OK);
-    n4m_array_t* coefficients = nullptr;
-    N4M_TEST_REQUIRE(n4m_model_get_array(f.ctx, sparse, N4M_MODEL_COEFFICIENTS, &coefficients) == N4M_OK);
-    n4m_matrix_view_t beta{};
-    N4M_TEST_REQUIRE(n4m_array_view(coefficients, &beta) == N4M_OK);
-    int zeros = 0;
-    for (std::int64_t j = 0; j < f.features; ++j)
-        zeros += static_cast<const double*>(beta.data)[j] == 0.0 ? 1 : 0;
-    N4M_TEST_REQUIRE(zeros > 0);
-    n4m_array_free(coefficients);
-
-    std::size_t size = 0, written = 0;
-    N4M_TEST_REQUIRE(n4m_model_export_size(sparse, &size) == N4M_OK);
-    std::vector<unsigned char> payload(size);
-    N4M_TEST_REQUIRE(n4m_model_export_to_buffer(sparse, payload.data(), size, &written) == N4M_OK);
-    n4m_serialized_model_info_v1_t info{};
-    N4M_TEST_REQUIRE(n4m_serialization_inspect_model_v1(payload.data(), size, &info) == N4M_OK);
-    N4M_TEST_REQUIRE(info.capabilities == N4M_SERIALIZED_MODEL_CAPABILITY_PREDICT);
-    n4m_model_t* restored = nullptr;
-    N4M_TEST_REQUIRE(n4m_model_import_from_buffer(f.ctx, payload.data(), size, &restored) == N4M_OK);
-
-    std::vector<double> expected(5), observed(5);
-    n4m_matrix_view_t out{};
-    N4M_TEST_REQUIRE(n4m_matrix_view_init_rowmajor(&out, expected.data(), 5, 1, N4M_DTYPE_F64) == N4M_OK);
-    N4M_TEST_REQUIRE(n4m_model_predict(f.ctx, sparse, &X, &out) == N4M_OK);
-    N4M_TEST_REQUIRE(n4m_matrix_view_init_rowmajor(&out, observed.data(), 5, 1, N4M_DTYPE_F64) == N4M_OK);
-    N4M_TEST_REQUIRE(n4m_model_predict(f.ctx, restored, &X, &out) == N4M_OK);
-    N4M_TEST_REQUIRE(expected == observed);
-    for (const n4m_model_t* model : {sparse, restored}) {
-        N4M_TEST_REQUIRE(n4m_model_transform(f.ctx, model, &X, &out) == N4M_ERR_UNSUPPORTED);
-        n4m_array_t* rotations = nullptr;
-        N4M_TEST_REQUIRE(n4m_model_get_array(f.ctx, model, N4M_MODEL_ROTATIONS_R, &rotations) ==
-                         N4M_ERR_UNSUPPORTED);
-    }
-    n4m_model_destroy(sparse);
-    n4m_model_destroy(restored);
-
-    // The absolute-threshold variant has latent vectors and keeps its transform.
-    N4M_TEST_REQUIRE(n4m_config_set_sparse_simpls_legacy(f.cfg, 1) == N4M_OK);
-    N4M_TEST_REQUIRE(n4m_config_set_sparsity_lambda(f.cfg, 0.05) == N4M_OK);
-    N4M_TEST_REQUIRE(n4m_model_fit(f.ctx, f.cfg, &X, &Y, &sparse) == N4M_OK);
-    N4M_TEST_REQUIRE(n4m_model_export_size(sparse, &size) == N4M_OK);
-    payload.assign(size, 0U);
-    N4M_TEST_REQUIRE(n4m_model_export_to_buffer(sparse, payload.data(), size, &written) == N4M_OK);
-    N4M_TEST_REQUIRE(n4m_model_import_from_buffer(f.ctx, payload.data(), size, &restored) == N4M_OK);
-    N4M_TEST_REQUIRE(n4m_model_transform(f.ctx, restored, &X, &out) == N4M_OK);
-    n4m_model_destroy(sparse);
-    n4m_model_destroy(restored);
-    destroy(f);
-}
-
 }  // namespace
 
 void register_c_abi_memory_tests(n4m_testing::Runner& r) {
@@ -755,6 +686,5 @@ void register_c_abi_memory_tests(n4m_testing::Runner& r) {
     r.run("c_abi_memory/double_free_is_safe",           test_double_free_is_safe);
     r.run("c_abi_memory/error_buffer_lifecycle",        test_error_buffer_lifecycle);
     r.run("c_abi_memory/model_serialization_contract",  test_model_serialization_contract);
-    r.run("c_abi_memory/sparse_model_threshold",        test_sparse_model_threshold_and_serialization);
     r.run("c_abi_memory/imported_linear_predictor_contract", test_imported_linear_predictor_contract);
 }

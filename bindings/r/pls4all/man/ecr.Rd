@@ -4,7 +4,7 @@
 \alias{ecr}
 \title{Elastic Component Regression — formula entry point.}
 \usage{
-ecr(formula, data, ncomp = 2L, alpha = NULL, na.action = stats::na.omit)
+ecr(formula, data, ncomp = 2L, alpha = 0.5, na.action = stats::na.omit)
 }
 \arguments{
 \item{formula}{A two-sided formula (e.g. `y ~ .` or
@@ -16,8 +16,7 @@ containing the response and predictor columns referenced by
 
 \item{ncomp}{Integer. Number of latent components.}
 
-\item{alpha}{Numeric in [0, 1]. Elastic-net / penalty mixing parameter.
-`NULL` uses the native default.}
+\item{alpha}{Numeric in [0, 1]. Elastic-net / penalty mixing parameter.}
 
 \item{na.action}{What to do with `NA`s. Default: `na.omit`.}
 }

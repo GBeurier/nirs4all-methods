@@ -81,10 +81,6 @@ typedef enum n4m_method_kind_t {
  *     n4m_role_pipeline_step_info_v1 further requires equal fitted widths. */
 #define N4M_CAP_AFFINE_TRANSFORM      (UINT64_C(1) << 10)
 #define N4M_CAP_COLUMN_ALIGNED        (UINT64_C(1) << 11)
-/* ABI 2.32. Augmenter: an output row depends on the values of the other rows of
- * the call (manifest "batch_dependent"). A caller that must keep rows apart,
- * such as one row at a time or one group at a time, gets another result. */
-#define N4M_CAP_BATCH_DEPENDENT       (UINT64_C(1) << 12)
 
 /* Input requirement levels, one per n4m_fit_inputs_v1_t input. */
 typedef enum n4m_input_requirement_t {

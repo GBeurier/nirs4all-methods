@@ -237,23 +237,6 @@ N4M_API n4m_status_t n4m_config_set_store_diagnostics(n4m_config_t* cfg, int32_t
     N4M_CFG_TRY_END
 }
 
-N4M_API n4m_status_t n4m_config_set_sparsity_lambda(n4m_config_t* cfg, double lambda) {
-    if (cfg == nullptr) return N4M_ERR_NULL_POINTER;
-    N4M_CFG_TRY_BEGIN
-        if (!(lambda >= 0.0) || !std::isfinite(lambda)) return N4M_ERR_INVALID_ARGUMENT;
-        as_core(cfg)->sparsity_lambda = lambda;
-        return N4M_OK;
-    N4M_CFG_TRY_END
-}
-
-N4M_API n4m_status_t n4m_config_get_sparsity_lambda(const n4m_config_t* cfg, double* out_lambda) {
-    if (cfg == nullptr || out_lambda == nullptr) return N4M_ERR_NULL_POINTER;
-    N4M_CFG_TRY_BEGIN
-        *out_lambda = as_core(cfg)->sparsity_lambda;
-        return N4M_OK;
-    N4M_CFG_TRY_END
-}
-
 N4M_API n4m_status_t n4m_config_set_sparse_simpls_legacy(
     n4m_config_t* cfg, int32_t enabled) {
     if (cfg == nullptr) return N4M_ERR_NULL_POINTER;

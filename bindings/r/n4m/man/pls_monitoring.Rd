@@ -4,7 +4,7 @@
 \alias{pls_monitoring}
 \title{PLS process monitoring (Hotelling T² + Q with alarms).}
 \usage{
-pls_monitoring(model, X_reference, X_monitor, alpha = 0.05)
+pls_monitoring(model, X_reference, X_monitor, alpha = 0.95)
 }
 \arguments{
 \item{model}{External pointer from `n4m_fit()`.}
@@ -13,8 +13,8 @@ pls_monitoring(model, X_reference, X_monitor, alpha = 0.05)
 
 \item{X_monitor}{Phase-2 numeric matrix (rows are evaluated).}
 
-\item{alpha}{Significance level: the expected fraction of alarms on
-reference data. Thresholds are the (1 - alpha) quantiles.}
+\item{alpha}{Confidence level (e.g. 0.95). Thresholds correspond to
+the (1 - alpha) quantile.}
 }
 \value{
 A list with `t2`, `q`, `t2_alarms`, `q_alarms`, `any_alarms`,

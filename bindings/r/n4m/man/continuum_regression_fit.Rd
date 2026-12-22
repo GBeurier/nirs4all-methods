@@ -4,7 +4,7 @@
 \alias{continuum_regression_fit}
 \title{Stone-Brooks continuum regression (alpha in [0, 1)).}
 \usage{
-continuum_regression_fit(X, Y, n_components, alpha = NULL)
+continuum_regression_fit(X, Y, n_components, alpha = 0.5)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
@@ -13,8 +13,7 @@ continuum_regression_fit(X, Y, n_components, alpha = NULL)
 
 \item{n_components}{Integer. Number of latent components.}
 
-\item{alpha}{Continuum parameter in [0, 1), with 0 for OLS and 0.5 for PLS.
-`NULL` uses the native default.}
+\item{alpha}{Continuum parameter in [0, 1), with 0 for OLS and 0.5 for PLS.}
 }
 \description{
 Stone-Brooks continuum regression (alpha in [0, 1)).

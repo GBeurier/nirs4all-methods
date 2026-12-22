@@ -19,11 +19,9 @@
 #' @param n_components Positive integer.
 #' @param params Named list of algorithm-specific parameters
 #'   (sparsity_lambda, sample_weights, block_sizes, X_target,
-#'   y_labels, alpha_thresholds, ...). An omitted parameter takes the default
-#'   that the native method declares; one without a default is required.
-#' @param center_x,scale_x,center_y,scale_y Boolean preprocessing flags. `NULL`
-#'   uses the default that the native method declares; a method that declares
-#'   none centers and does not scale.
+#'   y_labels, alpha_thresholds, ...).
+#' @param center_x,scale_x,center_y,scale_y Boolean preprocessing flags
+#'   (default centering, no scaling — matches the Python tier-1 defaults).
 #' @return A named list with the MethodResult arrays + scalars. Index
 #'   fields (`selected_indices`, `selected_intervals`, ...) are 1-based. A
 #'   `*_select` name returns the value of its portable selector.
@@ -44,7 +42,7 @@
 #'   \code{\link{n4m_legacy_selectors}} (for example "cars_select") fits its catalog
 #'   selector role through the generic estimator roles. \code{params} holds the
 #'   arguments of that function and \code{n_components} its component count; the
-#'   preprocessing flags must be omitted (the role defines its own
+#'   preprocessing flags must keep their defaults (the role defines its own
 #'   pretreatment).
 #'
 #' Diagnostics (2 via dispatcher):
@@ -52,11 +50,11 @@
 #'
 #' @export
 n4m_method <- function(algo, X, Y, n_components, params = list(),
-                            center_x = NULL, scale_x = NULL,
-                            center_y = NULL, scale_y = NULL) {
+                            center_x = TRUE, scale_x = FALSE,
+                            center_y = TRUE, scale_y = FALSE) {
     spec <- .n4m_legacy_selectors[[algo]]
     if (!is.null(spec)) {
-        if (length(c(center_x, scale_x, center_y, scale_y))) {
+        if (!identical(c(center_x, scale_x, center_y, scale_y), c(TRUE, FALSE, TRUE, FALSE))) {
             stop(algo, " takes no preprocessing flags; its role defines the pretreatment",
                  call. = FALSE)
         }
@@ -72,12 +70,11 @@ n4m_method <- function(algo, X, Y, n_components, params = list(),
     if (is.null(dim(Y))) Y <- matrix(as.numeric(Y), ncol = 1L)
     storage.mode(X) <- "double"
     storage.mode(Y) <- "double"
-    flag <- function(value) if (is.null(value)) NA_integer_ else as.integer(as.logical(value))
     .Call("r_n4m_dispatch_fit",
           as.character(algo), X, Y, as.integer(n_components), params,
-          flag(center_x),
-          flag(scale_x),
-          flag(center_y),
-          flag(scale_y),
+          as.integer(as.logical(center_x)),
+          as.integer(as.logical(scale_x)),
+          as.integer(as.logical(center_y)),
+          as.integer(as.logical(scale_y)),
           PACKAGE = "n4m")
 }

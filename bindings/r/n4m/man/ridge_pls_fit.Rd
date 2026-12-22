@@ -4,7 +4,7 @@
 \alias{ridge_pls_fit}
 \title{L2-augmented PLS regression.}
 \usage{
-ridge_pls_fit(X, Y, n_components, ridge_lambda = NULL)
+ridge_pls_fit(X, Y, n_components, ridge_lambda = 1)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
@@ -13,8 +13,7 @@ ridge_pls_fit(X, Y, n_components, ridge_lambda = NULL)
 
 \item{n_components}{Integer. Number of latent components.}
 
-\item{ridge_lambda}{Numeric >= 0. Ridge regularisation strength.
-`NULL` uses the native default.}
+\item{ridge_lambda}{Numeric >= 0. Ridge regularisation strength.}
 }
 \description{
 L2-augmented PLS regression.

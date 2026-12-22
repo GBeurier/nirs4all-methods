@@ -4,7 +4,7 @@ if nargin < 3
     categorical = false;
 end
 if nargin < 4
-    max_arrangements = 1000000;
+    max_arrangements = 10000000;
 end
 if ~isnumeric(target) || ~islogical(categorical) || ~isscalar(categorical) ...
         || ~isnumeric(max_arrangements) || ~isreal(max_arrangements) || ~isscalar(max_arrangements) ...

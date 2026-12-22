@@ -4,7 +4,7 @@
 \alias{aom_preprocess}
 \title{Adaptive Operator-Mixture preprocessing fit/transform.}
 \usage{
-aom_preprocess(X, Y = NULL, n_operators = NULL, gating_mode = NULL)
+aom_preprocess(X, Y = NULL, n_operators = 1L, gating_mode = 0L)
 }
 \arguments{
 \item{X}{numeric matrix of spectra (rows = samples, cols = wavelengths).}
@@ -13,12 +13,10 @@ aom_preprocess(X, Y = NULL, n_operators = NULL, gating_mode = NULL)
 the unsupervised gating path is used (a zero target vector is
 substituted internally).}
 
-\item{n_operators}{number of leading operators of the native AOM bank.
-`NULL` uses the whole bank.}
+\item{n_operators}{number of operators in the AOM bank (default `1L`).}
 
 \item{gating_mode}{integer code selecting the gating strategy:
-`0L` = hard-select per component, `1L` = soft-mixture, `2L` = compose.
-`NULL` uses the native default.}
+`0L` = hard-select per component, `1L` = soft-mixture (default `0L`).}
 }
 \value{
 A `n4m_method_fit` object. Use `predict()` for

@@ -61,7 +61,7 @@ Compare to the stated analytic result within the tolerance asserted by the witne
 
 **C ABI (ABI 2):** [`n4m_estimators_recursive_pls_run`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L51). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`recursive_pls(formula, data, ncomp = 2L, window_size, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
+**R (source-verified):** [`recursive_pls(formula, data, ncomp = 2L, window_size = 50L, na.action = stats::na.omit)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/sklearn_extra.R).
 
 **MATLAB / Octave (source-verified):** [`recursive_pls(X, Y, n_components, window_size)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/recursive_pls.m).
 

@@ -138,7 +138,8 @@ opls <- function(formula, data, ncomp = 2L,
     }
 
     model <- n4m_fit(X, y, algo = "opls_nipals",
-                         n_components = as.integer(ncomp))
+                         n_components = as.integer(ncomp),
+                         scale_x = FALSE, scale_y = FALSE)
 
     structure(
         list(

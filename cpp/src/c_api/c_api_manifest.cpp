@@ -9,7 +9,6 @@
 #include <cstdio>
 #include <cstring>
 #include <new>
-#include <iterator>
 #include <string>
 
 #include "n4m/n4m.h"
@@ -170,6 +169,16 @@ void add_presets(std::string& o, const n4m::estimator::MethodSpec& spec) {
     }
 }
 
+// Augmenters whose output for a row depends on the values of the other rows of
+// the call. Mixup combines rows; the Y spline takes its amplitude from all rows.
+bool batch_dependent(const char* method_id) {
+    for (const char* id : {"augmentation.mixup.mixup", "augmentation.mixup.local_mixup",
+                           "augmentation.splines.spline_y_perturbations"}) {
+        if (std::strcmp(id, method_id) == 0) return true;
+    }
+    return false;
+}
+
 n4m_status_t render(std::string& o) {
     static const char* const kRoles[] = {"transformer", "regressor",  "classifier",
                                          "selector",    "sample_filter", "splitter",
@@ -178,8 +187,7 @@ n4m_status_t render(std::string& o) {
                                         "decision_function", "predict_labels",
                                         "selected_indices", "apply_mask", "serializable",
                                         "affine", "retains_training_rows",
-                                        "affine_transform", "column_aligned",
-                                        "batch_dependent"};
+                                        "affine_transform", "column_aligned"};
     static const char* const kInputs[] = {"y",      "labels", "sample_weight",
                                           "groups", "feature_groups", "blocks",
                                           "axis",   "target_domain",  "fold_ids",
@@ -230,13 +238,14 @@ n4m_status_t render(std::string& o) {
         kind(N4M_ROLE_AUGMENTER, "augmentation");
         o += "],\"capabilities\":[";
         first = true;
-        for (uint32_t c = 0; c < std::size(kCaps); ++c) {
+        for (uint32_t c = 0; c < 12; ++c) {
             if ((info.capabilities & (UINT64_C(1) << c)) == 0) continue;
             o += first ? "\"" : ",\"";
             o += kCaps[c];
             o += '"';
             first = false;
         }
+        if (batch_dependent(info.method_id)) o += first ? "\"batch_dependent\"" : ",\"batch_dependent\"";
         o += "],\"state_format\":";
         add_string(o, info.state_format);
         o += ",\"inputs\":{";

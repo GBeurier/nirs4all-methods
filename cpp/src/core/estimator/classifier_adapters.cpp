@@ -570,7 +570,8 @@ class SparsePlsDaClassifier final : public ClassScoreModel {
         if (st == N4M_OK) st = n4m_config_set_tol(raw_cfg, 1e-4);
         if (st == N4M_OK) st = n4m_config_set_max_iter(raw_cfg, 100);
         if (st != N4M_OK) return st;
-        // The kernel reads the soft-threshold and the variant from the core config.
+        // The kernel reads the soft-threshold from the core config, which has
+        // no public setter.
         auto* core_config = static_cast<core::Config*>(raw_cfg);
         core_config->sparsity_lambda = params.get_double("sparsity_lambda");
         core_config->sparse_pls_da_pls2 = params.get_int("select") == 1;

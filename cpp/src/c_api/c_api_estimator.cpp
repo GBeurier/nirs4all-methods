@@ -305,8 +305,7 @@ N4M_API n4m_status_t n4m_method_info_v1(int32_t index, n4m_method_info_v1_t* out
         info.roles = spec->roles;
         info.n_params = spec->public_count();
         info.capabilities =
-            spec->factory != nullptr ? spec->factory(*spec)->public_capabilities()
-                                     : n4m::estimator::procedure_capabilities(*spec);
+            spec->factory != nullptr ? spec->factory(*spec)->public_capabilities() : 0;
         info.state_format = spec->state_format;
         for (int k = 0; k < N4M_FIT_INPUT_COUNT; ++k) info.inputs[k] = spec->inputs[k];
         // ABI 2.28 and 2.29 appended inputs[N4M_FIT_INPUT_EXTERNAL_PARAMETER]

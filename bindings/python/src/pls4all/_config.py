@@ -19,13 +19,7 @@ def _check(status: int) -> None:
 
 
 class Config:
-    """Thin wrapper around n4m_config_t.
-
-    Only the native settings below can be assigned: any other attribute name
-    raises ``AttributeError`` instead of being ignored by the fit.
-    """
-
-    __slots__ = ("_h", "__weakref__")
+    """Thin wrapper around n4m_config_t."""
 
     def __init__(self) -> None:
         h = ctypes.c_void_p(0)
@@ -104,27 +98,6 @@ class Config:
     @tol.setter
     def tol(self, value: float) -> None:
         _check(lib.n4m_config_set_tol(self._h, ctypes.c_double(float(value))))
-
-    @property
-    def max_iter(self) -> int:
-        out = ctypes.c_int32(0)
-        _check(lib.n4m_config_get_max_iter(self._h, ctypes.byref(out)))
-        return int(out.value)
-
-    @max_iter.setter
-    def max_iter(self, value: int) -> None:
-        _check(lib.n4m_config_set_max_iter(self._h, ctypes.c_int32(int(value))))
-
-    @property
-    def sparsity_lambda(self) -> float:
-        """Relative threshold of the sparse PLS and sparse PLS-DA fits."""
-        out = ctypes.c_double(0.0)
-        _check(lib.n4m_config_get_sparsity_lambda(self._h, ctypes.byref(out)))
-        return float(out.value)
-
-    @sparsity_lambda.setter
-    def sparsity_lambda(self, value: float) -> None:
-        _check(lib.n4m_config_set_sparsity_lambda(self._h, ctypes.c_double(float(value))))
 
     # ---- center / scale / store_scores ----
     def _set_int32(self, setter, value: int | bool) -> None:

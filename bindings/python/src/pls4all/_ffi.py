@@ -253,15 +253,6 @@ lib.n4m_config_get_store_scores.argtypes = [
     ctypes.c_void_p,
     ctypes.POINTER(ctypes.c_int32),
 ]
-lib.n4m_config_set_max_iter.restype = ctypes.c_int
-lib.n4m_config_set_max_iter.argtypes = [ctypes.c_void_p, ctypes.c_int32]
-lib.n4m_config_get_max_iter.restype = ctypes.c_int
-lib.n4m_config_get_max_iter.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int32)]
-lib.n4m_config_set_sparsity_lambda.restype = ctypes.c_int
-lib.n4m_config_set_sparsity_lambda.argtypes = [ctypes.c_void_p, ctypes.c_double]
-lib.n4m_config_get_sparsity_lambda.restype = ctypes.c_int
-lib.n4m_config_get_sparsity_lambda.argtypes = [
-    ctypes.c_void_p, ctypes.POINTER(ctypes.c_double)]
 lib.n4m_config_set_sparse_simpls_legacy.restype = ctypes.c_int
 lib.n4m_config_set_sparse_simpls_legacy.argtypes = [ctypes.c_void_p, ctypes.c_int32]
 lib.n4m_config_get_sparse_simpls_legacy.restype = ctypes.c_int

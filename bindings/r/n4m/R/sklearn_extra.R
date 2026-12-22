@@ -17,9 +17,8 @@
 #'   metadata. Use `predict()` for inference and `coef()` to
 #'   extract regression coefficients.
 #' @param alpha Numeric in [0, 1]. Elastic-net / penalty mixing parameter.
-#'   `NULL` uses the native default.
 #' @export
-ecr <- function(formula, data, ncomp = 2L, alpha = NULL,
+ecr <- function(formula, data, ncomp = 2L, alpha = 0.5,
                  na.action = stats::na.omit) {
     cl <- match.call()
     d <- .n4m_method_design(formula, data, na.action)
@@ -36,12 +35,10 @@ ecr <- function(formula, data, ncomp = 2L, alpha = NULL,
 #'   metadata. Use `predict()` for inference and `coef()` to
 #'   extract regression coefficients.
 #' @param huber_k Numeric >= 0. Huber loss tuning constant.
-#'   `NULL` uses the native default.
 #' @param max_irls_iter Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#'   `NULL` uses the native default.
 #' @export
 robust_pls <- function(formula, data, ncomp = 2L,
-                        huber_k = NULL, max_irls_iter = NULL,
+                        huber_k = 1.345, max_irls_iter = 20L,
                         na.action = stats::na.omit) {
     cl <- match.call()
     d <- .n4m_method_design(formula, data, na.action)
@@ -60,9 +57,8 @@ robust_pls <- function(formula, data, ncomp = 2L,
 #'   metadata. Use `predict()` for inference and `coef()` to
 #'   extract regression coefficients.
 #' @param ridge_lambda Numeric >= 0. Ridge regularisation strength.
-#'   `NULL` uses the native default.
 #' @export
-ridge_pls <- function(formula, data, ncomp = 2L, ridge_lambda = NULL,
+ridge_pls <- function(formula, data, ncomp = 2L, ridge_lambda = 1.0,
                        na.action = stats::na.omit) {
     cl <- match.call()
     d <- .n4m_method_design(formula, data, na.action)
@@ -80,9 +76,8 @@ ridge_pls <- function(formula, data, ncomp = 2L, ridge_lambda = NULL,
 #'   metadata. Use `predict()` for inference and `coef()` to
 #'   extract regression coefficients.
 #' @param alpha Continuum parameter in [0, 1), with 0 for OLS and 0.5 for PLS.
-#'   `NULL` uses the native default.
 #' @export
-continuum_regression <- function(formula, data, ncomp = 2L, alpha = NULL,
+continuum_regression <- function(formula, data, ncomp = 2L, alpha = 0.5,
                                    na.action = stats::na.omit) {
     cl <- match.call()
     d <- .n4m_method_design(formula, data, na.action)
@@ -101,7 +96,7 @@ continuum_regression <- function(formula, data, ncomp = 2L, alpha = NULL,
 #' @inheritParams pls
 #' @param window_size Integer moving-window size.
 #' @export
-recursive_pls <- function(formula, data, ncomp = 2L, window_size,
+recursive_pls <- function(formula, data, ncomp = 2L, window_size = 50L,
                            na.action = stats::na.omit) {
     cl <- match.call()
     d <- .n4m_method_design(formula, data, na.action)
@@ -143,11 +138,10 @@ predict.n4m_recursive_fit <- function(object, newdata = NULL, ...) {
 #'   metadata. Use `predict()` for inference and `coef()` to
 #'   extract regression coefficients.
 #' @param n_estimators Integer >= 1. Number of bootstrap / boosting / random-subspace estimators.
-#'   `NULL` uses the native default.
 #' @param seed Integer. Random seed for reproducibility.
 #' @export
 bagging_pls <- function(formula, data, ncomp = 2L,
-                         n_estimators = NULL, seed = 0L,
+                         n_estimators = 50L, seed = 0L,
                          na.action = stats::na.omit) {
     cl <- match.call()
     d <- .n4m_method_design(formula, data, na.action)
@@ -165,12 +159,10 @@ bagging_pls <- function(formula, data, ncomp = 2L,
 #'   metadata. Use `predict()` for inference and `coef()` to
 #'   extract regression coefficients.
 #' @param n_estimators Integer >= 1. Number of bootstrap / boosting / random-subspace estimators.
-#'   `NULL` uses the native default.
 #' @param learning_rate Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#'   `NULL` uses the native default.
 #' @export
 boosting_pls <- function(formula, data, ncomp = 2L,
-                          n_estimators = NULL, learning_rate = NULL,
+                          n_estimators = 50L, learning_rate = 0.1,
                           na.action = stats::na.omit) {
     cl <- match.call()
     d <- .n4m_method_design(formula, data, na.action)
@@ -189,14 +181,12 @@ boosting_pls <- function(formula, data, ncomp = 2L,
 #'   metadata. Use `predict()` for inference and `coef()` to
 #'   extract regression coefficients.
 #' @param n_estimators Integer >= 1. Number of bootstrap / boosting / random-subspace estimators.
-#'   `NULL` uses the native default.
 #' @param features_per_subspace Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#'   `NULL` uses the native default.
 #' @param seed Integer. Random seed for reproducibility.
 #' @export
 random_subspace_pls <- function(formula, data, ncomp = 2L,
-                                  n_estimators = NULL,
-                                  features_per_subspace = NULL,
+                                  n_estimators = 50L,
+                                  features_per_subspace = 10L,
                                   seed = 0L,
                                   na.action = stats::na.omit) {
     cl <- match.call()
@@ -218,19 +208,16 @@ random_subspace_pls <- function(formula, data, ncomp = 2L,
 #'   metadata. Use `predict()` for inference and `coef()` to
 #'   extract regression coefficients.
 #' @param n_predictive Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#'   `NULL` uses the native default.
 #' @param n_x_orthogonal Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#'   `NULL` uses the native default.
 #' @param n_y_orthogonal Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
-#'   `NULL` uses the native default.
 #' @export
-o2pls <- function(formula, data, n_predictive = NULL,
-                   n_x_orthogonal = NULL, n_y_orthogonal = NULL,
+o2pls <- function(formula, data, n_predictive = 2L,
+                   n_x_orthogonal = 1L, n_y_orthogonal = 1L,
                    na.action = stats::na.omit) {
     cl <- match.call()
     d <- .n4m_method_design(formula, data, na.action)
     res <- o2pls_fit(d$X, d$y, n_predictive, n_x_orthogonal, n_y_orthogonal)
-    .n4m_method_fit_object(formula, cl, d, res, ncol(res$w_predictive),
+    .n4m_method_fit_object(formula, cl, d, res, n_predictive,
                                 method = "o2pls",
                                 extra = list(n_predictive = n_predictive,
                                               n_x_orthogonal = n_x_orthogonal,

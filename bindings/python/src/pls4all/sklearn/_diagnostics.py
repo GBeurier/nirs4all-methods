@@ -80,8 +80,8 @@ def pls_monitoring(model, X_reference, X_monitor, *, alpha: float = 0.95):
     """Run process monitoring on a fitted model: returns T²/Q time
     series + alarm flags for X_monitor against the X_reference baseline.
 
-    ``alpha`` is the confidence level here (0.95 ⇒ upper 5 % tail flagged
-    as anomalous), not the significance level of the native method. Internally the C kernel uses
+    ``alpha`` follows the sklearn / chemometrics convention (0.95 ⇒
+    upper 5 % tail flagged as anomalous). Internally the C kernel uses
     ``1 - alpha`` as the alarm threshold (see
     ``cpp/src/core/pls_monitoring.cpp::pls_monitoring_run``), so the
     conversion happens here.

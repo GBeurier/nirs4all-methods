@@ -1248,8 +1248,8 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         ),
         "use_cases": "Deterministic folds intended to spread X/Y diversity across validation partitions.",
         "limitations": (
-            "The target distance is Euclidean, or Hamming for class codes. `y_metric='mahalanobis'` is refused: the native "
-            "method has no Mahalanobis kernel. `x_only` is pure Kennard–Stone. Using y in fold design "
+            "The public string aliases `y_metric='euclidean'` and `'mahalanobis'` both map to the same Euclidean-Y code; "
+            "the latter name does not invoke a Mahalanobis kernel. `x_only` is pure Kennard–Stone. Using y in fold design "
             "is supervised resampling and must remain inside the training data."
         ),
         "implementation": (
@@ -1271,7 +1271,7 @@ SCIENTIFIC_CONTENT: dict[str, dict[str, str]] = {
         "use_cases": "Preventing replicates, batches, subjects, or lots from crossing train/test folds while spreading representatives.",
         "limitations": (
             "Only int64 group labels cross the C ABI. A mean or median representative can hide within-group heterogeneity; "
-            "fold sample counts may be unbalanced. As in SPXYFold, `y_metric='mahalanobis'` is refused."
+            "fold sample counts may be unbalanced. As in SPXYFold, `'mahalanobis'` currently aliases Euclidean Y distance."
         ),
         "implementation": (
             "Python role API `n4m.model_selection.splitters.SPXYGroupFold`; binding class `SPXYGroupFoldSplitter`; ABI 2 "

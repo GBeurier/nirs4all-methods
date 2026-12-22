@@ -84,7 +84,7 @@ The original campaign measured 22/24 direct agreements. After the sigmoid center
 
 **C ABI (ABI 2):** [`n4m_estimators_kernel_pls_fit`](https://github.com/GBeurier/nirs4all-methods/blob/main/cpp/include/n4m/estimators/regression.h#L213). Use the linked public header for the exact signature, configuration, and result handles.
 
-**R (source-verified):** [`kernel_pls_fit(X, Y, n_components, kernel_type = NULL, gamma = NULL, coef0 = NULL, degree = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`kernel_pls_fit(X, Y, n_components, kernel_type = 1L, gamma = 0.0, coef0 = 1.0, degree = 3L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
 **MATLAB / Octave (source-verified):** [`kernel_pls(X, Y, n_components, kernel_type, gamma, coef0, degree)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/kernel_pls.m).
 

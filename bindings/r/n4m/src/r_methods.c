@@ -224,6 +224,202 @@ static SEXP pack_and_destroy(n4m_method_result_t* mr,
 }
 
 /* ====================================================================
+ * Method-result fits
+ * ==================================================================== */
+
+SEXP r_n4m_sparse_simpls_fit(SEXP X, SEXP Y, SEXP n_components_sexp,
+                              SEXP sparsity_lambda_sexp) {
+    const int nc = INTEGER(n_components_sexp)[0];
+    const double lambda = REAL(sparsity_lambda_sexp)[0];
+    int64_t n_rows = 0, n_cols = 0, y_cols = 0;
+    SEXP X_rm, Y_rm;
+    grab_xy(X, Y, &n_rows, &n_cols, &y_cols, &X_rm, &Y_rm);
+    n4m_context_t* ctx = NULL;
+    n4m_status_t st = n4m_context_create(&ctx);
+    if (st != N4M_OK) { UNPROTECT(2); Rf_error("n4m_context_create failed"); }
+    n4m_config_t* cfg = basic_cfg(nc);
+    n4m_matrix_view_t Xv, Yv;
+    n4m_matrix_view_init_rowmajor(&Xv, REAL(X_rm), n_rows, n_cols, N4M_DTYPE_F64);
+    n4m_matrix_view_init_rowmajor(&Yv, REAL(Y_rm), n_rows, y_cols, N4M_DTYPE_F64);
+    n4m_method_result_t* mr = NULL;
+    st = n4m_estimators_sparse_simpls_fit(ctx, cfg, &Xv, &Yv, lambda, &mr);
+    n4m_config_destroy(cfg);
+    if (st != N4M_OK) {
+        UNPROTECT(2);
+        r_throw("n4m_estimators_sparse_simpls_fit", st, ctx);
+    }
+    n4m_context_destroy(ctx);
+    UNPROTECT(2);
+    const char* keys[] = {"coefficients", "predictions", "x_mean", "y_mean",
+                            "weights_w", "rmse"};
+    return pack_and_destroy(mr, keys, 6, NULL, NULL);
+}
+
+SEXP r_n4m_cppls_fit(SEXP X, SEXP Y, SEXP n_components_sexp, SEXP gamma_sexp) {
+    const int nc = INTEGER(n_components_sexp)[0];
+    const double gamma = REAL(gamma_sexp)[0];
+    int64_t n_rows = 0, n_cols = 0, y_cols = 0;
+    SEXP X_rm, Y_rm;
+    grab_xy(X, Y, &n_rows, &n_cols, &y_cols, &X_rm, &Y_rm);
+    n4m_context_t* ctx = NULL;
+    n4m_status_t st = n4m_context_create(&ctx);
+    if (st != N4M_OK) { UNPROTECT(2); Rf_error("n4m_context_create failed"); }
+    n4m_config_t* cfg = basic_cfg(nc);
+    n4m_matrix_view_t Xv, Yv;
+    n4m_matrix_view_init_rowmajor(&Xv, REAL(X_rm), n_rows, n_cols, N4M_DTYPE_F64);
+    n4m_matrix_view_init_rowmajor(&Yv, REAL(Y_rm), n_rows, y_cols, N4M_DTYPE_F64);
+    n4m_method_result_t* mr = NULL;
+    st = n4m_estimators_cppls_fit(ctx, cfg, &Xv, &Yv, gamma, &mr);
+    n4m_config_destroy(cfg);
+    if (st != N4M_OK) {
+        UNPROTECT(2);
+        r_throw("n4m_estimators_cppls_fit", st, ctx);
+    }
+    n4m_context_destroy(ctx);
+    UNPROTECT(2);
+    const char* keys[] = {"coefficients", "predictions", "x_mean", "y_mean", "rmse"};
+    return pack_and_destroy(mr, keys, 5, NULL, NULL);
+}
+
+SEXP r_n4m_weighted_pls_fit(SEXP X, SEXP Y, SEXP n_components_sexp,
+                             SEXP sample_weights_sexp) {
+    if (TYPEOF(sample_weights_sexp) != REALSXP)
+        Rf_error("sample_weights must be numeric");
+    const int nc = INTEGER(n_components_sexp)[0];
+    int64_t n_rows = 0, n_cols = 0, y_cols = 0;
+    SEXP X_rm, Y_rm;
+    grab_xy(X, Y, &n_rows, &n_cols, &y_cols, &X_rm, &Y_rm);
+    if (Rf_length(sample_weights_sexp) != n_rows) {
+        UNPROTECT(2);
+        Rf_error("length(sample_weights) (%d) must equal nrow(X) (%lld)",
+                  Rf_length(sample_weights_sexp), (long long)n_rows);
+    }
+    n4m_context_t* ctx = NULL;
+    n4m_status_t st = n4m_context_create(&ctx);
+    if (st != N4M_OK) { UNPROTECT(2); Rf_error("n4m_context_create failed"); }
+    n4m_config_t* cfg = basic_cfg(nc);
+    n4m_matrix_view_t Xv, Yv;
+    n4m_matrix_view_init_rowmajor(&Xv, REAL(X_rm), n_rows, n_cols, N4M_DTYPE_F64);
+    n4m_matrix_view_init_rowmajor(&Yv, REAL(Y_rm), n_rows, y_cols, N4M_DTYPE_F64);
+    n4m_method_result_t* mr = NULL;
+    st = n4m_estimators_weighted_pls_fit(ctx, cfg, &Xv, &Yv,
+                               REAL(sample_weights_sexp),
+                               (int64_t)Rf_length(sample_weights_sexp), &mr);
+    n4m_config_destroy(cfg);
+    if (st != N4M_OK) {
+        UNPROTECT(2);
+        r_throw("n4m_estimators_weighted_pls_fit", st, ctx);
+    }
+    n4m_context_destroy(ctx);
+    UNPROTECT(2);
+    const char* keys[] = {"coefficients", "predictions", "x_mean", "y_mean", "rmse"};
+    return pack_and_destroy(mr, keys, 5, NULL, NULL);
+}
+
+SEXP r_n4m_mb_pls_fit(SEXP X, SEXP Y, SEXP n_components_sexp,
+                       SEXP block_sizes_sexp) {
+    if (TYPEOF(block_sizes_sexp) != INTSXP && TYPEOF(block_sizes_sexp) != REALSXP)
+        Rf_error("block_sizes must be integer or numeric");
+    const int nc = INTEGER(n_components_sexp)[0];
+    int64_t n_rows = 0, n_cols = 0, y_cols = 0;
+    SEXP X_rm, Y_rm;
+    grab_xy(X, Y, &n_rows, &n_cols, &y_cols, &X_rm, &Y_rm);
+    const int n_blocks = Rf_length(block_sizes_sexp);
+    int64_t* bs = (int64_t*)R_alloc((size_t)n_blocks, sizeof(int64_t));
+    int64_t bs_sum = 0;
+    for (int i = 0; i < n_blocks; ++i) {
+        const double d = (TYPEOF(block_sizes_sexp) == INTSXP)
+            ? (INTEGER(block_sizes_sexp)[i] == NA_INTEGER ? NAN
+                                                          : INTEGER(block_sizes_sexp)[i])
+            : REAL(block_sizes_sexp)[i];
+        /* Block sizes are column counts: never truncated. */
+        if (!R_FINITE(d) || d != floor(d) || d < 1 || d > (double)n_cols) {
+            UNPROTECT(2);
+            Rf_error("block_sizes must contain positive integers (entry %d is not one)", i + 1);
+        }
+        bs[i] = (int64_t)d;
+        bs_sum += bs[i];
+    }
+    if (bs_sum != n_cols) {
+        UNPROTECT(2);
+        Rf_error("sum(block_sizes)=%lld must equal ncol(X)=%lld",
+                  (long long)bs_sum, (long long)n_cols);
+    }
+    n4m_context_t* ctx = NULL;
+    n4m_status_t st = n4m_context_create(&ctx);
+    if (st != N4M_OK) { UNPROTECT(2); Rf_error("n4m_context_create failed"); }
+    n4m_config_t* cfg = basic_cfg(nc);
+    n4m_config_set_solver(cfg, N4M_SOLVER_NIPALS); /* MB-PLS requires NIPALS */
+    n4m_matrix_view_t Xv, Yv;
+    n4m_matrix_view_init_rowmajor(&Xv, REAL(X_rm), n_rows, n_cols, N4M_DTYPE_F64);
+    n4m_matrix_view_init_rowmajor(&Yv, REAL(Y_rm), n_rows, y_cols, N4M_DTYPE_F64);
+    n4m_method_result_t* mr = NULL;
+    st = n4m_estimators_mb_pls_fit(ctx, cfg, &Xv, &Yv, bs, n_blocks, &mr);
+    n4m_config_destroy(cfg);
+    if (st != N4M_OK) {
+        UNPROTECT(2);
+        r_throw("n4m_estimators_mb_pls_fit", st, ctx);
+    }
+    n4m_context_destroy(ctx);
+    UNPROTECT(2);
+    const char* keys[] = {"coefficients", "predictions", "x_mean", "x_scale",
+                            "intercept", "block_weights", "rmse"};
+    return pack_and_destroy(mr, keys, 7, NULL, NULL);
+}
+
+SEXP r_n4m_pls_glm_fit(SEXP X, SEXP Y, SEXP n_components_sexp, SEXP poisson_sexp) {
+    const int nc = INTEGER(n_components_sexp)[0];
+    const int poisson = INTEGER(poisson_sexp)[0];
+    int64_t n_rows = 0, n_cols = 0, y_cols = 0;
+    SEXP X_rm, Y_rm;
+    grab_xy(X, Y, &n_rows, &n_cols, &y_cols, &X_rm, &Y_rm);
+    n4m_context_t* ctx = NULL;
+    n4m_status_t st = n4m_context_create(&ctx);
+    if (st != N4M_OK) { UNPROTECT(2); Rf_error("n4m_context_create failed"); }
+    n4m_config_t* cfg = basic_cfg(nc);
+    n4m_matrix_view_t Xv, Yv;
+    n4m_matrix_view_init_rowmajor(&Xv, REAL(X_rm), n_rows, n_cols, N4M_DTYPE_F64);
+    n4m_matrix_view_init_rowmajor(&Yv, REAL(Y_rm), n_rows, y_cols, N4M_DTYPE_F64);
+    n4m_method_result_t* mr = NULL;
+    st = n4m_estimators_pls_glm_fit(ctx, cfg, &Xv, &Yv, poisson, &mr);
+    n4m_config_destroy(cfg);
+    if (st != N4M_OK) {
+        UNPROTECT(2);
+        r_throw("n4m_estimators_pls_glm_fit", st, ctx);
+    }
+    n4m_context_destroy(ctx);
+    UNPROTECT(2);
+    const char* keys[] = {"coefficients", "intercept", "predictions",
+                            "x_mean", "rmse"};
+    return pack_and_destroy(mr, keys, 5, NULL, NULL);
+}
+
+SEXP r_n4m_mir_pls_fit(SEXP X, SEXP Y, SEXP n_components_sexp) {
+    const int nc = INTEGER(n_components_sexp)[0];
+    int64_t n_rows = 0, n_cols = 0, y_cols = 0;
+    SEXP X_rm, Y_rm;
+    grab_xy(X, Y, &n_rows, &n_cols, &y_cols, &X_rm, &Y_rm);
+    n4m_context_t* ctx = NULL;
+    n4m_status_t st = n4m_context_create(&ctx);
+    if (st != N4M_OK) { UNPROTECT(2); Rf_error("n4m_context_create failed"); }
+    n4m_config_t* cfg = basic_cfg(nc);
+    n4m_matrix_view_t Xv, Yv;
+    n4m_matrix_view_init_rowmajor(&Xv, REAL(X_rm), n_rows, n_cols, N4M_DTYPE_F64);
+    n4m_matrix_view_init_rowmajor(&Yv, REAL(Y_rm), n_rows, y_cols, N4M_DTYPE_F64);
+    n4m_method_result_t* mr = NULL;
+    st = n4m_estimators_mir_pls_fit(ctx, cfg, &Xv, &Yv, &mr);
+    n4m_config_destroy(cfg);
+    if (st != N4M_OK) {
+        UNPROTECT(2);
+        r_throw("n4m_estimators_mir_pls_fit", st, ctx);
+    }
+    n4m_context_destroy(ctx);
+    UNPROTECT(2);
+    const char* keys[] = {"coefficients", "predictions", "x_mean", "y_mean", "rmse"};
+    return pack_and_destroy(mr, keys, 5, NULL, NULL);
+}
+
+/* ====================================================================
  * Selectors
  * ==================================================================== */
 

@@ -22,7 +22,7 @@ Extended Multiplicative Scatter Correction (polynomial).
 from n4m.transform.scatter import EMSC
 ```
 
-Source signature: [`EMSC(degree: int = 2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L307).
+Source signature: [`EMSC(degree: int = 2)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L298).
 
 **R (source-verified):** [`emsc_fit(X, degree = 2L)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/preprocessing.R).
 

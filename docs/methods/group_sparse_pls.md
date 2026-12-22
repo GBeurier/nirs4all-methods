@@ -79,7 +79,7 @@ from n4m.estimators.regression.sparse import group_sparse_pls
 
 Source signature: `group_sparse_pls(X: Any, y: Any, *, n_components: int = 2, group_assignment: Any, keep_groups: Any = 0, mode: str = 'regression', scale: bool = True, max_iter: int = 500, tol: float = 1e-06)` ([`n4m/estimators/regression/sparse.py`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/estimators/regression/sparse.py#L39)).
 
-**R (source-verified):** [`group_sparse_pls_fit(X, Y, n_components, group_assignment, keep_groups = NULL, mode = NULL, scale = NULL, max_iter = NULL, tol = NULL)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
+**R (source-verified):** [`group_sparse_pls_fit(X, Y, n_components, group_assignment, keep_groups = 0L, mode = "regression", scale = TRUE, max_iter = 500L, tol = 1e-6)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/methods_extra.R).
 
 **MATLAB / Octave (source-verified):** [`group_sparse_pls(X, Y, n_components, group_assignment, keep_groups)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/matlab/+n4m/group_sparse_pls.m).
 

@@ -17,7 +17,7 @@ function res = pls_monitoring(X_reference, Y_reference, X_monitor, ...
 %   t2_threshold, q_threshold,
 %   alpha                       : scalars.
 if nargin < 5 || isempty(alpha)
-    alpha = [];
+    alpha = 0.05;
 end
 params = struct("X_monitor", double(X_monitor), ...
                 "alpha", double(alpha));

@@ -1249,10 +1249,7 @@ void conformance(n4m_context_t* ctx, const Inputs& inputs, int32_t index, int32_
 
     const uint32_t role = info.roles;
     CHECK(role == N4M_ROLE_SPLITTER || role == N4M_ROLE_AUGMENTER || role == N4M_ROLE_GENERIC);
-    // A procedure has no fitted state; an augmenter may depend on the batch.
-    const std::uint64_t allowed =
-        (info.roles & N4M_ROLE_AUGMENTER) != 0 ? N4M_CAP_BATCH_DEPENDENT : 0;
-    CHECK((info.capabilities & ~allowed) == 0 && std::strcmp(info.state_format, "") == 0);
+    CHECK(info.capabilities == 0 && std::strcmp(info.state_format, "") == 0);
     n4m_estimator_t* est = nullptr;
     CHECK(n4m_estimator_create(ctx, info.method_id, nullptr, &est) == N4M_ERR_INVALID_ARGUMENT);
     CHECK(est == nullptr);

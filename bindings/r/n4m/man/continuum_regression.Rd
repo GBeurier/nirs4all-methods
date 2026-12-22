@@ -8,7 +8,7 @@ continuum_regression(
   formula,
   data,
   ncomp = 2L,
-  alpha = NULL,
+  alpha = 0.5,
   na.action = stats::na.omit
 )
 }
@@ -22,8 +22,7 @@ containing the response and predictor columns referenced by
 
 \item{ncomp}{Integer. Number of latent components.}
 
-\item{alpha}{Continuum parameter in [0, 1), with 0 for OLS and 0.5 for PLS.
-`NULL` uses the native default.}
+\item{alpha}{Continuum parameter in [0, 1), with 0 for OLS and 0.5 for PLS.}
 
 \item{na.action}{What to do with `NA`s. Default: `na.omit`.}
 }

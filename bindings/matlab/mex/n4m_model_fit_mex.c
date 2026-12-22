@@ -24,7 +24,6 @@
  */
 
 #include "mex.h"
-#include "n4m/descriptor_defaults.h"
 #include "n4m/n4m.h"
 
 #include <stdlib.h>
@@ -235,18 +234,10 @@ void mexFunction(int nlhs, mxArray *plhs[],
     n4m_config_set_solver(cfg, solver);
     n4m_config_set_deflation(cfg, deflation);
     n4m_config_set_n_components(cfg, n_components);
-    /* Centering and scaling are the defaults of the native method. */
-    static const struct {
-        const char *name;
-        n4m_status_t (*set)(n4m_config_t *, int32_t);
-    } flags[] = {{"center_x", n4m_config_set_center_x}, {"scale_x", n4m_config_set_scale_x},
-                 {"center_y", n4m_config_set_center_y}, {"scale_y", n4m_config_set_scale_y}};
-    const int32_t method = n4m_descriptor_find(algo == N4M_ALGO_PCR ? "pcr" : "opls");
-    for (int i = 0; i < 4; ++i) {
-        double value = 1.0;
-        (void)n4m_descriptor_default(method, flags[i].name, &value);
-        flags[i].set(cfg, (int32_t)value);
-    }
+    n4m_config_set_center_x(cfg, 1);
+    n4m_config_set_scale_x(cfg, 0);
+    n4m_config_set_center_y(cfg, 1);
+    n4m_config_set_scale_y(cfg, 0);
     n4m_config_set_tol(cfg, 1e-6);
     n4m_config_set_max_iter(cfg, 500);
     n4m_config_set_store_scores(cfg, 0);

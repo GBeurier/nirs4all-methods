@@ -10,9 +10,7 @@
 // state as plain doubles via getState/setState so it round-trips into a saved
 // model bundle for predict-later, without re-fitting on the training data.
 //
-// Param vectors (order matters). A value that is left out takes the default of the
-// native role behind the operator (see PP_ROLES in wasm_entry.c); a value beyond the
-// list is refused.
+// Param vectors (order matters):
 //   StandardNormalVariate : []                       (SNV; with_mean/std on)
 //   MSC                   : []                        (stateful — call fit first)
 //   SavitzkyGolay         : [window, polyorder, deriv, mode?, cval?]

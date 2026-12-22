@@ -11,11 +11,7 @@ n4m_affine_fit(method, X, Y, n_components = 2L, params = list())
 \item{X}{A finite numeric samples-by-features matrix.}
 \item{Y}{A finite numeric response vector or samples-by-targets matrix.}
 \item{n_components}{A positive component count; ridge ignores it.}
-\item{params}{Named method-specific parameters. \code{ridge}, \code{ridge_pls},
-\code{robust_pls}, \code{sparse_simpls} and \code{mb_pls} also accept the logical flags
-\code{scale_x} and \code{scale_y} (\code{ridge}: \code{scale_x} only), and the first three
-\code{center_x} and \code{center_y}. An omitted parameter has the default of the native
-descriptor.}
+\item{params}{A named list of method-specific parameters.}
 \item{object}{An \code{n4m_affine_fit} object.}
 \item{newdata}{A finite numeric matrix in the fitted feature order.}
 \item{...}{Unused.}

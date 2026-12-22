@@ -16,14 +16,6 @@
   di_pls = c("X_target", "di_lambda"),
   group_sparse_pls = c("group_assignment", "keep_groups", "mode", "scale", "max_iter", "tol"))
 
-# Centering and scaling that the descriptor of the method declares. mb_pls
-# scales the columns of each block.
-.n4m_affine_flags <- list(
-  ridge = c("center_x", "scale_x", "center_y"),
-  ridge_pls = c("center_x", "scale_x", "center_y", "scale_y"),
-  robust_pls = c("center_x", "scale_x", "center_y", "scale_y"),
-  sparse_simpls = c("scale_x", "scale_y"), mb_pls = c("scale_x", "scale_y"))
-
 # Serialized external pointers cannot retain a C address. Every promoted fit
 # also stores native N4MM bytes, so readRDS() can rehydrate for prediction.
 .n4m_persistent_model <- function(pointer, bytes) {
@@ -58,11 +50,7 @@ n4m_affine_supported_methods <- function() c(
 #' @param X Finite numeric samples-by-features matrix.
 #' @param Y Finite numeric response vector or samples-by-targets matrix.
 #' @param n_components Positive component count; ignored by ridge's solver.
-#' @param params Named method-specific parameters. `ridge`, `ridge_pls`,
-#'   `robust_pls`, `sparse_simpls` and `mb_pls` also accept the logical flags
-#'   `scale_x` and `scale_y` (`ridge`: `scale_x` only), and the first three
-#'   `center_x` and `center_y`. An omitted parameter has the default of the
-#'   native descriptor.
+#' @param params Named method-specific parameters.
 #' @return An `n4m_affine_fit` object with a native prediction model.
 #' @export
 n4m_affine_fit <- function(method, X, Y, n_components = 2L, params = list()) {
@@ -88,20 +76,8 @@ n4m_affine_fit <- function(method, X, Y, n_components = 2L, params = list()) {
   if (!is.list(params) || (length(params) &&
       (is.null(names(params)) || anyNA(names(params)) ||
        any(!nzchar(names(params))) || anyDuplicated(names(params)) ||
-       !all(names(params) %in% c(.n4m_affine_methods[[method]],
-                                 .n4m_affine_flags[[method]])))))
+       !all(names(params) %in% .n4m_affine_methods[[method]]))))
     stop("unsupported affine method parameters", call. = FALSE)
-  stated <- params
-  flags <- intersect(names(params), .n4m_affine_flags[[method]])
-  if (!all(vapply(params[flags], function(flag)
-    is.logical(flag) && length(flag) == 1L && !is.na(flag), logical(1))))
-    stop("centering and scaling flags must be TRUE or FALSE", call. = FALSE)
-  flag <- function(name) if (name %in% flags) as.integer(params[[name]]) else NA_integer_
-  center_x <- flag("center_x")
-  scale_x <- flag("scale_x")
-  center_y <- flag("center_y")
-  scale_y <- flag("scale_y")
-  params <- params[setdiff(names(params), flags)]
   if (identical(method, "group_sparse_pls")) {
     groups <- params$group_assignment
     if (is.null(groups) || !is.numeric(groups) ||
@@ -132,7 +108,7 @@ n4m_affine_fit <- function(method, X, Y, n_components = 2L, params = list()) {
   storage.mode(X) <- "double"
   storage.mode(Y_matrix) <- "double"
   result <- .Call("r_n4m_affine_dispatch_fit", method, X, Y_matrix,
-    as.integer(n_components), params, center_x, scale_x, center_y, scale_y, PACKAGE = "n4m")
+    as.integer(n_components), params, 1L, 0L, 1L, 0L, PACKAGE = "n4m")
   coefficients <- as.matrix(result$coefficients)
   direct_intercept <- method %in% c("mb_pls", "ridge")
   x_mean <- if (direct_intercept) NULL else as.numeric(result$x_mean)
@@ -150,7 +126,7 @@ n4m_affine_fit <- function(method, X, Y, n_components = 2L, params = list()) {
          call. = FALSE)
   model_bytes <- n4m_model_export(result$native_model)
   structure(list(method = method, n_components = as.integer(n_components),
-    params = c(params, stated[flags]), coefficients = coefficients, x_mean = x_mean,
+    params = params, coefficients = coefficients, x_mean = x_mean,
     y_mean = y_mean, intercept = if (direct_intercept)
       as.numeric(result$intercept) else NULL,
     n_features_in = ncol(X), n_targets = ncol(Y_matrix),

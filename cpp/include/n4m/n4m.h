@@ -534,13 +534,6 @@ N4M_API n4m_status_t n4m_config_set_tol              (n4m_config_t*, double tol)
 N4M_API n4m_status_t n4m_config_set_max_iter         (n4m_config_t*, int32_t max_iter);
 N4M_API n4m_status_t n4m_config_set_store_scores     (n4m_config_t*, int32_t enabled);
 N4M_API n4m_status_t n4m_config_set_store_diagnostics(n4m_config_t*, int32_t enabled);
-/* ABI 2.32. Sparsity threshold read by the sparse PLS and sparse PLS-DA fits:
- * the relative `eta` of Chun & Keles, 0 (default) for no sparsity. Finite and
- * non-negative, otherwise N4M_ERR_INVALID_ARGUMENT; the fits require [0, 1). */
-N4M_API n4m_status_t n4m_config_set_sparsity_lambda(n4m_config_t* cfg, double lambda);
-N4M_API n4m_status_t n4m_config_get_sparsity_lambda(const n4m_config_t* cfg,
-                                                    double* out_lambda);
-
 /* Switch `n4m_estimators_sparse_simpls_fit` between the default Chun & Keles 2010
  * spls algorithm (enabled=0; matches R `spls::spls`) and the legacy
  * per-component absolute soft-threshold of the SIMPLS direction

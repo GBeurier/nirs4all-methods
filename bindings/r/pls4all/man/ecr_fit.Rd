@@ -4,7 +4,7 @@
 \alias{ecr_fit}
 \title{Elastic Component Regression (Liu 2009/2010).}
 \usage{
-ecr_fit(X, Y, n_components, alpha = NULL)
+ecr_fit(X, Y, n_components, alpha = 0.5)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
@@ -13,8 +13,7 @@ ecr_fit(X, Y, n_components, alpha = NULL)
 
 \item{n_components}{Integer. Number of latent components.}
 
-\item{alpha}{Numeric in [0, 1]. Elastic-net / penalty mixing parameter.
-`NULL` uses the native default.}
+\item{alpha}{Numeric in [0, 1]. Elastic-net / penalty mixing parameter.}
 }
 \description{
 Elastic Component Regression (Liu 2009/2010).

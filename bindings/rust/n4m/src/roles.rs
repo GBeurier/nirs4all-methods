@@ -28,7 +28,6 @@ pub const CAP_APPLY_MASK: u64 = 1 << 6;
 pub const CAP_SERIALIZABLE: u64 = 1 << 7;
 pub const CAP_AFFINE: u64 = 1 << 8;
 pub const CAP_RETAINS_TRAINING_ROWS: u64 = 1 << 9;
-pub const CAP_BATCH_DEPENDENT: u64 = 1 << 12;
 
 const EXPORT_ALLOW_TRAINING_ROWS: u32 = 1 << 0;
 

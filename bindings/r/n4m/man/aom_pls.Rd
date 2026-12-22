@@ -5,22 +5,20 @@
 \alias{poppls}
 \title{AOM-PLS and POP-PLS adaptive operator selection}
 \usage{
-aom_pls(X, Y, max_components = 3L, n_operators = NULL, cv = NULL)
+aom_pls(X, Y, max_components = 3L, n_operators = 9L, cv = 3L)
 
-aompls(X, Y, max_components = 3L, n_operators = NULL, cv = NULL)
+aompls(X, Y, max_components = 3L, n_operators = 9L, cv = 3L)
 
-pop_pls(X, Y, max_components = 3L, n_operators = NULL, cv = NULL)
+pop_pls(X, Y, max_components = 3L, n_operators = 9L, cv = 3L)
 
-poppls(X, Y, max_components = 3L, n_operators = NULL, cv = NULL)
+poppls(X, Y, max_components = 3L, n_operators = 9L, cv = 3L)
 }
 \arguments{
 \item{X}{Numeric matrix of spectra, with rows as samples and columns as wavelengths.}
 \item{Y}{Numeric vector or matrix of responses, with one row per sample.}
 \item{max_components}{Maximum number of latent PLS components.}
-\item{n_operators}{Number of leading operators of the native AOM bank.
-\code{NULL} uses the whole bank.}
-\item{cv}{Number of contiguous cross-validation folds. \code{NULL} uses the
-native default.}
+\item{n_operators}{Number of compact AOM bank operators to expose.}
+\item{cv}{Number of contiguous cross-validation folds.}
 }
 \value{
 A named list. Both functions return \code{predictions}, \code{operator_kinds},
@@ -36,7 +34,7 @@ selection, where each retained PLS component may use a different
 preprocessing operator.
 }
 \details{
-The operator bank is the default bank of the native method:
+The operator bank mirrors the compact public \code{nirs4all} AOM bank:
 identity, Savitzky-Golay smoothers, Savitzky-Golay derivatives, polynomial
 detrending, and finite difference. The implementation is provided by the
 native n4m AOM selector ABI.

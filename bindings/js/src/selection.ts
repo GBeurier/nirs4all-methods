@@ -111,8 +111,8 @@ export function selectVariables(method: string, X: Matrix, Y: Matrix,
 
 /** Native SPA (the authors' spa.m with the elimination of Galvao et al. 2008)
  * scored by leave-one-out cross-validation; mMax 0 selects min(N - 2, K). */
-export function selectSpa(X: Matrix, Y: Matrix, mMin?: number, mMax?: number,
-                          autoscaling?: boolean, elimination?: boolean): BigInt64Array {
+export function selectSpa(X: Matrix, Y: Matrix, mMin: number = 1, mMax: number = 0,
+                          autoscaling: boolean = false, elimination: boolean = true): BigInt64Array {
     return selectVariables("spa_select", X, Y, 1,
         { m_min: mMin, m_max: mMax, autoscaling, elimination });
 }

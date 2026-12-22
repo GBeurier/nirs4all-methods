@@ -31,10 +31,6 @@
  * X_target, y_labels, …). Each algorithm documents its expected
  * fields below.
  *
- * An omitted or empty scalar parameter takes the default that the native
- * manifest declares for the method; a parameter without a published default is
- * required. The output field `params` holds the values that were used.
- *
  * Returns a struct with the MethodResult arrays + scalars converted
  * to MATLAB-friendly types (column-major matrices, row-vectors, scalar
  * doubles, MATLAB 1-based indices for *_indices fields).
@@ -44,7 +40,6 @@
  */
 
 #include "mex.h"
-#include "n4m/descriptor_defaults.h"
 #include "n4m/n4m.h"
 
 #include <stdio.h>
@@ -242,6 +237,89 @@ static int64_t* get_int64_vec_field(const mxArray *params, const char *name,
     return out;
 }
 
+/* Build a deterministic k-fold contiguous-blocks ValidationPlan over
+ * n samples. Auto-clamps requested k to min(requested, n/2) so very small
+ * datasets still get at least 2 folds. Returns NULL on alloc / API
+ * failure or when n < 4 (not enough rows for a meaningful CV).
+ * Caller owns the result and must release it via
+ * n4m_validation_plan_destroy. */
+static n4m_validation_plan_t* make_default_plan(int n, int requested_folds) {
+    if (n < 4) return NULL;
+    int n_folds = requested_folds;
+    if (n_folds > n / 2) n_folds = n / 2;
+    if (n_folds < 2) n_folds = 2;
+    n4m_validation_plan_t *plan = NULL;
+    if (n4m_validation_plan_create(&plan) != N4M_OK) return NULL;
+    if (n4m_validation_plan_set_n_samples(plan, (int64_t)n) != N4M_OK) {
+        n4m_validation_plan_destroy(plan);
+        return NULL;
+    }
+    /* Match the canonical Python/registry plan: equal floor-sized
+     * contiguous folds, with the remainder assigned to the final fold. */
+    int fold_size = n / n_folds;
+    int64_t *train = (int64_t *)mxMalloc((size_t)n * sizeof(int64_t));
+    int64_t *test  = (int64_t *)mxMalloc((size_t)n * sizeof(int64_t));
+    for (int f = 0; f < n_folds; ++f) {
+        int t_start = f * fold_size;
+        int t_end = (f < n_folds - 1) ? (t_start + fold_size) : n;
+        int n_test = t_end - t_start;
+        int n_train = n - n_test;
+        int ti = 0, te = 0;
+        for (int i = 0; i < n; ++i) {
+            if (i >= t_start && i < t_end) test[te++] = (int64_t)i;
+            else                            train[ti++] = (int64_t)i;
+        }
+        if (n4m_validation_plan_add_fold(plan, train, ti, test, te) != N4M_OK) {
+            mxFree(train); mxFree(test);
+            n4m_validation_plan_destroy(plan);
+            return NULL;
+        }
+    }
+    mxFree(train); mxFree(test);
+    return plan;
+}
+
+/* Compact public nirs4all AOM bank: strict-linear primitives only. */
+static n4m_status_t make_compact_aom_bank(int n_ops,
+                                           n4m_operator_bank_t **out_bank) {
+    if (!out_bank) return N4M_ERR_INVALID_ARGUMENT;
+    *out_bank = NULL;
+    if (n_ops < 1) n_ops = 1;
+    if (n_ops > 9) n_ops = 9;
+    n4m_operator_bank_t *bank = NULL;
+    n4m_status_t st = n4m_operator_bank_create(&bank);
+    if (st != N4M_OK) return st;
+
+    const double sg11_p2[] = {11.0, 2.0};
+    const double sg21_p3[] = {21.0, 3.0};
+    const double sg11_p2_d1[] = {11.0, 2.0, 1.0};
+    const double sg21_p3_d1[] = {21.0, 3.0, 1.0};
+    const double sg11_p2_d2[] = {11.0, 2.0, 2.0};
+    const double detrend_1[] = {1.0};
+    const double detrend_2[] = {2.0};
+    const double fd_1[] = {1.0};
+
+    for (int i = 0; st == N4M_OK && i < n_ops; ++i) {
+        switch (i) {
+        case 0: st = n4m_operator_bank_add(bank, N4M_OP_IDENTITY, NULL, 0); break;
+        case 1: st = n4m_operator_bank_add(bank, N4M_OP_SAVGOL_SMOOTH, sg11_p2, 2); break;
+        case 2: st = n4m_operator_bank_add(bank, N4M_OP_SAVGOL_SMOOTH, sg21_p3, 2); break;
+        case 3: st = n4m_operator_bank_add(bank, N4M_OP_SAVGOL_DERIVATIVE, sg11_p2_d1, 3); break;
+        case 4: st = n4m_operator_bank_add(bank, N4M_OP_SAVGOL_DERIVATIVE, sg21_p3_d1, 3); break;
+        case 5: st = n4m_operator_bank_add(bank, N4M_OP_SAVGOL_DERIVATIVE, sg11_p2_d2, 3); break;
+        case 6: st = n4m_operator_bank_add(bank, N4M_OP_DETREND_POLY, detrend_1, 1); break;
+        case 7: st = n4m_operator_bank_add(bank, N4M_OP_DETREND_POLY, detrend_2, 1); break;
+        default: st = n4m_operator_bank_add(bank, N4M_OP_FINITE_DIFFERENCE, fd_1, 1); break;
+        }
+    }
+    if (st != N4M_OK) {
+        n4m_operator_bank_destroy(bank);
+        return st;
+    }
+    *out_bank = bank;
+    return N4M_OK;
+}
+
 static mxArray* vector_from_i32(const int32_t *data, int32_t n, int shift) {
     mxArray *mx = mxCreateDoubleMatrix(1, n, mxREAL);
     double *dst = mxGetPr(mx);
@@ -412,48 +490,6 @@ static void throw_status(n4m_status_t st, const char *algo,
     mexErrMsgIdAndTxt("pls4all:fit", "%s", buf);
 }
 
-/* The caller's value of a scalar parameter, or the default that the native
- * manifest declares under `desc`. The value is recorded in `used`. */
-typedef struct {
-    const mxArray *params;
-    mxArray *used;
-    const char *algo;
-    int32_t method;
-    n4m_context_t *ctx;
-    n4m_config_t *cfg;
-    double *X, *Y;
-} fit_call_t;
-
-static double param_value(const fit_call_t *call, const char *name, const char *desc) {
-    double value = 0.0;
-    const mxArray *given = get_array_field(call->params, name);
-    if (given && mxGetNumberOfElements(given) > 0) {
-        value = mxGetScalar(given);
-    } else if (!n4m_descriptor_default(call->method, desc, &value)) {
-        char what[160];
-        snprintf(what, sizeof(what), "%s (params.%s is required)", call->algo, name);
-        throw_status(N4M_ERR_INVALID_ARGUMENT, what, call->ctx, call->cfg, call->X, call->Y);
-    }
-    if (mxGetFieldNumber(call->used, name) < 0) mxAddField(call->used, name);
-    mxSetField(call->used, 0, name, mxCreateDoubleScalar(value));
-    return value;
-}
-
-/* Same for params.seed, which keeps all 64 bits. */
-static uint64_t seed_value(const fit_call_t *call) {
-    double value = 0.0;
-    (void)n4m_descriptor_default(call->method, "seed", &value);
-    const uint64_t seed = get_u64_field(call->params, "seed", (uint64_t)value);
-    mxArray *used = mxCreateNumericMatrix(1, 1, mxUINT64_CLASS, mxREAL);
-    *(uint64_t *)mxGetData(used) = seed;
-    mxAddField(call->used, "seed");
-    mxSetField(call->used, 0, "seed", used);
-    return seed;
-}
-
-#define PARAM_AS(name, desc) param_value(&call, name, desc)
-#define PARAM(name) PARAM_AS(name, name)
-
 /* ---- mexFunction ----------------------------------------------------- */
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
@@ -495,31 +531,19 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         mexErrMsgIdAndTxt("pls4all:ctx", "n4m_context_create failed");
     }
     n4m_config_t *cfg = basic_cfg(n_components);
-    /* Diagnostics are dispatched under their C function name. */
-    char leaf[80];
-    snprintf(leaf, sizeof(leaf), "%s", algo);
-    char *suffix = strstr(leaf, "_compute");
-    if (!suffix && strcmp(algo, "pls_monitoring_run") == 0) suffix = strstr(leaf, "_run");
-    if (suffix) *suffix = '\0';
-    const fit_call_t call = {params, mxCreateStructMatrix(1, 1, 0, NULL), algo,
-                             n4m_descriptor_find(leaf), ctx, cfg, X, Y};
-    /* These methods deflate with NIPALS; params.solver (NIPALS=0, SIMPLS=1,
-     * SVD=5) selects another solver. */
-    int solver = get_int_field(params, "solver", -1);
-    if (solver < 0 && (strcmp(algo, "cppls") == 0 || strcmp(algo, "ridge_pls") == 0))
-        solver = N4M_SOLVER_NIPALS;
-    if (solver >= 0) n4m_config_set_solver(cfg, (n4m_solver_t)solver);
-    /* A method that declares no flag centers and does not scale. */
-    static const struct {
-        const char *name;
-        double fallback;
-        n4m_status_t (*set)(n4m_config_t *, int32_t);
-    } flags[] = {{"center_x", 1, n4m_config_set_center_x}, {"scale_x", 0, n4m_config_set_scale_x},
-                 {"center_y", 1, n4m_config_set_center_y}, {"scale_y", 0, n4m_config_set_scale_y}};
-    for (int i = 0; i < 4; ++i) {
-        double value = flags[i].fallback;
-        (void)n4m_descriptor_default(call.method, flags[i].name, &value);
-        flags[i].set(cfg, (int32_t)get_scalar_field(params, flags[i].name, value));
+    /* Item #21: honour per-method parity conventions injected by the
+     * orchestrator via params (BENCH_MATLAB_PARAMS_JSON). Absent keys keep
+     * basic_cfg's defaults (solver=SIMPLS, scale_x=0, scale_y=0). solver
+     * enum: NIPALS=0, SIMPLS=1, SVD=5. The per-method mb_pls NIPALS override
+     * below still wins (it runs after this block). */
+    {
+        int solver_v = get_int_field(params, "solver", -1);
+        if (solver_v >= 0)
+            n4m_config_set_solver(cfg, (n4m_solver_t)solver_v);
+        int sx = get_int_field(params, "scale_x", -1);
+        if (sx >= 0) n4m_config_set_scale_x(cfg, sx);
+        int sy = get_int_field(params, "scale_y", -1);
+        if (sy >= 0) n4m_config_set_scale_y(cfg, sy);
     }
 
     n4m_matrix_view_t Xv, Yv;
@@ -540,7 +564,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
      * ============================================================ */
 
     if (strcmp(algo, "sparse_simpls") == 0) {
-        double lambda = PARAM("sparsity_lambda");
+        double lambda = get_scalar_field(params, "sparsity_lambda", 0.05);
         st = n4m_estimators_sparse_simpls_fit(ctx, cfg, &Xv, &Yv, lambda, &mr);
         if (st == N4M_OK) {
             static const char *dm[] = {"coefficients", "predictions", "x_mean",
@@ -548,11 +572,11 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, dm, NULL, NULL, REG_SCALAR);
         }
     } else if (strcmp(algo, "cppls") == 0) {
-        double gamma = PARAM("gamma");
+        double gamma = get_scalar_field(params, "gamma", 0.5);
         st = n4m_estimators_cppls_fit(ctx, cfg, &Xv, &Yv, gamma, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "ecr") == 0) {
-        double alpha = PARAM("alpha");
+        double alpha = get_scalar_field(params, "alpha", 0.5);
         st = n4m_estimators_ecr_fit(ctx, cfg, &Xv, &Yv, alpha, &mr);
         if (st == N4M_OK) {
             static const char *dm[] = {"coefficients", "predictions",
@@ -572,7 +596,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             throw_status(N4M_ERR_SHAPE_MISMATCH, "di_pls (X_target ncol)",
                           ctx, cfg, X, Y);
         double *XT = colmajor_to_rowmajor_alloc(xt, &xt_rows, &xt_cols);
-        double di_lambda = PARAM("di_lambda");
+        double di_lambda = get_scalar_field(params, "di_lambda", 1.0);
         n4m_matrix_view_t XTv;
         n4m_matrix_view_init_rowmajor(&XTv, XT, xt_rows, xt_cols, N4M_DTYPE_F64);
         st = n4m_domain_adaptation_di_pls_fit(ctx, cfg, &Xv, &Yv, &XTv, di_lambda, &mr);
@@ -587,23 +611,23 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         st = n4m_estimators_weighted_pls_fit(ctx, cfg, &Xv, &Yv, w, wn, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "robust_pls") == 0) {
-        double k = PARAM("huber_k");
-        int it = (int)PARAM("max_irls_iter");
+        double k = get_scalar_field(params, "huber_k", 1.345);
+        int it = get_int_field(params, "max_irls_iter", 20);
         st = n4m_estimators_robust_pls_fit(ctx, cfg, &Xv, &Yv, k, it, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "ridge_pls") == 0) {
-        double l = PARAM("ridge_lambda");
+        double l = get_scalar_field(params, "ridge_lambda", 1.0);
         st = n4m_estimators_ridge_pls_fit(ctx, cfg, &Xv, &Yv, l, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "continuum_regression") == 0) {
         if (get_array_field(params, "tau"))
             throw_status(N4M_ERR_UNSUPPORTED, "continuum_regression (use alpha in place of tau)",
                          ctx, cfg, X, Y);
-        double alpha = PARAM("alpha");
+        double alpha = get_scalar_field(params, "alpha", 0.5);
         st = n4m_estimators_continuum_regression_fit_v2(ctx, cfg, &Xv, &Yv, alpha, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "recursive_pls") == 0) {
-        int w = (int)PARAM("window_size");
+        int w = get_int_field(params, "window_size", 50);
         st = n4m_estimators_recursive_pls_run(ctx, cfg, &Xv, &Yv, w, &mr);
         if (st == N4M_OK) {
             static const char *dm[] = {"predictions", NULL};
@@ -612,8 +636,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, dm, iv, NULL, sc);
         }
     } else if (strcmp(algo, "n_pls") == 0) {
-        int mj = (int)PARAM("mode_j");
-        int mk = (int)PARAM("mode_k");
+        int mj = get_int_field(params, "mode_j", 0);
+        int mk = get_int_field(params, "mode_k", 0);
         if (mj <= 0 || mk <= 0 || mj * mk != p)
             throw_status(N4M_ERR_SHAPE_MISMATCH,
                           "n_pls (mode_j*mode_k must equal size(X,2))",
@@ -621,10 +645,10 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         st = n4m_estimators_n_pls_fit(ctx, cfg, &Xv, mj, mk, &Yv, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "kernel_pls") == 0) {
-        int kt = (int)PARAM_AS("kernel_type", "kernel");
-        double gamma = PARAM("gamma");
-        double coef0 = PARAM("coef0");
-        int degree = (int)PARAM("degree");
+        int kt = get_int_field(params, "kernel_type", 1);
+        double gamma = get_scalar_field(params, "gamma", 0.0);
+        double coef0 = get_scalar_field(params, "coef0", 1.0);
+        int degree = get_int_field(params, "degree", 3);
         st = n4m_estimators_kernel_pls_fit(ctx, cfg, kt, gamma, coef0, degree,
                                  &Xv, &Yv, &mr);
         if (st == N4M_OK) {
@@ -633,9 +657,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, dm, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "o2pls") == 0) {
-        int np = (int)PARAM("n_predictive");
-        int nx = (int)PARAM("n_x_orthogonal");
-        int ny2 = (int)PARAM("n_y_orthogonal");
+        int np = get_int_field(params, "n_predictive", 2);
+        int nx = get_int_field(params, "n_x_orthogonal", 1);
+        int ny2 = get_int_field(params, "n_y_orthogonal", 1);
         st = n4m_estimators_o2pls_fit(ctx, cfg, &Xv, &Yv, np, nx, ny2, &mr);
         if (st == N4M_OK) {
             static const char *dm[] = {"coefficients", "predictions",
@@ -651,9 +675,6 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         if (!labels || nl != n)
             throw_status(N4M_ERR_SHAPE_MISMATCH,
                           "sparse_pls_da (y_labels length)",
-                          ctx, cfg, X, Y);
-        if (n4m_config_set_sparsity_lambda(cfg, PARAM("sparsity_lambda")) != N4M_OK)
-            throw_status(N4M_ERR_INVALID_ARGUMENT, "sparse_pls_da (sparsity_lambda)",
                           ctx, cfg, X, Y);
         st = n4m_estimators_sparse_pls_da_fit(ctx, cfg, &Xv, labels, nl, &mr);
         mxFree(labels);
@@ -677,9 +698,9 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         int32_t *keep = get_int32_vec_field(params, "keep_groups", &nk);
         if (get_array_field(params, "keep_groups") && (!keep || nk < 1))
             throw_status(N4M_ERR_INVALID_ARGUMENT, "group_sparse_pls (keep_groups)", ctx, cfg, X, Y);
-        double mode = PARAM("mode");
-        double scale = PARAM("scale");
-        double max_iter = PARAM("max_iter");
+        double mode = get_scalar_field(params, "mode", 0);
+        double scale = get_scalar_field(params, "scale", 1);
+        double max_iter = get_scalar_field(params, "max_iter", 500);
         if ((mode != 0 && mode != 1) || (scale != 0 && scale != 1) ||
             !(max_iter >= 1 && max_iter <= INT32_MAX && max_iter == (int32_t)max_iter))
             throw_status(N4M_ERR_INVALID_ARGUMENT, "group_sparse_pls (mode, scale or max_iter)",
@@ -688,7 +709,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         st = n4m_estimators_group_sparse_pls_fit_v2(
             ctx, cfg, &Xv, &Yv, groups, gn, keep ? keep : &keep_all, keep ? nk : 1,
             (int32_t)mode, (int32_t)scale, (int32_t)max_iter,
-            PARAM("tol"), &mr);
+            get_scalar_field(params, "tol", 1e-6), &mr);
         mxFree(groups);
         if (keep) mxFree(keep);
         if (st == N4M_OK) {
@@ -696,8 +717,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, REG_DMAT, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "fused_sparse_pls") == 0) {
-        double l1 = PARAM("l1_lambda");
-        double fl = PARAM("fusion_lambda");
+        double l1 = get_scalar_field(params, "l1_lambda", 0.05);
+        double fl = get_scalar_field(params, "fusion_lambda", 0.05);
         st = n4m_estimators_fused_sparse_pls_fit(ctx, cfg, &Xv, &Yv, l1, fl, &mr);
         if (st == N4M_OK) {
             static const char *sc[] = {"rmse", "l1_lambda", "fusion_lambda", NULL};
@@ -753,7 +774,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         } else if (strcmp(algo, "rosa") == 0) {
             st = n4m_estimators_rosa_fit(ctx, cfg, blocks, bsn, &Yv, n_components, &mr);
         } else {
-            int njoint = (int)PARAM("n_joint");
+            int njoint = get_int_field(params, "n_joint", 1);
             int upbn = 0;
             int32_t *upb = get_int32_vec_field(params, "n_unique_per_block", &upbn);
             if (!upb || upbn != bsn) {
@@ -781,34 +802,34 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, dm, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "bagging_pls") == 0) {
-        int ne = (int)PARAM("n_estimators");
-        uint64_t seed = seed_value(&call);
+        int ne = get_int_field(params, "n_estimators", 50);
+        uint64_t seed = get_u64_field(params, "seed", 0);
         st = n4m_ensemble_bagging_pls_fit(ctx, cfg, &Xv, &Yv, ne, seed, &mr);
         if (st == N4M_OK) {
             static const char *sc[] = {"rmse", "n_estimators", NULL};
             out = pack_result(mr, REG_DMAT, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "boosting_pls") == 0) {
-        int ne = (int)PARAM("n_estimators");
-        double lr = PARAM("learning_rate");
+        int ne = get_int_field(params, "n_estimators", 50);
+        double lr = get_scalar_field(params, "learning_rate", 0.1);
         st = n4m_ensemble_boosting_pls_fit(ctx, cfg, &Xv, &Yv, ne, lr, &mr);
         if (st == N4M_OK) {
             static const char *sc[] = {"rmse", "n_estimators", NULL};
             out = pack_result(mr, REG_DMAT, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "random_subspace_pls") == 0) {
-        int ne = (int)PARAM("n_estimators");
-        int fps = (int)PARAM("features_per_subspace");
-        uint64_t seed = seed_value(&call);
+        int ne = get_int_field(params, "n_estimators", 50);
+        int fps = get_int_field(params, "features_per_subspace", 10);
+        uint64_t seed = get_u64_field(params, "seed", 0);
         st = n4m_ensemble_random_subspace_pls_fit(ctx, cfg, &Xv, &Yv, ne, fps, seed, &mr);
         if (st == N4M_OK) {
             static const char *sc[] = {"rmse", "n_estimators", "features_per_subspace", NULL};
             out = pack_result(mr, REG_DMAT, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "gpr_pls") == 0) {
-        double ls = PARAM("length_scale");
-        double nl = PARAM("noise_level");
-        uint64_t seed = seed_value(&call);
+        double ls = get_scalar_field(params, "length_scale", 1.0);
+        double nl = get_scalar_field(params, "noise_level", 1e-4);
+        uint64_t seed = get_u64_field(params, "seed", 0);
         st = n4m_estimators_gpr_pls_fit(ctx, cfg, &Xv, &Yv, ls, nl, seed, &mr);
         if (st == N4M_OK) {
             static const char *dm[] = {"rotation_r", "x_mean", "alpha", "L_lower",
@@ -819,7 +840,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, dm, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "pls_glm") == 0) {
-        int poisson = (int)PARAM_AS("poisson", "family");
+        int poisson = get_int_field(params, "poisson", 0);
         st = n4m_estimators_pls_glm_fit(ctx, cfg, &Xv, &Yv, poisson, &mr);
         if (st == N4M_OK) {
             static const char *dm[] = {"coefficients", "intercept",
@@ -866,7 +887,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
                           "pds (params.X_target)", ctx, cfg, X, Y);
         int xtr, xtc;
         double *XT = colmajor_to_rowmajor_alloc(xt, &xtr, &xtc);
-        int hw = (int)PARAM("window_half_width");
+        int hw = get_int_field(params, "window_half_width", 2);
         n4m_matrix_view_t XTv;
         n4m_matrix_view_init_rowmajor(&XTv, XT, xtr, xtc, N4M_DTYPE_F64);
         /* PDS: X = source, XTv = target */
@@ -925,7 +946,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, dm, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "lw_pls") == 0) {
-        int nn = (int)PARAM("n_neighbors");
+        int nn = get_int_field(params, "n_neighbors", 30);
         st = n4m_estimators_lw_pls_fit(ctx, cfg, &Xv, &Yv, nn, &mr);
         if (st == N4M_OK) {
             static const char *dm[] = {"predictions", "neighbor_indices", NULL};
@@ -971,17 +992,26 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
             out = pack_result(mr, dm, iv, NULL, sc);
         }
     } else if (strcmp(algo, "aom_preprocess") == 0) {
-        const int32_t role = n4m_descriptor_find("aom_preprocessing");
-        double mode = 0.0;
-        if (!n4m_descriptor_default(role, "gating_mode", &mode)) st = N4M_ERR_UNSUPPORTED;
-        mode = get_scalar_field(params, "gating_mode", mode);
+        int n_ops = get_int_field(params, "n_operators", 3);
+        int mode = get_int_field(params, "gating_mode", 0);
+        if (n_ops < 1) n_ops = 1;
+        if (n_ops > 5) n_ops = 5;
+        n4m_operator_kind_t kinds[5] = {
+            N4M_OP_IDENTITY,
+            N4M_OP_CENTER,
+            N4M_OP_PARETO_SCALE,
+            N4M_OP_AUTOSCALE,
+            N4M_OP_SNV
+        };
         n4m_operator_bank_t *bank = NULL;
         n4m_gating_strategy_t *gate = NULL;
-        if (st == N4M_OK)
-            st = n4m_descriptor_operator_bank(role, get_int_field(params, "n_operators", 0), &bank);
+        st = n4m_operator_bank_create(&bank);
+        for (int i = 0; st == N4M_OK && i < n_ops; ++i) {
+            st = n4m_operator_bank_add(bank, kinds[i], NULL, 0);
+        }
         if (st == N4M_OK) {
             st = n4m_gating_strategy_create(
-                &gate, (n4m_gating_mode_t)(int)mode);
+                &gate, (n4m_gating_mode_t)mode);
         }
         if (st == N4M_OK) {
             st = n4m_model_selection_aom_preprocessing_fit(ctx, bank, gate, &Xv, &Yv, &mr);
@@ -997,16 +1027,20 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         }
     } else if (strcmp(algo, "aom_pls") == 0 ||
                strcmp(algo, "pop_pls") == 0) {
-        int n_ops = get_int_field(params, "n_operators", 0);
-        int cv = (int)PARAM("cv");
+        int n_ops = get_int_field(params, "n_operators", 9);
+        int cv = get_int_field(params, "cv", 3);
         int max_components = get_int_field(params, "max_components", n_components);
         if (max_components < 1) max_components = 1;
         if (max_components > p) max_components = p;
         if (max_components >= n) max_components = n - 1;
+        if (cv < 2) cv = 2;
         n4m_operator_bank_t *bank = NULL;
         n4m_validation_plan_t *plan = NULL;
-        st = n4m_descriptor_operator_bank(call.method, n_ops, &bank);
-        if (st == N4M_OK) st = n4m_contiguous_plan(n, cv, &plan);
+        st = make_compact_aom_bank(n_ops, &bank);
+        if (st == N4M_OK) {
+            plan = make_default_plan(n, cv);
+            if (!plan) st = N4M_ERR_INVALID_ARGUMENT;
+        }
         if (st == N4M_OK && strcmp(algo, "aom_pls") == 0) {
             n4m_aom_global_result_t *aom = NULL;
             st = n4m_model_selection_aom_pls_select(ctx, cfg, bank, &Xv, &Yv, plan,
@@ -1109,7 +1143,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
                           "pls_monitoring_run (X_monitor must have same number of columns as X_reference)",
                           ctx, cfg, X, Y);
         }
-        double alpha = PARAM("alpha");
+        double alpha = get_scalar_field(params, "alpha", 0.05);
         n4m_matrix_view_t XMv;
         n4m_matrix_view_init_rowmajor(&XMv, XM, xmr, xmc, N4M_DTYPE_F64);
         n4m_config_set_store_scores(cfg, 1);
@@ -1169,7 +1203,5 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
         throw_status(st, algo, ctx, NULL, NULL, NULL);
     }
     n4m_context_destroy(ctx);
-    mxAddField(out, "params");
-    mxSetField(out, 0, "params", call.used);
     plhs[0] = out;
 }

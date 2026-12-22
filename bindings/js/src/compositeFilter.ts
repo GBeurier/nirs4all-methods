@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-import { checkStatus, getModule, makeMatrixView, omittedValue } from "./ffi.js";
+import { checkStatus, getModule, makeMatrixView } from "./ffi.js";
 import type { HighLeverageFilterParams, SpectralQualityFilterParams } from "./estimatorRolesGenerated.js";
 import type { Matrix } from "./types.js";
 
@@ -45,8 +45,6 @@ export class CompositeFilter {
         const m = getModule();
         const state: NativeComposite = {handle: 0, children: []};
         let trainView: ReturnType<typeof makeMatrixView> | undefined;
-        const leverage = (name: string) => omittedValue("filters.high_leverage", name);
-        const quality = (name: string) => omittedValue("filters.spectral_quality", name);
         const slot = m._malloc(4);
         if (!slot) throw new Error("Composite handle allocation failed");
         const call = (name: string, args: number[]) =>
@@ -59,17 +57,16 @@ export class CompositeFilter {
             state.handle = create("n4m_outlier_detection_composite_create", [Number(this.mode === "all")]);
             for (const filter of this.filters) {
                 if (filter.kind === "leverage") {
-                    const method = filter.method ?? (leverage("method") === 1 ? "pca" : "hat");
-                    const components = filter.n_components ?? leverage("n_components");
+                    const method = filter.method ?? "hat";
+                    const components = filter.n_components ?? 0;
                     if ((method !== "hat" && method !== "pca") || !Number.isInteger(components) ||
                         components < -0x80000000 || components > 0x7fffffff) {
                         throw new Error("Invalid leverage method or component count");
                     }
                     const threshold = filter.absolute_threshold;
                     const handle = create("n4m_outlier_detection_high_leverage_create", [
-                        Number(method === "pca"), filter.threshold_multiplier ?? leverage("threshold_multiplier"),
-                        Number(threshold !== undefined), threshold ?? 0, components,
-                        Number(filter.center ?? leverage("center")),
+                        Number(method === "pca"), filter.threshold_multiplier ?? 2,
+                        Number(threshold !== undefined), threshold ?? 0, components, Number(filter.center ?? true),
                     ]);
                     state.children.push({handle, destroy: "n4m_outlier_detection_high_leverage_destroy"});
                     trainView ??= makeMatrixView(train.data, train.rows, train.cols);
@@ -78,11 +75,9 @@ export class CompositeFilter {
                 } else if (filter.kind === "quality") {
                     const max = filter.max_value, min = filter.min_value;
                     const handle = create("n4m_outlier_detection_spectral_quality_create", [
-                        filter.max_nan_ratio ?? quality("max_nan_ratio"),
-                        filter.max_zero_ratio ?? quality("max_zero_ratio"),
-                        filter.min_variance ?? quality("min_variance"),
+                        filter.max_nan_ratio ?? 0.1, filter.max_zero_ratio ?? 0.5, filter.min_variance ?? 1e-8,
                         Number(max !== undefined), max ?? 0, Number(min !== undefined), min ?? 0,
-                        Number(filter.check_inf ?? quality("check_inf")),
+                        Number(filter.check_inf ?? true),
                     ]);
                     state.children.push({handle, destroy: "n4m_outlier_detection_spectral_quality_destroy"});
                     call("n4m_outlier_detection_composite_add_quality", [state.handle, handle]);

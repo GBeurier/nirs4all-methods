@@ -79,7 +79,6 @@ infra_abi_symbols:
   - n4m_config_get_scale_y
   - n4m_config_get_solver
   - n4m_config_get_sparse_simpls_legacy
-  - n4m_config_get_sparsity_lambda
   - n4m_config_get_store_diagnostics
   - n4m_config_get_store_scores
   - n4m_config_get_tol
@@ -106,7 +105,6 @@ infra_abi_symbols:
   - n4m_config_set_scale_y
   - n4m_config_set_solver
   - n4m_config_set_sparse_simpls_legacy
-  - n4m_config_set_sparsity_lambda
   - n4m_config_set_store_diagnostics
   - n4m_config_set_store_scores
   - n4m_config_set_tol

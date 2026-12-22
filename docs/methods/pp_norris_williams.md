@@ -4,17 +4,7 @@ _Group_: **Preprocessing** · _C ABI_: `n4m_transform_norris_williams_*`
 
 ## Description
 
-Segment smoothing and gap finite differences.
-
-<details>
-<summary>Full binding docstring</summary>
-
-```text
-Segment smoothing and gap finite differences.
-
-``formulation`` selects the published variant, as in the native role.
-```
-</details>
+Segment smoothing followed by gap finite differences.
 
 ## Parameters
 
@@ -24,7 +14,6 @@ Segment smoothing and gap finite differences.
 | `gap` | `int` | `5` |
 | `derivative_order` | `int` | `1` |
 | `delta` | `float` | `1.0` |
-| `formulation` | `str` | `'centered_gap'` |
 
 ## API and bindings
 
@@ -36,7 +25,7 @@ Segment smoothing and gap finite differences.
 from n4m.transform.smoothing import NorrisWilliams
 ```
 
-Source signature: [`NorrisWilliams(segment: int = 5, gap: int = 5, derivative_order: int = 1, delta: float = 1.0, formulation: str = 'centered_gap')`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L470).
+Source signature: [`NorrisWilliams(segment: int = 5, gap: int = 5, derivative_order: int = 1, delta: float = 1.0)`](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/python/src/n4m/_impl/preprocessing.py#L461).
 
 **R** · [Usage example](https://methods.nirs4all.org/methods/pp_norris_williams.html#panel-r) · [Binding source](https://github.com/GBeurier/nirs4all-methods/blob/main/bindings/r/n4m/R/estimator_roles_generated.R#L1557)
 

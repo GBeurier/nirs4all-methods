@@ -71,7 +71,7 @@ correlation_test <- function(x, y, method = "pearson", permutations = 0L, seed =
 }
 
 factor_association_exact <- function(factor_codes, target, categorical = FALSE,
-                                     max_arrangements = 1000000L) {
+                                     max_arrangements = 10000000L) {
   if (!is.logical(categorical) || length(categorical) != 1L || is.na(categorical) ||
       !is.numeric(max_arrangements) || is.complex(max_arrangements) ||
       length(max_arrangements) != 1L || !is.finite(max_arrangements) ||

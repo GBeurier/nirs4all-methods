@@ -806,10 +806,6 @@ class NativeEstimator(NativeMethod):
         self._handle_ = None
         if payload is not None:
             restored = NativeEstimator.from_n4me(payload)
-            # A parameter declared after the object was pickled has the value
-            # that the native state gives to it.
-            for name, value in restored.get_params(deep=False).items():
-                self.__dict__.setdefault(name, value)
             handle, restored._handle_ = restored._handle_, None
             self._set_handle(handle)
 

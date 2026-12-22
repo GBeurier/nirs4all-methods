@@ -5008,8 +5008,6 @@ class SparseSIMPLS(NativeRegressor):
     _param_types: ClassVar[dict[str, str]] = {
         "n_components": "int",
         "sparsity_lambda": "double",
-        "scale_x": "bool",
-        "scale_y": "bool",
     }
 
     def __init__(
@@ -5017,13 +5015,9 @@ class SparseSIMPLS(NativeRegressor):
         *,
         n_components=2,
         sparsity_lambda=0.05,
-        scale_x=True,
-        scale_y=True,
     ) -> None:
         self.n_components = n_components
         self.sparsity_lambda = sparsity_lambda
-        self.scale_x = scale_x
-        self.scale_y = scale_y
 
 
 class ECR(NativeRegressor):

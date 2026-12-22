@@ -19,10 +19,10 @@ classdef KernelPlsRegression < n4m.MethodResultRegression
     end
     methods
         function obj = KernelPlsRegression(X, y, n_components, kernel_type, gamma, coef0, degree)
-            if nargin < 4 || isempty(kernel_type), kernel_type = []; end
-            if nargin < 5 || isempty(gamma),       gamma = [];     end
-            if nargin < 6 || isempty(coef0),       coef0 = [];     end
-            if nargin < 7 || isempty(degree),      degree = [];      end
+            if nargin < 4 || isempty(kernel_type), kernel_type = 1; end
+            if nargin < 5 || isempty(gamma),       gamma = 0.0;     end
+            if nargin < 6 || isempty(coef0),       coef0 = 1.0;     end
+            if nargin < 7 || isempty(degree),      degree = 3;      end
             if isvector(y), y = y(:); end
             res = n4m.kernel_pls(X, y, n_components, kernel_type, gamma, coef0, degree);
             obj.NumComponents = double(n_components);
@@ -31,9 +31,9 @@ classdef KernelPlsRegression < n4m.MethodResultRegression
             obj.Coefficients  = [];
             obj.XMean = zeros(1, size(X, 2));
             obj.YMean = res.y_mean;
-            obj.KernelType = int32(res.params.kernel_type);
-            obj.Gamma = double(res.params.gamma); obj.Coef0 = double(res.params.coef0);
-            obj.Degree = int32(res.params.degree);
+            obj.KernelType = int32(kernel_type);
+            obj.Gamma = double(gamma); obj.Coef0 = double(coef0);
+            obj.Degree = int32(degree);
             obj.Predictions = res.predictions;
             obj.Alpha = res.alpha;
             obj.XTrain = double(X);
