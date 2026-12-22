@@ -14,7 +14,11 @@ test_that("R MethodResult solver conventions match the native Python binding", {
         continuum_regression = c(2.478244096105412,
                                  2.2890294509225764, 2.437026067885301))
     for (method in names(expected)) {
-        fit <- n4m_method(method, X, y, 2L)
+        # The ridge reference centres without scaling and uses lambda 1.
+        fit <- if (method == "ridge_pls")
+            n4m_method(method, X, y, 2L, list(ridge_lambda = 1),
+                       scale_x = FALSE, scale_y = FALSE)
+        else n4m_method(method, X, y, 2L)
         expect_equal(as.numeric(fit$predictions[1:3]), expected[[method]],
                      tolerance = 1e-12)
     }

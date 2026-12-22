@@ -33,35 +33,30 @@
 #' @param Y Numeric matrix or vector.
 #' @param n_components Integer >= 1.
 #' @param sparsity_lambda Soft-threshold magnitude per component (>= 0).
+#'   `NULL` uses the native default.
 #' @return A list with `coefficients`, `predictions`, `x_mean`, `y_mean`,
 #'   `weights_w`, `rmse`.
 #' @export
-sparse_simpls_fit <- function(X, Y, n_components, sparsity_lambda = 0.05) {
+sparse_simpls_fit <- function(X, Y, n_components, sparsity_lambda = NULL) {
   xy <- .coerce_xy(X, Y)
-  .Call("r_n4m_sparse_simpls_fit",
-        xy$X, xy$Y,
-        as.integer(n_components),
-        as.numeric(sparsity_lambda),
-        PACKAGE = "pls4all")
+  n4m_method("sparse_simpls", xy$X, xy$Y, n_components,
+             params = list(sparsity_lambda = sparsity_lambda))
 }
 
 #' Canonical Powered PLS fit (Indahl 2005).
 #'
 #' @param gamma Power exponent in [0, 1]. 0 recovers SIMPLS, 1 is fully
 #'   power-rescaled.
+#'   `NULL` uses the native default.
 #' @inheritParams sparse_simpls_fit
 #' @return A list with `coefficients`, `predictions`, `x_mean`, `y_mean`, `rmse`.
 #' @param n_components Integer. Number of latent components.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
-cppls_fit <- function(X, Y, n_components, gamma = 0.5) {
+cppls_fit <- function(X, Y, n_components, gamma = NULL) {
   xy <- .coerce_xy(X, Y)
-  .Call("r_n4m_cppls_fit",
-        xy$X, xy$Y,
-        as.integer(n_components),
-        as.numeric(gamma),
-        PACKAGE = "pls4all")
+  n4m_method("cppls", xy$X, xy$Y, n_components, params = list(gamma = gamma))
 }
 
 #' Sample-weighted PLS (sqrt(w)-prescaled SIMPLS).
@@ -81,11 +76,8 @@ weighted_pls_fit <- function(X, Y, n_components, sample_weights) {
   if (length(sample_weights) != nrow(xy$X))
     stop(sprintf("length(sample_weights) (%d) must equal nrow(X) (%d)",
                  length(sample_weights), nrow(xy$X)))
-  .Call("r_n4m_weighted_pls_fit",
-        xy$X, xy$Y,
-        as.integer(n_components),
-        as.numeric(sample_weights),
-        PACKAGE = "pls4all")
+  n4m_method("weighted_pls", xy$X, xy$Y, n_components,
+             params = list(sample_weights = as.numeric(sample_weights)))
 }
 
 #' Multi-block PLS (block-weighted SIMPLS).
@@ -105,11 +97,7 @@ mb_pls_fit <- function(X, Y, n_components, block_sizes) {
   if (sum(block_sizes) != ncol(xy$X))
     stop(sprintf("sum(block_sizes)=%g must equal ncol(X)=%d",
                  sum(block_sizes), ncol(xy$X)))
-  .Call("r_n4m_mb_pls_fit",
-        xy$X, xy$Y,
-        as.integer(n_components),
-        as.integer(block_sizes),
-        PACKAGE = "pls4all")
+  n4m_method("mb_pls", xy$X, xy$Y, n_components, params = list(block_sizes = block_sizes))
 }
 
 #' PLS-GLM — Gaussian (default) or Poisson IRLS.
@@ -124,11 +112,8 @@ mb_pls_fit <- function(X, Y, n_components, block_sizes) {
 #' @export
 pls_glm_fit <- function(X, Y, n_components, poisson = FALSE) {
   xy <- .coerce_xy(X, Y)
-  .Call("r_n4m_pls_glm_fit",
-        xy$X, xy$Y,
-        as.integer(n_components),
-        as.integer(as.logical(poisson)),
-        PACKAGE = "pls4all")
+  n4m_method("pls_glm", xy$X, xy$Y, n_components,
+             params = list(poisson = as.integer(as.logical(poisson))))
 }
 
 #' MIR-PLS — Multivariate Inverse Regression PLS.
@@ -141,8 +126,5 @@ pls_glm_fit <- function(X, Y, n_components, poisson = FALSE) {
 #' @export
 mir_pls_fit <- function(X, Y, n_components) {
   xy <- .coerce_xy(X, Y)
-  .Call("r_n4m_mir_pls_fit",
-        xy$X, xy$Y,
-        as.integer(n_components),
-        PACKAGE = "pls4all")
+  n4m_method("mir_pls", xy$X, xy$Y, n_components)
 }

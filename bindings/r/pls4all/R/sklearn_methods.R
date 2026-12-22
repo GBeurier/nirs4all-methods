@@ -86,8 +86,9 @@
 #'   metadata. Use `predict()` for inference and `coef()` to
 #'   extract regression coefficients.
 #' @param sparsity_lambda Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @export
-sparse_pls <- function(formula, data, ncomp = 2L, sparsity_lambda = 0.05,
+sparse_pls <- function(formula, data, ncomp = 2L, sparsity_lambda = NULL,
                         na.action = stats::na.omit) {
     cl <- match.call()
     d <- .n4m_method_design(formula, data, na.action)
@@ -106,8 +107,9 @@ sparse_pls <- function(formula, data, ncomp = 2L, sparsity_lambda = 0.05,
 #'   metadata. Use `predict()` for inference and `coef()` to
 #'   extract regression coefficients.
 #' @param gamma Numeric. CPPLS / kernel band parameter.
+#'   `NULL` uses the native default.
 #' @export
-cppls <- function(formula, data, ncomp = 2L, gamma = 0.5,
+cppls <- function(formula, data, ncomp = 2L, gamma = NULL,
                    na.action = stats::na.omit) {
     cl <- match.call()
     d <- .n4m_method_design(formula, data, na.action)
@@ -120,10 +122,11 @@ cppls <- function(formula, data, ncomp = 2L, gamma = 0.5,
 #' Domain-invariant PLS -- formula entry point.
 #' @param X_target Numeric matrix for the target domain.
 #' @param di_lambda Numeric DI-PLS penalty.
+#'   `NULL` uses the native default.
 #' @inheritParams pls
 #' @export
 di_pls <- function(formula, data, ncomp = 2L, X_target,
-                   di_lambda = 1.0, na.action = stats::na.omit) {
+                   di_lambda = NULL, na.action = stats::na.omit) {
     cl <- match.call()
     if (missing(X_target))
         stop("di_pls() requires an `X_target` matrix argument")

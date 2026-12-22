@@ -4,7 +4,7 @@
 \alias{sparse_simpls_fit}
 \title{Sparse SIMPLS fit.}
 \usage{
-sparse_simpls_fit(X, Y, n_components, sparsity_lambda = 0.05)
+sparse_simpls_fit(X, Y, n_components, sparsity_lambda = NULL)
 }
 \arguments{
 \item{X}{Numeric matrix.}
@@ -13,7 +13,8 @@ sparse_simpls_fit(X, Y, n_components, sparsity_lambda = 0.05)
 
 \item{n_components}{Integer >= 1.}
 
-\item{sparsity_lambda}{Soft-threshold magnitude per component (>= 0).}
+\item{sparsity_lambda}{Soft-threshold magnitude per component (>= 0).
+`NULL` uses the native default.}
 }
 \value{
 A list with `coefficients`, `predictions`, `x_mean`, `y_mean`,

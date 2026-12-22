@@ -4,7 +4,7 @@
 \alias{cppls}
 \title{Canonical Powered PLS — formula entry point.}
 \usage{
-cppls(formula, data, ncomp = 2L, gamma = 0.5, na.action = stats::na.omit)
+cppls(formula, data, ncomp = 2L, gamma = NULL, na.action = stats::na.omit)
 }
 \arguments{
 \item{formula}{A two-sided formula (e.g. `y ~ .` or
@@ -16,7 +16,8 @@ containing the response and predictor columns referenced by
 
 \item{ncomp}{Integer. Number of latent components.}
 
-\item{gamma}{Numeric. CPPLS / kernel band parameter.}
+\item{gamma}{Numeric. CPPLS / kernel band parameter.
+`NULL` uses the native default.}
 
 \item{na.action}{What to do with `NA`s. Default: `na.omit`.}
 }

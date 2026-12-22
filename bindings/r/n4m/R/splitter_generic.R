@@ -20,7 +20,8 @@
 #' @param groups Optional exact signed integer group IDs, required by group folds.
 #' @param fold One-based fold number for fold kinds; otherwise 1.
 #' @param test_size Test fraction for non-fold kinds.
-#' @param n_splits Number of folds for fold kinds.
+#' @param n_splits Number of folds for fold kinds. `NULL` uses the default of the
+#'   native splitter.
 #' @param y_metric 0=none, 1=Euclidean, 2=Hamming for SPXY folds.
 #' @param aggregation 0=mean or 1=median for grouped SPXY folds.
 #' @param n_bins,strategy Bin count and 0=uniform/1=quantile strategy.
@@ -31,7 +32,7 @@
 #' @return A list of ordered native `train` and `test` integer indices.
 #' @export
 n4m_splitter_run <- function(kind, X = NULL, Y = NULL, groups = NULL,
-                             fold = 1L, test_size = 0.25, n_splits = 3L,
+                             fold = 1L, test_size = 0.25, n_splits = NULL,
                              y_metric = 1L, aggregation = 0L,
                              n_bins = 5L, strategy = 0L, shuffle = TRUE,
                              max_iter = 100L, seed = 0, zero_based = FALSE) {
@@ -43,6 +44,11 @@ n4m_splitter_run <- function(kind, X = NULL, Y = NULL, groups = NULL,
     needs_y <- code %in% c(1L, 2L, 3L, 5L, 6L, 7L)
     needs_groups <- code %in% c(3L, 6L)
     fold_kind <- code %in% c(2L, 3L, 6L)
+    if (is.null(n_splits)) {
+        role <- switch(kind, spxy_group_fold = n4m_spxy_g_fold,
+                       binned_strat_group_fold = n4m_binned_strat_group_kfold, n4m_spxy_fold)
+        n_splits <- eval(formals(role)$n_splits)
+    }
     valid_matrix <- function(value) is.matrix(value) && is.numeric(value) &&
         all(dim(value) > 0L) && !anyNA(value) && all(is.finite(value))
     if (needs_x != !is.null(X) || needs_y != !is.null(Y) ||

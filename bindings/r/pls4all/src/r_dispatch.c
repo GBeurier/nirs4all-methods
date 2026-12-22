@@ -26,6 +26,7 @@
 #include <string.h>
 
 #include "n4m/n4m.h"
+#include "n4m/descriptor_defaults.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -139,6 +140,22 @@ static int get_int(SEXP list, const char* name, int dflt) {
 static uint64_t get_u64(SEXP list, const char* name, uint64_t dflt) {
     return (uint64_t)get_double(list, name, (double)dflt);
 }
+
+/* A parameter of the current method: the caller's value, or the default that
+ * the native manifest declares under `desc`. A parameter without a published
+ * default is required. */
+static double param_value(SEXP params, const char* name, const char* desc, const char* algo,
+                          int32_t method, n4m_context_t* ctx, n4m_config_t* cfg) {
+    double value = 0.0;
+    SEXP given = get_list_element(params, name);
+    if (given != R_NilValue && Rf_length(given) > 0) return get_double(params, name, 0.0);
+    if (!n4m_descriptor_default(method, desc, &value))
+        cleanup_err(ctx, cfg, "%s requires params$%s", algo, name);
+    return value;
+}
+
+#define PARAM_AS(name, desc) param_value(params, name, desc, algo, method, ctx, cfg)
+#define PARAM(name) PARAM_AS(name, name)
 
 /* ---- MethodResult → R list ----------------------------------------- */
 
@@ -596,6 +613,17 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
         UNPROTECT(2);
         cleanup_err(NULL, NULL, "n4m_context_create failed");
     }
+    /* An omitted flag takes the default of the method; a method that declares
+     * no flag centers and does not scale. */
+    const int32_t method = n4m_descriptor_find(algo);
+    int* flags[] = {&center_x, &scale_x, &center_y, &scale_y};
+    static const char* flag_names[] = {"center_x", "scale_x", "center_y", "scale_y"};
+    for (int i = 0; i < 4; ++i) {
+        double value = i % 2 == 0;
+        if (*flags[i] != NA_LOGICAL) continue;
+        (void)n4m_descriptor_default(method, flag_names[i], &value);
+        *flags[i] = (int)value;
+    }
     cfg = build_cfg(n_components, center_x, scale_x, center_y, scale_y);
     /* Item #21: honour per-method parity conventions injected by the
      * orchestrator via the params list (BENCH_R_PARAMS_JSON). When absent
@@ -677,7 +705,7 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
     /* ---------------- MethodResult fits ---------------- */
 
     if (strcmp(algo, "sparse_simpls") == 0) {
-        double l = get_double(params, "sparsity_lambda", 0.05);
+        double l = PARAM("sparsity_lambda");
         st = n4m_estimators_sparse_simpls_fit(ctx, cfg, &Xv, &Yv, l, &mr);
         if (st == N4M_OK) {
             static const char* dm[] = {"coefficients", "predictions", "x_mean",
@@ -685,11 +713,13 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
             out = pack_result(mr, dm, NULL, NULL, REG_SCALAR);
         }
     } else if (strcmp(algo, "cppls") == 0) {
-        double g = get_double(params, "gamma", 0.5);
+        double g = PARAM("gamma");
+        if (get_list_element(params, "solver") == R_NilValue)
+            n4m_config_set_solver(cfg, N4M_SOLVER_NIPALS);
         st = n4m_estimators_cppls_fit(ctx, cfg, &Xv, &Yv, g, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "ecr") == 0) {
-        double a = get_double(params, "alpha", 0.5);
+        double a = PARAM("alpha");
         st = n4m_estimators_ecr_fit(ctx, cfg, &Xv, &Yv, a, &mr);
         if (st == N4M_OK) {
             static const char* dm[] = {"coefficients", "predictions",
@@ -708,7 +738,7 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
         if (xt_p != p) cleanup_err(ctx, cfg, "X_target ncol must equal X ncol");
         SEXP XT_rm = PROTECT(Rf_allocMatrix(REALSXP, xt_n, xt_p));
         colmajor_to_rowmajor(REAL(xt), REAL(XT_rm), xt_n, xt_p);
-        double dl = get_double(params, "di_lambda", 1.0);
+        double dl = PARAM("di_lambda");
         n4m_matrix_view_t XTv;
         n4m_matrix_view_init_rowmajor(&XTv, REAL(XT_rm), xt_n, xt_p, N4M_DTYPE_F64);
         st = n4m_domain_adaptation_di_pls_fit(ctx, cfg, &Xv, &Yv, &XTv, dl, &mr);
@@ -722,22 +752,24 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
                                    REAL(w), (int64_t)Rf_length(w), &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "robust_pls") == 0) {
-        double k = get_double(params, "huber_k", 1.345);
-        int it = get_int(params, "max_irls_iter", 20);
+        double k = PARAM("huber_k");
+        int it = (int)PARAM("max_irls_iter");
         st = n4m_estimators_robust_pls_fit(ctx, cfg, &Xv, &Yv, k, it, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "ridge_pls") == 0) {
-        double l = get_double(params, "ridge_lambda", 1.0);
+        double l = PARAM("ridge_lambda");
+        if (get_list_element(params, "solver") == R_NilValue)
+            n4m_config_set_solver(cfg, N4M_SOLVER_NIPALS);
         st = n4m_estimators_ridge_pls_fit(ctx, cfg, &Xv, &Yv, l, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "continuum_regression") == 0) {
         if (get_list_element(params, "tau") != R_NilValue)
             cleanup_err(ctx, cfg, "continuum_regression requires alpha in place of tau");
-        double alpha = get_double(params, "alpha", 0.5);
+        double alpha = PARAM("alpha");
         st = n4m_estimators_continuum_regression_fit_v2(ctx, cfg, &Xv, &Yv, alpha, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "recursive_pls") == 0) {
-        int w = get_int(params, "window_size", 50);
+        int w = (int)PARAM("window_size");
         st = n4m_estimators_recursive_pls_run(ctx, cfg, &Xv, &Yv, w, &mr);
         if (st == N4M_OK) {
             static const char* dm[] = {"predictions", NULL};
@@ -746,17 +778,17 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
             out = pack_result(mr, dm, iv, NULL, sc);
         }
     } else if (strcmp(algo, "n_pls") == 0) {
-        int mj = get_int(params, "mode_j", 0);
-        int mk = get_int(params, "mode_k", 0);
+        int mj = (int)PARAM("mode_j");
+        int mk = (int)PARAM("mode_k");
         if (mj <= 0 || mk <= 0 || mj * mk != p)
             cleanup_err(ctx, cfg, "n_pls requires mode_j * mode_k == ncol(X)");
         st = n4m_estimators_n_pls_fit(ctx, cfg, &Xv, mj, mk, &Yv, &mr);
         if (st == N4M_OK) out = pack_result(mr, REG_DMAT, NULL, NULL, REG_SCALAR);
     } else if (strcmp(algo, "kernel_pls") == 0) {
-        int kt = get_int(params, "kernel_type", 1);
-        double gamma = get_double(params, "gamma", 0.0);
-        double coef0 = get_double(params, "coef0", 1.0);
-        int deg = get_int(params, "degree", 3);
+        int kt = (int)PARAM_AS("kernel_type", "kernel");
+        double gamma = PARAM("gamma");
+        double coef0 = PARAM("coef0");
+        int deg = (int)PARAM("degree");
         st = n4m_estimators_kernel_pls_fit(ctx, cfg, kt, gamma, coef0, deg, &Xv, &Yv, &mr);
         if (st == N4M_OK) {
             static const char* dm[] = {"predictions", "alpha", "y_mean", NULL};
@@ -764,9 +796,10 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
             out = pack_result(mr, dm, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "o2pls") == 0) {
-        int np = get_int(params, "n_predictive", 2);
-        int nx = get_int(params, "n_x_orthogonal", 1);
-        int ny2 = get_int(params, "n_y_orthogonal", 1);
+        int np = (int)PARAM("n_predictive");
+        int nx = (int)PARAM("n_x_orthogonal");
+        int ny2 = (int)PARAM("n_y_orthogonal");
+        n4m_config_set_n_components(cfg, np);
         st = n4m_estimators_o2pls_fit(ctx, cfg, &Xv, &Yv, np, nx, ny2, &mr);
         if (st == N4M_OK) {
             static const char* dm[] = {"coefficients", "predictions",
@@ -782,6 +815,8 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
         int nl = 0;
         int32_t* labels = coerce_int32_vec(yl, &nl, "y_labels", ctx, cfg);
         if (nl != n) cleanup_err(ctx, cfg, "y_labels must have length n");
+        if (n4m_config_set_sparsity_lambda(cfg, PARAM("sparsity_lambda")) != N4M_OK)
+            cleanup_err(ctx, cfg, "sparsity_lambda must be a finite number >= 0");
         st = n4m_estimators_sparse_pls_da_fit(ctx, cfg, &Xv, labels, nl, &mr);
         if (st == N4M_OK) {
             static const char* dm[] = {"coefficients", "predictions",
@@ -814,15 +849,15 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
                 cleanup_err(ctx, cfg, "mode must be regression or canonical");
         }
         SEXP scale_param = get_list_element(params, "scale");
-        int scale = scale_param == R_NilValue ? 1 : Rf_asLogical(scale_param);
+        int scale = scale_param == R_NilValue ? (int)PARAM("scale") : Rf_asLogical(scale_param);
         if (scale == NA_LOGICAL) cleanup_err(ctx, cfg, "scale must be TRUE or FALSE");
         SEXP iter_param = get_list_element(params, "max_iter");
-        int32_t max_iter = 500;
+        int32_t max_iter = (int32_t)PARAM("max_iter");
         if (iter_param != R_NilValue) {
             if (XLENGTH(iter_param) != 1) cleanup_err(ctx, cfg, "max_iter must be a positive integer");
             max_iter = (int32_t)whole_entry(iter_param, 0, 1, INT32_MAX, "max_iter", ctx, cfg);
         }
-        double tol = get_double(params, "tol", 1e-6);
+        double tol = PARAM("tol");
         st = n4m_estimators_group_sparse_pls_fit_v2(ctx, cfg, &Xv, &Yv, groups, gn,
                                                   keep, nk, mode, scale, max_iter, tol, &mr);
         if (st == N4M_OK) {
@@ -830,8 +865,8 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
             out = pack_result(mr, REG_DMAT, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "fused_sparse_pls") == 0) {
-        double l1 = get_double(params, "l1_lambda", 0.05);
-        double fl = get_double(params, "fusion_lambda", 0.05);
+        double l1 = PARAM("l1_lambda");
+        double fl = PARAM("fusion_lambda");
         st = n4m_estimators_fused_sparse_pls_fit(ctx, cfg, &Xv, &Yv, l1, fl, &mr);
         if (st == N4M_OK) {
             static const char* sc[] = {"rmse", "l1_lambda", "fusion_lambda", NULL};
@@ -880,7 +915,7 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
         } else if (strcmp(algo, "rosa") == 0) {
             st = n4m_estimators_rosa_fit(ctx, cfg, blocks, bsn, &Yv, n_components, &mr);
         } else {
-            int njoint = get_int(params, "n_joint", 1);
+            int njoint = (int)PARAM("n_joint");
             SEXP upb_sexp = get_list_element(params, "n_unique_per_block");
             if (upb_sexp == R_NilValue)
                 cleanup_err(ctx, cfg, "on_pls requires params$n_unique_per_block");
@@ -901,7 +936,7 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
             out = pack_result(mr, dm, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "bagging_pls") == 0) {
-        int ne = get_int(params, "n_estimators", 50);
+        int ne = (int)PARAM("n_estimators");
         uint64_t seed = get_u64(params, "seed", 0);
         st = n4m_ensemble_bagging_pls_fit(ctx, cfg, &Xv, &Yv, ne, seed, &mr);
         if (st == N4M_OK) {
@@ -909,16 +944,16 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
             out = pack_result(mr, REG_DMAT, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "boosting_pls") == 0) {
-        int ne = get_int(params, "n_estimators", 50);
-        double lr = get_double(params, "learning_rate", 0.1);
+        int ne = (int)PARAM("n_estimators");
+        double lr = PARAM("learning_rate");
         st = n4m_ensemble_boosting_pls_fit(ctx, cfg, &Xv, &Yv, ne, lr, &mr);
         if (st == N4M_OK) {
             static const char* sc[] = {"rmse", "n_estimators", NULL};
             out = pack_result(mr, REG_DMAT, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "random_subspace_pls") == 0) {
-        int ne = get_int(params, "n_estimators", 50);
-        int fps = get_int(params, "features_per_subspace", 10);
+        int ne = (int)PARAM("n_estimators");
+        int fps = (int)PARAM("features_per_subspace");
         uint64_t seed = get_u64(params, "seed", 0);
         st = n4m_ensemble_random_subspace_pls_fit(ctx, cfg, &Xv, &Yv, ne, fps, seed, &mr);
         if (st == N4M_OK) {
@@ -926,8 +961,8 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
             out = pack_result(mr, REG_DMAT, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "gpr_pls") == 0) {
-        double ls = get_double(params, "length_scale", 1.0);
-        double nl = get_double(params, "noise_level", 1e-4);
+        double ls = PARAM("length_scale");
+        double nl = PARAM("noise_level");
         uint64_t seed = get_u64(params, "seed", 0);
         st = n4m_estimators_gpr_pls_fit(ctx, cfg, &Xv, &Yv, ls, nl, seed, &mr);
         if (st == N4M_OK) {
@@ -939,7 +974,7 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
             out = pack_result(mr, dm, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "pls_glm") == 0) {
-        int poisson = get_int(params, "poisson", 0);
+        int poisson = (int)PARAM_AS("poisson", "family");
         st = n4m_estimators_pls_glm_fit(ctx, cfg, &Xv, &Yv, poisson, &mr);
         if (st == N4M_OK) {
             static const char* dm[] = {"coefficients", "intercept",
@@ -988,7 +1023,7 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
         int xtn = INTEGER(xtd)[0], xtp = INTEGER(xtd)[1];
         SEXP XT_rm = PROTECT(Rf_allocMatrix(REALSXP, xtn, xtp));
         colmajor_to_rowmajor(REAL(xt), REAL(XT_rm), xtn, xtp);
-        int hw = get_int(params, "window_half_width", 2);
+        int hw = (int)PARAM("window_half_width");
         n4m_matrix_view_t XTv;
         n4m_matrix_view_init_rowmajor(&XTv, REAL(XT_rm), xtn, xtp, N4M_DTYPE_F64);
         st = n4m_domain_adaptation_pds_fit(ctx, &Xv, &XTv, hw, &mr);
@@ -1039,6 +1074,8 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
                          "sum(block_sizes)=%lld must equal ncol(X)=%d",
                          (long long)bsum, p);
         n4m_config_set_solver(cfg, N4M_SOLVER_NIPALS);
+        if (get_list_element(params, "solver") == R_NilValue)
+            n4m_config_set_solver(cfg, N4M_SOLVER_NIPALS);
         st = n4m_estimators_mb_pls_fit(ctx, cfg, &Xv, &Yv, bsv, bsn, &mr);
         if (st == N4M_OK) {
             static const char* dm[] = {"coefficients", "predictions",
@@ -1048,7 +1085,7 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
             out = pack_result(mr, dm, NULL, NULL, sc);
         }
     } else if (strcmp(algo, "lw_pls") == 0) {
-        int nn = get_int(params, "n_neighbors", 30);
+        int nn = (int)PARAM("n_neighbors");
         st = n4m_estimators_lw_pls_fit(ctx, cfg, &Xv, &Yv, nn, &mr);
         if (st == N4M_OK) {
             static const char* dm[] = {"predictions", "neighbor_indices", NULL};
@@ -1126,7 +1163,7 @@ SEXP r_n4m_dispatch_fit(SEXP algo_sexp, SEXP X, SEXP Y,
     } else if (strcmp(algo, "aom_pls") == 0 ||
                strcmp(algo, "pop_pls") == 0) {
         int n_ops = get_int(params, "n_operators", 9);
-        int cv = get_int(params, "cv", 3);
+        int cv = (int)PARAM("cv");
         int max_components = get_int(params, "max_components", n_components);
         if (max_components < 1) max_components = 1;
         if (max_components > p) max_components = p;

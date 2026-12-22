@@ -4,18 +4,27 @@
 \alias{o2pls_fit}
 \title{O2-PLS (bi-directional OPLS).}
 \usage{
-o2pls_fit(X, Y, n_predictive = 2L, n_x_orthogonal = 1L, n_y_orthogonal = 1L)
+o2pls_fit(
+  X,
+  Y,
+  n_predictive = NULL,
+  n_x_orthogonal = NULL,
+  n_y_orthogonal = NULL
+)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
 
 \item{Y}{Numeric matrix or vector of responses, with one row per sample.}
 
-\item{n_predictive}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{n_predictive}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+`NULL` uses the native default.}
 
-\item{n_x_orthogonal}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{n_x_orthogonal}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+`NULL` uses the native default.}
 
-\item{n_y_orthogonal}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{n_y_orthogonal}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+`NULL` uses the native default.}
 }
 \description{
 O2-PLS (bi-directional OPLS).

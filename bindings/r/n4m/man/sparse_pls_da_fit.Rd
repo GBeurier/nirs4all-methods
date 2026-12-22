@@ -4,7 +4,7 @@
 \alias{sparse_pls_da_fit}
 \title{Sparse PLS-DA classifier (`y_labels` is an integer vector of class IDs).}
 \usage{
-sparse_pls_da_fit(X, y_labels, n_components, sparsity_lambda = 0.05)
+sparse_pls_da_fit(X, y_labels, n_components, sparsity_lambda = NULL)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
@@ -13,7 +13,8 @@ sparse_pls_da_fit(X, y_labels, n_components, sparsity_lambda = 0.05)
 
 \item{n_components}{Integer. Number of latent components.}
 
-\item{sparsity_lambda}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{sparsity_lambda}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+`NULL` uses the native default.}
 }
 \description{
 Sparse PLS-DA classifier (`y_labels` is an integer vector of class IDs).

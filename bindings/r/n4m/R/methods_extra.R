@@ -10,10 +10,11 @@
 #' Elastic Component Regression (Liu 2009/2010).
 #' @param n_components Integer. Number of latent components.
 #' @param alpha Numeric in [0, 1]. Elastic-net / penalty mixing parameter.
+#'   `NULL` uses the native default.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
-ecr_fit <- function(X, Y, n_components, alpha = 0.5) {
+ecr_fit <- function(X, Y, n_components, alpha = NULL) {
     n4m_method("ecr", X, Y, n_components, params = list(alpha = alpha))
 }
 
@@ -23,8 +24,9 @@ ecr_fit <- function(X, Y, n_components, alpha = 0.5) {
 #' @param n_components Integer. Number of latent components.
 #' @param X_target Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
 #' @param di_lambda Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @export
-di_pls_fit <- function(X_source, Y_source, n_components, X_target, di_lambda = 1.0) {
+di_pls_fit <- function(X_source, Y_source, n_components, X_target, di_lambda = NULL) {
     n4m_method("di_pls", X_source, Y_source, n_components,
                    params = list(X_target = as.matrix(X_target),
                                   di_lambda = di_lambda))
@@ -33,12 +35,14 @@ di_pls_fit <- function(X_source, Y_source, n_components, X_target, di_lambda = 1
 #' Robust PLS via Huber IRLS.
 #' @param n_components Integer. Number of latent components.
 #' @param huber_k Numeric >= 0. Huber loss tuning constant.
+#'   `NULL` uses the native default.
 #' @param max_irls_iter Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
 robust_pls_fit <- function(X, Y, n_components,
-                            huber_k = 1.345, max_irls_iter = 20L) {
+                            huber_k = NULL, max_irls_iter = NULL) {
     n4m_method("robust_pls", X, Y, n_components,
                    params = list(huber_k = huber_k,
                                   max_irls_iter = as.integer(max_irls_iter)))
@@ -47,10 +51,11 @@ robust_pls_fit <- function(X, Y, n_components,
 #' L2-augmented PLS regression.
 #' @param n_components Integer. Number of latent components.
 #' @param ridge_lambda Numeric >= 0. Ridge regularisation strength.
+#'   `NULL` uses the native default.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
-ridge_pls_fit <- function(X, Y, n_components, ridge_lambda = 1.0) {
+ridge_pls_fit <- function(X, Y, n_components, ridge_lambda = NULL) {
     n4m_method("ridge_pls", X, Y, n_components,
                    params = list(ridge_lambda = ridge_lambda))
 }
@@ -63,10 +68,11 @@ ridge_pls_fit <- function(X, Y, n_components, ridge_lambda = 1.0) {
 #' @param n_components Integer. Unused by the closed-form solver; accepted for a
 #'   uniform method signature.
 #' @param ridge_lambda Numeric >= 0. L2 penalty (sklearn \code{alpha}).
+#'   `NULL` uses the native default.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
-ridge_fit <- function(X, Y, n_components = 1L, ridge_lambda = 1.0) {
+ridge_fit <- function(X, Y, n_components = 1L, ridge_lambda = NULL) {
     n4m_method("ridge", X, Y, n_components,
                    params = list(ridge_lambda = ridge_lambda))
 }
@@ -74,10 +80,11 @@ ridge_fit <- function(X, Y, n_components = 1L, ridge_lambda = 1.0) {
 #' Stone-Brooks continuum regression (alpha in [0, 1)).
 #' @param n_components Integer. Number of latent components.
 #' @param alpha Continuum parameter in [0, 1), with 0 for OLS and 0.5 for PLS.
+#'   `NULL` uses the native default.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
-continuum_regression_fit <- function(X, Y, n_components, alpha = 0.5) {
+continuum_regression_fit <- function(X, Y, n_components, alpha = NULL) {
     n4m_method("continuum_regression", X, Y, n_components,
                    params = list(alpha = alpha))
 }
@@ -88,7 +95,7 @@ continuum_regression_fit <- function(X, Y, n_components, alpha = 0.5) {
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
-recursive_pls_fit <- function(X, Y, n_components, window_size = 50L) {
+recursive_pls_fit <- function(X, Y, n_components, window_size) {
     n4m_method("recursive_pls", X, Y, n_components,
                    params = list(window_size = as.integer(window_size)))
 }
@@ -122,15 +129,19 @@ n_pls_fit <- function(X_flat, Y, n_components, mode_j, mode_k) {
 #' repository (MIR-PLS, fused sparse PLS and kernel PLS references).
 #' @param n_components Integer. Number of latent components.
 #' @param kernel_type Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @param gamma Numeric. CPPLS / kernel band parameter.
+#'   `NULL` uses the native default.
 #' @param coef0 Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @param degree Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
 kernel_pls_fit <- function(X, Y, n_components,
-                            kernel_type = 1L, gamma = 0.0,
-                            coef0 = 1.0, degree = 3L) {
+                            kernel_type = NULL, gamma = NULL,
+                            coef0 = NULL, degree = NULL) {
     n4m_method("kernel_pls", X, Y, n_components,
                    params = list(kernel_type = as.integer(kernel_type),
                                   gamma = gamma, coef0 = coef0,
@@ -139,14 +150,17 @@ kernel_pls_fit <- function(X, Y, n_components,
 
 #' O2-PLS (bi-directional OPLS).
 #' @param n_predictive Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @param n_x_orthogonal Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @param n_y_orthogonal Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
-o2pls_fit <- function(X, Y, n_predictive = 2L,
-                       n_x_orthogonal = 1L, n_y_orthogonal = 1L) {
-    n4m_method("o2pls", X, Y, n_predictive,
+o2pls_fit <- function(X, Y, n_predictive = NULL,
+                       n_x_orthogonal = NULL, n_y_orthogonal = NULL) {
+    n4m_method("o2pls", X, Y, 1L,
                    params = list(n_predictive = as.integer(n_predictive),
                                   n_x_orthogonal = as.integer(n_x_orthogonal),
                                   n_y_orthogonal = as.integer(n_y_orthogonal)))
@@ -156,9 +170,10 @@ o2pls_fit <- function(X, Y, n_predictive = 2L,
 #' @param y_labels Integer vector. Class labels.
 #' @param n_components Integer. Number of latent components.
 #' @param sparsity_lambda Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @export
-sparse_pls_da_fit <- function(X, y_labels, n_components, sparsity_lambda = 0.05) {
+sparse_pls_da_fit <- function(X, y_labels, n_components, sparsity_lambda = NULL) {
     n4m_method("sparse_pls_da", X, rep(0, nrow(X)), n_components,
                    params = list(y_labels = as.integer(y_labels),
                                   sparsity_lambda = sparsity_lambda))
@@ -169,16 +184,21 @@ sparse_pls_da_fit <- function(X, y_labels, n_components, sparsity_lambda = 0.05)
 #' @param group_assignment One nonnegative group ID per feature.
 #' @param keep_groups Groups retained per component. Use one integer for all
 #'   components or a vector of counts. Zero retains all groups.
+#'   `NULL` uses the native default.
 #' @param mode Deflation mode, either "regression" or "canonical".
+#'   `NULL` uses the native default.
 #' @param scale Whether to standardize predictors and responses.
+#'   `NULL` uses the native default.
 #' @param max_iter Maximum weight iterations per component.
+#'   `NULL` uses the native default.
 #' @param tol Weight convergence tolerance.
+#'   `NULL` uses the native default.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
 group_sparse_pls_fit <- function(X, Y, n_components, group_assignment,
-                                 keep_groups = 0L, mode = "regression",
-                                 scale = TRUE, max_iter = 500L, tol = 1e-6) {
+                                 keep_groups = NULL, mode = NULL,
+                                 scale = NULL, max_iter = NULL, tol = NULL) {
     n4m_method("group_sparse_pls", X, Y, n_components,
                params = list(group_assignment = group_assignment,
                              keep_groups = keep_groups, mode = mode, scale = scale,
@@ -188,12 +208,14 @@ group_sparse_pls_fit <- function(X, Y, n_components, group_assignment,
 #' Fused-sparse PLS (L1 + adjacent-coef smoothing).
 #' @param n_components Integer. Number of latent components.
 #' @param l1_lambda Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @param fusion_lambda Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
 fused_sparse_pls_fit <- function(X, Y, n_components,
-                                  l1_lambda = 0.05, fusion_lambda = 0.05) {
+                                  l1_lambda = NULL, fusion_lambda = NULL) {
     n4m_method("fused_sparse_pls", X, Y, n_components,
                    params = list(l1_lambda = l1_lambda,
                                   fusion_lambda = fusion_lambda))
@@ -244,12 +266,13 @@ rosa_fit <- function(X, Y, n_components, block_sizes) {
 #' Bagging PLS (bootstrap aggregation of PLS regressors).
 #' @param n_components Integer. Number of latent components.
 #' @param n_estimators Integer >= 1. Number of bootstrap / boosting / random-subspace estimators.
+#'   `NULL` uses the native default.
 #' @param seed Integer. Random seed for reproducibility.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
 bagging_pls_fit <- function(X, Y, n_components,
-                             n_estimators = 50L, seed = 0L) {
+                             n_estimators = NULL, seed = 0L) {
     n4m_method("bagging_pls", X, Y, n_components,
                    params = list(n_estimators = as.integer(n_estimators),
                                   seed = as.integer(seed)))
@@ -258,12 +281,14 @@ bagging_pls_fit <- function(X, Y, n_components,
 #' Boosting PLS (stage-wise refit with learning_rate).
 #' @param n_components Integer. Number of latent components.
 #' @param n_estimators Integer >= 1. Number of bootstrap / boosting / random-subspace estimators.
+#'   `NULL` uses the native default.
 #' @param learning_rate Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
 boosting_pls_fit <- function(X, Y, n_components,
-                              n_estimators = 50L, learning_rate = 0.1) {
+                              n_estimators = NULL, learning_rate = NULL) {
     n4m_method("boosting_pls", X, Y, n_components,
                    params = list(n_estimators = as.integer(n_estimators),
                                   learning_rate = learning_rate))
@@ -272,14 +297,16 @@ boosting_pls_fit <- function(X, Y, n_components,
 #' Random-subspace PLS (Ho 1998).
 #' @param n_components Integer. Number of latent components.
 #' @param n_estimators Integer >= 1. Number of bootstrap / boosting / random-subspace estimators.
+#'   `NULL` uses the native default.
 #' @param features_per_subspace Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @param seed Integer. Random seed for reproducibility.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
 random_subspace_pls_fit <- function(X, Y, n_components,
-                                     n_estimators = 50L,
-                                     features_per_subspace = 10L,
+                                     n_estimators = NULL,
+                                     features_per_subspace = NULL,
                                      seed = 0L) {
     n4m_method("random_subspace_pls", X, Y, n_components,
                    params = list(n_estimators = as.integer(n_estimators),
@@ -291,13 +318,15 @@ random_subspace_pls_fit <- function(X, Y, n_components,
 #' Gaussian Process Regression on PLS scores (single-target Y).
 #' @param n_components Integer. Number of latent components.
 #' @param length_scale Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @param noise_level Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @param seed Integer. Random seed for reproducibility.
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
 gpr_pls_fit <- function(X, Y, n_components,
-                         length_scale = 1.0, noise_level = 1e-4, seed = 0L) {
+                         length_scale = NULL, noise_level = NULL, seed = 0L) {
     n4m_method("gpr_pls", X, Y, n_components,
                    params = list(length_scale = length_scale,
                                   noise_level = noise_level,
@@ -331,8 +360,9 @@ pls_cox_fit <- function(X, n_components, survival_times, event_indicators) {
 #' @param X_source Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
 #' @param X_target Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
 #' @param window_half_width Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+#'   `NULL` uses the native default.
 #' @export
-pds_fit <- function(X_source, X_target, window_half_width = 2L) {
+pds_fit <- function(X_source, X_target, window_half_width = NULL) {
     n4m_method("pds", X_source, rep(0, nrow(X_source)), 1L,
                    params = list(X_target = as.matrix(X_target),
                                   window_half_width =
@@ -363,7 +393,7 @@ missing_aware_nipals_fit <- function(X, Y, n_components) {
 #' @param X Numeric matrix of predictors (rows = samples, cols = features).
 #' @param Y Numeric matrix or vector of responses, with one row per sample.
 #' @export
-lw_pls_fit <- function(X, Y, n_components, n_neighbors = 30L) {
+lw_pls_fit <- function(X, Y, n_components, n_neighbors) {
     n4m_method("lw_pls", X, Y, n_components,
                    params = list(n_neighbors = as.integer(n_neighbors)))
 }

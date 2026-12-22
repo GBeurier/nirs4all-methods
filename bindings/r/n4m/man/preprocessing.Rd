@@ -9,8 +9,8 @@ snv_transform(X, with_mean = TRUE, with_std = TRUE, ddof = 0L)
 
 savgol_transform(
   X,
-  window_length,
-  polyorder = 3L,
+  window_length = 5L,
+  polyorder = 2L,
   deriv = 0L,
   delta = 1,
   mode = "mirror",

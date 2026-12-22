@@ -2,13 +2,13 @@
 % Please edit documentation in R/sklearn_extra.R
 \name{recursive_pls}
 \alias{recursive_pls}
-\title{Recursive PLS -- formula entry point.}
+\title{Recursive PLS — formula entry point.}
 \usage{
 recursive_pls(
   formula,
   data,
   ncomp = 2L,
-  window_size = 50L,
+  window_size,
   na.action = stats::na.omit
 )
 }

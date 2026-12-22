@@ -4,7 +4,7 @@
 \alias{cppls_fit}
 \title{Canonical Powered PLS fit (Indahl 2005).}
 \usage{
-cppls_fit(X, Y, n_components, gamma = 0.5)
+cppls_fit(X, Y, n_components, gamma = NULL)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
@@ -14,7 +14,8 @@ cppls_fit(X, Y, n_components, gamma = 0.5)
 \item{n_components}{Integer. Number of latent components.}
 
 \item{gamma}{Power exponent in [0, 1]. 0 recovers SIMPLS, 1 is fully
-power-rescaled.}
+power-rescaled.
+`NULL` uses the native default.}
 }
 \value{
 A list with `coefficients`, `predictions`, `x_mean`, `y_mean`, `rmse`.

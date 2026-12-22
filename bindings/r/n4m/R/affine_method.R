@@ -108,7 +108,7 @@ n4m_affine_fit <- function(method, X, Y, n_components = 2L, params = list()) {
   storage.mode(X) <- "double"
   storage.mode(Y_matrix) <- "double"
   result <- .Call("r_n4m_affine_dispatch_fit", method, X, Y_matrix,
-    as.integer(n_components), params, 1L, 0L, 1L, 0L, PACKAGE = "n4m")
+    as.integer(n_components), params, NA_integer_, NA_integer_, NA_integer_, NA_integer_, PACKAGE = "n4m")
   coefficients <- as.matrix(result$coefficients)
   direct_intercept <- method %in% c("mb_pls", "ridge")
   x_mean <- if (direct_intercept) NULL else as.numeric(result$x_mean)

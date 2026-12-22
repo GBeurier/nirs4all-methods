@@ -11,10 +11,22 @@ n4m_method(
   Y,
   n_components,
   params = list(),
-  center_x = TRUE,
-  scale_x = FALSE,
-  center_y = TRUE,
-  scale_y = FALSE
+  center_x = NULL,
+  scale_x = NULL,
+  center_y = NULL,
+  scale_y = NULL
+)
+
+pls4all_method(
+  algo,
+  X,
+  Y,
+  n_components,
+  params = list(),
+  center_x = NULL,
+  scale_x = NULL,
+  center_y = NULL,
+  scale_y = NULL
 )
 }
 \arguments{
@@ -29,10 +41,12 @@ classifier-style fits where labels go in `params$y_labels`.}
 
 \item{params}{Named list of algorithm-specific parameters
 (sparsity_lambda, sample_weights, block_sizes, X_target,
-y_labels, alpha_thresholds, ...).}
+y_labels, alpha_thresholds, ...). An omitted parameter takes the default
+that the native method declares; one without a default is required.}
 
-\item{center_x, scale_x, center_y, scale_y}{Boolean preprocessing flags
-(default centering, no scaling — matches the Python tier-1 defaults).}
+\item{center_x, scale_x, center_y, scale_y}{Boolean preprocessing flags. `NULL`
+uses the default that the native method declares; a method that declares
+none centers and does not scale.}
 }
 \value{
 A named list with the MethodResult arrays + scalars. Index
@@ -62,4 +76,8 @@ Selectors (24): "spa_select" "cars_select" "interval_select"
 
 Diagnostics (2 via dispatcher; the other 2 stay in r_methods.c):
   "approximate_press_compute" "one_se_rule_compute"
+
+`pls4all_method` is the pls4all-package-branded name for the same
+  dispatcher (used throughout the method docs and the cross-binding benches);
+  it and `n4m_method` are the same function.
 }

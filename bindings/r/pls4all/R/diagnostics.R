@@ -48,12 +48,12 @@ approximate_press <- function(X, Y, max_components) {
 #' @param model External pointer from `n4m_fit()`.
 #' @param X_reference Phase-1 numeric matrix (used to set thresholds).
 #' @param X_monitor Phase-2 numeric matrix (rows are evaluated).
-#' @param alpha Confidence level (e.g. 0.95). Thresholds correspond to
-#'   the (1 - alpha) quantile.
+#' @param alpha Significance level: the expected fraction of alarms on
+#'   reference data. Thresholds are the (1 - alpha) quantiles.
 #' @return A list with `t2`, `q`, `t2_alarms`, `q_alarms`, `any_alarms`,
 #'   `t2_threshold`, `q_threshold`.
 #' @export
-pls_monitoring <- function(model, X_reference, X_monitor, alpha = 0.95) {
+pls_monitoring <- function(model, X_reference, X_monitor, alpha = 0.05) {
   if (!is.matrix(X_reference)) X_reference <- as.matrix(X_reference)
   if (!is.matrix(X_monitor)) X_monitor <- as.matrix(X_monitor)
   storage.mode(X_reference) <- "double"

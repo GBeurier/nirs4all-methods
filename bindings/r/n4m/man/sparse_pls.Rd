@@ -8,7 +8,7 @@ sparse_pls(
   formula,
   data,
   ncomp = 2L,
-  sparsity_lambda = 0.05,
+  sparsity_lambda = NULL,
   na.action = stats::na.omit
 )
 }
@@ -22,7 +22,8 @@ containing the response and predictor columns referenced by
 
 \item{ncomp}{Integer. Number of latent components.}
 
-\item{sparsity_lambda}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{sparsity_lambda}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+`NULL` uses the native default.}
 
 \item{na.action}{What to do with `NA`s. Default: `na.omit`.}
 }

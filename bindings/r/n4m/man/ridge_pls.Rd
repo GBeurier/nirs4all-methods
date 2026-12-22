@@ -8,7 +8,7 @@ ridge_pls(
   formula,
   data,
   ncomp = 2L,
-  ridge_lambda = 1,
+  ridge_lambda = NULL,
   na.action = stats::na.omit
 )
 }
@@ -22,7 +22,8 @@ containing the response and predictor columns referenced by
 
 \item{ncomp}{Integer. Number of latent components.}
 
-\item{ridge_lambda}{Numeric >= 0. Ridge regularisation strength.}
+\item{ridge_lambda}{Numeric >= 0. Ridge regularisation strength.
+`NULL` uses the native default.}
 
 \item{na.action}{What to do with `NA`s. Default: `na.omit`.}
 }

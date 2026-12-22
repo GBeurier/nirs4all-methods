@@ -7,9 +7,9 @@
 o2pls(
   formula,
   data,
-  n_predictive = 2L,
-  n_x_orthogonal = 1L,
-  n_y_orthogonal = 1L,
+  n_predictive = NULL,
+  n_x_orthogonal = NULL,
+  n_y_orthogonal = NULL,
   na.action = stats::na.omit
 )
 }
@@ -21,11 +21,14 @@ o2pls(
 containing the response and predictor columns referenced by
 `formula`.}
 
-\item{n_predictive}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{n_predictive}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+`NULL` uses the native default.}
 
-\item{n_x_orthogonal}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{n_x_orthogonal}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+`NULL` uses the native default.}
 
-\item{n_y_orthogonal}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{n_y_orthogonal}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+`NULL` uses the native default.}
 
 \item{na.action}{What to do with `NA`s. Default: `na.omit`.}
 }

@@ -3,7 +3,7 @@
 \title{Run one of nine native sample splitters}
 \usage{
 n4m_splitter_run(kind, X = NULL, Y = NULL, groups = NULL,
-  fold = 1L, test_size = 0.25, n_splits = 3L, y_metric = 1L,
+  fold = 1L, test_size = 0.25, n_splits = NULL, y_metric = 1L,
   aggregation = 0L, n_bins = 5L, strategy = 0L, shuffle = TRUE,
   max_iter = 100L, seed = 0, zero_based = FALSE)
 }
@@ -16,7 +16,7 @@ n4m_splitter_run(kind, X = NULL, Y = NULL, groups = NULL,
 \item{groups}{Exact integer group ID per sample for group-fold kinds.}
 \item{fold}{One-based fold number for fold kinds.}
 \item{test_size}{Fraction assigned to the test set for non-fold kinds.}
-\item{n_splits}{Number of folds for fold kinds.}
+\item{n_splits}{Number of folds for fold kinds. \code{NULL} uses the native default.}
 \item{y_metric}{SPXY-fold Y metric: 0 none, 1 Euclidean, 2 Hamming.}
 \item{aggregation}{Grouped SPXY aggregation: 0 mean, 1 median.}
 \item{n_bins}{Number of target bins for binned splitters.}

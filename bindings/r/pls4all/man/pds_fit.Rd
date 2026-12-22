@@ -4,14 +4,15 @@
 \alias{pds_fit}
 \title{Piecewise Direct Standardization (calibration transfer).}
 \usage{
-pds_fit(X_source, X_target, window_half_width = 2L)
+pds_fit(X_source, X_target, window_half_width = NULL)
 }
 \arguments{
 \item{X_source}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
 
 \item{X_target}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
 
-\item{window_half_width}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.}
+\item{window_half_width}{Method-specific parameter. See the underlying `*_fit()` function for the exact semantics.
+`NULL` uses the native default.}
 }
 \description{
 Piecewise Direct Standardization (calibration transfer).

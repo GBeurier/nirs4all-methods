@@ -10,10 +10,10 @@ n4m_method(
   Y,
   n_components,
   params = list(),
-  center_x = TRUE,
-  scale_x = FALSE,
-  center_y = TRUE,
-  scale_y = FALSE
+  center_x = NULL,
+  scale_x = NULL,
+  center_y = NULL,
+  scale_y = NULL
 )
 }
 \arguments{
@@ -28,15 +28,17 @@ classifier-style fits where labels go in `params$y_labels`.}
 
 \item{params}{Named list of algorithm-specific parameters
 (sparsity_lambda, sample_weights, block_sizes, X_target,
-y_labels, alpha_thresholds, ...).}
+y_labels, alpha_thresholds, ...). An omitted parameter takes the default
+that the native method declares; one without a default is required.}
 
-\item{center_x, scale_x, center_y, scale_y}{Boolean preprocessing flags
-(default centering, no scaling — matches the Python tier-1 defaults).}
+\item{center_x, scale_x, center_y, scale_y}{Boolean preprocessing flags. `NULL`
+uses the default that the native method declares; a method that declares
+none centers and does not scale.}
 }
 \value{
 A named list with the MethodResult arrays + scalars. Index
   fields (`selected_indices`, `selected_intervals`, ...) are 1-based. A
-`*_select` name returns the value of its portable selector.
+  `*_select` name returns the value of its portable selector.
 }
 \description{
 Low-level n4m method dispatcher.
@@ -58,7 +60,7 @@ Selectors: every portable "*_select" name of
   \code{\link{n4m_legacy_selectors}} (for example "cars_select") fits its catalog
   selector role through the generic estimator roles. \code{params} holds the
   arguments of that function and \code{n_components} its component count; the
-  preprocessing flags must keep their defaults (the role defines its own
+  preprocessing flags must be omitted (the role defines its own
   pretreatment).
 
 Diagnostics (2 via dispatcher):

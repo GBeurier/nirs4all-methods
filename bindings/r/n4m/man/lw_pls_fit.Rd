@@ -4,7 +4,7 @@
 \alias{lw_pls_fit}
 \title{Locally-weighted PLS (Næs & Centner 1998).}
 \usage{
-lw_pls_fit(X, Y, n_components, n_neighbors = 30L)
+lw_pls_fit(X, Y, n_components, n_neighbors)
 }
 \arguments{
 \item{X}{Numeric matrix of predictors (rows = samples, cols = features).}
