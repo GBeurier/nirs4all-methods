@@ -17,6 +17,7 @@
  * convenience surface; they are not required for the generic method path.
  */
 
+#include "n4m/descriptor_defaults.h"
 #include "n4m/n4m.h"
 /* Internal MSC engine — lets the generic preprocessing dispatcher round-trip the
  * fitted reference spectrum (get/set_reference) for predict-later, which the
@@ -184,6 +185,82 @@ enum n4m_wasm_model_kind {
     MK_ECR, MK_O2PLS, MK_N_PLS
 };
 
+/* The native method behind a model token; NULL when the catalog has none. */
+static const char* model_method(int kind) {
+    switch (kind) {
+        case MK_PLS: return "pls";
+        case MK_PCR: return "pcr";
+        case MK_PLS_DA: return "pls_da";
+        case MK_RIDGE: return "ridge";
+        case MK_RIDGE_PLS: return "ridge_pls";
+        case MK_CONTINUUM: return "continuum_regression";
+        case MK_ROBUST_PLS: return "robust_pls";
+        case MK_CPPLS: return "cppls";
+        case MK_SPARSE_SIMPLS: return "sparse_simpls";
+        case MK_GROUP_SPARSE_PLS: return "group_sparse_pls";
+        case MK_FUSED_SPARSE_PLS: return "fused_sparse_pls";
+        case MK_BAGGING_PLS: return "bagging_pls";
+        case MK_BOOSTING_PLS: return "boosting_pls";
+        case MK_RANDOM_SUBSPACE_PLS: return "random_subspace_pls";
+        case MK_MIR_PLS: return "mir_pls";
+        case MK_MB_PLS: return "mb_pls";
+        case MK_MISSING_NIPALS: return "missing_aware_nipals";
+        case MK_ECR: return "ecr";
+        case MK_O2PLS: return "o2pls";
+        case MK_N_PLS: return "n_pls";
+        default: return NULL;
+    }
+}
+
+/* Centering and scaling as the native method declares them; a flag that it does
+ * not declare takes `center` or `scale`. */
+static n4m_status_t set_method_flags(n4m_config_t* cfg, int32_t method, int center, int scale) {
+    static const char* const names[] = {"center_x", "scale_x", "center_y", "scale_y"};
+    n4m_status_t (*const set[])(n4m_config_t*, int32_t) = {
+        n4m_config_set_center_x, n4m_config_set_scale_x,
+        n4m_config_set_center_y, n4m_config_set_scale_y};
+    n4m_status_t s = N4M_OK;
+    for (int i = 0; i < 4 && s == N4M_OK; ++i) {
+        double value = i % 2 == 0 ? center : scale;
+        (void)n4m_descriptor_default(method, names[i], &value);
+        s = set[i](cfg, (int32_t)value);
+    }
+    return s;
+}
+
+/* The value that the method uses when the caller leaves `param` out. */
+static int omitted_value(int32_t method, const char* param, double* out) {
+    n4m_context_t* ctx = NULL;
+    n4m_params_t* params = NULL;
+    int64_t count = 0, integer = 0;
+    if (method < 0 || n4m_context_create(&ctx) != N4M_OK) return 0;
+    int found = n4m_params_create(ctx, method, &params) == N4M_OK;
+    if (found && n4m_params_get_double(params, param, out, 1, &count) != N4M_OK) {
+        found = n4m_params_get_int(params, param, &integer, 1, &count) == N4M_OK;
+        *out = (double)integer;
+    }
+    n4m_params_destroy(params);
+    n4m_context_destroy(ctx);
+    return found && count == 1;
+}
+
+/* The same for the TypeScript wrappers, which know the method by its id. */
+__attribute__((used))
+int n4m_wasm_omitted_value(const char* method_id, const char* param, double* out) {
+    int32_t method = -1;
+    return n4m_method_find(method_id, &method) == N4M_OK && omitted_value(method, param, out);
+}
+
+/* Positional parameter `at`, or the value that the native method uses when `name`
+ * is left out. */
+static double param_or_default(const double* params, int n_params, int at,
+                               int32_t method, const char* name, n4m_status_t* s) {
+    double value = 0.0;
+    if (at < n_params) return params[at];
+    if (!omitted_value(method, name, &value)) *s = N4M_ERR_INVALID_ARGUMENT;
+    return value;
+}
+
 static int model_kind_for(const char* model) {
     /* Tier A */
     if (strcmp(model, "PLS") == 0 || strcmp(model, "PLSRegression") == 0) return MK_PLS;
@@ -261,7 +338,7 @@ static int n4m_wasm_model_fit_tier_a(
             break;
         case MK_PLS_DA:
             n4m_config_set_algorithm(cfg, N4M_ALGO_PLS_DA);
-            n4m_config_set_solver(cfg, N4M_SOLVER_SIMPLS);
+            n4m_config_set_solver(cfg, N4M_SOLVER_NIPALS);
             n4m_config_set_deflation(cfg, N4M_DEFLATION_REGRESSION);
             break;
         default:
@@ -270,10 +347,10 @@ static int n4m_wasm_model_fit_tier_a(
             return N4M_ERR_NOT_IMPLEMENTED;
     }
     n4m_config_set_n_components(cfg, n_components);
-    n4m_config_set_center_x(cfg, 1);
-    n4m_config_set_center_y(cfg, 1);
-    n4m_config_set_scale_x(cfg, 0);
-    n4m_config_set_scale_y(cfg, 0);
+    /* The PLS role has no scaling parameter and always standardizes. PLSCanonical
+     * and PLSSVD have no native role: centred, unscaled. */
+    const char* method = model_method(kind);
+    set_method_flags(cfg, method ? n4m_descriptor_find(method) : -1, 1, kind == MK_PLS);
 
     n4m_model_t* m = NULL;
     s = n4m_model_fit(ctx, cfg, &xv, &yv, &m);
@@ -384,64 +461,52 @@ static int n4m_wasm_model_fit_tier_b(
             return s;
         }
     }
-    /* The portable affine fits, O2PLS, and NPLS use centred, unscaled data in the
-     * R/Python bindings. R selects SIMPLS except for canonical CPPLS and
-     * RidgePLS, which select NIPALS. Preserve the other shim models' config. */
-    if (kind == MK_RIDGE || kind == MK_RIDGE_PLS || kind == MK_ROBUST_PLS ||
-        kind == MK_CPPLS || kind == MK_SPARSE_SIMPLS || kind == MK_ECR ||
-        kind == MK_CONTINUUM || kind == MK_MIR_PLS || kind == MK_FUSED_SPARSE_PLS ||
-        kind == MK_BAGGING_PLS || kind == MK_BOOSTING_PLS ||
-        kind == MK_RANDOM_SUBSPACE_PLS || kind == MK_O2PLS || kind == MK_N_PLS ||
-        kind == MK_MB_PLS || kind == MK_GROUP_SPARSE_PLS) {
-        s = n4m_config_set_center_x(cfg, 1);
-        if (s == N4M_OK) s = n4m_config_set_center_y(cfg, 1);
-        if (s == N4M_OK) s = n4m_config_set_scale_x(cfg, 0);
-        if (s == N4M_OK) s = n4m_config_set_scale_y(cfg, 0);
-        if (s == N4M_OK) {
-            s = n4m_config_set_solver(cfg, kind == MK_RIDGE_PLS || kind == MK_CPPLS ||
-                                               kind == MK_MB_PLS
-                                               ? N4M_SOLVER_NIPALS : N4M_SOLVER_SIMPLS);
-        }
-        if (s != N4M_OK) {
-            n4m_config_destroy(cfg);
-            n4m_context_destroy(ctx);
-            return s;
-        }
+    const int32_t method = n4m_descriptor_find(model_method(kind));
+    s = set_method_flags(cfg, method, 1, 0);
+    if (s == N4M_OK) {
+        s = n4m_config_set_solver(cfg, kind == MK_RIDGE_PLS || kind == MK_CPPLS || kind == MK_MB_PLS
+                                           ? N4M_SOLVER_NIPALS : N4M_SOLVER_SIMPLS);
+    }
+    if (s != N4M_OK) {
+        n4m_config_destroy(cfg);
+        n4m_context_destroy(ctx);
+        return s;
     }
 
+#define PARAM(at, name) param_or_default(params, n_params, at, method, name, &s)
     n4m_method_result_t* res = NULL;
     switch (kind) {
         case MK_RIDGE: {
-            double lambda = n_params >= 1 ? params[0] : 1.0;
+            double lambda = PARAM(0, "alpha");
             /* n4m_estimators_ridge_fit reads cfg.ridge_lambda when lambdas==NULL; pass the
              * single override array so the param vector is authoritative. */
-            s = n4m_estimators_ridge_fit(ctx, cfg, &xv, &yv, &lambda, 1, &res);
+            if (s == N4M_OK) s = n4m_estimators_ridge_fit(ctx, cfg, &xv, &yv, &lambda, 1, &res);
             break;
         }
         case MK_RIDGE_PLS: {
-            double ridge_lambda = n_params >= 1 ? params[0] : 1.0;
-            s = n4m_estimators_ridge_pls_fit(ctx, cfg, &xv, &yv, ridge_lambda, &res);
+            double ridge_lambda = PARAM(0, "ridge_lambda");
+            if (s == N4M_OK) s = n4m_estimators_ridge_pls_fit(ctx, cfg, &xv, &yv, ridge_lambda, &res);
             break;
         }
         case MK_CONTINUUM: {
-            double alpha = n_params >= 1 ? params[0] : 0.5;
-            s = n4m_estimators_continuum_regression_fit_v2(ctx, cfg, &xv, &yv, alpha, &res);
+            double alpha = PARAM(0, "alpha");
+            if (s == N4M_OK) s = n4m_estimators_continuum_regression_fit_v2(ctx, cfg, &xv, &yv, alpha, &res);
             break;
         }
         case MK_ROBUST_PLS: {
-            double huber_k = n_params >= 1 ? params[0] : 1.345;
-            int max_irls = n_params >= 2 ? (int)params[1] : 20;
-            s = n4m_estimators_robust_pls_fit(ctx, cfg, &xv, &yv, huber_k, max_irls, &res);
+            double huber_k = PARAM(0, "huber_k");
+            int max_irls = (int)PARAM(1, "max_irls_iter");
+            if (s == N4M_OK) s = n4m_estimators_robust_pls_fit(ctx, cfg, &xv, &yv, huber_k, max_irls, &res);
             break;
         }
         case MK_CPPLS: {
-            double gamma = n_params >= 1 ? params[0] : 0.5;
-            s = n4m_estimators_cppls_fit(ctx, cfg, &xv, &yv, gamma, &res);
+            double gamma = PARAM(0, "gamma");
+            if (s == N4M_OK) s = n4m_estimators_cppls_fit(ctx, cfg, &xv, &yv, gamma, &res);
             break;
         }
         case MK_SPARSE_SIMPLS: {
-            double sparsity = n_params >= 1 ? params[0] : 0.05;
-            s = n4m_estimators_sparse_simpls_fit(ctx, cfg, &xv, &yv, sparsity, &res);
+            double sparsity = PARAM(0, "sparsity_lambda");
+            if (s == N4M_OK) s = n4m_estimators_sparse_simpls_fit(ctx, cfg, &xv, &yv, sparsity, &res);
             break;
         }
         case MK_GROUP_SPARSE_PLS: {
@@ -464,34 +529,37 @@ static int n4m_wasm_model_fit_tier_b(
             }
             if (s != N4M_OK) { free(groups); break; }
             const int32_t keep = (int32_t)params[0];
+            const double mode = PARAM(n_params, "mode"), scale = PARAM(n_params, "scale");
+            const double max_iter = PARAM(n_params, "max_iter"), tol = PARAM(n_params, "tol");
             s = n4m_estimators_group_sparse_pls_fit_v2(ctx, cfg, &xv, &yv, groups, p,
-                                                       &keep, 1, 0, 1, 500, 1e-6, &res);
+                                                       &keep, 1, (int32_t)mode, (int32_t)scale,
+                                                       (int32_t)max_iter, tol, &res);
             free(groups);
             break;
         }
         case MK_FUSED_SPARSE_PLS: {
-            double l1 = n_params >= 1 ? params[0] : 0.05;
-            double fusion = n_params >= 2 ? params[1] : 0.05;
-            s = n4m_estimators_fused_sparse_pls_fit(ctx, cfg, &xv, &yv, l1, fusion, &res);
+            double l1 = PARAM(0, "l1_lambda");
+            double fusion = PARAM(1, "fusion_lambda");
+            if (s == N4M_OK) s = n4m_estimators_fused_sparse_pls_fit(ctx, cfg, &xv, &yv, l1, fusion, &res);
             break;
         }
         case MK_BAGGING_PLS: {
-            int n_estimators = n_params >= 1 ? (int)params[0] : 50;
-            uint64_t seed = n_params >= 2 ? (uint64_t)params[1] : 0;
-            s = n4m_ensemble_bagging_pls_fit(ctx, cfg, &xv, &yv, n_estimators, seed, &res);
+            int n_estimators = (int)PARAM(0, "n_estimators");
+            uint64_t seed = (uint64_t)PARAM(1, "seed");
+            if (s == N4M_OK) s = n4m_ensemble_bagging_pls_fit(ctx, cfg, &xv, &yv, n_estimators, seed, &res);
             break;
         }
         case MK_BOOSTING_PLS: {
-            int n_estimators = n_params >= 1 ? (int)params[0] : 50;
-            double lr = n_params >= 2 ? params[1] : 0.1;
-            s = n4m_ensemble_boosting_pls_fit(ctx, cfg, &xv, &yv, n_estimators, lr, &res);
+            int n_estimators = (int)PARAM(0, "n_estimators");
+            double lr = PARAM(1, "learning_rate");
+            if (s == N4M_OK) s = n4m_ensemble_boosting_pls_fit(ctx, cfg, &xv, &yv, n_estimators, lr, &res);
             break;
         }
         case MK_RANDOM_SUBSPACE_PLS: {
-            int n_estimators = n_params >= 1 ? (int)params[0] : 50;
-            int feats = n_params >= 2 ? (int)params[1] : 10;
-            uint64_t seed = n_params >= 3 ? (uint64_t)params[2] : 0;
-            s = n4m_ensemble_random_subspace_pls_fit(ctx, cfg, &xv, &yv, n_estimators,
+            int n_estimators = (int)PARAM(0, "n_estimators");
+            int feats = (int)PARAM(1, "features_per_subspace");
+            uint64_t seed = (uint64_t)PARAM(2, "seed");
+            if (s == N4M_OK) s = n4m_ensemble_random_subspace_pls_fit(ctx, cfg, &xv, &yv, n_estimators,
                                             feats, seed, &res);
             break;
         }
@@ -538,8 +606,8 @@ static int n4m_wasm_model_fit_tier_b(
         case MK_ECR: {
             /* Elastic Component Regression: alpha interpolates PCR (0) ↔ PLS (1).
              * Emits the centred coefficient triple (coefficients/x_mean/y_mean). */
-            double alpha = n_params >= 1 ? params[0] : 0.5;
-            s = n4m_estimators_ecr_fit(ctx, cfg, &xv, &yv, alpha, &res);
+            double alpha = PARAM(0, "alpha");
+            if (s == N4M_OK) s = n4m_estimators_ecr_fit(ctx, cfg, &xv, &yv, alpha, &res);
             break;
         }
         case MK_O2PLS: {
@@ -547,7 +615,8 @@ static int n4m_wasm_model_fit_tier_b(
              * branch. params = [n_predictive, n_x_orth, n_y_orth]; unlike
              * the legacy path, invalid component counts must not be clamped. */
             if (n_params > 3) { s = N4M_ERR_INVALID_ARGUMENT; break; }
-            int32_t counts[3] = {n_components, 1, 1};
+            int32_t counts[3] = {n_components, (int32_t)PARAM(n_params, "n_x_orthogonal"),
+                                 (int32_t)PARAM(n_params, "n_y_orthogonal")};
             for (int i = 0; i < n_params; ++i) {
                 const double value = params[i];
                 if (!isfinite(value) || value != floor(value) || value < 0.0 ||
@@ -589,6 +658,7 @@ static int n4m_wasm_model_fit_tier_b(
             s = N4M_ERR_NOT_IMPLEMENTED;
             break;
     }
+#undef PARAM
     n4m_config_destroy(cfg);
     if (s != N4M_OK || res == NULL) {
         if (res != NULL) n4m_method_result_destroy(res);
@@ -776,6 +846,7 @@ int n4m_wasm_model_predict_from_coeffs(const double* coefficients,
  * (ctx, cfg, bank, plan) regardless of the later selector outcome. On failure
  * every handle is destroyed here and all out-params are set to NULL. */
 static int n4m_wasm_aom_setup(int n, int p, int q,
+                              const char* role,
                               int* max_components, int n_folds,
                               const int* operator_kinds, int n_ops,
                               n4m_matrix_view_t* xv, n4m_matrix_view_t* yv,
@@ -813,33 +884,19 @@ static int n4m_wasm_aom_setup(int n, int p, int q,
     n4m_config_set_algorithm(cfg, N4M_ALGO_PLS_REGRESSION);
     n4m_config_set_solver(cfg, N4M_SOLVER_SIMPLS);
     n4m_config_set_deflation(cfg, N4M_DEFLATION_REGRESSION);
-    n4m_config_set_scale_x(cfg, 0);
+    const int32_t method = n4m_descriptor_find(role);
+    set_method_flags(cfg, method, 1, 0);
 
-    /* ---- Operator bank ---- */
+    /* ---- Operator bank: the one the native method declares, or the kinds given ---- */
     n4m_operator_bank_t* bank = NULL;
-    s = n4m_operator_bank_create(&bank);
+    s = n_ops > 0 ? n4m_operator_bank_create(&bank) : n4m_descriptor_operator_bank(method, 0, &bank);
     if (s != N4M_OK) {
         n4m_config_destroy(cfg);
         n4m_context_destroy(ctx);
         return s;
     }
-    if (n_ops > 0) {
-        for (int i = 0; i < n_ops && s == N4M_OK; ++i) {
-            s = n4m_operator_bank_add(
-                bank, (n4m_operator_kind_t)operator_kinds[i], NULL, 0);
-        }
-    } else {
-        static const n4m_operator_kind_t kDefault[] = {
-            N4M_OP_IDENTITY,
-            N4M_OP_DETREND_POLY,
-            N4M_OP_SAVGOL_SMOOTH,
-            N4M_OP_SAVGOL_DERIVATIVE,
-            N4M_OP_FINITE_DIFFERENCE,
-        };
-        const int n_default = (int)(sizeof(kDefault) / sizeof(kDefault[0]));
-        for (int i = 0; i < n_default && s == N4M_OK; ++i) {
-            s = n4m_operator_bank_add(bank, kDefault[i], NULL, 0);
-        }
+    for (int i = 0; i < n_ops && s == N4M_OK; ++i) {
+        s = n4m_operator_bank_add(bank, (n4m_operator_kind_t)operator_kinds[i], NULL, 0);
     }
     if (s != N4M_OK) {
         n4m_operator_bank_destroy(bank);
@@ -850,32 +907,8 @@ static int n4m_wasm_aom_setup(int n, int p, int q,
 
     /* ---- Validation plan: k contiguous balanced folds over n rows ---- */
     n4m_validation_plan_t* plan = NULL;
-    s = n4m_validation_plan_create(&plan);
-    if (s == N4M_OK) s = n4m_validation_plan_set_n_samples(plan, n);
-    int64_t* train = NULL;
-    int64_t* test = NULL;
-    if (s == N4M_OK) {
-        train = (int64_t*)malloc((size_t)n * sizeof(int64_t));
-        test = (int64_t*)malloc((size_t)n * sizeof(int64_t));
-        if (train == NULL || test == NULL) s = N4M_ERR_OUT_OF_MEMORY;
-    }
-    for (int fold = 0; fold < k && s == N4M_OK; ++fold) {
-        int n_train = 0, n_test = 0;
-        for (int row = 0; row < n; ++row) {
-            /* contiguous balanced partition: row -> fold (row * k) / n */
-            if ((row * k) / n == fold) {
-                test[n_test++] = row;
-            } else {
-                train[n_train++] = row;
-            }
-        }
-        if (n_train < 1 || n_test < 1) { s = N4M_ERR_INVALID_ARGUMENT; break; }
-        s = n4m_validation_plan_add_fold(plan, train, n_train, test, n_test);
-    }
-    free(train);
-    free(test);
+    s = n4m_contiguous_plan(n, k, &plan);
     if (s != N4M_OK) {
-        if (plan != NULL) n4m_validation_plan_destroy(plan);
         n4m_operator_bank_destroy(bank);
         n4m_config_destroy(cfg);
         n4m_context_destroy(ctx);
@@ -918,7 +951,7 @@ int n4m_wasm_aom_fit(const double* x, const double* y,
     n4m_operator_bank_t* bank = NULL;
     n4m_validation_plan_t* plan = NULL;
     int mc = max_components;
-    n4m_status_t s = n4m_wasm_aom_setup(n, p, q, &mc, n_folds, operator_kinds,
+    n4m_status_t s = n4m_wasm_aom_setup(n, p, q, "aom_pls", &mc, n_folds, operator_kinds,
                                         n_ops, &xv, &yv, x, y, &ctx, &cfg,
                                         &bank, &plan);
     if (s != N4M_OK) return s;
@@ -1014,7 +1047,7 @@ int n4m_wasm_pop_fit(const double* x, const double* y,
     n4m_operator_bank_t* bank = NULL;
     n4m_validation_plan_t* plan = NULL;
     int mc = max_components;
-    n4m_status_t s = n4m_wasm_aom_setup(n, p, q, &mc, n_folds, operator_kinds,
+    n4m_status_t s = n4m_wasm_aom_setup(n, p, q, "pop_pls", &mc, n_folds, operator_kinds,
                                         n_ops, &xv, &yv, x, y, &ctx, &cfg,
                                         &bank, &plan);
     if (s != N4M_OK) return s;
@@ -1100,6 +1133,9 @@ int n4m_wasm_pop_fit(const double* x, const double* y,
  * AOM-PLS / Ridge). Numerics stay 100% in libn4m.
  * ==========================================================================*/
 
+/* Longest default grid that a role of this family declares, with a margin. */
+enum { N4M_WASM_MAX_GRID = 64 };
+
 /* Build the contiguous balanced per-sample fold-id vector (i*k)/n. Caller frees.
  * Returns NULL on OOM. */
 static int32_t* n4m_wasm_make_fold_ids(int n, int k) {
@@ -1136,16 +1172,25 @@ int n4m_wasm_aom_ridge_fit(const double* x, const double* y,
     s = n4m_config_create(&cfg);
     if (s != N4M_OK) { n4m_context_destroy(ctx); return s; }
 
+    const int32_t method = n4m_descriptor_find("aom_ridge_blender");
+    set_method_flags(cfg, method, 1, 1);
     int32_t* fold_ids = n4m_wasm_make_fold_ids(n, k);
     if (fold_ids == NULL) {
         n4m_config_destroy(cfg); n4m_context_destroy(ctx);
         return N4M_ERR_OUT_OF_MEMORY;
     }
-    static const double kDefaultLambdas[] = {0.01, 0.1, 1.0, 10.0, 100.0};
-    const double* lambdas = (ridge_lambdas != NULL && n_lambdas > 0) ? ridge_lambdas : kDefaultLambdas;
-    int64_t nl = (ridge_lambdas != NULL && n_lambdas > 0)
-                     ? (int64_t)n_lambdas
-                     : (int64_t)(sizeof(kDefaultLambdas) / sizeof(kDefaultLambdas[0]));
+    double grid[N4M_WASM_MAX_GRID];
+    const double* lambdas = ridge_lambdas;
+    int64_t nl = n_lambdas;
+    if (ridge_lambdas == NULL || n_lambdas < 1) {
+        s = n4m_method_param_default_double(method, n4m_descriptor_param(method, "ridge_lambdas"),
+                                            grid, N4M_WASM_MAX_GRID, &nl);
+        if (s != N4M_OK) {
+            free(fold_ids); n4m_config_destroy(cfg); n4m_context_destroy(ctx);
+            return s;
+        }
+        lambdas = grid;
+    }
 
     n4m_method_result_t* res = NULL;
     s = n4m_ensemble_aom_ridge_blender_fit(ctx, cfg, &xv, &yv,
@@ -1208,7 +1253,7 @@ int n4m_wasm_aom_chain_fit(const double* x, const double* y,
     n4m_config_t* cfg = NULL;
     s = n4m_config_create(&cfg);
     if (s != N4M_OK) { n4m_context_destroy(ctx); return s; }
-    n4m_config_set_scale_x(cfg, 0);
+    set_method_flags(cfg, n4m_descriptor_find("aom_chain_sweep"), 1, 0);
     if (moment_policy < 0 || moment_policy > 2) {
         n4m_config_destroy(cfg); n4m_context_destroy(ctx);
         return N4M_ERR_INVALID_ARGUMENT;
@@ -1260,7 +1305,8 @@ int n4m_wasm_aom_chain_fit(const double* x, const double* y,
 
 /* AOM operator PLS score stack with Ridge head
  * (n4m_ensemble_aom_operator_pls_stack_fit). CV-selects (n_components, alpha)
- * over the component grid [1..max_components] and `alphas`, refits the Ridge
+ * over the component grid [1..max_components] and `alphas` (the grids that the
+ * method declares when max_components < 1 or alphas is NULL), refits the Ridge
  * head, and folds the stack into input-space coefficients (p*1) + intercept (1).
  * SINGLE-TARGET only (q must be 1). `alphas` may be NULL for a default grid. */
 __attribute__((used))
@@ -1274,11 +1320,7 @@ int n4m_wasm_aom_stack_fit(const double* x, const double* y,
         return N4M_ERR_NULL_POINTER;
     if (n < 2 || p < 1 || q != 1) return N4M_ERR_INVALID_ARGUMENT; /* single-target */
     int k = cv; if (k < 2) k = 2; if (k > n) k = n;
-    int mc = max_components;
-    if (mc < 1) mc = 1;
-    if (mc > p) mc = p;
-    if (mc >= n) mc = n - 1;
-    if (mc < 1) mc = 1;
+    const int limit = p < n - 1 ? p : n - 1;
 
     n4m_matrix_view_t xv, yv;
     n4m_matrix_view_init_rowmajor(&xv, (void*)x, n, p, N4M_DTYPE_F64);
@@ -1292,24 +1334,46 @@ int n4m_wasm_aom_stack_fit(const double* x, const double* y,
     if (s != N4M_OK) { n4m_context_destroy(ctx); return s; }
 
     int32_t* fold_ids = n4m_wasm_make_fold_ids(n, k);
-    int32_t* comps = (int32_t*)malloc((size_t)mc * sizeof(int32_t));
+    /* 1..max_components when it is given, else the grid that the method declares;
+     * both cut to what (n, p) allows. */
+    const int32_t method = n4m_descriptor_find("aom_operator_pls_stack");
+    set_method_flags(cfg, method, 1, 1);
+    int32_t* comps = (int32_t*)malloc((size_t)(limit > N4M_WASM_MAX_GRID ? limit : N4M_WASM_MAX_GRID)
+                                      * sizeof(int32_t));
     if (fold_ids == NULL || comps == NULL) {
         free(fold_ids); free(comps);
         n4m_config_destroy(cfg); n4m_context_destroy(ctx);
         return N4M_ERR_OUT_OF_MEMORY;
     }
-    for (int i = 0; i < mc; ++i) comps[i] = (int32_t)(i + 1);
-    static const double kDefaultAlphas[] = {0.01, 0.1, 1.0, 10.0, 100.0};
-    const double* al = (alphas != NULL && n_alphas > 0) ? alphas : kDefaultAlphas;
-    int64_t na = (alphas != NULL && n_alphas > 0)
-                     ? (int64_t)n_alphas
-                     : (int64_t)(sizeof(kDefaultAlphas) / sizeof(kDefaultAlphas[0]));
+    int64_t mc = 0, declared = 0, na = n_alphas;
+    if (max_components > 0) {
+        for (; mc < max_components && mc < limit; ++mc) comps[mc] = (int32_t)(mc + 1);
+    } else {
+        int64_t components[N4M_WASM_MAX_GRID];
+        s = n4m_method_param_default_int(method, n4m_descriptor_param(method, "components"),
+                                         components, N4M_WASM_MAX_GRID, &declared);
+        for (int64_t i = 0; s == N4M_OK && i < declared; ++i) {
+            if (components[i] <= limit) comps[mc++] = (int32_t)components[i];
+        }
+    }
+    double grid[N4M_WASM_MAX_GRID];
+    const double* al = alphas;
+    if (s == N4M_OK && (alphas == NULL || n_alphas < 1)) {
+        s = n4m_method_param_default_double(method, n4m_descriptor_param(method, "alphas"),
+                                            grid, N4M_WASM_MAX_GRID, &na);
+        al = grid;
+    }
+    if (s != N4M_OK) {
+        free(fold_ids); free(comps);
+        n4m_config_destroy(cfg); n4m_context_destroy(ctx);
+        return s;
+    }
 
     n4m_method_result_t* res = NULL;
     s = n4m_ensemble_aom_operator_pls_stack_fit(ctx, cfg, &xv, &yv,
                                                 (int32_t)profile, (int32_t)k,
                                                 fold_ids, (int64_t)n,
-                                                comps, (int64_t)mc, al, na,
+                                                comps, mc, al, na,
                                                 std_penalty, gap_penalty, &res);
     free(fold_ids);
     free(comps);
@@ -1337,316 +1401,112 @@ int n4m_wasm_aom_stack_fit(const double* x, const double* y,
  * Stateful operators (MSC) expose their fitted state as plain doubles via
  * get/set_state so a host-owned predict-later artifact can persist it.
  * ==========================================================================*/
-enum n4m_wasm_pp_kind {
-    PPK_SNV = 1, PPK_MSC, PPK_SAVGOL, PPK_DERIV1, PPK_DERIV2,
-    PPK_DETREND, PPK_GAUSSIAN,
-    /* A2a — baseline correctors (stateless) */
-    PPK_ASLS, PPK_AIRPLS, PPK_ARPLS, PPK_MODPOLY, PPK_IMODPOLY,
-    PPK_SNIP, PPK_ROLLING_BALL, PPK_IASLS, PPK_BEADS,
-    /* A2b — signal conversions (stateless) */
-    PPK_TO_ABS, PPK_FROM_ABS, PPK_PCT_TO_FRAC, PPK_FRAC_TO_PCT, PPK_KUBELKA_MUNK,
-    /* A2c — scatter / scaling / derivative (stateless) */
-    PPK_RNV, PPK_LSNV, PPK_AREA, PPK_NORRIS_WILLIAMS, PPK_LOG, PPK_WAVELET_DENOISE
+/* Operator tokens, the native role behind each one and the names of its positional
+ * parameters. Every parameter that the caller leaves out keeps the default of the
+ * role, so this surface and the generated role classes give the same transform. */
+typedef struct {
+    const char* token;
+    const char* method_id;
+    const char* params[5];
+} n4m_wasm_pp_role_t;
+
+static const n4m_wasm_pp_role_t PP_ROLES[] = {
+    {"StandardNormalVariate", "preprocessing.scatter.snv", {0}},
+    {"SavitzkyGolay", "preprocessing.derivatives.savitzky_golay",
+     {"window_length", "polyorder", "deriv", "mode", "cval"}},
+    {"Detrend", "preprocessing.baselines.detrend", {"polyorder"}},
+    {"GaussianFilter", "preprocessing.smoothing.gaussian", {"sigma"}},
+    {"AsLS", "preprocessing.baselines.asls", {"lam", "p", "max_iter", "tol"}},
+    {"AirPLS", "preprocessing.baselines.airpls", {"lam", "max_iter", "tol"}},
+    {"ArPLS", "preprocessing.baselines.arpls", {"lam", "max_iter", "tol"}},
+    {"ModPoly", "preprocessing.baselines.modpoly", {"polyorder", "max_iter", "tol"}},
+    {"IModPoly", "preprocessing.baselines.imodpoly", {"polyorder", "max_iter", "tol"}},
+    {"SNIP", "preprocessing.baselines.snip", {"max_half_window"}},
+    {"RollingBall", "preprocessing.baselines.rolling_ball", {"half_window", "smooth_half_window"}},
+    {"IAsLS", "preprocessing.baselines.iasls", {"lam", "p", "polyorder", "max_iter", "tol"}},
+    {"BEADS", "preprocessing.baselines.beads", {"lam_0", "lam_1", "lam_2", "max_iter", "tol"}},
+    {"ToAbsorbance", "preprocessing.signal_conversion.to_absorbance",
+     {"is_percent", "epsilon", "clip_negative"}},
+    {"FromAbsorbance", "preprocessing.signal_conversion.from_absorbance", {"is_percent"}},
+    {"PercentToFraction", "preprocessing.signal_conversion.percent_to_fraction", {0}},
+    {"FractionToPercent", "preprocessing.signal_conversion.fraction_to_percent", {0}},
+    {"KubelkaMunk", "preprocessing.signal_conversion.kubelka_munk", {"is_percent", "epsilon"}},
+    {"RobustNormalVariate", "preprocessing.scatter.robust_snv", {"with_center", "with_scale", "k"}},
+    {"LocalSNV", "preprocessing.scatter.local_snv", {"window", "pad_mode", "constant_value"}},
+    {"AreaNormalization", "preprocessing.scatter.area_normalization", {"method"}},
+    {"NorrisWilliams", "preprocessing.derivatives.norris_williams",
+     {"segment", "gap", "derivative_order", "delta"}},
+    {"LogTransform", "preprocessing.scaling.log_transform", {"base", "offset", "min_value"}},
+    {"WaveletDenoise", "preprocessing.wavelets.wavelet_denoise",
+     {"family", "mode", "level", "threshold_mode", "noise_estimator"}},
+    /* Normalize is COLUMN-wise L2 (batch-dependent), not the per-spectrum
+     * normalization that a catalog node would want: use the RowL2Normalize role. */
 };
 
 struct n4m_wasm_pp_s {
-    int kind;
-    void* h;        /* public op handle, or n4m_pp_msc_state_t* for MSC */
+    n4m_context_t* ctx;
+    n4m_estimator_t* est;     /* every stateless operator */
+    n4m_pp_msc_state_t* msc;  /* MSC only: its state travels as plain doubles */
 };
 
-static int pp_kind_for(const char* op, const double* params, int n_params) {
-    if (strcmp(op, "StandardNormalVariate") == 0) return PPK_SNV;
-    if (strcmp(op, "MSC") == 0) return PPK_MSC;
-    if (strcmp(op, "SavitzkyGolay") == 0) return PPK_SAVGOL;
-    if (strcmp(op, "Derivative") == 0)
-        return (n_params >= 1 && params[0] >= 2.0) ? PPK_DERIV2 : PPK_DERIV1;
-    if (strcmp(op, "Detrend") == 0) return PPK_DETREND;
-    if (strcmp(op, "GaussianFilter") == 0) return PPK_GAUSSIAN;
-    /* A2a — baseline correctors */
-    if (strcmp(op, "AsLS") == 0) return PPK_ASLS;
-    if (strcmp(op, "AirPLS") == 0) return PPK_AIRPLS;
-    if (strcmp(op, "ArPLS") == 0) return PPK_ARPLS;
-    if (strcmp(op, "ModPoly") == 0) return PPK_MODPOLY;
-    if (strcmp(op, "IModPoly") == 0) return PPK_IMODPOLY;
-    if (strcmp(op, "SNIP") == 0) return PPK_SNIP;
-    if (strcmp(op, "RollingBall") == 0) return PPK_ROLLING_BALL;
-    if (strcmp(op, "IAsLS") == 0) return PPK_IASLS;
-    if (strcmp(op, "BEADS") == 0) return PPK_BEADS;
-    /* A2b — signal conversions */
-    if (strcmp(op, "ToAbsorbance") == 0) return PPK_TO_ABS;
-    if (strcmp(op, "FromAbsorbance") == 0) return PPK_FROM_ABS;
-    if (strcmp(op, "PercentToFraction") == 0) return PPK_PCT_TO_FRAC;
-    if (strcmp(op, "FractionToPercent") == 0) return PPK_FRAC_TO_PCT;
-    if (strcmp(op, "KubelkaMunk") == 0) return PPK_KUBELKA_MUNK;
-    /* A2c — scatter / scaling / derivative */
-    if (strcmp(op, "RobustNormalVariate") == 0) return PPK_RNV;
-    if (strcmp(op, "LocalSNV") == 0) return PPK_LSNV;
-    if (strcmp(op, "AreaNormalization") == 0) return PPK_AREA;
-    if (strcmp(op, "NorrisWilliams") == 0) return PPK_NORRIS_WILLIAMS;
-    if (strcmp(op, "LogTransform") == 0) return PPK_LOG;
-    if (strcmp(op, "WaveletDenoise") == 0) return PPK_WAVELET_DENOISE;
-    /* Note: n4m_transform_normalize is COLUMN-wise L2 (batch-dependent), not the
-     * per-spectrum normalization a catalog node would want — intentionally
-     * not exposed here. Use the generic RowL2Normalize transformer role. */
-    return 0;
+/* Set parameter `name` from a double: an ENUM takes the index of its choice. */
+static n4m_status_t set_param(n4m_params_t* params, int32_t method, const char* name, double value) {
+    n4m_param_info_v1_t info;
+    memset(&info, 0, sizeof info);
+    info.struct_size = (uint32_t)sizeof info;
+    n4m_status_t s = n4m_method_param_info_v1(method, n4m_descriptor_param(method, name), &info);
+    if (s != N4M_OK) return s;
+    if (info.type == N4M_METHOD_PARAM_DOUBLE) return n4m_params_set_double(params, name, value);
+    if (!(value >= INT32_MIN && value <= INT32_MAX) || value != floor(value))
+        return N4M_ERR_INVALID_ARGUMENT;
+    if (info.type == N4M_METHOD_PARAM_INT) return n4m_params_set_int(params, name, (int64_t)value);
+    if (info.type == N4M_METHOD_PARAM_BOOL) return n4m_params_set_bool(params, name, value != 0.0);
+    if (value < 0 || value >= info.n_choices) return N4M_ERR_INVALID_ARGUMENT;
+    return n4m_params_set_enum(params, name, info.choices[(int)value]);
 }
+
+void n4m_wasm_pp_destroy(void* handle);
 
 /* Create an operator from its catalog `type` token + numeric params.
  * Returns an opaque handle (JS keeps it as an int) or NULL on failure. */
 __attribute__((used))
 void* n4m_wasm_pp_create(const char* op, const double* params, int n_params) {
-    if (op == NULL) return NULL;
-    if (n_params < 0 || (n_params > 0 && params == NULL)) return NULL;
-    int kind = pp_kind_for(op, params, n_params);
-    if (kind == 0) return NULL;
-    if (kind == PPK_SNV && n_params != 0)
-        return NULL;
-
-    struct n4m_wasm_pp_s* w =
-        (struct n4m_wasm_pp_s*)malloc(sizeof(struct n4m_wasm_pp_s));
+    if (op == NULL || n_params < 0 || (n_params > 0 && params == NULL)) return NULL;
+    struct n4m_wasm_pp_s* w = (struct n4m_wasm_pp_s*)calloc(1, sizeof *w);
     if (w == NULL) return NULL;
-    w->kind = kind;
-    w->h = NULL;
-
-    n4m_status_t s = N4M_OK;
-    switch (kind) {
-        case PPK_SNV: {
-            n4m_pp_snv_handle_t* h = NULL;
-            s = n4m_transform_snv_create(&h, 1, 1, 0);
-            w->h = h;
-            break;
-        }
-        case PPK_MSC: {
-            w->h = n4m_pp_msc_state_new();
-            if (w->h == NULL) s = N4M_ERR_OUT_OF_MEMORY;
-            break;
-        }
-        case PPK_SAVGOL: {
-            int window = n_params >= 1 ? (int)params[0] : 11;
-            int poly = n_params >= 2 ? (int)params[1] : 2;
-            int deriv = n_params >= 3 ? (int)params[2] : 0;
-            n4m_pp_savgol_mode_t mode = n_params >= 4
-                ? (n4m_pp_savgol_mode_t)((int)params[3])
-                : N4M_PP_SAVGOL_MIRROR;
-            double cval = n_params >= 5 ? params[4] : 0.0;
-            n4m_pp_savgol_handle_t* h = NULL;
-            s = n4m_transform_savitzky_golay_create(&h, window, poly, deriv, 1.0,
-                                     mode, cval);
-            w->h = h;
-            break;
-        }
-        case PPK_DERIV1: {
-            n4m_pp_first_derivative_handle_t* h = NULL;
-            s = n4m_transform_first_derivative_create(&h, 1.0, 2);
-            w->h = h;
-            break;
-        }
-        case PPK_DERIV2: {
-            n4m_pp_second_derivative_handle_t* h = NULL;
-            s = n4m_transform_second_derivative_create(&h, 1.0, 2);
-            w->h = h;
-            break;
-        }
-        case PPK_DETREND: {
-            int poly = n_params >= 1 ? (int)params[0] : 1;
-            n4m_pp_detrend_handle_t* h = NULL;
-            s = n4m_transform_detrend_create(&h, poly);
-            w->h = h;
-            break;
-        }
-        case PPK_GAUSSIAN: {
-            double sigma = n_params >= 1 ? params[0] : 2.0;
-            n4m_pp_gaussian_handle_t* h = NULL;
-            s = n4m_transform_gaussian_create(&h, sigma, 0,
-                                       N4M_PP_GAUSSIAN_REFLECT, 0.0, 4.0);
-            w->h = h;
-            break;
-        }
-        /* ---- A2a baseline correctors ---- */
-        case PPK_ASLS: {
-            double lam = n_params >= 1 ? params[0] : 1e6;
-            double pp = n_params >= 2 ? params[1] : 1e-2;
-            int max_it = n_params >= 3 ? (int)params[2] : 50;
-            double tol = n_params >= 4 ? params[3] : 1e-3;
-            n4m_pp_asls_handle_t* h = NULL;
-            s = n4m_transform_asls_create(&h, lam, pp, max_it, tol);
-            w->h = h;
-            break;
-        }
-        case PPK_AIRPLS: {
-            double lam = n_params >= 1 ? params[0] : 1e6;
-            int max_it = n_params >= 2 ? (int)params[1] : 50;
-            double tol = n_params >= 3 ? params[2] : 1e-3;
-            n4m_pp_airpls_handle_t* h = NULL;
-            s = n4m_transform_airpls_create(&h, lam, max_it, tol);
-            w->h = h;
-            break;
-        }
-        case PPK_ARPLS: {
-            double lam = n_params >= 1 ? params[0] : 1e5;
-            int max_it = n_params >= 2 ? (int)params[1] : 50;
-            double tol = n_params >= 3 ? params[2] : 1e-3;
-            n4m_pp_arpls_handle_t* h = NULL;
-            s = n4m_transform_arpls_create(&h, lam, max_it, tol);
-            w->h = h;
-            break;
-        }
-        case PPK_MODPOLY: {
-            int poly = n_params >= 1 ? (int)params[0] : 2;
-            int max_it = n_params >= 2 ? (int)params[1] : 250;
-            double tol = n_params >= 3 ? params[2] : 1e-3;
-            n4m_pp_modpoly_handle_t* h = NULL;
-            s = n4m_transform_modpoly_create(&h, poly, max_it, tol);
-            w->h = h;
-            break;
-        }
-        case PPK_IMODPOLY: {
-            int poly = n_params >= 1 ? (int)params[0] : 2;
-            int max_it = n_params >= 2 ? (int)params[1] : 250;
-            double tol = n_params >= 3 ? params[2] : 1e-3;
-            n4m_pp_imodpoly_handle_t* h = NULL;
-            s = n4m_transform_imodpoly_create(&h, poly, max_it, tol);
-            w->h = h;
-            break;
-        }
-        case PPK_SNIP: {
-            int mhw = n_params >= 1 ? (int)params[0] : 20;
-            n4m_pp_snip_handle_t* h = NULL;
-            s = n4m_transform_snip_create(&h, mhw);
-            w->h = h;
-            break;
-        }
-        case PPK_ROLLING_BALL: {
-            int hw = n_params >= 1 ? (int)params[0] : 20;
-            int shw = n_params >= 2 ? (int)params[1] : 0;
-            n4m_pp_rolling_ball_handle_t* h = NULL;
-            s = n4m_transform_rolling_ball_create(&h, hw, shw);
-            w->h = h;
-            break;
-        }
-        case PPK_IASLS: {
-            double lam = n_params >= 1 ? params[0] : 1e6;
-            double pp = n_params >= 2 ? params[1] : 1e-2;
-            int poly = n_params >= 3 ? (int)params[2] : 2;
-            int max_it = n_params >= 4 ? (int)params[3] : 50;
-            double tol = n_params >= 5 ? params[4] : 1e-3;
-            n4m_pp_iasls_handle_t* h = NULL;
-            s = n4m_transform_iasls_create(&h, lam, pp, poly, max_it, tol);
-            w->h = h;
-            break;
-        }
-        case PPK_BEADS: {
-            double lam0 = n_params >= 1 ? params[0] : 1e2;
-            double lam1 = n_params >= 2 ? params[1] : 0.5;
-            double lam2 = n_params >= 3 ? params[2] : 0.5;
-            int max_it = n_params >= 4 ? (int)params[3] : 50;
-            double tol = n_params >= 5 ? params[4] : 1e-3;
-            n4m_pp_beads_handle_t* h = NULL;
-            s = n4m_transform_beads_create(&h, lam0, lam1, lam2, max_it, tol);
-            w->h = h;
-            break;
-        }
-        /* ---- A2b signal conversions ---- */
-        case PPK_TO_ABS: {
-            int is_percent = n_params >= 1 ? (int)params[0] : 0;
-            double eps = n_params >= 2 ? params[1] : 1e-8;
-            int clip_neg = n_params >= 3 ? (int)params[2] : 1;
-            n4m_pp_to_absorbance_handle_t* h = NULL;
-            s = n4m_transform_to_absorbance_create(&h, is_percent, eps, clip_neg);
-            w->h = h;
-            break;
-        }
-        case PPK_FROM_ABS: {
-            int is_percent = n_params >= 1 ? (int)params[0] : 0;
-            n4m_pp_from_absorbance_handle_t* h = NULL;
-            s = n4m_transform_from_absorbance_create(&h, is_percent);
-            w->h = h;
-            break;
-        }
-        case PPK_PCT_TO_FRAC: {
-            n4m_pp_pct_to_frac_handle_t* h = NULL;
-            s = n4m_transform_percent_to_fraction_create(&h);
-            w->h = h;
-            break;
-        }
-        case PPK_FRAC_TO_PCT: {
-            n4m_pp_frac_to_pct_handle_t* h = NULL;
-            s = n4m_transform_fraction_to_percent_create(&h);
-            w->h = h;
-            break;
-        }
-        case PPK_KUBELKA_MUNK: {
-            int is_percent = n_params >= 1 ? (int)params[0] : 0;
-            double eps = n_params >= 2 ? params[1] : 1e-8;
-            n4m_pp_kubelka_munk_handle_t* h = NULL;
-            s = n4m_transform_kubelka_munk_create(&h, is_percent, eps);
-            w->h = h;
-            break;
-        }
-        /* ---- A2c scatter / scaling / derivative ---- */
-        case PPK_RNV: {
-            int with_center = n_params >= 1 ? (int)params[0] : 1;
-            int with_scale = n_params >= 2 ? (int)params[1] : 1;
-            double k = n_params >= 3 ? params[2] : 1.4826;
-            n4m_pp_rnv_handle_t* h = NULL;
-            s = n4m_transform_robust_snv_create(&h, with_center, with_scale, k);
-            w->h = h;
-            break;
-        }
-        case PPK_LSNV: {
-            int window = n_params >= 1 ? (int)params[0] : 11;
-            int pad_mode = n_params >= 2 ? (int)params[1] : 0;
-            double constant = n_params >= 3 ? params[2] : 0.0;
-            n4m_pp_lsnv_handle_t* h = NULL;
-            s = n4m_transform_local_snv_create(&h, window, pad_mode, constant);
-            w->h = h;
-            break;
-        }
-        case PPK_AREA: {
-            int method = n_params >= 1 ? (int)params[0] : 1;
-            n4m_pp_area_handle_t* h = NULL;
-            s = n4m_transform_area_normalization_create(&h, method);
-            w->h = h;
-            break;
-        }
-        case PPK_NORRIS_WILLIAMS: {
-            int segment = n_params >= 1 ? (int)params[0] : 5;
-            int gap = n_params >= 2 ? (int)params[1] : 3;
-            int order = n_params >= 3 ? (int)params[2] : 1;
-            double delta = n_params >= 4 ? params[3] : 1.0;
-            n4m_pp_norris_williams_handle_t* h = NULL;
-            s = n4m_transform_norris_williams_create(&h, segment, gap, order, delta);
-            w->h = h;
-            break;
-        }
-        case PPK_LOG: {
-            /* Stateless flavour only (auto_offset = 0); base 0 selects natural log. */
-            double base = n_params >= 1 ? params[0] : 0.0;
-            double offset = n_params >= 2 ? params[1] : 0.0;
-            double min_value = n_params >= 3 ? params[2] : 1e-8;
-            n4m_pp_log_handle_t* h = NULL;
-            s = n4m_transform_log_transform_create(&h, base, offset, 0, min_value);
-            w->h = h;
-            break;
-        }
-        case PPK_WAVELET_DENOISE: {
-            int family = n_params >= 1 ? (int)params[0] : 0;
-            int boundary = n_params >= 2 ? (int)params[1] : 0;
-            int level = n_params >= 3 ? (int)params[2] : 3;
-            int thr = n_params >= 4 ? (int)params[3] : 0;
-            int noise = n_params >= 5 ? (int)params[4] : 0;
-            n4m_pp_wavelet_denoise_handle_t* h = NULL;
-            s = n4m_transform_wavelet_denoise_create(
-                &h, (n4m_pp_wavelet_family_t)family,
-                (n4m_pp_wavelet_boundary_t)boundary, level,
-                (n4m_pp_wavelet_threshold_t)thr,
-                (n4m_pp_wavelet_noise_t)noise);
-            w->h = h;
-            break;
-        }
-        default: s = N4M_ERR_INVALID_ARGUMENT; break;
+    if (strcmp(op, "MSC") == 0) {
+        w->msc = n4m_pp_msc_state_new();
+        if (w->msc == NULL) { free(w); return NULL; }
+        return w;
     }
-    if (s != N4M_OK || w->h == NULL) { free(w); return NULL; }
+    n4m_wasm_pp_role_t role = {0};
+    if (strcmp(op, "Derivative") == 0) {
+        /* [order]: 1 selects the first derivative, 2 and more the second. */
+        role.method_id = n_params >= 1 && params[0] >= 2.0
+            ? "preprocessing.derivatives.second_derivative"
+            : "preprocessing.derivatives.first_derivative";
+        n_params = 0;
+    }
+    for (size_t i = 0; i < sizeof PP_ROLES / sizeof PP_ROLES[0]; ++i) {
+        if (strcmp(op, PP_ROLES[i].token) == 0) role = PP_ROLES[i];
+    }
+    int32_t method = -1;
+    n4m_params_t* values = NULL;
+    n4m_status_t s = role.method_id ? n4m_method_find(role.method_id, &method)
+                                    : N4M_ERR_INVALID_ARGUMENT;
+    if (s == N4M_OK) s = n4m_context_create(&w->ctx);
+    if (s == N4M_OK) s = n4m_params_create(w->ctx, method, &values);
+    for (int i = 0; s == N4M_OK && i < n_params; ++i) {
+        s = i < 5 && role.params[i] ? set_param(values, method, role.params[i], params[i])
+                                    : N4M_ERR_INVALID_ARGUMENT;
+    }
+    /* This surface keeps no fitted state for LogTransform, so its data-dependent
+     * offset stays off here; the LogTransform role offers it. */
+    if (s == N4M_OK && strcmp(op, "LogTransform") == 0)
+        s = n4m_params_set_bool(values, "auto_offset", 0);
+    if (s == N4M_OK) s = n4m_estimator_create(w->ctx, role.method_id, values, &w->est);
+    n4m_params_destroy(values);
+    if (s != N4M_OK) { n4m_wasm_pp_destroy(w); return NULL; }
     return w;
 }
 
@@ -1655,10 +1515,7 @@ __attribute__((used))
 int n4m_wasm_pp_fit(void* handle, const double* X, int n, int p) {
     if (handle == NULL || X == NULL) return N4M_ERR_NULL_POINTER;
     struct n4m_wasm_pp_s* w = (struct n4m_wasm_pp_s*)handle;
-    if (w->kind == PPK_MSC) {
-        return n4m_pp_msc_state_fit((n4m_pp_msc_state_t*)w->h, X, n, p);
-    }
-    return N4M_OK; /* stateless */
+    return w->msc != NULL ? n4m_pp_msc_state_fit(w->msc, X, n, p) : N4M_OK;
 }
 
 /* Transform X (n*p, row-major) into out (n*p). Shape-preserving. */
@@ -1670,72 +1527,18 @@ int n4m_wasm_pp_transform(void* handle, const double* X, int n, int p,
     }
     if (n < 0 || p < 0) return N4M_ERR_INVALID_ARGUMENT;
     struct n4m_wasm_pp_s* w = (struct n4m_wasm_pp_s*)handle;
-    if (w->kind == PPK_MSC) {
-        return n4m_pp_msc_state_apply((n4m_pp_msc_state_t*)w->h, X, n, p, out);
-    }
+    if (w->msc != NULL) return n4m_pp_msc_state_apply(w->msc, X, n, p, out);
+    if (n == 0 || p == 0) return N4M_OK;
     n4m_matrix_view_t xv, ov;
-    n4m_status_t vi = n4m_matrix_view_init_rowmajor(&xv, (void*)X, n, p, N4M_DTYPE_F64);
-    if (vi != N4M_OK) return vi;
-    vi = n4m_matrix_view_init_rowmajor(&ov, out, n, p, N4M_DTYPE_F64);
-    if (vi != N4M_OK) return vi;
-    switch (w->kind) {
-        case PPK_SNV:
-            return n4m_transform_snv_transform((const n4m_pp_snv_handle_t*)w->h, xv, ov);
-        case PPK_SAVGOL:
-            return n4m_transform_savitzky_golay_transform((const n4m_pp_savgol_handle_t*)w->h, xv, ov);
-        case PPK_DERIV1:
-            return n4m_transform_first_derivative_transform((const n4m_pp_first_derivative_handle_t*)w->h, xv, ov);
-        case PPK_DERIV2:
-            return n4m_transform_second_derivative_transform((const n4m_pp_second_derivative_handle_t*)w->h, xv, ov);
-        case PPK_DETREND:
-            return n4m_transform_detrend_transform((const n4m_pp_detrend_handle_t*)w->h, xv, ov);
-        case PPK_GAUSSIAN:
-            return n4m_transform_gaussian_transform((const n4m_pp_gaussian_handle_t*)w->h, xv, ov);
-        /* ---- A2a baseline correctors ---- */
-        case PPK_ASLS:
-            return n4m_transform_asls_transform((const n4m_pp_asls_handle_t*)w->h, xv, ov);
-        case PPK_AIRPLS:
-            return n4m_transform_airpls_transform((const n4m_pp_airpls_handle_t*)w->h, xv, ov);
-        case PPK_ARPLS:
-            return n4m_transform_arpls_transform((const n4m_pp_arpls_handle_t*)w->h, xv, ov);
-        case PPK_MODPOLY:
-            return n4m_transform_modpoly_transform((const n4m_pp_modpoly_handle_t*)w->h, xv, ov);
-        case PPK_IMODPOLY:
-            return n4m_transform_imodpoly_transform((const n4m_pp_imodpoly_handle_t*)w->h, xv, ov);
-        case PPK_SNIP:
-            return n4m_transform_snip_transform((const n4m_pp_snip_handle_t*)w->h, xv, ov);
-        case PPK_ROLLING_BALL:
-            return n4m_transform_rolling_ball_transform((const n4m_pp_rolling_ball_handle_t*)w->h, xv, ov);
-        case PPK_IASLS:
-            return n4m_transform_iasls_transform((const n4m_pp_iasls_handle_t*)w->h, xv, ov);
-        case PPK_BEADS:
-            return n4m_transform_beads_transform((const n4m_pp_beads_handle_t*)w->h, xv, ov);
-        /* ---- A2b signal conversions ---- */
-        case PPK_TO_ABS:
-            return n4m_transform_to_absorbance_transform((const n4m_pp_to_absorbance_handle_t*)w->h, xv, ov);
-        case PPK_FROM_ABS:
-            return n4m_transform_from_absorbance_transform((const n4m_pp_from_absorbance_handle_t*)w->h, xv, ov);
-        case PPK_PCT_TO_FRAC:
-            return n4m_transform_percent_to_fraction_transform((const n4m_pp_pct_to_frac_handle_t*)w->h, xv, ov);
-        case PPK_FRAC_TO_PCT:
-            return n4m_transform_fraction_to_percent_transform((const n4m_pp_frac_to_pct_handle_t*)w->h, xv, ov);
-        case PPK_KUBELKA_MUNK:
-            return n4m_transform_kubelka_munk_transform((const n4m_pp_kubelka_munk_handle_t*)w->h, xv, ov);
-        /* ---- A2c scatter / scaling / derivative ---- */
-        case PPK_RNV:
-            return n4m_transform_robust_snv_transform((const n4m_pp_rnv_handle_t*)w->h, xv, ov);
-        case PPK_LSNV:
-            return n4m_transform_local_snv_transform((const n4m_pp_lsnv_handle_t*)w->h, xv, ov);
-        case PPK_AREA:
-            return n4m_transform_area_normalization_transform((const n4m_pp_area_handle_t*)w->h, xv, ov);
-        case PPK_NORRIS_WILLIAMS:
-            return n4m_transform_norris_williams_transform((const n4m_pp_norris_williams_handle_t*)w->h, xv, ov);
-        case PPK_LOG:
-            return n4m_transform_log_transform_transform((const n4m_pp_log_handle_t*)w->h, xv, ov);
-        case PPK_WAVELET_DENOISE:
-            return n4m_transform_wavelet_denoise_transform((const n4m_pp_wavelet_denoise_handle_t*)w->h, xv, ov);
-        default: return N4M_ERR_INVALID_ARGUMENT;
-    }
+    n4m_status_t s = n4m_matrix_view_init_rowmajor(&xv, (void*)X, n, p, N4M_DTYPE_F64);
+    if (s == N4M_OK) s = n4m_matrix_view_init_rowmajor(&ov, out, n, p, N4M_DTYPE_F64);
+    /* Stateless operators: the fit only binds the number of columns. */
+    n4m_fit_inputs_v1_t inputs;
+    memset(&inputs, 0, sizeof inputs);
+    inputs.struct_size = (uint32_t)sizeof inputs;
+    inputs.X = &xv;
+    if (s == N4M_OK) s = n4m_estimator_fit(w->ctx, w->est, &inputs);
+    return s == N4M_OK ? n4m_estimator_transform(w->ctx, w->est, &xv, &ov) : s;
 }
 
 /* Length (in doubles) of the serializable fitted state (0 for stateless ops). */
@@ -1743,8 +1546,8 @@ __attribute__((used))
 int n4m_wasm_pp_state_len(void* handle) {
     if (handle == NULL) return 0;
     struct n4m_wasm_pp_s* w = (struct n4m_wasm_pp_s*)handle;
-    if (w->kind == PPK_MSC) {
-        return (int)n4m_pp_msc_state_n_features((const n4m_pp_msc_state_t*)w->h);
+    if (w->msc != NULL) {
+        return (int)n4m_pp_msc_state_n_features(w->msc);
     }
     return 0;
 }
@@ -1754,8 +1557,8 @@ __attribute__((used))
 int n4m_wasm_pp_get_state(void* handle, double* out) {
     if (handle == NULL || out == NULL) return N4M_ERR_NULL_POINTER;
     struct n4m_wasm_pp_s* w = (struct n4m_wasm_pp_s*)handle;
-    if (w->kind == PPK_MSC) {
-        const n4m_pp_msc_state_t* st = (const n4m_pp_msc_state_t*)w->h;
+    if (w->msc != NULL) {
+        const n4m_pp_msc_state_t* st = w->msc;
         return n4m_pp_msc_state_get_reference(st, out,
                                               n4m_pp_msc_state_n_features(st));
     }
@@ -1767,8 +1570,8 @@ __attribute__((used))
 int n4m_wasm_pp_set_state(void* handle, const double* state, int len) {
     if (handle == NULL) return N4M_ERR_NULL_POINTER;
     struct n4m_wasm_pp_s* w = (struct n4m_wasm_pp_s*)handle;
-    if (w->kind == PPK_MSC) {
-        return n4m_pp_msc_state_set_reference((n4m_pp_msc_state_t*)w->h,
+    if (w->msc != NULL) {
+        return n4m_pp_msc_state_set_reference(w->msc,
                                               state, len);
     }
     return N4M_OK; /* stateless: nothing to restore */
@@ -1779,39 +1582,9 @@ __attribute__((used))
 void n4m_wasm_pp_destroy(void* handle) {
     if (handle == NULL) return;
     struct n4m_wasm_pp_s* w = (struct n4m_wasm_pp_s*)handle;
-    switch (w->kind) {
-        case PPK_SNV:      n4m_transform_snv_destroy((n4m_pp_snv_handle_t*)w->h); break;
-        case PPK_MSC:      n4m_pp_msc_state_free((n4m_pp_msc_state_t*)w->h); break;
-        case PPK_SAVGOL:   n4m_transform_savitzky_golay_destroy((n4m_pp_savgol_handle_t*)w->h); break;
-        case PPK_DERIV1:   n4m_transform_first_derivative_destroy((n4m_pp_first_derivative_handle_t*)w->h); break;
-        case PPK_DERIV2:   n4m_transform_second_derivative_destroy((n4m_pp_second_derivative_handle_t*)w->h); break;
-        case PPK_DETREND:  n4m_transform_detrend_destroy((n4m_pp_detrend_handle_t*)w->h); break;
-        case PPK_GAUSSIAN: n4m_transform_gaussian_destroy((n4m_pp_gaussian_handle_t*)w->h); break;
-        /* ---- A2a baseline correctors ---- */
-        case PPK_ASLS:         n4m_transform_asls_destroy((n4m_pp_asls_handle_t*)w->h); break;
-        case PPK_AIRPLS:       n4m_transform_airpls_destroy((n4m_pp_airpls_handle_t*)w->h); break;
-        case PPK_ARPLS:        n4m_transform_arpls_destroy((n4m_pp_arpls_handle_t*)w->h); break;
-        case PPK_MODPOLY:      n4m_transform_modpoly_destroy((n4m_pp_modpoly_handle_t*)w->h); break;
-        case PPK_IMODPOLY:     n4m_transform_imodpoly_destroy((n4m_pp_imodpoly_handle_t*)w->h); break;
-        case PPK_SNIP:         n4m_transform_snip_destroy((n4m_pp_snip_handle_t*)w->h); break;
-        case PPK_ROLLING_BALL: n4m_transform_rolling_ball_destroy((n4m_pp_rolling_ball_handle_t*)w->h); break;
-        case PPK_IASLS:        n4m_transform_iasls_destroy((n4m_pp_iasls_handle_t*)w->h); break;
-        case PPK_BEADS:        n4m_transform_beads_destroy((n4m_pp_beads_handle_t*)w->h); break;
-        /* ---- A2b signal conversions ---- */
-        case PPK_TO_ABS:       n4m_transform_to_absorbance_destroy((n4m_pp_to_absorbance_handle_t*)w->h); break;
-        case PPK_FROM_ABS:     n4m_transform_from_absorbance_destroy((n4m_pp_from_absorbance_handle_t*)w->h); break;
-        case PPK_PCT_TO_FRAC:  n4m_transform_percent_to_fraction_destroy((n4m_pp_pct_to_frac_handle_t*)w->h); break;
-        case PPK_FRAC_TO_PCT:  n4m_transform_fraction_to_percent_destroy((n4m_pp_frac_to_pct_handle_t*)w->h); break;
-        case PPK_KUBELKA_MUNK: n4m_transform_kubelka_munk_destroy((n4m_pp_kubelka_munk_handle_t*)w->h); break;
-        /* ---- A2c scatter / scaling / derivative ---- */
-        case PPK_RNV:             n4m_transform_robust_snv_destroy((n4m_pp_rnv_handle_t*)w->h); break;
-        case PPK_LSNV:            n4m_transform_local_snv_destroy((n4m_pp_lsnv_handle_t*)w->h); break;
-        case PPK_AREA:            n4m_transform_area_normalization_destroy((n4m_pp_area_handle_t*)w->h); break;
-        case PPK_NORRIS_WILLIAMS: n4m_transform_norris_williams_destroy((n4m_pp_norris_williams_handle_t*)w->h); break;
-        case PPK_LOG:             n4m_transform_log_transform_destroy((n4m_pp_log_handle_t*)w->h); break;
-        case PPK_WAVELET_DENOISE: n4m_transform_wavelet_denoise_destroy((n4m_pp_wavelet_denoise_handle_t*)w->h); break;
-        default: break;
-    }
+    if (w->msc != NULL) n4m_pp_msc_state_free(w->msc);
+    if (w->est != NULL) n4m_estimator_destroy(w->est);
+    if (w->ctx != NULL) n4m_context_destroy(w->ctx);
     free(w);
 }
 

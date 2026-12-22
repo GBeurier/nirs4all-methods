@@ -55,6 +55,22 @@ export function getModule(): EmModule {
     return _module;
 }
 
+/** The value that a native method uses when the caller leaves `param` out (an enum
+ *  as the index of its choice). Wrappers read it here instead of repeating it. */
+export function omittedValue(methodId: string, param: string): number {
+    const m = getModule();
+    const out = m._malloc(8);
+    try {
+        if (m.ccall("n4m_wasm_omitted_value", "number", ["string", "string", "number"],
+            [methodId, param, out]) !== 1) {
+            throw new Error(`${methodId} has no default for ${param}`);
+        }
+        return m.HEAPF64[out / 8]!;
+    } finally {
+        m._free(out);
+    }
+}
+
 export function checkStatus(status: number, ctxPtr: number = 0): void {
     if (status === Status.OK) return;
     let msg = "";

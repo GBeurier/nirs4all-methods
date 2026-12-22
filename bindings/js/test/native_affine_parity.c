@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
- * Native check for the raw-pointer shim used by fitModel. The held-out
- * predictions are frozen in nirs4all's portable-affine-methods.R recipe test.
+ * Native check for the raw-pointer shim used by fitModel, called without
+ * parameters: the defaults of the native methods apply. The held-out predictions
+ * of Ridge and SparseSIMPLS equal scikit-learn 1.x on standardized columns
+ * (Ridge(alpha=1), PLSRegression(2)), those of CPPLS PLSRegression(2, scale=False).
  * Build after cmake --preset dev-release && cmake --build --preset dev-release:
  * gcc -std=c11 -Wall -Wextra -Werror -ffunction-sections -fdata-sections \
  *   -Icpp/include -Ibuild/dev-release/generated \
@@ -28,11 +30,11 @@ typedef struct {
 
 int main(void) {
     const affine_case cases[] = {
-        {"Ridge", {1.119585507454503, 2.2247502591042467, 0.8880639379404299}, 1},
-        {"RidgePLS", {1.0183856539647425, 2.164229001896515, 0.9228238984475714}, 0},
+        {"Ridge", {1.1162948330292528, 2.229644233067633, 0.8873414440047399}, 1},
+        {"RidgePLS", {1.2145020937342108, 2.3674551871836553, 0.5515941605754376}, 0},
         {"RobustPLS", {1.2000108169670543, 1.5460522175157725, 0.7548630520848121}, 0},
         {"CPPLS", {0.9908421322688001, 2.2185030364862115, 0.9364520576202219}, 0},
-        {"SparseSIMPLS", {0.9908421322687999, 2.2185030364862115, 0.9364520576202217}, 0},
+        {"SparseSIMPLS", {1.2143693341803286, 2.373428054254558, 0.5487353765491906}, 0},
         {"ECR", {1.1953068770625324, 2.0055006340124004, 0.4704252881332379}, 0},
         {"ContinuumRegression", {0.9908421322687999, 2.2185030364862100, 0.9364520576202215}, 0},
         {"MIRPLS", {1.184521178890891, 2.2497913086895096, 0.26128963080778034}, 0},

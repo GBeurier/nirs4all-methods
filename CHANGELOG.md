@@ -9,9 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 The native method descriptor is the only source of a parameter default. The R,
 Octave and JavaScript wrappers read an omitted value from it. Python signatures
 still show the values. One test per host compares every wrapper default with
-the descriptor. Pass a parameter
-explicitly to keep an earlier result. ABI 2.32 adds
-`n4m_config_set_sparsity_lambda` and `n4m_config_get_sparsity_lambda`.
+the descriptor. Pass a parameter explicitly to keep an earlier result. ABI 2.32
+adds `n4m_config_set_sparsity_lambda` and `n4m_config_get_sparsity_lambda`.
 
 Results that change in Python:
 
@@ -43,7 +42,6 @@ Results that change in R (`n4m` and `pls4all`):
   `n4m_splitter_run()` to the native number of folds.
 - `lw_pls_fit(n_neighbors)` and `recursive_pls_fit(window_size)` are required,
   because the methods publish no default.
-
 - `aom_pls()` and `pop_pls()` screen the native operator bank on the native
   folds. They used Savitzky-Golay windows 11 and 21 instead of 5 and 7.
   `aom_preprocess()` uses the whole bank with soft gating; it applied only the
@@ -60,6 +58,21 @@ Results that change in Octave and MATLAB:
 - `sparse_pls_da` passes `sparsity_lambda` to the kernel, and
   `savgol_transform` defaults to window 5 and degree 2.
 - `n4m.manifest_json()` returns the native manifest.
+
+Results that change in JavaScript:
+
+- `fitModel` uses the descriptor scaling and parameters. PLS, PCR, PLS-DA, ridge,
+  ridge PLS and sparse SIMPLS therefore give other default fits, and PLS-DA uses
+  NIPALS as its role does. Use the estimator class to choose the scaling.
+- `fitAom`, `fitPop`, `fitAomRidge`, `fitAomStack` and `fitAomChain` use the bank,
+  grids, folds and scaling of the native method.
+- `ppCreate` runs the native transformer role. The defaults of Savitzky-Golay,
+  Gaussian, Norris-Williams, area normalization, wavelet denoising, absorbance and
+  Kubelka-Munk change, and ModPoly and IModPoly use the current formulation also
+  when their parameters are given. A surplus positional parameter is refused.
+  `LogTransform` keeps its data-dependent offset off on this surface.
+- `splitNative` makes 5 folds instead of 3. A GCU `SpectralEncoder` has rank 4
+  instead of 16.
 
 A sparse SIMPLS model with a non-zero threshold can now be saved as N4MM and
 loaded again. A request for its latent scores is refused when the model holds

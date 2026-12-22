@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CECILL-2.1 OR AGPL-3.0-or-later
-import { checkStatus, getModule } from "./ffi.js";
+import { checkStatus, getModule, omittedValue } from "./ffi.js";
 import type { Matrix } from "./types.js";
 
 export interface SpectralEncodingOptions {
@@ -21,9 +21,10 @@ export class SpectralEncoder {
 
     constructor(options: SpectralEncodingOptions) {
         if (options.kind !== "lvse" && options.kind !== "gcu") throw new Error("Unknown encoder kind");
-        const width = options.width ?? 64;
-        const rank = options.rank ?? (options.kind === "lvse" ? 4 : 16);
-        const iterations = options.maxIter ?? 60;
+        const omitted = (name: string) => omittedValue("preprocessing.feature_selection.spectral_encoding", name);
+        const width = options.width ?? omitted("width");
+        const rank = options.rank ?? omitted("rank");
+        const iterations = options.maxIter ?? omitted("max_iter");
         for (const v of [width, rank, iterations]) {
             if (!Number.isInteger(v) || v < 1 || v > 2147483647) throw new Error("Invalid encoder integer parameter");
         }
@@ -31,8 +32,9 @@ export class SpectralEncoder {
         try {
             checkStatus(m.ccall("n4m_decomposition_spectral_create", "number",
                 Array(9).fill("number"), [options.kind === "lvse" ? 0 : 1, width, rank,
-                    options.overlap ?? 0, Number(options.standardize ?? true),
-                    Number(options.snv ?? false), iterations, options.tolerance ?? 1e-3, out]) as number);
+                    options.overlap ?? omitted("overlap"), Number(options.standardize ?? omitted("standardize")),
+                    Number(options.snv ?? omitted("snv")), iterations,
+                    options.tolerance ?? omitted("tol"), out]) as number);
             this.ptr = m.HEAP32[out / 4]!;
         } finally { m._free(out); }
     }

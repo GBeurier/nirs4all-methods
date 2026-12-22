@@ -78,6 +78,12 @@ function rmse(a, b) {
 }
 
 const maxComp = 6, nFolds = 5;
+const sizePtr = M._malloc(4);
+M.ccall("n4m_method_manifest_json", "number", ["number", "number", "number"], [0, 0, sizePtr]);
+const manifestSize = M.getValue(sizePtr, "i32"), manifestPtr = M._malloc(manifestSize);
+M.ccall("n4m_method_manifest_json", "number", ["number", "number", "number"], [manifestPtr, manifestSize, sizePtr]);
+const bankSize = JSON.parse(M.UTF8ToString(manifestPtr, manifestSize)).methods
+    .find((m) => m.method_id === "aom_pop.pop_pls").params.find((v) => v.name === "op_kinds").default.length;
 
 // ============================ POP-PLS =====================================
 console.log("POP-PLS (per-component AOM):");
@@ -104,8 +110,8 @@ console.log("POP-PLS (per-component AOM):");
     ok(finite(B) && finite(I), "POP coeffs + intercept are finite");
     ok(k >= 1 && k <= maxComp, `POP selected ${k} component(s) in [1, ${maxComp}]`);
     const sel = Array.from(selOps.slice(0, k));
-    // default bank has 5 operators (indices 0..4)
-    ok(sel.every((o) => o >= 0 && o < 5), `POP per-component ops in bank range: [${sel.join(", ")}]`);
+    // The omitted bank is the one that the native method declares.
+    ok(sel.every((o) => o >= 0 && o < bankSize), `POP per-component ops in bank range: [${sel.join(", ")}]`);
     ok(Number.isFinite(sc), `POP best score finite (${sc.toFixed(4)})`);
     const preds = predictAffine(B, I, X, n);
     ok(finite(preds), "POP in-sample predictions are finite");
@@ -160,7 +166,7 @@ const customPreds = predictAffine(custom.B, custom.I, X, n);
 ok(finite(customPreds), "custom-bank predictions finite");
 
 // PROOF: the custom 2-op bank must actually change the fitted model. The
-// default bank screens 5 operators and is overwhelmingly likely to pick a
+// default bank screens nine operators and is overwhelmingly likely to pick a
 // derivative/detrend winner different from the [IDENTITY, SG-deriv] restriction.
 const coefDelta = rmse(Array.from(def.B), Array.from(custom.B));
 ok(coefDelta > 1e-9,
