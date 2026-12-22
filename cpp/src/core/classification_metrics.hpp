@@ -126,7 +126,7 @@ struct BinaryCalibrationCurve {
     double& roc_auc);
 
 // One column holds the probability of class 1; K >= 2 columns hold classes 0..K-1 in order.
-// Rows of K columns must sum to 1 within 1e-7 and are never normalized.
+// Rows of K columns must sum to 1 within 1e-6 and are never normalized.
 [[nodiscard]] n4m_status_t compute_probability_classification_metrics(
     Context& ctx,
     const n4m_matrix_view_t& observed,
