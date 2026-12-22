@@ -5,7 +5,9 @@
 Adds `n4m_config_set_sparsity_lambda` and `n4m_config_get_sparsity_lambda`.
 The value must be finite and non-negative. `models.sparse.sparse_simpls`
 declares `scale_x` and `scale_y`; both are elided at their default, so earlier
-fitted states remain readable. `n4m/descriptor_defaults.h` is a header-only
+fitted states remain readable. `N4M_CAP_BATCH_DEPENDENT` (bit 12, manifest
+capability `batch_dependent`) marks the augmenters whose output for a row
+depends on the values of the other rows. `n4m/descriptor_defaults.h` is a header-only
 helper for bindings and exports no symbol. N4MM import accepts sparse SIMPLS
 models with or without latent vectors.
 

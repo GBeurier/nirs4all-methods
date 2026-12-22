@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <new>
+#include <iterator>
 #include <string>
 
 #include "n4m/n4m.h"
@@ -177,7 +178,8 @@ n4m_status_t render(std::string& o) {
                                         "decision_function", "predict_labels",
                                         "selected_indices", "apply_mask", "serializable",
                                         "affine", "retains_training_rows",
-                                        "affine_transform", "column_aligned"};
+                                        "affine_transform", "column_aligned",
+                                        "batch_dependent"};
     static const char* const kInputs[] = {"y",      "labels", "sample_weight",
                                           "groups", "feature_groups", "blocks",
                                           "axis",   "target_domain",  "fold_ids",
@@ -228,7 +230,7 @@ n4m_status_t render(std::string& o) {
         kind(N4M_ROLE_AUGMENTER, "augmentation");
         o += "],\"capabilities\":[";
         first = true;
-        for (uint32_t c = 0; c < 12; ++c) {
+        for (uint32_t c = 0; c < std::size(kCaps); ++c) {
             if ((info.capabilities & (UINT64_C(1) << c)) == 0) continue;
             o += first ? "\"" : ",\"";
             o += kCaps[c];

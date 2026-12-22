@@ -311,3 +311,31 @@ def test_spline_smoothing_preserves_constant_spectra(spectra):
     spectra[:] = np.array([4.0, 6.0, 8.0])[:, None]
     method = roles.SplineSmoothing(seed=107)
     np.testing.assert_allclose(_augment(method, spectra), spectra, rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize("descriptor", [
+    pytest.param(entry, id=entry["method_id"]) for entry in roles.manifest()["methods"]
+    if "augmenter" in entry["roles"]
+])
+def test_batch_dependent_is_declared_when_other_rows_change_a_row(descriptor):
+    """Change every row but one, with the same seed: does the kept row change?"""
+    rng = np.random.default_rng(5)
+    grid = np.linspace(0, 1, 64)
+    X = 1.0 + np.exp(-(((grid - rng.uniform(0.2, 0.8, (8, 1))) / 0.1) ** 2)) + 0.2 * grid
+    y = rng.normal(size=8)
+    inputs = descriptor["inputs"]
+    axis = 1100.0 + 10.0 * np.arange(64) if inputs["axis"] != "none" else None
+
+    def run(rows, seed):
+        method = roles.method_class(descriptor["method_id"])(seed=seed)
+        out = method.augment(rows, *([y] if inputs["y"] != "none" else []), axis=axis)
+        return out[0] if isinstance(out, tuple) else out
+
+    changed = False
+    for seed in range(3):
+        reference = run(X, seed)
+        for kept in range(len(X)):
+            other = 0.5 + 3.0 * X[::-1]
+            other[kept] = X[kept]
+            changed |= not np.array_equal(run(other, seed)[kept], reference[kept])
+    assert changed == ("batch_dependent" in descriptor["capabilities"])

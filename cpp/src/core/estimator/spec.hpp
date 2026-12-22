@@ -322,6 +322,9 @@ inline std::unique_ptr<Adapter> with_traits(std::unique_ptr<Adapter> adapter,
     return adapter;
 }
 
+// Capabilities of a procedure (N4M_CAP_BATCH_DEPENDENT).
+std::uint64_t procedure_capabilities(const MethodSpec& spec) noexcept;
+
 // Splitter procedure results: the indices of every fold concatenated, with
 // n_folds + 1 offsets per side (read by n4m_method_result_get_fold).
 constexpr const char* kFoldTrain = "train_indices";

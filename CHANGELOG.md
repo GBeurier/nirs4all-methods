@@ -11,6 +11,8 @@ Octave and JavaScript wrappers read an omitted value from it. Python signatures
 still show the values. One test per host compares every wrapper default with
 the descriptor. Pass a parameter explicitly to keep an earlier result. ABI 2.32
 adds `n4m_config_set_sparsity_lambda` and `n4m_config_get_sparsity_lambda`.
+The descriptor also declares the capability `batch_dependent` for mixup, local
+mixup and Y spline perturbations: a row of their output depends on other rows.
 
 Results that change in Python:
 

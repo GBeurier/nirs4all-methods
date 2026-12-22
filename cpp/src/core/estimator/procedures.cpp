@@ -1475,4 +1475,13 @@ n4m_status_t run_transfer_metrics(n4m_context_t* ctx, const Params& params, cons
     return finish(std::move(result), out);
 }
 
+std::uint64_t procedure_capabilities(const MethodSpec& spec) noexcept {
+    // Mixup combines rows; the Y spline takes its amplitude from all rows.
+    for (const char* id : {"augmentation.mixup.mixup", "augmentation.mixup.local_mixup",
+                           "augmentation.splines.spline_y_perturbations"}) {
+        if (std::strcmp(id, spec.method_id) == 0) return N4M_CAP_BATCH_DEPENDENT;
+    }
+    return 0;
+}
+
 }  // namespace n4m::estimator
