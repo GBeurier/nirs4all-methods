@@ -14,6 +14,11 @@ adds `n4m_config_set_sparsity_lambda` and `n4m_config_get_sparsity_lambda`.
 The descriptor also declares the capability `batch_dependent` for mixup, local
 mixup and Y spline perturbations: a row of their output depends on other rows.
 
+These defaults apply to new models. A Python model saved by 1.10.0 predicts the
+same values, and a refit of it uses the parameters that it was trained with.
+`n4m_affine_fit()` in R accepts the centering and scaling flags of the method in
+`params`, so an earlier unscaled model can be trained again.
+
 Results that change in Python:
 
 - `Normalize` and `SimpleScale` keep the statistics of the training rows. They

@@ -43,6 +43,9 @@ class PLSDAClassifier(_Pls4allModelEstimator, BaseEstimator, ClassifierMixin):
 
     _algorithm = Algorithm.PLS_DA
 
+    # An object pickled by 1.10 has no such attribute and was fitted without this scaling.
+    scale_y = False
+
     def __init__(
         self,
         n_components: int = 2,

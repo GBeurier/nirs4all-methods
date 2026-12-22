@@ -127,6 +127,9 @@ def _basic_cfg(n_components: int, *, scale_x: bool = False, scale_y: bool = Fals
 class WeightedPLSRegression(_InSampleOnlyRegressor):
     """Sample-weighted PLS (sqrt(w)-prescaled SIMPLS)."""
 
+    # An object pickled by 1.10 has no such attribute and was fitted without this scaling.
+    scale_x = scale_y = False
+
     def __init__(
         self, n_components: int = 2, *, scale_x: bool = True, scale_y: bool = True
     ) -> None:
@@ -183,6 +186,8 @@ class RidgePLSRegression(_MethodResultRegressor):
     """L2-augmented PLS regression with held-out prediction."""
 
     _native_affine_model = True
+    # An object pickled by 1.10 has no such attribute and was fitted without this scaling.
+    scale_x = scale_y = False
 
     def __init__(
         self, n_components: int = 2, *, ridge_lambda: float = 0.1,
@@ -224,6 +229,9 @@ class ContinuumRegression(_MethodResultRegressor):
 
 class RecursivePLSRegression(_InSampleOnlyRegressor):
     """Moving-window recursive PLS."""
+
+    # An object pickled by 1.10 has no such attribute and was fitted without this scaling.
+    scale_x = scale_y = False
 
     def __init__(
         self, n_components: int = 2, *, window_size: int,

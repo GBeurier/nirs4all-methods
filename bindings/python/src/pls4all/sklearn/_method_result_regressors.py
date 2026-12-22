@@ -45,6 +45,8 @@ class SparseSimplsRegression(_MethodResultRegressor):
     """
 
     _native_affine_model = True
+    # An object pickled by 1.10 has no such attribute and was fitted without this scaling.
+    scale_x = scale_y = False
 
     def __init__(self, n_components: int = 2,
                   *, sparsity_lambda: float = 0.05,
