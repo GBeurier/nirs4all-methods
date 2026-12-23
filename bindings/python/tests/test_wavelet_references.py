@@ -56,6 +56,25 @@ def test_wavelet_and_denoise_match_pywavelets(family, mode, threshold):
     )
 
 
+@pytest.mark.parametrize("mode", ["periodization", "symmetric", "zero", "reflect"])
+@pytest.mark.parametrize("family", FAMILIES)
+def test_wavelet_keeps_every_coefficient_at_odd_and_narrow_widths(family, mode):
+    """The two bands give the output width: it depends on the filter and on the mode.
+
+    Symmetric rows shorter than the filter extension are left out. PyWavelets
+    reflects them several times, and the native kernel reflects them once.
+    """
+    shortest = pywt.Wavelet(family).dec_len - 1 if mode == "symmetric" else 2
+    for width in (2, 3, 5, 7, 10, 101, 511):
+        if width < shortest:
+            continue
+        x = np.random.default_rng(width).normal(size=(3, width))
+        expected = np.hstack(pywt.dwt(x, family, mode=mode))
+        actual = roles.Wavelet(family=family, mode=mode).fit_transform(x)
+        assert actual.shape == expected.shape
+        np.testing.assert_allclose(actual, expected, atol=1e-12, rtol=0)
+
+
 def test_wavelet_pca_is_fitted_on_the_centred_training_bands():
     decomposition = pytest.importorskip("sklearn.decomposition")
     x = np.random.default_rng(42).normal(size=(50, 128))
