@@ -18,32 +18,59 @@ function mdl = fit(algo, X, y, varargin)
 %   "pcr"            → PcrRegression
 %   "pls" | "pls_simpls" → Regression (SIMPLS)
 %   "pls_glm"        → GlmRegression             (Family: gaussian/poisson)
-%   "recursive_pls"  → RecursivePlsRegression (in-sample only)
+%   "recursive_pls"  → RecursivePlsRegression
 %   "ridge_pls"      → RidgePlsRegression
 %   "robust_pls"     → RobustPlsRegression
 %   "sparse_simpls"  → SparsePlsRegression
 %   "weighted_pls"   → WeightedPlsRegression     (needs Weights)
 %
+% Every other name of n4m_method_fit_mex gives a GenericMethodResult; its
+% settings go in Params.
+%
+% predict(mdl, X) predicts the rows of X, in their order, for the classes
+% above. kernel_pls accepts only its training rows (n4m:nopredict).
+% recursive_pls has no prediction (NaN) for the first WindowSize training rows
+% and uses the model of the last window for new rows.
+%
+% For a GenericMethodResult, predict and transform return the training output
+% (property Output) for the training rows. New rows are predicted by the native
+% role of the method for:
+%   aom_pls, pop_pls, random_subspace_pls, gpr_pls, lw_pls, rosa, so_pls,
+%   fused_sparse_pls, group_sparse_pls, pls_lda, pls_logistic, pls_qda,
+%   sparse_pls_da, pls_cox, and ds, pds (transferred rows).
+% With PredictionKey "transformed", aom_preprocess transforms new rows. on_pls
+% has no predictions: transform(mdl, X) gives the scores of the rows of X.
+% With PredictionKey "t2" or "q", pls_diagnostic_* gives the statistics of new
+% rows; "dmodx" exists for the training rows only. pls_monitoring gives the
+% statistics or alarms of the rows of X, whatever X_monitor was.
+% Selectors, approximate_press and one_se_rule return Output for any X: it
+% describes the training data, not the rows of X.
+%
 % Common Name-Value parameters:
 %   NumComponents      (default 2)
-%   Lambda             (sparsity_lambda / ridge_lambda — context-dependent)
+%   Lambda             (sparse_simpls, sparse_pls_da, ridge_pls)
 %   Gamma              (CPPLS gamma; kernel_pls gamma)
-%   Alpha              (ECR alpha)
+%   Alpha              (ECR alpha; pls_monitoring alpha, 0.05 if not given)
 %   DiLambda           (DI-PLS penalty)
 %   ContinuumAlpha     (Stone-Brooks continuum parameter)
 %   HuberK / MaxIrlsIter (robust_pls)
 %   WindowSize         (recursive_pls)
 %   ModeJ / ModeK      (n_pls)
 %   NEstimators / LearningRate / Seed / FeaturesPerSubspace
-%                       (bagging / boosting / random_subspace)
+%                       (bagging: NEstimators, Seed; boosting: NEstimators,
+%                       LearningRate; random_subspace: all but LearningRate)
 %   KernelType / Coef0 / Degree (kernel_pls)
 %   NPredictive / NXOrthogonal / NYOrthogonal (o2pls)
 %   Family             (pls_glm: "gaussian" | "poisson")
 %   Weights            (weighted_pls; numeric vector)
-%   XTarget            (di_pls; numeric matrix)
-%   BlockSizes         (mb_pls; integer vector summing to size(X, 2))
-%   Params             struct passed to GenericMethodResult fallback
-%   PredictionKey      MethodResult field returned by generic predict()
+%   XTarget            (di_pls, ds, pds; numeric matrix)
+%   BlockSizes         (mb_pls, rosa, so_pls, on_pls; integer vector summing
+%                       to size(X, 2))
+%   Params             struct passed to GenericMethodResult fallback; the
+%                      classes above do not read it
+% An option that the algorithm does not have changes nothing.
+%   PredictionKey      MethodResult field returned by generic predict(),
+%                      for example "decision_scores" (pls_lda, pls_logistic)
 if isstring(algo), algo = char(algo); end
 
 opts = struct( ...
@@ -250,6 +277,28 @@ case "boosting_pls"
     mdl = n4m.BoostingPlsRegression(X, y, k, ...
         opts.NEstimators, opts.LearningRate);
 otherwise
+    % Options that these methods read under another name in Params.
+    % A field of Params wins. An option that is not given is not passed.
+    switch algo_l
+    case "random_subspace_pls"
+        passed = {'NEstimators', 'n_estimators'; 'FeaturesPerSubspace', 'features_per_subspace'; 'Seed', 'seed'};
+    case "sparse_pls_da"
+        passed = {'Lambda', 'sparsity_lambda'};
+    case {"rosa", "so_pls", "on_pls"}
+        passed = {'BlockSizes', 'block_sizes'};
+    case {"ds", "pds"}
+        passed = {'XTarget', 'X_target'};
+    case "pls_monitoring"
+        passed = {'Alpha', 'alpha'};
+    otherwise
+        passed = cell(0, 2);
+    end
+    given = cellfun(@(name) lower(char(name)), varargin(1:2:end), "UniformOutput", false);
+    for i = 1:size(passed, 1)
+        if any(strcmp(given, lower(passed{i, 1}))) && ~isfield(generic_params, passed{i, 2})
+            generic_params.(passed{i, 2}) = double(opts.(passed{i, 1}));
+        end
+    end
     mdl = n4m.GenericMethodResult(generic_algo, X, y, k, ...
                                       generic_params, prediction_key);
 end
